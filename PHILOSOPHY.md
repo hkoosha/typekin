@@ -156,8 +156,8 @@ weakening it:
 By default, a wrapper behaves on the surface the way its raw value behaves in
 the language. `a + b` on two wrappers returns a wrapper, just as `a + b` on two
 `u32` values returns a `u32`. A zero divisor panics, as it does in Rust, and
-overflow follows the build's overflow checks. Typekin adds its own validation
-on top of that, but it does not change the shape of everyday operations.
+overflow follows the build's overflow checks. Typekin adds its own validation on
+top of that, but it does not change the shape of everyday operations.
 
 A library whose `a + b` returns a `Result` by default is too painful to use.
 Stricter behavior is a per-type opt-in, never the default: typekin's own checks

@@ -14,6 +14,12 @@ mod __port {
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
+        if !(size_of::<Port>() == size_of::<u16>()) {
+            core::panic!("invalid integral storage size");
+        };
+        if !(align_of::<Port>() == align_of::<u16>()) {
+            core::panic!("invalid integral storage alignment");
+        };
         trait Seal {
             fn conv_port(self) -> u16;
         }
@@ -78,57 +84,8 @@ mod __port {
                 return Port::_or_panic(raw);
             }
         }
-        impl core::fmt::Debug for Port {
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                return f.debug_tuple("Port").field(&self.0).finish();
-            }
-        }
-        impl core::hash::Hash for Port {
-            #[inline(always)]
-            fn hash<H>(
-                &self,
-                state: &mut H,
-            ) where
-                H: core::hash::Hasher,
-            {
-                return core::hash::Hash::hash(&self.0, state);
-            }
-        }
-        impl Eq for Port {}
-        if !(size_of::<Port>() == size_of::<u16>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Port>() == align_of::<u16>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        impl core::fmt::Display for Port {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::Display::fmt(&raw, f);
-            }
-        }
-        impl<T> PartialEq<T> for Port
-        where
-            T: Rel + Seal + Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &T,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs = Seal::conv_port(*rhs);
-                return lhs == rhs;
-            }
-        }
         impl Port {
+            #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn of<T>(it: T) -> Port
@@ -137,6 +94,7 @@ mod __port {
             {
                 return <T as Make>::make(it);
             }
+            #[must_use]
             #[inline(always)]
             pub const fn make(it: u16) -> Port {
                 return Self::_or_panic(it);
@@ -168,6 +126,50 @@ mod __port {
         }
         #[allow(clippy::unnecessary_cast)]
         impl Port {}
+        impl core::fmt::Debug for Port {
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                return f.debug_tuple("Port").field(&self.0).finish();
+            }
+        }
+        impl core::hash::Hash for Port {
+            #[inline(always)]
+            fn hash<H>(
+                &self,
+                state: &mut H,
+            ) where
+                H: core::hash::Hasher,
+            {
+                return core::hash::Hash::hash(&self.0, state);
+            }
+        }
+        impl Eq for Port {}
+        impl core::fmt::Display for Port {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::Display::fmt(&raw, f);
+            }
+        }
+        impl<T> PartialEq<T> for Port
+        where
+            T: Rel + Seal + Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &T,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs = Seal::conv_port(*rhs);
+                return lhs == rhs;
+            }
+        }
     };
 }
 #[allow(unused_imports)]
@@ -186,6 +188,12 @@ mod __echo_id {
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
+        if !(size_of::<EchoId>() == size_of::<u16>()) {
+            core::panic!("invalid integral storage size");
+        };
+        if !(align_of::<EchoId>() == align_of::<u16>()) {
+            core::panic!("invalid integral storage alignment");
+        };
         trait Seal {
             fn conv_echo_id(self) -> u16;
         }
@@ -250,47 +258,8 @@ mod __echo_id {
                 return EchoId::_or_panic(raw);
             }
         }
-        impl core::fmt::Debug for EchoId {
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                return f.debug_tuple("EchoId").field(&self.0).finish();
-            }
-        }
-        impl core::hash::Hash for EchoId {
-            #[inline(always)]
-            fn hash<H>(
-                &self,
-                state: &mut H,
-            ) where
-                H: core::hash::Hasher,
-            {
-                return core::hash::Hash::hash(&self.0, state);
-            }
-        }
-        impl Eq for EchoId {}
-        if !(size_of::<EchoId>() == size_of::<u16>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<EchoId>() == align_of::<u16>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        impl<T> PartialEq<T> for EchoId
-        where
-            T: Rel + Seal + Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &T,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs = Seal::conv_echo_id(*rhs);
-                return lhs == rhs;
-            }
-        }
         impl EchoId {
+            #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn of<T>(it: T) -> EchoId
@@ -299,6 +268,7 @@ mod __echo_id {
             {
                 return <T as Make>::make(it);
             }
+            #[must_use]
             #[inline(always)]
             pub const fn make(it: u16) -> EchoId {
                 return Self::_or_panic(it);
@@ -330,6 +300,40 @@ mod __echo_id {
         }
         #[allow(clippy::unnecessary_cast)]
         impl EchoId {}
+        impl core::fmt::Debug for EchoId {
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                return f.debug_tuple("EchoId").field(&self.0).finish();
+            }
+        }
+        impl core::hash::Hash for EchoId {
+            #[inline(always)]
+            fn hash<H>(
+                &self,
+                state: &mut H,
+            ) where
+                H: core::hash::Hasher,
+            {
+                return core::hash::Hash::hash(&self.0, state);
+            }
+        }
+        impl Eq for EchoId {}
+        impl<T> PartialEq<T> for EchoId
+        where
+            T: Rel + Seal + Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &T,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs = Seal::conv_echo_id(*rhs);
+                return lhs == rhs;
+            }
+        }
     };
 }
 #[allow(unused_imports)]
@@ -395,6 +399,12 @@ mod __header_words {
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
+        if !(size_of::<HeaderWords>() == size_of::<u8>()) {
+            core::panic!("invalid integral storage size");
+        };
+        if !(align_of::<HeaderWords>() == align_of::<u8>()) {
+            core::panic!("invalid integral storage alignment");
+        };
         trait Seal {
             fn conv_header_words(self) -> u8;
         }
@@ -412,57 +422,17 @@ mod __header_words {
         }
         impl Make for HeaderWords {
             #[inline(always)]
+            #[track_caller]
             fn make(self) -> HeaderWords {
                 let raw = <Self as Seal>::conv_header_words(self);
                 return HeaderWords::_or_panic(raw);
             }
         }
         impl Rel for HeaderWords {}
-        impl core::fmt::Debug for HeaderWords {
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("HeaderWords")
-                    .field(&self.0.get())
-                    .finish();
-            }
-        }
-        impl core::hash::Hash for HeaderWords {
-            #[inline(always)]
-            fn hash<H>(
-                &self,
-                state: &mut H,
-            ) where
-                H: core::hash::Hasher,
-            {
-                return core::hash::Hash::hash(&self.0.get(), state);
-            }
-        }
-        impl Eq for HeaderWords {}
-        if !(size_of::<HeaderWords>() == size_of::<u8>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<HeaderWords>() == align_of::<u8>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        impl<T> PartialEq<T> for HeaderWords
-        where
-            T: Rel + Seal + Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &T,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs = Seal::conv_header_words(*rhs);
-                return lhs == rhs;
-            }
-        }
         impl HeaderWords {
+            #[must_use]
             #[inline(always)]
+            #[track_caller]
             #[allow(private_bounds)]
             pub fn of<T>(it: T) -> HeaderWords
             where
@@ -486,16 +456,17 @@ mod __header_words {
                 return lhs == rhs;
             }
             #[inline(always)]
+            #[track_caller]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 return if it >= 5 && it <= 15 {
-                    return Ok(Self(match core::num::NonZeroU8::new(it) {
+                    Ok(Self(match core::num::NonZeroU8::new(it) {
                         Some(value) => value,
                         None => {
                             core::panic!(
                                 "zero cannot be stored by this integral type"
                             )
                         }
-                    }));
+                    }))
                 }
                 else {
                     Err(it)
@@ -503,25 +474,27 @@ mod __header_words {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it >= 5 && it <= 15 {
-                    return Self(match core::num::NonZeroU8::new(it) {
+                return if it >= 5 && it <= 15 {
+                    Self(match core::num::NonZeroU8::new(it) {
                         Some(value) => value,
                         None => {
                             core::panic!(
                                 "zero cannot be stored by this integral type"
                             )
                         }
-                    });
+                    })
                 }
                 else {
-                    core::panic!("invalid value");
+                    core::panic!("invalid value")
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub(self) const fn _proven(it: u8) -> Self {
                 debug_assert!(
                     ((it >= (5)) && (it <= (15))),
@@ -539,6 +512,43 @@ mod __header_words {
         }
         #[allow(clippy::unnecessary_cast)]
         impl HeaderWords {}
+        impl core::fmt::Debug for HeaderWords {
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                return f
+                    .debug_tuple("HeaderWords")
+                    .field(&self.0.get())
+                    .finish();
+            }
+        }
+        impl core::hash::Hash for HeaderWords {
+            #[inline(always)]
+            fn hash<H>(
+                &self,
+                state: &mut H,
+            ) where
+                H: core::hash::Hasher,
+            {
+                return core::hash::Hash::hash(&self.0.get(), state);
+            }
+        }
+        impl Eq for HeaderWords {}
+        impl<T> PartialEq<T> for HeaderWords
+        where
+            T: Rel + Seal + Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &T,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs = Seal::conv_header_words(*rhs);
+                return lhs == rhs;
+            }
+        }
     };
 }
 #[allow(unused_imports)]

@@ -36,12 +36,15 @@ transmutes and an incomplete feature, so they serve here only as a reference
   including for bitflag value types (where FFI makes it riskier still, see
   `PLAN_0.md` D0.5). Working name: `with = niche_storage`, beside `PLAN.md`'s
   `enum_storage`.
+
 - **When it applies:** the domain includes 0 (otherwise plain `NonZero` storage
   applies, at no cost) and excludes at least one value at every pointer width.
   Never for a domain that is the whole type.
+
 - **One niche value only.** Stable Rust exposes 0 and nothing else, and LLVM
   learns only `stored != 0`. Moving the whole gap buys nothing over moving one
   value: `Option<Option<W>>` keeps its extra word either way.
+
 - **Typekin chooses the encoding; it is not configurable:**
 
   | Domain excludes               | Stored as                          | Comparisons (scalar probes) |
@@ -53,17 +56,21 @@ transmutes and an incomplete feature, so they serve here only as a reference
 
   The first three rules are the same at every pointer width. The fourth must
   pick the same `e` at every width or emit a per-width `cfg` (ADR 0013).
-- **Precedence** (extends `PLAN.md` §4.4): enum storage (small hulls, exact range,
-  many niches), then `NonZero` (0 excluded, free), then niche storage (opt-in),
-  then `Wrapping`.
-- **One storage path.** Reads decode and writes encode only inside
-  `StoragePlan` (`PLAN_0.md` W10). Writes keep the safe `NonZero::new` zero
-  test, which folds after validation in every probe below; under
-  `unsafe_code = allow` it becomes U2. Traits, Serde, `Within` forms, packed
-  fields and literal macros go through `raw()`, as for every rewritten storage
-  (private field, no `AsRef<raw>`, no `get_raw` field access).
+
+- **Precedence** (extends `PLAN.md` §4.4): enum storage (small hulls, exact
+  range, many niches), then `NonZero` (0 excluded, free), then niche storage
+  (opt-in), then `Wrapping`.
+
+- **One storage path.** Reads decode and writes encode only inside `StoragePlan`
+  (`PLAN_0.md` W10). Writes keep the safe `NonZero::new` zero test, which folds
+  after validation in every probe below; under `unsafe_code = allow` it becomes
+  U2. Traits, Serde, `Within` forms, packed fields and literal macros go through
+  `raw()`, as for every rewritten storage (private field, no `AsRef<raw>`, no
+  `get_raw` field access).
+
 - **Not "shift", not "swap".** The whole-gap shift and the zero swap are
   rejected below.
+
 - **Pattern types replace it.** Once pattern types are stable, they give the
   same gains without any decoding cost (the reference column below) and should
   supersede this storage.
@@ -71,14 +78,14 @@ transmutes and an incomplete feature, so they serve here only as a reference
 ## Rejected alternatives
 
 - **On by default.**
-    - It changes the stored bit pattern. A `#[repr(transparent)]` wrapper read
-      through FFI, `transmute` or `bytemuck` would see the encoded value, and a
-      stored 0 is UB. Today's `NonZero` storage keeps bits equal to the value.
-    - It costs on code that never stores `Option<W>`: in-cache reductions run
-      at 0.55-0.75× of plain, dependent chains lose about one cycle per step
-      (measurements below).
-    - Typekin's erasure promise (ADR 0019) compares generated code against raw
-      code; decoded reads are not free.
+  - It changes the stored bit pattern. A `#[repr(transparent)]` wrapper read
+    through FFI, `transmute` or `bytemuck` would see the encoded value, and a
+    stored 0 is UB. Today's `NonZero` storage keeps bits equal to the value.
+  - It costs on code that never stores `Option<W>`: in-cache reductions run at
+    0.55-0.75× of plain, dependent chains lose about one cycle per step
+    (measurements below).
+  - Typekin's erasure promise (ADR 0019) compares generated code against raw
+    code; decoded reads are not free.
 - **Shift the whole gap (`raw + 5`).** No extra niche on stable. Comparisons
   between two values cost two extra instructions (`add; add; cmp`). `raw + 5`
   and `raw + 1` measured the same (run 1).
@@ -99,23 +106,23 @@ transmutes and an incomplete feature, so they serve here only as a reference
 
 ### Setup
 
-- i9-12900K, one P-core (`taskset -c 8`), `powersave` governor with turbo.
-  L1d 48 KiB and L2 1.25 MiB per P-core, L3 30 MiB.
+- i9-12900K, one P-core (`taskset -c 8`), `powersave` governor with turbo. L1d
+  48 KiB and L2 1.25 MiB per P-core, L3 30 MiB.
 - rustc 1.99.1 stable (58cf8f9c3 2026-10-13) and 1.102.0-nightly (f5cedb83a
-  2026-11-07). `opt-level = 3`, `codegen-units = 1`, no LTO, default
-  `x86-64` target (SSE2 only; `-C target-cpu=native` was not tested).
+  2026-11-07). `opt-level = 3`, `codegen-units = 1`, no LTO, default `x86-64`
+  target (SSE2 only; `-C target-cpu=native` was not tested).
 - A throwaway crate outside the repository (`/tmp/typekin_shifted_bench`). Each
   storage mirrors typekin's generated shape: `#[repr(transparent)]`,
   `#[inline(always)]` accessors, validation then `NonZero::new` with a panic on
   zero. Workloads are generic `#[inline(never)]` functions.
 - Every case runs a warm-up call, then 9 samples interleaved across storages;
-  each sample covers about 64 M elements (sort: 16 M; pointer chases: 4 M
-  steps from run 2 on). The tables show the median. Before timing, the harness
-  checks that every storage returns the same result as plain storage; no run
-  reported a mismatch.
+  each sample covers about 64 M elements (sort: 16 M; pointer chases: 4 M steps
+  from run 2 on). The tables show the median. Before timing, the harness checks
+  that every storage returns the same result as plain storage; no run reported a
+  mismatch.
 - Values are random and below 2^31. `Option` vectors are 50% `None` at random.
-  Element counts are 4 Ki, 256 Ki, 4 Mi and 32 Mi; with plain `Option<u32>`
-  that is 32 KiB, 2 MiB, 32 MiB and 256 MiB, and half that with a niche.
+  Element counts are 4 Ki, 256 Ki, 4 Mi and 32 Mi; with plain `Option<u32>` that
+  is 32 KiB, 2 MiB, 32 MiB and 256 MiB, and half that with a niche.
 - † marks rows where some storage's min-max spread exceeds 15% of its median.
   Most are at 4 Mi elements, which straddle the 30 MiB L3.
 
@@ -161,10 +168,10 @@ Sizes:
 ### Headline charts
 
 Speed relative to plain storage; above 1 is faster. The line marks plain.
-x-axis: `sum_opt_map` 32 Mi, `count_roots` 4 Ki, `chase_opt` 4 Mi (†), `make_all`
-32 Mi, `count_some` 4 Ki, `sum_vals` 4 Ki, `count_lt` 4 Ki, `sort` 256 Ki,
-`chase` 4 Ki, `accum`. Values come from run 3 (`u32` from the nightly run,
-which includes the pattern type).
+x-axis: `sum_opt_map` 32 Mi, `count_roots` 4 Ki, `chase_opt` 4 Mi (†),
+`make_all` 32 Mi, `count_some` 4 Ki, `sum_vals` 4 Ki, `count_lt` 4 Ki, `sort`
+256 Ki, `chase` 4 Ki, `accum`. Values come from run 3 (`u32` from the nightly
+run, which includes the pattern type).
 
 ```mermaid
 xychart-beta
@@ -287,10 +294,10 @@ xychart-beta
 
 - **The gains do not depend on the encoding.** Every niche encoding halves
   `Option<W>`, and every one gains the same where `Option<W>` is stored:
-    - memory-bound scans and writes: 1.4-1.9×;
-    - working sets that drop below a cache level (`chase_opt` at 256 Ki and
-      4 Mi, runs 1-3): 1.8-3.2× for 32-bit types, 1.2-1.6× for 64-bit;
-    - a struct with an `Option<W>` field: 1.46× even in L1 for 32-bit types.
+  - memory-bound scans and writes: 1.4-1.9×;
+  - working sets that drop below a cache level (`chase_opt` at 256 Ki and 4 Mi,
+    runs 1-3): 1.8-3.2× for 32-bit types, 1.2-1.6× for 64-bit;
+  - a struct with an `Option<W>` field: 1.46× even in L1 for 32-bit types.
 - **The `if let` sum is a codegen effect.** `sum_opt` runs 2-3× faster with any
   niche at 4 Ki, where the branch predictor learns the repeating pattern, and
   7-20× faster at larger sizes. LLVM leaves the plain loop scalar, with an
@@ -298,27 +305,26 @@ xychart-beta
   branch-free (`sum_opt_map`), the plain loop compiles to `cmov` (scalar for
   32-bit types, vectorized for `i64`), and the gap in cache shrinks to
   0.77-1.63×.
-- **Counting `Some` in L1 is slower with every niche layout**, the pattern
-  type included (0.51-0.82×): a layout effect, not an encoding effect.
+- **Counting `Some` in L1 is slower with every niche layout**, the pattern type
+  included (0.51-0.82×): a layout effect, not an encoding effect.
 - **The encoding decides the cost on plain values:**
-    - in the single-function probes, complement and sign flip compare at no
-      cost. In vectorized loops this holds for `u32` not (`count_lt`
-      0.99-1.00) and `i64` flip (1.24-1.98), but not for `i32` flip
-      (0.83-0.90) or `u64` not (0.80-0.92). [INFERENCE] The baseline SSE2
-      instruction set has only a signed 32-bit vector compare and no 64-bit
-      one, so the cost depends on which compare each layout needs;
-    - sorting barely separates them: shift, not and flip all sort at
-      0.93-1.04×;
-    - shift adds an instruction per operand of every comparison (`count_lt`
-      0.48-0.93);
-    - swap is the slowest on plain values (sorting 0.49-0.92, `count_lt` down
-      to 0.28);
-    - plain arithmetic reads cost one instruction with every encoding:
-      `sum_vals` in L1 at 0.55-0.75 (64-bit `not`/`flip` 0.89-1.02), and a
-      dependent `chase` in L1 at 0.75-0.98.
-- **Hazard in register-only fallible chains.** In `accum`, sign flip ran at
-  0.60 (`i32`) and 0.33 (`i64`), and swap at 0.25-0.48; complement ran at 1.00.
-  In the `i64` flip loop LLVM materializes the niche-encoded `Option` result (0
+  - in the single-function probes, complement and sign flip compare at no cost.
+    In vectorized loops this holds for `u32` not (`count_lt` 0.99-1.00) and
+    `i64` flip (1.24-1.98), but not for `i32` flip (0.83-0.90) or `u64` not
+    (0.80-0.92). [INFERENCE] The baseline SSE2 instruction set has only a signed
+    32-bit vector compare and no 64-bit one, so the cost depends on which
+    compare each layout needs;
+  - sorting barely separates them: shift, not and flip all sort at 0.93-1.04×;
+  - shift adds an instruction per operand of every comparison (`count_lt`
+    0.48-0.93);
+  - swap is the slowest on plain values (sorting 0.49-0.92, `count_lt` down to
+    0.28);
+  - plain arithmetic reads cost one instruction with every encoding: `sum_vals`
+    in L1 at 0.55-0.75 (64-bit `not`/`flip` 0.89-1.02), and a dependent `chase`
+    in L1 at 0.75-0.98.
+- **Hazard in register-only fallible chains.** In `accum`, sign flip ran at 0.60
+  (`i32`) and 0.33 (`i64`), and swap at 0.25-0.48; complement ran at 1.00. In
+  the `i64` flip loop LLVM materializes the niche-encoded `Option` result (0
   meaning `None`) and tests it again instead of reusing the validation's
   comparison, with branches on the dependency chain. Plain storage carries a
   separate flag. `PLAN.md`'s `Result<T, ()>` forms use the same niche, so
@@ -706,16 +712,16 @@ to `cmp edi, 2147483641`.
 ### Unexplained results
 
 - `u64` `add_validated` and `make_all` at 256 Ki: run 3 measured every niche
-  encoding at 0.20-0.33×, while run 2 measured `raw + 5` at 1.18× and 1.15×
-  with the same code and the same plain time (0.507 against 0.502 ns). The
-  spreads are small within each run. [INFERENCE] The placement of the three
-  arrays in memory (4 KiB aliasing between loads and stores) differs between
-  runs. It should be rechecked before relying on this row either way.
+  encoding at 0.20-0.33×, while run 2 measured `raw + 5` at 1.18× and 1.15× with
+  the same code and the same plain time (0.507 against 0.502 ns). The spreads
+  are small within each run. [INFERENCE] The placement of the three arrays in
+  memory (4 KiB aliasing between loads and stores) differs between runs. It
+  should be rechecked before relying on this row either way.
 - Rows at 4 Mi elements straddle the L3 and carry most † marks; the pointer
   chases there are sensitive to page placement.
 - `add_validated` and `make_all` at 4 Mi are slower with a niche (0.77-0.90×)
-  for 32-bit types (`u32` in all three runs), although the niche writes half
-  the bytes.
+  for 32-bit types (`u32` in all three runs), although the niche writes half the
+  bytes.
 
 ## Consequences
 
@@ -728,8 +734,8 @@ to `cmp edi, 2147483641`.
   excludes a value; Q22 should point here when `PLAN.md` is next revised.
 - When implemented, the assembly suite (ADR 0019) compares niche storage with
   hand-written encoded code, not with raw code, and keeps a negative control
-  without it. It must include a register-only chain of fallible operations
-  (the `accum` hazard) for each encoding.
+  without it. It must include a register-only chain of fallible operations (the
+  `accum` hazard) for each encoding.
 - The e2e suite needs: `size_of::<Option<W>>()`, round trips at both domain
   edges and at the value mapped to 0, the encoding chosen at every pointer
   width, generic wrappers, and the panic of a raw value outside the domain

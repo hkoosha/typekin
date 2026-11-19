@@ -129,7 +129,9 @@ Notes:
 ### Setup
 
 - x86-64 Linux, `rustc 1.101.0-nightly (708c94ef0 2026-11-03)`, edition 2024.
+
 - `serde`, `serde_core`, and `serde_derive` 1.0.229; `serde` with `derive`.
+
 - Assembly per opt-level `L`:
 
   ```sh
@@ -139,6 +141,7 @@ Notes:
 
 - Count: the probe's instructions plus those of every function in the same
   assembly file it references, transitively; labels and directives excluded.
+
 - A unit test checked that both pairs of probes agree on the raw values `0`,
   `0x0100_0000`, `0x0100_0100`, `0xFFFF_FEFF`, `0x1234_5678 & !(1 << 8)`, and
   `0x8000_0200`.

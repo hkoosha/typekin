@@ -7,13 +7,12 @@ Revised the same day:
 - regular forms, how each `enforcement` value handles failure, and no operation
   helpers (§3.3, §3.6, L7-L9, L11-L13, L16, L21-L27);
 - storage that tells LLVM the domain (§4.4, L10);
-- opt-in `unsafe` and where undefined behavior can arise (§4.5, §4.6, L14,
-  L15);
+- opt-in `unsafe` and where undefined behavior can arise (§4.5, §4.6, L14, L15);
 - blind trust replaced by friends with a typekin domain (§3.7, L17-L20);
 - two domains, the API domain and the accepted domain (§3.8, L28, L29);
-- answers on `refine`, the error type, panic messages, construction at
-  `total`, duplicates, `_eq`/`_cmp` and `of()` (L30-L36), on `lax` and
-  `strict_*` (L37-L40), and on checked forms (L41-L43), and future work (§13).
+- answers on `refine`, the error type, panic messages, construction at `total`,
+  duplicates, `_eq`/`_cmp` and `of()` (L30-L36), on `lax` and `strict_*`
+  (L37-L40), and on checked forms (L41-L43), and future work (§13).
 
 §7 lists the open questions by the phase that needs them.
 
@@ -30,24 +29,23 @@ Each type gets one `enforcement` (L21, L25):
   Typekin's own checks always run. Failures panic.
 - `total`: like `strict`, but a failure is returned as `Result`; nothing panics.
 
-Every operation that can fail, before proofs, has a checked form named and
-typed as in core: `checked_op()` returns `Option<T>`, where T is the operation's
-value (`Self`, or the target of the `produce` callback), and typekin never
-nests it (L42, L43). `with = checked_all` adds a checked form to every other
-operation too. Beside it there is exactly one regular form:
+Every operation that can fail, before proofs, has a checked form named and typed
+as in core: `checked_op()` returns `Option<T>`, where T is the operation's value
+(`Self`, or the target of the `produce` callback), and typekin never nests it
+(L42, L43). `with = checked_all` adds a checked form to every other operation
+too. Beside it there is exactly one regular form:
 
 - where a trait exists (`a + b`, `-a`, `a += b`, …), the trait impl. No inherent
   method duplicates it, whatever its signature (`add()` is not generated);
-- otherwise (`pow()`, `abs()`, `ilog2()`, …), the named method. It keeps its
-  own value type (`ilog2()` still returns `u32`); the only change to its output
-  is that it may return `Result` (L12).
+- otherwise (`pow()`, `abs()`, `ilog2()`, …), the named method. It keeps its own
+  value type (`ilog2()` still returns `u32`); the only change to its output is
+  that it may return `Result` (L12).
 
 A regular form's body is the level's checked computation, followed by a
 translation to the form's output. One emitter writes both into the form, and no
-helper function sits between them (L16). The level also decides the
-translation, that is, whether a failure panics or is returned as `Result` (L24,
-L25). That is not a profile, and it does not depend on what `checked_op()`
-returns (§3.6).
+helper function sits between them (L16). The level also decides the translation,
+that is, whether a failure panics or is returned as `Result` (L24, L25). That is
+not a profile, and it does not depend on what `checked_op()` returns (§3.6).
 
 Stage 2: typekin knows the domain, rustc does not. Proofs with formal evidence
 remove as many checks as they can. That covers typekin's validation at every
@@ -56,17 +54,17 @@ rustc's. Generated code is also rewritten wherever a different shape lets rustc
 and LLVM see the domain, so that they remove checks themselves (§4.4).
 
 Blind trust goes. Instead, a friend can be marked as a typekin type with a
-generated domain. Construction from it is validated `Make` that skips the
-checks this domain already guarantees, and the friend's value is always
-trusted to lie inside its domain (§3.7).
+generated domain. Construction from it is validated `Make` that skips the checks
+this domain already guarantees, and the friend's value is always trusted to lie
+inside its domain (§3.7).
 
 ## 2. Two kinds of checks
 
 ### 2.1 rustc's checks
 
-Probe (throwaway, deleted): stable 1.99.1, `-O`,
-`-C overflow-checks=on|off`, `-C debug-assertions=off`, on `i32`/`u32` values
-passed through `black_box`, with each panic caught by `catch_unwind`.
+Probe (throwaway, deleted): stable 1.99.1, `-O`, `-C overflow-checks=on|off`,
+`-C debug-assertions=off`, on `i32`/`u32` values passed through `black_box`,
+with each panic caught by `catch_unwind`.
 
 | Operation                                                      | `overflow-checks=on`                                | `off`               |
 |----------------------------------------------------------------|-----------------------------------------------------|---------------------|
@@ -85,8 +83,8 @@ The following never panicked in either build:
 
 - `MIN.wrapping_div(-1)` = `MIN` and `MIN.wrapping_rem(-1)` = `0`.
 - `MIN.wrapping_neg()` = `MIN.wrapping_abs()` = `MIN`.
-- `checked_div`, `checked_rem`, `checked_neg` and `checked_abs` return `None`
-  at `MIN` with `-1`.
+- `checked_div`, `checked_rem`, `checked_neg` and `checked_abs` return `None` at
+  `MIN` with `-1`.
 - `overflowing_div` = `(MIN, true)`, `overflowing_rem` = `(0, true)`, and
   `saturating_div` = `MAX`.
 - `unsigned_abs`, `abs_diff`, `midpoint` and `signum`.
@@ -142,19 +140,19 @@ So `lax` keys on `debug_assertions`, and no level reads `overflow-checks`.
   `circular`/`delta` → `PrimitiveWrapping`, `wrapping` → `WrapperWrapping`
   (`Wrapping` storage), `sequential` → `Checked`. `point` and `nominal` keep the
   previous profile's choice.
-    - The choice applies to the whole wrapper: helpers, shifts, `Neg`,
-      `core_int` and the proof policy.
-    - Only facet operator slots carry their own choice
-      (`src/integral_cfg.rs:397-420`).
+  - The choice applies to the whole wrapper: helpers, shifts, `Neg`, `core_int`
+    and the proof policy.
+  - Only facet operator slots carry their own choice
+    (`src/integral_cfg.rs:397-420`).
 - `Neg` has its own match (`integral_items.rs:790-822`). `abs` is a `core_int`
   forward, `raw.abs()`, under every profile.
 - `core_int` forwards (table at `src/integral_forward.rs:738-897`) validate only
   the result. None of them checks a precondition before the call.
-    - Class B: `pow`, `abs`, `next_power_of_two`, `next_multiple_of` (overflow).
-    - Class A: `ilog*`, signed `isqrt`, `div_euclid`, `rem_euclid`, `div_ceil`,
-      `next_multiple_of` by 0, `saturating_div`,
-      `{wrapping,overflowing}_{div,rem}{,_euclid}` by 0, `strict_*`, and the
-      nightly `funnel_*`.
+  - Class B: `pow`, `abs`, `next_power_of_two`, `next_multiple_of` (overflow).
+  - Class A: `ilog*`, signed `isqrt`, `div_euclid`, `rem_euclid`, `div_ceil`,
+    `next_multiple_of` by 0, `saturating_div`,
+    `{wrapping,overflowing}_{div,rem}{,_euclid}` by 0, `strict_*`, and the
+    nightly `funnel_*`.
 - `Step` (`with = range`, `src/integral_impls.rs:153-238`) does not override
   `forward` or `backward`. Core's default
   `forward_checked(..).expect("overflow in Step::forward")` therefore panics in
@@ -253,17 +251,17 @@ body, not into a function of its own (L16):
   `zz_lib::Forward`, removed with `without = fn_pow` or
   `without = fn_checked_add`.
 - **No operation helpers (L16).** Today each operator's body sits in a private
-  helper: `_add(&self, raw)`, `_neg`, `_not`, `_{op}_wrapping` and the
-  `_proven` siblings (`src/integral_items.rs:85-291`, `:771-822`). Three impls
-  per operator (`Self`, raw and friend right-hand sides) and their assignment
-  forms call that helper.
-    - The helpers only deduplicate. They have validated every call since the
-      first commit (`ce1d57a`), so chaining them never deferred validation.
-      ADR 0022 records "validate only the final value of a chain" as rejected,
-      with `map`/`try_map` covering that need.
-    - The per-right-hand-side `{Op}Rhs` bodies now hold the shared code, and
-      §3.6 needs separate bodies per right-hand side anyway.
-    - The helpers go, and so do the `fn_math_*` flags that switch them (§2.3).
+  helper: `_add(&self, raw)`, `_neg`, `_not`, `_{op}_wrapping` and the `_proven`
+  siblings (`src/integral_items.rs:85-291`, `:771-822`). Three impls per
+  operator (`Self`, raw and friend right-hand sides) and their assignment forms
+  call that helper.
+  - The helpers only deduplicate. They have validated every call since the first
+    commit (`ce1d57a`), so chaining them never deferred validation. ADR 0022
+    records "validate only the final value of a chain" as rejected, with
+    `map`/`try_map` covering that need.
+  - The per-right-hand-side `{Op}Rhs` bodies now hold the shared code, and §3.6
+    needs separate bodies per right-hand side anyway.
+  - The helpers go, and so do the `fn_math_*` flags that switch them (§2.3).
 
 ### 3.4 `strict` and `total`: check first, per operation
 
@@ -329,8 +327,8 @@ trait, such as the `core_int` forwards `pow`, `abs`, `ilog2`, `rotate_left` and
 `wrapping_add`. For those, the translation only decides between their own type
 and `Result` of it (L12). At `total` it covers construction too (L33): `make`
 and `map` return `Result`, and `From` conversions, whose trait fixes `T`, are
-not generated where construction can fail. A friend's `of()` keeps returning
-`T` (L36).
+not generated where construction can fail. A friend's `of()` keeps returning `T`
+(L36).
 
 ```rust
 // One impl per right-hand side; `Add<T>` and `AddAssign<T>` forward to it.
@@ -375,14 +373,13 @@ value (L25):
   that failure surfaces.
 - The level decides both what the computation checks, and so whether the
   operation can fail, and how a failure surfaces (L24).
-- **Per right-hand side.** `_div` for `Percent / Percent` and for
-  `Percent / u8` are separate functions with separate return types, so
-  `Div<Percent>` and `Div<u8>` can have different `Output`s (L29). Facet slots
-  work the same way.
+- **Per right-hand side.** `_div` for `Percent / Percent` and for `Percent / u8`
+  are separate functions with separate return types, so `Div<Percent>` and
+  `Div<u8>` can have different `Output`s (L29). Facet slots work the same way.
 - **Bitflag.** The enum's `Shl`/`Shr<usize>` forward to the value type's
   operators and take their `Output`.
-- **Constness.** The translation (`match`, panic) is valid in `const`.
-  Constness follows the `konst_*` flags, as today.
+- **Constness.** The translation (`match`, panic) is valid in `const`. Constness
+  follows the `konst_*` flags, as today.
 - [INFERENCE] The unwrap of a computation that always gives `Ok` folds away at
   opt-level ≥ 1. Phase 2's assembly tests check it.
 - **No panics.** At `total`, typekin's generated operations never panic; user
@@ -409,8 +406,8 @@ only where typekin itself checks.
 returning `T` and panics on failure, as today, and a wrapper behaves like its
 raw value (L27, PHILOSOPHY.md). Only `total` changes signatures:
 
-- every regular form whose operation can fail returns `Result<T, ()>`
-  (`a + b`, `-a`, `pow()`, `rotate_left()` and the rest);
+- every regular form whose operation can fail returns `Result<T, ()>` (`a + b`,
+  `-a`, `pow()`, `rotate_left()` and the rest);
 - `+=` and `Step` disappear where the operation can fail.
 
 README, the examples and the `src/e2e` tests keep their `a + b`.
@@ -434,30 +431,36 @@ type with a typekin-generated domain" (L18; spelling Q32):
 - **A property of the friend, not a capability.** It applies to whatever the
   friend can do: construction (`Make`) and, where Q31 finds a use, the
   right-hand side of `Math` and `Bit`.
+
 - **Construction is domain-aware validated `Make`.** The target skips every
   check the friend's domain already guarantees and validates the rest. Nothing
   has to be contained, and partial overlap is not an error. The exception is
   `total`: there `of()` cannot report a failure, so the friend qualifies only
   when nothing is left to check (L36).
+
 - **The friend's domain is always trusted (L19).** Typekin never checks what
   that domain guarantees, even when user `unsafe` code built an invalid friend
   value: with a friend domain of `1..4`, the target never tests for 0. Two
   limits:
-    - the safe storage path still tests zero for `NonZero` storage
-      (`NonZeroX::new`). LLVM folds that test where the friend's storage
-      tells it the value is not zero (§4.4), and under `unsafe_code = allow`,
-      U2 removes it;
-    - a `lax` friend publishes no domain (L38), so the annotation rejects it.
+  - the safe storage path still tests zero for `NonZero` storage
+    (`NonZeroX::new`). LLVM folds that test where the friend's storage tells it
+    the value is not zero (§4.4), and under `unsafe_code = allow`, U2 removes
+    it;
+  - a `lax` friend publishes no domain (L38), so the annotation rejects it.
+
 - **Where the domain comes from.** Every integral wrapper, bitflag value types
   included, already publishes hidden `__TYPEKIN_WITHIN_V1_*` constants for
   `Within` (ADR 0024).
-    - A friend without them (not a typekin type, or `without = within_source`)
-      fails to compile at the annotation.
-    - A friend whose form is opaque (callbacks, or beyond the form caps) gets
-      full validation, apart from what its 8-bit table proves.
+  - A friend without them (not a typekin type, or `without = within_source`)
+    fails to compile at the annotation.
+  - A friend whose form is opaque (callbacks, or beyond the form caps) gets full
+    validation, apart from what its 8-bit table proves.
+
 - **How checks are skipped** is open (Q31).
-- **`Within`** is the case where nothing is left to check, plus the
-  requirement that nothing is (Q33).
+
+- **`Within`** is the case where nothing is left to check, plus the requirement
+  that nothing is (Q33).
+
 - **`Make` only where it makes sense (L20).** A capability implies `Make` only
   when the capability can already reach the friend's value through valid
   operations, so that `Make` adds no power. Q30 confirms each row:
@@ -476,13 +479,14 @@ type with a typekin-generated domain" (L18; spelling Q32):
   The identity argument for `Math` and `Bit` needs the identity (0, 1 or all
   ones) to be valid in the target's domain. `Math` has implied `Make` without
   that condition since ADR 0008.
-- **Text** loses blind trust without a replacement until Phase 10. A text
-  friend with a typekin text domain is part of that phase.
+
+- **Text** loses blind trust without a replacement until Phase 10. A text friend
+  with a typekin text domain is part of that phase.
 
 ### 3.8 Two domains: the API domain and the accepted domain
 
-A type has two domains (L28): the API domain, written `domain`, and the
-accepted domain, written `refine` (L30).
+A type has two domains (L28): the API domain, written `domain`, and the accepted
+domain, written `refine` (L30).
 
 | Domain          | Decides                                                                                                                                                                                                       |
 |-----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -502,8 +506,8 @@ accepted domain, written `refine` (L30).
   admits but the accepted domain rejects are no longer accepted: `try_make`
   returns `Err` for them, `make` panics, and deserializing them fails.
 - **An operation the API declares infallible must stay infallible** under the
-  accepted domain. Its `T` signature has no way to report a result that only
-  the narrowing rules out; Q37 decides what happens when narrowing breaks this.
+  accepted domain. Its `T` signature has no way to report a result that only the
+  narrowing rules out; Q37 decides what happens when narrowing breaks this.
 - **An operation that can fail in the API, but is proven closed over the
   accepted domain,** keeps its `Result` signature (always `Ok`) and loses its
   runtime check. That is the optimization before the API change.
@@ -539,9 +543,9 @@ All obligations must hold at every pointer width, for valid operands.
 - Where the emitted form keeps rustc's own class-A test (signed `/`, `ilog*`,
   `isqrt`), that test can no longer fire. LLVM removes it only when the storage
   type tells it why (§4.4):
-    - `NonZero` storage removes the zero test;
-    - the signed `MIN / -1` test goes only when the storage excludes `MIN` from
-      the dividend or `-1` from the divisor.
+  - `NonZero` storage removes the zero test;
+  - the signed `MIN / -1` test goes only when the storage excludes `MIN` from
+    the dividend or `-1` from the divisor.
 - Raw and friend right-hand sides only have `Rhs::Full`, as today: a friend's
   domain is not visible at expansion.
 - At `invariant`, rustc's checks stay as written even when no overflow is proven
@@ -574,8 +578,8 @@ Cost depends on interval count, not value count (§8). Proposal:
 
 Typekin can also rewrite generated code so that rustc and LLVM see part of the
 domain, and LLVM then removes checks by itself. That includes rustc's own
-class-A tests, which no safe code can remove otherwise (§4.1), and bounds
-checks in the user's code, which typekin's proofs never reach.
+class-A tests, which no safe code can remove otherwise (§4.1), and bounds checks
+in the user's code, which typekin's proofs never reach.
 
 Without `unsafe` (`assert_unchecked`, `unreachable_unchecked`, `new_unchecked`;
 §4.5 covers the opt-in), there are two channels:
@@ -583,8 +587,8 @@ Without `unsafe` (`assert_unchecked`, `unreachable_unchecked`, `new_unchecked`;
 - **The storage type's validity range.** rustc passes it to LLVM as `range` on
   parameters and `!range` on loads, so it survives calls and memory.
 - **A branch that dominates the use inside one inlined body**, such as a
-  validation that has just run. This already happens today, and the fact is
-  lost at the next store or call.
+  validation that has just run. This already happens today, and the fact is lost
+  at the next store or call.
 
 So the knowledge has to live in the storage type. It is chosen where `NonZero`
 storage is chosen today (`Cfg::requires_non_zero_storage`,
@@ -621,9 +625,9 @@ and `Copy`. Extra time per type over plain storage:
 | 1 024              | 32 ms       | 45 ms       |
 | 4 096              | 172 ms      | 315 ms      |
 
-For comparison, typekin's expansion of one type takes about 6 ms (§8).
-Deriving `Debug`, `Hash`, `Ord` and the like on the enum roughly doubled the
-4 096 row, so traits go through `raw()` instead.
+For comparison, typekin's expansion of one type takes about 6 ms (§8). Deriving
+`Debug`, `Hash`, `Ord` and the like on the enum roughly doubled the 4 096 row,
+so traits go through `raw()` instead.
 
 Encodings:
 
@@ -637,14 +641,14 @@ Encodings:
 Rules if adopted:
 
 - **One storage type per wrapper.** Proposed precedence: enum, which subsumes
-  `NonZero` when the hull excludes 0; then `NonZero`; then `Wrapping`.
-  Wrapping arithmetic works on the raw value either way.
+  `NonZero` when the hull excludes 0; then `NonZero`; then `Wrapping`. Wrapping
+  arithmetic works on the raw value either way.
 - **The enum covers every value of the hull, holes included.**
-    - Holes stay validation's job.
-    - A value outside the hull cannot be stored at all. That test runs on every
-      construction path, domain-aware friends included, and folds where the
-      friend's domain implies it. It is never guarded (as for zero in `NonZero`
-      storage under `lax`, §3.5).
+  - Holes stay validation's job.
+  - A value outside the hull cannot be stored at all. That test runs on every
+    construction path, domain-aware friends included, and folds where the
+    friend's domain implies it. It is never guarded (as for zero in `NonZero`
+    storage under `lax`, §3.5).
 - **Same hull at every pointer width**, or no enum storage.
 - **Existing rewritten-storage rules carry over:** a private field, no
   `AsRef<raw>`, and `raw()` returns the primitive. Traits on the wrapper go
@@ -655,10 +659,9 @@ Rules if adopted:
   the wrapper (FFI, `bytemuck`, `transmute`) becomes UB; today it is only an
   invalid value. `Option<Wrapper>` can shrink. Both are observable layout facts
   and need documenting.
-- **Limits.** LLVM learns one interval plus single excluded values, and
-  nothing at opt-level 0. Holes, `mul`, callbacks and closure under an
-  operation remain typekin's proofs. The API (L29) never depends on what LLVM
-  folds.
+- **Limits.** LLVM learns one interval plus single excluded values, and nothing
+  at opt-level 0. Holes, `mul`, callbacks and closure under an operation remain
+  typekin's proofs. The API (L29) never depends on what LLVM folds.
 
 ### 4.5 Opt-in `unsafe` (`unsafe_code = allow`)
 
@@ -692,20 +695,20 @@ Forms:
 | U5 `transmute` from the raw value                                                                      | enum storage construction after validation                         | the `match`                                                                                     |
 | U6 pattern-type storage                                                                                | `nightly` Cargo feature only; an incomplete internal rustc feature | enum storage, at any hull size                                                                  |
 
-- **U1 assumes only pure, cheap facts, never callbacks.** An assumed
-  expression may not be removed when it contains a call.
+- **U1 assumes only pure, cheap facts, never callbacks.** An assumed expression
+  may not be removed when it contains a call.
 - **Debug builds still check.** The `debug_assert!` in `_proven` and `_within`
   stays, and each U form gets a `debug_assert!` of its fact, so debug builds
   panic before reaching UB. [INFERENCE] std's own precondition checks on
   `assert_unchecked`, `new_unchecked` and `unchecked_*` also fire when debug
   assertions are on.
-- **ADR 0003's objections** to `assert_unchecked` were `unsafe` on every
-  access, possible pessimization of unrelated code, and correctness invisible
-  to typekin's tests. The answers here:
-    - the setting is opt-in;
-    - the assembly tests compare it against the safe output, so a
-      pessimization shows up;
-    - Miri runs over it (Phase 8).
+- **ADR 0003's objections** to `assert_unchecked` were `unsafe` on every access,
+  possible pessimization of unrelated code, and correctness invisible to
+  typekin's tests. The answers here:
+  - the setting is opt-in;
+  - the assembly tests compare it against the safe output, so a pessimization
+    shows up;
+  - Miri runs over it (Phase 8).
 
 ### 4.6 Undefined behavior: today and with the opt-in
 
@@ -721,9 +724,9 @@ one of these ways:
 
 - **Correction.** ADR 0003 ("Rejected alternatives") says that a wrong proof
   with `NonZero` storage "reaches `new_unchecked`, i.e. UB". That is stale.
-  `storage_expression` (`src/integral.rs:792-822`) builds `NonZero` storage
-  with `NonZeroX::new` and panics on zero, so today a wrong proof panics there.
-  Phase 9 fixes the ADR.
+  `storage_expression` (`src/integral.rs:792-822`) builds `NonZero` storage with
+  `NonZeroX::new` and panics on zero, so today a wrong proof panics there. Phase
+  9 fixes the ADR.
 - **Zero in `NonZero` storage today** is UB only through user `unsafe` code;
   every typekin path panics instead. With the opt-in, typekin's own paths can
   reach UB, as the table lists.
@@ -734,94 +737,117 @@ From the user, 2026-11-08:
 
 - **L1.** Levels: `lax`, `invariant` (the user's "auto"), and a strict end, the
   user's "pedantic", which L25 splits into `strict` and `total`.
+
 - **L2.** The middle level leaves rustc's checks to rustc and always runs
   typekin's checks.
+
 - **L3.** `lax` treats rustc's checks like the middle level and guards typekin's
   checks with `debug_assertions`.
+
 - **L4.** `strict` and `total` (the user's "pedantic") always run typekin's
   checks, assume rustc checks nothing (overflow and `/ 0` included), and do
   those checks themselves.
-- **L5.** Every operation has a regular form; every operation that can fail
-  also has a checked form (L42, L43), which does not nest `Option`/`Result`.
-  (Its last clause, "where the regular form returns a `Result`, both forms have
-  the same signature", is superseded by L42: the checked form returns
-  `Option`, as in core.)
+
+- **L5.** Every operation has a regular form; every operation that can fail also
+  has a checked form (L42, L43), which does not nest `Option`/`Result`. (Its
+  last clause, "where the regular form returns a `Result`, both forms have the
+  same signature", is superseded by L42: the checked form returns `Option`, as
+  in core.)
+
 - **L6.** Stage 2 removes as many checks as possible, with evidence and closure
   proofs: typekin's checks, and at `strict` and `total` also the stand-ins for
   rustc's.
+
 - **L7.** A regular form's body is the level's computation followed by a
   translation to the form's output. The translation is kept separate from
   everything else. (L16: no helper function sits between them.)
+
 - **L8.** The translation works as follows:
-    - same type on both sides: nothing to translate;
-    - `T` to `Result<T, ()>`: wrap in `Ok`;
-    - `Result<T, ()>` to `T`: no impl by default; panic on `Err` only when the
-      user asks for it. L22 supersedes the default: at `invariant` a failing
-      operation panics, and `Result` comes only at `total`.
+  - same type on both sides: nothing to translate;
+  - `T` to `Result<T, ()>`: wrap in `Ok`;
+  - `Result<T, ()>` to `T`: no impl by default; panic on `Err` only when the
+    user asks for it. L22 supersedes the default: at `invariant` a failing
+    operation panics, and `Result` comes only at `total`.
+
 - **L9.** Whether a regular form returns an error or panics does not depend on
-  what `checked_op()` returns. (Its first half, "does not depend on the
-  level", is superseded by L24: the level now implies it.)
+  what `checked_op()` returns. (Its first half, "does not depend on the level",
+  is superseded by L24: the level now implies it.)
+
 - **L10.** Generated code is rewritten wherever a different shape shares the
   domain with rustc and, through it, LLVM, so that more optimizations apply.
+
 - **L11.** No inherent method duplicates a trait impl, with or without a
   different signature: `add()` is dropped, leaving `impl Add` and
   `checked_add()`.
-- **L12.** A named form without a trait (`pow()`, `ilog2()`) keeps its own
-  value type: `Self` for `pow`, `u32` for `ilog2`, `(Self, bool)` for
-  `overflowing_add`. The only change to its output is the failure translation
-  of §3.6, `T` or `Result<T, ()>`. It never takes an arbitrary output type:
-  that belongs to operators, through `produce` or a type the operator already
+
+- **L12.** A named form without a trait (`pow()`, `ilog2()`) keeps its own value
+  type: `Self` for `pow`, `u32` for `ilog2`, `(Self, bool)` for
+  `overflowing_add`. The only change to its output is the failure translation of
+  §3.6, `T` or `Result<T, ()>`. It never takes an arbitrary output type: that
+  belongs to operators, through `produce` or a type the operator already
   produces (a bitflag's `Flag | Flag` gives the value type).
-- **L13.** There is no free-form output-type setting. Whether panics are
-  allowed comes from the level (L24). It is not a profile: profiles describe
-  numerical behavior (wrapping, a delta, a sequence), while panicking is
-  runtime and language behavior.
+
+- **L13.** There is no free-form output-type setting. Whether panics are allowed
+  comes from the level (L24). It is not a profile: profiles describe numerical
+  behavior (wrapping, a delta, a sequence), while panicking is runtime and
+  language behavior.
+
 - **L14.** An off-by-default setting lets typekin emit `unsafe` code where it
   gives faster code (§4.5).
-- **L15.** The plan documents where undefined behavior can arise, today and
-  with that setting (§4.6).
+
+- **L15.** The plan documents where undefined behavior can arise, today and with
+  that setting (§4.6).
+
 - **L16.** There are no operation helper functions. Today's private helpers only
   deduplicate a body that several impls share; chaining them never deferred
-  validation. Each form carries its own body, shared per right-hand side
-  through the `{Op}Rhs` dispatch.
+  validation. Each form carries its own body, shared per right-hand side through
+  the `{Op}Rhs` dispatch.
+
 - **L17.** Blind trust goes: the `unsafe` friend capability, `with_blind_trust`
   and `_blind_trust`, in every family.
+
 - **L18.** It is replaced by a per-friend annotation saying the friend is a
   typekin type with a generated domain. Construction from such a friend is
   validated `Make` that may skip the checks the friend's domain already
   guarantees.
+
 - **L19.** A friend's value is always trusted to lie inside the friend's
   declared domain. Typekin never checks it, even when user `unsafe` code
   produced an invalid value: with a friend domain of `1..4`, typekin never
   assumes or tests for 0.
+
 - **L20.** A capability implies `Make` only where that makes sense, decided per
-  capability, never as a blanket rule. `Math` qualifies, because
-  `0 + friend` already constructs.
-- **L21.** The key is `enforcement`, with the values `lax`, `invariant`, `strict`
-  and `total`. `invariant` adds over `lax` that the domain invariant is checked
-  in every build, and nothing beyond.
+  capability, never as a blanket rule. `Math` qualifies, because `0 + friend`
+  already constructs.
+
+- **L21.** The key is `enforcement`, with the values `lax`, `invariant`,
+  `strict` and `total`. `invariant` adds over `lax` that the domain invariant is
+  checked in every build, and nothing beyond.
+
 - **L22.** The default is `invariant`. Otherwise `a + b` is too painful and no
-  one will use the library: a wrapped value must superficially behave as its
-  raw value behaves in the language (L27). This reverses L8's default.
+  one will use the library: a wrapped value must superficially behave as its raw
+  value behaves in the language (L27). This reverses L8's default.
+
 - **L23.** Scope of `enforcement`:
-    - floats accept all four values. rustc's float arithmetic never panics, so
-      `strict` acts as `invariant`, and `total` differs only in returning
-      validation failures as `Result` (§3.4);
-    - bitflag accepts the key at the root and forwards it to its nested value
-      type, which rejects its own `enforcement`, as with `konst`;
-    - text takes the same four values as integral. Their meanings for text are
-      defined in Phase 10, where some values may end up behaving alike. Until
-      then text rejects the key rather than ignoring it.
-    - packed accepts `enforcement` and `unsafe_code` (Q26) and ignores both, so
-      its behavior stays the same. A packed record has no operators or
-      forwards for these keys to act on; `try_make` and Serde always validate,
-      and `make` and `with_*` build from fields that are valid by
-      construction. This is a deliberate exception to AGENTS.md's rule that
-      unsupported configuration gets a targeted diagnostic, and Phase 9
-      records it there.
+  - floats accept all four values. rustc's float arithmetic never panics, so
+    `strict` acts as `invariant`, and `total` differs only in returning
+    validation failures as `Result` (§3.4);
+  - bitflag accepts the key at the root and forwards it to its nested value
+    type, which rejects its own `enforcement`, as with `konst`;
+  - text takes the same four values as integral. Their meanings for text are
+    defined in Phase 10, where some values may end up behaving alike. Until then
+    text rejects the key rather than ignoring it.
+  - packed accepts `enforcement` and `unsafe_code` (Q26) and ignores both, so
+    its behavior stays the same. A packed record has no operators or forwards
+    for these keys to act on; `try_make` and Serde always validate, and `make`
+    and `with_*` build from fields that are valid by construction. This is a
+    deliberate exception to AGENTS.md's rule that unsupported configuration gets
+    a targeted diagnostic, and Phase 9 records it there.
+
 - **L24.** Panicking is not configured separately: the `enforcement` value
-  implies it. Checking and failure handling are too interleaved to be set in
-  two places.
+  implies it. Checking and failure handling are too interleaved to be set in two
+  places.
+
 - **L25.** The four values, as this table states them. Phase 0 copies the table
   verbatim into ADR 0028, and Phase 9 copies it verbatim into the docs:
 
@@ -832,128 +858,142 @@ From the user, 2026-11-08:
   | `strict`    | typekin, before the operation              | always               | panic                  | yes                 |
   | `total`     | typekin, before the operation              | always               | `Result`, never panics | yes                 |
 
-    - `strict` matches core's `strict_*` methods, which panic in every build.
-    - At `total`, a regular form that can fail returns `Result<T, ()>`, and
-      forms whose trait requires `T` (`+=`, `Step`) are dropped where the
-      operation can fail (R8).
-    - There is no value for typekin's failures as `Result` while rustc's `/ 0`
-      and overflow still panic: it would promise no panics and still panic.
-    - checked forms are the same at every value (R2). `produce` stays the value
-      conversion, and `unsafe_code` stays a separate key.
+  - `strict` matches core's `strict_*` methods, which panic in every build.
+  - At `total`, a regular form that can fail returns `Result<T, ()>`, and forms
+    whose trait requires `T` (`+=`, `Step`) are dropped where the operation can
+    fail (R8).
+  - There is no value for typekin's failures as `Result` while rustc's `/ 0` and
+    overflow still panic: it would promise no panics and still panic.
+  - checked forms are the same at every value (R2). `produce` stays the value
+    conversion, and `unsafe_code` stays a separate key.
+
 - **L26.** The docs stop calling `prove = [...]` a contract and call it a
   checked requirement. This was decided while the key was briefly named
-  `contract`, and stays after its rename to `enforcement`. PHILOSOPHY.md
-  already does; README, ADR 0003 and `examples/my_proven.rs` follow (Phase 0
-  for the ADR, Phase 9 for the rest).
+  `contract`, and stays after its rename to `enforcement`. PHILOSOPHY.md already
+  does; README, ADR 0003 and `examples/my_proven.rs` follow (Phase 0 for the
+  ADR, Phase 9 for the rest).
+
 - **L27.** By default, a wrapped value behaves on the surface as its raw value
   behaves in the language (PHILOSOPHY.md, "Wrapped Values Behave Like Their Raw
   Values by Default").
-- **L28.** A type has two domains (§3.8):
-    - the API domain decides the public API, that is, which operations are
-      infallible;
-    - the accepted domain decides validation and optimizations. It is a subset
-      of the API domain, never a proper superset, and equal to it by default.
 
-  Narrowing the accepted domain lets consumers optimize before they change
-  the public API. That it can reject values that used to be accepted is the
+- **L28.** A type has two domains (§3.8):
+  - the API domain decides the public API, that is, which operations are
+    infallible;
+  - the accepted domain decides validation and optimizations. It is a subset of
+    the API domain, never a proper superset, and equal to it by default.
+
+  Narrowing the accepted domain lets consumers optimize before they change the
+  public API. That it can reject values that used to be accepted is the
   consumer's decision, not typekin's, and the docs say so.
+
 - **L29.** A proof makes an operation infallible: an operation cannot fail in
-  the API when a proof over the API domain shows it, including its prechecks
-  at `strict` and `total`. This settles Q16. `prove = [...]` stays a checked
+  the API when a proof over the API domain shows it, including its prechecks at
+  `strict` and `total`. This settles Q16. `prove = [...]` stays a checked
   requirement over the same proofs.
+
 - **L30.** The API domain is `domain`, and the accepted domain is
   `refine = <domain expression>`. Expansion checks that `refine` is a subset of
   `domain`, equal or proper, at every pointer width, and fails with a
   counterexample otherwise. `valid` callbacks belong to `domain`, not `refine`.
   Const-callable callbacks in `refine` are future work (§13).
+
 - **L31.** The error type of regular forms that can fail is `()`, as in
-  `Result<T, ()>`, following today's `error = ()`. Checked forms return
-  `Option` (L42). An error enum whose variants may carry a value is future work
-  (§13).
+  `Result<T, ()>`, following today's `error = ()`. Checked forms return `Option`
+  (L42). An error enum whose variants may carry a value is future work (§13).
+
 - **L32.** Every runtime panic in generated code has one of exactly two
   messages:
-    - "precondition failed", when a check before the operation fails: a
-      precheck, or the validation of an input;
-    - "postcondition failed", when the validation of a computed result fails.
+  - "precondition failed", when a check before the operation fails: a precheck,
+    or the validation of an input;
+  - "postcondition failed", when the validation of a computed result fails.
 
   This includes the `debug_assert!`s in `_proven` and `_within`. The messages
-  are constant strings, never formatted and never carrying the bad value, so
-  the panic path stays small in assembly. The generator fixes one per panic
-  site. This is a hard requirement. rustc's own panics, left to rustc at `lax`
-  and `invariant`, keep rustc's messages. The final wording and an opt-in
-  formatting callback are future work (§13).
+  are constant strings, never formatted and never carrying the bad value, so the
+  panic path stays small in assembly. The generator fixes one per panic site.
+  This is a hard requirement. rustc's own panics, left to rustc at `lax` and
+  `invariant`, keep rustc's messages. The final wording and an opt-in formatting
+  callback are future work (§13).
+
 - **L33.** `total` covers construction too, in this plan: `make` and `map`
   return `Result`, and `From` conversions, whose trait fixes `T`, are not
   generated where construction can fail. A friend's `of()` is the exception
   (L36).
+
 - **L34.** Inherent methods that shadow a trait method go: the float `min`,
   `max` and `clamp` forwards wherever `Ord` exists. Bitflag's `union`,
-  `intersection` and `symmetric_difference` stay as an exception to L11,
-  because they are existing stable `const fn`s and trait methods cannot be on
-  stable.
+  `intersection` and `symmetric_difference` stay as an exception to L11, because
+  they are existing stable `const fn`s and trait methods cannot be on stable.
+
 - **L35.** `_eq` and `_cmp`, with their flags `fn_op_eq` and `fn_op_cmp`, go
   together with the operation helpers (L16).
+
 - **L36.** A friend's `of()` returns `T` at every `enforcement` value, never
   `Result`, so friendship stays an infallible contract (PHILOSOPHY.md). At
   `total`, where it may not panic either, the problem moves to the friend:
   `of()` accepts only a friend whose domain is known and proven to fit the
   accepted domain.
-    - It accepts a typekin friend whose published domain is a subset, through
-      the `Within` proof.
-    - It accepts a primitive friend whose whole range fits, decided at
-      expansion. The backing primitive `#el` fits only when the type has no
-      domain.
-    - Every other `Make` friend is rejected at `total`, by a diagnostic at the
-      friend's declaration or by the failing `Within` proof. Construction from
-      it goes through `try_make` or `TryFrom`.
-    - At `lax`, `invariant` and `strict`, `of()` validates as today and panics
-      with "precondition failed".
-    - Checking the domain of other friends is future work (§13).
+  - It accepts a typekin friend whose published domain is a subset, through the
+    `Within` proof.
+  - It accepts a primitive friend whose whole range fits, decided at expansion.
+    The backing primitive `#el` fits only when the type has no domain.
+  - Every other `Make` friend is rejected at `total`, by a diagnostic at the
+    friend's declaration or by the failing `Within` proof. Construction from it
+    goes through `try_make` or `TryFrom`.
+  - At `lax`, `invariant` and `strict`, `of()` validates as today and panics
+    with "precondition failed".
+  - Checking the domain of other friends is future work (§13).
+
 - **L37.** Under `lax`, a NaN-free float rejects NaN in every build; only the
   rest of its domain is guarded. `Eq`, `Ord` and `Hash` are generated on that
   promise, and `Ord`'s `partial_cmp().unwrap()` would panic on NaN.
+
 - **L38.** A `lax` type publishes no `Within` form and no 8-bit table; its
   constants give `lax` as the reason. A `lax` domain does not hold in release
   builds, so publishing it would spread `lax`'s risk to targets that are not
   `lax`. Hence these fail to compile:
-    - `Within` from a `lax` source;
-    - `of()` from a `lax` friend at `total` (L36);
-    - the typekin-domain annotation on a `lax` friend (§3.7);
-    - a packed window that holds a `lax` field and is narrower than the field's
-      raw type.
+  - `Within` from a `lax` source;
+  - `of()` from a `lax` friend at `total` (L36);
+  - the typekin-domain annotation on a `lax` friend (§3.7);
+  - a packed window that holds a `lax` field and is narrower than the field's
+    raw type.
+
 - **L39.** At `strict` and `total`, the `strict_*` forwards become `checked_*`
   with a typekin failure. Turning rustc's panics into typekin failures is what
   those levels are for.
-- **L40.** `lax`'s debug-only checks are assertions, not failures. They panic
-  in debug builds and vanish in release, so at `lax` the regular forms keep
+
+- **L40.** `lax`'s debug-only checks are assertions, not failures. They panic in
+  debug builds and vanish in release, so at `lax` the regular forms keep
   returning `T`, like the `debug_assert!` in `_proven`.
-- **L41.** A `produce` target that is itself `Option` or `Result` is an
-  ordinary value type. Typekin does not flatten it, so with
+
+- **L41.** A `produce` target that is itself `Option` or `Result` is an ordinary
+  value type. Typekin does not flatten it, so with
   `produce = Some(_) -> Option<Pct>`, `checked_add` returns
   `Option<Option<Pct>>`. It is the user's own type.
+
 - **L42.** The fallible form of an operation is named and typed as in core:
   `checked_op()` returns `Option<T>`. There is no `try_op`, so typekin adds no
   convention of its own.
-    - Today's `checked_*` forwards (`checked_add`, `checked_pow`,
-      `checked_ilog2`, …) already are these forms, validating and returning
-      `None` on an invalid result, and they stay.
-    - Operations without a core counterpart follow the same pattern:
-      `checked_bitor`, `checked_not`, `checked_wrapping_div`.
-    - An operator's checked form exists with the operator, no longer with
-      `core_int`.
-    - `strict_*` get none: `checked_*` already is their checked form.
-    - At `total`, a fallible `a + b` returns `Result<T, ()>` (L31) and
-      `a.checked_add(b)` returns `Option<T>`. This supersedes L5's last
-      clause.
-    - Construction and conversion keep std's `try_` convention: `try_make`,
-      `try_map`, `try_into_*` and `TryFrom`.
+  - Today's `checked_*` forwards (`checked_add`, `checked_pow`, `checked_ilog2`,
+    …) already are these forms, validating and returning `None` on an invalid
+    result, and they stay.
+  - Operations without a core counterpart follow the same pattern:
+    `checked_bitor`, `checked_not`, `checked_wrapping_div`.
+  - An operator's checked form exists with the operator, no longer with
+    `core_int`.
+  - `strict_*` get none: `checked_*` already is their checked form.
+  - At `total`, a fallible `a + b` returns `Result<T, ()>` (L31) and
+    `a.checked_add(b)` returns `Option<T>`. This supersedes L5's last clause.
+  - Construction and conversion keep std's `try_` convention: `try_make`,
+    `try_map`, `try_into_*` and `TryFrom`.
+
 - **L43.** Which operations get a checked form:
-    - by default, every operation that can fail before proofs: operators,
-      `Neg`, and the `core_int` forwards that can panic;
-    - `with = checked_all` (spelling to confirm) adds one to every other
-      operation too, infallible ones included;
-    - never: assignment operators, and forms that already return `Option`,
-      `Result` or a tuple (`checked_*`, `overflowing_*`).
+  - by default, every operation that can fail before proofs: operators, `Neg`,
+    and the `core_int` forwards that can panic;
+  - `with = checked_all` (spelling to confirm) adds one to every other operation
+    too, infallible ones included;
+  - never: assignment operators, and forms that already return `Option`,
+    `Result` or a tuple (`checked_*`, `overflowing_*`).
 
 Carried over from 2026-11-06, not revisited:
 
@@ -977,14 +1017,14 @@ Carried over from 2026-11-06, not revisited:
 - **R5.** `MIN` needs no code of its own (§2.1).
 - **R6.** Fix the `sequential` shift truncation (§2.3) on its own, first, with a
   regression test.
-- **R7.** Proof policy per (arithmetic, level): `sequential` → `Checked`;
-  `int` at `strict` and `total` → `Checked`; `int` at `lax`/`invariant` →
-  `Wrapping`, which covers both builds; wrapping profiles → `Wrapping`. `lax`
-  uses `invariant`'s policy, because its validation only runs in debug builds,
-  where `sequential`'s check is on as well.
+- **R7.** Proof policy per (arithmetic, level): `sequential` → `Checked`; `int`
+  at `strict` and `total` → `Checked`; `int` at `lax`/`invariant` → `Wrapping`,
+  which covers both builds; wrapping profiles → `Wrapping`. `lax` uses
+  `invariant`'s policy, because its validation only runs in debug builds, where
+  `sequential`'s check is on as well.
 - **R8.** Traits that fix the output to `T` (`*Assign`, `Step::forward`,
-  `Step::backward`) are generated only where the operation cannot fail or
-  panics are allowed (§3.6).
+  `Step::backward`) are generated only where the operation cannot fail or panics
+  are allowed (§3.6).
 - **R9.** `checked_op` returns `Option<T>`, with T the value type, at every
   `enforcement` value, and typekin never nests it (L42).
 - **R10.** Without `unsafe`, the storage type's validity range is the only
@@ -993,25 +1033,25 @@ Carried over from 2026-11-06, not revisited:
 - **R11.** `unsafe_code = allow` uses `unsafe` only where an invariant holds in
   every build: a validation that has run, or a proof with formal evidence.
   Hence:
-    - `lax` with it is an error;
-    - a domain-aware friend's value outside its domain (possible only through
-      user `unsafe`, L19) becomes UB in the target;
-    - the U forms wait for Phase 5's evidence table.
+  - `lax` with it is an error;
+  - a domain-aware friend's value outside its domain (possible only through user
+    `unsafe`, L19) becomes UB in the target;
+  - the U forms wait for Phase 5's evidence table.
 
 ## 7. Open questions
 
 Needed before Phase 3 (levels):
 
-- **Q40. Reading a `lax` field of a packed record.** Packed getters re-check
-  the stored bits through the field's `try_make`, which is never guarded (R2),
-  and panic when it fails ("typekin packed field invariant violated" today,
+- **Q40. Reading a `lax` field of a packed record.** Packed getters re-check the
+  stored bits through the field's `try_make`, which is never guarded (R2), and
+  panic when it fails ("typekin packed field invariant violated" today,
   `src/packed.rs:951`). `make` and `with_*` store a `lax` field's value as
   given, and in release builds that value can lie outside its domain. Options:
-    - read a `lax` field through its `make`, whose check `lax` guards, so in
-      release the stored value comes back unchanged, like its raw value
-      (recommended);
-    - keep `try_make`: an out-of-domain value written in a release build
-      panics when it is read.
+  - read a `lax` field through its `make`, whose check `lax` guards, so in
+    release the stored value comes back unchanged, like its raw value
+    (recommended);
+  - keep `try_make`: an out-of-domain value written in a release build panics
+    when it is read.
 
 Needed before Phase 4 (checked forms):
 
@@ -1021,153 +1061,166 @@ Needed before Phase 4 (checked forms):
   right-hand side (raw, friends, facet slots) through traits, and calling a
   trait method is `const` only on nightly (`konst = nightly`). One method name
   cannot be both. Options:
-    - `checked_op<R>` takes every right-hand side its operator takes, through
-      `{Op}Rhs`, and is `const` exactly when its operator is (recommended:
-      every right-hand side gets its checked form under core's name, as L5
-      asks). Stable `const` code loses today's `checked_*`;
-    - `checked_op` keeps core's signature and stays a stable `const fn`. Raw,
-      friend and facet right-hand sides get no checked form, which narrows L5.
+  - `checked_op<R>` takes every right-hand side its operator takes, through
+    `{Op}Rhs`, and is `const` exactly when its operator is (recommended: every
+    right-hand side gets its checked form under core's name, as L5 asks). Stable
+    `const` code loses today's `checked_*`;
+  - `checked_op` keeps core's signature and stays a stable `const fn`. Raw,
+    friend and facet right-hand sides get no checked form, which narrows L5.
 
 Needed before Phase 4b (friends):
 
-- **Q30. Which capabilities imply `Make`.** Confirm the per-capability
-  proposals in §3.7's table: `Math` and `Within` keep it, `Bit` gains it, and
-  `Rel`, facet friends and the bitflag root do not. One choice is open:
-    - `Math` and `Bit` imply `Make` unconditionally (recommended). This
-      matches today's `Math`, and the API does not depend on the domain;
-    - they imply it only when the target's domain admits the identity (0 for
-      `+`, `|` and `^`; 1 for `*`; all ones for `&`), decided at expansion.
-      This is exact, but the API then changes with the domain: `Math` on
-      `2..=100` would lose `Make`.
+- **Q30. Which capabilities imply `Make`.** Confirm the per-capability proposals
+  in §3.7's table: `Math` and `Within` keep it, `Bit` gains it, and `Rel`, facet
+  friends and the bitflag root do not. One choice is open:
+  - `Math` and `Bit` imply `Make` unconditionally (recommended). This matches
+    today's `Math`, and the API does not depend on the domain;
+  - they imply it only when the target's domain admits the identity (0 for `+`,
+    `|` and `^`; 1 for `*`; all ones for `&`), decided at expansion. This is
+    exact, but the API then changes with the domain: `Math` on `2..=100` would
+    lose `Make`.
+
 - **Q31. How the target skips checks.** Options:
-    - per check (recommended):
-        - the target's validation splits into its top-level conjuncts: domain
-          atoms and each callback;
-        - for each conjunct, rustc computes a constant from the friend's
-          published form, using the `Within` subset check, that says whether
-          the friend's domain implies it;
-        - each conjunct is emitted as `IMPLIED || check(raw)`, which rustc
-          folds;
-        - the 8-bit table gives exact per-conjunct answers for `u8`/`i8`
-          friends;
-        - Phase 5 then needs evidence for the subset check and the forms too;
-    - storage only: no typekin analysis. LLVM folds what the friend's storage
-      tells it (§4.4), and under the opt-in, what U1 tells it;
-    - all or nothing: skip validation when `Within` would succeed, otherwise
-      validate fully.
+  - per check (recommended):
+    - the target's validation splits into its top-level conjuncts: domain atoms
+      and each callback;
+    - for each conjunct, rustc computes a constant from the friend's published
+      form, using the `Within` subset check, that says whether the friend's
+      domain implies it;
+    - each conjunct is emitted as `IMPLIED || check(raw)`, which rustc folds;
+    - the 8-bit table gives exact per-conjunct answers for `u8`/`i8` friends;
+    - Phase 5 then needs evidence for the subset check and the forms too;
+  - storage only: no typekin analysis. LLVM folds what the friend's storage
+    tells it (§4.4), and under the opt-in, what U1 tells it;
+  - all or nothing: skip validation when `Within` would succeed, otherwise
+    validate fully.
+
 - **Q32. Spelling of the annotation.** Options:
-    - a marker on the friend declaration, outside the capability list, such as
-      `friend = typekin _(Percent) -> Math` (recommended: it describes the
-      friend, not what the friend may do);
-    - a capability, such as `_(Percent) -> [Math, Domain]`.
+  - a marker on the friend declaration, outside the capability list, such as
+    `friend = typekin _(Percent) -> Math` (recommended: it describes the friend,
+    not what the friend may do);
+  - a capability, such as `_(Percent) -> [Math, Domain]`.
 
   Also: reject the annotation on primitive friends, whose domain is the whole
   type (recommended), or accept it as a no-op.
+
 - **Q33. `Within` and the annotation.** Options:
-    - `Within` becomes the annotation plus the requirement that nothing is left
-      to check, and it fails to compile otherwise, as today (recommended);
-    - drop `Within`. Domain-aware construction with nothing left to check
-      covers its runtime behavior, but the compile-time guarantee goes.
+  - `Within` becomes the annotation plus the requirement that nothing is left to
+    check, and it fails to compile otherwise, as today (recommended);
+  - drop `Within`. Domain-aware construction with nothing left to check covers
+    its runtime behavior, but the compile-time guarantee goes.
 
 Needed before Phases 5-10:
 
 - **Q10. Evidence method.** Options:
-    - Kani on the real hull and `settle` code, per width, with one or two
-      symbolic intervals, plus a written lemma lifting it to n intervals; SMT
-      or a written proof where Kani cannot finish (likely 128-bit `*`, `/`,
-      `%`). Recommended; it starts with a spike.
-    - SMT only (z3/cvc5): symbolic bounds over the integers, bit-vectors per
-      width for `& | ^`.
-    - Written proofs only.
+  - Kani on the real hull and `settle` code, per width, with one or two symbolic
+    intervals, plus a written lemma lifting it to n intervals; SMT or a written
+    proof where Kani cannot finish (likely 128-bit `*`, `/`, `%`). Recommended;
+    it starts with a spike.
+  - SMT only (z3/cvc5): symbolic bounds over the integers, bit-vectors per width
+    for `& | ^`.
+  - Written proofs only.
+
 - **Q11. Budget.** Options:
-    - default ≤ 8 intervals, `with = proven` up to a hard cap of 16
-      (recommended; at worst about 3× the expansion without proofs);
-    - lift the cap on opt-in (about 16× the cost at 64 intervals).
+  - default ≤ 8 intervals, `with = proven` up to a hard cap of 16 (recommended;
+    at worst about 3× the expansion without proofs);
+  - lift the cap on opt-in (about 16× the cost at 64 intervals).
+
 - **Q12. README.** May Phase 9 edit README.md? Four changes are involved:
-    - "The Catch" (`README.md:191-250`): its `cfg(not(debug_assertions))`
-      validator recipe becomes `enforcement = lax`, and its proof default
-      changes;
-    - the table of L25, verbatim;
-    - `prove` no longer called a contract (`README.md:232`, L26);
-    - the blind-trust (`unsafe` friend) material.
+  - "The Catch" (`README.md:191-250`): its `cfg(not(debug_assertions))`
+    validator recipe becomes `enforcement = lax`, and its proof default changes;
+  - the table of L25, verbatim;
+  - `prove` no longer called a contract (`README.md:232`, L26);
+  - the blind-trust (`unsafe` friend) material.
+
 - **Q13. `invariant` with no overflow proven.** Options:
-    - keep `lhs + rhs` (recommended; L2 leaves rustc's checks to rustc);
-    - emit `wrapping_add`, which drops rustc's dead check in debug builds.
+  - keep `lhs + rhs` (recommended; L2 leaves rustc's checks to rustc);
+  - emit `wrapping_add`, which drops rustc's dead check in debug builds.
+
 - **Q21. Enum storage.** Options:
-    - default when the hull has at most 256 values at every width and the
-      domain is not the whole type (recommended):
-        - `without = enum_storage` turns it off, and `with = enum_storage`
-          raises the limit to 4 096;
-        - every validated `u8`/`i8` qualifies;
-        - it costs about 7 ms of compile time per type at 256 values;
-    - opt-in only;
-    - none.
+  - default when the hull has at most 256 values at every width and the domain
+    is not the whole type (recommended):
+    - `without = enum_storage` turns it off, and `with = enum_storage` raises
+      the limit to 4 096;
+    - every validated `u8`/`i8` qualifies;
+    - it costs about 7 ms of compile time per type at 256 values;
+  - opt-in only;
+  - none.
 
   With any enum storage, confirm the §4.4 rules: one storage type per wrapper,
   with the precedence enum, then `NonZero`, then `Wrapping`; the same hull at
   every pointer width, or no enum storage; the enum derives only `Clone` and
   `Copy`, and traits go through `raw()`; and `Option<Wrapper>` may shrink.
+
 - **Q22. `NonZero` holding `raw ^ k`.** Options:
-    - only where it removes a check nothing else does (recommended): signed
-      division's `MIN / -1`, when the domain excludes `MIN` or `-1` and the hull
-      is too large for an enum. Measure the `xor` cost first;
-    - never.
+  - only where it removes a check nothing else does (recommended): signed
+    division's `MIN / -1`, when the domain excludes `MIN` or `-1` and the hull
+    is too large for an enum. Measure the `xor` cost first;
+  - never.
+
 - **Q23. Narrower primitive field.** It changes `size_of`, which is API.
   Options:
-    - not now (recommended): an enum with `#[repr(raw)]` gives the exact hull
-      without changing the size;
-    - an opt-in flag.
+  - not now (recommended): an enum with `#[repr(raw)]` gives the exact hull
+    without changing the size;
+  - an opt-in flag.
+
 - **Q26. Spelling of the `unsafe` opt-in.** Options:
-    - a root key `unsafe_code = allow | deny`, default `deny` (recommended). It
-      mirrors rustc's `unsafe_code` lint and stays out of profiles;
-    - a `with = unsafe_code` flag, which profile bodies would also accept.
+  - a root key `unsafe_code = allow | deny`, default `deny` (recommended). It
+    mirrors rustc's `unsafe_code` lint and stays out of profiles;
+  - a `with = unsafe_code` flag, which profile bodies would also accept.
+
 - **Q27. Which `unsafe` forms.** Recommendation:
-    - U1–U5 for integers;
-    - U6 later, since it rests on an incomplete internal feature;
-    - floats reject the key with a targeted diagnostic until a float form shows
-      a measured gain.
-    - `packed` accepts the key as a no-op (L23).
+  - U1–U5 for integers;
+  - U6 later, since it rests on an incomplete internal feature;
+  - floats reject the key with a targeted diagnostic until a float form shows a
+    measured gain.
+  - `packed` accepts the key as a no-op (L23).
 
   Also confirm §4.5's rule that each U form gets a `debug_assert!` of its fact,
   and R11's consequences (`lax` with the opt-in is an error).
+
 - **Q28. `#![forbid(unsafe_code)]` in the consumer.** [INFERENCE] rustc
   suppresses most lints inside external macro expansions, so `unsafe` carrying
   typekin's own spans may not trigger the consumer's `unsafe_code` lint.
   Options:
-    - give every generated `unsafe` the span of the user's
-      `unsafe_code = allow` token, so the consumer's lint level applies, and
-      verify it with a fixture crate (recommended);
-    - leave it as is; the opt-in key is then the only record.
-- **Q34. ADR layout (§12).** Six new ADRs (0028-0033, one per topic), with
-  proof evidence and the budget extending ADR 0003. The alternative is one ADR
-  for the whole plan.
+  - give every generated `unsafe` the span of the user's `unsafe_code = allow`
+    token, so the consumer's lint level applies, and verify it with a fixture
+    crate (recommended);
+  - leave it as is; the opt-in key is then the only record.
+
+- **Q34. ADR layout (§12).** Six new ADRs (0028-0033, one per topic), with proof
+  evidence and the budget extending ADR 0003. The alternative is one ADR for the
+  whole plan.
+
 - **Q37. Narrowing that breaks an infallible operation.** Options:
-    - expansion fails with a counterexample, such as "`refine` breaks
-      `Pct & Pct`: 1 & 2 = 0 is outside `1..=100`". The consumer then widens
-      the accepted domain or changes the API domain (recommended: signatures
-      and `total`'s no-panic promise stay honest);
-    - the operation keeps `T` and panics on such a result, even at `total`.
-      That would be the consumer's decision, and the docs would say so.
+  - expansion fails with a counterexample, such as "`refine` breaks `Pct & Pct`:
+    1 & 2 = 0 is outside `1..=100`". The consumer then widens the accepted
+    domain or changes the API domain (recommended: signatures and `total`'s
+    no-panic promise stay honest);
+  - the operation keeps `T` and panics on such a result, even at `total`. That
+    would be the consumer's decision, and the docs would say so.
+
 - **Q38. Which domain other types see.** `Within` forms and the friend
   annotation (§3.7) publish a domain. Options:
-    - the API domain (recommended). It is a sound over-approximation of every
-      value the type holds, and narrowing the accepted domain never changes
-      what dependents compile against;
-    - the accepted domain. Dependents prove more, but a source's narrowing or
-      widening changes their proofs.
-- **Q39. Typekin releases that prove more.** A release with more proof rules
-  can show more operations infallible over an unchanged API domain. That turns
-  a `Result` into `T` at `total`, a breaking change for the consumer's
-  dependents. Options:
-    - accept it, and have each release list the operations it newly proves
-      (recommended);
-    - make only operations listed in `prove = [...]` infallible (the old Q16
-      (c)), so the API never moves without a configuration change.
+  - the API domain (recommended). It is a sound over-approximation of every
+    value the type holds, and narrowing the accepted domain never changes what
+    dependents compile against;
+  - the accepted domain. Dependents prove more, but a source's narrowing or
+    widening changes their proofs.
+
+- **Q39. Typekin releases that prove more.** A release with more proof rules can
+  show more operations infallible over an unchanged API domain. That turns a
+  `Result` into `T` at `total`, a breaking change for the consumer's dependents.
+  Options:
+  - accept it, and have each release list the operations it newly proves
+    (recommended);
+  - make only operations listed in `prove = [...]` infallible (the old Q16 (c)),
+    so the API never moves without a configuration change.
 
 ## 8. Measurements (2026-11-06, still valid)
 
-Measured on an i9-12900K at opt-level 0, Cargo's default for proc macros.
-"Proof cost" is the whole-expansion time with `with = [proven]` minus
+Measured on an i9-12900K at opt-level 0, Cargo's default for proc macros. "Proof
+cost" is the whole-expansion time with `with = [proven]` minus
 `without = [proven]`.
 
 Value count makes no difference:
@@ -1201,17 +1254,16 @@ Reproduction (throwaway; debug test profile):
 
 ## 9. Changes from the 2026-11-06 plan
 
-- Levels `typekin | core | none` become `enforcement = lax | invariant |
-  strict | total`. `none` (wrapping everywhere) is dropped: wrapping is what a
-  profile means, not a check level.
-- D2 (no cfg guards) is overturned by `lax`. D12 (no debug-only shortcut)
-  still holds for `invariant`, `strict` and `total`.
+- Levels `typekin | core | none` become
+  `enforcement = lax | invariant | strict | total`. `none` (wrapping everywhere)
+  is dropped: wrapping is what a profile means, not a check level.
+- D2 (no cfg guards) is overturned by `lax`. D12 (no debug-only shortcut) still
+  holds for `invariant`, `strict` and `total`.
 - D8 (proofs never remove rustc's checks) is overturned for `strict` and
   `total`.
 - D1 (a value is always valid) holds at `invariant`, `strict` and `total`. `lax`
   relaxes it in release builds.
-- D4 (ingress is always validated) now covers only fallible ingress under
-  `lax`.
+- D4 (ingress is always validated) now covers only fallible ingress under `lax`.
 - A2 (profiles as presets; contradicting them is an error) is dropped.
 - A1 (operators that cannot return a failure panic with typekin's panic) holds
   at `lax`, `invariant` and `strict`, the default included. At `total`, a
@@ -1226,9 +1278,9 @@ Reproduction (throwaway; debug test profile):
   Operators that return `Result` at `total` (L25) reverse that, and the ADR
   needs the new decision.
 - Corrections to the old plan:
-    - under the wrapping profiles, `MIN / -1` never panicked; they emit
-      `wrapping_div`;
-    - integers have no `Sum`/`Product`.
+  - under the wrapping profiles, `MIN / -1` never panicked; they emit
+    `wrapping_div`;
+  - integers have no `Sum`/`Product`.
 
 ## 10. Phases
 
@@ -1264,9 +1316,9 @@ consequences and code references.
    profile's overflow meaning, and add the level as the second input to every
    `make_expr` caller.
 5. Tests (`src/unit`): every diagnostic.
-6. Parse `refine` (L30) and resolve both domains (§3.8). Check at expansion
-   that `refine` is a subset of `domain` at every pointer width, reusing the
-   subset check typekin already compiles in for primitive `Within` sources
+6. Parse `refine` (L30) and resolve both domains (§3.8). Check at expansion that
+   `refine` is a subset of `domain` at every pointer width, reusing the subset
+   check typekin already compiles in for primitive `Within` sources
    (`src/zz_domain_within_const.rs`). Fail with a counterexample otherwise, and
    with a targeted diagnostic where the forms cannot decide it. Tests
    (`src/unit`): the subset diagnostic, equal domains accepted, and `valid`
@@ -1278,8 +1330,8 @@ consequences and code references.
    `core_int` forward from one emitter: the level's computation (which can fail
    per L29, with L31's error type), then the translation of §3.6.
     - Operators get one body per right-hand-side kind, in its `{Op}Rhs` impl
-      (`src/integral_friend.rs:501-561`). `Add<T>` and `AddAssign<T>` forward
-      to it.
+      (`src/integral_friend.rs:501-561`). `Add<T>` and `AddAssign<T>` forward to
+      it.
     - Named forms without a trait carry their own body.
 2. Remove the private helpers (`src/integral_items.rs:85-291`, `_neg`, `_not`,
    `_{op}_wrapping`, the `_proven` siblings) and the `fn_math_*` flags (L16),
@@ -1294,14 +1346,14 @@ consequences and code references.
     - each cell of §3.6 at `invariant` and `total`: the output type (through a
       typed binding), the value, and the panic (`should_panic`) or the `Err`;
     - `pow()` and `+` follow the same rule;
-    - per right-hand side: `Div<Percent>` and `Div<u8>` with different
-      `Output`s per L29;
-    - assignment operators and `Step`: absent at `total` where the operation
-      can fail (`assert_not_impl!`), present at the other values;
+    - per right-hand side: `Div<Percent>` and `Div<u8>` with different `Output`s
+      per L29;
+    - assignment operators and `Step`: absent at `total` where the operation can
+      fail (`assert_not_impl!`), present at the other values;
     - facets and friend right-hand sides;
     - the removed duplicates are gone;
-    - the existing e2e tests keep their `a + b`, because the default
-      `invariant` keeps today's signatures;
+    - the existing e2e tests keep their `a + b`, because the default `invariant`
+      keeps today's signatures;
     - assembly: `invariant` equals today's output.
 
 ### Phase 3: `lax`, `strict` and `total` in the computation
@@ -1309,14 +1361,14 @@ consequences and code references.
 1. `lax`: guard validation and `sequential`'s check with
    `cfg!(debug_assertions)`, as assertions that leave the regular forms' types
    alone (L40). Leave every path §3.5 lists as never guarded alone, including a
-   NaN-free float's NaN rejection (L37). `lax` types publish `lax` as the
-   reason for having no form and no table (L38, `src/integral_within.rs`).
-   Packed getters of `lax` fields per Q40.
-2. `strict` and `total`: the §3.4 forms for operators, shifts, `Neg`,
-   `core_int` forwards and `Step`. Every failure becomes the computation's
-   `Err`. At `total`, construction too (L33): `make` and `map` return `Result`,
-   and `From` impls that can fail are not generated. `of()` keeps `T` and
-   accepts only friends proven to fit (L36).
+   NaN-free float's NaN rejection (L37). `lax` types publish `lax` as the reason
+   for having no form and no table (L38, `src/integral_within.rs`). Packed
+   getters of `lax` fields per Q40.
+2. `strict` and `total`: the §3.4 forms for operators, shifts, `Neg`, `core_int`
+   forwards and `Step`. Every failure becomes the computation's `Err`. At
+   `total`, construction too (L33): `make` and `map` return `Result`, and `From`
+   impls that can fail are not generated. `of()` keeps `T` and accepts only
+   friends proven to fit (L36).
 3. Proof policy per R7 (`closure_policy`, `src/integral_proof.rs:125-139`).
 4. Tests:
     - e2e per level: overflow, `/ 0`, `MIN / -1`, `MIN % -1`, shifts and `ilog`;
@@ -1331,8 +1383,8 @@ consequences and code references.
       `src/unit` diagnostic for primitives, and a fixture crate for the failing
       `Within` proof (L36);
     - at `lax`, the regular forms return `T` (typed bindings, L40);
-    - `strict_*` panics with "precondition failed" at `strict` and returns
-      `Err` at `total` (L39);
+    - `strict_*` panics with "precondition failed" at `strict` and returns `Err`
+      at `total` (L39);
     - fixture crate, rejections (L38): `Within` from a `lax` source, and a
       packed window narrower than a `lax` field's raw type;
     - assembly: `invariant` unchanged; `strict` equal to hand-written
@@ -1343,15 +1395,14 @@ consequences and code references.
 
 ### Phase 4: checked forms
 
-1. Move the checked forms into the `{Op}Rhs` dispatch (§3.3), per Q42.
-   Today's `checked_*` forwards (`src/integral_forward.rs:795-891`) become the
-   checked forms of their operations (L42).
-2. Apply R9, L41 and L43, with the `checked_all` flag. Each form is a
-   `Forward`, removable with `without = fn_checked_*`. Constness follows the
-   operator's `konst_*` flags.
+1. Move the checked forms into the `{Op}Rhs` dispatch (§3.3), per Q42. Today's
+   `checked_*` forwards (`src/integral_forward.rs:795-891`) become the checked
+   forms of their operations (L42).
+2. Apply R9, L41 and L43, with the `checked_all` flag. Each form is a `Forward`,
+   removable with `without = fn_checked_*`. Constness follows the operator's
+   `konst_*` flags.
 3. Tests:
-    - a checked form returns `None` on failure at every level and never
-      panics;
+    - a checked form returns `None` on failure at every level and never panics;
     - at `total`, a fallible `+` returns `Result<T, ()>`, and `checked_add`
       returns `Option<T>` (typed bindings);
     - an operator's checked form exists under `without = core_int`;
@@ -1370,18 +1421,18 @@ Q31's design.
    tests, and the `Within`-beside-`unsafe` diagnostic
    (`src/zz_friend.rs:506-508`).
 2. Apply Q30: `Bit` implies `Make`, and the rest of §3.7's table stays as is.
-3. Parse the annotation (Q32). Reject it with a targeted diagnostic on
-   primitive friends, whose domain is the whole type.
+3. Parse the annotation (Q32). Reject it with a targeted diagnostic on primitive
+   friends, whose domain is the whole type.
 4. Emit domain-aware construction per Q31, on top of `src/integral_within.rs`
    and `src/zz_domain_within*.rs`; `Within` per Q33.
 5. Tests:
-    - e2e: a friend with domain `1..4` into a target `1..10 & !{3}` rejects
-      `3`. A friend value outside its domain, built with `transmute` over plain
+    - e2e: a friend with domain `1..4` into a target `1..10 & !{3}` rejects `3`.
+      A friend value outside its domain, built with `transmute` over plain
       storage, passes through unchecked (L19);
     - fixture crate: the annotation on a non-typekin friend fails to compile;
     - unit: the diagnostics;
-    - assembly: the skipped checks are absent, and validation stays without
-      the annotation (the negative control).
+    - assembly: the skipped checks are absent, and validation stays without the
+      annotation (the negative control).
 
 ### Phase 5: formal evidence (Q10)
 
@@ -1396,15 +1447,14 @@ Q31's design.
       (`src/zz_domain_within*.rs`), if Q31 relies on them.
 3. Record which `ClosureOp` × `Policy` × `Rhs` combinations have evidence. Only
    those may return `Closure::Proven`; the rest return "not proven".
-4. Keep the exhaustive 8-bit sweeps (`src/unit/t_domain_closure.rs:871-1208`)
-   as regression tests.
+4. Keep the exhaustive 8-bit sweeps (`src/unit/t_domain_closure.rs:871-1208`) as
+   regression tests.
 
 ### Phase 6: proofs remove checks
 
-1. Add queries on `ResolvedDomain` for the §4.1 obligations, per domain:
-   proofs over the API domain decide whether an operation can fail (L29), and
-   proofs over the accepted domain remove runtime checks (§3.8). Narrowing
-   follows Q37.
+1. Add queries on `ResolvedDomain` for the §4.1 obligations, per domain: proofs
+   over the API domain decide whether an operation can fail (L29), and proofs
+   over the accepted domain remove runtime checks (§3.8). Narrowing follows Q37.
 2. `settle_proven` (`src/integral_cfg.rs:593-615`): the §4.3 budget defaults,
    per Q11.
 3. Tests:
@@ -1413,8 +1463,8 @@ Q31's design.
     - a `prove`-listed operator with a plain `Output`, and an expansion failure
       when its proof fails;
     - the §3.8 worked example: `a | b` keeps its `Result` without a runtime
-      check (assembly), and an accepted domain of `1..=100` fails expansion
-      per Q37;
+      check (assembly), and an accepted domain of `1..=100` fails expansion per
+      Q37;
     - assembly: a proven `strict` or `total` operation equal to the bare
       `wrapping_*`, and an unsigned `NonZero` divisor without a zero test.
 
@@ -1423,8 +1473,8 @@ Q31's design.
 1. Choose the storage per §4.4 beside `NonZero` and `Wrapping`
    (`src/integral_cfg.rs:164-174`).
 2. Emit it in `src/integral.rs:654-852`:
-    - the enum declaration, after the item as the ordering rule requires,
-      inside the `hide_in` module;
+    - the enum declaration, after the item as the ordering rule requires, inside
+      the `hide_in` module;
     - safe `match` construction and `as` reads, both valid in `const`.
 3. Tests:
     - e2e:
@@ -1445,8 +1495,7 @@ Q31's design.
 This needs Phase 5's evidence table: U2–U4 apply only to proofs with evidence.
 
 1. Parse the key (Q26) at the root. Reject it with `lax` (R11) and per Q27;
-   packed accepts it as a no-op (L23), with a test that its output is
-   unchanged.
+   packed accepts it as a no-op (L23), with a test that its output is unchanged.
 2. Emit U1–U5 through the existing emitters, with spans per Q28:
     - raw reads (`get_raw`);
     - storage construction (`src/integral.rs:792-822`);
@@ -1458,17 +1507,17 @@ This needs Phase 5's evidence table: U2–U4 apply only to proofs with evidence.
     - unit: the `lax` and float rejections;
     - fixture crate: `#![forbid(unsafe_code)]` with the opt-in fails to compile
       (Q28);
-    - assembly: each U form equal to hand-written `unsafe` code, and the
-      opt-in never larger than the safe output; without the opt-in the checks
-      stay (the negative control);
+    - assembly: each U form equal to hand-written `unsafe` code, and the opt-in
+      never larger than the safe output; without the opt-in the checks stay (the
+      negative control);
     - Miri over the opt-in suites, behind its own feature (`test_slow_miri`),
       because the environment may lack Miri.
 
 ### Phase 9: documentation
 
 - `src/lib.rs` and AGENTS.md: profiles, arithmetic, operators, friendship,
-  storage, the packed no-op exception, the `unsafe` opt-in, constness, the
-  proof default and the two domains;
+  storage, the packed no-op exception, the `unsafe` opt-in, constness, the proof
+  default and the two domains;
 - AGENTS.md's naming rule, which says "checked" is not used for typekin
   validation: `checked_op` is now the fallible form of every operation, as in
   core, and validates its result (L42);
@@ -1510,14 +1559,13 @@ alike. Text friends with a typekin text domain (§3.7).
 - Storage choice: `src/integral_cfg.rs:164-174`; storage emission:
   `src/integral.rs:654-852`.
 - Literal macros: `src/zz_lit.rs:353-381` (through `try_make`).
-- bitflag nested profile: `src/bitflag.rs:2080-2117`; enum shifts
-  `:1559-1590`.
+- bitflag nested profile: `src/bitflag.rs:2080-2117`; enum shifts `:1559-1590`.
 - ADRs: see §12.
 
 ## 12. ADRs
 
-Phase 0 records every decision of this plan in ADRs before any code changes,
-and each later phase updates the ADRs it implements.
+Phase 0 records every decision of this plan in ADRs before any code changes, and
+each later phase updates the ADRs it implements.
 
 ### 12.1 New ADRs
 

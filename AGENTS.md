@@ -37,19 +37,18 @@ constness, and runtime cost as API behavior.
   emission for each macro family. `src/integral.rs` holds the integral entry
   (`ekran`, `ekran_with`), the target and storage model, and the emitter
   orchestration; its siblings hold the rest: `integral_cfg.rs` (configuration,
-  the wrapper-wide settings `WrapperWide`, flags, resolution, the slot
-  builder, and `translate`), `integral_compute.rs` (`Maker::compute`: the one
-  writer of an operation's computation), `integral_friend.rs` (friend protocol
-  and facet dispatch), `integral_impls.rs` (trait and operator impls),
-  `integral_items.rs`
+  the wrapper-wide settings `WrapperWide`, flags, resolution, the slot builder,
+  and `translate`), `integral_compute.rs` (`Maker::compute`: the one writer of
+  an operation's computation), `integral_friend.rs` (friend protocol and facet
+  dispatch), `integral_impls.rs` (trait and operator impls), `integral_items.rs`
   (inherent items), `integral_forward.rs` (the emitter of the `core` forwards,
   integer and float, from their rows), `integral_proof.rs` (closure-proof use
   and `prove`), and `integral_within.rs` (`Within` friends and the constants
   sources publish for them). `src/float.rs` holds the float-only `impl Maker`
   emitters (the float constants, domain-decided queries, exponent formatting,
-  `Sum`/`Product`). `src/packed.rs` holds the packed
-  record: field windows, the `{Type}Values` struct and accessors, the validation
-  callback it hands `integral::ekran_with`, and the fit and `non_zero` proofs.
+  `Sum`/`Product`). `src/packed.rs` holds the packed record: field windows, the
+  `{Type}Values` struct and accessors, the validation callback it hands
+  `integral::ekran_with`, and the fit and `non_zero` proofs.
 - `src/marker_tree.rs`: standalone and embedded marker-tree generation.
 - `src/zz_runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
 - `src/zz_forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables
@@ -59,22 +58,21 @@ constness, and runtime cost as API behavior.
   may apply.
 - `src/zz_flags.rs`: typed `with`/`without` flags: the `Flag` trait each
   family's hand-written flag enum implements with its `FlagRow` table, the
-  `Flags` bitset, and the per-level `FlagSettings` with their `konst_*`
-  settings (`KonstFlags`) and removals.
+  `Flags` bitset, and the per-level `FlagSettings` with their `konst_*` settings
+  (`KonstFlags`) and removals.
 - `src/zz_names.rs`: generated-name tables: the `NameKey` trait each family's
   key enum implements, the names a user chose (`Names`), and the defaults with
   today's spans and collision rule (`ResolvedNames`).
-- `src/zz_lib.rs`: shared name tables (`Named`, `parse_choice`), validation
-  and construction emission (`Validation`, `Check`, `OnInvalid`,
-  `unwrap_or_panic`), constness (`Konst`, `Konsts`), list parsing (`Key`,
-  `parse_inner`, and the `Site` table of the keys a site rejects), item-shape,
-  `repr`, and function-removal (`Forward`, `Form`, `Removals`) helpers.
+- `src/zz_lib.rs`: shared name tables (`Named`, `parse_choice`), validation and
+  construction emission (`Validation`, `Check`, `OnInvalid`, `unwrap_or_panic`),
+  constness (`Konst`, `Konsts`), list parsing (`Key`, `parse_inner`, and the
+  `Site` table of the keys a site rejects), item-shape, `repr`, and
+  function-removal (`Forward`, `Form`, `Removals`) helpers.
 - `src/zz_friend.rs`: the friend capability model (`Friend`, `Capability`) and
   protocol emission (`Protocol`, `emit_protocol`) that integral, float, bitflag,
   text, `friends`, and `constructor` share.
 - `src/zz_profile_integral.rs` and `src/zz_conv.rs`: the integral profile table
-  (`ProfileKind`, `PROFILES`), facet resolution, and operator-output
-  conversion.
+  (`ProfileKind`, `PROFILES`), facet resolution, and operator-output conversion.
 - `src/zz_values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer
   width (`Width`, `IntTy`, `by_width`), interval-set (`IntervalSet`), operator
   (`Op`, `OpSpec`, `OPS`), and function-name (`FnName`) metadata.
@@ -98,8 +96,8 @@ constness, and runtime cost as API behavior.
   compile-time absence, fixture-crate (compile-fail, `no_std`, cross-crate,
   32-bit), and assembly tests in `test_*.rs`, their fixtures in the matching
   `fx_*.rs`, the assembly fixture crate's `asm_case_*.rs` modules, and the
-  shared helpers in `src/e2e/machinery/` (`asserts.rs`, `absent.rs`,
-  `alloc.rs`, `fixture.rs`, `asm.rs`, …).
+  shared helpers in `src/e2e/machinery/` (`asserts.rs`, `absent.rs`, `alloc.rs`,
+  `fixture.rs`, `asm.rs`, …).
 - `examples/`: small source examples and checked-in `_exp.rs` expansions. Do not
   edit `_exp.rs` files directly; regenerate one with its `just <name>-expand`
   target (`expandem --fix`), then run `cargo +nightly fmt`, because the
@@ -119,16 +117,16 @@ constness, and runtime cost as API behavior.
 - Favor explicit capabilities, ownership, and constness. Reuse shared parsing
   and emission machinery rather than adding parallel syntax or generators.
 - Do not create macros solely to reduce repetition.
-- Inspect generated code with `expandem` (from the `expandem` crate;
-  `just init` installs it), not `cargo expand`.
-  `expandem <file> 'typekin::**'` expands only typekin's macros in that source
-  file and leaves Rust's, serde's, and every other macro as written, so the
-  output shows exactly what typekin generates; `--fix` simplifies it for
-  reading, as the `*-expand` recipes do. Items declared inside function bodies
-  stay unexpanded. To show that a change leaves generated code alone, diff the
-  `expandem` output of every `src/e2e` file with a typekin attribute
-  before and after; differences in trailing commas and spacing don't count. Use
-  `cargo expand` only when another macro's expansion matters.
+- Inspect generated code with `expandem` (from the `expandem` crate; `just init`
+  installs it), not `cargo expand`. `expandem <file> 'typekin::**'` expands only
+  typekin's macros in that source file and leaves Rust's, serde's, and every
+  other macro as written, so the output shows exactly what typekin generates;
+  `--fix` simplifies it for reading, as the `*-expand` recipes do. Items
+  declared inside function bodies stay unexpanded. To show that a change leaves
+  generated code alone, diff the `expandem` output of every `src/e2e` file with
+  a typekin attribute before and after; differences in trailing commas and
+  spacing don't count. Use `cargo expand` only when another macro's expansion
+  matters.
 
 ## Design rules
 
@@ -224,9 +222,9 @@ constness, and runtime cost as API behavior.
   inside visibilities (`pub(in …)`): those stay as written, and each consumer
   re-anchors them where its item lands (`inner_visibility`: hidden fields, tree
   nodes; tree re-exports use them as written). String literals are not
-  rewritten, so non-doc `"super::…"` strings are rejected.
-  `get_raw` and a custom `_or_panic` need field access and are rejected while
-  hidden. `hide_in = none` restores the unhidden expansion exactly. Fn-local
+  rewritten, so non-doc `"super::…"` strings are rejected. `get_raw` and a
+  custom `_or_panic` need field access and are rejected while hidden.
+  `hide_in = none` restores the unhidden expansion exactly. Fn-local
   declarations cannot see fn-local items from the module; that is rustc's error,
   not a typekin diagnostic.
 - For integral and text, including a bitflag's integral value, `unsafe` implies
@@ -293,25 +291,25 @@ constness, and runtime cost as API behavior.
   not accept `profile`; only `circular` accepts `precedes` directly.
 - Facets inherit root settings and dispatch by operator and exact RHS type.
   Explicit slots cannot overlap; even `facet = []` enables facet dispatch.
-  Constness, `non_zero`, and `precedes` are wrapper-wide. A slot whose output
-  is `Self` gets a concrete `{Op}Assign<Rhs>` forwarding to its `{Op}Rhs` impl
+  Constness, `non_zero`, and `precedes` are wrapper-wide. A slot whose output is
+  `Self` gets a concrete `{Op}Assign<Rhs>` forwarding to its `{Op}Rhs` impl
   while its owner (facet or root) has the `assign_*` flag on; never a blanket
   impl. An explicit `assign_*` needs a `Self` output and an owned slot of its
   operator, and a const assignment needs a const operator.
 - `produce = callback(_) -> Type` calls the callback once on an already
   validated operator result. A non-`Self` output disables incompatible
   assignment operators.
-- `panic_at = anything | arithmetic | overflow | nothing` (wrapper-wide; not
-  in bitflag's `integral = [..]`) names what generated code may still panic
-  on. Below `anything`: operators output `Result<T, Option<Raw>>` through the
+- `panic_at = anything | arithmetic | overflow | nothing` (wrapper-wide; not in
+  bitflag's `integral = [..]`) names what generated code may still panic on.
+  Below `anything`: operators output `Result<T, Option<Raw>>` through the
   private `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result);
   `Maker::compute` checks `sequential` always, division from `overflow`,
   overflow at `nothing`. Every result is validated (no proofs, no
   `_proven`/`_within`, no `_or_panic` on validated types). A function never
-  changes its signature with the level: one that would have to panic is
-  omitted (`translate` returns `None`: `of` → `try_of`, `map`, assignments,
-  validated `core_*` and `float_math` forwards, `ilog*` where division is
-  checked), and `Sum`/`Product` are impls on the `Result`. `unsafe` friends,
+  changes its signature with the level: one that would have to panic is omitted
+  (`translate` returns `None`: `of` → `try_of`, `map`, assignments, validated
+  `core_*` and `float_math` forwards, `ilog*` where division is checked), and
+  `Sum`/`Product` are impls on the `Result`. `unsafe` friends,
   `with_blind_trust`, explicit assignments, `proven`/`prove`, and `float_math`
   are errors.
 - An integral domain excluding zero selects `NonZero` storage; `wrapping` can
@@ -366,12 +364,11 @@ constness, and runtime cost as API behavior.
 - Continue using `#[inline(always)]` on small generated forwarding and
   conversion paths where the existing generators do. `#[track_caller]` and
   `#[must_use]` follow one rule (`zz_lib::FnAttrs`), never a per-function
-  choice: `#[track_caller]` on every generated function and trait method
-  whose body can panic (validation that panics, rustc's own checks, the
-  `NonZero` zero test; transitively over generated callers, a proof's
-  `debug_assert!` excluded), and `#[must_use]` on every inherent function that
-  returns a value whose type is not itself `#[must_use]` (`Result`,
-  `impl Iterator`).
+  choice: `#[track_caller]` on every generated function and trait method whose
+  body can panic (validation that panics, rustc's own checks, the `NonZero` zero
+  test; transitively over generated callers, a proof's `debug_assert!`
+  excluded), and `#[must_use]` on every inherent function that returns a value
+  whose type is not itself `#[must_use]` (`Result`, `impl Iterator`).
 - Use `::core` in generated code where possible. Text chooses `::std` by default
   and `::alloc` with `std = false`; the latter must remain usable in a `no_std`
   consumer with `extern crate alloc` and an unqualified `String` in scope.
@@ -427,12 +424,11 @@ constness, and runtime cost as API behavior.
   so `without = fn_<generated name>` removes it (`fn_round_ties_even`,
   `fn_count_ones`, `fn_try_push`). A removal is keyed by `(Form, FnName)`:
   `fn_try_push` is the `Try` form of `push`, and a family's `FlagGrammar` lists
-  the forms it has. Removal is opt-out only (`with = fn_…` is an error),
-  applies at the root and in profile bodies but not in facets, and naming a
-  function the configuration does not generate is an error. Generated code
-  never calls these public functions; it uses the raw value or field, so every
-  removal still compiles. Constants (`BITS`, `RADIX`, …) stay with their family
-  flag.
+  the forms it has. Removal is opt-out only (`with = fn_…` is an error), applies
+  at the root and in profile bodies but not in facets, and naming a function the
+  configuration does not generate is an error. Generated code never calls these
+  public functions; it uses the raw value or field, so every removal still
+  compiles. Constants (`BITS`, `RADIX`, …) stay with their family flag.
 - `friend` accepts one declaration or a bracketed list. A declaration uses
   `conversion(SourceType)` or typed `_(SourceType)`, optionally followed by
   `-> Capability` or a bracketed capability list. Integral defaults an omitted
@@ -473,31 +469,30 @@ constness, and runtime cost as API behavior.
   (name and default), `KonstRow` rows for `Konsts`. Each table keeps one
   compile-time assertion that row `i` holds variant `i`, so a new name is a
   variant plus its row. Convert user input with `of()` (a single-word value:
-  `parse_choice`) once at the parse boundary and work with the enum
-  afterwards; never compare an `Ident`'s `to_string()` or a `&str` against a
-  literal in logic. A lone name used in one or two places is a module-level
-  `const`, not an enum. Text stays inline only for diagnostics, docs, `Debug`
-  output, tokens inside `quote!`, an identifier emitted at a single place,
-  Rust syntax checks (`self`, `super`, `crate`, `Self`), and data tables that
-  are themselves the single boundary table (zz_lit's keyword lists, float
-  constants).
-- Every concept has one owner: a table row, an enum with one name table, or
-  one emitter (ADR 0033). Emitters iterate the tables; never add a per-site
-  list or order array beside one. To add
-    - a flag: a variant and its `FlagRow`, plus the category lists it belongs
-      to (`RESTRICTED_MATH_FLAGS`, `INT_ONLY_FLAGS`, …);
-    - a `konst_*` name: a `Konsts` variant and its `KonstRow`;
-    - a wrapper-wide key: a `Key` row, a `WrapperWide` field with its
-      `parse_attr` arm, and a `REJECTIONS` row for each site that must reject
-      it (a rejection is reported at the key);
-    - an operator: an `OpSpec` row in `OPS`, its `IntegralFlag::of_op` arm,
-      and its flag and `konst_*` variants;
-    - an integral or float forward: a `CoreFwd` row, not a new `quote!` block;
-    - a profile: a `ProfileKind` variant with its name and `ProfileSpec` rows;
-    - a storage kind: a `Base` arm of `StoragePlan`, the only path that reads
-      or writes the value field;
-    - a constructor: a call of `Maker::construction` (`Validation::construct`)
-      with its `Check` and `OnInvalid`, not a hand-written check.
+  `parse_choice`) once at the parse boundary and work with the enum afterwards;
+  never compare an `Ident`'s `to_string()` or a `&str` against a literal in
+  logic. A lone name used in one or two places is a module-level `const`, not an
+  enum. Text stays inline only for diagnostics, docs, `Debug` output, tokens
+  inside `quote!`, an identifier emitted at a single place, Rust syntax checks
+  (`self`, `super`, `crate`, `Self`), and data tables that are themselves the
+  single boundary table (zz_lit's keyword lists, float constants).
+- Every concept has one owner: a table row, an enum with one name table, or one
+  emitter (ADR 0033). Emitters iterate the tables; never add a per-site list or
+  order array beside one. To add
+  - a flag: a variant and its `FlagRow`, plus the category lists it belongs to
+    (`RESTRICTED_MATH_FLAGS`, `INT_ONLY_FLAGS`, …);
+  - a `konst_*` name: a `Konsts` variant and its `KonstRow`;
+  - a wrapper-wide key: a `Key` row, a `WrapperWide` field with its `parse_attr`
+    arm, and a `REJECTIONS` row for each site that must reject it (a rejection
+    is reported at the key);
+  - an operator: an `OpSpec` row in `OPS`, its `IntegralFlag::of_op` arm, and
+    its flag and `konst_*` variants;
+  - an integral or float forward: a `CoreFwd` row, not a new `quote!` block;
+  - a profile: a `ProfileKind` variant with its name and `ProfileSpec` rows;
+  - a storage kind: a `Base` arm of `StoragePlan`, the only path that reads or
+    writes the value field;
+  - a constructor: a call of `Maker::construction` (`Validation::construct`)
+    with its `Check` and `OnInvalid`, not a hand-written check.
 - Generated names come from the family's names table (`zz_names`; key enums
   `IntegralName`, `BitflagName`, `TextName`, `FriendsName`, `ConstructorName`):
   an emitter that spells a generated public name, or one a user can choose,
@@ -512,29 +507,28 @@ constness, and runtime cost as API behavior.
   validate them, and emit the item and generated code through existing
   machinery. Integral may rewrite storage and append marker fields.
 - An emitter is a `&self` method that returns one generated trait or impl group,
-  with its flag check as an early return. The orchestrators (integral's
-  `ekran` with its sections `ekran_declarations`, `ekran_items`, and
-  `ekran_impls`; text's and bitflag's `ekran`) are section lists: after the
-  annotated item come declarations, protocol traits, inherent items, and trait
-  impls. Inside a section the order follows the tables: rows in table order
-  (`OPS`, the forward rows), each row's slots in slot order (same type, then
-  friends or the raw amount; facet claims in declaration order, the default
-  facet last), and each slot's forms in form order (regular, then assignment).
-  That order is deterministic but not part of the public output; only "the
-  annotated item comes first" is promised. Keep logic functions under about
-  100 lines; only data tables and single straight `quote!` impls
-  (`ekran_iter`) are longer.
-- Every generated operation passes through five stages, each with one owner
-  (ADR 0033): the operation is a row (`OpSpec`, `CoreFwd`) or an ingress
-  constructor; its right-hand side is a `Slot` of the wrapper's `Slots`
-  (`RhsKind`, arithmetic, `produce`), built once from the root or the facets;
+  with its flag check as an early return. The orchestrators (integral's `ekran`
+  with its sections `ekran_declarations`, `ekran_items`, and `ekran_impls`;
+  text's and bitflag's `ekran`) are section lists: after the annotated item come
+  declarations, protocol traits, inherent items, and trait impls. Inside a
+  section the order follows the tables: rows in table order (`OPS`, the forward
+  rows), each row's slots in slot order (same type, then friends or the raw
+  amount; facet claims in declaration order, the default facet last), and each
+  slot's forms in form order (regular, then assignment). That order is
+  deterministic but not part of the public output; only "the annotated item
+  comes first" is promised. Keep logic functions under about 100 lines; only
+  data tables and single straight `quote!` impls (`ekran_iter`) are longer.
+- Every generated operation passes through five stages, each with one owner (ADR
+  0033): the operation is a row (`OpSpec`, `CoreFwd`) or an ingress constructor;
+  its right-hand side is a `Slot` of the wrapper's `Slots` (`RhsKind`,
+  arithmetic, `produce`), built once from the root or the facets;
   `Maker::compute(row)` alone writes the computation (profile arithmetic, the
   `panic_at` level, `Step`, a forward's call, a fold) and says whether it can
   fail or panic (`Body`); construction goes through `Maker::construction`; and
-  `integral_cfg::translate(fails, panic_at, fixed_output)` alone decides
-  whether a form exists and whether a failure is passed on or panics. Do not
-  branch on `panic_at`, a proof, or "facets or not" in an emitter; read the
-  slot, the `Body`, and the `Translation`.
+  `integral_cfg::translate(fails, panic_at, fixed_output)` alone decides whether
+  a form exists and whether a failure is passed on or panics. Do not branch on
+  `panic_at`, a proof, or "facets or not" in an emitter; read the slot, the
+  `Body`, and the `Translation`.
 - Match local style. Explicit `return` is intentional
   (`needless_return = "allow"`). rustfmt uses an 80-column limit, vertical
   imports and parameters, and `ClosingNextLine` braces.
@@ -545,12 +539,12 @@ constness, and runtime cost as API behavior.
   with a suffix (`zz_domain_closure.rs` beside `zz_domain.rs`). Never create a
   new directory, a module file under another module (`src/a/b.rs`), a `mod`
   declared from a non-root module, or a `#[path]` module without the user's
-  explicit permission. The only exceptions are the existing `src/unit`
-  directory of `t_*.rs` files; `src/e2e`, the root of the `e2e` test target,
-  with its `machinery/` directory of helper modules (tests and fixtures stay
-  directly in `src/e2e`); the inline test modules inside `test_*.rs` files; and
-  inline `mod name { … }` blocks that `fx_*.rs` files use as scopes for
-  declarations under test (privacy, paths, `scope = …`).
+  explicit permission. The only exceptions are the existing `src/unit` directory
+  of `t_*.rs` files; `src/e2e`, the root of the `e2e` test target, with its
+  `machinery/` directory of helper modules (tests and fixtures stay directly in
+  `src/e2e`); the inline test modules inside `test_*.rs` files; and inline
+  `mod name { … }` blocks that `fx_*.rs` files use as scopes for declarations
+  under test (privacy, paths, `scope = …`).
 - `zz_` marks machinery, never a macro entry point. A shared `zz_*` file never
   imports a family module; a `zz_*` file that serves one family ends with that
   family's name (`zz_profile_integral`) and imports only that family.
@@ -578,11 +572,11 @@ Test behavior at the layer where it is observable:
   pointer widths other than the host's. Before adding a test there, confirm that
   no consumer-side assertion can observe the behavior.
 - Only what needs a separate crate goes into a fixture crate
-  (`src/e2e/machinery/fixture.rs`): rejections only rustc reports
-  (privacy, name resolution, bounds on private protocols, borrow checking,
-  constant evaluation), crate-level attributes such as `#![no_std]`, other
-  crates, toolchains, or targets. Add a case to an existing fixture before
-  adding a fixture; compile-pass and rejection cases never share one.
+  (`src/e2e/machinery/fixture.rs`): rejections only rustc reports (privacy, name
+  resolution, bounds on private protocols, borrow checking, constant
+  evaluation), crate-level attributes such as `#![no_std]`, other crates,
+  toolchains, or targets. Add a case to an existing fixture before adding a
+  fixture; compile-pass and rejection cases never share one.
 - Test each behavior at one layer. Do not repeat in a fixture crate what a
   `src/unit` test or a fast-module assertion already covers.
 - Tests never include or depend on `examples/`; examples are not tests. Declare
@@ -596,9 +590,8 @@ Test behavior at the layer where it is observable:
   helper function in the fixture file. Items used by a single test stay in its
   body. The test file imports them with `use crate::fx_<name>::*;`.
 - Machinery and fixtures are unconditional: they compile in every build. Gate
-  one only when compiling it needs something the environment does not
-  otherwise provide (a pointer width, a target, a binary required at compile
-  time).
+  one only when compiling it needs something the environment does not otherwise
+  provide (a pointer width, a target, a binary required at compile time).
 - Gate tests on modules, never on a `#[test]` function. `src/e2e/mod.rs`
   declares the fast test modules unconditionally and the slow ones (fixture
   crates, assembly, other targets) under `#[cfg(feature = "default")]`, so
@@ -683,30 +676,29 @@ cargo +stable run --locked --example my_text
 The `e2e` target requires nightly. `--no-default-features` runs the unit tests
 and the fast `e2e` modules; a plain `cargo test` adds the fixture crates, the
 host assembly comparisons (opt-level z included), and the other targets. A
-fixture crate holds many cases, one module each, and is checked once
-(`check`), or built once (`compile`) for errors only monomorphization reports,
-such as a generic target's `Within` proof; a rejection must report its
-expected error inside its own case module, and every error there must match
-it. Fixture crates and their target directories live in
-`target/typekin-fixtures/`; they use offline Cargo and require cached
-dependencies, and some use stable. The 32-bit pointer-width fixtures require
-the nightly `wasm32-unknown-unknown` target; they fail rather than skip when
-the target is missing. Assembly cases (`asm_case_*.rs`) are the modules of one
-fixture crate per target and opt-level (AArch64 at opt-level z: one per case),
-built once per test run; each test compares its own case's probes symbol by
-symbol. Host checks run that crate and require `nm` and `objdump`; the cross
-checks compile it as an object for `aarch64-unknown-linux-gnu`,
-`armv7-unknown-linux-gnueabihf`, and `i686-unknown-linux-gnu` (nightly
-targets) and read it with `llvm-nm`/`llvm-objdump`. `just init` installs
-`expandem`, the four targets, and `llvm-tools`. Opt-levels 1, 2, 3, and s must
-match the raw code and level 0 must differ; below level 2 checked float
-conversions compare against the same check behind one `#[inline(always)]`
-layer, which changes instruction selection by itself. Opt-level z has its own
-`opt_level_z` modules: size optimizations such as the AArch64 machine outliner
-move sequences repeated anywhere in a crate, hand-written code included, into
-shared functions, which typekin's erasure promise does not cover. For changes
-to the crate's `nightly` feature, `cargo +nightly test --locked --lib
---features nightly` is the check.
+fixture crate holds many cases, one module each, and is checked once (`check`),
+or built once (`compile`) for errors only monomorphization reports, such as a
+generic target's `Within` proof; a rejection must report its expected error
+inside its own case module, and every error there must match it. Fixture crates
+and their target directories live in `target/typekin-fixtures/`; they use
+offline Cargo and require cached dependencies, and some use stable. The 32-bit
+pointer-width fixtures require the nightly `wasm32-unknown-unknown` target; they
+fail rather than skip when the target is missing. Assembly cases
+(`asm_case_*.rs`) are the modules of one fixture crate per target and opt-level
+(AArch64 at opt-level z: one per case), built once per test run; each test
+compares its own case's probes symbol by symbol. Host checks run that crate and
+require `nm` and `objdump`; the cross checks compile it as an object for
+`aarch64-unknown-linux-gnu`, `armv7-unknown-linux-gnueabihf`, and
+`i686-unknown-linux-gnu` (nightly targets) and read it with
+`llvm-nm`/`llvm-objdump`. `just init` installs `expandem`, the four targets, and
+`llvm-tools`. Opt-levels 1, 2, 3, and s must match the raw code and level 0 must
+differ; below level 2 checked float conversions compare against the same check
+behind one `#[inline(always)]` layer, which changes instruction selection by
+itself. Opt-level z has its own `opt_level_z` modules: size optimizations such
+as the AArch64 machine outliner move sequences repeated anywhere in a crate,
+hand-written code included, into shared functions, which typekin's erasure
+promise does not cover. For changes to the crate's `nightly` feature,
+`cargo +nightly test --locked --lib --features nightly` is the check.
 
 Run a relevant example as a smoke test for the changed macro. On stable,
 `my_u32_non_const` exercises `konst = none`, while `my_u32_stable_const`,
@@ -717,10 +709,10 @@ feature gates.
 
 Root `just fmt`, `just test`, `just test-fast`, `just build`, `just clippy`,
 `just fix`, `just all`, and example recipes without `-expand` format the root,
-`adr/`, and `arena/` `*.md` files, including README. Do not run them unless
-that README change is explicitly requested. Individual `*-expand` targets
-avoid that formatter. The root `justfile` exports
-`RUSTFLAGS = -Zmacro-backtrace`, requiring nightly for its Cargo commands.
+`adr/`, and `arena/` `*.md` files, including README. Do not run them unless that
+README change is explicitly requested. Individual `*-expand` targets avoid that
+formatter. The root `justfile` exports `RUSTFLAGS = -Zmacro-backtrace`,
+requiring nightly for its Cargo commands.
 
 ## Documentation and change discipline
 

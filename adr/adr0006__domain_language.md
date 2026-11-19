@@ -54,15 +54,19 @@ like what they meant or prevented some of that analysis.
 
 1. Comma-separated ranges were rejected because "commas are reserved for ANDed
    lists".
+
 2. Next came `in = 1..=1023 + 49_152..=65_535`, using `+` as the union.
+
 3. `+` was replaced by a single range or a bracket list `[a.., b..]`. Bounds had
    to be constants (user: "`u32::MAX` is ok, `MAX` is not … `foo..` is also not
    ok as foo is a var"). Ranges were sorted and merged, with bounds stored as
    sign+magnitude over `u128`, because "`i128` cannot represent `u128::MAX`;
    `u128` cannot store any negative value". Today's
    `Int::{Negative, NonNegative}` still stores bounds this way.
+
 4. A logical expression replaced the lists: `(1..12 || 87..) && !=10 && !%3`
    (float-plan, user-approved breaking change).
+
 5. Commit `13703fb` introduced today's set notation. The user had called the
    logical syntax "made up". The complaints:
    - comparisons had no left side (`!=10`);

@@ -90,9 +90,11 @@ conflicts with the naming and `hide_in` rules.
 ## Consequences
 
 - Invalid literals fail `cargo check` at the call site, also inside functions.
+
 - The block-level form cannot name generic parameters of the enclosing function
   (E0401); `name!(const v)` covers that case, at the price of being checked only
   by `cargo build` and at instantiation.
+
 - Only types where a literal adds something get one. By default the macro exists
   when `try_make` is const and the type validates: unvalidated wrappers already
   have an infallible const `make`, bitflag enum variants are already constants
@@ -101,21 +103,25 @@ conflicts with the naming and `hide_in` rules.
   `without = konst_try_make`) the macro is silently omitted; an explicit
   `with = lit_macro` then fails at expansion ("`lit_macro` needs a const
   `try_make`; …"), as do `lit_name` and `lit_path` without the macro.
+
 - Each type gets a macro name in the caller's namespace. Typekin rejects names
   that are keywords or shadow prelude macros, because shadowing `line!` or
   `write!` would silently change unrelated code in the module; `lit_name`
   renames.
+
 - The expansion names the type as written, resolved at the call site, unless
   `lit_path` gives a crate-relative path. A hidden guard method
   (`__typekin_lit_<hash>(&self)`) called on the built value rejects a different
   type of the same name. It is a method rather than the planned constant so it
   also works where generic arguments are inferred.
+
 - Below `pub` the macro is a `macro_rules!` made path-addressable by a `use`;
   `pub` types export it with `#[macro_export]` under a mangled name and
   re-export it beside the type, because rustc rejects absolute paths to
   macro-expanded exports. The mangling hash is FNV-1a over the type name and its
   source location, so same-named `pub` types in different modules don't collide
   at the crate root.
+
 - Without a macro, `try_make` in a `const` item stays available:
 
   ```rust

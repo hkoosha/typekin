@@ -4,10 +4,10 @@
 - Date: 2026-11-06
 - Related: `src/integral_cfg.rs` (`PanicAt`, `settle_panic_at`, `translate`),
   `src/integral_compute.rs` (`Maker::compute`), `src/integral_items.rs`
-  (`_or_err`, `try_of`), `src/zz_conv.rs` (`OperatorOutput`),
-  `src/zz_friend.rs` (`Make::try_make`), `src/integral_forward.rs`
-  (the forwards kept below `anything`), `src/float.rs` (`Sum`/`Product`),
-  `examples/my_panic_at.rs`, ADR 0010, ADR 0026, ADR 0033
+  (`_or_err`, `try_of`), `src/zz_conv.rs` (`OperatorOutput`), `src/zz_friend.rs`
+  (`Make::try_make`), `src/integral_forward.rs` (the forwards kept below
+  `anything`), `src/float.rs` (`Sum`/`Product`), `examples/my_panic_at.rs`, ADR
+  0010, ADR 0026, ADR 0033
 
 ## Context
 
@@ -34,14 +34,17 @@ The user wanted wrappers whose generated code does not panic.
 
   Wrapping profiles keep wrapping: only division by zero is theirs to report.
   Floats never panic in arithmetic.
+
 - Below `anything`, operators (and facet `{Op}Rhs::Output`) return
   `Result<Output, Option<Raw>>`: `Err(Some(raw))` for a result that fails
   validation, `Err(None)` when there is no result. The error is an `Option`
-  because "div by zero [has] no error value", and holds the raw value because
-  an invalid value is not a `Self`. The user chose `Result` over `Option`.
+  because "div by zero [has] no error value", and holds the raw value because an
+  invalid value is not a `Self`. The user chose `Result` over `Option`.
+
 - Nothing relies on the domain ("I must NOT rely on `domain`"): every result is
   validated, so closure proofs, `_proven`, and `_within` are off, and `proven`
   or `prove` is an error.
+
 - A function never changes its signature with the level: "if `of()` always
   returned value, it should not start returning Result, rather the fn should be
   omitted". So `of` gives way to `try_of -> Result<Self, Raw>` (the friend
@@ -49,11 +52,14 @@ The user wanted wrappers whose generated code does not panic.
   `try_map`, and `core_int`/`core_float`/`float_math` functions returning a
   validated `Self` are omitted, while `checked_*` and reads stay. `ilog*`, which
   panic in `core`, are omitted where division is checked.
+
 - `Sum` and `Product` are implemented on the operators' `Result`, folding step
   by step: "summation of a and b and c becomes `((a + b)? + c)?`".
+
 - Assignment operators cannot report failure and are omitted; an explicit
   `assign_*` is an error. `unsafe` friends and `with_blind_trust` construct
   without validation and are errors.
+
 - Bitflag's nested `integral = [..]` rejects `panic_at`.
 
 ## Rejected alternatives

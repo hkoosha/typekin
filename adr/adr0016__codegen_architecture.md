@@ -17,14 +17,14 @@ are organised. Several of them were tried the other way first.
 ## Decision
 
 - **Direct `Maker` + `quote!`, no code-model layer.** Emitters write `quote!`
-  templates. Beside them, plain data rows say what to emit (ADR 0033): the
-  name tables, `OpSpec` (operators), the forward rows, `PROFILES`, and the
-  site table of rejected keys. A row is a constant, never a closure.
+  templates. Beside them, plain data rows say what to emit (ADR 0033): the name
+  tables, `OpSpec` (operators), the forward rows, `PROFILES`, and the site table
+  of rejected keys. A row is a constant, never a closure.
 - **One macro per family, generating by default, with opt-out flags.**
   `integral`, `bitflag` and `text` generate `repr(transparent)`, `Clone`, `Copy`
   (not text), `Debug` and `Hash` by default.
-  `without = clone|copy|hash|debug|repr` turns each one off
-  (the `on` column of each family's `FlagRow` table).
+  `without = clone|copy|hash|debug|repr` turns each one off (the `on` column of
+  each family's `FlagRow` table).
 - **`repr(transparent)` is generated, never required.** The macros check only
   the one-field tuple shape and never inspect caller `repr` attributes. The
   generated code makes no layout assumption (safe construction and field access
@@ -41,8 +41,8 @@ are organised. Several of them were tried the other way first.
   tables that are themselves the single boundary. Generated names come from
   `zz_names` key tables.
 - **Flags are hand-written enums over a bitset.** Each family enum implements
-  `Flag` with one `FlagRow { flag, name, on }` table. `Flags<F>` is a `u128`
-  (at most 128 flags per family), parsed by one `FlagSettings<F>::parse`.
+  `Flag` with one `FlagRow { flag, name, on }` table. `Flags<F>` is a `u128` (at
+  most 128 flags per family), parsed by one `FlagSettings<F>::parse`.
 - **Tokens, not re-parsed strings.** Paths and types stay as tokens/`Ident` so
   they keep their spans (`value_name: Option<Ident>`, `lowered_type`). One
   exception is kept on purpose: `FacetSlotKey.rhs: String`
@@ -56,11 +56,10 @@ are organised. Several of them were tried the other way first.
   family's suffix (`zz_profile_integral`).
 - **Emitter shape.** An emitter is a `&self` method returning one trait/impl
   group, with its flag check as an early return. Orchestrators are section
-  lists, and inside a section the order follows the tables. Only "the
-  annotated item comes first" is promised about order; the rest is
-  deterministic but may change between versions (ADR 0033, D0.1; until
-  2026-11-09 the orchestrators' order counted as public output). Logic
-  functions stay under about 100 lines.
+  lists, and inside a section the order follows the tables. Only "the annotated
+  item comes first" is promised about order; the rest is deterministic but may
+  change between versions (ADR 0033, D0.1; until 2026-11-09 the orchestrators'
+  order counted as public output). Logic functions stay under about 100 lines.
 - **Per-kind domain code.** The integer and float normalizers/emitters are
   separate (`zz_domain_int.rs`, `zz_domain_float.rs`). The files are split by
   kind, not by stage. Only identical helpers are shared (`kleene`,
