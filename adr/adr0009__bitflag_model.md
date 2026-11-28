@@ -40,7 +40,7 @@ features apply to flags, and how values print, parse and serialize.
   combined and unknown bits, its domain must include zero, and it is the typekin
   type most likely to cross FFI, where a rewritten bit pattern turns an
   out-of-domain value into undefined behavior. A storage that rewrites the field
-  (`PLAN.md`'s enum storage, ADR 0034's niche storage) will therefore need an
+  (`PLAN_2.md`'s enum storage, ADR 0034's niche storage) will therefore need an
   explicit opt-in in the nested configuration.
 - **`Not` is bitflag's own:** `!value` is `complemented()`, masked to the
   declared flags, instead of the integral bitwise `Not`.

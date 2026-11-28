@@ -42,8 +42,8 @@ can never leave the domain, yet the asm still had a redundant
   of plain intervals on the value (`..=10 & !{5}`, lens atoms) stays ineligible
   even where its exact value set is such a union. Feeding the proof the exact
   per-width set (`ResolvedDomain::values`, modulus 1) is future work
-  (`PLAN_0.md` §12.1): it makes more operations `_proven` and changes which
-  `prove` lists succeed, so it needs the formal evidence `PLAN.md` asks for.
+  (`PLAN_1.md` §2): it makes more operations `_proven` and changes which
+  `prove` lists succeed, so it needs the formal evidence `PLAN_2.md` asks for.
 - `prove = [...]` is a checked contract: it fails expansion with a
   counterexample and names a blocking atom. It **only checks**: emission never
   consults it, so `prove` cannot change which `_proven` paths exist (PLAN.md).

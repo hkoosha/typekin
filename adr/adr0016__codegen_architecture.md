@@ -5,7 +5,7 @@
   the order rule)
 - Related: `AGENTS.md` (Implementation conventions), `PLAN.md` (D1–D11, App. B,
   G), `src/zz_flags.rs`, `src/zz_names.rs`, `src/zz_values.rs`,
-  `src/zz_friend.rs`, `TODO.md`; ADR 0007, 0018, 0025, 0033
+  `src/zz_friend.rs`, `PLAN_3.md`; ADR 0007, 0018, 0025, 0033
 
 ## Context
 
@@ -141,7 +141,7 @@ are organised. Several of them were tried the other way first.
   (`::core::option::Option`, …) so it compiles when the caller shadows `core`,
   `Option`, `Result`. This is not in force. A fix and `test_shadowed_prelude.rs`
   exist only in `stash@{0..2}`, and HEAD `bitflag.rs` still emits bare
-  `Option`/`Result`/`Iterator` (`TODO.md`). Other families are unaudited.
+  `Option`/`Result`/`Iterator` (`PLAN_3.md`). Other families are unaudited.
 - **128-flag ceiling** per family from the `u128` bitset.
 - **Cost of the emitter rules:** duplication across the three protocol emitters
   and the two domain kinds is accepted. Changes are checked with `expandem`
@@ -168,4 +168,4 @@ are organised. Several of them were tried the other way first.
 - omp session 01a0f766 (2026-10-01; trailing impl block); omp session 01a173f8
   (2026-10-25; no migration)
 - Commits `2f0ccb7`, `7f20e09`
-- AGENTS.md lines 101, 302, 351–353, 381–433; TODO.md (prelude shadowing)
+- AGENTS.md lines 101, 302, 351–353, 381–433; PLAN_3.md (prelude shadowing)

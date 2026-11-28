@@ -5,7 +5,7 @@
 - Related: `typekin_testing/` (`test_*.rs`, `fx_*.rs`, `src/machinery/`),
   `../src/unit`, `typekin_testing/Cargo.toml`,
   `typekin_testing/.config/nextest.toml`, root `justfile` (`z-test`), AGENTS.md
-  (test rules), TODO.md; ADR 0019
+  (test rules), PLAN_3.md; ADR 0019
 
 ## Context
 
@@ -90,7 +90,7 @@ failures did not say what broke.
 
 - Three fast proof tests (proven division, proven core-int method, unproven add
   keeps validation) were deleted in the move; only `test_slow` asm covers them.
-  Tracked in TODO.md.
+  Tracked in PLAN_3.md.
 - `test-all` aliases `test-slow`, so it runs neither cross nor wasm32 tests;
   flagged, unanswered.
 - `test_hide` may no longer cover a private type hidden by `hide_in` [INFERENCE,

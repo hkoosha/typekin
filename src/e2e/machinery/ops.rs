@@ -91,7 +91,7 @@ pub const GENERIC_SEQUENCE_OPERATIONS: &[Operation] = &[
 /// `code64` is compared only as written (`DOMAIN_INT_WRITTEN`): its domain
 /// excludes zero through `% 3`, which LLVM does not see, so the safe
 /// `NonZeroI64::new` keeps its zero check and panic, and a hand-written
-/// panic always has another location (TODO.md).
+/// panic always has another location (PLAN_3.md).
 pub const DOMAIN_INT_OPERATIONS: &[Operation] = &[
     Operation::new("domain code", "raw_code", "wrapped_code"),
     Operation::new(

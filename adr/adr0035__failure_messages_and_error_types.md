@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-28
-- Related: `PLAN_ERROR_MSG.md`, `PLAN.md` §13 (L31, L32), ADR 0019 (assembly
+- Related: `PLAN_ERROR_MSG.md`, `PLAN_2.md` §13 (L31, L32), ADR 0019 (assembly
   verification), ADR 0021 (text model), ADR 0026 (no backtraces in errors), ADR
   0028 (`panic_at`), ADR 0033 (operation model)
 

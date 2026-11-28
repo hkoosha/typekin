@@ -1,4 +1,4 @@
-# PLAN: check levels, operator forms, and removing checks
+# PLAN_2: check levels, operator forms, and removing checks
 
 Status (2026-11-08): design only, nothing implemented. This replaces the
 2026-11-06 plan (`checks_level = typekin | core | none`); §9 lists what changed.

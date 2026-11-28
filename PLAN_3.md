@@ -1,4 +1,4 @@
-# TODO
+# PLAN_3: loose ends
 
 Loose ends found while reconstructing design history (see `adr/`). Each item
 says what is missing, not how to fix it.
