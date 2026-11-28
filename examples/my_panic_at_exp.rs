@@ -1,7 +1,7 @@
 #[doc(hidden)]
 mod __percent {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub(super) struct Percent(core::num::NonZeroU8);
 
     #[allow(unused_imports)]
@@ -43,7 +43,6 @@ mod __percent {
                 };
             }
         }
-        impl Rel for Percent {}
         impl Seal for u8 {
             #[inline(always)]
             fn conv_percent(self) -> u8 {
@@ -1222,6 +1221,45 @@ mod __percent {
                 return Self::raw(*self) >= Seal::conv_percent(*rhs);
             }
         }
+        impl PartialOrd for Percent {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         impl PartialEq<Percent> for u8 {
             #[inline(always)]
             fn eq(
@@ -1237,8 +1275,9 @@ mod __percent {
                 &self,
                 rhs: &Percent,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = Percent::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
@@ -1277,7 +1316,7 @@ use __percent::Percent;
 #[doc(hidden)]
 mod __count {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub(super) struct Count(u8);
 
     #[allow(unused_imports)]
@@ -1318,7 +1357,6 @@ mod __count {
                 };
             }
         }
-        impl Rel for Count {}
         impl Seal for u8 {
             #[inline(always)]
             fn conv_count(self) -> u8 {
@@ -2408,6 +2446,45 @@ mod __count {
                 return Self::raw(*self) >= Seal::conv_count(*rhs);
             }
         }
+        impl PartialOrd for Count {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         impl PartialEq<Count> for u8 {
             #[inline(always)]
             fn eq(
@@ -2423,8 +2500,9 @@ mod __count {
                 &self,
                 rhs: &Count,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = Count::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
@@ -2463,7 +2541,7 @@ use __count::Count;
 #[doc(hidden)]
 mod __permille {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub(super) struct Permille(u16);
 
     #[allow(unused_imports)]
@@ -2879,7 +2957,6 @@ mod __permille {
                 };
             }
         }
-        impl Rel for Permille {}
         impl Seal for u16 {
             #[inline(always)]
             fn conv_permille(self) -> u16 {
@@ -4104,6 +4181,45 @@ mod __permille {
                 return Self::raw(*self) >= Seal::conv_permille(*rhs);
             }
         }
+        impl PartialOrd for Permille {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         impl PartialEq<Permille> for u16 {
             #[inline(always)]
             fn eq(
@@ -4119,8 +4235,9 @@ mod __permille {
                 &self,
                 rhs: &Permille,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = Permille::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(

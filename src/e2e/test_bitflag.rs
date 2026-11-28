@@ -57,6 +57,26 @@ mod tests {
     }
 
     #[test]
+    fn value_named_constants_match_as_patterns() {
+        let read = ThingyValue::ReadThing;
+        let raw = 0b001u8;
+
+        assert!(matches!(read, ThingyValue::ReadThing));
+        assert!(!matches!(read, ThingyValue::Execute));
+        assert!(read == raw);
+    }
+
+    #[test]
+    fn user_declared_value_type_compares() {
+        let read = Declared::Read.into_value();
+        let write = Declared::Write.into_value();
+
+        assert!(read == Declared::Read.into_value());
+        assert!(read != write);
+        assert!(read < write);
+    }
+
+    #[test]
     fn full_bitflag_generates_common_enum_traits() {
         fn accepts_traits<
             T: Copy + Clone + core::fmt::Debug + Eq + Ord + core::hash::Hash,

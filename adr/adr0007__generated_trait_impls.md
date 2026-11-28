@@ -21,6 +21,21 @@ choices look like simplifiable boilerplate; this records why they are not.
 - **`Eq` is a hand-written empty impl**, not `#[derive(Eq)]`: "a derive cannot
   emit `const impl` under `konst`, and it would bound the generic parameters"
   (`integral_impls.rs:600`).
+- **Same-type `PartialEq` is derived** for non-generic wrappers (2026-11-28), so
+  that their constants match as patterns: Rust accepts a constant pattern only
+  for a type whose `PartialEq` is derived (`StructuralPartialEq`), and a
+  downstream crate had to guard `HUB_STATUS_TIMEOUT` instead of matching it.
+  Until then the wrapper compared with itself as one of its own `Rel` friends,
+  through the generic `impl<T: Rel> PartialEq<T>`; a derive beside it
+  conflicted. Now the wrapper is not its own `Rel` friend (a declared
+  `_(Self) -> Rel` included), coherence accepts the derive beside the friend
+  impl because the private `Rel` is known not to hold for it, and same-type
+  `PartialOrd` is a separate hand-written impl with the explicit methods above.
+  `derive_const` stands in where `==` is const. Not derived, and compared as
+  before: generic wrappers (the derive would bound the parameters), a bitflag
+  value type the user declares, and `Wrapping` storage under a const `==`
+  (`Wrapping`'s `PartialEq` is not const). The derived `eq` compares the stored
+  field, which is the raw value for every storage.
 - **`#[inline(always)]`** on generated helpers, methods and trait methods,
   including `Binary`/`Octal`/`LowerHex`/`UpperHex` `fmt`.
   **Exception: integral `Debug::fmt`** has no inline attribute ("Except for

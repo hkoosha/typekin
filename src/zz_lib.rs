@@ -485,9 +485,17 @@ impl Konst {
         self,
         traits: TokenStream,
     ) -> TokenStream {
-        return match self {
-            Self::Nightly => quote! { #[derive_const(#traits)] },
-            Self::None | Self::Stable => quote! { #[derive(#traits)] },
+        return Self::derive_when(self == Self::Nightly, traits);
+    }
+
+    /// `#[derive_const(traits)]` when `is_konst`, else `#[derive(traits)]`.
+    pub(crate) fn derive_when(
+        is_konst: bool,
+        traits: TokenStream,
+    ) -> TokenStream {
+        return match is_konst {
+            true => quote! { #[derive_const(#traits)] },
+            false => quote! { #[derive(#traits)] },
         };
     }
 }

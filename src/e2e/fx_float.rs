@@ -12,6 +12,8 @@ use crate::*;
 #[typekin::float(konst = none)]
 pub struct Meters(f64);
 
+pub(crate) const METERS_TWO: Meters = Meters::make(2.0);
+
 #[typekin::float(konst = none)]
 pub struct Small(f32);
 

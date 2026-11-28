@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 #[doc(hidden)]
 mod __unit {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     #[doc = " Every range rejects NaN, so `Unit` is totally ordered: `Eq`, `Ord`, and"]
     #[doc = " `Hash` are generated. Queries the domain decides, such as `is_nan` and"]
     #[doc = " `is_finite`, return constants."]
@@ -92,7 +92,6 @@ mod __unit {
                 return Unit::_or_panic(raw);
             }
         }
-        impl Rel for Unit {}
         impl Seal for f64 {
             #[inline(always)]
             fn conv_unit(self) -> f64 {
@@ -1105,6 +1104,45 @@ mod __unit {
                 return Self::raw(*self) >= Seal::conv_unit(*rhs);
             }
         }
+        impl PartialOrd for Unit {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         impl PartialEq<Unit> for f64 {
             #[inline(always)]
             fn eq(
@@ -1120,8 +1158,9 @@ mod __unit {
                 &self,
                 rhs: &Unit,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = Unit::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(

@@ -633,13 +633,16 @@ impl Maker {
         return Ok(());
     }
 
-    /// `repr(transparent)`, `Copy`, and the (possibly const) `Clone` derive.
+    /// `repr(transparent)`, `Copy`, the (possibly const) `Clone` derive, and
+    /// the structural `PartialEq` of the `eq` flag.
     fn attributes(&self) -> TokenStream {
         let derive_clone = self.cfg.konst.derive(quote! { Clone });
+        let derive_eq = self.int.derive_partial_eq(false);
         return quote! {
             #[repr(transparent)]
             #[derive(Copy)]
             #derive_clone
+            #derive_eq
         };
     }
 

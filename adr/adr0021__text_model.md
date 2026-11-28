@@ -38,31 +38,29 @@ fail has to decide what happens to the value.
 - Allocation claim (README:27) is limited: text allocates only when the
   underlying `String` operation does.
 - **`#[derive(Default)]` is consumed** (2026-11-28). Written below
-  `#[typekin::text(..)]`, typekin takes `Default` (bare or by its
-  `core`/`std` path) out of the derive list and generates `Default` and
+  `#[typekin::text(..)]`, typekin takes `Default` (bare or by its `core`/`std`
+  path) out of the derive list and generates `Default` and
   `pub const EMPTY: Self` as `Self(String::new())`: no runtime check, no
-  allocation, const on stable. Left to rustc, the derive would build `""`
-  inside the private module without validation. It is decided at expansion:
-  accepted without validation or with a `domain` holding `""`, an error at
-  `Default` for a domain without it, and an error for `valid` callbacks,
-  whose answer for `""` typekin cannot know. User: "make it an error for
-  types with a callback to have default"; the hand-written `Default` through
-  `try_make` stays the way there. A derive above the attribute runs before
-  typekin and is not seen.
+  allocation, const on stable. Left to rustc, the derive would build `""` inside
+  the private module without validation. It is decided at expansion: accepted
+  without validation or with a `domain` holding `""`, an error at `Default` for
+  a domain without it, and an error for `valid` callbacks, whose answer for `""`
+  typekin cannot know. User: "make it an error for types with a callback to have
+  default"; the hand-written `Default` through `try_make` stays the way there. A
+  derive above the attribute runs before typekin and is not seen.
 - **`with = default_or_panic` for callback types** (2026-11-28). Opt-in
-  replacement for the derive: `Default` runs the callbacks on `""` and
-  builds `String::new()`, or panics when they reject it; no `EMPTY`, which
-  cannot run the callbacks. The name states the panic, as `_or_panic` does
-  elsewhere. It is an error beside `#[derive(Default)]` and without
-  callbacks, where typekin decides `""` at expansion (always valid, or always
-  a panic). The derive with a callback stays an error and names the flag.
-  Integral and float got the same pair, building the primitive's zero.
+  replacement for the derive: `Default` runs the callbacks on `""` and builds
+  `String::new()`, or panics when they reject it; no `EMPTY`, which cannot run
+  the callbacks. The name states the panic, as `_or_panic` does elsewhere. It is
+  an error beside `#[derive(Default)]` and without callbacks, where typekin
+  decides `""` at expansion (always valid, or always a panic). The derive with a
+  callback stays an error and names the flag. Integral and float got the same
+  pair, building the primitive's zero.
 - **`const impl Default` by `konst_default`** (2026-11-28). User: "treat like
-  other const stuff". `Default` is const only on nightly (`const_default`),
-  so `konst_default` is a nightly-only flag: on under `konst = nightly`
-  (text: also by the `text` master), off under the stable default. The
-  check is inline rather than through `try_make`, so `konst_default` alone
-  makes it const.
+  other const stuff". `Default` is const only on nightly (`const_default`), so
+  `konst_default` is a nightly-only flag: on under `konst = nightly` (text: also
+  by the `text` master), off under the stable default. The check is inline
+  rather than through `try_make`, so `konst_default` alone makes it const.
 
 ## Rejected alternatives
 

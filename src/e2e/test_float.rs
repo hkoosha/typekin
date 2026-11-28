@@ -185,6 +185,15 @@ mod nan_able_comparisons {
     }
 
     #[test]
+    fn constants_match_as_patterns() {
+        let two = Meters::make(2.0);
+        let three = Meters::make(3.0);
+
+        assert!(matches!(two, METERS_TWO));
+        assert!(!matches!(three, METERS_TWO));
+    }
+
+    #[test]
     fn primitive_compares_on_the_left() {
         let value = Meters::make(2.0);
         let below = 1.0f64;

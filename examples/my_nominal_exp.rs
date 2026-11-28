@@ -4,7 +4,7 @@
 #[doc(hidden)]
 mod __port {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub(super) struct Port(u16);
 
     #[allow(unused_imports)]
@@ -42,7 +42,6 @@ mod __port {
                 return Port::_or_panic(raw);
             }
         }
-        impl Rel for Port {}
         impl Seal for u16 {
             #[inline(always)]
             fn conv_port(self) -> u16 {
@@ -156,20 +155,6 @@ mod __port {
                 return core::fmt::Display::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for Port
-        where
-            T: Rel + Seal + Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &T,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs = Seal::conv_port(*rhs);
-                return lhs == rhs;
-            }
-        }
     };
 }
 #[allow(unused_imports)]
@@ -178,7 +163,7 @@ use __port::Port;
 #[doc(hidden)]
 mod __echo_id {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub(super) struct EchoId(u16);
 
     #[allow(unused_imports)]
@@ -216,7 +201,6 @@ mod __echo_id {
                 return EchoId::_or_panic(raw);
             }
         }
-        impl Rel for EchoId {}
         impl Seal for u16 {
             #[inline(always)]
             fn conv_echo_id(self) -> u16 {
@@ -320,20 +304,6 @@ mod __echo_id {
             }
         }
         impl Eq for EchoId {}
-        impl<T> PartialEq<T> for EchoId
-        where
-            T: Rel + Seal + Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &T,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs = Seal::conv_echo_id(*rhs);
-                return lhs == rhs;
-            }
-        }
     };
 }
 #[allow(unused_imports)]
@@ -342,7 +312,7 @@ use __echo_id::EchoId;
 #[doc(hidden)]
 mod __header_words {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     #[doc = " An IPv4 IHL or TCP data offset: a header length in 32-bit words."]
     pub(super) struct HeaderWords(core::num::NonZeroU8);
 
@@ -428,7 +398,6 @@ mod __header_words {
                 return HeaderWords::_or_panic(raw);
             }
         }
-        impl Rel for HeaderWords {}
         impl HeaderWords {
             #[must_use]
             #[inline(always)]
@@ -535,26 +504,15 @@ mod __header_words {
             }
         }
         impl Eq for HeaderWords {}
-        impl<T> PartialEq<T> for HeaderWords
-        where
-            T: Rel + Seal + Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &T,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs = Seal::conv_header_words(*rhs);
-                return lhs == rhs;
-            }
-        }
     };
 }
 #[allow(unused_imports)]
 use __header_words::HeaderWords;
 #[allow(unused_imports)]
 use __header_words::header_words;
+
+const HTTP: Port = Port::make(80);
+const HTTPS: Port = Port::make(443);
 
 fn main() {
     let http = Port::make(80);
@@ -565,5 +523,12 @@ fn main() {
     // `http.into_u32()`.
     assert_eq!(http.raw(), id.raw());
     assert_eq!(HeaderWords::try_make(4), Err(4));
+    // Constants match as patterns: `==` is a derived `PartialEq`.
+    let scheme = match http {
+        HTTP => "http",
+        HTTPS => "https",
+        _ => "other",
+    };
+    assert_eq!(scheme, "http");
     println!("port {http}, header {} bytes", usize::from(words.raw()) * 4);
 }

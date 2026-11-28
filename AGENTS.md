@@ -210,28 +210,28 @@ constness, and runtime cost as API behavior.
   drops the candidate rather than returning or restoring the original. String
   operations can still panic on invalid indices or UTF-8 boundaries.
 - A text item's own `#[derive(Default)]` (written below the attribute; bare or
-  `core`/`std::default::Default`) is consumed (`zz_lib::take_derive`): a
-  derive inside the private module would build `""` without validation.
-  typekin generates `Default` and `pub const EMPTY: Self` as the empty
-  `String` without a runtime check, decided at expansion: allowed without
-  validation or with a `domain` holding `""`, an error at `Default` otherwise,
-  and always an error with `valid` callbacks. For those, the opt-in
-  `with = default_or_panic` (instead of the derive) generates a `Default`
-  that runs the callbacks on `""` inline and panics on rejection, without
-  `EMPTY`; beside the derive or without callbacks it is an error.
-- An integral or float item's own `#[derive(Default)]` is consumed the same
-  way (`Cfg::derived_default`, checked in `settle_default` once the domain
-  is resolved): typekin generates `Default` from the primitive's default
-  (`0`, `+0.0`) without a runtime check and without bounds on generic
-  parameters, allowed when the domain admits zero at every pointer width and
-  there are no callbacks, an error at `Default` otherwise. With callbacks,
+  `core`/`std::default::Default`) is consumed (`zz_lib::take_derive`): a derive
+  inside the private module would build `""` without validation. typekin
+  generates `Default` and `pub const EMPTY: Self` as the empty `String` without
+  a runtime check, decided at expansion: allowed without validation or with a
+  `domain` holding `""`, an error at `Default` otherwise, and always an error
+  with `valid` callbacks. For those, the opt-in `with = default_or_panic`
+  (instead of the derive) generates a `Default` that runs the callbacks on `""`
+  inline and panics on rejection, without `EMPTY`; beside the derive or without
+  callbacks it is an error.
+- An integral or float item's own `#[derive(Default)]` is consumed the same way
+  (`Cfg::derived_default`, checked in `settle_default` once the domain is
+  resolved): typekin generates `Default` from the primitive's default (`0`,
+  `+0.0`) without a runtime check and without bounds on generic parameters,
+  allowed when the domain admits zero at every pointer width and there are no
+  callbacks, an error at `Default` otherwise. With callbacks,
   `with = default_or_panic` validates zero at runtime and panics; beside the
   derive, without callbacks, with a domain rejecting zero, or below
   `panic_at = anything` it is an error. A bitflag value type takes the flag
   through its nested `integral = [..]`. Neither family gets a zero constant.
 - Every generated `Default` (text, integral, float) is a `const impl` by the
-  nightly-only `konst_default` (integral and text; text falls back to its
-  `text` master), so `konst = nightly` turns it on and the caller needs
+  nightly-only `konst_default` (integral and text; text falls back to its `text`
+  master), so `konst = nightly` turns it on and the caller needs
   `const_default`. Its validation is written inline, never through a helper
   whose constness another flag decides.
 - The generated API cannot prevent direct access to a caller-declared public
@@ -303,6 +303,14 @@ constness, and runtime cost as API behavior.
   the same comparison flags and constness (the orphan rule allows them because
   `W` is local). Only the raw primitive gets them; another `Rel` friend may be a
   typekin wrapper whose own friend impls could overlap.
+- Same-type `==` of a non-generic wrapper is a derived `PartialEq`
+  (`Cfg::structural_eq`, `derive_const` where `==` is const), so its constants
+  match as patterns; the wrapper is then not its own `Rel` friend, not even when
+  declared (`_(Self) -> Rel`), since those impls would overlap the derive, and
+  same-type `PartialOrd` is its own hand-written impl. Generic wrappers (a
+  derive would bound the parameters), a bitflag value type the user declares,
+  and `Wrapping` storage under a const `==` (`Wrapping`'s `PartialEq` is not
+  const) keep comparing with themselves as a `Rel` friend.
 - Text recognizes `Make`, `unsafe`, and self-only `Rel`. Bitflag's root friend
   protocol controls enum-left operations; its nested integral friends control
   value operations and use integral capabilities, `Within` included.

@@ -22,6 +22,7 @@ use crate::integral_compute::{
 use crate::zz_friend::{
     Capability,
     Friend,
+    any_friend_has,
 };
 use crate::zz_lib::{
     Check,
@@ -920,8 +921,13 @@ impl Maker {
         return stream;
     }
 
+    /// `PartialEq<T>` for every `Rel` friend `T`. The wrapper is one of them
+    /// unless its own `==` is structural (`Cfg::structural_eq`), which its
+    /// declaration derives.
     pub(crate) fn make_partial_eq(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::PartialEq) {
+        if !self.ctx.cfg.flags.has(IntegralFlag::PartialEq)
+            || !any_friend_has(&self.ctx.cfg.friends, Capability::Rel)
+        {
             return TokenStream::new();
         }
 
@@ -952,55 +958,67 @@ impl Maker {
         );
     }
 
+    /// `PartialOrd<T>` for every `Rel` friend `T`, and for the wrapper itself
+    /// where its `==` is structural and it is no `Rel` friend.
     pub(crate) fn make_partial_ord(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::PartialOrd) {
             return TokenStream::new();
         }
 
-        let rhs_ty = &self.ctx.rhs_ty;
-        let fp_friend_conv = self.ctx.friends.conversion_path();
         let get_raw = &self.ctx.get_raw;
-        let trait_friend_rel = self.ctx.friends.bound(Capability::Rel);
         let is_konst = self.ctx.cfg.konst_for(&[
             Konsts::PartialOrd,
             Konsts::Comparison,
         ]);
-        let bounds = self.seal_bound(is_konst);
-        let comparisons = Self::comparison_methods(
-            &quote! { #rhs_ty },
-            &quote! { #get_raw(*self) },
-            &quote! { #fp_friend_conv(*rhs) },
-        );
-
-        return self.impl_rhs_trait(
-            is_konst,
-            quote! { #trait_friend_rel + #bounds + ::core::marker::Copy },
-            quote! { ::core::cmp::PartialOrd<#rhs_ty> },
-            quote! {
-                #[inline(always)]
-                fn partial_cmp(
-                    &self,
-                    rhs: &#rhs_ty,
-                ) -> ::core::option::Option<::core::cmp::Ordering> {
-                    let lhs = #get_raw(*self);
-                    let rhs = #fp_friend_conv(*rhs);
-                    return ::core::cmp::PartialOrd::partial_cmp(&lhs, &rhs);
-                }
-
-                #comparisons
-            },
-        );
+        let lhs = quote! { #get_raw(*self) };
+        let friends = any_friend_has(&self.ctx.cfg.friends, Capability::Rel)
+            .then(|| {
+                let rhs_ty = &self.ctx.rhs_ty;
+                let fp_friend_conv = self.ctx.friends.conversion_path();
+                let rel = self.ctx.friends.bound(Capability::Rel);
+                let bounds = self.seal_bound(is_konst);
+                return self.impl_rhs_trait(
+                    is_konst,
+                    quote! { #rel + #bounds + ::core::marker::Copy },
+                    quote! { ::core::cmp::PartialOrd<#rhs_ty> },
+                    Self::partial_ord_body(
+                        &quote! { #rhs_ty },
+                        &lhs,
+                        &quote! { #fp_friend_conv(*rhs) },
+                    ),
+                );
+            });
+        let same =
+            self.ctx
+                .cfg
+                .structural_eq(self.target.has_generics())
+                .then(|| {
+                    return self.impl_trait(
+                        is_konst,
+                        quote! { ::core::cmp::PartialOrd },
+                        Self::partial_ord_body(
+                            &quote! { Self },
+                            &lhs,
+                            &quote! { #get_raw(*rhs) },
+                        ),
+                    );
+                });
+        return quote! {
+            #friends
+            #same
+        };
     }
 
-    /// `PartialOrd<#rhs>`'s `lt`, `le`, `gt`, and `ge`, each `#lhs` against
-    /// `#rhs_raw` as raw values. The defaults go through `partial_cmp`; for
-    /// floats LLVM does not fold that back into one comparison.
-    fn comparison_methods(
+    /// `PartialOrd<#rhs>`'s methods, `#lhs` against `#rhs_raw` as raw
+    /// values: `partial_cmp`, and `lt`, `le`, `gt`, and `ge` written out.
+    /// The defaults go through `partial_cmp`; for floats LLVM does not fold
+    /// that back into one comparison.
+    fn partial_ord_body(
         rhs: &TokenStream,
         lhs: &TokenStream,
         rhs_raw: &TokenStream,
     ) -> TokenStream {
-        return [
+        let comparisons = [
             ("lt", quote! { < }),
             ("le", quote! { <= }),
             ("gt", quote! { > }),
@@ -1020,6 +1038,19 @@ impl Maker {
             };
         })
         .merged();
+        return quote! {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &#rhs,
+            ) -> ::core::option::Option<::core::cmp::Ordering> {
+                let lhs = #lhs;
+                let rhs = #rhs_raw;
+                return ::core::cmp::PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+
+            #comparisons
+        };
     }
 
     /// `PartialEq<Ty>` and `PartialOrd<Ty>` for the primitive, wherever the
@@ -1066,26 +1097,14 @@ impl Maker {
                 Konsts::PartialOrd,
                 Konsts::Comparison,
             ]);
-            let comparisons = Self::comparison_methods(
-                ty,
-                &quote! { *self },
-                &quote! { #get_raw(*rhs) },
-            );
             return self.impl_on_primitive(
                 is_konst,
                 quote! { ::core::cmp::PartialOrd<#ty> },
-                quote! {
-                    #[inline(always)]
-                    fn partial_cmp(
-                        &self,
-                        rhs: &#ty,
-                    ) -> ::core::option::Option<::core::cmp::Ordering> {
-                        let rhs = #get_raw(*rhs);
-                        return ::core::cmp::PartialOrd::partial_cmp(self, &rhs);
-                    }
-
-                    #comparisons
-                },
+                Self::partial_ord_body(
+                    ty,
+                    &quote! { *self },
+                    &quote! { #get_raw(*rhs) },
+                ),
             );
         });
         return quote! {

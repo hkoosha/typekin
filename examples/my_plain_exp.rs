@@ -12,6 +12,7 @@ mod __my_plain {
     #[repr(transparent)]
     #[derive(Copy)]
     #[derive_const(Clone)]
+    #[derive_const(PartialEq)]
     pub struct MyPlain(i64);
 
     #[allow(unused_imports)]
@@ -49,7 +50,6 @@ mod __my_plain {
                 return MyPlain::_or_panic(raw);
             }
         }
-        const impl Rel for MyPlain {}
         const impl Seal for i16 {
             #[inline(always)]
             fn conv_my_plain(self) -> i64 {
@@ -2079,6 +2079,45 @@ mod __my_plain {
                 return Self::raw(*self) >= Seal::conv_my_plain(*rhs);
             }
         }
+        const impl PartialOrd for MyPlain {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         const impl PartialEq<MyPlain> for i64 {
             #[inline(always)]
             fn eq(
@@ -2094,8 +2133,9 @@ mod __my_plain {
                 &self,
                 rhs: &MyPlain,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = MyPlain::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(

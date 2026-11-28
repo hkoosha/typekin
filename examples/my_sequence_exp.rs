@@ -1469,7 +1469,7 @@ use __seq_offset::SeqOffset;
 #[doc(hidden)]
 mod __wrapping_counter {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub(super) struct WrappingCounter(core::num::Wrapping<u32>);
 
     #[allow(unused_imports)]
@@ -1507,7 +1507,6 @@ mod __wrapping_counter {
                 return WrappingCounter::_or_panic(raw);
             }
         }
-        impl Rel for WrappingCounter {}
         impl Seal for u16 {
             #[inline(always)]
             fn conv_wrapping_counter(self) -> u32 {
@@ -3637,6 +3636,45 @@ mod __wrapping_counter {
                 return Self::raw(*self) >= Seal::conv_wrapping_counter(*rhs);
             }
         }
+        impl PartialOrd for WrappingCounter {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         impl PartialEq<WrappingCounter> for u32 {
             #[inline(always)]
             fn eq(
@@ -3652,8 +3690,9 @@ mod __wrapping_counter {
                 &self,
                 rhs: &WrappingCounter,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = WrappingCounter::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
@@ -3692,7 +3731,7 @@ use __wrapping_counter::WrappingCounter;
 #[doc(hidden)]
 mod __non_zero_serial {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub(super) struct NonZeroSerial(core::num::Wrapping<core::num::NonZeroU32>);
 
     #[allow(unused_imports)]
@@ -3731,7 +3770,6 @@ mod __non_zero_serial {
                 return NonZeroSerial::_or_panic(raw);
             }
         }
-        impl Rel for NonZeroSerial {}
         impl Seal for u32 {
             #[inline(always)]
             fn conv_non_zero_serial(self) -> u32 {
@@ -6012,6 +6050,45 @@ mod __non_zero_serial {
                 return Self::raw(*self) >= Seal::conv_non_zero_serial(*rhs);
             }
         }
+        impl PartialOrd for NonZeroSerial {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         impl PartialEq<NonZeroSerial> for u32 {
             #[inline(always)]
             fn eq(
@@ -6027,8 +6104,9 @@ mod __non_zero_serial {
                 &self,
                 rhs: &NonZeroSerial,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = NonZeroSerial::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(

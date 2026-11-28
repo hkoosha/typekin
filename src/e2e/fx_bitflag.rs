@@ -50,6 +50,18 @@ pub(crate) enum XorUnassignedFlag {
     Write = 0b10,
 }
 
+/// The user declares the value type: typekin cannot derive on it.
+#[typekin::bitflag(without = make_value)]
+#[repr(u8)]
+pub(crate) enum Declared {
+    Read = 0b01,
+    Write = 0b10,
+}
+
+#[derive(Clone, Copy)]
+#[repr(transparent)]
+pub struct DeclaredValue(u8);
+
 #[typekin::bitflag(with = serde)]
 #[repr(u8)]
 pub(crate) enum AutoSerdeFlag {

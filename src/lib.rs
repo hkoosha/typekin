@@ -134,6 +134,12 @@ mod unit;
 /// default, or a `Rel` friend declared for the primitive), the primitive also
 /// compares with the wrapper: `len > limit` as well as `limit < len`.
 ///
+/// A non-generic wrapper derives its same-type `PartialEq`, so its constants
+/// match as patterns (`match status { TIMEOUT => .., _ => .. }`); its other
+/// comparisons stay friend impls. Generic wrappers, whose derive would bound
+/// their parameters, and `Wrapping` storage under a const `==` compare with
+/// themselves through a hand-written impl and do not match constants.
+///
 /// `_(Source) -> Within` constructs without validation once rustc has
 /// proven at compile time that every value of `Source` (an integral wrapper,
 /// a bitflag value type, or a primitive integer) lies in the domain; a

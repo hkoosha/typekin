@@ -4,7 +4,7 @@
 #[doc(hidden)]
 mod __reply_payload_limit {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub(super) struct ReplyPayloadLimit(core::num::NonZeroUsize);
 
     #[allow(unused_imports)]
@@ -90,7 +90,6 @@ mod __reply_payload_limit {
                 return ReplyPayloadLimit::_or_panic(raw);
             }
         }
-        impl Rel for ReplyPayloadLimit {}
         impl Seal for usize {
             #[inline(always)]
             fn conv_reply_payload_limit(self) -> usize {
@@ -602,6 +601,45 @@ mod __reply_payload_limit {
                     >= Seal::conv_reply_payload_limit(*rhs);
             }
         }
+        impl PartialOrd for ReplyPayloadLimit {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         impl PartialEq<ReplyPayloadLimit> for usize {
             #[inline(always)]
             fn eq(
@@ -617,8 +655,9 @@ mod __reply_payload_limit {
                 &self,
                 rhs: &ReplyPayloadLimit,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = ReplyPayloadLimit::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(

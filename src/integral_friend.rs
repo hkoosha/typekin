@@ -67,6 +67,9 @@ struct Builtin {
     is_target: bool,
     is_generic: bool,
     is_validated: bool,
+    /// The target's same-type `==` is a derived `PartialEq`
+    /// (`Cfg::structural_eq`): it is not its own `Rel` friend.
+    structural_eq: bool,
 }
 
 /// A capability every built-in friend gets when `applies` holds.
@@ -93,7 +96,10 @@ const BUILTIN_RULES: &[BuiltinRule] = &[
     BuiltinRule {
         capability: Capability::Rel,
         applies: |flags, it| {
-            return it.is_target || flags.has(IntegralFlag::SelfFriendRel);
+            return match it.is_target {
+                true => !it.structural_eq,
+                false => flags.has(IntegralFlag::SelfFriendRel),
+            };
         },
     },
     BuiltinRule {
@@ -306,6 +312,7 @@ impl Maker {
         self.reject_self_operator_friend(&target_friend)?;
 
         let is_generic = self.target.has_generics();
+        let structural_eq = self.ctx.cfg.structural_eq(is_generic);
         for (f_def, conv, is_validated) in [
             (target_friend, Some(parse_quote! { Self::raw }), false),
             (
@@ -318,6 +325,7 @@ impl Maker {
                 is_target: self.target.is_target(f_def.ty.path()),
                 is_generic,
                 is_validated,
+                structural_eq,
             };
             let flags = self.ctx.cfg.flags;
             upsert_friend(&mut self.ctx.cfg.friends, f_def, |it| {
@@ -329,6 +337,14 @@ impl Maker {
                     if (rule.applies)(&flags, builtin) {
                         it.capabilities.insert(rule.capability.ident());
                     }
+                }
+                // A declared `_(Self) -> Rel` says what the derive does;
+                // its impls would overlap the derive.
+                if builtin.is_target && builtin.structural_eq {
+                    it.capabilities.retain(|capability| {
+                        return Capability::of(capability)
+                            != Some(Capability::Rel);
+                    });
                 }
             });
         }

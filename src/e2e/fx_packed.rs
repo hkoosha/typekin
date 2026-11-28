@@ -47,6 +47,13 @@ pub(crate) fn gapped_sample() -> Gapped {
     });
 }
 
+pub(crate) const GAPPED_SAMPLE: Gapped = Gapped::make(GappedValues {
+    level: level!(3),
+    offset: offset!(-2),
+    flag: true,
+    tag: tag!(42),
+});
+
 /// A signed wrapper in a narrow window and a signed primitive in its own
 /// width.
 #[typekin::packed(repr = u16)]

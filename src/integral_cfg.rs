@@ -10,8 +10,12 @@ use std::fmt::{
 use proc_macro2::{
     Ident,
     Span,
+    TokenStream,
 };
-use quote::ToTokens;
+use quote::{
+    ToTokens,
+    quote,
+};
 use syn::Path;
 use syn::parse::{
     Parse,
@@ -332,6 +336,9 @@ pub(crate) struct Cfg {
     /// Set by bitflag, whose named values are `const` items built through
     /// `_or_panic`: its validation must stay const-callable.
     pub(crate) const_validation_required: bool,
+    /// Set by bitflag when the user declares the value type (`without =
+    /// make_value`): typekin cannot add a derive to it.
+    pub(crate) user_declared: bool,
     pub(crate) hide_in: crate::zz_hide::HideIn,
     /// `lit_name = ident`: overrides the literal macro's name.
     pub(crate) lit_name: Option<Ident>,
@@ -363,6 +370,43 @@ impl Cfg {
 
     pub(crate) fn facets_present(&self) -> bool {
         return self.facets_present;
+    }
+
+    /// Whether same-type `==` is a derived `PartialEq`, so that constants
+    /// of the type match as patterns; the wrapper is then not its own
+    /// `Rel` friend, whose impls would overlap the derive. Not where
+    /// typekin cannot derive it: on a generic wrapper the derive would bound
+    /// the parameters, the user declares the item, or a const `==` meets
+    /// `Wrapping` storage, whose `PartialEq` is not const. Those compare with
+    /// themselves as a `Rel` friend.
+    pub(crate) fn structural_eq(
+        &self,
+        generic: bool,
+    ) -> bool {
+        let konst_eq = self.konst_for(&[
+            Konsts::PartialEq,
+            Konsts::Comparison,
+        ]);
+        return self.flags.has(IntegralFlag::PartialEq)
+            && !generic
+            && !self.user_declared
+            && !(konst_eq && self.wrapping_storage);
+    }
+
+    /// `#[derive(PartialEq)]` (`derive_const` where `==` is const) when
+    /// same-type `==` is structural.
+    pub(crate) fn derive_partial_eq(
+        &self,
+        generic: bool,
+    ) -> Option<TokenStream> {
+        if !self.structural_eq(generic) {
+            return None;
+        }
+        let is_konst = self.konst_for(&[
+            Konsts::PartialEq,
+            Konsts::Comparison,
+        ]);
+        return Some(Konst::derive_when(is_konst, quote! { PartialEq }));
     }
 
     fn validate_facet(it: &FacetCfg) -> syn::Result<()> {

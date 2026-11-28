@@ -4,7 +4,7 @@
 #[doc(hidden)]
 mod __control_revision {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub(super) struct ControlRevision(core::num::NonZeroU64);
 
     #[allow(unused_imports)]
@@ -90,7 +90,6 @@ mod __control_revision {
                 return ControlRevision::_or_panic(raw);
             }
         }
-        impl Rel for ControlRevision {}
         impl ControlRevision {
             #[must_use]
             #[inline(always)]
@@ -634,60 +633,43 @@ mod __control_revision {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for ControlRevision
-        where
-            T: Rel + Seal + Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &T,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs = Seal::conv_control_revision(*rhs);
-                return lhs == rhs;
-            }
-        }
-        impl<T> PartialOrd<T> for ControlRevision
-        where
-            T: Rel + Seal + Copy,
-        {
+        impl PartialOrd for ControlRevision {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_control_revision(*rhs);
+                let rhs = Self::raw(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_control_revision(*rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_control_revision(*rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_control_revision(*rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_control_revision(*rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
     };
@@ -700,7 +682,7 @@ use __control_revision::control_revision;
 #[doc(hidden)]
 mod __retry {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub(super) struct Retry(u8);
 
     #[allow(unused_imports)]
@@ -787,7 +769,6 @@ mod __retry {
                 };
             }
         }
-        impl Rel for Retry {}
         impl Retry {
             #[inline(always)]
             #[allow(private_bounds)]
@@ -1241,60 +1222,43 @@ mod __retry {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for Retry
-        where
-            T: Rel + Seal + Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &T,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs = Seal::conv_retry(*rhs);
-                return lhs == rhs;
-            }
-        }
-        impl<T> PartialOrd<T> for Retry
-        where
-            T: Rel + Seal + Copy,
-        {
+        impl PartialOrd for Retry {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_retry(*rhs);
+                let rhs = Self::raw(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_retry(*rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_retry(*rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_retry(*rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_retry(*rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
     };

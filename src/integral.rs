@@ -156,8 +156,8 @@ pub(crate) fn ekran(
     return Ok(envelope.finish(attributes, item, implementation));
 }
 
-/// `repr(transparent)`, `derive(Copy)` and the (possibly const) `Clone`
-/// derive of a non-generic declaration.
+/// `repr(transparent)`, `derive(Copy)`, the (possibly const) `Clone`
+/// derive of a non-generic declaration, and its structural `PartialEq`.
 fn declaration_attributes(
     cfg: &Cfg,
     target: &IntegralTarget,
@@ -169,7 +169,8 @@ fn declaration_attributes(
     let derive_clone: Option<TokenStream> =
         (cfg.flags.has(IntegralFlag::Clone) && !target.has_generics())
             .then(|| cfg.wide.konst.derive(quote! { Clone }));
-    return quote! { #repr #derive_copy #derive_clone };
+    let derive_eq = cfg.derive_partial_eq(target.has_generics());
+    return quote! { #repr #derive_copy #derive_clone #derive_eq };
 }
 
 /// The single unnamed value field of an integral declaration.

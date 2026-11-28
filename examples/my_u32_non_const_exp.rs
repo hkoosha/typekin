@@ -1,7 +1,7 @@
 #[doc(hidden)]
 mod __my_u32 {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub struct MyU32(u32);
 
     #[allow(unused_imports)]
@@ -40,7 +40,6 @@ mod __my_u32 {
                 return MyU32::_or_panic(raw);
             }
         }
-        impl Rel for MyU32 {}
         impl Seal for u16 {
             #[inline(always)]
             fn conv_my_u32(self) -> u32 {
@@ -2111,6 +2110,45 @@ mod __my_u32 {
                 return Self::raw(*self) >= Seal::conv_my_u32(*rhs);
             }
         }
+        impl PartialOrd for MyU32 {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         impl PartialEq<MyU32> for u32 {
             #[inline(always)]
             fn eq(
@@ -2126,8 +2164,9 @@ mod __my_u32 {
                 &self,
                 rhs: &MyU32,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = MyU32::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(

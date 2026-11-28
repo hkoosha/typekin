@@ -766,6 +766,37 @@ pub(crate) struct ConvertibleLimit(u32);
 #[typekin::sequential(friend = _(u16) -> Rel)]
 pub(crate) struct DeclaredRelSequence(u16);
 
+/// Constants of a non-generic wrapper match as patterns: its `==` is a
+/// derived `PartialEq`. `NonZero` storage.
+#[typekin::integral(domain = 1..=9)]
+pub(crate) struct HubStatus(u8);
+
+pub(crate) const HUB_STATUS_OK: HubStatus = hub_status!(1);
+pub(crate) const HUB_STATUS_TIMEOUT: HubStatus = hub_status!(4);
+
+/// `konst = nightly`: the derive is `derive_const`.
+pub(crate) const MY32_SEVEN: My32 = My32::make(7);
+
+/// A non-const `==` derives over `Wrapping` storage too.
+#[typekin::wrapping]
+pub(crate) struct WrappingStep(u8);
+
+pub(crate) const WRAPPING_STEP_ONE: WrappingStep = WrappingStep::make(1);
+
+/// `Wrapping`'s `PartialEq` is not const: a const `==` keeps comparing
+/// through the type's own `Rel` friendship.
+#[typekin::wrapping(konst = nightly)]
+pub(crate) struct ConstWrappingStep(u8);
+
+pub(crate) const CONST_WRAPPING_EQUAL: bool =
+    ConstWrappingStep::make(1) == ConstWrappingStep::make(1);
+
+/// A declared `_(Self) -> Rel` says what the derive does.
+#[typekin::integral(friend = _(Self) -> Rel)]
+pub(crate) struct SelfRelated(u8);
+
+pub(crate) const SELF_RELATED_ONE: SelfRelated = SelfRelated::make(1);
+
 #[derive(Debug, Eq, PartialEq)]
 pub struct FacetResult(pub(crate) u8);
 

@@ -7,7 +7,7 @@
 #[doc(hidden)]
 mod __page_id {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub struct PageId(core::num::NonZeroU8);
 
     #[allow(unused_imports)]
@@ -94,7 +94,6 @@ mod __page_id {
                 return PageId::_or_panic(raw);
             }
         }
-        impl Rel for PageId {}
         impl Seal for u8 {
             #[inline(always)]
             fn conv_page_id(self) -> u8 {
@@ -2217,6 +2216,45 @@ mod __page_id {
                 return Self::raw(*self) >= Seal::conv_page_id(*rhs);
             }
         }
+        impl PartialOrd for PageId {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         impl PartialEq<PageId> for u8 {
             #[inline(always)]
             fn eq(
@@ -2232,8 +2270,9 @@ mod __page_id {
                 &self,
                 rhs: &PageId,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = PageId::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
@@ -2274,7 +2313,7 @@ pub use __page_id::page_id;
 #[doc(hidden)]
 mod __version {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub struct Version(u8);
 
     #[allow(unused_imports)]
@@ -2361,7 +2400,6 @@ mod __version {
                 return Version::_or_panic(raw);
             }
         }
-        impl Rel for Version {}
         impl Seal for u8 {
             #[inline(always)]
             fn conv_version(self) -> u8 {
@@ -4444,6 +4482,45 @@ mod __version {
                 return Self::raw(*self) >= Seal::conv_version(*rhs);
             }
         }
+        impl PartialOrd for Version {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         impl PartialEq<Version> for u8 {
             #[inline(always)]
             fn eq(
@@ -4459,8 +4536,9 @@ mod __version {
                 &self,
                 rhs: &Version,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = Version::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
@@ -4508,7 +4586,7 @@ mod __page_state {
     }
     #[allow(unused_imports)]
     use super::*;
-    #[derive(Clone, Copy)]
+    #[derive(Clone, PartialEq, Copy)]
     #[repr(transparent)]
     pub struct PageStateValue(u8);
 
@@ -4559,7 +4637,6 @@ mod __page_state {
                 return PageStateValue::_or_panic(raw);
             }
         }
-        impl Rel for PageStateValue {}
         impl Seal for u8 {
             #[inline(always)]
             fn conv_page_state_value(self) -> u8 {
@@ -6483,6 +6560,45 @@ mod __page_state {
                 return Self::raw(*self) >= Seal::conv_page_state_value(*rhs);
             }
         }
+        impl PartialOrd for PageStateValue {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         impl PartialEq<PageStateValue> for u8 {
             #[inline(always)]
             fn eq(
@@ -6498,8 +6614,9 @@ mod __page_state {
                 &self,
                 rhs: &PageStateValue,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = PageStateValue::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
@@ -7240,7 +7357,7 @@ pub use __page_state::PageStateValue;
 #[doc(hidden)]
 mod __page_header {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     pub struct PageHeader(core::num::NonZeroU32);
 
     #[allow(unused_imports)]
@@ -7277,7 +7394,6 @@ mod __page_header {
                 return Self::raw(self);
             }
         }
-        impl Rel for PageHeader {}
         impl PageHeader {
             #[must_use]
             #[inline(always)]
@@ -7351,20 +7467,6 @@ mod __page_header {
             }
         }
         impl Eq for PageHeader {}
-        impl<T> PartialEq<T> for PageHeader
-        where
-            T: Rel + Seal + Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &T,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs = Seal::conv_page_header(*rhs);
-                return lhs == rhs;
-            }
-        }
         #[must_use]
         #[inline(always)]
         const fn __typekin_packed_valid(raw: u32) -> bool {

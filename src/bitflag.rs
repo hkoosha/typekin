@@ -330,8 +330,9 @@ impl Maker {
     }
 
     /// The nested integral's overrides, in one place: bitflag's own `Not`
-    /// replaces integral's, bitflag emits the value text impls itself, and
-    /// bitflag serde replaces integral's.
+    /// replaces integral's, bitflag emits the value text impls itself,
+    /// bitflag serde replaces integral's, and a value type the user declares
+    /// takes no derive.
     fn override_nested(cfg: &mut Cfg) -> ValueText {
         let value_text = ValueText {
             display: cfg.int.flags.has(IntegralFlag::Display)
@@ -349,6 +350,7 @@ impl Maker {
         if cfg.serde.is_some() {
             flags.set(IntegralFlag::Serde, false);
         }
+        cfg.int.user_declared = !cfg.bit.has(BitFlag::MakeValue);
 
         return value_text;
     }
@@ -450,15 +452,24 @@ impl Maker {
 
     // ---------------------------------
 
+    /// The value type, when bitflag declares it; its structural
+    /// `PartialEq` comes with the integral impls.
     fn ekran_vl(&self) -> TokenStream {
         let ty_value = &self.vl;
         let el = &self.el;
         let derive_clone = self.cfg.int.wide.konst.derive(quote! { Clone });
+        let derive_eq = self
+            .cfg
+            .bit
+            .has(BitFlag::ImplValue)
+            .then(|| self.cfg.int.derive_partial_eq(false))
+            .flatten();
         let repr = repr_transparent(self.cfg.bit.has(BitFlag::Repr));
 
         return match self.cfg.bit.has(BitFlag::MakeValue) {
             true => quote! {
                 #derive_clone
+                #derive_eq
                 #[derive(Copy)]
                 #repr
                 pub struct #ty_value(#el);

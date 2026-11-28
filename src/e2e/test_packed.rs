@@ -23,6 +23,18 @@ mod accessors {
     }
 
     #[test]
+    fn records_match_as_patterns() {
+        let sample = gapped_sample();
+        let other = Gapped::make(GappedValues {
+            flag: false,
+            ..sample.fields()
+        });
+
+        assert!(matches!(sample, GAPPED_SAMPLE));
+        assert!(!matches!(other, GAPPED_SAMPLE));
+    }
+
+    #[test]
     fn every_offset_round_trips() {
         for raw in -8..=7i8 {
             let offset = Offset::try_make(raw).unwrap();

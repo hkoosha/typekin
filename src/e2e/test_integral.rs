@@ -4119,3 +4119,75 @@ mod default {
         assert_eq!(value.raw(), 0);
     }
 }
+
+/// Same-type `==` of a non-generic wrapper is a derived `PartialEq`, so its
+/// constants match as patterns.
+#[cfg(test)]
+mod structural_eq {
+    use super::*;
+
+    fn status_name(status: HubStatus) -> &'static str {
+        return match status {
+            HUB_STATUS_OK => "ok",
+            HUB_STATUS_TIMEOUT => "timeout",
+            _ => "other",
+        };
+    }
+
+    #[test]
+    fn constants_match_as_patterns() {
+        let timeout = HubStatus::try_make(4).unwrap();
+        let other = HubStatus::try_make(9).unwrap();
+
+        assert_eq!(status_name(timeout), "timeout");
+        assert_eq!(status_name(other), "other");
+    }
+
+    #[test]
+    fn const_comparison_constants_match_as_patterns() {
+        let seven = My32::make(7);
+        let eight = My32::make(8);
+
+        assert!(matches!(seven, MY32_SEVEN));
+        assert!(!matches!(eight, MY32_SEVEN));
+    }
+
+    #[test]
+    fn wrapping_storage_constants_match_as_patterns() {
+        let one = WrappingStep::make(1);
+
+        assert!(matches!(one, WRAPPING_STEP_ONE));
+    }
+
+    #[test]
+    fn const_comparison_over_wrapping_storage_still_compares() {
+        let equal = CONST_WRAPPING_EQUAL;
+        let lhs = ConstWrappingStep::make(1);
+        let rhs = ConstWrappingStep::make(2);
+
+        assert!(equal);
+        assert!(lhs < rhs);
+        assert!(lhs != rhs);
+    }
+
+    #[test]
+    fn declared_self_rel_matches_as_pattern() {
+        let one = SelfRelated::make(1);
+        let two = SelfRelated::make(2);
+
+        assert!(matches!(one, SELF_RELATED_ONE));
+        assert!(one < two);
+    }
+
+    #[test]
+    fn primitive_comparisons_stay_beside_the_derive() {
+        let timeout = HubStatus::try_make(4).unwrap();
+        let raw = 4u8;
+
+        assert!(timeout == raw);
+        assert!(raw == timeout);
+        assert!(timeout < 5u8);
+        assert!(HUB_STATUS_OK < timeout);
+        assert_eq!(HUB_STATUS_OK.cmp(&timeout), Ordering::Less);
+    }
+}

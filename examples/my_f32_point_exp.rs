@@ -1,7 +1,7 @@
 #[doc(hidden)]
 mod __position {
     #[repr(transparent)]
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, PartialEq)]
     #[doc = " A position: differences are plain `f32`, and positions cannot be added."]
     pub struct Position(f32);
 
@@ -39,7 +39,6 @@ mod __position {
                 return Position::_or_panic(raw);
             }
         }
-        impl Rel for Position {}
         impl Seal for f32 {
             #[inline(always)]
             fn conv_position(self) -> f32 {
@@ -558,60 +557,43 @@ mod __position {
                 return Position::into_offset(self._sub(it));
             }
         }
-        impl<T> PartialEq<T> for Position
-        where
-            T: Rel + Seal + Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &T,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs = Seal::conv_position(*rhs);
-                return lhs == rhs;
-            }
-        }
-        impl<T> PartialOrd<T> for Position
-        where
-            T: Rel + Seal + Copy,
-        {
+        impl PartialOrd for Position {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_position(*rhs);
+                let rhs = Self::raw(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_position(*rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_position(*rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_position(*rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_position(*rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl core::fmt::LowerExp for Position {

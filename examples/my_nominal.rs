@@ -11,6 +11,9 @@ struct EchoId(u16);
 #[typekin::nominal(domain = 5..=15)]
 struct HeaderWords(u8);
 
+const HTTP: Port = Port::make(80);
+const HTTPS: Port = Port::make(443);
+
 fn main() {
     let http = Port::make(80);
     let id = EchoId::make(80);
@@ -20,5 +23,12 @@ fn main() {
     // `http.into_u32()`.
     assert_eq!(http.raw(), id.raw());
     assert_eq!(HeaderWords::try_make(4), Err(4));
+    // Constants match as patterns: `==` is a derived `PartialEq`.
+    let scheme = match http {
+        HTTP => "http",
+        HTTPS => "https",
+        _ => "other",
+    };
+    assert_eq!(scheme, "http");
     println!("port {http}, header {} bytes", usize::from(words.raw()) * 4);
 }

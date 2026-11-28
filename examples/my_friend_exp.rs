@@ -11,6 +11,7 @@ mod __page_header {
     #[repr(transparent)]
     #[derive(Copy)]
     #[derive_const(Clone)]
+    #[derive_const(PartialEq)]
     pub(super) struct PageHeader(u32);
 
     #[allow(unused_imports)]
@@ -64,7 +65,6 @@ mod __page_header {
                 return PageHeader::_or_panic(raw);
             }
         }
-        const impl Rel for PageHeader {}
         const impl Seal for PageId {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
@@ -2191,6 +2191,45 @@ mod __page_header {
                 return Self::raw(*self) >= Seal::conv_page_header(*rhs);
             }
         }
+        const impl PartialOrd for PageHeader {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
         const impl PartialEq<PageHeader> for u32 {
             #[inline(always)]
             fn eq(
@@ -2206,8 +2245,9 @@ mod __page_header {
                 &self,
                 rhs: &PageHeader,
             ) -> Option<core::cmp::Ordering> {
+                let lhs = *self;
                 let rhs = PageHeader::raw(*rhs);
-                return PartialOrd::partial_cmp(self, &rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(

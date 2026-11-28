@@ -20,9 +20,8 @@ per panic site, and never carry the bad value.
   the bare raw value in fallible results. Where today's error carries a value,
   the enum `Name` carries it with the failure kind; where it is `()`, a
   zero-sized error with a fixed message replaces it (D8). `message()` returns
-  Layer 0's literal, and `Display` writes it, with the value where there is
-  one. No return type grows, and the `Ok` path is instruction-identical to
-  today's.
+  Layer 0's literal, and `Display` writes it, with the value where there is one.
+  No return type grows, and the `Ok` path is instruction-identical to today's.
 
 ## 2. Decisions
 
@@ -30,6 +29,7 @@ per panic site, and never carry the bad value.
   `IntervalMs: value not in 200..=60000`, not one message per operator.
   `#[track_caller]` already gives the caller's line, so the operator name would
   repeat it.
+
 - **D2 (user).** Pick the most performant option, with small binary size and no
   extra runtime cost. Consequences:
   - **D2a.** There is one `Invalid(raw)` for the domain and every callback
@@ -48,34 +48,40 @@ per panic site, and never carry the bad value.
     constructs costs no code.
   - **D2f.** Panics never format. The value appears only through Layer 1's
     `Display`, and only when the caller formats it.
+
 - **D3 (user).** A rejected text candidate is dropped, as today. The original
   wrapper is consumed by value; nothing is restored or cloned. Returning the
   candidate in the error (`Invalid(String)`) was allowed, but it grows every
   text result from 24 to 32 bytes (measured, §5.6), so the AGENTS.md text
   mutation rule stays as it is.
+
 - **D4 (user).** A payload is never wider than the raw type. A failure without a
   raw-typed value carries nothing.
+
 - **D5.** `error = ()` stays the default (today's API). `error = Ident` names
   the generated error: the enum for integral, float, packed and the bitflag
   value type, the zero-sized error for text. A path or any other type is an
   error at the value.
+
 - **D6.** Layer 0 keeps today's panic sites. Operators keep panicking inside
   `_or_panic`, so a custom `_or_panic` still intercepts them.
+
 - **D7.** The literal macro's compile-time error uses the same message builder.
+
 - **D8 (user).** No return type grows. A `Result` whose `Ok` type has a niche
   (`NonZero` storage, `String`) stores a payload-free `Err` in that niche for
-  free. An error with a payload needs room outside `Ok`'s bytes whatever its
-  own niche, because `Ok` already takes all but one bit pattern: `FromStr` on
+  free. An error with a payload needs room outside `Ok`'s bytes whatever its own
+  niche, because `Ok` already takes all but one bit pattern: `FromStr` on
   `NonZeroU32` storage would go from 4 to 8 bytes. Hence:
-  - where today's error carries a value (`Raw`, `Option<Raw>`), the enum
-    carries it in the same size;
+  - where today's error carries a value (`Raw`, `Option<Raw>`), the enum carries
+    it in the same size;
   - where today's error is `()` (`FromStr`, every text result), a zero-sized
     error with one fixed message replaces it. It has the layout of `()`, plus
     `message()`, `Display` and `core::error::Error`;
   - `try_into_*` and `TryInto` keep `()` (D2c).
 
-  A caller who wants the rejected value from text input parses the primitive
-  and calls `try_make`, which returns the enum.
+  A caller who wants the rejected value from text input parses the primitive and
+  calls `try_make`, which returns the enum.
 
 ## 3. Failure sites today
 
@@ -181,8 +187,8 @@ pub struct IntervalMs(u32);
   bodies already reject unknown keys.
 - **Rejected** at the value, each with its own `src/unit` diagnostic:
   - a path or a non-unit type other than an identifier;
-  - a configuration under which nothing can be rejected: no validation and,
-    for numeric types, `panic_at = anything`;
+  - a configuration under which nothing can be rejected: no validation and, for
+    numeric types, `panic_at = anything`;
   - a duplicate key.
 - **Placement.** Each generated error type has the wrapper's visibility and is
   emitted in the declarations section after the item. Under `hide_in` it lives
@@ -215,9 +221,10 @@ impl ::core::error::Error for IntervalMsError {}
 
 - **`message()`** is `const` under the same `konst_*` setting as `try_make`
   (`Konsts::TryMake`).
-- **`Display`** writes, for example, `IntervalMs: value 70000 not in
-  200..=60000`: Layer 0's two pieces with the raw value between them. Integer
-  formatting is linked only if `Display` is used.
+- **`Display`** writes, for example,
+  `IntervalMs: value 70000 not in 200..=60000`: Layer 0's two pieces with the
+  raw value between them. Integer formatting is linked only if `Display` is
+  used.
 
 ### 5.3 The zero-sized errors
 
@@ -239,8 +246,8 @@ impl ::core::error::Error for IntervalMsParseError {}
   bitflag value type when `error = Name` and `from_str` are both on. Text's
   error is the zero-sized `Name` itself (§5.5).
 - **Name.** `{Type}ParseError` is a names-table default
-  (`IntegralName::ParseError`, owned by the wrapper's identifier); `error =
-  Name` names only the enum.
+  (`IntegralName::ParseError`, owned by the wrapper's identifier);
+  `error = Name` names only the enum.
 - **One emitter.** `zz_lib::unit_error(name, visibility, message)` emits the
   struct, `message()`, `Display` and `Error` for integral, bitflag and text.
 - **Layout.** Like `()`, it is a zero-sized type with one value, so every
@@ -271,8 +278,8 @@ Plumbing:
 
 ### 5.5 Text
 
-- **The error.** `error = NameError` generates the zero-sized `NameError`
-  (§5.3) with `Failure::Value`'s message: `Name: value rejected by is_name`,
+- **The error.** `error = NameError` generates the zero-sized `NameError` (§5.3)
+  with `Failure::Value`'s message: `Name: value rejected by is_name`,
   `Proto: value not in {"tcp", "udp"}`.
 - **What switches:** `try_make`, `try_from_str`, `map`, the `try_*` edit
   forwards (`try_push` … `try_retain`), `try_remove` and `try_pop`, from
@@ -312,6 +319,7 @@ Plumbing:
   and an operator below `anything` under `error = Name` with hand-written code
   returning the same types. Opt-levels 1, 2, 3 and s must match, with z in its
   own module. Opt-level 0 must differ.
+
 - **`no_std`.** `error = Name` cases go into the `no_std_core` fixture:
   `core::error::Error` is in core.
 
