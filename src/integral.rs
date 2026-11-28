@@ -1394,6 +1394,7 @@ impl Maker {
         let core_int = self.make_core_int();
         let core_float = self.make_core_float();
         let forwards = self.make_forwards()?;
+        let first = self.make_first()?;
         let items = [
             self.make_fn_conv_of(),
             self.make_auto_of_raw(),
@@ -1404,6 +1405,9 @@ impl Maker {
             self.make_fn_conv_try_into_lossy(),
             self.make_fn_math_helpers(),
             self.make_precedes(),
+            first,
+            self.make_next(),
+            self.make_saturating_next(),
             self.make_fn_op_eq(),
             self.make_fn_op_cmp(),
             self.make_fn_make_try(),

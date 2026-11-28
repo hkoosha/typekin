@@ -870,6 +870,41 @@ mod tests {
     }
 
     // -------------------------------------------------------------------------
+    // Successor closure (`next`)
+
+    #[test]
+    fn interval_to_the_maximum_is_successor_closed() {
+        let source = "1..";
+        let domain = resolved(source, N::U064);
+
+        assert!(domain.successor_closed(), "{source}");
+    }
+
+    #[test]
+    fn bounded_interval_is_not_successor_closed() {
+        let source = "1..=100";
+        let domain = resolved(source, N::U064);
+
+        assert!(!domain.successor_closed(), "{source}");
+    }
+
+    #[test]
+    fn union_with_a_gap_is_not_successor_closed() {
+        let source = "..=10 | 20..";
+        let domain = resolved(source, N::I032);
+
+        assert!(!domain.successor_closed(), "{source}");
+    }
+
+    #[test]
+    fn usize_domain_bounded_at_64_bits_is_not_successor_closed() {
+        let source = "..=4294967295";
+        let domain = resolved(source, N::USIZ);
+
+        assert!(!domain.successor_closed(), "{source}");
+    }
+
+    // -------------------------------------------------------------------------
     // Soundness against Rust's own operations: exhaustive over u8 and i8,
     // boundary samples over u128 and i128
 
@@ -1294,6 +1329,42 @@ mod tests {
         real: impl Fn(T) -> Option<T>,
     ) {
         assert_eval(op, policy, vec![None], |a, _| real(a));
+    }
+
+    /// Whenever `successor_closed` holds, every valid value below the
+    /// maximum has a valid successor; some case holds it.
+    fn assert_successor_sound<T: Prim>() {
+        let max = T::SUBJECT.at(Width::W64).max;
+        let mut closed = 0;
+        for case in cases::<T>() {
+            if !case.domain.successor_closed() {
+                continue;
+            }
+            closed += 1;
+            for value in T::all().into_iter().map(T::int) {
+                let Some(next) = value.successor().filter(|it| *it <= max)
+                else {
+                    continue;
+                };
+                let source = &case.source;
+
+                assert!(
+                    !case.valid(value) || case.valid(next),
+                    "{source}: {value} + 1 is proven valid"
+                );
+            }
+        }
+        assert!(closed > 0, "no case is successor closed");
+    }
+
+    #[test]
+    fn u8_successor_closure_is_sound() {
+        assert_successor_sound::<u8>();
+    }
+
+    #[test]
+    fn i8_successor_closure_is_sound() {
+        assert_successor_sound::<i8>();
     }
 
     // -------------------------------------------------------------------------

@@ -358,6 +358,17 @@ impl ResolvedDomain {
         return Closure::Unknown { lo, hi, width };
     }
 
+    /// Every valid value below the type's maximum has a valid successor at
+    /// every width: the domain is one interval up to the maximum there.
+    pub(crate) fn successor_closed(&self) -> bool {
+        return Width::ALL.into_iter().all(|width| {
+            let max = self.subject.at(width).max;
+            return self.intervals(width).is_ok_and(|it| {
+                return matches!(&it[..], [(_, hi)] if *hi == max);
+            });
+        });
+    }
+
     /// The domain at `width` as intervals on the value, or the first atom
     /// that is not one.
     fn intervals(

@@ -7,8 +7,8 @@ capability protocols, and marker hierarchies. Wrappers are transparent by
 default:
 
 - `integral` and its fixed-profile entry points `int`, `circular`, `delta`,
-  `sequential`, `wrapping`, `point`, and `nominal`: integer newtypes,
-  validation, conversions, math, and bitwise operations.
+  `sequential`, `wrapping`, `point`, `nominal`, and `counter`: integer
+  newtypes, validation, conversions, math, and bitwise operations.
 - `float` (and `point` on an `f32`/`f64` field): float newtypes sharing the
   integral configuration, with float-correct NaN, totality, and conversion
   semantics.
@@ -289,6 +289,19 @@ constness, and runtime cost as API behavior.
   selected arithmetic policy; `nominal` keeps only identity (construction,
   `raw()`, `Eq`, `Hash`) and cannot be a facet. Fixed-profile entry points do
   not accept `profile`; only `circular` accepts `precedes` directly.
+- `counter` is `sequential` without `+`, `-`, and `Neg`, and its preset turns
+  on `first`, `fn_next`, and `fn_saturating_next` (a profile's `preset_on`),
+  which any linear profile may also enable; circular profiles deny them, and
+  `counter` cannot be a facet. `FIRST` is the least value of the validation's
+  `Within` form at each pointer width, built without validation; a validation
+  without a form (callbacks) is an error naming `without = first`. `next` is
+  `self + 1` with checked arithmetic whatever the profile's, validated, and
+  fails as an operator does at each `panic_at` level; it skips validation only
+  when the domain is one interval up to the type's maximum at every width
+  (`successor_closed`, a sound over-approximation with exhaustive `u8`/`i8`
+  tests). `saturating_next` returns `self` where `next` fails and never
+  changes its signature. Both are const by `konst_value`, which makes the
+  validating helpers const too.
 - Facets inherit root settings and dispatch by operator and exact RHS type.
   Explicit slots cannot overlap; even `facet = []` enables facet dispatch.
   Constness, `non_zero`, and `precedes` are wrapper-wide. A slot whose output is

@@ -63,6 +63,9 @@ pub(crate) enum OpRef<'a> {
     /// The `core::iter::Step` method of this name: the raw `start` stepped
     /// by `count`.
     Step(&'a Ident),
+    /// `next`, or `saturating_next`, which keeps `self` where `next`
+    /// fails: the raw `lhs` plus `rhs`, which the form binds to one.
+    Next { saturating: bool },
 }
 
 /// An operation on the raw values.
@@ -89,7 +92,10 @@ impl Maker {
     /// as failing. A forward's failure is `forward_fails`, and it panics
     /// as its row says. A fold is a float's: it never panics and no proof
     /// covers it. A step is the raw type's own checked or overflowing one,
-    /// whatever the arithmetic; only validation could reject it.
+    /// whatever the arithmetic; only validation could reject it. `next` is
+    /// `+ 1` with checked arithmetic, whatever the profile's, panicking or
+    /// reporting overflow as `sequential` does; `saturating_next`'s sum is
+    /// an `Option` at every level, and only validation can reject it.
     pub(crate) fn compute(
         &self,
         row: OpRef,
@@ -138,6 +144,21 @@ impl Maker {
                     },
                     fails: validated,
                     panics: false,
+                }
+            }
+            OpRef::Next { saturating } => {
+                let spec = Op::Add.spec();
+                let proven = self.next_proven();
+                let reports = saturating || level.fallible();
+                let tokens = match reports {
+                    true => checked(spec),
+                    false => panicking(Arithmetic::Checked, spec),
+                };
+                Body {
+                    tokens,
+                    fails: (level.fallible() && !saturating)
+                        || (validated && !proven),
+                    panics: !reports,
                 }
             }
         };

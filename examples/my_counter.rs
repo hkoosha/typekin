@@ -1,0 +1,23 @@
+//! Counters only step by one: `FIRST`, `next`, and `saturating_next`, with
+//! linear ordering and no arithmetic operators.
+
+#[typekin::counter(domain = 1..)]
+struct ControlRevision(u64);
+
+#[typekin::counter(panic_at = nothing, domain = ..=3)]
+struct Retry(u8);
+
+fn main() {
+    let first = ControlRevision::FIRST;
+    let second = first.next();
+
+    // Rejected by the types: `first + 1u64`, `second - first`, `-first`.
+    assert!(first < second);
+    assert_eq!(second.raw(), 2);
+    assert_eq!(size_of::<Option<ControlRevision>>(), size_of::<u64>());
+
+    let last = Retry::try_make(3).unwrap();
+    assert_eq!(Retry::FIRST.next().map(Retry::raw), Ok(1));
+    assert_eq!(last.next(), Err(Some(4)));
+    assert_eq!(last.saturating_next(), last);
+}

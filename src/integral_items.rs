@@ -24,6 +24,7 @@ use crate::integral_compute::{
     Body,
     OpRef,
 };
+use crate::zz_domain_within::Opaque;
 use crate::zz_friend::{
     Capability,
     Friend,
@@ -43,9 +44,13 @@ use crate::zz_profile_integral::{
     RhsKind,
     Slot,
 };
-use crate::zz_runner::Merged;
+use crate::zz_runner::{
+    Merged,
+    MkErr,
+};
 use crate::zz_values::{
     F,
+    Int,
     N,
     Num,
     OPS,
@@ -62,6 +67,14 @@ const BIT_PARTS: [N; 4] = [
     N::U032,
     N::U064,
 ];
+
+/// A lowest value as `FIRST` spells it: the raw type's `MIN`, which reads
+/// the same at every pointer width, or a literal.
+#[derive(Clone, Copy, PartialEq)]
+enum Lowest {
+    Min,
+    Value(Int),
+}
 
 impl Maker {
     /// `pub(self) #konst fn #name(&self, [rhs: #rhs,])`: binds the raw
@@ -82,14 +95,7 @@ impl Maker {
         };
         let get_raw = &self.ctx.get_raw;
         let rhs = rhs.map(|rhs| quote! { rhs: #rhs, });
-        let (output, returned) =
-            match self.passed_failure(body.fails, translation) {
-                Some(failure) => (
-                    quote! { ::core::result::Result<Self, #failure> },
-                    Output::MustUseType,
-                ),
-                None => (quote! { Self }, Output::Value),
-            };
+        let (output, returned) = self.self_output(body.fails, translation);
         let FnAttrs {
             must_use,
             track_caller,
@@ -108,6 +114,22 @@ impl Maker {
                 let it = #expression;
                 return #result;
             }
+        };
+    }
+
+    /// A form's `Self` output: in a `Result` with `_or_err`'s error when
+    /// its body `fails` and `translation` passes the failure on.
+    fn self_output(
+        &self,
+        fails: bool,
+        translation: Translation,
+    ) -> (TokenStream, Output) {
+        return match self.passed_failure(fails, translation) {
+            Some(failure) => (
+                quote! { ::core::result::Result<Self, #failure> },
+                Output::MustUseType,
+            ),
+            None => (quote! { Self }, Output::Value),
         };
     }
 
@@ -750,6 +772,171 @@ impl Maker {
                 let difference = rhs.wrapping_sub(lhs);
                 let half = (1 as #unsigned) << (#unsigned::BITS - 1);
                 return difference != 0 && difference < half;
+            }
+        };
+    }
+
+    /// `FIRST`, the lowest value validation admits, at each pointer width
+    /// that has one. It lies in the domain, so it is built without
+    /// validation.
+    pub(crate) fn make_first(&self) -> syn::Result<TokenStream> {
+        if !self.ctx.cfg.flags.has(IntegralFlag::First) {
+            return Ok(TokenStream::new());
+        }
+
+        let repr = self.repr();
+        let mut lowest = [None; Width::COUNT];
+        for width in Width::ALL {
+            let value = match self.ctx.cfg.validation.lowest(repr, width) {
+                Ok(value) => value,
+                Err(why) => return self.first_error(&why),
+            };
+            lowest[width.index()] = value.map(|it| {
+                return match it == repr.at(width).min {
+                    true => Lowest::Min,
+                    false => Lowest::Value(it),
+                };
+            });
+        }
+
+        let el = &self.el;
+        let name = self.ctx.names.get(IntegralName::FirstConst);
+        return Ok(by_width_grouped(lowest)
+            .into_iter()
+            .filter_map(|(cfg, value)| {
+                let raw = match value? {
+                    Lowest::Min => quote! { #el::MIN },
+                    Lowest::Value(it) => {
+                        let magnitude =
+                            Literal::u128_unsuffixed(it.magnitude());
+                        match it.is_negative() {
+                            true => quote! { -#magnitude },
+                            false => quote! { #magnitude },
+                        }
+                    }
+                };
+                let constructed = self.construct_self(raw);
+                return Some(quote! {
+                    #cfg
+                    /// The lowest valid value.
+                    pub const #name: Self = #constructed;
+                });
+            })
+            .merged());
+    }
+
+    /// `FIRST` cannot be found where validation has no form: at the first
+    /// callback, else at the domain.
+    fn first_error<T>(
+        &self,
+        why: &Opaque,
+    ) -> syn::Result<T> {
+        let validation = &self.ctx.cfg.validation;
+        let message = format!(
+            "`FIRST` needs the lowest valid value at expansion time, but {}; \
+            add `without = first`",
+            why.cause(),
+        );
+        if let Some(callback) = validation.callbacks.first() {
+            return callback.fail(message);
+        }
+        return match &validation.domain {
+            Some(domain) => domain.span.fail(message),
+            None => Span::call_site().fail(message),
+        };
+    }
+
+    /// `next`: `self + 1` with checked arithmetic, validated unless the
+    /// domain's shape proves the sum valid. Where a failure may not panic
+    /// it returns `_or_err`'s `Result`.
+    pub(crate) fn make_next(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::FnNext) {
+            return TokenStream::new();
+        }
+
+        let body = self.compute(OpRef::Next { saturating: false });
+        let Some(translation) =
+            translate(body.fails, self.ctx.cfg.wide.panic_at, false)
+        else {
+            return TokenStream::new();
+        };
+        let (output, returned) = self.self_output(body.fails, translation);
+        let FnAttrs {
+            must_use,
+            track_caller,
+        } = FnAttrs::of(self.form_panics(body.panics, translation), returned);
+        let doc = self
+            .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
+        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
+        let name = self.ctx.names.get(IntegralName::NextFn);
+        let get_raw = &self.ctx.get_raw;
+        let el = &self.el;
+        let expression = &body.tokens;
+        let result = self.constructed(body.fails, translation, quote! { it });
+        return quote! {
+            /// The value after this one: `self + 1`, which never wraps.
+            #doc
+            #must_use
+            #[inline(always)]
+            #track_caller
+            pub #konst fn #name(self) -> #output {
+                let lhs = #get_raw(self);
+                let rhs: #el = 1;
+                let it = #expression;
+                return #result;
+            }
+        };
+    }
+
+    /// `saturating_next`: `next`, or `self` where `next` would fail. It
+    /// reads the field, so `self` stays whole for that case.
+    pub(crate) fn make_saturating_next(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::FnSaturatingNext) {
+            return TokenStream::new();
+        }
+
+        let body = self.compute(OpRef::Next { saturating: true });
+        let result = match body.fails {
+            true => self.construction(
+                quote! { it },
+                Check::Validate,
+                OnInvalid::Else(quote! { self }),
+            ),
+            false => {
+                let constructed =
+                    self.constructed(false, Translation::Pass, quote! { it });
+                quote! { return #constructed; }
+            }
+        };
+        let FnAttrs {
+            must_use,
+            track_caller,
+        } = FnAttrs::of(
+            self.form_panics(body.panics, Translation::Pass),
+            Output::Value,
+        );
+        let doc = self
+            .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
+        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
+        let name = self.ctx.names.get(IntegralName::SaturatingNextFn);
+        let raw = &self.ctx.self_raw;
+        let el = &self.el;
+        let expression = &body.tokens;
+        return quote! {
+            /// The value after this one, or this one where there is none:
+            /// at the type's maximum or before a value validation rejects.
+            #doc
+            #must_use
+            #[inline(always)]
+            #track_caller
+            pub #konst fn #name(self) -> Self {
+                let lhs = #raw;
+                let rhs: #el = 1;
+                let ::core::option::Option::Some(it) = #expression
+                else {
+                    return self;
+                };
+                #result
             }
         };
     }

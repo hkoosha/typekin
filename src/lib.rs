@@ -91,17 +91,18 @@ mod unit;
 ///   macro
 ///
 /// `PROFILE` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
-/// or `nominal`. A profile body accepts `with` and `without`; only `circular`
-/// also accepts `precedes = bool`. `FACET` is one profile other than `nominal`
-/// with an optional body that accepts `with`, `without`, `friend`, and
-/// `produce`. A facet slot whose output is `Self` also gets its assignment
-/// operator (`+=` for a `math_add` slot) while its facet has the `assign_*`
-/// flag on; facets inherit the root's, and shift assignments stay
-/// wrapper-wide. Every binary operator has its own assignment flag
-/// (`assign_xor` for `^=`), on by default and independent of the operator's
-/// `math_*` flag. `TREE` uses the [`tree`] node grammar, and a bracketed list
-/// also takes the tree's `without`. Its private `MarkerTreeRoot` seal stays
-/// generated, while its nodes are re-exported beside the annotated item.
+/// `nominal`, or `counter`. A profile body accepts `with` and `without`; only
+/// `circular` also accepts `precedes = bool`. `FACET` is one profile other
+/// than `nominal` and `counter`, with an optional body that accepts `with`,
+/// `without`, `friend`, and `produce`. A facet slot whose output is `Self`
+/// also gets its assignment operator (`+=` for a `math_add` slot) while its
+/// facet has the `assign_*` flag on; facets inherit the root's, and shift
+/// assignments stay wrapper-wide. Every binary operator has its own
+/// assignment flag (`assign_xor` for `^=`), on by default and independent of
+/// the operator's `math_*` flag. `TREE` uses the [`tree`] node grammar, and a
+/// bracketed list also takes the tree's `without`. Its private
+/// `MarkerTreeRoot` seal stays generated, while its nodes are re-exported
+/// beside the annotated item.
 ///
 /// By default the item and its generated code live in a private module named
 /// `__` plus the snake-cased type name (`hide_in = MODULE` picks the name) and
@@ -413,6 +414,43 @@ pub fn nominal(
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
     return profiled_integral(ProfileKind::Nominal, attr, item);
+}
+
+/// Generates an integral newtype with the fixed `counter` profile: a value
+/// that only ever steps by one, such as an identifier, a generation, or a
+/// revision.
+///
+/// Equivalent to `#[typekin::integral(profile = counter, ...)]`: it takes the
+/// item and every configuration argument of [`integral`] except `profile`.
+///
+/// A counter keeps linear ordering and adds `FIRST`, the lowest valid value,
+/// `next()`, and `saturating_next()`. It drops every operator, comparison
+/// with the primitive, and the `core_int` methods, like `sequential` without
+/// `+`, `-`, and `Neg`. `next()` is `self + 1` with checked arithmetic: past
+/// the maximum or the domain it panics, and below `panic_at = anything` it
+/// returns `Result<Self, Option<Raw>>` as the operators do.
+/// `saturating_next()` returns `self` where `next()` would fail.
+///
+/// The three are the flags `first`, `fn_next`, and `fn_saturating_next`,
+/// which other linear profiles take too. `FIRST` is found at expansion, so
+/// `valid` callbacks need `without = first`.
+///
+/// ```
+/// #[typekin::counter(domain = 1..)]
+/// struct Revision(u64);
+///
+/// let first = Revision::FIRST;
+/// let last = Revision::try_make(u64::MAX).unwrap();
+/// assert_eq!(first.raw(), 1);
+/// assert!(first < first.next());
+/// assert_eq!(last.saturating_next(), last);
+/// ```
+#[proc_macro_attribute]
+pub fn counter(
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+) -> proc_macro::TokenStream {
+    return profiled_integral(ProfileKind::Counter, attr, item);
 }
 
 /// Generates a sealed hierarchy of marker traits and zero-sized leaf structs.

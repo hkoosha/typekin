@@ -158,6 +158,99 @@ mod tests {
     }
 
     #[test]
+    fn counter_facet_is_rejected() {
+        let input = "facet = counter";
+        let this = syn::parse_str::<Cfg>(input);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "a counter facet has no operators to select",
+        );
+    }
+
+    #[test]
+    fn counter_profile_rejects_a_float_field() {
+        let source = "struct Ratio(f64);";
+        let tokens = source.parse::<proc_macro2::TokenStream>();
+        assert!(tokens.is_ok(), "{source}");
+        let this = crate::profile_kind(ProfileKind::Counter, &tokens.unwrap());
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "the counter profile requires an integer value field",
+        );
+    }
+
+    #[test]
+    fn first_rejects_a_callback_at_the_callback() {
+        let input = "profile = counter, valid = is_odd";
+        let config = parse_test_config(input);
+        let item = syn::parse_str::<syn::ItemStruct>("struct Odd(u8);");
+        assert!(item.is_ok(), "{input}");
+        let expansion = ekran(Box::new(config), item.unwrap());
+        let error = expansion.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "`FIRST` needs the lowest valid value at expansion time, but \
+            `valid = is_odd` is opaque; add `without = first`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("is_odd").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn first_rejects_an_opaque_domain_at_the_domain() {
+        let input = "with = first, domain = count_ones in {3}";
+        let config = parse_test_config(input);
+        let item = syn::parse_str::<syn::ItemStruct>("struct Three(u16);");
+        assert!(item.is_ok(), "{input}");
+        let expansion = ekran(Box::new(config), item.unwrap());
+        let error = expansion.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "`FIRST` needs the lowest valid value at expansion time, but \
+            the domain uses `count_ones`; add `without = first`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("count_ones").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_next_in_circular_profile() {
+        let input = "
+            profile = circular {},
+            with = fn_next
+        ";
+        let this = syn::parse_str::<Cfg>(input);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "fn_next steps through a linear order, which circular profiles \
+            lack",
+        );
+    }
+
+    #[test]
+    fn rejects_first_for_floats() {
+        let input = "with = first";
+        let this = Cfg::parse_float.parse_str(input);
+        let error = this.unwrap_err();
+
+        assert_eq!(error.to_string(), "first requires an integer type");
+    }
+
+    #[test]
     fn non_zero_storage_rejects_a_custom_or_panic_constructor() {
         let input = "
             konst = none,

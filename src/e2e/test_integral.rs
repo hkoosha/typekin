@@ -2932,6 +2932,152 @@ mod profiles {
     }
 
     #[test]
+    fn counter_first_is_the_lowest_valid_value() {
+        let id = CounterId::FIRST;
+        let generation = CounterGeneration::FIRST;
+        let signed = CounterSigned::FIRST;
+        let gap = CounterGap::FIRST;
+
+        assert_eq!(id.raw(), 1);
+        assert_eq!(generation.raw(), 0);
+        assert_eq!(signed.raw(), -3);
+        assert_eq!(gap.raw(), 1);
+    }
+
+    #[test]
+    fn counter_next_steps_by_one() {
+        let id = CounterId::FIRST;
+        let signed = CounterSigned::FIRST;
+
+        assert_eq!(id.next().raw(), 2);
+        assert_eq!(signed.next().raw(), -2);
+    }
+
+    #[test]
+    fn counter_next_is_const() {
+        let second = COUNTER_ID_SECOND;
+
+        assert_eq!(second.raw(), 2);
+    }
+
+    #[test]
+    #[should_panic(expected = "operation overflowed")]
+    fn counter_next_panics_past_the_maximum() {
+        let last = CounterGeneration::make(u8::MAX);
+
+        let _ = last.next();
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid value")]
+    fn counter_next_panics_past_the_domain() {
+        let last = CounterSigned::try_make(3).unwrap();
+
+        let _ = last.next();
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid value")]
+    fn counter_next_panics_before_a_hole() {
+        let before = CounterGap::try_make(4).unwrap();
+
+        let _ = before.next();
+    }
+
+    #[test]
+    fn counter_saturating_next_stays_at_the_maximum() {
+        let id = CounterId::try_make(u64::MAX).unwrap();
+        let generation = CounterGeneration::make(u8::MAX);
+
+        assert_eq!(id.saturating_next(), id);
+        assert_eq!(generation.saturating_next(), generation);
+    }
+
+    #[test]
+    fn counter_saturating_next_stays_at_the_end_of_the_domain() {
+        let below = CounterSigned::try_make(2).unwrap();
+        let last = CounterSigned::try_make(3).unwrap();
+        let before_hole = CounterGap::try_make(4).unwrap();
+
+        assert_eq!(below.saturating_next(), last);
+        assert_eq!(last.saturating_next(), last);
+        assert_eq!(before_hole.saturating_next(), before_hole);
+    }
+
+    #[test]
+    fn counter_profile_keeps_linear_ordering() {
+        let first = CounterId::FIRST;
+        let second = first.next();
+
+        assert_eq!(first.cmp(&second), Ordering::Less);
+        assert!(second > first);
+    }
+
+    #[test]
+    fn counter_profile_has_no_arithmetic_operators() {
+        assert_not_impl!(CounterId: core::ops::Add<CounterId>);
+        assert_not_impl!(CounterId: core::ops::Sub<CounterId>);
+        assert_not_impl!(CounterId: core::ops::Add<u64>);
+        assert_not_impl!(CounterId: core::ops::Sub<u64>);
+        assert_not_impl!(CounterId: core::ops::AddAssign<CounterId>);
+        assert_not_impl!(CounterId: core::ops::Mul<CounterId>);
+        assert_not_impl!(CounterId: core::ops::BitOr<CounterId>);
+    }
+
+    #[test]
+    fn signed_counter_profile_has_no_neg() {
+        assert_not_impl!(CounterSigned: core::ops::Neg);
+    }
+
+    #[test]
+    fn counter_profile_has_no_primitive_comparison() {
+        assert_not_impl!(CounterId: core::cmp::PartialEq<u64>);
+        assert_not_impl!(CounterId: core::cmp::PartialOrd<u64>);
+    }
+
+    #[test]
+    fn counter_profile_has_no_core_int_methods() {
+        assert_no_method!(CounterId, checked_add);
+        assert_no_method!(CounterId, count_ones);
+    }
+
+    #[test]
+    fn counter_with_a_callback_steps_without_first() {
+        let start = CounterCallback::try_make(3).unwrap();
+        let last = CounterCallback::try_make(9).unwrap();
+
+        assert_eq!(start.next().raw(), 4);
+        assert_eq!(last.saturating_next(), last);
+    }
+
+    #[test]
+    fn generic_counter_steps_from_first() {
+        let first = TaggedCounter::<CounterTag>::FIRST;
+        let second = first.next();
+
+        assert_eq!(first.raw(), 1);
+        assert_eq!(second.raw(), 2);
+    }
+
+    #[test]
+    fn linear_profiles_opt_into_the_counter_api() {
+        let first = SequentialStepper::FIRST;
+        let one = SequentialStepper::make(1);
+        let last = SequentialStepper::make(u8::MAX);
+
+        assert_eq!(first.next(), one);
+        assert_eq!((first + one).raw(), 1);
+        assert_eq!(last.saturating_next(), last);
+    }
+
+    #[test]
+    fn circular_layer_drops_the_counter_api() {
+        assert_no_method!(CircularCounter, next);
+        assert_no_method!(CircularCounter, saturating_next);
+        assert_not_impl!(CircularCounter: core::cmp::PartialOrd);
+    }
+
+    #[test]
     fn circular_profile_wraps_subtraction_assignment() {
         let mut assigned = CircularWithoutPrecedes::make(0);
         assigned -= CircularWithoutPrecedes::make(1);

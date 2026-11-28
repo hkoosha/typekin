@@ -617,6 +617,8 @@ pub(crate) enum OnInvalid {
     None,
     /// A panic with this message.
     Panic(&'static str),
+    /// This value instead; the valid one is returned bare.
+    Else(TokenStream),
 }
 
 /// The validation of one raw value, an ordered list of conjuncts: the
@@ -663,6 +665,7 @@ impl Validation {
             OnInvalid::Panic(message) => {
                 (constructed, quote! { ::core::panic!(#message) })
             }
+            OnInvalid::Else(value) => (constructed, value),
         };
         return match check {
             Check::Validate => quote! {
@@ -819,6 +822,16 @@ impl ValidationCfg {
     pub(crate) fn abs_closed(&self) -> bool {
         return self.callbacks.is_empty()
             && self.resolved.as_ref().is_some_and(Resolved::abs_closed);
+    }
+
+    /// `x + 1` of a valid `x` is valid wherever it does not overflow, so
+    /// `next` needs no check. Callbacks are opaque: any callback rules this
+    /// out.
+    pub(crate) fn successor_closed(&self) -> bool {
+        return self.callbacks.is_empty()
+            && self
+                .resolved()
+                .is_some_and(ResolvedDomain::successor_closed);
     }
 
     /// The domain as written (with `with = non_zero` folded in), for

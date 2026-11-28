@@ -90,3 +90,13 @@ pub(crate) const CONST_SCORE_SUM: Result<ConstScore, Option<u8>> = {
     };
     score + score
 };
+
+/// Unvalidated: only overflow fails `next`.
+#[typekin::counter(panic_at = nothing)]
+pub(crate) struct Turn(u8);
+
+/// Validated: `next` also fails past the domain.
+#[typekin::counter(panic_at = arithmetic, domain = 1..=100)]
+pub(crate) struct Lap(u8);
+
+pub(crate) const LAP_SECOND: Result<Lap, Option<u8>> = Lap::FIRST.next();

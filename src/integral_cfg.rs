@@ -1010,6 +1010,13 @@ impl Cfg {
                 return "circular profiles do not support linear ordering"
                     .to_string();
             })?;
+            self.deny_flags(IntegralFlag::COUNTER, |flag| {
+                return format!(
+                    "{} steps through a linear order, which circular \
+                    profiles lack",
+                    flag.name(),
+                );
+            })?;
         }
 
         if self.flags.has(IntegralFlag::Range) {
@@ -1117,12 +1124,15 @@ impl Cfg {
     /// calls (D16): the helpers are const when a const item consumes them.
     /// Every consumer (operators, assignments, `Step`, `of`/`make`, friend
     /// impls) uses a non-stable konst flag, which is exactly what
-    /// `konst_friendship` tests. Without validation the helpers only
-    /// construct and stay const.
+    /// `konst_friendship` tests, except `next`, which is const by the
+    /// stable `konst_value`. Without validation the helpers only construct
+    /// and stay const.
     pub(crate) fn helper_konst(&self) -> bool {
         return !self.validation.has_validation()
             || self.const_validation_required
-            || self.konst_friendship();
+            || self.konst_friendship()
+            || (self.flags.has(IntegralFlag::FnNext)
+                && self.konst_for(&[Konsts::Value]));
     }
 
     /// Whether the literal macro (`zz_lit`) is generated. It evaluates
@@ -1384,6 +1394,9 @@ impl IntegralFlag {
         Self::FmtHexLower,
         Self::FmtHexUpper,
         Self::Range,
+        Self::First,
+        Self::FnNext,
+        Self::FnSaturatingNext,
         Self::NonZero,
         Self::Proven,
         Self::WithinSource,
@@ -1435,6 +1448,26 @@ impl IntegralFlag {
     pub(crate) const ORDERING: &'static [Self] = &[
         Self::Ord,
         Self::PartialOrd,
+    ];
+
+    /// What the `counter` preset turns on: the lowest value and the steps
+    /// from it. Circular profiles, which have no linear order, deny them.
+    pub(crate) const COUNTER: &'static [Self] = &[
+        Self::First,
+        Self::FnNext,
+        Self::FnSaturatingNext,
+    ];
+
+    /// What the `counter` preset turns off beyond the restricted math: a
+    /// counter only steps by one, so it is not added, subtracted, or
+    /// negated.
+    pub(crate) const COUNTER_OFF: &'static [Self] = &[
+        Self::MathAdd,
+        Self::MathSub,
+        Self::AssignAdd,
+        Self::AssignSub,
+        Self::MathNeg,
+        Self::FnMathNeg,
     ];
 
     /// The float kind's defaults beyond the rows that are `on`;
@@ -1489,6 +1522,9 @@ impl IntegralFlag {
         Self::FnConvTryIntoLossy,
         Self::FnConvTryIntoLossless,
         Self::WithinSource,
+        Self::First,
+        Self::FnNext,
+        Self::FnSaturatingNext,
     ];
 
     /// The flags a facet may set: its operand slots.
@@ -1609,6 +1645,12 @@ pub(crate) enum IntegralName {
     WithinTable,
     /// `__typekin_within_v1_raw`: a source's raw value.
     WithinRawFn,
+    /// `FIRST`: a counter's lowest valid value.
+    FirstConst,
+    /// `next`: the value after a counter's.
+    NextFn,
+    /// `saturating_next`: `next`, or the value itself where `next` fails.
+    SaturatingNextFn,
 }
 
 impl NameKey for IntegralName {
@@ -1665,6 +1707,9 @@ impl NameKey for IntegralName {
             Self::WithinWhy => "__TYPEKIN_WITHIN_V1_WHY".to_string(),
             Self::WithinTable => "__TYPEKIN_WITHIN_V1_TABLE".to_string(),
             Self::WithinRawFn => "__typekin_within_v1_raw".to_string(),
+            Self::FirstConst => "FIRST".to_string(),
+            Self::NextFn => "next".to_string(),
+            Self::SaturatingNextFn => "saturating_next".to_string(),
         };
     }
 
@@ -1725,6 +1770,12 @@ pub(crate) enum IntegralFlag {
     Proven,
     /// Publishes the hidden constants `Within` targets read.
     WithinSource,
+    /// `FIRST`, the lowest valid value.
+    First,
+    /// `next`: `self + 1`, checked and validated.
+    FnNext,
+    /// `saturating_next`: `next`, or `self` where `next` fails.
+    FnSaturatingNext,
     // Float kind: on by default for floats (see `Kind::Float`), rejected
     // or opt-in for integers.
     MathNeg,
@@ -1823,6 +1874,9 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::NonZero, "non_zero"),
         FlagRow::off(Self::Proven, "proven"),
         FlagRow::on(Self::WithinSource, "within_source"),
+        FlagRow::off(Self::First, "first"),
+        FlagRow::off(Self::FnNext, "fn_next"),
+        FlagRow::off(Self::FnSaturatingNext, "fn_saturating_next"),
         FlagRow::off(Self::MathNeg, "math_neg"),
         FlagRow::off(Self::FnMathNeg, "fn_math_neg"),
         FlagRow::off(Self::CoreFloat, "core_float"),

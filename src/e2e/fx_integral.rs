@@ -709,6 +709,44 @@ pub(crate) struct NominalWords(u8);
 )]
 pub(crate) struct NominalCircular(u8);
 
+/// Identifiers from one: `NonZero` storage, and `next` needs no check.
+#[typekin::counter(domain = 1..)]
+pub(crate) struct CounterId(u64);
+
+pub(crate) const COUNTER_ID_SECOND: CounterId = CounterId::FIRST.next();
+
+#[typekin::counter]
+pub(crate) struct CounterGeneration(u8);
+
+/// Bounded on both sides: `next` checks the top.
+#[typekin::counter(domain = -3..=3)]
+pub(crate) struct CounterSigned(i8);
+
+/// `next` fails before the hole.
+#[typekin::counter(domain = 1..=9 & !{5})]
+pub(crate) struct CounterGap(u8);
+
+pub(crate) const fn below_ten(value: u16) -> bool {
+    return value < 10;
+}
+
+/// A callback hides the lowest value from typekin.
+#[typekin::counter(valid = below_ten, without = first)]
+pub(crate) struct CounterCallback(u16);
+
+pub(crate) struct CounterTag;
+
+#[typekin::counter(domain = 1..)]
+pub(crate) struct TaggedCounter<T>(u32);
+
+/// Another linear profile opts into the counter API and keeps `+`.
+#[typekin::sequential(with = [first, fn_next, fn_saturating_next])]
+pub(crate) struct SequentialStepper(u8);
+
+/// A circular layer drops the counter API with the linear order.
+#[typekin::integral(profile = [counter, circular])]
+pub(crate) struct CircularCounter(u8);
+
 #[derive(Debug, Eq, PartialEq)]
 pub struct FacetResult(pub(crate) u8);
 

@@ -75,6 +75,9 @@ pub(crate) struct ProfileSpec {
     /// Flags the preset turns off; layering the profile also resets their
     /// explicit settings.
     preset_off: &'static [&'static [IntegralFlag]],
+    /// Flags the preset turns on; layering the profile also resets their
+    /// explicit settings.
+    preset_on: &'static [IntegralFlag],
     /// Whether an `f32`/`f64` value field accepts the profile.
     pub(crate) float: bool,
     /// Whether a facet can select the profile.
@@ -89,11 +92,12 @@ pub(crate) struct ProfileSpec {
 }
 
 /// Every profile's row, at its kind's index.
-const PROFILES: [ProfileSpec; 7] = [
+const PROFILES: [ProfileSpec; 8] = [
     ProfileSpec {
         kind: ProfileKind::Int,
         arithmetic: Some(Arithmetic::Primitive),
         preset_off: &[],
+        preset_on: &[],
         float: true,
         facet: true,
         wrapping_storage: false,
@@ -107,6 +111,7 @@ const PROFILES: [ProfileSpec; 7] = [
             IntegralFlag::RESTRICTED_MATH_FLAGS,
             IntegralFlag::ORDERING,
         ],
+        preset_on: &[],
         float: false,
         facet: true,
         wrapping_storage: false,
@@ -121,6 +126,7 @@ const PROFILES: [ProfileSpec; 7] = [
             IntegralFlag::RESTRICTED_MATH_FLAGS,
             IntegralFlag::ORDERING,
         ],
+        preset_on: &[],
         float: false,
         facet: true,
         wrapping_storage: false,
@@ -131,6 +137,7 @@ const PROFILES: [ProfileSpec; 7] = [
         kind: ProfileKind::Sequential,
         arithmetic: Some(Arithmetic::Checked),
         preset_off: &[IntegralFlag::RESTRICTED_MATH_FLAGS],
+        preset_on: &[],
         float: false,
         facet: true,
         wrapping_storage: false,
@@ -141,6 +148,7 @@ const PROFILES: [ProfileSpec; 7] = [
         kind: ProfileKind::Wrapping,
         arithmetic: Some(Arithmetic::WrapperWrapping),
         preset_off: &[],
+        preset_on: &[],
         float: false,
         facet: true,
         wrapping_storage: true,
@@ -154,6 +162,7 @@ const PROFILES: [ProfileSpec; 7] = [
             IntegralFlag::RESTRICTED_MATH_FLAGS,
             IntegralFlag::POINT_OFF,
         ],
+        preset_on: &[],
         float: true,
         facet: true,
         wrapping_storage: false,
@@ -168,6 +177,22 @@ const PROFILES: [ProfileSpec; 7] = [
             IntegralFlag::ORDERING,
             IntegralFlag::NOMINAL_OFF,
         ],
+        preset_on: &[],
+        float: false,
+        facet: false,
+        wrapping_storage: false,
+        circular: false,
+        precedes: false,
+    },
+    // `sequential` without operators, stepped by `next` from `FIRST`.
+    ProfileSpec {
+        kind: ProfileKind::Counter,
+        arithmetic: Some(Arithmetic::Checked),
+        preset_off: &[
+            IntegralFlag::RESTRICTED_MATH_FLAGS,
+            IntegralFlag::COUNTER_OFF,
+        ],
+        preset_on: IntegralFlag::COUNTER,
         float: false,
         facet: false,
         wrapping_storage: false,
@@ -195,6 +220,7 @@ pub(crate) enum ProfileKind {
     Wrapping,
     Point,
     Nominal,
+    Counter,
 }
 
 impl Named for ProfileKind {
@@ -206,6 +232,7 @@ impl Named for ProfileKind {
         (Self::Wrapping, "wrapping"),
         (Self::Point, "point"),
         (Self::Nominal, "nominal"),
+        (Self::Counter, "counter"),
     ];
 
     fn index(self) -> usize {
@@ -295,6 +322,12 @@ impl Profile {
         return self.kind.spec().preset_off;
     }
 
+    /// Flags the preset turns on; layering the profile also resets their
+    /// explicit settings.
+    fn preset_on(&self) -> &'static [IntegralFlag] {
+        return self.kind.spec().preset_on;
+    }
+
     /// Applies the preset.
     pub(crate) fn apply(
         &self,
@@ -303,13 +336,17 @@ impl Profile {
         for flags in self.preset_off() {
             it.clear(flags);
         }
+        for flag in self.preset_on() {
+            it.set(*flag, true);
+        }
     }
 
     pub(crate) fn resets_flag(
         &self,
         flag: IntegralFlag,
     ) -> bool {
-        return self.preset_off().iter().any(|flags| flags.contains(&flag));
+        return self.preset_off().iter().any(|flags| flags.contains(&flag))
+            || self.preset_on().contains(&flag);
     }
 }
 
@@ -451,7 +488,10 @@ impl Parse for FacetCfg {
         let span = input.span();
         let kind = input.parse::<ProfileKind>()?;
         if !kind.spec().facet {
-            return span.fail("a nominal facet has no operators to select");
+            return span.fail(format!(
+                "a {} facet has no operators to select",
+                kind.name()
+            ));
         }
         let mut profile = Profile::from_name(kind);
         let mut friends = BTreeSet::new();

@@ -93,6 +93,13 @@ impl Maker {
             && !cfg.wide.panic_at.fallible();
     }
 
+    /// `next` of a valid value is valid wherever it does not overflow, by
+    /// the domain's shape: one interval up to the type's maximum.
+    pub(crate) fn next_proven(&self) -> bool {
+        return self.proofs_available()
+            && self.ctx.cfg.validation.successor_closed();
+    }
+
     /// Every result of `op` on valid operands is valid at every width, by a
     /// closure proof the `proven` flag enables. A proof is an analysis of
     /// the domain that several forms ask for, so each is run once.

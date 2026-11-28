@@ -174,3 +174,9 @@ path = "examples/my_panic_at.rs"
 [[example]]
 name = "my_panic_at_exp"
 path = "examples/my_panic_at_exp.rs"
+[[example]]
+name = "my_counter"
+path = "examples/my_counter.rs"
+[[example]]
+name = "my_counter_exp"
+path = "examples/my_counter_exp.rs"

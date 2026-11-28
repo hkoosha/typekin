@@ -231,3 +231,38 @@ mod folds {
         assert_eq!((half / zero).map(Share::raw), Err(Some(f64::INFINITY)));
     }
 }
+
+#[cfg(test)]
+mod counters {
+    use super::*;
+
+    #[test]
+    fn next_reports_overflow_as_no_value() {
+        let last = Turn::make(u8::MAX);
+        let first = Turn::FIRST;
+
+        assert_eq!(last.next(), Err(None));
+        assert_eq!(first.next().map(Turn::raw), Ok(1));
+    }
+
+    #[test]
+    fn next_reports_an_invalid_successor() {
+        let last = Lap::try_make(100).unwrap();
+
+        assert_eq!(last.next(), Err(Some(101)));
+    }
+
+    #[test]
+    fn next_reports_failure_in_const() {
+        assert_eq!(LAP_SECOND.map(Lap::raw), Ok(2));
+    }
+
+    #[test]
+    fn saturating_next_stays_at_the_end() {
+        let last = Lap::try_make(100).unwrap();
+        let turn = Turn::make(u8::MAX);
+
+        assert_eq!(last.saturating_next(), last);
+        assert_eq!(turn.saturating_next(), turn);
+    }
+}

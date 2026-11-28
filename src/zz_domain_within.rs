@@ -130,6 +130,33 @@ impl Opaque {
             ),
         };
     }
+
+    /// Why a validation has no form, without the type it belongs to.
+    pub(crate) fn cause(&self) -> String {
+        return match self {
+            Self::Callbacks(callbacks) => {
+                format!("`valid = {callbacks}` is opaque")
+            }
+            Self::Lens(function) => {
+                format!("the domain uses `{}`", function.name())
+            }
+            Self::IsqrtMultiples => {
+                "the domain uses `isqrt` with `mul`".to_string()
+            }
+            Self::Modulus(modulus) => format!(
+                "the domain repeats with period {modulus}, above the limit \
+                of {MAX_MODULUS}"
+            ),
+            Self::Evaluations(evaluations) => format!(
+                "the domain needs {evaluations} evaluations, above the limit \
+                of {MAX_EVALUATIONS}"
+            ),
+            Self::Pieces(pieces) => format!(
+                "the domain has {pieces} pieces, above the limit of \
+                {MAX_PIECES}"
+            ),
+        };
+    }
 }
 
 impl Form {
@@ -249,6 +276,17 @@ impl ValidationCfg {
             Some(domain) => domain.values(width),
             None => Ok(Form::full(subject, width)),
         };
+    }
+
+    /// The least value this validation admits at `width`; `None` where it
+    /// admits none. A form's pieces end in members, so the least start is.
+    pub(crate) fn lowest(
+        &self,
+        subject: N,
+        width: Width,
+    ) -> Result<Option<Int>, Opaque> {
+        let form = self.form(subject, width)?;
+        return Ok(form.pieces.iter().map(|it| it.lo).min());
     }
 }
 
