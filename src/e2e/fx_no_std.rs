@@ -162,6 +162,16 @@ pub struct Slug(String);
 pub fn build_slug(value: &str) -> Result<Slug, ()> {
     return Slug::try_from_str(value);
 }
+
+#[typekin::text(std = false)]
+#[derive(Default)]
+pub struct Note(String);
+
+pub const BLANK: Note = Note::EMPTY;
+
+pub fn blank_note() -> Note {
+    return Note::default();
+}
 "#,
 };
 

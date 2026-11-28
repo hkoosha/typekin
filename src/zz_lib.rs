@@ -980,6 +980,63 @@ pub(crate) fn pop_attr(
     return Ok(Some(attrs.remove(index)));
 }
 
+/// Removes the first `#[derive]` entry naming the standard trait at
+/// `std_path` (`["default", "Default"]`) and returns it as written: bare, or
+/// by its full `core::`/`std::` path. A `derive` it empties is removed.
+pub(crate) fn take_derive(
+    attrs: &mut Vec<Attribute>,
+    std_path: &[&str],
+) -> syn::Result<Option<Path>> {
+    for index in 0..attrs.len() {
+        if !attrs[index].path().is_ident("derive") {
+            continue;
+        }
+        let mut traits = attrs[index]
+            .parse_args_with(Punctuated::<Path, Token![,]>::parse_terminated)?
+            .into_iter()
+            .vec();
+        let Some(position) =
+            traits.iter().position(|it| names_std_trait(it, std_path))
+        else {
+            continue;
+        };
+        let taken = traits.remove(position);
+        match (traits.is_empty(), &mut attrs[index].meta) {
+            (true, _) => {
+                attrs.remove(index);
+            }
+            (false, syn::Meta::List(list)) => {
+                list.tokens = quote! { #(#traits),* };
+            }
+            (false, _) => unreachable!("`parse_args` read a list"),
+        }
+        return Ok(Some(taken));
+    }
+    return Ok(None);
+}
+
+/// `path` names the standard trait at `std_path`: its last segment alone,
+/// or the whole path under `core` or `std`.
+fn names_std_trait(
+    path: &Path,
+    std_path: &[&str],
+) -> bool {
+    let segments = path.segments.iter().map(|it| &it.ident).vec();
+    let Some((name, _)) = std_path.split_last()
+    else {
+        return false;
+    };
+    return match segments.split_first() {
+        Some((only, [])) => path.leading_colon.is_none() && *only == name,
+        Some((root, rest)) => {
+            (*root == "core" || *root == "std")
+                && rest.len() == std_path.len()
+                && rest.iter().zip(std_path).all(|(it, name)| *it == name)
+        }
+        None => false,
+    };
+}
+
 pub(crate) fn list<T: Parse>(
     stream: ParseStream
 ) -> syn::Result<impl Iterator<Item = T>> {

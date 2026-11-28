@@ -128,6 +128,12 @@ const GRAMMAR: FlagGrammar = FlagGrammar {
     ],
 };
 
+/// `Default` under `core`/`std`, as `#[derive]` names it.
+const DEFAULT_TRAIT: [&str; 2] = [
+    "default",
+    "Default",
+];
+
 /// What a text value must satisfy: `valid = [..]` callbacks or a
 /// `domain = {..}` of literals. `Parse` rejects both together.
 #[derive(Clone)]
@@ -247,6 +253,31 @@ impl Cfg {
         return !matches!(self.validation, TextValidation::None);
     }
 
+    /// `#[derive(Default)]` builds `""` without a runtime check, so the
+    /// validation must admit it: no validation, or a domain holding `""`.
+    /// A callback cannot be checked here and is an error.
+    fn check_default(
+        &self,
+        derive: &Path,
+    ) -> syn::Result<()> {
+        return match &self.validation {
+            TextValidation::None => Ok(()),
+            TextValidation::Values(values)
+                if values.iter().any(|it| it.value().is_empty()) =>
+            {
+                Ok(())
+            }
+            TextValidation::Values(_) => derive.fail(
+                "`Default` builds \"\", which the domain does not admit; \
+                add \"\" to the domain or remove `Default`",
+            ),
+            TextValidation::Callbacks(_) => derive.fail(
+                "Typekin cannot generate default when a validation callback \
+                exists. Manually implement the default",
+            ),
+        };
+    }
+
     pub(crate) fn new(
         konst: Konst,
         std: bool,
@@ -334,6 +365,8 @@ impl Parse for Cfg {
 pub(crate) enum TextName {
     /// `TextMake`: the friend protocol's trait.
     MakeTrait,
+    /// `EMPTY`: the empty text a consumed `#[derive(Default)]` builds.
+    EmptyConst,
     /// A forward, keyed as `without = fn_*` is.
     Fn(Form, FnName),
 }
@@ -347,6 +380,7 @@ impl NameKey for TextName {
     ) -> String {
         return match self {
             Self::MakeTrait => "TextMake".to_string(),
+            Self::EmptyConst => "EMPTY".to_string(),
             Self::Fn(form, function) => {
                 format!("{}{}", form.prefix(), function.name())
             }
@@ -373,11 +407,14 @@ pub(crate) struct TextMaker {
     ty_string: TokenStream,
     cfg: Cfg,
     names: ResolvedNames<TextName>,
+    /// The `Default` taken from the item's `#[derive]`, which typekin
+    /// generates instead.
+    default: Option<Path>,
 }
 
 impl TextMaker {
     pub(crate) fn new(
-        item: ItemStruct,
+        mut item: ItemStruct,
         cfg: Cfg,
     ) -> syn::Result<Self> {
         reject_generics(
@@ -399,6 +436,10 @@ impl TextMaker {
         ) {
             return field.ty.fail(shape_error);
         }
+        let default = zz::take_derive(&mut item.attrs, &DEFAULT_TRAIT)?;
+        if let Some(derive) = &default {
+            cfg.check_default(derive)?;
+        }
 
         return Ok(Self {
             ty: item.ident.clone(),
@@ -407,6 +448,7 @@ impl TextMaker {
             ty_string: cfg.alloc_path(quote! { string::String }),
             item,
             cfg,
+            default,
         });
     }
 
@@ -830,6 +872,32 @@ impl TextMaker {
         };
     }
 
+    /// `EMPTY` and `Default`, for a consumed `#[derive(Default)]`: the
+    /// empty `String`, which `new` checked validation admits, built without
+    /// a runtime check and without allocating.
+    fn make_default(&self) -> TokenStream {
+        if self.default.is_none() {
+            return TokenStream::new();
+        }
+        let ty = &self.ty;
+        let ty_string = &self.ty_string;
+        let empty = self.names.get(TextName::EmptyConst);
+
+        return quote! {
+            impl #ty {
+                /// The empty text, which validation admits.
+                pub const #empty: Self = Self(#ty_string::new());
+            }
+
+            impl ::core::default::Default for #ty {
+                #[inline(always)]
+                fn default() -> Self {
+                    return Self::#empty;
+                }
+            }
+        };
+    }
+
     fn make_display(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::Display) {
             return TokenStream::new();
@@ -1054,6 +1122,7 @@ impl TextMaker {
             self.make_hash(),
             self.make_comparison(),
             self.make_conversions(),
+            self.make_default(),
             self.make_display(),
             self.make_friendship(),
             self.make_blind_trust(),

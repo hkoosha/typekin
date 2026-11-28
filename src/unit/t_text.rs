@@ -1,7 +1,60 @@
 #[cfg(test)]
 mod tests {
-    use crate::text::Cfg;
+    use crate::text::{
+        Cfg,
+        ekran,
+    };
     use crate::zz_lib::Konsts;
+
+    /// The error of expanding `source` under `input`.
+    fn expansion_error(
+        input: &str,
+        source: &str,
+    ) -> syn::Error {
+        let config = syn::parse_str::<Cfg>(input);
+        assert!(config.is_ok(), "{input}");
+        let item = syn::parse_str::<syn::ItemStruct>(source);
+        assert!(item.is_ok(), "{source}");
+        let expansion = ekran(config.unwrap(), item.unwrap());
+        assert!(expansion.is_err(), "{input}: {source}");
+        return expansion.unwrap_err();
+    }
+
+    #[test]
+    fn default_rejects_a_validation_callback_at_the_derive() {
+        let input = "valid = is_slug";
+        let source = "#[derive(Clone, Default)] struct Slug(String);";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "Typekin cannot generate default when a validation callback \
+            exists. Manually implement the default",
+        );
+        assert_eq!(
+            error.span().start().column,
+            source.find("Default").unwrap(),
+            "{source}",
+        );
+    }
+
+    #[test]
+    fn default_rejects_a_domain_without_the_empty_text() {
+        let input = r#"domain = {"draft"}"#;
+        let source = "#[derive(Default)] struct Tag(String);";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "`Default` builds \"\", which the domain does not admit; add \"\" \
+            to the domain or remove `Default`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            source.find("Default").unwrap(),
+            "{source}",
+        );
+    }
 
     #[test]
     fn rejects_multiple_single_explicit_friends() {

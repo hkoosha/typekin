@@ -129,6 +129,28 @@ pub(crate) struct LiteralText(String);
 #[typekin::text(friend = self(Self) -> [Rel])]
 pub(crate) struct DisplayText(String);
 
+/// `#[derive(Default)]` below the attribute: typekin generates it.
+#[typekin::text]
+#[derive(Default)]
+pub(crate) struct DefaultText(String);
+
+pub(crate) const DEFAULT_TEXT: DefaultText = DefaultText::EMPTY;
+
+/// A domain that admits `""`.
+#[typekin::text(domain = {"", "draft"})]
+#[derive(Default)]
+pub(crate) struct DefaultDraft(String);
+
+/// The full path is taken too.
+#[typekin::text]
+#[derive(::core::default::Default)]
+pub(crate) struct DefaultByPath(String);
+
+/// The other derives stay.
+#[typekin::text(without = debug)]
+#[derive(Default, Debug)]
+pub(crate) struct DefaultWithDebug(String);
+
 #[typekin::text(without = display)]
 pub(crate) struct NoDisplayText(String);
 

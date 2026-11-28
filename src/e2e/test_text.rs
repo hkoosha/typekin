@@ -1303,3 +1303,59 @@ mod test_mutation_drop {
         watch.assert_released();
     }
 }
+
+#[cfg(test)]
+mod default {
+    use super::*;
+
+    #[test]
+    fn derived_default_is_the_empty_text() {
+        let text = DefaultText::default();
+
+        assert_eq!(text.as_str(), "");
+        assert_eq!(text, DefaultText::EMPTY);
+    }
+
+    #[test]
+    fn empty_text_is_const() {
+        let text = DEFAULT_TEXT;
+
+        assert_eq!(text.as_str(), "");
+    }
+
+    #[test]
+    fn domain_admitting_empty_derives_default() {
+        let text = DefaultDraft::default();
+        let draft = DefaultDraft::try_from_str("draft");
+
+        assert_eq!(text.as_str(), "");
+        assert_eq!(draft.map(|it| it.as_str().len()), Ok(5));
+    }
+
+    #[test]
+    fn default_by_full_path_is_generated() {
+        let text = DefaultByPath::EMPTY;
+
+        assert_eq!(text, DefaultByPath::default());
+    }
+
+    #[test]
+    fn other_derives_stay() {
+        let text = DefaultWithDebug::default();
+
+        assert_eq!(format!("{text:?}"), "DefaultWithDebug(\"\")");
+    }
+
+    #[test]
+    fn default_holds_no_buffer() {
+        let text = DefaultText::default();
+
+        assert_eq!(text.capacity(), 0);
+    }
+
+    #[test]
+    fn text_without_derive_has_no_default() {
+        assert_not_impl!(FullyGeneratedText: Default);
+        assert_no_associated_fn!(FullyGeneratedText, EMPTY);
+    }
+}

@@ -209,6 +209,13 @@ constness, and runtime cost as API behavior.
   wrapper, mutates its `String`, validates, and returns `Result`; on error it
   drops the candidate rather than returning or restoring the original. String
   operations can still panic on invalid indices or UTF-8 boundaries.
+- A text item's own `#[derive(Default)]` (written below the attribute; bare or
+  `core`/`std::default::Default`) is consumed (`zz_lib::take_derive`): a
+  derive inside the private module would build `""` without validation.
+  typekin generates `Default` and `pub const EMPTY: Self` as the empty
+  `String` without a runtime check, decided at expansion: allowed without
+  validation or with a `domain` holding `""`, an error at `Default` otherwise,
+  and always an error with `valid` callbacks.
 - The generated API cannot prevent direct access to a caller-declared public
   field. Keep validated value fields private for an external invariant boundary.
 - `hide_in` is on by default for `integral` (and its profile entry points),

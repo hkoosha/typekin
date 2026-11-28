@@ -37,6 +37,18 @@ fail has to decide what happens to the value.
   match arms still compile.
 - Allocation claim (README:27) is limited: text allocates only when the
   underlying `String` operation does.
+- **`#[derive(Default)]` is consumed** (2026-11-28). Written below
+  `#[typekin::text(..)]`, typekin takes `Default` (bare or by its
+  `core`/`std` path) out of the derive list and generates `Default` and
+  `pub const EMPTY: Self` as `Self(String::new())`: no runtime check, no
+  allocation, const on stable. Left to rustc, the derive would build `""`
+  inside the private module without validation. It is decided at expansion:
+  accepted without validation or with a `domain` holding `""`, an error at
+  `Default` for a domain without it, and an error for `valid` callbacks,
+  whose answer for `""` typekin cannot know. User: "make it an error for
+  types with a callback to have default"; the hand-written `Default` through
+  `try_make` stays the way there. A derive above the attribute runs before
+  typekin and is not seen.
 
 ## Rejected alternatives
 
@@ -62,7 +74,10 @@ fail has to decide what happens to the value.
 - **`AddAssign` for text.** Deferred: a transactional version "must leave the
   live wrapper valid after validation failure or panic", which needs a clone.
 - **Literal macro for text.** "Owned `String` construction is not const on
-  stable."
+  stable." (`EMPTY` is the exception: the empty `String` is const.)
+- **A validating, panicking `Default` for callback types.** Offered as the
+  generated fallback; the user chose an error, so the panic stays in code the
+  user writes.
 - **"Text doesn't allocate itself" in README.** Too broad:
   `try_from_str`/`From<&str>` call `String::from`, `map` and push may
   reallocate.
