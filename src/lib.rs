@@ -127,6 +127,9 @@ mod unit;
 ///
 /// `FLAG` is an integral generation, operation, friendship, storage, or
 /// `konst_*` flag. `Math` expands to `Make` and `Bit` for integral friends.
+/// Where the wrapper compares with its primitive (`self_friend_rel`, on by
+/// default, or a `Rel` friend declared for the primitive), the primitive also
+/// compares with the wrapper: `len > limit` as well as `limit < len`.
 ///
 /// `_(Source) -> Within` constructs without validation once rustc has
 /// proven at compile time that every value of `Source` (an integral wrapper,
@@ -460,13 +463,13 @@ pub fn counter(
 /// Equivalent to `#[typekin::integral(profile = limit, ...)]`: it takes the
 /// item and every configuration argument of [`integral`] except `profile`.
 ///
-/// A limit keeps linear ordering, comparison with its primitive
-/// (`limit < len`), and the lossless conversions (`into_*`, `Into`). It drops
-/// every operator, so no `limit * 2` can leave the domain at run time, and
-/// `Neg`, the `core_int` methods, and the fallible conversions (`try_into_*`,
-/// `TryInto`; `with = [try_into, fn_conv_try_into_lossy]` restores them).
-/// Like `point` it selects no arithmetic, so operators that `with`
-/// re-enables follow the profile before it.
+/// A limit keeps linear ordering, comparison with its primitive on either
+/// side (`len > limit`), and the lossless conversions (`into_*`, `Into`). It
+/// drops every operator, so no `limit * 2` can leave the domain at run time,
+/// and `Neg`, the `core_int` methods, and the fallible conversions
+/// (`try_into_*`, `TryInto`; `with = [try_into, fn_conv_try_into_lossy]`
+/// restores them). Like `point` it selects no arithmetic, so operators that
+/// `with` re-enables follow the profile before it.
 ///
 /// ```
 /// #[typekin::limit(domain = 1..=65535)]
@@ -474,7 +477,7 @@ pub fn counter(
 ///
 /// let limit = PayloadLimit::try_make(1024).unwrap();
 /// let len = 2048usize;
-/// assert!(limit < len);
+/// assert!(len > limit);
 /// assert!(limit == 1024usize);
 /// assert_eq!(limit.into_u64(), 1024);
 /// ```

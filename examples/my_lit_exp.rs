@@ -2243,6 +2243,53 @@ mod __port {
                 return Self::raw(*self) >= Seal::conv_port(*rhs);
             }
         }
+        impl PartialEq<Port> for u16 {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &Port,
+            ) -> bool {
+                return *self == Port::raw(*rhs);
+            }
+        }
+        impl PartialOrd<Port> for u16 {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Port,
+            ) -> Option<core::cmp::Ordering> {
+                let rhs = Port::raw(*rhs);
+                return PartialOrd::partial_cmp(self, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Port,
+            ) -> bool {
+                return *self < Port::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Port,
+            ) -> bool {
+                return *self <= Port::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Port,
+            ) -> bool {
+                return *self > Port::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Port,
+            ) -> bool {
+                return *self >= Port::raw(*rhs);
+            }
+        }
     };
 }
 #[allow(unused_imports)]
@@ -4414,6 +4461,53 @@ mod __packet {
                 rhs: &T,
             ) -> bool {
                 return Self::raw(*self) >= <T as Seal<D>>::conv_packet(*rhs);
+            }
+        }
+        impl<D: Direction> PartialEq<Packet<D>> for u32 {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &Packet<D>,
+            ) -> bool {
+                return *self == <Packet<D>>::raw(*rhs);
+            }
+        }
+        impl<D: Direction> PartialOrd<Packet<D>> for u32 {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Packet<D>,
+            ) -> Option<core::cmp::Ordering> {
+                let rhs = <Packet<D>>::raw(*rhs);
+                return PartialOrd::partial_cmp(self, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Packet<D>,
+            ) -> bool {
+                return *self < <Packet<D>>::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Packet<D>,
+            ) -> bool {
+                return *self <= <Packet<D>>::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Packet<D>,
+            ) -> bool {
+                return *self > <Packet<D>>::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Packet<D>,
+            ) -> bool {
+                return *self >= <Packet<D>>::raw(*rhs);
             }
         }
     };

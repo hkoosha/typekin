@@ -3,6 +3,8 @@ use crate::*;
 #[typekin::integral(konst = nightly)]
 pub(crate) struct My32(u32);
 
+pub(crate) const PRIMITIVE_BELOW_MY32: bool = 4u32 < My32::make(5);
+
 #[typekin::integral(konst = nightly)]
 pub(crate) struct MyAuto64(u64);
 
@@ -758,6 +760,11 @@ pub(crate) struct SignedLimit(i32);
 /// `with` restores the fallible conversions.
 #[typekin::limit(with = [try_into, fn_conv_try_into_lossy])]
 pub(crate) struct ConvertibleLimit(u32);
+
+/// `sequential` drops primitive comparison; a declared `Rel` friend
+/// restores it.
+#[typekin::sequential(friend = _(u16) -> Rel)]
+pub(crate) struct DeclaredRelSequence(u16);
 
 #[derive(Debug, Eq, PartialEq)]
 pub struct FacetResult(pub(crate) u8);

@@ -602,6 +602,53 @@ mod __reply_payload_limit {
                     >= Seal::conv_reply_payload_limit(*rhs);
             }
         }
+        impl PartialEq<ReplyPayloadLimit> for usize {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &ReplyPayloadLimit,
+            ) -> bool {
+                return *self == ReplyPayloadLimit::raw(*rhs);
+            }
+        }
+        impl PartialOrd<ReplyPayloadLimit> for usize {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &ReplyPayloadLimit,
+            ) -> Option<core::cmp::Ordering> {
+                let rhs = ReplyPayloadLimit::raw(*rhs);
+                return PartialOrd::partial_cmp(self, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &ReplyPayloadLimit,
+            ) -> bool {
+                return *self < ReplyPayloadLimit::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &ReplyPayloadLimit,
+            ) -> bool {
+                return *self <= ReplyPayloadLimit::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &ReplyPayloadLimit,
+            ) -> bool {
+                return *self > ReplyPayloadLimit::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &ReplyPayloadLimit,
+            ) -> bool {
+                return *self >= ReplyPayloadLimit::raw(*rhs);
+            }
+        }
     };
 }
 #[allow(unused_imports)]
@@ -615,7 +662,7 @@ fn main() {
 
     // Rejected by the types: `limit * 2usize`, `limit + limit`, `-limit`,
     // and `limit.try_into_u16()`.
-    assert!(limit < payload.len());
+    assert!(payload.len() > limit);
     assert!(limit == 65535usize);
     assert_eq!(limit.into_u64(), 65535);
     assert_eq!(ReplyPayloadLimit::try_make(65535 * 2), Err(131070));

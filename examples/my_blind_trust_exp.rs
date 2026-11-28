@@ -2139,6 +2139,53 @@ mod __my_blind_trust {
                 return Self::raw(*self) >= Seal::conv_my_blind_trust(*rhs);
             }
         }
+        impl PartialEq<MyBlindTrust> for u32 {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &MyBlindTrust,
+            ) -> bool {
+                return *self == MyBlindTrust::raw(*rhs);
+            }
+        }
+        impl PartialOrd<MyBlindTrust> for u32 {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &MyBlindTrust,
+            ) -> Option<core::cmp::Ordering> {
+                let rhs = MyBlindTrust::raw(*rhs);
+                return PartialOrd::partial_cmp(self, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &MyBlindTrust,
+            ) -> bool {
+                return *self < MyBlindTrust::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &MyBlindTrust,
+            ) -> bool {
+                return *self <= MyBlindTrust::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &MyBlindTrust,
+            ) -> bool {
+                return *self > MyBlindTrust::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &MyBlindTrust,
+            ) -> bool {
+                return *self >= MyBlindTrust::raw(*rhs);
+            }
+        }
     };
 }
 #[allow(unused_imports)]

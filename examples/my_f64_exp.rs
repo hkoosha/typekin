@@ -1074,6 +1074,53 @@ mod __meters {
                 return Self::raw(*self) >= Seal::conv_meters(*rhs);
             }
         }
+        impl PartialEq<Meters> for f64 {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &Meters,
+            ) -> bool {
+                return *self == Meters::raw(*rhs);
+            }
+        }
+        impl PartialOrd<Meters> for f64 {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Meters,
+            ) -> Option<core::cmp::Ordering> {
+                let rhs = Meters::raw(*rhs);
+                return PartialOrd::partial_cmp(self, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Meters,
+            ) -> bool {
+                return *self < Meters::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Meters,
+            ) -> bool {
+                return *self <= Meters::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Meters,
+            ) -> bool {
+                return *self > Meters::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Meters,
+            ) -> bool {
+                return *self >= Meters::raw(*rhs);
+            }
+        }
         impl core::fmt::LowerExp for Meters {
             #[inline(always)]
             fn fmt(

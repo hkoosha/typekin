@@ -183,6 +183,27 @@ mod nan_able_comparisons {
         assert!(rhs >= lhs);
         assert_eq!(lhs.partial_cmp(&rhs), Some(Ordering::Less));
     }
+
+    #[test]
+    fn primitive_compares_on_the_left() {
+        let value = Meters::make(2.0);
+        let below = 1.0f64;
+        let same = 2.0f64;
+
+        assert!(below < value);
+        assert!(same == value);
+        assert!(same >= value);
+    }
+
+    #[test]
+    fn nan_primitive_is_unordered_on_the_left() {
+        let value = Meters::make(2.0);
+        let nan = f64::NAN;
+
+        assert_eq!(nan.partial_cmp(&value), None);
+        assert!(nan != value);
+        assert!(!(nan < value));
+    }
 }
 
 #[cfg(test)]

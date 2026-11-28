@@ -2220,6 +2220,53 @@ mod __my_flag {
                 return Self::raw(*self) >= Seal::conv_my_flags(*rhs);
             }
         }
+        impl PartialEq<MyFlags> for u128 {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &MyFlags,
+            ) -> bool {
+                return *self == MyFlags::raw(*rhs);
+            }
+        }
+        impl PartialOrd<MyFlags> for u128 {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &MyFlags,
+            ) -> Option<core::cmp::Ordering> {
+                let rhs = MyFlags::raw(*rhs);
+                return PartialOrd::partial_cmp(self, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &MyFlags,
+            ) -> bool {
+                return *self < MyFlags::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &MyFlags,
+            ) -> bool {
+                return *self <= MyFlags::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &MyFlags,
+            ) -> bool {
+                return *self > MyFlags::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &MyFlags,
+            ) -> bool {
+                return *self >= MyFlags::raw(*rhs);
+            }
+        }
         impl MyFlags {
             #[allow(non_upper_case_globals)]
             pub const Z: Self = Self::_or_panic(MyFlag::Z as u128);

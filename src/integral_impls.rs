@@ -19,7 +19,10 @@ use crate::integral_compute::{
     Body,
     OpRef,
 };
-use crate::zz_friend::Capability;
+use crate::zz_friend::{
+    Capability,
+    Friend,
+};
 use crate::zz_lib::{
     Check,
     FnAttrs,
@@ -920,28 +923,11 @@ impl Maker {
             Konsts::Comparison,
         ]);
         let bounds = self.seal_bound(is_konst);
-        let comparisons = [
-            // The defaults go through `partial_cmp`; for floats LLVM does not
-            // fold that back into one comparison.
-            ("lt", quote! { < }),
-            ("le", quote! { <= }),
-            ("gt", quote! { > }),
-            ("ge", quote! { >= }),
-        ]
-        .into_iter()
-        .map(|(name, symbol)| {
-            let method = format_ident!("{}", name);
-            return quote! {
-                #[inline(always)]
-                fn #method(
-                    &self,
-                    rhs: &#rhs_ty,
-                ) -> bool {
-                    return #get_raw(*self) #symbol #fp_friend_conv(*rhs);
-                }
-            };
-        })
-        .merged();
+        let comparisons = Self::comparison_methods(
+            &quote! { #rhs_ty },
+            &quote! { #get_raw(*self) },
+            &quote! { #fp_friend_conv(*rhs) },
+        );
 
         return self.impl_rhs_trait(
             is_konst,
@@ -961,5 +947,126 @@ impl Maker {
                 #comparisons
             },
         );
+    }
+
+    /// `PartialOrd<#rhs>`'s `lt`, `le`, `gt`, and `ge`, each `#lhs` against
+    /// `#rhs_raw` as raw values. The defaults go through `partial_cmp`; for
+    /// floats LLVM does not fold that back into one comparison.
+    fn comparison_methods(
+        rhs: &TokenStream,
+        lhs: &TokenStream,
+        rhs_raw: &TokenStream,
+    ) -> TokenStream {
+        return [
+            ("lt", quote! { < }),
+            ("le", quote! { <= }),
+            ("gt", quote! { > }),
+            ("ge", quote! { >= }),
+        ]
+        .into_iter()
+        .map(|(name, symbol)| {
+            let method = format_ident!("{}", name);
+            return quote! {
+                #[inline(always)]
+                fn #method(
+                    &self,
+                    rhs: &#rhs,
+                ) -> bool {
+                    return #lhs #symbol #rhs_raw;
+                }
+            };
+        })
+        .merged();
+    }
+
+    /// `PartialEq<Ty>` and `PartialOrd<Ty>` for the primitive, wherever the
+    /// wrapper compares with it (its `Rel` friend): `len > limit` beside
+    /// `limit < len`. The orphan rule allows them because the wrapper is
+    /// local; they follow the wrapper's own comparison flags and constness.
+    pub(crate) fn make_primitive_comparisons(&self) -> TokenStream {
+        let el = &self.el;
+        let compares = self
+            .ctx
+            .cfg
+            .friends
+            .get(&Friend::from(el))
+            .is_some_and(|it| it.has(Capability::Rel));
+        if !compares {
+            return TokenStream::new();
+        }
+
+        let flags = &self.ctx.cfg.flags;
+        let ty = &self.ctx.ty;
+        // `Self` is the primitive in these impls.
+        let get_raw = self.target.qualify_path(&self.ctx.get_raw);
+        let eq = flags.has(IntegralFlag::PartialEq).then(|| {
+            let is_konst = self.ctx.cfg.konst_for(&[
+                Konsts::PartialEq,
+                Konsts::Comparison,
+            ]);
+            return self.impl_on_primitive(
+                is_konst,
+                quote! { ::core::cmp::PartialEq<#ty> },
+                quote! {
+                    #[inline(always)]
+                    fn eq(
+                        &self,
+                        rhs: &#ty,
+                    ) -> bool {
+                        return *self == #get_raw(*rhs);
+                    }
+                },
+            );
+        });
+        let ord = flags.has(IntegralFlag::PartialOrd).then(|| {
+            let is_konst = self.ctx.cfg.konst_for(&[
+                Konsts::PartialOrd,
+                Konsts::Comparison,
+            ]);
+            let comparisons = Self::comparison_methods(
+                ty,
+                &quote! { *self },
+                &quote! { #get_raw(*rhs) },
+            );
+            return self.impl_on_primitive(
+                is_konst,
+                quote! { ::core::cmp::PartialOrd<#ty> },
+                quote! {
+                    #[inline(always)]
+                    fn partial_cmp(
+                        &self,
+                        rhs: &#ty,
+                    ) -> ::core::option::Option<::core::cmp::Ordering> {
+                        let rhs = #get_raw(*rhs);
+                        return ::core::cmp::PartialOrd::partial_cmp(self, &rhs);
+                    }
+
+                    #comparisons
+                },
+            );
+        });
+        return quote! {
+            #eq
+            #ord
+        };
+    }
+
+    /// `#konst impl<..> #path for #el where .. { #body }`: an impl on the
+    /// primitive over the target's generics, which `#path` names.
+    fn impl_on_primitive(
+        &self,
+        is_konst: bool,
+        path: TokenStream,
+        body: TokenStream,
+    ) -> TokenStream {
+        let el = &self.el;
+        let impl_generics = &self.ctx.impl_generics;
+        let where_clause = &self.ctx.where_clause;
+        let konst = Konst::konst(is_konst);
+        return quote! {
+            #konst impl #impl_generics #path for #el #where_clause {
+                #body
+            }
+        };
     }
 }

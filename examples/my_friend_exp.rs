@@ -2191,6 +2191,53 @@ mod __page_header {
                 return Self::raw(*self) >= Seal::conv_page_header(*rhs);
             }
         }
+        const impl PartialEq<PageHeader> for u32 {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &PageHeader,
+            ) -> bool {
+                return *self == PageHeader::raw(*rhs);
+            }
+        }
+        const impl PartialOrd<PageHeader> for u32 {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &PageHeader,
+            ) -> Option<core::cmp::Ordering> {
+                let rhs = PageHeader::raw(*rhs);
+                return PartialOrd::partial_cmp(self, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &PageHeader,
+            ) -> bool {
+                return *self < PageHeader::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &PageHeader,
+            ) -> bool {
+                return *self <= PageHeader::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &PageHeader,
+            ) -> bool {
+                return *self > PageHeader::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &PageHeader,
+            ) -> bool {
+                return *self >= PageHeader::raw(*rhs);
+            }
+        }
     };
 }
 #[allow(unused_imports)]

@@ -7,8 +7,8 @@ capability protocols, and marker hierarchies. Wrappers are transparent by
 default:
 
 - `integral` and its fixed-profile entry points `int`, `circular`, `delta`,
-  `sequential`, `wrapping`, `point`, `nominal`, `counter`, and `limit`:
-  integer newtypes, validation, conversions, math, and bitwise operations.
+  `sequential`, `wrapping`, `point`, `nominal`, `counter`, and `limit`: integer
+  newtypes, validation, conversions, math, and bitwise operations.
 - `float` (and `point` on an `f32`/`f64` field): float newtypes sharing the
   integral configuration, with float-correct NaN, totality, and conversion
   semantics.
@@ -271,6 +271,12 @@ constness, and runtime cost as API behavior.
   changes how `Make` constructs; it converts through the source's raw value, so
   an explicit conversion or `unsafe` beside it is an error. Facet friends accept
   only `Math` and `Bit`, without expanding `Math`.
+- When the wrapper's own primitive holds `Rel` (`self_friend_rel`, or a
+  declared friend), the primitive also compares on the left: typekin emits
+  `PartialEq<W> for P` and `PartialOrd<W> for P` beside the friend impls,
+  under the same comparison flags and constness (the orphan rule allows them
+  because `W` is local). Only the raw primitive gets them; another `Rel`
+  friend may be a typekin wrapper whose own friend impls could overlap.
 - Text recognizes `Make`, `unsafe`, and self-only `Rel`. Bitflag's root friend
   protocol controls enum-left operations; its nested integral friends control
   value operations and use integral capabilities, `Within` included.
@@ -289,19 +295,19 @@ constness, and runtime cost as API behavior.
   selected arithmetic policy; `nominal` keeps only identity (construction,
   `raw()`, `Eq`, `Hash`) and cannot be a facet. Fixed-profile entry points do
   not accept `profile`; only `circular` accepts `precedes` directly.
-- `counter` is `sequential` without `+`, `-`, and `Neg`, and its preset turns
-  on `first`, `fn_next`, and `fn_saturating_next` (a profile's `preset_on`),
-  which any linear profile may also enable; circular profiles deny them, and
-  `counter` cannot be a facet. `FIRST` is the least value of the validation's
-  `Within` form at each pointer width, built without validation; a validation
-  without a form (callbacks) is an error naming `without = first`. `next` is
-  `self + 1` with checked arithmetic whatever the profile's, validated, and
-  fails as an operator does at each `panic_at` level; it skips validation only
-  when the domain is one interval up to the type's maximum at every width
+- `counter` is `sequential` without `+`, `-`, and `Neg`, and its preset turns on
+  `first`, `fn_next`, and `fn_saturating_next` (a profile's `preset_on`), which
+  any linear profile may also enable; circular profiles deny them, and `counter`
+  cannot be a facet. `FIRST` is the least value of the validation's `Within`
+  form at each pointer width, built without validation; a validation without a
+  form (callbacks) is an error naming `without = first`. `next` is `self + 1`
+  with checked arithmetic whatever the profile's, validated, and fails as an
+  operator does at each `panic_at` level; it skips validation only when the
+  domain is one interval up to the type's maximum at every width
   (`successor_closed`, a sound over-approximation with exhaustive `u8`/`i8`
-  tests). `saturating_next` returns `self` where `next` fails and never
-  changes its signature. Both are const by `konst_value`, which makes the
-  validating helpers const too.
+  tests). `saturating_next` returns `self` where `next` fails and never changes
+  its signature. Both are const by `konst_value`, which makes the validating
+  helpers const too.
 - `limit` is `int` without operators (`ADDITIVE_MATH` beside the restricted
   math), `Neg`, `core_int`, and the fallible conversions
   (`FALLIBLE_CONVERSIONS`: `TryInto`, every `try_into_*`). It keeps linear

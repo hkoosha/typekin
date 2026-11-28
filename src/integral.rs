@@ -1459,6 +1459,7 @@ impl Maker {
             self.make_fmt(),
             self.make_partial_eq(),
             self.make_partial_ord(),
+            self.make_primitive_comparisons(),
             self.make_fmt_exp(),
             self.make_iterator_folds(),
         ]

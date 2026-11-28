@@ -2080,6 +2080,53 @@ mod __my_u128 {
                 return Self::raw(*self) >= Seal::conv_my_u128(*rhs);
             }
         }
+        const impl PartialEq<MyU128> for i128 {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &MyU128,
+            ) -> bool {
+                return *self == MyU128::raw(*rhs);
+            }
+        }
+        const impl PartialOrd<MyU128> for i128 {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &MyU128,
+            ) -> Option<core::cmp::Ordering> {
+                let rhs = MyU128::raw(*rhs);
+                return PartialOrd::partial_cmp(self, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &MyU128,
+            ) -> bool {
+                return *self < MyU128::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &MyU128,
+            ) -> bool {
+                return *self <= MyU128::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &MyU128,
+            ) -> bool {
+                return *self > MyU128::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &MyU128,
+            ) -> bool {
+                return *self >= MyU128::raw(*rhs);
+            }
+        }
     };
 }
 #[allow(unused_imports)]

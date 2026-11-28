@@ -23,9 +23,10 @@ per panic site, and never carry the bad value.
 
 ## 2. Decisions
 
-- **D1 (user).** Message granularity is type × kind: `IntervalMs: value not in
-  200..=60000`, not one message per operator. `#[track_caller]` already gives
-  the caller's line, so the operator name would repeat it.
+- **D1 (user).** Message granularity is type × kind:
+  `IntervalMs: value not in 200..=60000`, not one message per operator.
+  `#[track_caller]` already gives the caller's line, so the operator name would
+  repeat it.
 - **D2 (user).** Pick the most performant option, with small binary size and no
   extra runtime cost. Consequences:
   - **D2a.** There is one `Invalid(raw)` for the domain and every callback
@@ -74,10 +75,10 @@ per panic site, and never carry the bad value.
 | `FromStr`, all text `try_*` | | `Result<_, ()>` |
 | operators below `panic_at = anything` | | `Result<T, Option<Raw>>` |
 
-Unchanged: typekin's internal invariant messages (`typekin closure proof
-violated`, `Within` violations, `typekin packed field invariant violated`,
-layout assertions) and the compile-time proof failures, which already name
-their types.
+Unchanged: typekin's internal invariant messages
+(`typekin closure proof violated`, `Within` violations,
+`typekin packed field invariant violated`, layout assertions) and the
+compile-time proof failures, which already name their types.
 
 ## 4. Layer 0: messages
 
@@ -131,8 +132,8 @@ generics: the value type for bitflag, the record for packed.
   `Unwrap`.
 - **`StoragePlan::storage_expression`** gets the `Zero` literal from its caller,
   because the storage plan doesn't know the type's name.
-- **`LitMacro::checked`** builds `concat!("{Type}: `", stringify!($value), "`
-  {verdict}")` from the same `Messages`.
+- **`LitMacro::checked`** builds `concat!("{Type}: `", stringify!($value),
+  "` {verdict}")` from the same `Messages`.
 
 ### 4.3 Cost
 
@@ -202,10 +203,10 @@ impl ::core::error::Error for IntervalMsError {}
   so float `Parse` carries nothing.
 - **`message()`** is `const` under the same `konst_*` setting as `try_make`
   (`Konsts::TryMake`).
-- **`Display`** writes, for example, `IntervalMs: value 70000 not in
-  200..=60000`: Layer 0's two pieces with the raw value between them, and
-  `IntervalMs: text is not a u32 (InvalidDigit)` for a parse failure. Integer
-  formatting is linked only if `Display` is used.
+- **`Display`** writes, for example,
+  `IntervalMs: value 70000 not in 200..=60000`: Layer 0's two pieces with the
+  raw value between them, and `IntervalMs: text is not a u32 (InvalidDigit)` for
+  a parse failure. Integer formatting is linked only if `Display` is used.
 
 ### 5.3 What switches
 
@@ -220,6 +221,7 @@ impl ::core::error::Error for IntervalMsError {}
 | panicking forms | Layer 0 message | unchanged |
 
 Plumbing:
+
 - `Ctx::failure` becomes `Name`. It stays the one owner of "the error in a
   passed-on `Result`", and `zz_conv` reads it as it does today.
 - `_or_err` maps `None` to `Arithmetic` and a rejected value to `Invalid(raw)`.
@@ -235,10 +237,10 @@ Plumbing:
   with `{:?}`) and `core::error::Error`.
 - **What switches:** `try_make`, `try_from_str`, `map`, the `try_*` edit
   forwards (`try_push` … `try_retain`), `try_remove` and `try_pop`.
-- **Ownership.** Each one checks `is_valid(&value)` and then moves the
-  candidate into `Ok(Self(value))` or `Err(Name::Invalid(value))`. Nothing is
-  cloned, nothing allocated, nothing restored, and the original wrapper is
-  consumed by value (D3).
+- **Ownership.** Each one checks `is_valid(&value)` and then moves the candidate
+  into `Ok(Self(value))` or `Err(Name::Invalid(value))`. Nothing is cloned,
+  nothing allocated, nothing restored, and the original wrapper is consumed by
+  value (D3).
 - **Size.** Two `String`s share no niche, so `Result<Name, NameError>` is 32
   bytes against today's 24. Both are returned through memory, and the rejection
   path saves the deallocation it does today. `try_remove` and `try_pop` don't
@@ -247,10 +249,10 @@ Plumbing:
 
 ### 5.5 Cost guarantees and how they are shown
 
-- **Return sizes**, expected from niche layout, to be confirmed by tests. "Today"
-  is `Result<Self, Raw>` for `try_make`, `Result<Self, ()>` for `FromStr`, and
-  `Result<Self, Option<Raw>>` below `anything`; `Name` holds every variant the
-  configuration allows.
+- **Return sizes**, expected from niche layout, to be confirmed by tests.
+  "Today" is `Result<Self, Raw>` for `try_make`, `Result<Self, ()>` for
+  `FromStr`, and `Result<Self, Option<Raw>>` below `anything`; `Name` holds
+  every variant the configuration allows.
 
   | Shape | Today | With `Name` |
   |---|---|---|
@@ -264,6 +266,7 @@ Plumbing:
   and an operator below `anything` under `error = Name` with hand-written code
   returning the same enum. Opt-levels 1, 2, 3 and s must match, with z in its
   own module. Opt-level 0 must differ.
+
 - **`no_std`.** `error = Name` cases go into the `no_std_core` fixture:
   `IntErrorKind` and `core::error::Error` are both in core.
 
@@ -274,8 +277,8 @@ Plumbing:
      (`Translation`), `integral.rs` (`Ctx`, `storage_expression`),
      `integral_items.rs`, `integral_forward.rs`, `integral_compute.rs`,
      `text.rs`, `bitflag.rs`, `packed.rs`, `zz_lit.rs`.
-   - Regenerate every affected `examples/*_exp.rs` with its own `just
-     <name>-expand`, then `cargo +nightly fmt`. Not `just all` and not
+   - Regenerate every affected `examples/*_exp.rs` with its own
+     `just <name>-expand`, then `cargo +nightly fmt`. Not `just all` and not
      `just <name>`: those reformat README.
 2. **P2, Layer 1 for integral, float and packed.**
    - The `Key::Error` value parser replaces `parse_unit_error` and returns
@@ -300,6 +303,7 @@ Plumbing:
 ## 7. Tests
 
 **P1:**
+
 - Update the panic expectations in `test_float.rs` (90, 99, 152, 674, 689, 826,
   838, 858) and `test_integral_neg.rs` (39, 47), the literal-macro expectations
   in `fx_compile_fail.rs` (237, 250, 263), and the eleven `NonZero` message
@@ -311,6 +315,7 @@ Plumbing:
   - bitflag `from_bits_retain`.
 
 **P2–P4:**
+
 - e2e, each separately named:
   - every variant from every API that builds it;
   - `message()` and `Display` text;

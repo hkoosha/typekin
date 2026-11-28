@@ -3090,6 +3090,17 @@ mod profiles {
     }
 
     #[test]
+    fn limit_profile_compares_with_its_primitive_on_the_left() {
+        let limit = PayloadLimit::try_make(1024).unwrap();
+        let longer = 2048usize;
+        let equal = 1024usize;
+
+        assert!(longer > limit);
+        assert!(equal == limit);
+        assert!(equal <= limit);
+    }
+
+    #[test]
     fn limit_profile_keeps_linear_ordering() {
         let low = PayloadLimit::try_make(512).unwrap();
         let high = PayloadLimit::try_make(1024).unwrap();
@@ -3621,6 +3632,41 @@ mod constness {
 #[cfg(test)]
 mod friends {
     use super::*;
+
+    #[test]
+    fn primitive_compares_on_the_left() {
+        let value = My32::make(5);
+        let below = 4u32;
+        let same = 5u32;
+
+        assert!(below < value);
+        assert!(same == value);
+        assert!(same >= value);
+        assert!(below != value);
+        assert_eq!(below.partial_cmp(&value), Some(Ordering::Less));
+    }
+
+    #[test]
+    fn primitive_compares_on_the_left_in_const() {
+        let below = PRIMITIVE_BELOW_MY32;
+
+        assert!(below);
+    }
+
+    #[test]
+    fn declared_rel_primitive_compares_on_the_left() {
+        let value = DeclaredRelSequence::make(5);
+        let same = 5u16;
+
+        assert!(same == value);
+        assert!(same <= value);
+    }
+
+    #[test]
+    fn primitive_without_rel_does_not_compare_on_the_left() {
+        assert_not_impl!(u8: core::cmp::PartialEq<PointOnly>);
+        assert_not_impl!(u64: core::cmp::PartialOrd<CounterId>);
+    }
 
     #[test]
     fn raw_identifier_type_builds_its_friend_protocol() {

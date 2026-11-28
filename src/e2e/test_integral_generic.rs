@@ -167,6 +167,16 @@ mod tests {
     }
 
     #[test]
+    fn primitive_compares_on_the_left_of_a_generic_wrapper() {
+        let value = Tagged::<NotTraits>::make(42);
+        let below = 41u32;
+        let same = 42u32;
+
+        assert!(below < value);
+        assert!(same == value);
+    }
+
+    #[test]
     fn parsing_reconstructs_markers_and_validates() {
         let source = "4";
         let parsed = source.parse::<Checked<NotTraits>>();
