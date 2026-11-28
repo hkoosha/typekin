@@ -10,17 +10,18 @@ mod __my_tag {
     #[allow(unused_qualifications)]
     const _: () = {
         impl MyTag {
+            #[must_use]
             #[inline(always)]
-            fn is_valid(value: &String) -> bool {
-                value.as_str() == "draft"
-                    || value.as_str() == "published"
-                    || value.as_str() == "published-new"
-                    || value.as_str() == "archive"
-                    || value.as_str() == "-"
+            fn is_valid(value: &str) -> bool {
+                value == "draft"
+                    || value == "published"
+                    || value == "published-new"
+                    || value == "archive"
+                    || value == "-"
             }
             #[inline(always)]
             pub fn try_make(value: String) -> Result<Self, ()> {
-                return if Self::is_valid(&value) {
+                return if Self::is_valid(value.as_str()) {
                     Ok(Self(value))
                 }
                 else {
@@ -65,6 +66,7 @@ mod __my_tag {
                 return self.map(|value| value.push_str(text));
             }
             #[inline(always)]
+            #[track_caller]
             pub fn try_insert(
                 self,
                 index: usize,
@@ -73,6 +75,7 @@ mod __my_tag {
                 return self.map(|value| value.insert(index, character));
             }
             #[inline(always)]
+            #[track_caller]
             pub fn try_insert_str(
                 self,
                 index: usize,
@@ -81,6 +84,7 @@ mod __my_tag {
                 return self.map(|value| value.insert_str(index, text));
             }
             #[inline(always)]
+            #[track_caller]
             pub fn try_replace_range<R>(
                 self,
                 range: R,
@@ -92,6 +96,7 @@ mod __my_tag {
                 return self.map(|value| value.replace_range(range, text));
             }
             #[inline(always)]
+            #[track_caller]
             pub fn try_truncate(
                 self,
                 length: usize,
@@ -115,6 +120,7 @@ mod __my_tag {
                 });
             }
             #[inline(always)]
+            #[track_caller]
             pub fn try_remove(
                 self,
                 index: usize,
@@ -169,13 +175,16 @@ mod __my_tag {
         impl core::ops::Add<&str> for MyTag {
             type Output = Self;
             #[inline(always)]
+            #[track_caller]
             fn add(
                 self,
                 text: &str,
             ) -> Self {
                 return match self.map(|value| value.push_str(text)) {
                     Ok(value) => value,
-                    Err(()) => core::panic!("invalid value from text addition"),
+                    Err(_) => {
+                        core::panic!("invalid value from text addition")
+                    }
                 };
             }
         }
@@ -275,10 +284,11 @@ mod __my_tag {
         }
         impl TextMake for MyHeadline<'_> {
             #[inline(always)]
+            #[track_caller]
             fn make_text(self) -> MyTag {
                 return match MyTag::try_make(into_my_tag(self)) {
                     Ok(value) => value,
-                    Err(()) => {
+                    Err(_) => {
                         core::panic!("invalid value from untrusted text friend")
                     }
                 };
@@ -286,7 +296,9 @@ mod __my_tag {
         }
         impl MyTag {
             #[allow(private_bounds)]
+            #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub fn of<T>(value: T) -> Self
             where
                 T: TextMake,

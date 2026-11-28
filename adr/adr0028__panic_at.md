@@ -42,8 +42,8 @@ The user wanted wrappers whose generated code does not panic.
   invalid value is not a `Self`. The user chose `Result` over `Option`.
 
 - Nothing relies on the domain ("I must NOT rely on `domain`"): every result is
-  validated, so closure proofs and `_proven` are off, and `proven` or `prove`
-  is an error. `_within` was off too until 2026-11-28 (below).
+  validated, so closure proofs and `_proven` are off, and `proven` or `prove` is
+  an error. `_within` was off too until 2026-11-28 (below).
 
 - A function never changes its signature with the level: "if `of()` always
   returned value, it should not start returning Result, rather the fn should be
@@ -57,15 +57,15 @@ The user wanted wrappers whose generated code does not panic.
   `panic_at = arithmetic` on a counter whose `Within` friend (`MaxFailures`,
   `1..=32`, into `FailureCount(u32)`) is proven at compile time; losing `of`
   left `try_of(max).expect("proven")`, so it dropped `panic_at` instead. At
-  `panic_at = anything` a `Within` friend's value is not validated at run
-  time: rustc (or typekin, for a primitive source) proves the source's whole
-  range inside the domain, and a failed proof is a compile error. So its
-  `make` has no failure for `of` to report, and `of` keeps its signature. The
-  protocol declares a `Within` trait only at these levels, implemented by the
-  `Within` friends with `make` through `_within`; `of<T: Within>` calls it.
-  `try_of<T: Make>` still takes every friend and validates each, `Within`
-  ones included. `_within` keeps its `debug_assert!`, unreachable under a
-  sound proof like the `NonZero` arm after validation.
+  `panic_at = anything` a `Within` friend's value is not validated at run time:
+  rustc (or typekin, for a primitive source) proves the source's whole range
+  inside the domain, and a failed proof is a compile error. So its `make` has no
+  failure for `of` to report, and `of` keeps its signature. The protocol
+  declares a `Within` trait only at these levels, implemented by the `Within`
+  friends with `make` through `_within`; `of<T: Within>` calls it.
+  `try_of<T: Make>` still takes every friend and validates each, `Within` ones
+  included. `_within` keeps its `debug_assert!`, unreachable under a sound proof
+  like the `NonZero` arm after validation.
 
 - `Sum` and `Product` are implemented on the operators' `Result`, folding step
   by step: "summation of a and b and c becomes `((a + b)? + c)?`".

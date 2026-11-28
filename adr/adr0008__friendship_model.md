@@ -31,12 +31,11 @@ type pair and carries no permissions.
 - **Capabilities are explicit.** Integral root: `Make`, `Math`, `Bit`, `Rel`,
   `unsafe`, `Within`.
   - `Math` implies `Make` and `Bit`. There is no arithmetic-only capability.
-  - `Rel` enables all six comparisons with `Copy` friends. Since 2026-11-28
-    the wrapper's own primitive, when it holds `Rel`, also compares on the
-    left (`PartialEq<W> for P`, `PartialOrd<W> for P`): `len > cap` rather
-    than the reversed `cap < len`. Other `Rel` friends get no reverse impls;
-    one may be a typekin wrapper whose own `PartialEq<T: Rel>` could
-    overlap.
+  - `Rel` enables all six comparisons with `Copy` friends. Since 2026-11-28 the
+    wrapper's own primitive, when it holds `Rel`, also compares on the left
+    (`PartialEq<W> for P`, `PartialOrd<W> for P`): `len > cap` rather than the
+    reversed `cap < len`. Other `Rel` friends get no reverse impls; one may be a
+    typekin wrapper whose own `PartialEq<T: Rel>` could overlap.
   - If the capability list is omitted, it is `Math`. `-> []` grants nothing.
   - Facet friends accept only `Math` and `Bit`, and `Math` is not expanded
     there.

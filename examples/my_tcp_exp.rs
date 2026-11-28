@@ -21,6 +21,16 @@ mod __seq_point {
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
+        impl<D: Direction> SeqPoint<D> {
+            const __TYPEKIN_LAYOUT_ASSERT: () = {
+                if !(size_of::<SeqPoint<D>>() == size_of::<u32>()) {
+                    core::panic!("invalid integral storage size");
+                };
+                if !(align_of::<SeqPoint<D>>() == align_of::<u32>()) {
+                    core::panic!("invalid integral storage alignment");
+                };
+            };
+        }
         trait Seal<D: Direction> {
             fn conv_seq_point(self) -> u32;
         }
@@ -114,292 +124,8 @@ mod __seq_point {
                 rhs: Self,
             ) -> Self::Output;
         }
-        impl<D: Direction> AddRhs<D> for SeqOffset<D> {
-            type Output = SeqPoint<D>;
-            #[inline(always)]
-            fn add(
-                lhs: SeqPoint<D>,
-                rhs: SeqOffset<D>,
-            ) -> Self::Output {
-                let lhs = <SeqPoint<D>>::raw(lhs);
-                let rhs = <SeqPoint<D>>::offset_raw(rhs);
-                let value = lhs.wrapping_add(rhs);
-                let value = <SeqPoint<D>>::_or_panic(value);
-                return value;
-            }
-        }
-        impl<D: Direction> SubRhs<D> for SeqPoint<D> {
-            type Output = SeqOffset<D>;
-            #[inline(always)]
-            fn sub(
-                lhs: SeqPoint<D>,
-                rhs: SeqPoint<D>,
-            ) -> Self::Output {
-                let lhs = <SeqPoint<D>>::raw(lhs);
-                let rhs = <SeqPoint<D>>::raw(rhs);
-                let value = lhs.wrapping_sub(rhs);
-                let value = <SeqPoint<D>>::_or_panic(value);
-                return <SeqPoint<D>>::into_offset(value);
-            }
-        }
-        impl<D: Direction> SubRhs<D> for SeqOffset<D> {
-            type Output = SeqPoint<D>;
-            #[inline(always)]
-            fn sub(
-                lhs: SeqPoint<D>,
-                rhs: SeqOffset<D>,
-            ) -> Self::Output {
-                let lhs = <SeqPoint<D>>::raw(lhs);
-                let rhs = <SeqPoint<D>>::offset_raw(rhs);
-                let value = lhs.wrapping_sub(rhs);
-                let value = <SeqPoint<D>>::_or_panic(value);
-                return value;
-            }
-        }
-        #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Add<T> for SeqPoint<D>
-        where
-            T: AddRhs<D>,
-        {
-            type Output = <T as AddRhs<D>>::Output;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs<D>>::add(self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Sub<T> for SeqPoint<D>
-        where
-            T: SubRhs<D>,
-        {
-            type Output = <T as SubRhs<D>>::Output;
-            #[inline(always)]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs<D>>::sub(self, rhs);
-            }
-        }
-        impl<D: Direction> AsRef<u32> for SeqPoint<D> {
-            #[inline(always)]
-            fn as_ref(&self) -> &u32 {
-                return &self.0;
-            }
-        }
-        impl<D: Direction> core::str::FromStr for SeqPoint<D> {
-            type Err = ();
-            #[inline(always)]
-            fn from_str(source: &str) -> Result<Self, Self::Err> {
-                let value = match <u32 as core::str::FromStr>::from_str(source)
-                {
-                    Ok(value) => value,
-                    Err(_) => {
-                        return Err(());
-                    }
-                };
-                return Ok({
-                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(value, core::marker::PhantomData)
-                });
-            }
-        }
-        #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl<D: Direction> Into<usize> for SeqPoint<D> {
-            #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
-            }
-        }
-        #[cfg(target_pointer_width = "64")]
-        impl<D: Direction> Into<isize> for SeqPoint<D> {
-            #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
-            }
-        }
-        impl<D: Direction> Into<u32> for SeqPoint<D> {
-            #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
-            }
-        }
-        impl<D: Direction> Into<u64> for SeqPoint<D> {
-            #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
-            }
-        }
-        impl<D: Direction> Into<u128> for SeqPoint<D> {
-            #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
-            }
-        }
-        impl<D: Direction> Into<i64> for SeqPoint<D> {
-            #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
-            }
-        }
-        impl<D: Direction> Into<i128> for SeqPoint<D> {
-            #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
-            }
-        }
-        impl<D: Direction> Into<f64> for SeqPoint<D> {
-            #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
-            }
-        }
-        #[cfg(target_pointer_width = "16")]
-        impl<D: Direction> TryInto<usize> for SeqPoint<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<usize, Self::Error> {
-                return Self::try_into_usize(self);
-            }
-        }
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl<D: Direction> TryInto<isize> for SeqPoint<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<isize, Self::Error> {
-                return Self::try_into_isize(self);
-            }
-        }
-        impl<D: Direction> TryInto<u8> for SeqPoint<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<u8, Self::Error> {
-                return Self::try_into_u8(self);
-            }
-        }
-        impl<D: Direction> TryInto<u16> for SeqPoint<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<u16, Self::Error> {
-                return Self::try_into_u16(self);
-            }
-        }
-        impl<D: Direction> TryInto<i8> for SeqPoint<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<i8, Self::Error> {
-                return Self::try_into_i8(self);
-            }
-        }
-        impl<D: Direction> TryInto<i16> for SeqPoint<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<i16, Self::Error> {
-                return Self::try_into_i16(self);
-            }
-        }
-        impl<D: Direction> TryInto<i32> for SeqPoint<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<i32, Self::Error> {
-                return Self::try_into_i32(self);
-            }
-        }
-        impl<D: Direction> TryInto<f32> for SeqPoint<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<f32, Self::Error> {
-                return Self::try_into_f32(self);
-            }
-        }
-        impl<D: Direction> core::fmt::Debug for SeqPoint<D> {
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                return f.debug_tuple("SeqPoint").field(&self.0).finish();
-            }
-        }
-        impl<D: Direction> core::hash::Hash for SeqPoint<D> {
-            #[inline(always)]
-            fn hash<H>(
-                &self,
-                state: &mut H,
-            ) where
-                H: core::hash::Hasher,
-            {
-                return core::hash::Hash::hash(&self.0, state);
-            }
-        }
-        impl<D: Direction> Eq for SeqPoint<D> {}
         impl<D: Direction> SeqPoint<D> {
-            const __TYPEKIN_LAYOUT_ASSERT: () = {
-                if !(size_of::<SeqPoint<D>>() == size_of::<u32>()) {
-                    core::panic!("invalid integral storage size");
-                };
-                if !(align_of::<SeqPoint<D>>() == align_of::<u32>()) {
-                    core::panic!("invalid integral storage alignment");
-                };
-            };
-        }
-        impl<D: Direction> core::fmt::Binary for SeqPoint<D> {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&raw, f);
-            }
-        }
-        impl<D: Direction> core::fmt::Octal for SeqPoint<D> {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&raw, f);
-            }
-        }
-        impl<D: Direction> core::fmt::LowerHex for SeqPoint<D> {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&raw, f);
-            }
-        }
-        impl<D: Direction> core::fmt::UpperHex for SeqPoint<D> {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&raw, f);
-            }
-        }
-        impl<D: Direction, T> PartialEq<T> for SeqPoint<D>
-        where
-            T: Rel<D> + Seal<D> + Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &T,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs = <T as Seal<D>>::conv_seq_point(*rhs);
-                return lhs == rhs;
-            }
-        }
-        impl<D: Direction> SeqPoint<D> {
+            #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn of<T>(it: T) -> SeqPoint<D>
@@ -408,6 +134,7 @@ mod __seq_point {
             {
                 return <T as Make<D>>::make(it);
             }
+            #[must_use]
             #[inline(always)]
             pub const fn make(it: u32) -> SeqPoint<D> {
                 return Self::_or_panic(it);
@@ -492,8 +219,8 @@ mod __seq_point {
                     Self(value, core::marker::PhantomData)
                 });
             }
+            #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn map<F>(
                 self,
                 function: F,
@@ -684,6 +411,7 @@ mod __seq_point {
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
+            #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> u32 {
                 return self.0;
@@ -691,6 +419,281 @@ mod __seq_point {
         }
         #[allow(clippy::unnecessary_cast)]
         impl<D: Direction> SeqPoint<D> {}
+        impl<D: Direction> AsRef<u32> for SeqPoint<D> {
+            #[inline(always)]
+            fn as_ref(&self) -> &u32 {
+                return &self.0;
+            }
+        }
+        impl<D: Direction> core::str::FromStr for SeqPoint<D> {
+            type Err = ();
+            #[inline(always)]
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <u32 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                return Ok({
+                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
+                });
+            }
+        }
+        #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
+        impl<D: Direction> Into<usize> for SeqPoint<D> {
+            #[inline(always)]
+            fn into(self) -> usize {
+                return Self::into_usize(self);
+            }
+        }
+        #[cfg(target_pointer_width = "64")]
+        impl<D: Direction> Into<isize> for SeqPoint<D> {
+            #[inline(always)]
+            fn into(self) -> isize {
+                return Self::into_isize(self);
+            }
+        }
+        impl<D: Direction> Into<u32> for SeqPoint<D> {
+            #[inline(always)]
+            fn into(self) -> u32 {
+                return Self::into_u32(self);
+            }
+        }
+        impl<D: Direction> Into<u64> for SeqPoint<D> {
+            #[inline(always)]
+            fn into(self) -> u64 {
+                return Self::into_u64(self);
+            }
+        }
+        impl<D: Direction> Into<u128> for SeqPoint<D> {
+            #[inline(always)]
+            fn into(self) -> u128 {
+                return Self::into_u128(self);
+            }
+        }
+        impl<D: Direction> Into<i64> for SeqPoint<D> {
+            #[inline(always)]
+            fn into(self) -> i64 {
+                return Self::into_i64(self);
+            }
+        }
+        impl<D: Direction> Into<i128> for SeqPoint<D> {
+            #[inline(always)]
+            fn into(self) -> i128 {
+                return Self::into_i128(self);
+            }
+        }
+        impl<D: Direction> Into<f64> for SeqPoint<D> {
+            #[inline(always)]
+            fn into(self) -> f64 {
+                return Self::into_f64(self);
+            }
+        }
+        #[cfg(target_pointer_width = "16")]
+        impl<D: Direction> TryInto<usize> for SeqPoint<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<usize, Self::Error> {
+                return Self::try_into_usize(self);
+            }
+        }
+        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
+        impl<D: Direction> TryInto<isize> for SeqPoint<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<isize, Self::Error> {
+                return Self::try_into_isize(self);
+            }
+        }
+        impl<D: Direction> TryInto<u8> for SeqPoint<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<u8, Self::Error> {
+                return Self::try_into_u8(self);
+            }
+        }
+        impl<D: Direction> TryInto<u16> for SeqPoint<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<u16, Self::Error> {
+                return Self::try_into_u16(self);
+            }
+        }
+        impl<D: Direction> TryInto<i8> for SeqPoint<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<i8, Self::Error> {
+                return Self::try_into_i8(self);
+            }
+        }
+        impl<D: Direction> TryInto<i16> for SeqPoint<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<i16, Self::Error> {
+                return Self::try_into_i16(self);
+            }
+        }
+        impl<D: Direction> TryInto<i32> for SeqPoint<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<i32, Self::Error> {
+                return Self::try_into_i32(self);
+            }
+        }
+        impl<D: Direction> TryInto<f32> for SeqPoint<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<f32, Self::Error> {
+                return Self::try_into_f32(self);
+            }
+        }
+        impl<D: Direction> core::fmt::Debug for SeqPoint<D> {
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                return f.debug_tuple("SeqPoint").field(&self.0).finish();
+            }
+        }
+        impl<D: Direction> core::hash::Hash for SeqPoint<D> {
+            #[inline(always)]
+            fn hash<H>(
+                &self,
+                state: &mut H,
+            ) where
+                H: core::hash::Hasher,
+            {
+                return core::hash::Hash::hash(&self.0, state);
+            }
+        }
+        impl<D: Direction> Eq for SeqPoint<D> {}
+        #[allow(private_bounds)]
+        impl<D: Direction, T> core::ops::Add<T> for SeqPoint<D>
+        where
+            T: AddRhs<D>,
+        {
+            type Output = <T as AddRhs<D>>::Output;
+            #[inline(always)]
+            fn add(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return <T as AddRhs<D>>::add(self, rhs);
+            }
+        }
+        impl<D: Direction> AddRhs<D> for SeqOffset<D> {
+            type Output = SeqPoint<D>;
+            #[inline(always)]
+            fn add(
+                lhs: SeqPoint<D>,
+                rhs: SeqOffset<D>,
+            ) -> Self::Output {
+                let lhs = <SeqPoint<D>>::raw(lhs);
+                let rhs = <SeqPoint<D>>::offset_raw(rhs);
+                let value = lhs.wrapping_add(rhs);
+                let value = <SeqPoint<D>>::_or_panic(value);
+                return value;
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction, T> core::ops::Sub<T> for SeqPoint<D>
+        where
+            T: SubRhs<D>,
+        {
+            type Output = <T as SubRhs<D>>::Output;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                return <T as SubRhs<D>>::sub(self, rhs);
+            }
+        }
+        impl<D: Direction> SubRhs<D> for SeqPoint<D> {
+            type Output = SeqOffset<D>;
+            #[inline(always)]
+            fn sub(
+                lhs: SeqPoint<D>,
+                rhs: SeqPoint<D>,
+            ) -> Self::Output {
+                let lhs = <SeqPoint<D>>::raw(lhs);
+                let rhs = <SeqPoint<D>>::raw(rhs);
+                let value = lhs.wrapping_sub(rhs);
+                let value = <SeqPoint<D>>::_or_panic(value);
+                return <SeqPoint<D>>::into_offset(value);
+            }
+        }
+        impl<D: Direction> SubRhs<D> for SeqOffset<D> {
+            type Output = SeqPoint<D>;
+            #[inline(always)]
+            fn sub(
+                lhs: SeqPoint<D>,
+                rhs: SeqOffset<D>,
+            ) -> Self::Output {
+                let lhs = <SeqPoint<D>>::raw(lhs);
+                let rhs = <SeqPoint<D>>::offset_raw(rhs);
+                let value = lhs.wrapping_sub(rhs);
+                let value = <SeqPoint<D>>::_or_panic(value);
+                return value;
+            }
+        }
+        impl<D: Direction> core::fmt::Binary for SeqPoint<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
+            }
+        }
+        impl<D: Direction> core::fmt::Octal for SeqPoint<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
+            }
+        }
+        impl<D: Direction> core::fmt::LowerHex for SeqPoint<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
+            }
+        }
+        impl<D: Direction> core::fmt::UpperHex for SeqPoint<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl<D: Direction, T> PartialEq<T> for SeqPoint<D>
+        where
+            T: Rel<D> + Seal<D> + Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &T,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs = <T as Seal<D>>::conv_seq_point(*rhs);
+                return lhs == rhs;
+            }
+        }
     };
 }
 #[allow(unused_imports)]
@@ -780,6 +783,16 @@ mod __seq_offset {
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
+        impl<D: Direction> SeqOffset<D> {
+            const __TYPEKIN_LAYOUT_ASSERT: () = {
+                if !(size_of::<SeqOffset<D>>() == size_of::<i32>()) {
+                    core::panic!("invalid integral storage size");
+                };
+                if !(align_of::<SeqOffset<D>>() == align_of::<i32>()) {
+                    core::panic!("invalid integral storage alignment");
+                };
+            };
+        }
         trait Seal<D: Direction> {
             fn conv_seq_offset(self) -> i32;
         }
@@ -899,277 +912,8 @@ mod __seq_offset {
                 return <SeqOffset<D>>::_or_panic(raw);
             }
         }
-        impl<D: Direction> AsRef<i32> for SeqOffset<D> {
-            #[inline(always)]
-            fn as_ref(&self) -> &i32 {
-                return &self.0;
-            }
-        }
-        impl<D: Direction> core::str::FromStr for SeqOffset<D> {
-            type Err = ();
-            #[inline(always)]
-            fn from_str(source: &str) -> Result<Self, Self::Err> {
-                let value = match <i32 as core::str::FromStr>::from_str(source)
-                {
-                    Ok(value) => value,
-                    Err(_) => {
-                        return Err(());
-                    }
-                };
-                return Ok({
-                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(value, core::marker::PhantomData)
-                });
-            }
-        }
-        #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl<D: Direction> Into<isize> for SeqOffset<D> {
-            #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
-            }
-        }
-        impl<D: Direction> Into<i32> for SeqOffset<D> {
-            #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
-            }
-        }
-        impl<D: Direction> Into<i64> for SeqOffset<D> {
-            #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
-            }
-        }
-        impl<D: Direction> Into<i128> for SeqOffset<D> {
-            #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
-            }
-        }
-        impl<D: Direction> Into<f64> for SeqOffset<D> {
-            #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
-            }
-        }
-        impl<D: Direction> TryInto<usize> for SeqOffset<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<usize, Self::Error> {
-                return Self::try_into_usize(self);
-            }
-        }
-        #[cfg(target_pointer_width = "16")]
-        impl<D: Direction> TryInto<isize> for SeqOffset<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<isize, Self::Error> {
-                return Self::try_into_isize(self);
-            }
-        }
-        impl<D: Direction> TryInto<u8> for SeqOffset<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<u8, Self::Error> {
-                return Self::try_into_u8(self);
-            }
-        }
-        impl<D: Direction> TryInto<u16> for SeqOffset<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<u16, Self::Error> {
-                return Self::try_into_u16(self);
-            }
-        }
-        impl<D: Direction> TryInto<u32> for SeqOffset<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<u32, Self::Error> {
-                return Self::try_into_u32(self);
-            }
-        }
-        impl<D: Direction> TryInto<u64> for SeqOffset<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<u64, Self::Error> {
-                return Self::try_into_u64(self);
-            }
-        }
-        impl<D: Direction> TryInto<u128> for SeqOffset<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<u128, Self::Error> {
-                return Self::try_into_u128(self);
-            }
-        }
-        impl<D: Direction> TryInto<i8> for SeqOffset<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<i8, Self::Error> {
-                return Self::try_into_i8(self);
-            }
-        }
-        impl<D: Direction> TryInto<i16> for SeqOffset<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<i16, Self::Error> {
-                return Self::try_into_i16(self);
-            }
-        }
-        impl<D: Direction> TryInto<f32> for SeqOffset<D> {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<f32, Self::Error> {
-                return Self::try_into_f32(self);
-            }
-        }
-        impl<D: Direction, T> core::ops::AddAssign<T> for SeqOffset<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
-            #[inline(always)]
-            fn add_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                let it = <T as Seal<D>>::conv_seq_offset(rhs);
-                *self = self._add(it);
-            }
-        }
-        impl<D: Direction, T> core::ops::SubAssign<T> for SeqOffset<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
-            #[inline(always)]
-            fn sub_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                let it = <T as Seal<D>>::conv_seq_offset(rhs);
-                *self = self._sub(it);
-            }
-        }
-        impl<D: Direction> core::fmt::Debug for SeqOffset<D> {
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                return f.debug_tuple("SeqOffset").field(&self.0).finish();
-            }
-        }
-        impl<D: Direction> core::hash::Hash for SeqOffset<D> {
-            #[inline(always)]
-            fn hash<H>(
-                &self,
-                state: &mut H,
-            ) where
-                H: core::hash::Hasher,
-            {
-                return core::hash::Hash::hash(&self.0, state);
-            }
-        }
-        impl<D: Direction> Eq for SeqOffset<D> {}
         impl<D: Direction> SeqOffset<D> {
-            const __TYPEKIN_LAYOUT_ASSERT: () = {
-                if !(size_of::<SeqOffset<D>>() == size_of::<i32>()) {
-                    core::panic!("invalid integral storage size");
-                };
-                if !(align_of::<SeqOffset<D>>() == align_of::<i32>()) {
-                    core::panic!("invalid integral storage alignment");
-                };
-            };
-        }
-        impl<D: Direction, T> core::ops::Add<T> for SeqOffset<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
-            type Output = Self;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                let it = <T as Seal<D>>::conv_seq_offset(rhs);
-                return self._add(it);
-            }
-        }
-        impl<D: Direction, T> core::ops::Sub<T> for SeqOffset<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
-            type Output = Self;
-            #[inline(always)]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                let it = <T as Seal<D>>::conv_seq_offset(rhs);
-                return self._sub(it);
-            }
-        }
-        impl<D: Direction> core::ops::Neg for SeqOffset<D> {
-            type Output = Self;
-            #[inline(always)]
-            fn neg(self) -> Self::Output {
-                return self._neg();
-            }
-        }
-        impl<D: Direction> core::fmt::Binary for SeqOffset<D> {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&raw, f);
-            }
-        }
-        impl<D: Direction> core::fmt::Octal for SeqOffset<D> {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&raw, f);
-            }
-        }
-        impl<D: Direction> core::fmt::LowerHex for SeqOffset<D> {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&raw, f);
-            }
-        }
-        impl<D: Direction> core::fmt::UpperHex for SeqOffset<D> {
-            #[inline(always)]
-            fn fmt(
-                &self,
-                f: &mut core::fmt::Formatter<'_>,
-            ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&raw, f);
-            }
-        }
-        impl<D: Direction, T> PartialEq<T> for SeqOffset<D>
-        where
-            T: Rel<D> + Seal<D> + Copy,
-        {
-            #[inline(always)]
-            fn eq(
-                &self,
-                rhs: &T,
-            ) -> bool {
-                let lhs = Self::raw(*self);
-                let rhs = <T as Seal<D>>::conv_seq_offset(*rhs);
-                return lhs == rhs;
-            }
-        }
-        impl<D: Direction> SeqOffset<D> {
+            #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn of<T>(it: T) -> SeqOffset<D>
@@ -1178,6 +922,7 @@ mod __seq_offset {
             {
                 return <T as Make<D>>::make(it);
             }
+            #[must_use]
             #[inline(always)]
             pub const fn make(it: i32) -> SeqOffset<D> {
                 return Self::_or_panic(it);
@@ -1240,8 +985,8 @@ mod __seq_offset {
                     Self(value, core::marker::PhantomData)
                 });
             }
+            #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn map<F>(
                 self,
                 function: F,
@@ -1372,6 +1117,7 @@ mod __seq_offset {
                     Err(())
                 };
             }
+            #[must_use]
             #[inline(always)]
             pub(self) const fn _add(
                 &self,
@@ -1381,6 +1127,7 @@ mod __seq_offset {
                 let it = lhs.wrapping_add(rhs);
                 return Self::_or_panic(it);
             }
+            #[must_use]
             #[inline(always)]
             pub(self) const fn _sub(
                 &self,
@@ -1390,6 +1137,7 @@ mod __seq_offset {
                 let it = lhs.wrapping_sub(rhs);
                 return Self::_or_panic(it);
             }
+            #[must_use]
             #[inline(always)]
             pub(self) const fn _neg(&self) -> Self {
                 let lhs = Self::raw(*self);
@@ -1443,6 +1191,7 @@ mod __seq_offset {
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
+            #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> i32 {
                 return self.0;
@@ -1450,6 +1199,266 @@ mod __seq_offset {
         }
         #[allow(clippy::unnecessary_cast)]
         impl<D: Direction> SeqOffset<D> {}
+        impl<D: Direction> AsRef<i32> for SeqOffset<D> {
+            #[inline(always)]
+            fn as_ref(&self) -> &i32 {
+                return &self.0;
+            }
+        }
+        impl<D: Direction> core::str::FromStr for SeqOffset<D> {
+            type Err = ();
+            #[inline(always)]
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <i32 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                return Ok({
+                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
+                });
+            }
+        }
+        #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
+        impl<D: Direction> Into<isize> for SeqOffset<D> {
+            #[inline(always)]
+            fn into(self) -> isize {
+                return Self::into_isize(self);
+            }
+        }
+        impl<D: Direction> Into<i32> for SeqOffset<D> {
+            #[inline(always)]
+            fn into(self) -> i32 {
+                return Self::into_i32(self);
+            }
+        }
+        impl<D: Direction> Into<i64> for SeqOffset<D> {
+            #[inline(always)]
+            fn into(self) -> i64 {
+                return Self::into_i64(self);
+            }
+        }
+        impl<D: Direction> Into<i128> for SeqOffset<D> {
+            #[inline(always)]
+            fn into(self) -> i128 {
+                return Self::into_i128(self);
+            }
+        }
+        impl<D: Direction> Into<f64> for SeqOffset<D> {
+            #[inline(always)]
+            fn into(self) -> f64 {
+                return Self::into_f64(self);
+            }
+        }
+        impl<D: Direction> TryInto<usize> for SeqOffset<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<usize, Self::Error> {
+                return Self::try_into_usize(self);
+            }
+        }
+        #[cfg(target_pointer_width = "16")]
+        impl<D: Direction> TryInto<isize> for SeqOffset<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<isize, Self::Error> {
+                return Self::try_into_isize(self);
+            }
+        }
+        impl<D: Direction> TryInto<u8> for SeqOffset<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<u8, Self::Error> {
+                return Self::try_into_u8(self);
+            }
+        }
+        impl<D: Direction> TryInto<u16> for SeqOffset<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<u16, Self::Error> {
+                return Self::try_into_u16(self);
+            }
+        }
+        impl<D: Direction> TryInto<u32> for SeqOffset<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<u32, Self::Error> {
+                return Self::try_into_u32(self);
+            }
+        }
+        impl<D: Direction> TryInto<u64> for SeqOffset<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<u64, Self::Error> {
+                return Self::try_into_u64(self);
+            }
+        }
+        impl<D: Direction> TryInto<u128> for SeqOffset<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<u128, Self::Error> {
+                return Self::try_into_u128(self);
+            }
+        }
+        impl<D: Direction> TryInto<i8> for SeqOffset<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<i8, Self::Error> {
+                return Self::try_into_i8(self);
+            }
+        }
+        impl<D: Direction> TryInto<i16> for SeqOffset<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<i16, Self::Error> {
+                return Self::try_into_i16(self);
+            }
+        }
+        impl<D: Direction> TryInto<f32> for SeqOffset<D> {
+            type Error = ();
+            #[inline(always)]
+            fn try_into(self) -> Result<f32, Self::Error> {
+                return Self::try_into_f32(self);
+            }
+        }
+        impl<D: Direction> core::fmt::Debug for SeqOffset<D> {
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                return f.debug_tuple("SeqOffset").field(&self.0).finish();
+            }
+        }
+        impl<D: Direction> core::hash::Hash for SeqOffset<D> {
+            #[inline(always)]
+            fn hash<H>(
+                &self,
+                state: &mut H,
+            ) where
+                H: core::hash::Hasher,
+            {
+                return core::hash::Hash::hash(&self.0, state);
+            }
+        }
+        impl<D: Direction> Eq for SeqOffset<D> {}
+        impl<D: Direction, T> core::ops::Add<T> for SeqOffset<D>
+        where
+            T: Math<D> + Seal<D>,
+        {
+            type Output = Self;
+            #[inline(always)]
+            fn add(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                let it = <T as Seal<D>>::conv_seq_offset(rhs);
+                return self._add(it);
+            }
+        }
+        impl<D: Direction, T> core::ops::AddAssign<T> for SeqOffset<D>
+        where
+            T: Math<D> + Seal<D>,
+        {
+            #[inline(always)]
+            fn add_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                let it = <T as Seal<D>>::conv_seq_offset(rhs);
+                *self = self._add(it);
+            }
+        }
+        impl<D: Direction, T> core::ops::Sub<T> for SeqOffset<D>
+        where
+            T: Math<D> + Seal<D>,
+        {
+            type Output = Self;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: T,
+            ) -> Self::Output {
+                let it = <T as Seal<D>>::conv_seq_offset(rhs);
+                return self._sub(it);
+            }
+        }
+        impl<D: Direction, T> core::ops::SubAssign<T> for SeqOffset<D>
+        where
+            T: Math<D> + Seal<D>,
+        {
+            #[inline(always)]
+            fn sub_assign(
+                &mut self,
+                rhs: T,
+            ) {
+                let it = <T as Seal<D>>::conv_seq_offset(rhs);
+                *self = self._sub(it);
+            }
+        }
+        impl<D: Direction> core::ops::Neg for SeqOffset<D> {
+            type Output = Self;
+            #[inline(always)]
+            fn neg(self) -> Self::Output {
+                return self._neg();
+            }
+        }
+        impl<D: Direction> core::fmt::Binary for SeqOffset<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
+            }
+        }
+        impl<D: Direction> core::fmt::Octal for SeqOffset<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
+            }
+        }
+        impl<D: Direction> core::fmt::LowerHex for SeqOffset<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
+            }
+        }
+        impl<D: Direction> core::fmt::UpperHex for SeqOffset<D> {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl<D: Direction, T> PartialEq<T> for SeqOffset<D>
+        where
+            T: Rel<D> + Seal<D> + Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &T,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs = <T as Seal<D>>::conv_seq_offset(*rhs);
+                return lhs == rhs;
+            }
+        }
     };
 }
 #[allow(unused_imports)]

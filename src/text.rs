@@ -414,13 +414,13 @@ impl TextMaker {
         return match &self.cfg.validation {
             TextValidation::None => quote! { true },
             TextValidation::Callbacks(callbacks) => {
-                let value = quote! { value.as_str() };
+                let value = quote! { value };
                 let validation = zz::Validation::new(None, callbacks, &value);
                 quote! { #validation }
             }
             TextValidation::Values(values) => values
                 .iter()
-                .map(|value| quote! { value.as_str() == #value })
+                .map(|value| quote! { value == #value })
                 .reduce(|left, right| quote! { (#left) || (#right) })
                 .unwrap_or_else(|| quote! { false }),
         };
@@ -433,18 +433,18 @@ impl TextMaker {
         let konst = Konst::konst(self.cfg.konst_for(&[Konsts::Text]));
         let validation = self.validation_condition();
         let is_valid = [syn::parse_quote! { Self::is_valid }];
-        let try_make = zz::Validation::new(None, &is_valid, &quote! { &value })
-            .construct(
-                zz::Check::Validate,
-                zz::OnInvalid::Err(quote! { () }),
-                quote! { Self(value) },
-            );
+        let text = quote! { value.as_str() };
+        let try_make = zz::Validation::new(None, &is_valid, &text).construct(
+            zz::Check::Validate,
+            zz::OnInvalid::Err(quote! { () }),
+            quote! { Self(value) },
+        );
 
         return quote! {
             impl #ty {
                 #[must_use]
                 #[inline(always)]
-                #konst fn is_valid(value: &#ty_string) -> bool {
+                #konst fn is_valid(value: &str) -> bool {
                     #validation
                 }
 
