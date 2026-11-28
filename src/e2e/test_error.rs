@@ -61,11 +61,19 @@ mod variants {
     }
 
     #[test]
-    fn produced_operator_reports_an_invalid_result() {
+    fn produced_operator_skips_the_source_validation() {
         let lhs = Large::try_make(600).unwrap();
         let rhs = Large::try_make(600).unwrap();
         let produced = lhs + rhs;
-        assert_eq!(produced.err(), Some(LargeError::Invalid(1200)));
+        assert_eq!(produced, Ok(true));
+    }
+
+    #[test]
+    fn produced_operator_reports_a_missing_result() {
+        let lhs = Large::try_make(0).unwrap();
+        let rhs = Large::try_make(1).unwrap();
+        let produced = lhs - rhs;
+        assert_eq!(produced.err(), Some(LargeError::Arithmetic));
     }
 
     #[test]

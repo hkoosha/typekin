@@ -134,12 +134,20 @@ mod outputs {
     use super::*;
 
     #[test]
-    fn produced_outputs_are_reported_in_a_result() {
+    fn produced_outputs_skip_the_source_validation() {
         let three = Produced::try_make(3).unwrap();
         let ninety = Produced::try_make(90).unwrap();
 
         assert_eq!(three + three, Ok(12));
-        assert_eq!(ninety + ninety, Err(Some(180)));
+        assert_eq!(ninety + ninety, Ok(360));
+    }
+
+    #[test]
+    fn produced_outputs_report_a_missing_result() {
+        let three = Produced::try_make(3).unwrap();
+        let ninety = Produced::try_make(90).unwrap();
+
+        assert_eq!(three - ninety, Err(None));
     }
 
     #[test]

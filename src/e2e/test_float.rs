@@ -484,7 +484,7 @@ mod parsing_formatting_serde {
         assert_tokens(&value, &[Token::F64(0.5)]);
         assert_de_tokens_error::<SerdeUnit>(
             &[Token::F64(2.0)],
-            "invalid value",
+            "SerdeUnit: value not in 0.0..=1.0",
         );
     }
 }
@@ -555,6 +555,16 @@ mod friends_constness_profiles {
         let difference: f64 = end - start;
 
         assert_eq!(difference, 2.5);
+    }
+
+    #[test]
+    fn point_difference_outside_the_point_domain_is_produced() {
+        let high = FiniteReading::try_make(f64::MAX).unwrap();
+        let low = FiniteReading::try_make(f64::MIN).unwrap();
+
+        let difference: f64 = high - low;
+
+        assert_eq!(difference, f64::INFINITY);
     }
 
     #[test]

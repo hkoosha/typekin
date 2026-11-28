@@ -1104,6 +1104,13 @@ mod __percent {
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
+            pub const fn into_i8(self) -> i8 {
+                let it = Self::raw(self);
+                return it as i8;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
                 let it = Self::raw(self);
                 return it as i16;
@@ -1213,6 +1220,11 @@ mod __percent {
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_i8(self) -> Result<i8, ()> {
+                return Ok(Self::raw(self) as i8);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 return Ok(Self::raw(self) as i16);
             }
@@ -1240,14 +1252,6 @@ mod __percent {
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
-            }
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_i8(self) -> Result<i8, ()> {
-                let r = Self::raw(self);
-                let t = r as i8;
-                let s = t as u8;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[must_use]
             #[inline(always)]
@@ -1536,6 +1540,12 @@ mod __percent {
                 return Self::into_u128(self);
             }
         }
+        impl Into<i8> for Percent {
+            #[inline(always)]
+            fn into(self) -> i8 {
+                return Self::into_i8(self);
+            }
+        }
         impl Into<i16> for Percent {
             #[inline(always)]
             fn into(self) -> i16 {
@@ -1570,13 +1580,6 @@ mod __percent {
             #[inline(always)]
             fn into(self) -> f64 {
                 return Self::into_f64(self);
-            }
-        }
-        impl TryInto<i8> for Percent {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<i8, Self::Error> {
-                return Self::try_into_i8(self);
             }
         }
         impl core::fmt::Debug for Percent {

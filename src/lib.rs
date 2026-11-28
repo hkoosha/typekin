@@ -79,7 +79,10 @@ mod unit;
 ///   `conversion(Source) -> CAPABILITY | [CAPABILITY, ...]`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 /// - `get_raw = PATH`
-/// - `produce = CALLBACK(_) -> Type`
+/// - `produce = CALLBACK(_) -> Type`: operators output `CALLBACK(raw)`, the
+///   raw result, computed with the slot's arithmetic but never validated as
+///   `Self` (a point's difference need not be a position); the target
+///   validates
 /// - `profile = PROFILE | [PROFILE, ...]`
 /// - `facet = FACET | [FACET, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
@@ -139,7 +142,7 @@ mod unit;
 /// `{Type}ParseError` for `FromStr`. `try_into_*` keeps `()`. Each has
 /// `message()`, `Display` (the enum writes the rejected value), and
 /// `core::error::Error`; `error = Name` without anything to reject is an
-/// error.
+/// error. `with = serde` rejects with the same `value` literal.
 ///
 /// ```
 /// #[typekin::integral(domain = 200..=60000, error = IntervalMsError)]
@@ -153,6 +156,13 @@ mod unit;
 /// );
 /// assert_eq!("soon".parse::<IntervalMs>(), Err(IntervalMsParseError));
 /// ```
+///
+/// `into_*` and `Into` cover every primitive that holds all values the
+/// wrapper can hold: with a private field, the domain's bounds decide, so
+/// `domain = 0..=9` on a `u128` converts into `u8`. `with = core_ascii` (a
+/// `u8` only) forwards the ASCII methods: `is_ascii_digit`,
+/// `eq_ignore_ascii_case`, `escape_ascii`, and the validated
+/// `to_ascii_uppercase` and `to_ascii_lowercase`.
 ///
 /// `FLAG` is an integral generation, operation, friendship, storage, or
 /// `konst_*` flag. `Math` expands to `Make` and `Bit` for integral friends.
@@ -304,8 +314,8 @@ pub fn integral(
 ///
 /// - `profile` and facets take only `int` and `point`.
 /// - `prove` is rejected, and so are the integer-only flags (`proven`,
-///   `non_zero`, `range`, `core_int`, `bit_access`, the bitwise operators,
-///   binary/octal/hex formatting).
+///   `non_zero`, `range`, `core_int`, `core_ascii`, `bit_access`, the bitwise
+///   operators, binary/octal/hex formatting).
 /// - `domain` uses float constants (`0.0..=1.0 & !{0.5} & is_finite`).
 ///   Ranges, rosters, and multiples reject NaN; their complements (`!{0.5}`)
 ///   admit it. A domain that rejects NaN makes the type NaN-free: it then gets

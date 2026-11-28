@@ -62,10 +62,21 @@ with facets without a second configuration system.
   ≡ `integral(profile = NAME, ...)`; they cannot take `profile =` (use
   `integral` for lists); profile settings go directly in the shorthand args.
 - **`produce = conv(_) -> T`** (was `out_type`): one output policy per type
-  (facets may override). The wrapper result is built and validated first, then
-  converted. `_` is the required placeholder (`Self` argument rejected). Never
-  absent: default is `Self(_) -> Self`, which calls nothing; any non-`Self`
-  output drops assignment operators (`a op= b` can't change `a`'s type).
+  (facets may override). `_` is the required placeholder (`Self` argument
+  rejected). Never absent: default is `Self(_) -> Self`, which calls nothing;
+  any non-`Self` output drops assignment operators (`a op= b` can't change
+  `a`'s type).
+- **`produce` takes the raw result** (2026-11-28, superseding "the wrapper
+  result is built and validated first, then converted"): the callback is
+  `fn(Raw) -> T` and receives the operation's raw result, computed with the
+  slot's arithmetic but never validated as `Self`, so neither the domain, the
+  `valid` callbacks, nor `NonZero` storage reject it; the target validates.
+  A point's difference is not a position: `Row(i32)` with `domain = 0..144`
+  rejected `10 - 50`, and a finite `f64` point rejected `MAX - MIN`, before
+  the offset type ever saw them. Below `panic_at = anything` the output is
+  still `Result<T, _>`, failing only where the operation has no result
+  (`Arithmetic`, `None`); such slots have no validating helper, closure
+  proof, or "Cannot fail validation" doc.
 - **NonZero storage:** users declare the primitive; when the resolved domain
   proves zero impossible on every pointer width, the private field becomes
   `NonZero*`. `non_zero` is three-state (`NonZeroPolicy`): unset → infer;

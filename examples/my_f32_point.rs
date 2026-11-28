@@ -6,8 +6,9 @@
 pub struct Position(f32);
 
 impl Position {
-    fn into_offset(self) -> f32 {
-        return self.raw();
+    /// The raw difference of two positions, which need not be a position.
+    fn into_offset(difference: f32) -> f32 {
+        return difference;
     }
 }
 

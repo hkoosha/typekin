@@ -131,8 +131,8 @@ struct Mark<L: Lane>(u32);
 struct Gap<L: Lane>(i32);
 
 impl<L: Lane> Mark<L> {
-    fn into_gap(self) -> Gap<L> {
-        return Gap::make(self.raw() as i32);
+    fn into_gap(raw: u32) -> Gap<L> {
+        return Gap::make(raw as i32);
     }
 
     const fn gap_raw(gap: Gap<L>) -> u32 {

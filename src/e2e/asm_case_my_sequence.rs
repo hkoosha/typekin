@@ -7,8 +7,8 @@
 pub struct CircularSequence(u16);
 
 impl CircularSequence {
-    fn into_raw(self) -> u16 {
-        return self.raw();
+    fn into_raw(raw: u16) -> u16 {
+        return raw;
     }
 }
 
@@ -38,8 +38,8 @@ pub struct GenericOffset<D>(i16);
 
 impl<D> GenericPoint<D> {
     #[inline(always)]
-    fn into_offset(self) -> GenericOffset<D> {
-        return GenericOffset::make(self.raw() as i16);
+    fn into_offset(raw: u16) -> GenericOffset<D> {
+        return GenericOffset::make(raw as i16);
     }
 
     #[inline(always)]

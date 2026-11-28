@@ -378,9 +378,12 @@ constness, and runtime cost as API behavior.
   while its owner (facet or root) has the `assign_*` flag on; never a blanket
   impl. An explicit `assign_*` needs a `Self` output and an owned slot of its
   operator, and a const assignment needs a const operator.
-- `produce = callback(_) -> Type` calls the callback once on an already
-  validated operator result. A non-`Self` output disables incompatible
-  assignment operators.
+- `produce = callback(_) -> Type` calls the callback once on the operation's
+  raw result (`fn(Raw) -> Type`), computed with the slot's arithmetic but
+  never validated as `Self`: a point's difference is not a position, so only
+  the target validates. Below `panic_at = anything` it fails only where there
+  is no result. A non-`Self` output disables incompatible assignment
+  operators.
 - `panic_at = anything | arithmetic | overflow | nothing` (wrapper-wide; not in
   bitflag's `integral = [..]`) names what generated code may still panic on.
   Below `anything`: operators output `Result<T, Option<Raw>>` (`error = Name`:
@@ -402,11 +405,11 @@ constness, and runtime cost as API behavior.
   (requesting it is an error). `without = non_zero` suppresses the storage
   choice, not the declared domain's validation.
 - Floats accept only the `int` and `point` profiles (root and facets) and reject
-  integer-only flags (`bit_access`, `core_int`, bitwise operators,
-  binary/octal/hex formatting, `range`, `non_zero`, `proven`). `point`
-  dispatches on its field's type. Float-only flags (`core_float`, `float_math`,
-  `math_neg`, `sum`, `product`, and the key `math`) are rejected on integers;
-  `fmt_exp_lower`/`fmt_exp_upper` are opt-in for integers.
+  integer-only flags (`bit_access`, `core_int`, `core_ascii`, bitwise
+  operators, binary/octal/hex formatting, `range`, `non_zero`, `proven`).
+  `point` dispatches on its field's type. Float-only flags (`core_float`,
+  `float_math`, `math_neg`, `sum`, `product`, and the key `math`) are rejected
+  on integers; `fmt_exp_lower`/`fmt_exp_upper` are opt-in for integers.
 - Float-to-integer `try_into_*` use the `as` round trip alone when the target's
   `MAX` is exact in the float and add `r < 2^bits` otherwise (per pointer width
   for `usize`/`isize`); `as` alone would saturate or round. Integer-to-float
@@ -414,6 +417,14 @@ constness, and runtime cost as API behavior.
   with the round trip plus `t < 2^bits`, because `MAX` can round up and saturate
   back. Bounds are emitted as exact decimal literals (`f32::INFINITY` for
   `2^128`).
+- Lossless conversions (`into_*`, `Into`, the lossless `try_into_*`) are
+  decided per pointer width against every value the wrapper can hold: the raw
+  type's range, or with a private value field the bounds of the domain's
+  `Within` form (`Maker::held`). A visible field or a domain without a form
+  keeps the raw type's conversions.
+- `with = core_ascii` (opt-in, `u8` only; an error elsewhere) forwards `u8`'s
+  stable ASCII methods from the `CORE_ASCII` rows; the case conversions return
+  a validated `Self`.
 - Signed integers and floats get `Neg` (`math_neg`, `fn_math_neg`) by default
   except under `point`; integer `Neg` follows the profile's arithmetic
   (primitive, wrapping, or checked). Unsigned integers drop it, and requesting

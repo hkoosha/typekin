@@ -91,9 +91,11 @@ impl Maker {
     /// What `row` computes, whether that can fail and whether it can
     /// panic. An operator follows its slot's arithmetic. At `panic_at =
     /// anything` it panics as that arithmetic does, and its result fails
-    /// unless the type is unvalidated or a proof shows the result valid.
-    /// Below it every operator reports through `_or_err`, so each counts
-    /// as failing. A forward's failure is `forward_fails`, and it panics
+    /// unless the type is unvalidated, a proof shows the result valid, or
+    /// the slot produces its output from the raw result, which no `Self`
+    /// validates. Below it every operator reports through `_or_err` (a raw
+    /// `produce`: its missing result), so each counts as failing. A
+    /// forward's failure is `forward_fails`, and it panics
     /// as its row says. A fold is a float's: it never panics and no proof
     /// covers it. A step is the raw type's own checked or overflowing one,
     /// whatever the arithmetic; only validation could reject it. `next` is
@@ -110,11 +112,12 @@ impl Maker {
         return match row {
             OpRef::Operator { spec, slot, konst } => {
                 let proven = self.slot_proven(spec, slot);
+                let validates = validated && slot.produce.is_self();
                 let (tokens, panics) =
                     self.operator(spec, slot.arithmetic, konst, level);
                 Body {
                     tokens,
-                    fails: level.fallible() || (validated && !proven),
+                    fails: level.fallible() || (validates && !proven),
                     panics,
                 }
             }

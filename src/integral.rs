@@ -72,6 +72,7 @@ use crate::zz_profile_integral::{
 };
 use crate::zz_runner::MkErr;
 use crate::zz_values::{
+    Int,
     N,
     Num,
     OpKind,
@@ -1386,6 +1387,16 @@ impl Maker {
         };
     }
 
+    /// The error of an operation that has no result (overflow, division by
+    /// zero) where failures are passed on: `None`, or the enum's
+    /// `Arithmetic`.
+    pub(crate) fn no_result(&self) -> TokenStream {
+        return match &self.ctx.error {
+            Some(error) => quote! { #error::Arithmetic },
+            None => quote! { ::core::option::Option::None },
+        };
+    }
+
     /// The statements ending a constructor's body: the raw value named
     /// `raw` checked as `check` says, then `Self` built from it, else
     /// `on_invalid`.
@@ -1412,16 +1423,61 @@ impl Maker {
     }
 
     /// Primitive conversion targets: lossless ones with `safe`, lossy ones
-    /// without.
+    /// without (`lossless`).
     pub(crate) fn cast_targets(
         &self,
         safe: bool,
     ) -> impl Iterator<Item = (Num, TokenStream)> + '_ {
+        let held = self.held();
         return Num::items().filter_map(move |target| {
             let cfg = pointer_width_cfg(|width| {
-                self.num.can_safe_cast_to(target, width) == safe
+                return self.lossless(&held, target, width) == safe;
             })?;
             Some((target, cfg))
+        });
+    }
+
+    /// Whether `target` holds every value the wrapper can hold exactly at
+    /// `width`: every raw value, or every value from `held`'s bounds.
+    pub(crate) fn lossless(
+        &self,
+        held: &[Option<(Int, Int)>; Width::COUNT],
+        target: Num,
+        width: Width,
+    ) -> bool {
+        if self.num.can_safe_cast_to(target, width) {
+            return true;
+        }
+        let Some((lo, hi)) = held[width.index()]
+        else {
+            return false;
+        };
+        return match target {
+            Num::Int(it) => {
+                it.at(width).contains(lo) && it.at(width).contains(hi)
+            }
+            Num::Float(float) => {
+                let exact = 1u128 << float.mantissa_digits();
+                lo.magnitude() <= exact && hi.magnitude() <= exact
+            }
+        };
+    }
+
+    /// The least and the greatest value an integer wrapper can hold at each
+    /// width, from its domain: `None` where the value field is visible (any
+    /// raw value can be stored), without a domain, or where the domain has
+    /// no form. `valid` callbacks only reject more, so the domain's bounds
+    /// hold beside them.
+    pub(crate) fn held(&self) -> [Option<(Int, Int)>; Width::COUNT] {
+        return Width::ALL.map(|width| {
+            if self.ctx.cfg.visible_value || self.num.int().is_none() {
+                return None;
+            }
+            let domain = self.ctx.cfg.validation.resolved()?;
+            let form = domain.values(width).ok()?;
+            let lo = form.pieces.iter().map(|it| it.lo).min()?;
+            let hi = form.pieces.iter().map(|it| it.hi).max()?;
+            return Some((lo, hi));
         });
     }
 

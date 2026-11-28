@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-28
-- Related: `PLAN_ERROR_MSG.md`, `PLAN_2.md` §13 (L31, L32), ADR 0019 (assembly
+- Related: `PLAN_ERROR_MSG.md`, `PLAN_1.md` L31 and L32, ADR 0019 (assembly
   verification), ADR 0021 (text model), ADR 0026 (no backtraces in errors), ADR
   0028 (`panic_at`), ADR 0033 (operation model)
 
@@ -120,7 +120,10 @@ in a crate with many wrappers did not say which one failed.
 - `Validation::construct` emits no invalid branch when there is nothing to
   check, so an unvalidated wrapper with `error = Name` never names the missing
   `Invalid` variant; unvalidated expansions lost a dead `if true`.
-- Serde keeps its `invalid value` message; a later plan reuses `Messages`.
+- Serde's `Deserialize` rejects with the type's `Value` literal
+  (`SerdeUnit: value not in 0.0..=1.0`) through `Error::custom`, for integral,
+  float, packed, text and bitflag value types (2026-11-28; it said
+  `invalid value` before). It carries no value, like the panics.
 - Bitflag's enum `FromStr` keeps `()`: `error` configures the value type.
 
 ## Sources

@@ -194,7 +194,7 @@ mod tests {
         assert_tokens(&value.readable(), &[Token::U32(4)]);
         assert_de_tokens_error::<Checked<NotTraits>>(
             &[Token::U32(3)],
-            "invalid value",
+            "Checked: value not in 2..=100 or rejected by is_even",
         );
     }
 

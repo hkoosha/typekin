@@ -122,7 +122,17 @@ mod __reply_payload_limit {
                 let it = Self::raw(self);
                 return it as usize;
             }
-            #[cfg(target_pointer_width = "16")]
+            #[cfg(any(
+                target_pointer_width = "32",
+                target_pointer_width = "64"
+            ))]
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_isize(self) -> isize {
+                let it = Self::raw(self);
+                return it as isize;
+            }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -130,10 +140,6 @@ mod __reply_payload_limit {
                 let it = Self::raw(self);
                 return it as u16;
             }
-            #[cfg(any(
-                target_pointer_width = "16",
-                target_pointer_width = "32"
-            ))]
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -155,7 +161,6 @@ mod __reply_payload_limit {
                 let it = Self::raw(self);
                 return it as u128;
             }
-            #[cfg(target_pointer_width = "16")]
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -163,10 +168,6 @@ mod __reply_payload_limit {
                 let it = Self::raw(self);
                 return it as i32;
             }
-            #[cfg(any(
-                target_pointer_width = "16",
-                target_pointer_width = "32"
-            ))]
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -181,7 +182,6 @@ mod __reply_payload_limit {
                 let it = Self::raw(self);
                 return it as i128;
             }
-            #[cfg(target_pointer_width = "16")]
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -189,10 +189,6 @@ mod __reply_payload_limit {
                 let it = Self::raw(self);
                 return it as f32;
             }
-            #[cfg(any(
-                target_pointer_width = "16",
-                target_pointer_width = "32"
-            ))]
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -411,14 +407,19 @@ mod __reply_payload_limit {
                 return Self::into_usize(self);
             }
         }
-        #[cfg(target_pointer_width = "16")]
+        #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
+        impl Into<isize> for ReplyPayloadLimit {
+            #[inline(always)]
+            fn into(self) -> isize {
+                return Self::into_isize(self);
+            }
+        }
         impl Into<u16> for ReplyPayloadLimit {
             #[inline(always)]
             fn into(self) -> u16 {
                 return Self::into_u16(self);
             }
         }
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         impl Into<u32> for ReplyPayloadLimit {
             #[inline(always)]
             fn into(self) -> u32 {
@@ -437,14 +438,12 @@ mod __reply_payload_limit {
                 return Self::into_u128(self);
             }
         }
-        #[cfg(target_pointer_width = "16")]
         impl Into<i32> for ReplyPayloadLimit {
             #[inline(always)]
             fn into(self) -> i32 {
                 return Self::into_i32(self);
             }
         }
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         impl Into<i64> for ReplyPayloadLimit {
             #[inline(always)]
             fn into(self) -> i64 {
@@ -457,14 +456,12 @@ mod __reply_payload_limit {
                 return Self::into_i128(self);
             }
         }
-        #[cfg(target_pointer_width = "16")]
         impl Into<f32> for ReplyPayloadLimit {
             #[inline(always)]
             fn into(self) -> f32 {
                 return Self::into_f32(self);
             }
         }
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         impl Into<f64> for ReplyPayloadLimit {
             #[inline(always)]
             fn into(self) -> f64 {

@@ -107,6 +107,8 @@ pub(crate) enum Plain {
     Category,
     /// `::core::cmp::Ordering`.
     Ordering,
+    /// `::core::ascii::EscapeDefault`, an iterator.
+    AsciiEscape,
 }
 
 /// What a forward returns.
@@ -613,6 +615,33 @@ pub(crate) const CORE_FLOAT: &[CoreFwd] = {
             recv: Recv::Ref,
             ..not_const(row(FnName::TotalCmp, Raw(Ordering), THAT_REF))
         },
+    ]
+};
+
+/// The `core_ascii` forwards of `u8`: the queries, then the case
+/// conversions, whose results are validated, and the escape.
+pub(crate) const CORE_ASCII: &[CoreFwd] = {
+    use Plain::*;
+    const OTHER: &[Arg] = &[Arg::Ref("other")];
+    &[
+        read(FnName::IsAscii, Bool),
+        read(FnName::IsAsciiAlphabetic, Bool),
+        read(FnName::IsAsciiUppercase, Bool),
+        read(FnName::IsAsciiLowercase, Bool),
+        read(FnName::IsAsciiAlphanumeric, Bool),
+        read(FnName::IsAsciiDigit, Bool),
+        read(FnName::IsAsciiHexdigit, Bool),
+        read(FnName::IsAsciiPunctuation, Bool),
+        read(FnName::IsAsciiGraphic, Bool),
+        read(FnName::IsAsciiWhitespace, Bool),
+        read(FnName::IsAsciiControl, Bool),
+        CoreFwd {
+            args: OTHER,
+            ..read(FnName::EqIgnoreAsciiCase, Bool)
+        },
+        row(FnName::ToAsciiUppercase, Ret::Wrap, UNARY),
+        row(FnName::ToAsciiLowercase, Ret::Wrap, UNARY),
+        not_const(row(FnName::EscapeAscii, Ret::Raw(AsciiEscape), UNARY)),
     ]
 };
 

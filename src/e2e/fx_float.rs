@@ -49,8 +49,22 @@ pub struct Friendly(f64);
 pub struct Instant(f64);
 
 impl Instant {
-    fn into_difference(self) -> f64 {
-        return self.raw();
+    fn into_difference(raw: f64) -> f64 {
+        return raw;
+    }
+}
+
+/// A finite point: the difference of two may overflow to infinity.
+#[typekin::point(
+    konst = none,
+    domain = f64::MIN..=f64::MAX,
+    produce = Self::into_difference(_) -> f64,
+)]
+pub struct FiniteReading(f64);
+
+impl FiniteReading {
+    fn into_difference(raw: f64) -> f64 {
+        return raw;
     }
 }
 
@@ -73,8 +87,8 @@ pub(crate) fn offset_raw(offset: Offset) -> f64 {
 pub struct Position(f64);
 
 impl Position {
-    fn into_difference(self) -> f64 {
-        return self.raw();
+    fn into_difference(raw: f64) -> f64 {
+        return raw;
     }
 }
 

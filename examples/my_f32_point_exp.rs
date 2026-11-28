@@ -377,16 +377,6 @@ mod __position {
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _sub(
-                &self,
-                rhs: f32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs - rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
             #[doc(hidden)]
             pub(self) const fn _eq(
                 self,
@@ -538,7 +528,9 @@ mod __position {
                 self,
                 rhs: Self,
             ) -> Self::Output {
-                return Position::into_offset(self._sub(rhs.0));
+                let lhs = Self::raw(self);
+                let rhs = rhs.0;
+                return Position::into_offset(lhs - rhs);
             }
         }
         impl<T> core::ops::Sub<T> for Position
@@ -552,7 +544,9 @@ mod __position {
                 rhs: T,
             ) -> Self::Output {
                 let it = Seal::conv_position(rhs);
-                return Position::into_offset(self._sub(it));
+                let lhs = Self::raw(self);
+                let rhs = it;
+                return Position::into_offset(lhs - rhs);
             }
         }
         impl PartialOrd for Position {
@@ -620,8 +614,9 @@ mod __position {
 pub use __position::Position;
 
 impl Position {
-    fn into_offset(self) -> f32 {
-        return self.raw();
+    /// The raw difference of two positions, which need not be a position.
+    fn into_offset(difference: f32) -> f32 {
+        return difference;
     }
 }
 

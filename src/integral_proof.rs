@@ -145,11 +145,16 @@ impl Maker {
     /// Whether `operator`'s result for `slot` is proven valid: for every
     /// operand of a friend or an amount, for same-type operands of the
     /// wrapper's own slot, and for a unary operator as `unary_proven` says.
+    /// A slot that produces from the raw result never builds `Self`, so
+    /// nothing is proven there.
     pub(crate) fn slot_proven(
         &self,
         operator: &OpSpec,
         slot: &Slot,
     ) -> bool {
+        if !slot.produce.is_self() {
+            return false;
+        }
         if operator.kind == OpKind::Unary {
             return self.unary_proven(operator);
         }

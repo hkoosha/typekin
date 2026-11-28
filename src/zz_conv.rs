@@ -114,27 +114,25 @@ impl OperatorOutput {
         };
     }
 
-    /// `value`, the operation's `Self` (or `Result` of one), converted to
-    /// the output.
-    pub(crate) fn convert(
+    /// The callback on `raw`, the operation's raw result, never validated as
+    /// `Self`: the target validates. Where the form passes failures on,
+    /// `raw` is an `Option`, and a missing result is the error `none`.
+    pub(crate) fn produce(
         &self,
-        value: TokenStream,
+        raw: TokenStream,
+        none: &TokenStream,
     ) -> TokenStream {
-        if self.cfg.is_self() {
-            return value;
-        }
-
         let conversion = &self.conversion;
         if self.failure.is_none() {
-            return quote! { #conversion(#value) };
+            return quote! { #conversion(#raw) };
         }
         return quote! {
-            match #value {
-                ::core::result::Result::Ok(it) => {
+            match #raw {
+                ::core::option::Option::Some(it) => {
                     ::core::result::Result::Ok(#conversion(it))
                 }
-                ::core::result::Result::Err(it) => {
-                    ::core::result::Result::Err(it)
+                ::core::option::Option::None => {
+                    ::core::result::Result::Err(#none)
                 }
             }
         };

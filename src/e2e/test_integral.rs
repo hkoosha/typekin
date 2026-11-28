@@ -223,7 +223,7 @@ mod tests {
     }
 
     #[test]
-    fn facets_preserve_constness_and_validate_before_output_conversion() {
+    fn facets_preserve_constness_and_produce_from_the_raw_result() {
         assert_eq!(FACET_CONST_RESULT.raw(), 5);
         let storage: core::num::Wrapping<u8> =
             facet_const_point_storage(FACET_CONST_RESULT);
@@ -236,16 +236,9 @@ mod tests {
         let rhs = FacetValidated::try_make(3).unwrap();
         FACET_OUTPUTS.store(0, std::sync::atomic::Ordering::Relaxed);
 
-        assert_panics(|| {
-            let _ = lhs + rhs;
-        });
-        assert_eq!(FACET_OUTPUTS.load(std::sync::atomic::Ordering::Relaxed), 0,);
-
-        let lhs = FacetValidated::try_make(2).unwrap();
-        let rhs = FacetValidated::try_make(2).unwrap();
         let result = lhs + rhs;
 
-        assert_eq!(result, FacetValidatedResult(4));
+        assert_eq!(result, FacetValidatedResult(5));
         assert_eq!(FACET_OUTPUTS.load(std::sync::atomic::Ordering::Relaxed), 1,);
     }
 
@@ -310,41 +303,42 @@ mod tests {
     }
 
     #[test]
-    fn output_type_callback_runs_after_source_validation() {
+    fn output_type_callback_receives_the_unvalidated_raw_result() {
         CHECKED_OUTPUT_CALLS.store(0, std::sync::atomic::Ordering::Relaxed);
 
-        assert_panics(|| {
-            let _ = CheckedOutputSource::try_make(8).unwrap()
-                + CheckedOutputSource::try_make(4).unwrap();
-        });
+        let lhs = CheckedOutputSource::try_make(8).unwrap();
+        let rhs = CheckedOutputSource::try_make(4).unwrap();
+        let result = lhs + rhs;
+
+        assert_eq!(result, OperatorOutput(12));
         assert_eq!(
             CHECKED_OUTPUT_CALLS.load(std::sync::atomic::Ordering::Relaxed),
-            0,
+            1,
         );
     }
 
     #[test]
-    fn non_zero_reconstruction_precedes_output_conversion() {
+    fn non_zero_source_produces_from_a_zero_result() {
         NON_ZERO_OUTPUT_CALLS.store(0, std::sync::atomic::Ordering::Relaxed);
 
         let lhs = NonZeroOutputSource::try_make(2).unwrap();
         let rhs = NonZeroOutputSource::try_make(2).unwrap();
-        assert_panics(|| {
-            let _ = lhs - rhs;
-        });
-        assert_eq!(
-            NON_ZERO_OUTPUT_CALLS.load(std::sync::atomic::Ordering::Relaxed),
-            0,
-        );
+        let result = lhs - rhs;
 
-        let lhs = NonZeroOutputSource::try_make(2).unwrap();
-        let rhs = NonZeroOutputSource::try_make(3).unwrap();
-        let result = lhs + rhs;
-        assert_eq!(result, OperatorOutput(5));
+        assert_eq!(result, OperatorOutput(0));
         assert_eq!(
             NON_ZERO_OUTPUT_CALLS.load(std::sync::atomic::Ordering::Relaxed),
             1,
         );
+    }
+
+    #[test]
+    fn point_difference_outside_the_point_domain_is_produced() {
+        let near = Row::try_make(10).unwrap();
+        let far = Row::try_make(50).unwrap();
+        let offset: RowOffset = near - far;
+
+        assert_eq!(offset.raw(), -40);
     }
 
     #[test]
@@ -805,7 +799,7 @@ mod tests {
         );
         assert_de_tokens_error::<SerdeIntegral>(
             &[Token::U8(3)],
-            "invalid value",
+            "SerdeIntegral: value rejected by is_even",
         );
     }
 
@@ -1457,7 +1451,7 @@ mod tests {
         );
         assert_de_tokens_error::<NonZeroSerde>(
             &[Token::U8(0)],
-            "invalid value",
+            "NonZeroSerde: value not in 1..",
         );
         assert_eq!(format!("{}", NonZeroSerde::try_make(7).unwrap()), "7");
     }
@@ -3122,7 +3116,7 @@ mod profiles {
     fn limit_profile_has_no_fallible_conversions() {
         assert_no_method!(PayloadLimit, try_into_u16);
         assert_no_method!(PayloadLimit, try_into_u64);
-        assert_not_impl!(PayloadLimit: core::convert::TryInto<u16>);
+        assert_not_impl!(PayloadLimit: core::convert::TryInto<u8>);
     }
 
     #[test]
@@ -4189,5 +4183,90 @@ mod structural_eq {
         assert!(timeout < 5u8);
         assert!(HUB_STATUS_OK < timeout);
         assert_eq!(HUB_STATUS_OK.cmp(&timeout), Ordering::Less);
+    }
+}
+
+#[cfg(test)]
+mod domain_conversions {
+    use super::*;
+
+    #[test]
+    fn narrow_domain_converts_losslessly_to_narrow_types() {
+        let digit = WideDigit::try_make(7).unwrap();
+        let unsigned: u8 = digit.into();
+        let signed: i8 = digit.into();
+
+        assert_eq!(unsigned, 7);
+        assert_eq!(signed, 7);
+        assert_eq!(digit.into_u8(), 7);
+        assert_eq!(digit.into_f32(), 7.0);
+    }
+
+    #[test]
+    fn signed_domain_keeps_unsigned_targets_fallible() {
+        let negative = SignedPercent::try_make(-5).unwrap();
+
+        assert_eq!(negative.into_i8(), -5);
+        assert_eq!(negative.try_into_u8(), Err(()));
+        assert_not_impl!(SignedPercent: core::convert::Into<u8>);
+    }
+
+    #[test]
+    fn visible_field_keeps_the_raw_type_conversions() {
+        let digit = VisibleWideDigit::try_make(7).unwrap();
+
+        assert_eq!(digit.try_into_u8(), Ok(7));
+        assert_no_method!(VisibleWideDigit, into_u8);
+        assert_not_impl!(VisibleWideDigit: core::convert::Into<u8>);
+    }
+}
+
+#[cfg(test)]
+mod ascii {
+    use super::*;
+
+    #[test]
+    fn queries_forward_to_the_raw_byte() {
+        let digit = AsciiByte::make(b'7');
+        let letter = AsciiByte::make(b'a');
+        let upper = AsciiByte::make(b'A');
+
+        assert!(digit.is_ascii());
+        assert!(digit.is_ascii_digit());
+        assert!(digit.is_ascii_hexdigit());
+        assert!(!digit.is_ascii_alphabetic());
+        assert!(letter.is_ascii_lowercase());
+        assert!(letter.eq_ignore_ascii_case(&upper));
+    }
+
+    #[test]
+    fn case_conversion_returns_the_wrapper() {
+        let letter = AsciiByte::make(b'q');
+        let upper: AsciiByte = letter.to_ascii_uppercase();
+
+        assert_eq!(upper.raw(), b'Q');
+        assert_eq!(upper.to_ascii_lowercase().raw(), b'q');
+    }
+
+    #[test]
+    fn case_conversion_validates_its_result() {
+        let letter = LowerLetter::try_make(b'q').unwrap();
+
+        assert_panics(|| {
+            let _ = letter.to_ascii_uppercase();
+        });
+    }
+
+    #[test]
+    fn escape_forwards_to_the_raw_byte() {
+        let newline = AsciiByte::make(b'\n');
+
+        assert_eq!(newline.escape_ascii().to_string(), "\\n");
+    }
+
+    #[test]
+    fn forwards_are_opt_in() {
+        assert_no_method!(PlainByte, is_ascii_digit);
+        assert_no_method!(PlainByte, to_ascii_uppercase);
     }
 }

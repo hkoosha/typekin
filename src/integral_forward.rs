@@ -21,6 +21,7 @@ use crate::integral_compute::{
 use crate::zz_domain_float::MathProvider;
 use crate::zz_forward::{
     Arg,
+    CORE_ASCII,
     CORE_FLOAT,
     CORE_INT,
     CoreFwd,
@@ -51,8 +52,9 @@ use crate::zz_values::{
 };
 
 /// The forward tables, each with the flag that generates its rows.
-const FORWARDS: [(IntegralFlag, &[CoreFwd]); 3] = [
+const FORWARDS: [(IntegralFlag, &[CoreFwd]); 4] = [
     (IntegralFlag::CoreInt, CORE_INT),
+    (IntegralFlag::CoreAscii, CORE_ASCII),
     (IntegralFlag::CoreFloat, CORE_FLOAT),
     (IntegralFlag::FloatMath, FLOAT_MATH),
 ];
@@ -207,10 +209,15 @@ impl Maker {
                 self.form_panics(body.panics, translation)
             }
         };
+        // An iterator is `#[must_use]` itself.
+        let returned = match row.ret {
+            Ret::Raw(Plain::AsciiEscape) => Output::MustUseType,
+            _ => Output::Value,
+        };
         let FnAttrs {
             must_use,
             track_caller,
-        } = FnAttrs::of(panics, Output::Value);
+        } = FnAttrs::of(panics, returned);
         let (doc, body) = self.core_fwd_body(row, flag, translation, body);
 
         return quote! {
@@ -296,6 +303,7 @@ impl Maker {
             }
             Plain::Category => quote! { ::core::num::FpCategory },
             Plain::Ordering => quote! { ::core::cmp::Ordering },
+            Plain::AsciiEscape => quote! { ::core::ascii::EscapeDefault },
         };
     }
 
@@ -483,20 +491,19 @@ impl Maker {
     }
 
     /// `_result_or_panic` validates an operation's raw result for the
-    /// `core_int`, `core_float`, `float_math`, `Sum` and `Product` items.
-    /// Its output is fixed, so it only exists where an invalid value may
-    /// panic: operations that report failure call none of those.
+    /// forwards, `Sum` and `Product`. Its output is fixed, so it only
+    /// exists where an invalid value may panic: operations that report
+    /// failure call none of those.
     fn make_result_helpers(&self) -> TokenStream {
         let flags = &self.ctx.cfg.flags;
-        let used = [
-            IntegralFlag::CoreInt,
-            IntegralFlag::CoreFloat,
-            IntegralFlag::FloatMath,
-            IntegralFlag::Sum,
-            IntegralFlag::Product,
-        ]
-        .into_iter()
-        .any(|it| flags.has(it));
+        let used = FORWARDS
+            .map(|(flag, _)| flag)
+            .into_iter()
+            .chain([
+                IntegralFlag::Sum,
+                IntegralFlag::Product,
+            ])
+            .any(|it| flags.has(it));
         if !used || self.fixed_form().is_none() {
             return TokenStream::new();
         }

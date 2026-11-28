@@ -923,9 +923,9 @@ impl Cfg {
     }
 
     /// Settles what depends on the declaration: resolves the domain for
-    /// the value type, then `Neg`'s, `proven`'s, and `AsRef`'s defaults,
-    /// the root's slots (`generic`: the wrapper has generic parameters),
-    /// and the `Default` typekin generates.
+    /// the value type, then `Neg`'s, `core_ascii`'s, `proven`'s, and
+    /// `AsRef`'s defaults, the root's slots (`generic`: the wrapper has
+    /// generic parameters), and the `Default` typekin generates.
     pub(crate) fn settle(
         &mut self,
         raw: Num,
@@ -933,6 +933,7 @@ impl Cfg {
     ) -> syn::Result<()> {
         self.validation.resolve(raw, self.math)?;
         self.settle_neg(raw)?;
+        self.settle_ascii(raw)?;
         self.settle_proven(raw)?;
         self.settle_as_ref()?;
         self.settle_slots(generic);
@@ -1067,6 +1068,21 @@ impl Cfg {
         return self.deny_flags(IntegralFlag::NEG, |flag| {
             let name = flag.name();
             return format!("{name} requires a signed integer or float type");
+        });
+    }
+
+    /// The ASCII forwards exist for `u8` only: asking for them on another
+    /// type is an error.
+    fn settle_ascii(
+        &mut self,
+        raw: Num,
+    ) -> syn::Result<()> {
+        if raw == Num::Int(N::U008) {
+            return Ok(());
+        }
+        return self.deny_flags(&[IntegralFlag::CoreAscii], |flag| {
+            let name = flag.name();
+            return format!("{name} requires a u8 type");
         });
     }
 
@@ -1530,6 +1546,7 @@ impl IntegralFlag {
     pub(crate) const INT_ONLY_FLAGS: &'static [Self] = &[
         Self::BitAccess,
         Self::CoreInt,
+        Self::CoreAscii,
         Self::FmtBinary,
         Self::FmtOctal,
         Self::FmtHexLower,
@@ -1912,6 +1929,8 @@ pub(crate) enum IntegralFlag {
     FmtOctal,
     FromStr,
     CoreInt,
+    /// The `u8` ASCII forwards (`is_ascii_digit`, `to_ascii_uppercase`, …).
+    CoreAscii,
     Into,
     Map,
     Ord,
@@ -2018,6 +2037,7 @@ impl Flag for IntegralFlag {
         FlagRow::on(Self::FmtOctal, "fmt_octal"),
         FlagRow::on(Self::FromStr, "from_str"),
         FlagRow::on(Self::CoreInt, "core_int"),
+        FlagRow::off(Self::CoreAscii, "core_ascii"),
         FlagRow::on(Self::Into, "into"),
         FlagRow::on(Self::Map, "map"),
         FlagRow::on(Self::Ord, "ord"),

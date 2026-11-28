@@ -532,6 +532,33 @@ error[E0080]: evaluation panicked: 0 is outside the domain of Port
   keyword or shadow a prelude macro (`Ref`, `Line`) must set it.
   `without = lit_macro` omits the macro.
 
+### Conversions and ASCII
+
+`into_*` and `Into` exist for every primitive that holds all values the wrapper
+can hold; the other targets get a checked `try_into_*` and `TryInto`. With a
+private value field the domain decides, not just the raw type:
+
+```rust
+#[typekin::integral(domain = 0..=9)]
+struct Digit(u128);
+
+fn main() {
+    let digit = Digit::try_make(7).unwrap();
+    let small: u8 = digit.into();
+    assert_eq!(small, 7);
+    assert_eq!(digit.into_i8(), 7);
+}
+```
+
+A public value field can hold any raw value, so it keeps the raw type's
+conversions. So does a domain typekin cannot bound, such as one using
+`count_ones`; `valid` callbacks only reject more and do not widen the bounds.
+
+`with = core_ascii` forwards `u8`'s ASCII methods: the `is_ascii*` queries,
+`eq_ignore_ascii_case`, `escape_ascii`, and `to_ascii_uppercase` and
+`to_ascii_lowercase`, which return the wrapper and validate it. It is off by
+default and an error on any type other than `u8`.
+
 ### Integral production and profiles
 
 `#[typekin::integral]` can use `produce` to configure one result type for all
@@ -548,8 +575,8 @@ struct Offset(i64);
 struct Point(u32);
 
 impl Point {
-    fn into_offset(self) -> Offset {
-        return Offset::make(self.raw().into());
+    fn into_offset(difference: u32) -> Offset {
+        return Offset::make(difference.into());
     }
 }
 
@@ -559,17 +586,21 @@ fn main() {
 }
 ```
 
-The callback receives the validated `Point` result exactly once. Its target need
+The callback receives the operation's raw result exactly once. Its target need
 not be `Copy`, an integral wrapper, or a friend. Constructors, raw access,
 comparisons, conversions, `map`, `try_map`, and explicitly named integer methods
 keep their normal result types. Assignment operators are unavailable because
 they must leave `Self` in place.
 
-The callback runs after the source result has been constructed and validated. An
-operation whose primitive result is invalid for the source wrapper cannot be
-recovered by mapping it to a valid target. Rust checks the callback's
-visibility, signature, target validation, and constness. In a const operator,
-the callback must itself be const-callable.
+The raw result is computed with the wrapper's arithmetic (wrapping, checked, or
+primitive), but it is never validated as the source wrapper: neither its
+`domain`, its `valid` callbacks, nor `NonZero` storage reject it. A point's
+difference is not a position, so `Row(i32)` with `domain = 0..144` produces the
+offset `-40` from `10 - 50`. Validation is the target's job, typically in the
+callback's `make` or `try_make`. Below `panic_at = anything` the output is
+`Result<Type, _>` and fails only where the operation has no result (overflow,
+division by zero). Rust checks the callback's visibility, signature, and
+constness. In a const operator, the callback must itself be const-callable.
 
 Profiles select the ordinary arithmetic policy and default API surface:
 
@@ -670,8 +701,8 @@ struct SeqPoint<D: Direction>(u32);
 struct SeqOffset<D: Direction>(i32);
 
 impl<D: Direction> SeqPoint<D> {
-    fn into_offset(self) -> SeqOffset<D> {
-        return SeqOffset::make(self.raw() as i32);
+    fn into_offset(difference: u32) -> SeqOffset<D> {
+        return SeqOffset::make(difference as i32);
     }
 
     fn offset_raw(offset: SeqOffset<D>) -> u32 {
@@ -1022,9 +1053,10 @@ field docs and visibility carry over to the accessors.
 
 Use `with = serde` on `integral`, `float`, `text`, `bitflag`, or `packed` to
 generate `Serialize` and `Deserialize`. Deserialization applies every configured
-validator. Typekin has no Serde Cargo feature and does not provide Serde as a
-normal dependency: the consuming crate must add `serde` directly and apply any
-desired `cfg` gating to the macro invocation.
+validator and rejects with the type's own message, such as
+`Port: value not in 1..=1023`. Typekin has no Serde Cargo feature and does not
+provide Serde as a normal dependency: the consuming crate must add `serde`
+directly and apply any desired `cfg` gating to the macro invocation.
 
 Integral and float wrappers and packed records serialize as their raw number,
 while text wrappers serialize as strings. Do not also derive the same Serde

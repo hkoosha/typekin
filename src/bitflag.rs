@@ -1093,12 +1093,12 @@ impl Maker {
     /// The body that parses `source`, `|`-separated flag names and
     /// hexadecimal bits, into `bits`. Shared by `FromStr for #vl` and
     /// `SerdeFlagValueVisitor::visit_str`; `fail` builds each error, and
-    /// the body ends by validating `bits`: `ok`, else `fail("invalid
-    /// value")`.
+    /// the body ends by validating `bits`: `ok`, else `fail` with the value
+    /// type's `Value` message.
     fn flag_parse_body(
         &self,
         validation: &zz::Validation,
-        fail: impl Fn(&'static str) -> TokenStream,
+        fail: impl Fn(&str) -> TokenStream,
         ok: TokenStream,
     ) -> TokenStream {
         let ty = &self.ty;
@@ -1109,7 +1109,7 @@ impl Maker {
         let unknown = fail("unknown flag name");
         let parsed = validation.construct(
             zz::Check::Validate,
-            zz::OnInvalid::Err(fail("invalid value")),
+            zz::OnInvalid::Err(fail(&self.messages.panic(Failure::Value))),
             ok,
         );
 
@@ -1422,10 +1422,11 @@ impl Maker {
         let el = &self.el;
         let serialize_as_name = repr.as_name(quote! { serializer });
         let deserialize_as_name = repr.as_name(quote! { deserializer });
+        let message = self.messages.panic(Failure::Value);
         let deserialized = validation.construct(
             zz::Check::Validate,
             zz::OnInvalid::Err(quote! {
-                <D::Error as ::serde::de::Error>::custom("invalid value")
+                <D::Error as ::serde::de::Error>::custom(#message)
             }),
             self.vl_of_bits(quote! { Self }),
         );

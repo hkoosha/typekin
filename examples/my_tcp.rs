@@ -17,9 +17,10 @@ struct SeqPoint<D: Direction>(u32);
 struct SeqOffset<D: Direction>(i32);
 
 impl<D: Direction> SeqPoint<D> {
+    /// The raw wrapped difference of two points, as an offset.
     #[inline(always)]
-    const fn into_offset(self) -> SeqOffset<D> {
-        return match SeqOffset::try_make(self.raw() as i32) {
+    const fn into_offset(difference: u32) -> SeqOffset<D> {
+        return match SeqOffset::try_make(difference as i32) {
             Ok(value) => value,
             Err(_) => panic!("unvalidated sequence offset rejected"),
         };

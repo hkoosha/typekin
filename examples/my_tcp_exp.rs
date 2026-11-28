@@ -620,7 +620,6 @@ mod __seq_point {
                 let lhs = <SeqPoint<D>>::raw(lhs);
                 let rhs = <SeqPoint<D>>::raw(rhs);
                 let value = lhs.wrapping_sub(rhs);
-                let value = <SeqPoint<D>>::_or_panic(value);
                 return <SeqPoint<D>>::into_offset(value);
             }
         }
@@ -1461,9 +1460,10 @@ mod __seq_offset {
 use __seq_offset::SeqOffset;
 
 impl<D: Direction> SeqPoint<D> {
+    /// The raw wrapped difference of two points, as an offset.
     #[inline(always)]
-    const fn into_offset(self) -> SeqOffset<D> {
-        return match SeqOffset::try_make(self.raw() as i32) {
+    const fn into_offset(difference: u32) -> SeqOffset<D> {
+        return match SeqOffset::try_make(difference as i32) {
             Ok(value) => value,
             Err(_) => panic!("unvalidated sequence offset rejected"),
         };

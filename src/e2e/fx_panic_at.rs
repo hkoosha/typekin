@@ -78,8 +78,8 @@ pub(crate) struct Widened(u32);
 pub(crate) struct Produced(u8);
 
 impl Produced {
-    fn doubled(self) -> u16 {
-        return u16::from(self.raw()) * 2;
+    fn doubled(raw: u8) -> u16 {
+        return u16::from(raw) * 2;
     }
 }
 

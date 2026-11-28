@@ -191,7 +191,9 @@ impl Maker {
     /// The validating helpers that the operator and assignment impls call,
     /// in `OPS` order: those of each row with its `fn_math_*` flag on whose
     /// slots call a helper. Any raw value reaches a helper, so its body is
-    /// that of the row's last slot (a friend's, or a shift's amount).
+    /// that of the row's last slot (a friend's, or a shift's amount). A
+    /// slot that produces from the raw result computes in its impl and has
+    /// no assignment, so its row has no helper.
     pub(crate) fn make_fn_math_helpers(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         return OPS
@@ -199,7 +201,10 @@ impl Maker {
             .filter_map(|operator| {
                 let slot = cfg.slots.of(operator.op).last()?;
                 let helper = IntegralFlag::of_op(operator.op).helper;
-                if slot.is_facet() || !cfg.flags.has(helper) {
+                if slot.is_facet()
+                    || !slot.produce.is_self()
+                    || !cfg.flags.has(helper)
+                {
                     return None;
                 }
                 return Some(match operator.kind {
@@ -618,7 +623,16 @@ impl Maker {
                 Self::float_to_int_bodies(float, it, source, target)
             }
             (Num::Int(repr), Num::Float(float)) => {
-                Self::int_to_float_bodies(repr, float, source, target)
+                let held = self.held();
+                Self::int_to_float_bodies(
+                    repr,
+                    float,
+                    source,
+                    target,
+                    |width| {
+                        return !self.lossless(&held, it, width);
+                    },
+                )
             }
         };
     }
@@ -713,16 +727,15 @@ impl Maker {
     }
 
     /// A round trip catches rounding, except where `MAX` rounds up to
-    /// `2^bits` (`2^(bits-1)` signed) and saturates back to `MAX`.
+    /// `2^bits` (`2^(bits-1)` signed) and saturates back to `MAX`; one body
+    /// per width where the conversion is `lossy`.
     fn int_to_float_bodies(
         repr: N,
         float: F,
         source: &Ident,
         target: &Ident,
+        lossy: impl Fn(Width) -> bool,
     ) -> Vec<(TokenStream, TokenStream)> {
-        let lossy = |width: Width| {
-            return !Num::Int(repr).can_safe_cast_to(Num::Float(float), width);
-        };
         return Self::upper_bounds(repr, float, lossy)
             .into_iter()
             .map(|(cfg, hi)| {
@@ -1154,15 +1167,10 @@ impl Maker {
         let el = &self.el;
         let or_err = self.ctx.names.get(IntegralName::OrErr);
         let konst = Konst::konst(self.ctx.cfg.helper_konst());
-        let (none, invalid) = match &self.ctx.error {
-            Some(error) => (
-                quote! { #error::Arithmetic },
-                quote! { #error::Invalid(it) },
-            ),
-            None => (
-                quote! { ::core::option::Option::None },
-                quote! { ::core::option::Option::Some(it) },
-            ),
+        let none = self.no_result();
+        let invalid = match &self.ctx.error {
+            Some(error) => quote! { #error::Invalid(it) },
+            None => quote! { ::core::option::Option::Some(it) },
         };
         let body = self.construction(
             quote! { it },

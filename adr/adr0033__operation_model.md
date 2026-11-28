@@ -1,9 +1,9 @@
 # ADR 0033: One operation model for code generation
 
 - Status: Accepted (implemented for what exists today; see "Left for
-  `PLAN_2.md`")
+  `PLAN_1.md`")
 - Date: 2026-11-09
-- Related: `PLAN_1.md` (the plan this records, then `PLAN_0.md`), `PLAN_2.md`
+- Related: `PLAN_2.md` (the plan this records, then `PLAN_0.md`), `PLAN_1.md`
   (check levels; not implemented when this landed), `AGENTS.md`
   (Implementation conventions), `src/zz_lib.rs` (`Named`, `parse_choice`,
   `Site`, `rejection`, `Removals`, `Validation`), `src/zz_flags.rs` (`FlagRow`),
@@ -23,10 +23,10 @@ constructors each spelled out "check the raw value, construct, else fail", four
 representations of an integer value set coexisted, and the emission order
 differed from site to site while being treated as public output.
 
-`PLAN_2.md` (check levels, `try_` forms, enum storage, opt-in `unsafe`) adds
-more of each. `PLAN_1.md` was written to follow it. The user had it applied
+`PLAN_1.md` (check levels, checked forms, enum storage, opt-in `unsafe`) adds
+more of each. `PLAN_2.md` was written to follow it. The user had it applied
 first instead, to the tree as it stood with `panic_at` (ADR 0028), so that
-`PLAN_2.md` lands on one owner per concept.
+`PLAN_1.md` lands on one owner per concept.
 
 ## Decision
 
@@ -81,7 +81,7 @@ first instead, to the tree as it stood with `panic_at` (ADR 0028), so that
 - **D0.5, bitflag value-type storage.** Bitflag constructs through `StoragePlan`
   like every wrapper. Its value types keep primitive storage: they hold combined
   and unknown bits, must include zero, and are the type most likely to cross
-  FFI, so a rewritten storage (`PLAN_2.md`'s enum storage, ADR 0034's niche
+  FFI, so a rewritten storage (`PLAN_1.md`'s enum storage, ADR 0034's niche
   storage) will need an explicit opt-in in the nested configuration.
 
 - **D0.6, one attribute rule** (`zz_lib::FnAttrs`). `#[track_caller]` on every
@@ -97,7 +97,7 @@ first instead, to the tree as it stood with `panic_at` (ADR 0028), so that
   derived from the form, its `Body` and its `Translation`, never set per row.
 
 - **D0.7, closure eligibility is unchanged.** Proofs stay gated by the plain
-  interval shape; widening it is future work (`PLAN_1.md` §2).
+  interval shape; widening it is future work (`PLAN_2.md` §2).
 
 - **D0.8, rustdoc.** The fixed-profile macros and `float` refer to `integral`'s
   configuration and name only their differences.
@@ -159,7 +159,7 @@ first instead, to the tree as it stood with `panic_at` (ADR 0028), so that
   in `src/*.rs` before and after). The tables and shared emitters removed about
   750 lines; the slot/`compute`/`translate` model and the attribute rule added
   them back, because the helper layer and both operator paths stay until
-  `PLAN_2.md` removes them.
+  `PLAN_1.md` removes them.
 
 - Constructor bodies took one shape (`return if … { … } else { … };`): the
   bodies of `try_make`, `_or_panic`, `_result_or_panic` and `_or_err` (which
@@ -176,15 +176,15 @@ first instead, to the tree as it stood with `panic_at` (ADR 0028), so that
   `String` call sits in a closure, so a panic there still reports generated
   code; packed's `__typekin_packed_valid` is unmarked.
 
-## Left for `PLAN_2.md`
+## Left for `PLAN_1.md`
 
-These parts of `PLAN_1.md` have no subject until `PLAN_2.md` is implemented;
+These parts of `PLAN_2.md` have no subject until `PLAN_1.md` is implemented;
 each already has its owner:
 
-- check levels (`lax` guard, `pedantic` prechecks) and `unsafe_code` (U1-U5):
+- `enforcement` (`lax` guard, `strict` prechecks) and `unsafe_code` (U1-U5):
   `compute()` and the `Check` passed to construction; `WrapperWide` gains the
   keys and its cross-key `validate()`;
-- `try_` forms for integral forwards: `Form::Try` and a `forms` column;
+- checked forms (`checked_op`): removal keys and a `forms` column;
 - `{Op}Rhs` dispatch for non-facet wrappers: the slot list already describes
   both paths;
 - enum storage and the hull query: a `Base` arm and a `ResolvedDomain` query
@@ -193,6 +193,6 @@ each already has its owner:
 
 ## Sources
 
-- `PLAN_1.md` (2026-11-08) and the omp session of 2026-11-09 that applied it
+- `PLAN_2.md` (2026-11-08) and the omp session of 2026-11-09 that applied it
   (the user's choices: apply to the current tree, include the intended output
   changes, no commits)

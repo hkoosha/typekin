@@ -510,8 +510,9 @@ impl Maker {
     }
 
     /// A facet slot's `{Op}Rhs` impl, its operator's regular form: the raw
-    /// operands, `body`, the construction `translation` asks for, then the
-    /// slot's produced output. `panics`: the form can panic.
+    /// operands, `body`, then the construction `translation` asks for and
+    /// the slot's `Self` output, or the slot's `produce` callback on the raw
+    /// result. `panics`: the form can panic.
     pub(crate) fn facet_rhs_impl(
         &self,
         operator: &OpSpec,
@@ -538,23 +539,36 @@ impl Maker {
             ),
             _ => quote! { #get_raw(rhs) },
         };
-        // Only `Self` can be built directly: a result that cannot fail but
-        // has no `_proven` to skip validation through is validated, which
-        // can panic like any validation.
-        let constructor = self.constructor(body.fails, translation);
-        let panics =
-            panics || (constructor.is_none() && self.validation_panics());
-        let FnAttrs { track_caller, .. } =
-            FnAttrs::of(panics, Output::Unmarked);
-        let constructor =
-            constructor.unwrap_or_else(|| self.ctx.fp_or_panic.clone());
-        let constructor = self.target.qualify_path(&constructor);
         let doc = self.proof_doc(self.slot_proven(operator, slot));
         let output = self.output_of(slot, true, body.fails, translation);
         let output_ty = output.ty();
-        let result = output.convert(quote! { value });
         let operation = &body.tokens;
         let konst = Konst::konst(self.ctx.cfg.konst_for(&operator.konsts()));
+        let (result, panics) = match slot.produce.is_self() {
+            true => {
+                // Only `Self` can be built directly: a result that cannot
+                // fail but has no `_proven` to skip validation through is
+                // validated, which can panic like any validation.
+                let constructor = self.constructor(body.fails, translation);
+                let panics = panics
+                    || (constructor.is_none() && self.validation_panics());
+                let constructor =
+                    constructor.unwrap_or_else(|| self.ctx.fp_or_panic.clone());
+                let constructor = self.target.qualify_path(&constructor);
+                let result = quote! {
+                    let value = #constructor(value);
+                    return value;
+                };
+                (result, panics)
+            }
+            false => {
+                let produced =
+                    output.produce(quote! { value }, &self.no_result());
+                (quote! { return #produced; }, panics)
+            }
+        };
+        let FnAttrs { track_caller, .. } =
+            FnAttrs::of(panics, Output::Unmarked);
 
         return quote! {
             #konst impl #parameters #trait_name #arguments for #rhs_ty
@@ -571,8 +585,7 @@ impl Maker {
                     let lhs = #get_raw(lhs);
                     let rhs = #rhs;
                     let value = #operation;
-                    let value = #constructor(value);
-                    return #result;
+                    #result
                 }
             }
         };

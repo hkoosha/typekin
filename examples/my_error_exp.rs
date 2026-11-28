@@ -1107,10 +1107,6 @@ mod __interval_ms {
             pub const fn raw(self) -> u32 {
                 return self.0.get();
             }
-            #[cfg(any(
-                target_pointer_width = "32",
-                target_pointer_width = "64"
-            ))]
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1118,13 +1114,23 @@ mod __interval_ms {
                 let it = Self::raw(self);
                 return it as usize;
             }
-            #[cfg(target_pointer_width = "64")]
+            #[cfg(any(
+                target_pointer_width = "32",
+                target_pointer_width = "64"
+            ))]
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
                 let it = Self::raw(self);
                 return it as isize;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_u16(self) -> u16 {
+                let it = Self::raw(self);
+                return it as u16;
             }
             #[must_use]
             #[inline(always)]
@@ -1150,6 +1156,13 @@ mod __interval_ms {
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
+            pub const fn into_i32(self) -> i32 {
+                let it = Self::raw(self);
+                return it as i32;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
                 let it = Self::raw(self);
                 return it as i64;
@@ -1160,6 +1173,13 @@ mod __interval_ms {
             pub const fn into_i128(self) -> i128 {
                 let it = Self::raw(self);
                 return it as i128;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_f32(self) -> f32 {
+                let it = Self::raw(self);
+                return it as f32;
             }
             #[must_use]
             #[inline(always)]
@@ -1209,20 +1229,24 @@ mod __interval_ms {
                     }
                 };
             }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                return Ok(Self::raw(self) as usize);
+            }
             #[cfg(any(
                 target_pointer_width = "32",
                 target_pointer_width = "64"
             ))]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_usize(self) -> Result<usize, ()> {
-                return Ok(Self::raw(self) as usize);
-            }
-            #[cfg(target_pointer_width = "64")]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 return Ok(Self::raw(self) as isize);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_u16(self) -> Result<u16, ()> {
+                return Ok(Self::raw(self) as u16);
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1241,6 +1265,11 @@ mod __interval_ms {
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_i32(self) -> Result<i32, ()> {
+                return Ok(Self::raw(self) as i32);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 return Ok(Self::raw(self) as i64);
             }
@@ -1251,22 +1280,15 @@ mod __interval_ms {
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_f32(self) -> Result<f32, ()> {
+                return Ok(Self::raw(self) as f32);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
             #[cfg(target_pointer_width = "16")]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_usize(self) -> Result<usize, ()> {
-                let r = Self::raw(self);
-                let t = r as usize;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
-            }
-            #[cfg(any(
-                target_pointer_width = "16",
-                target_pointer_width = "32"
-            ))]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
@@ -1285,14 +1307,6 @@ mod __interval_ms {
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_u16(self) -> Result<u16, ()> {
-                let r = Self::raw(self);
-                let t = r as u16;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
-            }
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
@@ -1306,26 +1320,6 @@ mod __interval_ms {
                 let t = r as i16;
                 let s = t as u32;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
-            }
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_i32(self) -> Result<i32, ()> {
-                let r = Self::raw(self);
-                let t = r as i32;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
-            }
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_f32(self) -> Result<f32, ()> {
-                let r = Self::raw(self);
-                let t = r as f32;
-                return if t as u32 == r && t < 4294967296.0 {
-                    Ok(t)
-                }
-                else {
-                    Err(())
-                };
             }
             #[must_use]
             #[inline(always)]
@@ -1645,18 +1639,23 @@ mod __interval_ms {
                 };
             }
         }
-        #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         impl Into<usize> for IntervalMs {
             #[inline(always)]
             fn into(self) -> usize {
                 return Self::into_usize(self);
             }
         }
-        #[cfg(target_pointer_width = "64")]
+        #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         impl Into<isize> for IntervalMs {
             #[inline(always)]
             fn into(self) -> isize {
                 return Self::into_isize(self);
+            }
+        }
+        impl Into<u16> for IntervalMs {
+            #[inline(always)]
+            fn into(self) -> u16 {
+                return Self::into_u16(self);
             }
         }
         impl Into<u32> for IntervalMs {
@@ -1677,6 +1676,12 @@ mod __interval_ms {
                 return Self::into_u128(self);
             }
         }
+        impl Into<i32> for IntervalMs {
+            #[inline(always)]
+            fn into(self) -> i32 {
+                return Self::into_i32(self);
+            }
+        }
         impl Into<i64> for IntervalMs {
             #[inline(always)]
             fn into(self) -> i64 {
@@ -1689,6 +1694,12 @@ mod __interval_ms {
                 return Self::into_i128(self);
             }
         }
+        impl Into<f32> for IntervalMs {
+            #[inline(always)]
+            fn into(self) -> f32 {
+                return Self::into_f32(self);
+            }
+        }
         impl Into<f64> for IntervalMs {
             #[inline(always)]
             fn into(self) -> f64 {
@@ -1696,14 +1707,6 @@ mod __interval_ms {
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl TryInto<usize> for IntervalMs {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<usize, Self::Error> {
-                return Self::try_into_usize(self);
-            }
-        }
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         impl TryInto<isize> for IntervalMs {
             type Error = ();
             #[inline(always)]
@@ -1718,13 +1721,6 @@ mod __interval_ms {
                 return Self::try_into_u8(self);
             }
         }
-        impl TryInto<u16> for IntervalMs {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<u16, Self::Error> {
-                return Self::try_into_u16(self);
-            }
-        }
         impl TryInto<i8> for IntervalMs {
             type Error = ();
             #[inline(always)]
@@ -1737,20 +1733,6 @@ mod __interval_ms {
             #[inline(always)]
             fn try_into(self) -> Result<i16, Self::Error> {
                 return Self::try_into_i16(self);
-            }
-        }
-        impl TryInto<i32> for IntervalMs {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<i32, Self::Error> {
-                return Self::try_into_i32(self);
-            }
-        }
-        impl TryInto<f32> for IntervalMs {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<f32, Self::Error> {
-                return Self::try_into_f32(self);
             }
         }
         impl core::fmt::Debug for IntervalMs {
@@ -2806,10 +2788,6 @@ mod __gauge {
             pub const fn raw(self) -> u32 {
                 return self.0;
             }
-            #[cfg(any(
-                target_pointer_width = "32",
-                target_pointer_width = "64"
-            ))]
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2817,13 +2795,19 @@ mod __gauge {
                 let it = Self::raw(self);
                 return it as usize;
             }
-            #[cfg(target_pointer_width = "64")]
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
                 let it = Self::raw(self);
                 return it as isize;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_u16(self) -> u16 {
+                let it = Self::raw(self);
+                return it as u16;
             }
             #[must_use]
             #[inline(always)]
@@ -2849,6 +2833,20 @@ mod __gauge {
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
+            pub const fn into_i16(self) -> i16 {
+                let it = Self::raw(self);
+                return it as i16;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_i32(self) -> i32 {
+                let it = Self::raw(self);
+                return it as i32;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
                 let it = Self::raw(self);
                 return it as i64;
@@ -2859,6 +2857,13 @@ mod __gauge {
             pub const fn into_i128(self) -> i128 {
                 let it = Self::raw(self);
                 return it as i128;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_f32(self) -> f32 {
+                let it = Self::raw(self);
+                return it as f32;
             }
             #[must_use]
             #[inline(always)]
@@ -2883,20 +2888,20 @@ mod __gauge {
                     Err(GaugeError::Invalid(value))
                 };
             }
-            #[cfg(any(
-                target_pointer_width = "32",
-                target_pointer_width = "64"
-            ))]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
-            #[cfg(target_pointer_width = "64")]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 return Ok(Self::raw(self) as isize);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_u16(self) -> Result<u16, ()> {
+                return Ok(Self::raw(self) as u16);
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2915,6 +2920,16 @@ mod __gauge {
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_i16(self) -> Result<i16, ()> {
+                return Ok(Self::raw(self) as i16);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_i32(self) -> Result<i32, ()> {
+                return Ok(Self::raw(self) as i32);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 return Ok(Self::raw(self) as i64);
             }
@@ -2925,29 +2940,13 @@ mod __gauge {
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_f32(self) -> Result<f32, ()> {
+                return Ok(Self::raw(self) as f32);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
-            }
-            #[cfg(target_pointer_width = "16")]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_usize(self) -> Result<usize, ()> {
-                let r = Self::raw(self);
-                let t = r as usize;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
-            }
-            #[cfg(any(
-                target_pointer_width = "16",
-                target_pointer_width = "32"
-            ))]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_isize(self) -> Result<isize, ()> {
-                let r = Self::raw(self);
-                let t = r as isize;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2959,47 +2958,11 @@ mod __gauge {
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_u16(self) -> Result<u16, ()> {
-                let r = Self::raw(self);
-                let t = r as u16;
-                let s = t as u32;
-                return if s == r && true { Ok(t) } else { Err(()) };
-            }
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
                 let s = t as u32;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
-            }
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_i16(self) -> Result<i16, ()> {
-                let r = Self::raw(self);
-                let t = r as i16;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
-            }
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_i32(self) -> Result<i32, ()> {
-                let r = Self::raw(self);
-                let t = r as i32;
-                let s = t as u32;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
-            }
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_f32(self) -> Result<f32, ()> {
-                let r = Self::raw(self);
-                let t = r as f32;
-                return if t as u32 == r && t < 4294967296.0 {
-                    Ok(t)
-                }
-                else {
-                    Err(())
-                };
             }
             #[inline(always)]
             pub(self) fn _add(
@@ -3251,18 +3214,22 @@ mod __gauge {
                 };
             }
         }
-        #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         impl Into<usize> for Gauge {
             #[inline(always)]
             fn into(self) -> usize {
                 return Self::into_usize(self);
             }
         }
-        #[cfg(target_pointer_width = "64")]
         impl Into<isize> for Gauge {
             #[inline(always)]
             fn into(self) -> isize {
                 return Self::into_isize(self);
+            }
+        }
+        impl Into<u16> for Gauge {
+            #[inline(always)]
+            fn into(self) -> u16 {
+                return Self::into_u16(self);
             }
         }
         impl Into<u32> for Gauge {
@@ -3283,6 +3250,18 @@ mod __gauge {
                 return Self::into_u128(self);
             }
         }
+        impl Into<i16> for Gauge {
+            #[inline(always)]
+            fn into(self) -> i16 {
+                return Self::into_i16(self);
+            }
+        }
+        impl Into<i32> for Gauge {
+            #[inline(always)]
+            fn into(self) -> i32 {
+                return Self::into_i32(self);
+            }
+        }
         impl Into<i64> for Gauge {
             #[inline(always)]
             fn into(self) -> i64 {
@@ -3295,26 +3274,16 @@ mod __gauge {
                 return Self::into_i128(self);
             }
         }
+        impl Into<f32> for Gauge {
+            #[inline(always)]
+            fn into(self) -> f32 {
+                return Self::into_f32(self);
+            }
+        }
         impl Into<f64> for Gauge {
             #[inline(always)]
             fn into(self) -> f64 {
                 return Self::into_f64(self);
-            }
-        }
-        #[cfg(target_pointer_width = "16")]
-        impl TryInto<usize> for Gauge {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<usize, Self::Error> {
-                return Self::try_into_usize(self);
-            }
-        }
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl TryInto<isize> for Gauge {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<isize, Self::Error> {
-                return Self::try_into_isize(self);
             }
         }
         impl TryInto<u8> for Gauge {
@@ -3324,39 +3293,11 @@ mod __gauge {
                 return Self::try_into_u8(self);
             }
         }
-        impl TryInto<u16> for Gauge {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<u16, Self::Error> {
-                return Self::try_into_u16(self);
-            }
-        }
         impl TryInto<i8> for Gauge {
             type Error = ();
             #[inline(always)]
             fn try_into(self) -> Result<i8, Self::Error> {
                 return Self::try_into_i8(self);
-            }
-        }
-        impl TryInto<i16> for Gauge {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<i16, Self::Error> {
-                return Self::try_into_i16(self);
-            }
-        }
-        impl TryInto<i32> for Gauge {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<i32, Self::Error> {
-                return Self::try_into_i32(self);
-            }
-        }
-        impl TryInto<f32> for Gauge {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<f32, Self::Error> {
-                return Self::try_into_f32(self);
             }
         }
         impl core::fmt::Debug for Gauge {

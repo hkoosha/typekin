@@ -284,6 +284,8 @@ impl Maker {
         );
     }
 
+    /// `Serialize` as the raw value; `Deserialize` reads the raw value and
+    /// validates it, rejecting with the type's `Value` message.
     pub(crate) fn make_serde(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Serde) {
             return TokenStream::new();
@@ -294,12 +296,13 @@ impl Maker {
         let serializer = self.target.fresh_ident("S");
         let deserializer = self.target.fresh_ident("D");
         let de = self.target.fresh_lifetime("de");
+        let message = self.message(Failure::Value);
         let result = self.construction(
             quote! { value },
             Check::Validate,
             OnInvalid::Err(quote! {
                 <#deserializer::Error as ::serde::de::Error>::custom(
-                    "invalid value",
+                    #message,
                 )
             }),
         );
@@ -647,7 +650,9 @@ impl Maker {
 
     /// The forms `slot` gets, in form order, each with what it does with
     /// `body` failing and whether it can panic: the operator, whose
-    /// `Output` is free, then the assignment, whose output is fixed.
+    /// `Output` is free, then the assignment, whose output is fixed. A slot
+    /// that produces from the raw result builds no `Self`, so only its
+    /// computation can panic.
     fn slot_forms(
         &self,
         slot: &Slot,
@@ -656,10 +661,14 @@ impl Maker {
         let panic_at = self.ctx.cfg.wide.panic_at;
         let form = |on: bool, form: OpForm, fixed_output: bool| {
             let translation = translate(body.fails, panic_at, fixed_output)?;
-            return on.then(|| SlotForm {
+            let panics = match slot.produce.is_self() {
+                true => self.form_panics(body.panics, translation),
+                false => body.panics,
+            };
+            return on.then_some(SlotForm {
                 form,
                 translation,
-                panics: self.form_panics(body.panics, translation),
+                panics,
             });
         };
         return [
@@ -690,10 +699,10 @@ impl Maker {
                 self.facet_assign_impl(operator, slot, form.panics)
             }
             (RhsKind::Unary, _) => {
-                self.make_math_unary(operator, slot, form, body.fails)
+                self.make_math_unary(operator, slot, form, body)
             }
             (RhsKind::Same | RhsKind::Friend(_) | RhsKind::Amount, _) => {
-                self.make_op_impl(operator, slot, form, body.fails)
+                self.make_op_impl(operator, slot, form, body)
             }
         };
     }
@@ -766,15 +775,16 @@ impl Maker {
         };
     }
 
-    /// One binary operator impl that calls the operator's helper: `type
-    /// Output` (value form), the doc, then the method. A shift's parameter
-    /// is `rhs` (value) or `that` (assignment).
+    /// One binary operator impl that calls the operator's helper, or that
+    /// computes `body` itself and hands the raw result to its `produce`
+    /// callback: `type Output` (value form), the doc, then the method. A
+    /// shift's parameter is `rhs` (value) or `that` (assignment).
     fn make_op_impl(
         &self,
         operator: &OpSpec,
         slot: &Slot,
         form: &SlotForm,
-        fails: bool,
+        body: &Body,
     ) -> TokenStream {
         let SlotForm {
             form,
@@ -799,9 +809,25 @@ impl Maker {
 
         let body = match form {
             OpForm::Value => {
-                let output = self.output_of(slot, false, fails, translation);
+                let output =
+                    self.output_of(slot, false, body.fails, translation);
                 let output_ty = output.ty();
-                let result = output.convert(call);
+                let result = match slot.produce.is_self() {
+                    true => quote! { return #call; },
+                    false => {
+                        // A shift's amount is already named `rhs`.
+                        let bind = (!matches!(slot.rhs, RhsKind::Amount))
+                            .then(|| quote! { let rhs = #operand; });
+                        let get_raw = &self.ctx.get_raw;
+                        let produced = output
+                            .produce(body.tokens.clone(), &self.no_result());
+                        quote! {
+                            let lhs = #get_raw(self);
+                            #bind
+                            return #produced;
+                        }
+                    }
+                };
                 quote! {
                     type Output = #output_ty;
 
@@ -813,7 +839,7 @@ impl Maker {
                         #param: #param_ty,
                     ) -> Self::Output {
                         #prelude
-                        return #result;
+                        #result
                     }
                 }
             }
@@ -860,21 +886,32 @@ impl Maker {
     }
 
     /// A unary operator trait forwarding to its validating `_{method}`
-    /// helper.
+    /// helper, or computing `body` for its `produce` callback.
     fn make_math_unary(
         &self,
         operator: &OpSpec,
         slot: &Slot,
         form: &SlotForm,
-        fails: bool,
+        body: &Body,
     ) -> TokenStream {
-        let output = self.output_of(slot, false, fails, form.translation);
+        let output = self.output_of(slot, false, body.fails, form.translation);
         let is_konst = self.ctx.cfg.konst_for(&operator.konsts());
         let output_ty = output.ty();
         let trait_name = format_ident!("{}", operator.trait_name);
         let method = format_ident!("{}", operator.method);
         let helper = format_ident!("_{}", method);
-        let result = output.convert(quote! { self.#helper() });
+        let result = match slot.produce.is_self() {
+            true => quote! { return self.#helper(); },
+            false => {
+                let get_raw = &self.ctx.get_raw;
+                let produced =
+                    output.produce(body.tokens.clone(), &self.no_result());
+                quote! {
+                    let lhs = #get_raw(self);
+                    return #produced;
+                }
+            }
+        };
         let doc = self.proof_doc(self.slot_proven(operator, slot));
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(form.panics, Output::Unmarked);
@@ -888,7 +925,7 @@ impl Maker {
                 #[inline(always)]
                 #track_caller
                 fn #method(self) -> Self::Output {
-                    return #result;
+                    #result
                 }
             },
         );

@@ -186,8 +186,8 @@ pub(crate) const CONST_SCORE_SUM: Result<ConstScore, ConstScoreError> = {
 pub(crate) struct Large(u32);
 
 impl Large {
-    fn is_large(self) -> bool {
-        return self.raw() > 500;
+    fn is_large(raw: u32) -> bool {
+        return raw > 500;
     }
 }
 
@@ -200,8 +200,8 @@ impl Large {
 pub(crate) struct PlainLarge(u32);
 
 impl PlainLarge {
-    fn is_large(self) -> bool {
-        return self.raw() > 500;
+    fn is_large(raw: u32) -> bool {
+        return raw > 500;
     }
 }
 
@@ -215,8 +215,8 @@ impl PlainLarge {
 pub(crate) struct Widened(u32);
 
 impl Widened {
-    fn widened(self) -> u64 {
-        return u64::from(self.raw());
+    fn widened(raw: u32) -> u64 {
+        return u64::from(raw);
     }
 }
 
@@ -229,8 +229,8 @@ impl Widened {
 pub(crate) struct PlainWidened(u32);
 
 impl PlainWidened {
-    fn widened(self) -> u64 {
-        return u64::from(self.raw());
+    fn widened(raw: u32) -> u64 {
+        return u64::from(raw);
     }
 }
 
@@ -244,8 +244,8 @@ impl PlainWidened {
 pub(crate) struct Successor(u32);
 
 impl Successor {
-    fn successor(self) -> core::num::NonZeroU64 {
-        return core::num::NonZeroU64::MIN.saturating_add(self.raw().into());
+    fn successor(raw: u32) -> core::num::NonZeroU64 {
+        return core::num::NonZeroU64::MIN.saturating_add(raw.into());
     }
 }
 
@@ -258,8 +258,8 @@ impl Successor {
 pub(crate) struct PlainSuccessor(u32);
 
 impl PlainSuccessor {
-    fn successor(self) -> core::num::NonZeroU64 {
-        return core::num::NonZeroU64::MIN.saturating_add(self.raw().into());
+    fn successor(raw: u32) -> core::num::NonZeroU64 {
+        return core::num::NonZeroU64::MIN.saturating_add(raw.into());
     }
 }
 

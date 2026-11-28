@@ -1224,6 +1224,7 @@ impl TextMaker {
         }
         let ty = &self.ty;
         let ty_string = &self.ty_string;
+        let message = self.messages.panic(Failure::Value);
 
         return quote! {
             impl ::serde::Serialize for #ty {
@@ -1255,9 +1256,7 @@ impl TextMaker {
                             deserialize(deserializer)?;
 
                     return Self::try_make(value).map_err(|_| {
-                        <D::Error as ::serde::de::Error>::custom(
-                            "invalid value",
-                        )
+                        <D::Error as ::serde::de::Error>::custom(#message)
                     });
                 }
             }

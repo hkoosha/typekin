@@ -473,11 +473,11 @@ mod tests {
         assert_tokens(&unknown.compact(), &[Token::U8(0b1000)]);
         assert_de_tokens_error::<Compact<ValidatedSerdeFlagValue>>(
             &[Token::U8(0b1000)],
-            "invalid value",
+            "ValidatedSerdeFlagValue: value not in 0..=7",
         );
         assert_de_tokens_error::<Readable<ValidatedSerdeFlagValue>>(
             &[Token::Str("0x8")],
-            "invalid value",
+            "ValidatedSerdeFlagValue: value not in 0..=7",
         );
     }
 

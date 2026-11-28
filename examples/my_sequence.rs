@@ -30,8 +30,9 @@ struct WrappingCounter(u32);
 struct NonZeroSerial(u32);
 
 impl<D: Direction> SeqPoint<D> {
-    fn into_offset(self) -> SeqOffset<D> {
-        return SeqOffset::make(self.raw() as i32);
+    /// The raw wrapped difference of two points, as an offset.
+    fn into_offset(difference: u32) -> SeqOffset<D> {
+        return SeqOffset::make(difference as i32);
     }
 
     fn offset_raw(offset: SeqOffset<D>) -> u32 {

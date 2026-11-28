@@ -680,7 +680,6 @@ mod __seq_point {
                 let lhs = <SeqPoint<D>>::raw(lhs);
                 let rhs = <SeqPoint<D>>::raw(rhs);
                 let value = lhs.wrapping_sub(rhs);
-                let value = <SeqPoint<D>>::_or_panic(value);
                 return <SeqPoint<D>>::into_offset(value);
             }
         }
@@ -6129,8 +6128,9 @@ mod __non_zero_serial {
 use __non_zero_serial::NonZeroSerial;
 
 impl<D: Direction> SeqPoint<D> {
-    fn into_offset(self) -> SeqOffset<D> {
-        return SeqOffset::make(self.raw() as i32);
+    /// The raw wrapped difference of two points, as an offset.
+    fn into_offset(difference: u32) -> SeqOffset<D> {
+        return SeqOffset::make(difference as i32);
     }
 
     fn offset_raw(offset: SeqOffset<D>) -> u32 {

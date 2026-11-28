@@ -383,6 +383,13 @@ mod __percent {
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
+            pub const fn into_i8(self) -> i8 {
+                let it = Self::raw(self);
+                return it as i8;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
                 let it = Self::raw(self);
                 return it as i16;
@@ -481,6 +488,11 @@ mod __percent {
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_i8(self) -> Result<i8, ()> {
+                return Ok(Self::raw(self) as i8);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 return Ok(Self::raw(self) as i16);
             }
@@ -508,14 +520,6 @@ mod __percent {
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
-            }
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_i8(self) -> Result<i8, ()> {
-                let r = Self::raw(self);
-                let t = r as i8;
-                let s = t as u8;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[track_caller]
@@ -805,6 +809,12 @@ mod __percent {
                 return Self::into_u128(self);
             }
         }
+        impl Into<i8> for Percent {
+            #[inline(always)]
+            fn into(self) -> i8 {
+                return Self::into_i8(self);
+            }
+        }
         impl Into<i16> for Percent {
             #[inline(always)]
             fn into(self) -> i16 {
@@ -839,13 +849,6 @@ mod __percent {
             #[inline(always)]
             fn into(self) -> f64 {
                 return Self::into_f64(self);
-            }
-        }
-        impl TryInto<i8> for Percent {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<i8, Self::Error> {
-                return Self::try_into_i8(self);
             }
         }
         impl core::fmt::Debug for Percent {
@@ -3237,10 +3240,6 @@ mod __permille {
                 let it = Self::raw(self);
                 return it as usize;
             }
-            #[cfg(any(
-                target_pointer_width = "32",
-                target_pointer_width = "64"
-            ))]
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -3275,6 +3274,13 @@ mod __permille {
             pub const fn into_u128(self) -> u128 {
                 let it = Self::raw(self);
                 return it as u128;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_i16(self) -> i16 {
+                let it = Self::raw(self);
+                return it as i16;
             }
             #[must_use]
             #[inline(always)]
@@ -3332,10 +3338,6 @@ mod __permille {
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
-            #[cfg(any(
-                target_pointer_width = "32",
-                target_pointer_width = "64"
-            ))]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
@@ -3363,6 +3365,11 @@ mod __permille {
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_i16(self) -> Result<i16, ()> {
+                return Ok(Self::raw(self) as i16);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 return Ok(Self::raw(self) as i32);
             }
@@ -3386,15 +3393,6 @@ mod __permille {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
-            #[cfg(target_pointer_width = "16")]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_isize(self) -> Result<isize, ()> {
-                let r = Self::raw(self);
-                let t = r as isize;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
-            }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
@@ -3408,14 +3406,6 @@ mod __permille {
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
-                let s = t as u16;
-                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
-            }
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn try_into_i16(self) -> Result<i16, ()> {
-                let r = Self::raw(self);
-                let t = r as i16;
                 let s = t as u16;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
@@ -3737,7 +3727,6 @@ mod __permille {
                 return Self::into_usize(self);
             }
         }
-        #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         impl Into<isize> for Permille {
             #[inline(always)]
             fn into(self) -> isize {
@@ -3766,6 +3755,12 @@ mod __permille {
             #[inline(always)]
             fn into(self) -> u128 {
                 return Self::into_u128(self);
+            }
+        }
+        impl Into<i16> for Permille {
+            #[inline(always)]
+            fn into(self) -> i16 {
+                return Self::into_i16(self);
             }
         }
         impl Into<i32> for Permille {
@@ -3798,14 +3793,6 @@ mod __permille {
                 return Self::into_f64(self);
             }
         }
-        #[cfg(target_pointer_width = "16")]
-        impl TryInto<isize> for Permille {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<isize, Self::Error> {
-                return Self::try_into_isize(self);
-            }
-        }
         impl TryInto<u8> for Permille {
             type Error = ();
             #[inline(always)]
@@ -3818,13 +3805,6 @@ mod __permille {
             #[inline(always)]
             fn try_into(self) -> Result<i8, Self::Error> {
                 return Self::try_into_i8(self);
-            }
-        }
-        impl TryInto<i16> for Permille {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<i16, Self::Error> {
-                return Self::try_into_i16(self);
             }
         }
         impl core::fmt::Debug for Permille {

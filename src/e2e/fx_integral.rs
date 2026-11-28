@@ -459,10 +459,10 @@ pub(crate) static CHECKED_OUTPUT_CALLS: std::sync::atomic::AtomicUsize =
 pub(crate) struct OutputSource(u8);
 
 impl OutputSource {
-    fn into_output(self) -> OperatorOutput {
+    fn into_output(raw: u8) -> OperatorOutput {
         OPERATOR_OUTPUT_CALLS
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        return OperatorOutput(self.raw());
+        return OperatorOutput(raw);
     }
 }
 
@@ -473,8 +473,8 @@ impl OutputSource {
 pub(crate) struct ConstOutputSource(u8);
 
 impl ConstOutputSource {
-    const fn into_output(self) -> OperatorOutput {
-        return OperatorOutput(self.raw());
+    const fn into_output(raw: u8) -> OperatorOutput {
+        return OperatorOutput(raw);
     }
 }
 
@@ -493,9 +493,9 @@ pub(crate) const fn is_at_most_ten(value: u8) -> bool {
 pub(crate) struct CheckedOutputSource(u8);
 
 impl CheckedOutputSource {
-    fn into_output(self) -> OperatorOutput {
+    fn into_output(raw: u8) -> OperatorOutput {
         CHECKED_OUTPUT_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        return OperatorOutput(self.raw());
+        return OperatorOutput(raw);
     }
 }
 
@@ -510,10 +510,10 @@ pub(crate) static NON_ZERO_OUTPUT_CALLS: std::sync::atomic::AtomicUsize =
 pub(crate) struct NonZeroOutputSource(u8);
 
 impl NonZeroOutputSource {
-    fn into_output(self) -> OperatorOutput {
+    fn into_output(raw: u8) -> OperatorOutput {
         NON_ZERO_OUTPUT_CALLS
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        return OperatorOutput(self.raw());
+        return OperatorOutput(raw);
     }
 }
 
@@ -534,8 +534,8 @@ impl BoundedOutput {
 pub(crate) struct TargetCheckedSource(u8);
 
 impl TargetCheckedSource {
-    fn into_output(self) -> BoundedOutput {
-        return BoundedOutput::make(self.raw());
+    fn into_output(raw: u8) -> BoundedOutput {
+        return BoundedOutput::make(raw);
     }
 }
 
@@ -634,8 +634,8 @@ pub(crate) struct LayeredProfiles(u8);
 pub(crate) struct LinearPoint(i16);
 
 impl LinearPoint {
-    fn into_difference(self) -> i16 {
-        return self.raw();
+    fn into_difference(raw: i16) -> i16 {
+        return raw;
     }
 }
 
@@ -647,8 +647,8 @@ impl LinearPoint {
 pub(crate) struct CheckedPoint(u8);
 
 impl CheckedPoint {
-    fn into_difference(self) -> u8 {
-        return self.raw();
+    fn into_difference(raw: u8) -> u8 {
+        return raw;
     }
 }
 
@@ -667,8 +667,8 @@ pub(crate) const fn wrapping_point_storage(
 }
 
 impl WrappingPoint {
-    fn into_difference(self) -> u8 {
-        return self.raw();
+    fn into_difference(raw: u8) -> u8 {
+        return raw;
     }
 }
 
@@ -685,10 +685,27 @@ impl WrappingPoint {
 pub struct SurfaceFacetPoint(u8);
 
 impl SurfaceFacetPoint {
-    fn into_difference(self) -> u8 {
-        return self.raw();
+    fn into_difference(raw: u8) -> u8 {
+        return raw;
     }
 }
+
+/// A point with a narrow domain: its differences lie outside it.
+#[typekin::point(
+    konst = none,
+    domain = 0..144,
+    produce = Self::into_offset(_) -> RowOffset,
+)]
+pub(crate) struct Row(i32);
+
+impl Row {
+    fn into_offset(difference: i32) -> RowOffset {
+        return RowOffset::make(difference);
+    }
+}
+
+#[typekin::delta(konst = none)]
+pub(crate) struct RowOffset(i32);
 
 #[typekin::nominal]
 pub(crate) struct NominalCode(u16);
@@ -863,8 +880,8 @@ pub(crate) const fn facet_point_storage(
 }
 
 impl FacetPoint {
-    fn into_result(self) -> FacetResult {
-        return FacetResult(self.raw());
+    fn into_result(raw: u8) -> FacetResult {
+        return FacetResult(raw);
     }
 }
 
@@ -933,9 +950,9 @@ pub(crate) const fn facet_validated_storage(
 }
 
 impl FacetValidated {
-    fn into_result(self) -> FacetValidatedResult {
+    fn into_result(raw: u8) -> FacetValidatedResult {
         FACET_OUTPUTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        return FacetValidatedResult(self.raw());
+        return FacetValidatedResult(raw);
     }
 }
 
@@ -995,7 +1012,7 @@ pub(crate) struct XorOutput;
 pub(crate) struct OutputWithoutXorAssign(u8);
 
 impl OutputWithoutXorAssign {
-    fn into_output(self) -> XorOutput {
+    fn into_output(_raw: u8) -> XorOutput {
         return XorOutput;
     }
 }
@@ -1237,8 +1254,8 @@ pub(crate) fn root_rhs_raw(value: RootRhs) -> u8 {
 pub struct ExplicitFacets(u8);
 
 impl ExplicitFacets {
-    fn into_root(self) -> RootOutput {
-        return RootOutput(self.raw());
+    fn into_root(raw: u8) -> RootOutput {
+        return RootOutput(raw);
     }
 }
 
@@ -1264,8 +1281,8 @@ pub struct DefaultFacetFriend(u8);
 pub struct SingleConfiguredFacet(u8);
 
 impl SingleConfiguredFacet {
-    fn into_result(self) -> FacetResult {
-        return FacetResult(self.raw());
+    fn into_result(raw: u8) -> FacetResult {
+        return FacetResult(raw);
     }
 }
 
@@ -1293,12 +1310,12 @@ pub struct SlotSelfOutput(pub(crate) u8);
 pub struct SlotResolution(u8);
 
 impl SlotResolution {
-    fn into_result(self) -> FacetResult {
-        return FacetResult(self.raw());
+    fn into_result(raw: u8) -> FacetResult {
+        return FacetResult(raw);
     }
 
-    fn into_self_output(self) -> SlotSelfOutput {
-        return SlotSelfOutput(self.raw());
+    fn into_self_output(raw: u8) -> SlotSelfOutput {
+        return SlotSelfOutput(raw);
     }
 }
 
@@ -1348,8 +1365,8 @@ pub struct FacetDispatchOperators(u8);
 pub struct FacetAssignedPoint(u8);
 
 impl FacetAssignedPoint {
-    fn into_offset(self) -> FacetOffset {
-        return FacetOffset(self.raw());
+    fn into_offset(raw: u8) -> FacetOffset {
+        return FacetOffset(raw);
     }
 }
 
@@ -1391,8 +1408,8 @@ pub struct GenericOffset<T>(pub(crate) T);
 pub struct GenericProduce(u8);
 
 impl GenericProduce {
-    fn into_offset(self) -> GenericOffset<u32> {
-        return GenericOffset(self.raw().into());
+    fn into_offset(raw: u8) -> GenericOffset<u32> {
+        return GenericOffset(raw.into());
     }
 }
 
@@ -1803,3 +1820,29 @@ pub(crate) struct ConstDefaultOrPanicSmall(u8);
 
 pub(crate) const CONST_DEFAULT_SMALL: ConstDefaultOrPanicSmall =
     ConstDefaultOrPanicSmall::default();
+
+// ==============================================================================
+
+/// A narrow domain in a wide type: every narrow type holding the domain is a
+/// lossless target.
+#[typekin::integral(konst = none, domain = 0..=9)]
+pub(crate) struct WideDigit(u128);
+
+/// A signed domain: signed targets hold it, unsigned ones do not.
+#[typekin::integral(konst = none, domain = -100..=100)]
+pub(crate) struct SignedPercent(i64);
+
+/// The domain of `WideDigit` with a visible field, which can hold any raw
+/// value.
+#[typekin::integral(konst = none, hide_in = none, domain = 0..=9)]
+pub(crate) struct VisibleWideDigit(pub(crate) u128);
+
+#[typekin::integral(konst = none, with = core_ascii)]
+pub(crate) struct AsciiByte(u8);
+
+/// Lowercase ASCII letters only: uppercasing leaves the domain.
+#[typekin::integral(konst = none, with = core_ascii, domain = 97..=122)]
+pub(crate) struct LowerLetter(u8);
+
+#[typekin::integral(konst = none)]
+pub(crate) struct PlainByte(u8);

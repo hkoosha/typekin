@@ -135,8 +135,8 @@ impl<T> Checked<T> {
 pub(crate) struct Producing<T>(u32);
 
 impl<T> Producing<T> {
-    fn into_tagged(self) -> Tagged<T> {
-        return Tagged::make(self.raw());
+    fn into_tagged(raw: u32) -> Tagged<T> {
+        return Tagged::make(raw);
     }
 }
 
@@ -190,8 +190,8 @@ pub(crate) struct Point<'a, D: Direction, const SPACE: u8>(u32);
 pub(crate) struct Offset<'a, D: Direction, const SPACE: u8>(i32);
 
 impl<'a, D: Direction, const SPACE: u8> Point<'a, D, SPACE> {
-    fn into_offset(self) -> Offset<'a, D, SPACE> {
-        return Offset::make(self.raw() as i32);
+    fn into_offset(raw: u32) -> Offset<'a, D, SPACE> {
+        return Offset::make(raw as i32);
     }
 
     fn offset_raw(offset: Offset<'a, D, SPACE>) -> u32 {
@@ -281,8 +281,8 @@ pub(crate) struct Mark<L: Lane>(u32);
 pub(crate) struct Gap<L: Lane>(i32);
 
 impl<L: Lane> Mark<L> {
-    const fn into_gap(self) -> Gap<L> {
-        return match Gap::try_make(self.raw() as i32) {
+    const fn into_gap(raw: u32) -> Gap<L> {
+        return match Gap::try_make(raw as i32) {
             Ok(gap) => gap,
             Err(_) => panic!("gap rejected"),
         };

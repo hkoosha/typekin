@@ -278,6 +278,15 @@ mod tests {
     }
 
     #[test]
+    fn core_ascii_rejects_a_type_other_than_u8() {
+        let input = "konst = none, with = core_ascii";
+        let source = "struct Wide(u16);";
+        let error = item_error(input, source);
+
+        assert_eq!(error, "core_ascii requires a u8 type");
+    }
+
+    #[test]
     fn non_zero_storage_rejects_a_custom_or_panic_constructor() {
         let input = "
             konst = none,

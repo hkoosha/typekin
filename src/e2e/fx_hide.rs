@@ -32,8 +32,8 @@ pub(crate) fn even_of_source(raw: u8) -> Even {
 pub(crate) struct Narrow(u8);
 
 impl Narrow {
-    fn into_wide(self) -> Wide {
-        return Wide::make(u16::from(self.raw()));
+    fn into_wide(raw: u8) -> Wide {
+        return Wide::make(u16::from(raw));
     }
 }
 
