@@ -321,8 +321,9 @@ of its own (L16):
 - **Stability.** Whether a checked form exists never depends on a proof (R4),
   and no signature depends on one (L29, §5).
 - **Constness.** Trait impls are `const` only with `konst = nightly`. Today's
-  `checked_*` forwards are stable `const fn`s that take `Self`; whether they
-  stay so once they dispatch on every right-hand side is Q42.
+  `checked_*` forwards are stable `const fn`s that take `Self`. Under Q42 each
+  `checked_op` dispatches on every right-hand side and is `const` exactly when
+  its operator is, so stable `const` code loses today's `checked_*`.
 - **Dispatch.** Operators dispatch on the right-hand-side type through trait
   impls, so a `checked_add` for every right-hand side is a generic
   `checked_add<R>` with a trait per right-hand side (Q42). Facets already
@@ -404,7 +405,9 @@ R11). But anything derived from the domain can then be wrong:
 Two consequences are closed off. A NaN-free float rejects NaN in every build
 (L37), so `Eq`, `Ord` and `Hash` stay sound. A `lax` type publishes no domain
 (L38), so `Within` targets, domain-aware friends and packed windows never rely
-on it. Reading a `lax` field of a packed record is Q40.
+on it. A packed record reads a `lax` field through a path whose check `lax`
+guards, so in release the stored value comes back unchanged, like its raw value
+(Q40).
 
 ### 3.6 From the computation to the regular form
 
@@ -492,7 +495,9 @@ Blind trust goes (L17). Today it spans:
   and PHILOSOPHY.md passages.
 
 The replacement is a per-friend annotation that says "this friend is a typekin
-type with a typekin-generated domain" (L18; spelling Q32):
+type with a typekin-generated domain" (L18), spelled as a marker on the
+declaration, outside the capability list: `friend = typekin _(Percent) -> Math`
+(Q32).
 
 - **A property of the friend, not a capability.** It applies to whatever the
   friend can do: construction (`Make`) and, where Q31 finds a use, the
@@ -519,13 +524,24 @@ type with a typekin-generated domain" (L18; spelling Q32):
   - A friend whose form is opaque (`Opaque`, `src/zz_domain_within.rs:86-160`:
     callbacks, lenses, caps) gets full validation, apart from what its 8-bit
     table proves.
-- **How checks are skipped** is open (Q31).
-- **`Within`** is the case where nothing is left to check, plus the requirement
-  that nothing is (Q33).
+- **How checks are skipped (Q31): per check.** The target's validation splits
+  into its top-level conjuncts: domain atoms and each callback (`Validation`,
+  `src/zz_lib.rs:878-955`). For each conjunct, rustc computes a constant from
+  the friend's published form, with the `Within` subset check, that says
+  whether the friend's domain implies it; the conjunct is emitted as
+  `IMPLIED || check(raw)`, which rustc folds. The 8-bit table gives exact
+  per-conjunct answers for `u8`/`i8` friends. Phase 5 needs evidence for the
+  subset check and the forms too.
+- **`Within`** is the annotation plus the requirement that nothing is left to
+  check; it fails to compile otherwise, as today (Q33).
+- **Primitive friends** reject the annotation with a targeted diagnostic: their
+  domain is the whole type (Q32).
 - **`Make` only where it makes sense (L20).** A capability implies `Make` only
   when the capability can already reach the friend's value through valid
-  operations, so that `Make` adds no power. Q30 confirms each row (today's
-  per-site tables: `src/zz_friend.rs:164-255`):
+  operations, so that `Make` adds no power. The user confirmed each row (Q30).
+  `Make` through `Math` or `Bit` validates the friend's value like any `Make`;
+  a domain-aware friend skips only what its domain guarantees. Today's per-site
+  tables: `src/zz_friend.rs:164-255`.
 
   | Capability                           | Today                       | Proposal     | Reason                                                                                                                                                                                   |
   |--------------------------------------|-----------------------------|--------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -629,8 +645,11 @@ Without `unsafe` (`assert_unchecked`, `unreachable_unchecked`, `new_unchecked`;
   validation that has just run. This already happens today, and the fact is lost
   at the next store or call.
 
-So the knowledge has to live in the storage type. It is chosen where `NonZero`
-storage is chosen today (`Cfg::requires_non_zero_storage`,
+So the knowledge has to live in the storage type. This is a finding of the
+probes, not a decision (formerly R10): without `unsafe`, the storage type's
+validity range is the only channel that survives calls and memory, so
+typekin's knowledge reaches LLVM through the choice of storage. The storage is
+chosen where `NonZero` storage is chosen today (`Cfg::requires_non_zero_storage`,
 `src/integral_cfg.rs:368-374`) and emitted through `StoragePlan` and its `Base`
 (`src/integral.rs:770-905`), the only path that reads or writes the value field
 (ADR 0033).
@@ -975,9 +994,10 @@ decision holds as written; a superseded decision names what replaced it.
   ADR 0035).*
 
 - **L43.** Which operations get a checked form: by default every operation that
-  can fail before proofs; `with = checked_all` (spelling to confirm) adds one to
-  every other operation; never assignment operators or forms that already
-  return `Option`, `Result` or a tuple. *Stands.*
+  can fail before proofs; `with = checked_all` adds one to every other
+  operation; never assignment operators or forms that already return `Option`,
+  `Result` or a tuple. *Stands; the spelling `checked_all` confirmed on
+  2026-11-28.*
 
 From the user, 2026-11-28:
 
@@ -997,7 +1017,8 @@ Carried over from 2026-11-06, not revisited:
 
 ## 6. Rules (derived)
 
-R1-R11 are proposed (confirm); the user confirmed R12-R14 on 2026-11-28.
+The user confirmed every rule on 2026-11-28, except R10, which became a finding
+in §4.4.
 
 - **R1.** Profiles, `enforcement` and `panic_at` are independent (§3.2).
   `sequential`'s overflow check is a typekin check, so `lax` guards it where it
@@ -1026,9 +1047,7 @@ R1-R11 are proposed (confirm); the user confirmed R12-R14 on 2026-11-28.
   panic. `translate` already does this for assignments; R13 adds `Step`.
 - **R9.** `checked_op` returns `Option<T>`, with T the value type, at every
   setting, and typekin never nests it (L42).
-- **R10.** Without `unsafe`, the storage type's validity range is the only
-  channel that survives calls and memory (§4.4). Typekin's knowledge reaches
-  LLVM through the choice of storage.
+- **R10.** *Moved to §4.4 as a finding (2026-11-28).*
 - **R11.** `unsafe_code = allow` uses `unsafe` only where an invariant holds in
   every build: a validation that has run, or a proof with formal evidence.
   Hence `lax` with it is an error; a domain-aware friend's value outside its
@@ -1048,80 +1067,13 @@ R1-R11 are proposed (confirm); the user confirmed R12-R14 on 2026-11-28.
   `invariant` does: every failure is already checked by typekin and reported.
   *Confirmed.*
 
-## 7. Open questions
+## 7. Questions
 
-Needed before Phase 3 (levels):
+Phases 0-4b need no further answers (2026-11-28). The questions below are open;
+Phase 0 records them as open in the ADRs, and each is answered before the phase
+that needs it.
 
-- **Q40. Reading a `lax` field of a packed record.** Packed getters re-check the
-  stored bits through the field's `try_make` and panic when it fails
-  (`"typekin packed field invariant violated"`, `src/packed.rs:986-991`).
-  `make` and `with_*` store a `lax` field's value as given, and in release
-  builds that value can lie outside its domain. Options:
-  - read a `lax` field through an unchecked path whose check `lax` guards, so
-    in release the stored value comes back unchanged, like its raw value
-    (recommended);
-  - keep `try_make`: an out-of-domain value written in a release build panics
-    when it is read.
-
-Needed before Phase 4 (checked forms):
-
-- **Q42. Right-hand sides and constness of `checked_op`.** Today's `checked_*`
-  forwards take `Self` (or a `u32` amount or exponent) and are stable
-  `const fn`s under the default `konst = stable`. An operator dispatches on its
-  right-hand side (raw, friends, facet slots) through traits, and calling a
-  trait method is `const` only on nightly (`konst = nightly`). One method name
-  cannot be both. Options:
-  - `checked_op<R>` takes every right-hand side its operator takes, through
-    `{Op}Rhs`, and is `const` exactly when its operator is (recommended: every
-    right-hand side gets its checked form under core's name, as L5 asks). Stable
-    `const` code loses today's `checked_*`;
-  - `checked_op` keeps core's signature and stays a stable `const fn`. Raw,
-    friend and facet right-hand sides get no checked form, which narrows L5.
-
-Needed before Phase 4b (friends):
-
-- **Q30. Which capabilities imply `Make`.** Confirm the per-capability proposals
-  in §3.7's table: `Math` and `Within` keep it, `Bit` gains it, and `Rel`, facet
-  friends and the bitflag root do not. One choice is open:
-  - `Math` and `Bit` imply `Make` unconditionally (recommended). This matches
-    today's `Math`, and the API does not depend on the domain;
-  - they imply it only when the target's domain admits the identity (0 for `+`,
-    `|` and `^`; 1 for `*`; all ones for `&`), decided at expansion. This is
-    exact, but the API then changes with the domain: `Math` on `2..=100` would
-    lose `Make`.
-
-- **Q31. How the target skips checks.** Options:
-  - per check (recommended):
-    - the target's validation splits into its top-level conjuncts: domain atoms
-      and each callback (`Validation`, `src/zz_lib.rs:878-955`);
-    - for each conjunct, rustc computes a constant from the friend's published
-      form, using the `Within` subset check, that says whether the friend's
-      domain implies it;
-    - each conjunct is emitted as `IMPLIED || check(raw)`, which rustc folds;
-    - the 8-bit table gives exact per-conjunct answers for `u8`/`i8` friends;
-    - Phase 5 then needs evidence for the subset check and the forms too;
-  - storage only: no typekin analysis. LLVM folds what the friend's storage
-    tells it (§4.4), and under the opt-in, what U1 tells it;
-  - all or nothing: skip validation when `Within` would succeed, otherwise
-    validate fully.
-
-- **Q32. Spelling of the annotation.** Options:
-  - a marker on the friend declaration, outside the capability list, such as
-    `friend = typekin _(Percent) -> Math` (recommended: it describes the friend,
-    not what the friend may do);
-  - a capability, such as `_(Percent) -> [Math, Domain]`.
-
-  Also: reject the annotation on primitive friends, whose domain is the whole
-  type (recommended), or accept it as a no-op.
-
-- **Q33. `Within` and the annotation.** Options:
-  - `Within` becomes the annotation plus the requirement that nothing is left to
-    check, and it fails to compile otherwise, as today (recommended);
-  - drop `Within`. Domain-aware construction with nothing left to check covers
-    its runtime behavior, but the compile-time guarantee goes, and with it `of`
-    below `panic_at = anything` (ADR 0028).
-
-Needed before Phases 5-10:
+Needed before Phases 5-9:
 
 - **Q10. Evidence method.** Options:
   - Kani on the real hull and `settle` code, per width, with one or two symbolic
@@ -1193,11 +1145,30 @@ Needed before Phases 5-10:
     crate (recommended);
   - leave it as is; the opt-in key is then the only record.
 
-- **Q34. ADR layout (§12).** Five new ADRs (0036-0040, one per topic); proof
-  evidence and the budget extend ADR 0003. The alternative is one ADR for the
-  whole plan.
+Answered by the user on 2026-11-28:
 
-Settled since 2026-11-08:
+- **R1-R14:** confirmed, except R10, which became a finding (§4.4). R4: a
+  checked form exists whatever proofs show, so no proof or domain edit adds or
+  removes a method. R5: `MIN % -1` is a failure, as in rustc and `checked_rem`.
+  R7: with its `strict` row.
+- **Q30:** `Math` and `Bit` imply `Make` unconditionally; that `Make` validates
+  the friend's value like any other, and a domain-aware friend skips only what
+  its domain guarantees. The rest of §3.7's table as proposed.
+- **Q31:** per check, each conjunct emitted as `IMPLIED || check(raw)` (§3.7).
+- **Q32:** a marker on the declaration, `friend = typekin _(Percent) -> Math`;
+  rejected on primitive friends with a targeted diagnostic.
+- **Q33:** `Within` is the annotation plus the requirement that nothing is left
+  to check, and fails to compile otherwise.
+- **Q34:** five new ADRs, 0036-0040; proof evidence and the budget extend ADR
+  0003.
+- **Q40:** a `lax` field of a packed record is read through a path whose check
+  `lax` guards.
+- **Q42:** `checked_op<R>` takes every right-hand side its operator takes,
+  through `{Op}Rhs`, and is `const` exactly when the operator is; stable
+  `const` code loses today's `checked_*`.
+- **L43:** the flag is spelled `checked_all`.
+
+Settled by later decisions:
 
 - **Q22** (`NonZero` holding `raw ^ k`): ADR 0034 generalizes it to opt-in niche
   storage for every domain that excludes a value.
@@ -1304,7 +1275,7 @@ model.
 
 ### Phase 0: align and record
 
-1. Answers to §7.
+1. Answers to §7: given on 2026-11-28 for Phases 0-4b; record the rest as open.
 2. Record the decisions before any code changes (§12):
     - write the new ADRs, with status "Accepted (not implemented)". ADR 0036
       contains the two tables of §1 verbatim;
@@ -1361,7 +1332,8 @@ model.
    alone (L40), through a `Check` (PLAN_2.md W10). Leave every path §3.5 lists
    as never guarded alone, including a NaN-free float's NaN rejection (L37).
    `lax` types publish `lax` as the reason for having no form and no table
-   (L38, `make_within_source`). Packed getters of `lax` fields per Q40.
+   (L38, `make_within_source`). Packed getters read a `lax` field through a
+   path whose check `lax` guards (Q40).
 2. `strict`: the §3.4 forms for every class that still panics at the
    wrapper's `panic_at` (operators, shifts, `Neg`, `core_int` forwards,
    `Step`), from data in the `OpSpec` and `CoreFwd` rows (PLAN_2.md W5, W7).
@@ -1384,7 +1356,8 @@ model.
 
 ### Phase 4: checked forms
 
-1. Move the checked forms into the `{Op}Rhs` dispatch (§3.3), per Q42. Today's
+1. Move the checked forms into the `{Op}Rhs` dispatch (§3.3): `checked_op<R>`,
+   `const` exactly when its operator is (Q42). Today's
    `checked_*` forwards (`CORE_INT`, `src/zz_forward.rs:350-536`) become the
    checked forms of their operations (L42), and `CoreFwd` gains its `forms`
    column (PLAN_2.md W7).
@@ -1405,17 +1378,19 @@ model.
 
 ### Phase 4b: friends with a typekin domain (Q30-Q33)
 
-Removing blind trust can land at any time after Phase 0. The annotation needs
-Q31's design.
+Removing blind trust can land at any time after Phase 0. The annotation follows
+§3.7 (Q30-Q33).
 
 1. Remove blind trust (L17) in every family, with its example, fixtures and
    tests (§3.7), the `Within`-beside-`unsafe` diagnostic and
    `settle_panic_at`'s rejection of it.
-2. Apply Q30: `Bit` implies `Make`, and the rest of §3.7's table stays as is.
-3. Parse the annotation (Q32). Reject it with a targeted diagnostic on primitive
-   friends, whose domain is the whole type.
-4. Emit domain-aware construction per Q31, on top of `src/integral_within.rs`
-   and `src/zz_domain_within*.rs` (PLAN_2.md W10); `Within` per Q33.
+2. Apply Q30: `Bit` implies `Make`, validated like every `Make`, and the rest
+   of §3.7's table stays as is.
+3. Parse the marker `friend = typekin …` (Q32). Reject it with a targeted
+   diagnostic on primitive friends, whose domain is the whole type.
+4. Emit domain-aware construction per check (Q31), on top of
+   `src/integral_within.rs` and `src/zz_domain_within*.rs` (PLAN_2.md W10);
+   `Within` as the annotation plus "nothing left to check" (Q33).
 5. Tests:
     - e2e: a friend with domain `1..4` into a target `1..10 & !{3}` rejects `3`.
       A friend value outside its domain, built with `transmute` over plain
@@ -1435,7 +1410,7 @@ Q31's design.
     - `split` and `merge`;
     - the new obligations of §4.1;
     - the `Within` subset check and the published forms
-      (`src/zz_domain_within*.rs`), if Q31 relies on them.
+      (`src/zz_domain_within*.rs`), which Q31's per-check skipping relies on.
 3. Record which `ClosureOp` × `Policy` × `Rhs` combinations have evidence. Only
    those may return `Closure::Proven`; the rest return "not proven".
 4. Keep the exhaustive 8-bit sweeps (`src/unit/t_domain_closure.rs`) as
@@ -1580,7 +1555,7 @@ for this plan on 2026-11-08 and are left unused; 0028 and 0033 went to
 |----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `adr0036__enforcement.md`        | the `enforcement` key beside `panic_at`: values, the two tables of §1 verbatim, default and scope (L1-L4, L21-L23, L27, L44); rustc's check classes and `MIN` (§2.1); levels against profiles and `panic_at` (R1, R12, R14, §3.2); `strict` prechecks, `strict_*` included (§3.4, L39); `lax` guards as assertions, what stays unguarded, and why `lax` types publish no domain (§3.5, L37, L38, L40); proof policy (R7). Q13, Q40 |
 | `adr0037__operation_forms.md`    | regular and checked forms, the translation, `Step` (R13), no inherent duplicates, no operation helpers (L5, L7, L9, L11-L13, L16, L34, L35, L41-L43, R2, R4, R8, R9, §3.3, §3.6). Q42                                                                                                                                                  |
-| `adr0038__domain_storage.md`     | storage that tells rustc and LLVM the domain, beside ADR 0034's niche storage (L10, R10, §4.4). Q21, Q23                                                                                                                                                                                                                                |
+| `adr0038__domain_storage.md`     | storage that tells rustc and LLVM the domain, beside ADR 0034's niche storage (L10, §4.4 with the storage-channel finding). Q21, Q23                                                                                                                                                                                                     |
 | `adr0039__unsafe_opt_in.md`      | `unsafe_code = allow`, and where UB can arise (L14, L15, R11, §4.5, §4.6). Q26-Q28                                                                                                                                                                                                                                                      |
 | `adr0040__typekin_friends.md`    | blind trust removed; friends with a typekin domain, domain-aware construction and trust; which capabilities imply `Make`, and why (L17-L20, §3.7). Q30-Q33                                                                                                                                                                              |
 
