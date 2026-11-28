@@ -64,6 +64,11 @@ conversions and wrong domain checks.
   target may not have the same conversion traits on another.
 - wasm32 fixtures need the `test_slow_wasm32` feature.
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- Enum storage needs the same hull at every pointer width, or the wrapper
+  keeps its other storage (ADR 0038).
+
 ## Sources
 
 - omp session 01a17f6a (2026-10-27); commit lead `abfef808` "fix corss

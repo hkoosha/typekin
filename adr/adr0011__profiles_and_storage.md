@@ -4,7 +4,7 @@
 - Date: 2026-11-04
 - Related: `src/zz_profile_integral.rs`, `src/integral_cfg.rs`
   (`resolve_layers`, `resolve_facet_layer`, `NonZeroPolicy`, `settle_flags`),
-  `src/integral.rs` (`StoragePlan`), `src/zz_conv.rs` (`SelfConverter`),
+  `src/integral.rs` (`StoragePlan`), `src/zz_conv.rs` (`Produce`),
   `src/integral_impls.rs` (`Step`), README "Integral production and profiles",
   AGENTS "Preserve profiles, facets, and storage"; ADR 0006 (domain), ADR 0010
   (facets), ADR 0012 (point/offset, `precedes`), ADR 0013 (zero exclusion across
@@ -77,6 +77,19 @@ with facets without a second configuration system.
   still `Result<T, _>`, failing only where the operation has no result
   (`Arithmetic`, `None`); such slots have no validating helper, closure
   proof, or "Cannot fail validation" doc.
+- **`produce = P` outputs the raw result** (2026-11-28): naming the wrapper's
+  primitive (`produce = f64` on `struct SensorValue(f64)`) behaves as `produce
+  = identity(_) -> P` without the callback: the slot's arithmetic, `Result<P,
+  _>` below `panic_at = anything`, no assignment operators, facets may override,
+  const wherever the operator is. `Produce` is an enum (`Wrapper`, `Raw`,
+  `Callback`); `Self(_) -> Self` still parses as `Wrapper`. A different
+  primitive is an error at `settle` (a callback converts), as is any other bare
+  path. The primitive's name was chosen because it mirrors `produce = Self`
+  (both name the output type) and states the output in the declaration.
+  Rejected spellings: `produce = raw` (a new keyword in a position that
+  otherwise holds types) and `produce = _` (`_` already means "the argument" in
+  `conv(_)`). No profile defaults to it: an unsigned point (`Row(u32)`, domain
+  `0..144`) would underflow on `10 - 50`.
 - **NonZero storage:** users declare the primitive; when the resolved domain
   proves zero impossible on every pointer width, the private field becomes
   `NonZero*`. `non_zero` is three-state (`NonZeroPolicy`): unset → infer;
@@ -131,7 +144,8 @@ with facets without a second configuration system.
   `point` = position, `delta` = relative change.
 - **Required `{}` bodies.** Dropped as noise; no further reason recorded.
 - **`Option<SelfConverter>` for no output policy.** Replaced by required
-  converter defaulting to `Self(_)`, treated as identity.
+  converter defaulting to `Self(_)`, treated as identity (now
+  `Produce::Wrapper`).
 - **`Self` as converter argument.** Replaced by `_`; "the code is correct not
   the plan".
 - **Declaring `struct Id(NonZeroU32)`, or inferring nonzero from `valid`
@@ -161,11 +175,19 @@ with facets without a second configuration system.
 
 - One global output policy per type at root; mixed point/offset outputs need
   facets (ADR 0010).
-- Bitflag's nested `integral` rejects `produce` and non-default profiles.
+- Bitflag's nested `integral` rejects `produce` (primitive form included) and
+  non-default profiles.
 - Internal names lag public ones (`ty_out` for `produce`).
 - NonZero inference depends on the domain prover being exact across 16/32/64-bit
   (ADR 0013); unprovable domains silently keep primitive storage.
 - README macro inventory near line 47 omits `point`.
+
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- Profiles describe numbers only: who checks is `enforcement`, and whether a
+  failure panics is `panic_at` (L13, R1, ADR 0036).
+- Storage precedence, one storage type per wrapper: enum, `NonZero`, niche
+  (ADR 0034), `Wrapping` (ADR 0038; enum storage pending Q21).
 
 ## Sources
 

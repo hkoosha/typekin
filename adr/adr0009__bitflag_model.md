@@ -85,6 +85,17 @@ features apply to flags, and how values print, parse and serialize.
 - Text compatibility with `bitflags` is grammar only; the type model stays
   Typekin's.
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- `enforcement` and `unsafe_code` are accepted at the root and forwarded to
+  the nested value type, which rejects its own, as with `konst` (L23, ADR
+  0036, ADR 0039).
+- `union`, `intersection` and `symmetric_difference` stay as stable
+  `const fn`s, an exception to "no inherent duplicates" (L34, ADR 0037).
+- Nested `unsafe` friends and `with_blind_trust` go (L17, ADR 0040).
+- Enum storage for the value type needs an explicit opt-in in the nested
+  `integral = [..]` (ADR 0033 D0.5, ADR 0038).
+
 ## Sources
 
 - `ceaa744:PLAN_REFACTOR.md` §6.1–6.3, C.3

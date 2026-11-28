@@ -44,15 +44,9 @@ pub struct Friendly(f64);
 
 #[typekin::point(
     konst = none,
-    produce = Self::into_difference(_) -> f64,
+    produce = f64,
 )]
 pub struct Instant(f64);
-
-impl Instant {
-    fn into_difference(raw: f64) -> f64 {
-        return raw;
-    }
-}
 
 /// A finite point: the difference of two may overflow to infinity.
 #[typekin::point(
@@ -68,6 +62,15 @@ impl FiniteReading {
     }
 }
 
+/// A finite point whose differences are its raw primitive.
+#[typekin::point(
+    domain = f64::MIN..=f64::MAX,
+    error = SensorValueError,
+    produce = f64,
+    with = [serde, display, self_friend_rel],
+)]
+pub struct SensorValue(f64);
+
 #[derive(Clone, Copy)]
 pub struct Offset(pub(crate) f64);
 
@@ -77,7 +80,7 @@ pub(crate) fn offset_raw(offset: Offset) -> f64 {
 
 #[typekin::point(
     konst = none,
-    produce = Self::into_difference(_) -> f64,
+    produce = f64,
     facet = point {
         with = math_add,
         friend = offset_raw(Offset) -> Math,
@@ -85,12 +88,6 @@ pub(crate) fn offset_raw(offset: Offset) -> f64 {
     },
 )]
 pub struct Position(f64);
-
-impl Position {
-    fn into_difference(raw: f64) -> f64 {
-        return raw;
-    }
-}
 
 #[typekin::float(
     konst = none,

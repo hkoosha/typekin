@@ -249,6 +249,24 @@ mod tests {
     }
 
     #[test]
+    fn rejects_enforcement_in_nested_integral_configuration() {
+        let it = "integral = [enforcement = strict]";
+        let this = syn::parse_str::<Cfg>(it);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "enforcement belongs on the bitflag root, not in integral = [..]",
+        );
+        assert_eq!(error.span().start().line, 1, "{it}");
+        assert_eq!(
+            error.span().start().column,
+            it.find("enforcement").unwrap(),
+            "{it}",
+        );
+    }
+
+    #[test]
     fn rejects_konst_in_nested_integral_configuration() {
         let it = "integral = [konst = stable]";
         let this = syn::parse_str::<Cfg>(it);
@@ -279,6 +297,27 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "bitflag integral configuration does not support produce",
+        );
+    }
+
+    #[test]
+    fn rejects_raw_produce_in_integral() {
+        let it = "
+            integral = [
+                produce = u8
+            ]
+        ";
+        let parsed = syn::parse_str::<Cfg>(it);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "bitflag integral configuration does not support produce",
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.lines().nth(2).unwrap().find("u8").unwrap(),
+            "{it}",
         );
     }
 

@@ -21,6 +21,21 @@ mod tests {
     }
 
     #[test]
+    fn rejects_enforcement_at_the_key() {
+        let input = "enforcement = strict";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(error.to_string(), "`text` does not support `enforcement`");
+        assert_eq!(error.span().start().line, 1, "{input}");
+        assert_eq!(
+            error.span().start().column,
+            input.find("enforcement").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
     fn default_rejects_a_validation_callback_at_the_derive() {
         let input = "valid = is_slug";
         let source = "#[derive(Clone, Default)] struct Slug(String);";

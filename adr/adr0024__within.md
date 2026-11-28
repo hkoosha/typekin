@@ -101,6 +101,16 @@ at compile time, so the conversion has no branch and no panic path.
   (shared by `Make`, `Rel`, `Math`), not only in `make`; fixture-crate tests
   (`fx_*.rs`).
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- A `lax` source publishes no form and no 8-bit table; its constants give
+  `lax` as the reason (L38, ADR 0036).
+- DW3 ("a proof bug cannot become UB") holds only without the `unsafe_code`
+  opt-in (ADR 0039).
+- `Within` becomes the typekin-domain friend marker plus "nothing left to
+  check" (Q33), and the published forms also serve domain-aware construction,
+  per conjunct (Q31; ADR 0040).
+
 ## Sources
 
 - `PLAN_WITHIN.md` (a1c61ba; history a626315 → ae4a235 → 155f6e6

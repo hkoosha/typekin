@@ -1,4 +1,5 @@
 use proc_macro2::{
+    Ident,
     Span,
     TokenStream,
 };
@@ -13,40 +14,68 @@ use syn::{
     Token,
     Type,
     parenthesized,
-    parse_quote,
 };
 
 use crate::zz_runner::{
     MkErr,
     MySpanned,
 };
+use crate::zz_values::Num;
 
+/// What an operator outputs (`produce`): the wrapper, its primitive, or a
+/// callback's type. The last two receive the operation's raw result, never
+/// validated as `Self`.
 #[derive(Clone)]
-pub(crate) struct SelfConverter {
-    pub(crate) conversion: Path,
-    pub(crate) target: Type,
+pub(crate) enum Produce {
+    /// `Self`, the default: the result, validated as the wrapper.
+    Wrapper(Span),
+    /// The wrapper's primitive by name (`produce = f64`): the raw result
+    /// itself.
+    Raw { num: Num, ty: Ident },
+    /// `conversion(_) -> target`: the callback on the raw result.
+    Callback {
+        conversion: Box<Path>,
+        target: Box<Type>,
+    },
 }
 
-impl MySpanned for SelfConverter {
+impl MySpanned for Produce {
     fn my_span(&self) -> Span {
-        return self.conversion.span();
-    }
-}
-
-impl Default for SelfConverter {
-    fn default() -> Self {
-        return Self {
-            conversion: parse_quote! { Self },
-            target: parse_quote! { Self },
+        return match self {
+            Self::Wrapper(span) => *span,
+            Self::Raw { ty, .. } => ty.span(),
+            Self::Callback { conversion, .. } => conversion.span(),
         };
     }
 }
 
-impl Parse for SelfConverter {
+impl Default for Produce {
+    fn default() -> Self {
+        return Self::Wrapper(Span::call_site());
+    }
+}
+
+impl Parse for Produce {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let conversion = input.parse::<Path>()?;
-        if conversion.is_ident("Self") && !input.peek(syn::token::Paren) {
-            return Ok(Self::default());
+        if !input.peek(syn::token::Paren) {
+            if conversion.is_ident("Self") {
+                return Ok(Self::Wrapper(conversion.span()));
+            }
+            let raw = conversion.get_ident().and_then(|ty| {
+                let num = Num::of(ty.to_string())?;
+                return Some(Self::Raw {
+                    num,
+                    ty: ty.clone(),
+                });
+            });
+            return match raw {
+                Some(raw) => Ok(raw),
+                None => conversion.fail(
+                    "produce takes `Self`, the wrapper's primitive type, or \
+                    `conversion(_) -> Type`",
+                ),
+            };
         }
 
         let content;
@@ -67,21 +96,50 @@ impl Parse for SelfConverter {
         input.parse::<Token![->]>()?;
         let target = input.parse::<Type>()?;
 
-        return Ok(Self { conversion, target });
+        // `Self(_) -> Self` spells the default and calls nothing.
+        if conversion.is_ident("Self") {
+            return Ok(Self::Wrapper(conversion.span()));
+        }
+        return Ok(Self::Callback {
+            conversion: Box::new(conversion),
+            target: Box::new(target),
+        });
     }
 }
 
-impl SelfConverter {
+impl Produce {
     pub(crate) fn is_self(&self) -> bool {
-        return self.conversion.is_ident("Self");
+        return matches!(self, Self::Wrapper(_));
+    }
+
+    /// Rejects a primitive other than the wrapper's own, `raw`.
+    pub(crate) fn check_raw(
+        &self,
+        raw: Num,
+    ) -> syn::Result<()> {
+        let Self::Raw { num, ty } = self
+        else {
+            return Ok(());
+        };
+        if *num == raw {
+            return Ok(());
+        }
+        return ty.fail(format!(
+            "produce = {} names a primitive other than the wrapper's {}; \
+            use a callback `conversion(_) -> {}` to convert",
+            num.name(),
+            raw.name(),
+            num.name(),
+        ));
     }
 }
 
 #[derive(Clone)]
 pub(crate) struct OperatorOutput {
-    cfg: SelfConverter,
+    cfg: Produce,
     ty: TokenStream,
-    conversion: TokenStream,
+    /// The callback on the raw result; `None` outputs it as it is.
+    conversion: Option<TokenStream>,
     /// The error in the output when the operator's form passes a failure on
     /// instead of panicking: `Option<Raw>`.
     failure: Option<TokenStream>,
@@ -89,9 +147,9 @@ pub(crate) struct OperatorOutput {
 
 impl OperatorOutput {
     pub(crate) fn of(
-        configuration: &SelfConverter,
+        configuration: &Produce,
         ty: TokenStream,
-        conversion: TokenStream,
+        conversion: Option<TokenStream>,
         failure: Option<TokenStream>,
     ) -> Self {
         return Self {
@@ -114,22 +172,27 @@ impl OperatorOutput {
         };
     }
 
-    /// The callback on `raw`, the operation's raw result, never validated as
-    /// `Self`: the target validates. Where the form passes failures on,
-    /// `raw` is an `Option`, and a missing result is the error `none`.
+    /// `raw`, the operation's raw result, as it is or through the callback,
+    /// never validated as `Self`: the target validates. Where the form
+    /// passes failures on, `raw` is an `Option`, and a missing result is
+    /// the error `none`.
     pub(crate) fn produce(
         &self,
         raw: TokenStream,
         none: &TokenStream,
     ) -> TokenStream {
-        let conversion = &self.conversion;
+        let convert = |it: TokenStream| match &self.conversion {
+            Some(conversion) => quote! { #conversion(#it) },
+            None => it,
+        };
         if self.failure.is_none() {
-            return quote! { #conversion(#raw) };
+            return convert(raw);
         }
+        let produced = convert(quote! { it });
         return quote! {
             match #raw {
                 ::core::option::Option::Some(it) => {
-                    ::core::result::Result::Ok(#conversion(it))
+                    ::core::result::Result::Ok(#produced)
                 }
                 ::core::option::Option::None => {
                     ::core::result::Result::Err(#none)

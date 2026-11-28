@@ -250,6 +250,35 @@ mod configuration {
     }
 }
 
+/// `enforcement` is accepted and leaves the expansion alone.
+#[cfg(test)]
+mod enforcement {
+    use super::expand::{
+        RECORD,
+        expanded,
+    };
+
+    const CONFIG: &str = "repr = u32";
+
+    #[test]
+    fn lax_leaves_the_expansion_unchanged() {
+        let it = "repr = u32, enforcement = lax";
+        assert_eq!(expanded(it, RECORD), expanded(CONFIG, RECORD), "{it}");
+    }
+
+    #[test]
+    fn invariant_leaves_the_expansion_unchanged() {
+        let it = "repr = u32, enforcement = invariant";
+        assert_eq!(expanded(it, RECORD), expanded(CONFIG, RECORD), "{it}");
+    }
+
+    #[test]
+    fn strict_leaves_the_expansion_unchanged() {
+        let it = "repr = u32, enforcement = strict";
+        assert_eq!(expanded(it, RECORD), expanded(CONFIG, RECORD), "{it}");
+    }
+}
+
 /// One test per item and field diagnostic.
 #[cfg(test)]
 mod item {

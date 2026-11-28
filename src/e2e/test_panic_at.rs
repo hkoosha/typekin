@@ -151,6 +151,25 @@ mod outputs {
     }
 
     #[test]
+    fn raw_outputs_skip_the_source_validation() {
+        let ninety = ProducedRaw::try_make(90).unwrap();
+
+        let sum: Result<u8, Option<u8>> = ninety + ninety;
+
+        assert_eq!(sum, Ok(180));
+    }
+
+    #[test]
+    fn raw_outputs_report_a_missing_result() {
+        let three = ProducedRaw::try_make(3).unwrap();
+        let ninety = ProducedRaw::try_make(90).unwrap();
+        let hundred = ProducedRaw::try_make(100).unwrap();
+
+        assert_eq!(three - ninety, Err(None));
+        assert_eq!(hundred * hundred, Err(None));
+    }
+
+    #[test]
     fn facets_report_failure() {
         let near_limit = Faceted::try_make(99).unwrap();
         let sum = near_limit + RawOperand(5);

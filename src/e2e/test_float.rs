@@ -568,6 +568,26 @@ mod friends_constness_profiles {
     }
 
     #[test]
+    fn raw_produce_outputs_the_primitive_difference() {
+        let start = SensorValue::try_make(1.5).unwrap();
+        let end = SensorValue::try_make(4.0).unwrap();
+
+        let difference: f64 = end - start;
+
+        assert_eq!(difference, 2.5);
+    }
+
+    #[test]
+    fn raw_produce_overflows_to_infinity() {
+        let high = SensorValue::try_make(f64::MAX).unwrap();
+        let low = SensorValue::try_make(f64::MIN).unwrap();
+
+        let difference: f64 = high - low;
+
+        assert_eq!(difference, f64::INFINITY);
+    }
+
+    #[test]
     fn point_facet_offsets_by_its_friend() {
         let start = Position::make(1.5);
         let offset = Offset(2.0);

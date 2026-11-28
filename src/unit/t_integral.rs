@@ -1370,6 +1370,56 @@ mod tests {
     }
 
     #[test]
+    fn rejects_an_unknown_enforcement_level() {
+        let input = "enforcement = loose";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "expected `lax`, `invariant`, or `strict`",
+        );
+    }
+
+    #[test]
+    fn rejects_lax_when_operations_report_failure() {
+        let input = "konst = none, panic_at = arithmetic, enforcement = lax";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "enforcement = lax guards checks that panic; panic_at = \
+            arithmetic reports every validation failure, which leaves \
+            nothing to guard",
+        );
+        assert_eq!(error.span().start().line, 1, "{input}");
+        assert_eq!(
+            error.span().start().column,
+            input.find("lax").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn facet_rejects_wrapper_wide_enforcement_at_the_key() {
+        let input = "konst = none, facet = int { enforcement = strict }";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "`enforcement` is wrapper-wide and cannot be configured inside a facet",
+        );
+        assert_eq!(error.span().start().line, 1, "{input}");
+        assert_eq!(
+            error.span().start().column,
+            input.find("enforcement").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
     fn rejects_contradictory_facet_flags() {
         let input = "
             konst = none,
@@ -1473,6 +1523,71 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "type conversion requires a `_` argument",
+        );
+    }
+
+    #[test]
+    fn rejects_a_produce_path_without_a_callback() {
+        let input = "produce = Offset";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "produce takes `Self`, the wrapper's primitive type, or \
+            `conversion(_) -> Type`",
+        );
+    }
+
+    #[test]
+    fn rejects_a_raw_produce_of_another_primitive() {
+        let input = "produce = u16";
+        let config = parse_test_config(input);
+        let item = syn::parse_str::<syn::ItemStruct>("struct Row(u32);");
+        assert!(item.is_ok(), "{input}");
+        let expansion = ekran(Box::new(config), item.unwrap());
+        let error = expansion.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "produce = u16 names a primitive other than the wrapper's u32; \
+            use a callback `conversion(_) -> u16` to convert",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("u16").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_raw_produce_of_another_primitive_in_a_facet() {
+        let input = "facet = point { produce = i64 }";
+        let config = parse_test_config(input);
+        let item = syn::parse_str::<syn::ItemStruct>("struct Row(i32);");
+        assert!(item.is_ok(), "{input}");
+        let expansion = ekran(Box::new(config), item.unwrap());
+        let error = expansion.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "produce = i64 names a primitive other than the wrapper's i32; \
+            use a callback `conversion(_) -> i64` to convert",
+        );
+    }
+
+    #[test]
+    fn rejects_assignment_override_for_raw_produce() {
+        let input = "
+            produce = u8,
+            with = [assign_sub]
+        ";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "produce cannot generate assignment operators",
         );
     }
 

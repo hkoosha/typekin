@@ -87,6 +87,14 @@ impl Produced {
     konst = none,
     panic_at = nothing,
     domain = 1..=100,
+    produce = u8,
+)]
+pub(crate) struct ProducedRaw(u8);
+
+#[typekin::integral(
+    konst = none,
+    panic_at = nothing,
+    domain = 1..=100,
     facet = int {
         friend = raw_operand(RawOperand) -> Math,
     },

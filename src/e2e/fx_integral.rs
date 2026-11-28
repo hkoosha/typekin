@@ -481,6 +481,12 @@ impl ConstOutputSource {
 pub(crate) const CONST_OPERATOR_OUTPUT: OperatorOutput =
     ConstOutputSource::make(2) + ConstOutputSource::make(3);
 
+#[typekin::integral(konst = nightly, produce = u8)]
+pub(crate) struct ConstRawOutput(u8);
+
+pub(crate) const CONST_RAW_OUTPUT: u8 =
+    ConstRawOutput::make(2) + ConstRawOutput::make(3);
+
 pub(crate) const fn is_at_most_ten(value: u8) -> bool {
     return value <= 10;
 }
@@ -516,6 +522,9 @@ impl NonZeroOutputSource {
         return OperatorOutput(raw);
     }
 }
+
+#[typekin::integral(konst = none, with = non_zero, produce = u8)]
+pub(crate) struct NonZeroRawOutput(u8);
 
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) struct BoundedOutput(u8);
@@ -629,34 +638,22 @@ pub(crate) struct LayeredProfiles(u8);
 
 #[typekin::point(
     konst = none,
-    produce = Self::into_difference(_) -> i16,
+    produce = i16,
 )]
 pub(crate) struct LinearPoint(i16);
-
-impl LinearPoint {
-    fn into_difference(raw: i16) -> i16 {
-        return raw;
-    }
-}
 
 #[typekin::integral(
     konst = none,
     profile = [sequential, point],
-    produce = Self::into_difference(_) -> u8,
+    produce = u8,
 )]
 pub(crate) struct CheckedPoint(u8);
-
-impl CheckedPoint {
-    fn into_difference(raw: u8) -> u8 {
-        return raw;
-    }
-}
 
 #[typekin::integral(
     hide_in = none,
     konst = none,
     profile = [wrapping, point],
-    produce = Self::into_difference(_) -> u8,
+    produce = u8,
 )]
 pub(crate) struct WrappingPoint(u8);
 
@@ -664,12 +661,6 @@ pub(crate) const fn wrapping_point_storage(
     value: WrappingPoint
 ) -> core::num::Wrapping<u8> {
     return value.0;
-}
-
-impl WrappingPoint {
-    fn into_difference(raw: u8) -> u8 {
-        return raw;
-    }
 }
 
 #[typekin::integral(

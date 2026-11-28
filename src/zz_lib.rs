@@ -1587,6 +1587,7 @@ pub(crate) fn find_repr_n(
 pub(crate) enum Key {
     Conversion,
     Domain,
+    Enforcement,
     Error,
     ExtraCaps,
     Facet,
@@ -1625,6 +1626,7 @@ impl Named for Key {
     const TABLE: &'static [(Self, &'static str)] = &[
         (Self::Conversion, "conversion"),
         (Self::Domain, "domain"),
+        (Self::Enforcement, "enforcement"),
         (Self::Error, "error"),
         (Self::ExtraCaps, "extra_caps"),
         (Self::Facet, "facet"),
@@ -1689,6 +1691,8 @@ pub(crate) enum Site {
     Facet,
     /// The arguments of `packed`.
     Packed,
+    /// The arguments of `text`.
+    Text,
 }
 
 /// A key a site rejects, with its message.
@@ -1710,6 +1714,11 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
     ),
     (
         Site::Nested,
+        Key::Enforcement,
+        "enforcement belongs on the bitflag root, not in integral = [..]",
+    ),
+    (
+        Site::Nested,
         Key::Tree,
         "bitflag integral configuration does not support tree",
     ),
@@ -1722,6 +1731,16 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Site::Facet,
         Key::Precedes,
         "`precedes` is wrapper-wide and cannot be configured inside a facet",
+    ),
+    (
+        Site::Facet,
+        Key::Enforcement,
+        "`enforcement` is wrapper-wide and cannot be configured inside a facet",
+    ),
+    (
+        Site::Text,
+        Key::Enforcement,
+        "`text` does not support `enforcement`",
     ),
 ];
 
@@ -1748,9 +1767,11 @@ impl Site {
             Self::Packed => {
                 Some(format!("`packed` does not support `{}`", key.name()))
             }
-            Self::Root | Self::FixedProfile | Self::Nested | Self::Facet => {
-                None
-            }
+            Self::Root
+            | Self::FixedProfile
+            | Self::Nested
+            | Self::Facet
+            | Self::Text => None,
         };
     }
 }

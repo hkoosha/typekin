@@ -98,6 +98,14 @@ the implementation refined the plan.
 - Layout is stable under field reordering and domain edits, at the cost of
   explicit bit ranges.
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- Packed accepts `enforcement` and `unsafe_code` and ignores both, a
+  deliberate exception to the targeted-diagnostic rule (L23).
+- A window holding a `lax` field must be as wide as the field's raw type (L38).
+- A `lax` field is read back through a path whose check `lax` guards, so in
+  release the stored value comes back unchanged (Q40, ADR 0036).
+
 ## Sources
 
 - `PLAN_PACKED.md` (HEAD; history 0c3e9aa `packed-plan.md` → a03de93 → 13703fb,

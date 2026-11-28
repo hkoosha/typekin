@@ -84,6 +84,11 @@ make the two compose regardless of order without exposing internal plumbing.
 - `friendship` became the `friends` macro (commit e48d253 "do not expose
   contructor through friends", 5d21fb1).
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- The `unsafe` capability and its `Unsafe` protocol trait go from `friends`
+  (L17, ADR 0040).
+
 ## Sources
 
 - omp session 01a10215 (2026-10-03) (forwarding macro, private module, scoped

@@ -28,6 +28,7 @@ use syn::{
 };
 
 use crate::integral_cfg::{
+    Enforcement,
     IntegralFlag,
     IntegralName,
 };
@@ -77,6 +78,7 @@ use crate::zz_names::{
 use crate::zz_runner::{
     self,
     MkErr,
+    MySpanned,
     ToCollection,
 };
 use crate::zz_values::{
@@ -2104,6 +2106,8 @@ pub(crate) struct Cfg {
     pub(crate) tree: Option<marker_tree::Cfg>,
     repr: Option<N>,
     konst: Konst,
+    /// `enforcement = ...`, forwarded to the value type.
+    enforcement: Option<(Enforcement, Span)>,
     settings: FlagSettings<BitFlag>,
     /// `value_name = "..."`: the value type's name, else the enum's.
     value_name: String,
@@ -2128,6 +2132,7 @@ impl Parse for Cfg {
             tree: None,
             repr: None,
             konst: Konst::default(),
+            enforcement: None,
             settings: FlagSettings::default(),
             value_name: String::new(),
             suffix: "Value".to_string(),
@@ -2151,6 +2156,7 @@ impl Parse for Cfg {
         let outer = integral_cfg::WrapperWide {
             konst: this.konst,
             konsts: this.settings.konsts().clone(),
+            enforcement: this.enforcement,
             ..Default::default()
         };
         this.int.wide.embed(&outer)?;
@@ -2199,6 +2205,10 @@ impl Cfg {
         match attr {
             Key::Konst => {
                 self.konst = rest.parse()?;
+            }
+            Key::Enforcement => {
+                let span = rest.span();
+                self.enforcement = Some((zz::parse_choice(rest)?, span));
             }
             Key::Repr => {
                 let repr: Ident = rest.parse()?;
@@ -2254,7 +2264,7 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral_cfg::Cfg> {
     if !int.ty_out.is_self() {
         return int
             .ty_out
-            .conversion
+            .my_span()
             .fail("bitflag integral configuration does not support produce");
     }
     if !int.profile.is_default() {

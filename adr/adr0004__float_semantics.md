@@ -112,6 +112,15 @@ the `math` provider are out of scope.
 - Open: fold `classify()`; doc line that forwarded consts are "of the wrapped
   primitive float, independent of `domain`".
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- Floats accept every `enforcement` value; rustc's float arithmetic never
+  panics, so `strict` acts as `invariant` (L23, ADR 0036).
+- A NaN-free float rejects NaN in every build, even at `lax`; only the rest of
+  its domain is guarded, so `Eq`, `Ord` and `Hash` stay sound (L37).
+- Floats reject `unsafe_code` with a targeted diagnostic until a float form
+  shows a measured gain (recommended in Q27, open; ADR 0039).
+
 ## Sources
 
 - `git show 66ecab3:float-plan.md` §2.4, §2.5, §4.1, §4.5, §4.8, §12, §13 (D3,

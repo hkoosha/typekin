@@ -382,7 +382,9 @@ constness, and runtime cost as API behavior.
   raw result (`fn(Raw) -> Type`), computed with the slot's arithmetic but
   never validated as `Self`: a point's difference is not a position, so only
   the target validates. Below `panic_at = anything` it fails only where there
-  is no result. A non-`Self` output disables incompatible assignment
+  is no result. `produce = P`, the wrapper's own primitive, outputs that raw
+  result without a callback (a different primitive is an error); no profile
+  defaults to it. A non-`Self` output disables incompatible assignment
   operators.
 - `panic_at = anything | arithmetic | overflow | nothing` (wrapper-wide; not in
   bitflag's `integral = [..]`) names what generated code may still panic on.

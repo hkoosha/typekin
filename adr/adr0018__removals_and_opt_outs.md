@@ -82,6 +82,14 @@ break code typekin itself generates.
   `try_` removal on a family without `try_` forms (`fn_try_push` on an integral)
   is an "unknown flag".
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- The `fn_math_*` flags are removed with the helpers (L16, `PLAN_9.md` B2),
+  and `fn_op_eq`/`fn_op_cmp` with `_eq`/`_cmp` (L35).
+- Checked forms are removed as named forms (`without = fn_checked_add`).
+- New flag `with = checked_all` adds a checked form to every operation that
+  cannot fail (L43, ADR 0037).
+
 ## Sources
 
 - omp session 01a1a5e0 (2026-11-04); `a03de93:PLAN_TODO.md` item 2

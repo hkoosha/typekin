@@ -303,6 +303,13 @@ mod tests {
     }
 
     #[test]
+    fn raw_produce_outputs_the_primitive_in_a_const_operator() {
+        let sum: u8 = CONST_RAW_OUTPUT;
+
+        assert_eq!(sum, 5);
+    }
+
+    #[test]
     fn output_type_callback_receives_the_unvalidated_raw_result() {
         CHECKED_OUTPUT_CALLS.store(0, std::sync::atomic::Ordering::Relaxed);
 
@@ -330,6 +337,16 @@ mod tests {
             NON_ZERO_OUTPUT_CALLS.load(std::sync::atomic::Ordering::Relaxed),
             1,
         );
+    }
+
+    #[test]
+    fn raw_produce_outputs_zero_from_non_zero_storage() {
+        let lhs = NonZeroRawOutput::try_make(2).unwrap();
+        let rhs = NonZeroRawOutput::try_make(2).unwrap();
+
+        let difference: u8 = lhs - rhs;
+
+        assert_eq!(difference, 0);
     }
 
     #[test]

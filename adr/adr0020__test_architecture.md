@@ -96,6 +96,11 @@ failures did not say what broke.
 - `test_hide` may no longer cover a private type hidden by `hide_in` [INFERENCE,
   unverified].
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- Miri runs over the `unsafe_code` opt-in modules as their own feature-gated
+  module set; a missing Miri fails the run (ADR 0039, `PLAN_1.md` Phase 8).
+
 ## Sources
 
 - omp session 01a1a5e0 (2026-11-04) (fx_/test_ split, gating, cross features,

@@ -530,7 +530,7 @@ mod __position {
             ) -> Self::Output {
                 let lhs = Self::raw(self);
                 let rhs = rhs.0;
-                return Position::into_offset(lhs - rhs);
+                return lhs - rhs;
             }
         }
         impl<T> core::ops::Sub<T> for Position
@@ -546,7 +546,7 @@ mod __position {
                 let it = Seal::conv_position(rhs);
                 let lhs = Self::raw(self);
                 let rhs = it;
-                return Position::into_offset(lhs - rhs);
+                return lhs - rhs;
             }
         }
         impl PartialOrd for Position {
@@ -612,13 +612,6 @@ mod __position {
 }
 #[allow(unused_imports)]
 pub use __position::Position;
-
-impl Position {
-    /// The raw difference of two positions, which need not be a position.
-    fn into_offset(difference: f32) -> f32 {
-        return difference;
-    }
-}
 
 fn main() {
     let start = Position::make(1.5);

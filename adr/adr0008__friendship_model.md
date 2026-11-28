@@ -156,6 +156,16 @@ type pair and carries no permissions.
   01a0fb72: "I want this: `inspector_text(InspectorSource) -> [Inspect, Trust]`,
   as if defining an fn."
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- Friend right-hand sides go through `{Op}Rhs` for every wrapper (ADR 0037).
+- The `unsafe` capability (blind trust) goes, replaced by friends with a
+  typekin domain, `friend = typekin _(T) -> …`, whose construction is
+  domain-aware validated `Make` (L17-L19, ADR 0040). Text in this ADR on
+  `Unsafe` describes today's tree until then.
+- Root `Bit` implies `Make`, validated like any `Make` (L20, Q30); the other
+  implications are confirmed as they are (ADR 0040's table).
+
 ## Sources
 
 - omp sessions 01a0be5d, 01a0bdfa (2026-09-20), 01a0b441 (2026-09-18): marker

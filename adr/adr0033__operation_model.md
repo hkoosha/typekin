@@ -191,6 +191,13 @@ each already has its owner:
   over `IntervalSet`;
 - friends with a typekin domain and implied conjuncts (Q31): the conjunct list.
 
+## Amendment 2026-11-28
+
+"Left for `PLAN_1.md`" is now recorded in ADR 0036 (`enforcement`), ADR 0037
+(checked forms, `{Op}Rhs` dispatch), ADR 0038 (enum storage), ADR 0039
+(`unsafe_code`) and ADR 0040 (friends with a typekin domain). Each item there
+is resolved as its `PLAN_1.md` phase lands; none is implemented yet.
+
 ## Sources
 
 - `PLAN_2.md` (2026-11-08) and the omp session of 2026-11-09 that applied it

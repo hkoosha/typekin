@@ -602,6 +602,27 @@ callback's `make` or `try_make`. Below `panic_at = anything` the output is
 division by zero). Rust checks the callback's visibility, signature, and
 constness. In a const operator, the callback must itself be const-callable.
 
+When the raw result is the output, name the wrapper's primitive instead of a
+callback:
+
+```rust
+#[typekin::point(domain = f64::MIN..=f64::MAX, produce = f64)]
+struct Reading(f64);
+
+fn main() {
+    let high = Reading::try_make(f64::MAX).unwrap();
+    let low = Reading::try_make(f64::MIN).unwrap();
+    let difference: f64 = high - low;
+    assert_eq!(difference, f64::INFINITY);
+}
+```
+
+`produce = f64` behaves like `produce = identity(_) -> f64`: the same
+arithmetic, `Result<f64, _>` below `panic_at = anything`, no assignment
+operators, and facets may override it. It must name the wrapper's own primitive;
+use a callback to convert to another. No profile defaults to it: an unsigned
+point such as `Row(u32)` would underflow on `10 - 50`.
+
 Profiles select the ordinary arithmetic policy and default API surface:
 
 | Profile | Arithmetic | Ordering |

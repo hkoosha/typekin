@@ -25,7 +25,7 @@ use syn::parse::{
 use syn::spanned::Spanned as _;
 
 use crate::integral_proof::ProveItem;
-use crate::zz_conv::SelfConverter;
+use crate::zz_conv::Produce;
 use crate::zz_domain_float::MathProvider;
 use crate::zz_flags::{
     Flag,
@@ -171,6 +171,44 @@ impl PanicAt {
     }
 }
 
+/// `enforcement = lax | invariant | strict`: who checks a failure that
+/// panics, and when. A failure `panic_at` reports as `Err` is always checked
+/// by typekin.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum Enforcement {
+    /// rustc's checks follow the build; typekin's own checks on infallible
+    /// paths run only with `debug_assertions`.
+    Lax,
+    /// rustc's checks follow the build; typekin's own checks always run.
+    #[default]
+    Invariant,
+    /// Typekin checks every precondition itself, before the operation, in
+    /// every build.
+    Strict,
+}
+
+impl Named for Enforcement {
+    const TABLE: &'static [(Self, &'static str)] = &[
+        (Self::Lax, "lax"),
+        (Self::Invariant, "invariant"),
+        (Self::Strict, "strict"),
+    ];
+
+    fn index(self) -> usize {
+        return self as usize;
+    }
+}
+
+// Every row of `TABLE` is at its variant's index.
+const _: () = {
+    let table = Enforcement::TABLE;
+    let mut index = 0;
+    while index < table.len() {
+        assert!(table[index].0 as usize == index);
+        index += 1;
+    }
+};
+
 /// What a form does with a body that may fail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Translation {
@@ -204,13 +242,16 @@ pub(crate) fn translate(
 }
 
 /// The settings that hold for a whole wrapper: `konst`, the resolved
-/// `konst_*` settings, `panic_at`, and `error`.
+/// `konst_*` settings, `panic_at`, `enforcement`, and `error`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
     pub(crate) konsts: KonstFlags,
     /// `panic_at = ...`: what generated code may still panic on.
     pub(crate) panic_at: PanicAt,
+    /// `enforcement = ...` with the span of its value; `None` is the
+    /// default, `invariant`.
+    pub(crate) enforcement: Option<(Enforcement, Span)>,
     /// `error = ...`: the error type of fallible results.
     pub(crate) error: zz::ErrorChoice,
 }
@@ -225,6 +266,10 @@ impl WrapperWide {
         match attr {
             Key::Konst => self.konst = rest.parse()?,
             Key::PanicAt => self.panic_at = zz::parse_choice(rest)?,
+            Key::Enforcement => {
+                let span = rest.span();
+                self.enforcement = Some((zz::parse_choice(rest)?, span));
+            }
             Key::Error => self.error = zz::parse_error(rest)?,
             _ => return Ok(false),
         }
@@ -232,11 +277,28 @@ impl WrapperWide {
         return Ok(true);
     }
 
-    /// Takes the constness of the `outer` family this wrapper is nested in:
-    /// each `konst_*` flag takes the outer value, and a disagreeing nested
-    /// explicit setting fails at its span. `panic_at` stays: no outer family
-    /// has one; so does `error`. Call after `Cfg::resolve`, which clears the
-    /// konst flags.
+    /// What the settings rule out together: `lax` guards only checks that
+    /// panic, and below `panic_at = anything` every validation is reported
+    /// instead.
+    fn validate(&self) -> syn::Result<()> {
+        if let Some((Enforcement::Lax, span)) = self.enforcement
+            && self.panic_at.fallible()
+        {
+            return span.fail(format!(
+                "enforcement = lax guards checks that panic; panic_at = {} \
+                reports every validation failure, which leaves nothing to \
+                guard",
+                self.panic_at.name(),
+            ));
+        }
+        return Ok(());
+    }
+
+    /// Takes the constness and `enforcement` of the `outer` family this
+    /// wrapper is nested in: each `konst_*` flag takes the outer value, and
+    /// a disagreeing nested explicit setting fails at its span. `panic_at`
+    /// stays: no outer family has one; so does `error`. Call after
+    /// `Cfg::resolve`, which clears the konst flags.
     pub(crate) fn embed(
         &mut self,
         outer: &Self,
@@ -255,6 +317,7 @@ impl WrapperWide {
             self.konsts.insert(flag, required, Span::call_site());
         }
         self.konst = outer.konst;
+        self.enforcement = outer.enforcement;
         return Ok(());
     }
 }
@@ -275,7 +338,7 @@ enum Owner {
 struct Level<'a> {
     flags: IntegralFlags,
     arithmetic: Arithmetic,
-    produce: &'a SelfConverter,
+    produce: &'a Produce,
     owner: Owner,
 }
 
@@ -332,7 +395,7 @@ pub(crate) struct Cfg {
     pub(crate) flags: IntegralFlags,
     pub(crate) non_zero: NonZeroPolicy,
     wrapping_storage: bool,
-    pub(crate) ty_out: SelfConverter,
+    pub(crate) ty_out: Produce,
     pub(crate) profile: Profiles,
     pub(crate) facets: Vec<FacetCfg>,
     /// Every operator's slots: the facets' rows from `resolve`, the root's
@@ -923,7 +986,8 @@ impl Cfg {
     }
 
     /// Settles what depends on the declaration: resolves the domain for
-    /// the value type, then `Neg`'s, `core_ascii`'s, `proven`'s, and
+    /// the value type, checks that a primitive `produce` names it, then
+    /// `Neg`'s, `core_ascii`'s, `proven`'s, and
     /// `AsRef`'s defaults, the root's slots (`generic`: the wrapper has
     /// generic parameters), and the `Default` typekin generates.
     pub(crate) fn settle(
@@ -932,6 +996,12 @@ impl Cfg {
         generic: bool,
     ) -> syn::Result<()> {
         self.validation.resolve(raw, self.math)?;
+        self.ty_out.check_raw(raw)?;
+        for facet in &self.facets {
+            if let Some(produce) = &facet.ty_out {
+                produce.check_raw(raw)?;
+            }
+        }
         self.settle_neg(raw)?;
         self.settle_ascii(raw)?;
         self.settle_proven(raw)?;
@@ -1099,6 +1169,7 @@ impl Cfg {
     }
 
     pub(crate) fn resolve(&mut self) -> syn::Result<()> {
+        self.wide.validate()?;
         self.check_kind_settings()?;
         self.resolve_non_zero();
         self.resolve_layers();

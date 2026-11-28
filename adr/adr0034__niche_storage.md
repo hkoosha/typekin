@@ -744,6 +744,12 @@ to `cmp edi, 2147483641`.
 - Bitflag value types, enum storage and pattern types interact only through the
   precedence above.
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned)
+
+- Niche storage's place in the storage precedence: enum (ADR 0038, pending
+  Q21), then `NonZero`, then niche storage, then `Wrapping`; one storage type
+  per wrapper.
+
 ## Sources
 
 - Measurements and assembly from 2026-11-08: the throwaway crate

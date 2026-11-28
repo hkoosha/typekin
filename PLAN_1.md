@@ -1,7 +1,9 @@
 # PLAN_1: check levels, operation forms, and removing checks
 
-Status (2026-11-28): design only, nothing implemented. Written on 2026-11-08,
-reworked on 2026-11-28 against the tree after three later decisions:
+Status (2026-11-28): Phase 0 (the ADRs of §12) and Phase 1 (parsing
+`enforcement`, its rejections and R12) implemented; Phases 2-10 not started.
+Written on 2026-11-08, reworked on 2026-11-28 against the tree after three
+later decisions:
 
 - ADR 0028, `panic_at = anything | arithmetic | overflow | nothing` (amended
   2026-11-28: `of` stays for `Within` friends);

@@ -85,6 +85,11 @@ protected the type's own field.
 - Embedded `tree` output stays beside the module, and the module sees it through
   `use super::*`.
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- `blind_trust_visibility` goes with blind trust (L17, ADR 0040); the rules
+  above for `_blind_trust` constructors stop applying once it lands.
+
 ## Sources
 
 - `git show 66ecab3:float-plan.md`: §3.4, D19, §12 (rejected list), §2.8

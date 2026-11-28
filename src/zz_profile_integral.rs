@@ -27,7 +27,7 @@ use crate::integral_cfg::{
     IntegralFlag,
     IntegralFlags,
 };
-use crate::zz_conv::SelfConverter;
+use crate::zz_conv::Produce;
 use crate::zz_flags::FlagSettings;
 use crate::zz_friend::{
     Capability,
@@ -485,7 +485,7 @@ impl Parse for Profiles {
 pub(crate) struct FacetCfg {
     pub(crate) profile: Profiles,
     pub(crate) friends: BTreeSet<Friend>,
-    pub(crate) ty_out: Option<SelfConverter>,
+    pub(crate) ty_out: Option<Produce>,
 }
 
 impl Debug for FacetCfg {
@@ -589,7 +589,7 @@ pub(crate) enum RhsKind {
 pub(crate) struct Slot {
     pub(crate) rhs: RhsKind,
     pub(crate) arithmetic: Arithmetic,
-    pub(crate) produce: SelfConverter,
+    pub(crate) produce: Produce,
     /// The operator itself: its owner has the `math_*` flag on.
     pub(crate) regular: bool,
     /// `{Op}Assign`: its owner has the `assign_*` flag on and the output

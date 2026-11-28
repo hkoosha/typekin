@@ -88,6 +88,13 @@ Constness is public API, so typekin must not change it behind the caller's back.
 - Open: `with_const_map_fn` remains next to `konst_map` only for compatibility,
   which goes against the no-compatibility rule (`PLAN_3.md`).
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- Checked forms become `checked_op<R>` through `{Op}Rhs`, `const` exactly when
+  their operator is, so stable `const` code loses today's `checked_*` forwards
+  (Q42, ADR 0037).
+- `helper_konst` no longer covers operation helpers, which go (L16).
+
 ## Sources
 
 - omp session 01a148ff (2026-10-17)

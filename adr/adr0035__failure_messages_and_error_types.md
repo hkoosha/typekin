@@ -126,6 +126,12 @@ in a crate with many wrappers did not say which one failed.
   `invalid value` before). It carries no value, like the panics.
 - Bitflag's enum `FromStr` keeps `()`: `error` configures the value type.
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned)
+
+- `strict`'s prechecks panic with the existing `Failure::Arithmetic` and
+  `Failure::Overflow` rows, and the `lax` guard asserts with the literal of the
+  check it guards; no new message (L32 superseded by this ADR; ADR 0036).
+
 ## Sources
 
 - omp session 2026-11-28 (`PLAN_ERROR_MSG.md`, its implementation and the

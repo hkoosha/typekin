@@ -82,7 +82,8 @@ mod unit;
 /// - `produce = CALLBACK(_) -> Type`: operators output `CALLBACK(raw)`, the
 ///   raw result, computed with the slot's arithmetic but never validated as
 ///   `Self` (a point's difference need not be a position); the target
-///   validates
+///   validates. `produce = P`, the wrapper's primitive (`produce = f64`),
+///   outputs the raw result itself
 /// - `profile = PROFILE | [PROFILE, ...]`
 /// - `facet = FACET | [FACET, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`

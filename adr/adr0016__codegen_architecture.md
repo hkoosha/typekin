@@ -154,6 +154,11 @@ are organised. Several of them were tried the other way first.
 - **No compat code:** breaking syntax changes ship with no migration
   diagnostics.
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- The operation-helper layer goes: each form carries its own body, shared per
+  right-hand side through `{Op}Rhs` (L16, ADR 0037).
+
 ## Sources
 
 - Commits `455cb27`, `3468e9a` (lang DSL); `arena/DEDUP.md` ("Deliberate

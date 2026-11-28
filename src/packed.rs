@@ -48,6 +48,7 @@ use syn::{
 
 use crate::integral::StoragePlan;
 use crate::integral_cfg::{
+    Enforcement,
     IntegralFlag,
     IntegralFlags,
     IntegralName,
@@ -85,6 +86,7 @@ use crate::zz_lib::{
     Site,
     lint_scope,
     one_or_list,
+    parse_choice,
     parse_error,
     parse_inner,
     reject_generics,
@@ -1403,6 +1405,10 @@ impl Cfg {
             Key::HideIn => self.hide_in = rest.parse()?,
             Key::ValuesName => self.values_name = Some(rest.parse()?),
             Key::Error => self.error = parse_error(rest)?,
+            // Accepted and ignored: a record has no operations to check.
+            Key::Enforcement => {
+                let _: Enforcement = parse_choice(rest)?;
+            }
             Key::With | Key::Without => {
                 reject_integral_flags(rest)?;
                 self.settings.parse(rest, key == Key::With, &GRAMMAR)?;

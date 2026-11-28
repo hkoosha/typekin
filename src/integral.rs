@@ -41,7 +41,7 @@ use crate::integral_proof::ProofMemo;
 use crate::integral_within::WithinProof;
 use crate::zz_conv::{
     OperatorOutput,
-    SelfConverter,
+    Produce,
 };
 use crate::zz_friend::{
     Capability,
@@ -597,30 +597,21 @@ impl IntegralTarget {
 
     pub(crate) fn operator_output(
         &self,
-        configuration: &SelfConverter,
+        configuration: &Produce,
         external: bool,
         failure: Option<&TokenStream>,
     ) -> OperatorOutput {
-        let ty = if configuration.is_self() {
-            if external {
-                self.ty()
+        let (ty, conversion) = match configuration {
+            Produce::Wrapper(_) if external => (self.ty(), None),
+            Produce::Wrapper(_) => (quote! { Self }, None),
+            Produce::Raw { ty, .. } => (quote! { #ty }, None),
+            Produce::Callback { conversion, target } => {
+                let ty = match external {
+                    true => self.external_type(target),
+                    false => quote! { #target },
+                };
+                (ty, Some(self.qualify_path(conversion)))
             }
-            else {
-                quote! { Self }
-            }
-        }
-        else if external {
-            self.external_type(&configuration.target)
-        }
-        else {
-            let ty = &configuration.target;
-            quote! { #ty }
-        };
-        let conversion = if configuration.is_self() {
-            TokenStream::new()
-        }
-        else {
-            self.qualify_path(&configuration.conversion)
         };
         return OperatorOutput::of(
             configuration,

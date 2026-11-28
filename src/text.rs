@@ -380,7 +380,7 @@ impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut this = Self::new(Konst::default(), true);
 
-        zz::parse_inner(input, zz::Site::Root, |attr, rest| {
+        zz::parse_inner(input, zz::Site::Text, |attr, rest| {
             match attr {
                 Key::Std => this.std = rest.parse::<LitBool>()?.value,
                 Key::Konst => {

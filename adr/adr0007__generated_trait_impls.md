@@ -83,6 +83,14 @@ choices look like simplifiable boilerplate; this records why they are not.
 - A bitflag value's `Display` is not interchangeable with its integer's; use
   `raw()` with integer formatting for that.
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- `Step` overrides `forward` and `backward` through `Maker::compute` (R13,
+  ADR 0037); today core's always-panicking default applies (`PLAN_9.md` B3,
+  B4). `with = range` is an error at `panic_at = nothing`.
+- Operator impls forward to an `{Op}Rhs` impl per right-hand side for every
+  wrapper, not only for facets (ADR 0037).
+
 ## Sources
 
 - `66ecab3:float-plan.md` §2.2, §4.4, D5; `6a9e880:prev.md` §2.2, §4.4, D5

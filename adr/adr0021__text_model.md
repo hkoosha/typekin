@@ -101,6 +101,14 @@ fail has to decide what happens to the value.
 - Operators like `Add<&str>` panic via `map` (see ADR 0022 for the
   panic-vs-`Result` rule).
 
+## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+
+- Blind trust goes from text (`with_blind_trust`, `_blind_trust`, the `unsafe`
+  friend) without a replacement (L17, ADR 0040).
+- Text rejects `enforcement` until `PLAN_1.md` Phase 10 defines its meanings
+  (L23, ADR 0036). That phase also adds text friends with a typekin text
+  domain.
+
 ## Sources
 
 - omp sessions 01a14b74 (2026-10-17), 01a14d75 (2026-10-18), 01a0f766
