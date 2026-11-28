@@ -686,10 +686,9 @@ pub fn packed(
 /// typekin removes it from the derive list and generates `Default` and
 /// `pub const EMPTY: Self` itself, both the empty `String` without a runtime
 /// check. It is accepted without validation or with a `domain` that holds
-/// `""`; a domain without `""` and a `valid` callback are errors (implement
-/// `Default` by hand through `try_make` there). Written above the attribute,
-/// the derive runs before typekin sees the item and cannot reach the hidden
-/// field.
+/// `""`; a domain without `""` and a `valid` callback are errors. Written
+/// above the attribute, the derive runs before typekin sees the item and
+/// cannot reach the hidden field.
 ///
 /// ```
 /// #[typekin::text(domain = {"", "draft"})]
@@ -698,6 +697,25 @@ pub fn packed(
 ///
 /// const BLANK: Note = Note::EMPTY;
 /// assert_eq!(Note::default(), BLANK);
+/// ```
+///
+/// With `valid` callbacks, opt in with `with = default_or_panic` (instead of
+/// the derive): `Default` validates the empty `String` through `try_make`
+/// at runtime and **panics** when the callbacks reject it. There is no
+/// `EMPTY`. Without callbacks the flag is an error: typekin decides `""`
+/// at expansion there.
+///
+/// ```
+/// fn is_short(value: &str) -> bool {
+///     return value.len() < 4;
+/// }
+///
+/// #[typekin::text(valid = is_short, with = default_or_panic)]
+/// struct Code(String);
+///
+/// fn main() {
+///     assert_eq!(Code::default().as_str(), "");
+/// }
 /// ```
 #[proc_macro_attribute]
 pub fn text(

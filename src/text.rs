@@ -86,6 +86,9 @@ pub(crate) type TextFlags = Flags<TextFlag>;
 pub(crate) enum TextFlag {
     Clone,
     Debug,
+    /// `Default` through `try_make`, panicking when validation rejects
+    /// `""`: for `valid` callbacks, which typekin cannot decide.
+    DefaultOrPanic,
     Display,
     Hash,
     Repr,
@@ -97,6 +100,7 @@ impl Flag for TextFlag {
     const ROWS: &'static [FlagRow<Self>] = &[
         FlagRow::on(Self::Clone, "clone"),
         FlagRow::on(Self::Debug, "debug"),
+        FlagRow::off(Self::DefaultOrPanic, "default_or_panic"),
         FlagRow::on(Self::Display, "display"),
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::on(Self::Repr, "repr"),
@@ -253,13 +257,44 @@ impl Cfg {
         return !matches!(self.validation, TextValidation::None);
     }
 
-    /// `#[derive(Default)]` builds `""` without a runtime check, so the
-    /// validation must admit it: no validation, or a domain holding `""`.
-    /// A callback cannot be checked here and is an error.
+    /// The `Default` typekin generates. `#[derive(Default)]` builds `""`
+    /// without a runtime check, so the validation must admit it: no
+    /// validation, or a domain holding `""`. `with = default_or_panic`
+    /// validates `""` at runtime instead, which only a `valid` callback
+    /// needs: typekin decides every other validation here.
     fn check_default(
         &self,
-        derive: &Path,
+        derive: Option<&Path>,
     ) -> syn::Result<()> {
+        if let Some((true, span)) = self.settings.flag(TextFlag::DefaultOrPanic)
+        {
+            if let Some(derive) = derive {
+                return derive.fail(
+                    "`with = default_or_panic` generates `Default`; remove \
+                    `#[derive(Default)]`",
+                );
+            }
+            return match &self.validation {
+                TextValidation::Callbacks(_) => Ok(()),
+                TextValidation::Values(values)
+                    if !values.iter().any(|it| it.value().is_empty()) =>
+                {
+                    span.fail(
+                        "`default_or_panic` would always panic: the domain \
+                        does not admit \"\"",
+                    )
+                }
+                _ => span.fail(
+                    "`default_or_panic` is for `valid` callbacks; the \
+                    validation admits \"\", so use `#[derive(Default)]`",
+                ),
+            };
+        }
+        let Some(derive) = derive
+        else {
+            return Ok(());
+        };
+
         return match &self.validation {
             TextValidation::None => Ok(()),
             TextValidation::Values(values)
@@ -272,8 +307,9 @@ impl Cfg {
                 add \"\" to the domain or remove `Default`",
             ),
             TextValidation::Callbacks(_) => derive.fail(
-                "Typekin cannot generate default when a validation callback \
-                exists. Manually implement the default",
+                "`Default` cannot be derived with a `valid` callback; use \
+                `with = default_or_panic` for a `Default` that panics when \
+                validation rejects \"\", or implement `Default` by hand",
             ),
         };
     }
@@ -437,9 +473,7 @@ impl TextMaker {
             return field.ty.fail(shape_error);
         }
         let default = zz::take_derive(&mut item.attrs, &DEFAULT_TRAIT)?;
-        if let Some(derive) = &default {
-            cfg.check_default(derive)?;
-        }
+        cfg.check_default(default.as_ref())?;
 
         return Ok(Self {
             ty: item.ident.clone(),
@@ -898,6 +932,33 @@ impl TextMaker {
         };
     }
 
+    /// `Default` for `with = default_or_panic`: the empty `String` through
+    /// `try_make`, panicking when validation rejects it. No `EMPTY`: the
+    /// callbacks decide only at runtime.
+    fn make_default_or_panic(&self) -> TokenStream {
+        if !self.cfg.flags.has(TextFlag::DefaultOrPanic) {
+            return TokenStream::new();
+        }
+        let ty = &self.ty;
+        let ty_string = &self.ty_string;
+        let made = zz::unwrap_or_panic(
+            quote! { Self::try_make(#ty_string::new()) },
+            "invalid default text: validation rejects \"\"",
+        );
+        let FnAttrs { track_caller, .. } =
+            FnAttrs::of(self.validation_panics(), Output::Unmarked);
+
+        return quote! {
+            impl ::core::default::Default for #ty {
+                #[inline(always)]
+                #track_caller
+                fn default() -> Self {
+                    return #made;
+                }
+            }
+        };
+    }
+
     fn make_display(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::Display) {
             return TokenStream::new();
@@ -1123,6 +1184,7 @@ impl TextMaker {
             self.make_comparison(),
             self.make_conversions(),
             self.make_default(),
+            self.make_default_or_panic(),
             self.make_display(),
             self.make_friendship(),
             self.make_blind_trust(),

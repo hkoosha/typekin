@@ -28,8 +28,9 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "Typekin cannot generate default when a validation callback \
-            exists. Manually implement the default",
+            "`Default` cannot be derived with a `valid` callback; use \
+            `with = default_or_panic` for a `Default` that panics when \
+            validation rejects \"\", or implement `Default` by hand",
         );
         assert_eq!(
             error.span().start().column,
@@ -53,6 +54,73 @@ mod tests {
             error.span().start().column,
             source.find("Default").unwrap(),
             "{source}",
+        );
+    }
+
+    #[test]
+    fn default_or_panic_rejects_a_derived_default_at_the_derive() {
+        let input = "valid = is_slug, with = default_or_panic";
+        let source = "#[derive(Default)] struct Slug(String);";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "`with = default_or_panic` generates `Default`; remove \
+            `#[derive(Default)]`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            source.find("Default").unwrap(),
+            "{source}",
+        );
+    }
+
+    #[test]
+    fn default_or_panic_rejects_text_without_validation() {
+        let input = "with = default_or_panic";
+        let source = "struct Note(String);";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "`default_or_panic` is for `valid` callbacks; the validation \
+            admits \"\", so use `#[derive(Default)]`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("default_or_panic").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn default_or_panic_rejects_a_domain_admitting_the_empty_text() {
+        let input = r#"domain = {"", "draft"}, with = default_or_panic"#;
+        let source = "struct Tag(String);";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "`default_or_panic` is for `valid` callbacks; the validation \
+            admits \"\", so use `#[derive(Default)]`",
+        );
+    }
+
+    #[test]
+    fn default_or_panic_rejects_a_domain_without_the_empty_text() {
+        let input = r#"domain = {"draft"}, with = default_or_panic"#;
+        let source = "struct Tag(String);";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "`default_or_panic` would always panic: the domain does not \
+            admit \"\"",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("default_or_panic").unwrap(),
+            "{input}",
         );
     }
 

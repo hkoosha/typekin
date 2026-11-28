@@ -1358,4 +1358,27 @@ mod default {
         assert_not_impl!(FullyGeneratedText: Default);
         assert_no_associated_fn!(FullyGeneratedText, EMPTY);
     }
+
+    #[test]
+    fn default_or_panic_builds_the_empty_text() {
+        let text = DefaultOrPanicShort::default();
+
+        assert_eq!(text.as_str(), "");
+        assert_eq!(text.capacity(), 0);
+    }
+
+    #[test]
+    fn default_or_panic_panics_when_validation_rejects_empty() {
+        assert_panics(DefaultOrPanicSlug::default);
+    }
+
+    #[test]
+    fn default_or_panic_has_no_empty_constant() {
+        assert_no_associated_fn!(DefaultOrPanicShort, EMPTY);
+    }
+
+    #[test]
+    fn callback_text_without_the_flag_has_no_default() {
+        assert_not_impl!(CallbackText: Default);
+    }
 }

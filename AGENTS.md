@@ -215,7 +215,10 @@ constness, and runtime cost as API behavior.
   typekin generates `Default` and `pub const EMPTY: Self` as the empty
   `String` without a runtime check, decided at expansion: allowed without
   validation or with a `domain` holding `""`, an error at `Default` otherwise,
-  and always an error with `valid` callbacks.
+  and always an error with `valid` callbacks. For those, the opt-in
+  `with = default_or_panic` (instead of the derive) generates a `Default`
+  that validates `""` through `try_make` at runtime and panics on rejection,
+  without `EMPTY`; beside the derive or without callbacks it is an error.
 - The generated API cannot prevent direct access to a caller-declared public
   field. Keep validated value fields private for an external invariant boundary.
 - `hide_in` is on by default for `integral` (and its profile entry points),

@@ -49,6 +49,13 @@ fail has to decide what happens to the value.
   types with a callback to have default"; the hand-written `Default` through
   `try_make` stays the way there. A derive above the attribute runs before
   typekin and is not seen.
+- **`with = default_or_panic` for callback types** (2026-11-28). Opt-in
+  replacement for the derive: `Default` calls `try_make(String::new())` and
+  panics when the callbacks reject `""`; no `EMPTY`, which cannot run the
+  callbacks. The name states the panic, as `_or_panic` does elsewhere. It is
+  an error beside `#[derive(Default)]` and without callbacks, where typekin
+  decides `""` at expansion (always valid, or always a panic). The derive
+  with a callback stays an error and names the flag.
 
 ## Rejected alternatives
 
@@ -75,9 +82,9 @@ fail has to decide what happens to the value.
   live wrapper valid after validation failure or panic", which needs a clone.
 - **Literal macro for text.** "Owned `String` construction is not const on
   stable." (`EMPTY` is the exception: the empty `String` is const.)
-- **A validating, panicking `Default` for callback types.** Offered as the
-  generated fallback; the user chose an error, so the panic stays in code the
-  user writes.
+- **A validating, panicking `Default` for callback types by default.** Offered
+  as the generated fallback; the user first chose an error, then the opt-in
+  `default_or_panic` above, so the panic is never implicit.
 - **"Text doesn't allocate itself" in README.** Too broad:
   `try_from_str`/`From<&str>` call `String::from`, `map` and push may
   reallocate.

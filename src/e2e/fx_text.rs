@@ -151,6 +151,18 @@ pub(crate) struct DefaultByPath(String);
 #[derive(Default, Debug)]
 pub(crate) struct DefaultWithDebug(String);
 
+pub(crate) fn is_short(value: &str) -> bool {
+    return value.len() < 4;
+}
+
+/// A callback admitting `""`: `Default` validates it at runtime.
+#[typekin::text(valid = is_short, with = default_or_panic)]
+pub(crate) struct DefaultOrPanicShort(String);
+
+/// A callback rejecting `""`: `Default` panics.
+#[typekin::text(valid = is_slug, with = default_or_panic)]
+pub(crate) struct DefaultOrPanicSlug(String);
+
 #[typekin::text(without = display)]
 pub(crate) struct NoDisplayText(String);
 
