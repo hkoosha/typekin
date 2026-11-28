@@ -282,9 +282,7 @@ mod __seq_point {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("SeqPoint: map result rejected")
                     }
                 };
             }
@@ -999,9 +997,7 @@ mod __seq_offset {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("SeqOffset: map result rejected")
                     }
                 };
             }
@@ -2543,9 +2539,7 @@ mod __wrapping_counter {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("WrappingCounter: map result rejected")
                     }
                 };
             }
@@ -4798,7 +4792,7 @@ mod __non_zero_serial {
                             Some(value) => value,
                             None => {
                                 core::panic!(
-                                    "zero cannot be stored by this integral type"
+                                    "NonZeroSerial: zero cannot be stored"
                                 )
                             }
                         },
@@ -4821,9 +4815,7 @@ mod __non_zero_serial {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("NonZeroSerial: map result not in 1..")
                     }
                 };
             }
@@ -5174,7 +5166,7 @@ mod __non_zero_serial {
                             Some(value) => value,
                             None => {
                                 core::panic!(
-                                    "zero cannot be stored by this integral type"
+                                    "NonZeroSerial: zero cannot be stored"
                                 )
                             }
                         },
@@ -5194,14 +5186,12 @@ mod __non_zero_serial {
                     ) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("NonZeroSerial: zero cannot be stored")
                         }
                     }))
                 }
                 else {
-                    core::panic!("invalid value")
+                    core::panic!("NonZeroSerial: value not in 1..")
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -5215,9 +5205,7 @@ mod __non_zero_serial {
                     match core::num::NonZeroU32::new(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("NonZeroSerial: zero cannot be stored")
                         }
                     },
                 ));
@@ -5249,14 +5237,12 @@ mod __non_zero_serial {
                     ) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("NonZeroSerial: zero cannot be stored")
                         }
                     }))
                 }
                 else {
-                    core::panic!("operation produced an invalid value")
+                    core::panic!("NonZeroSerial: operation result not in 1..")
                 };
             }
             #[must_use]
@@ -5269,7 +5255,7 @@ mod __non_zero_serial {
                             Some(value) => value,
                             None => {
                                 core::panic!(
-                                    "zero cannot be stored by this integral type"
+                                    "NonZeroSerial: zero cannot be stored"
                                 )
                             }
                         },
@@ -5353,7 +5339,7 @@ mod __non_zero_serial {
                             Some(value) => value,
                             None => {
                                 core::panic!(
-                                    "zero cannot be stored by this integral type"
+                                    "NonZeroSerial: zero cannot be stored"
                                 )
                             }
                         },

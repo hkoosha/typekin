@@ -2961,7 +2961,7 @@ mod profiles {
     }
 
     #[test]
-    #[should_panic(expected = "operation overflowed")]
+    #[should_panic(expected = "CounterGeneration: arithmetic overflow")]
     fn counter_next_panics_past_the_maximum() {
         let last = CounterGeneration::make(u8::MAX);
 
@@ -2969,7 +2969,7 @@ mod profiles {
     }
 
     #[test]
-    #[should_panic(expected = "invalid value")]
+    #[should_panic(expected = "CounterSigned: value not in -3..=3")]
     fn counter_next_panics_past_the_domain() {
         let last = CounterSigned::try_make(3).unwrap();
 
@@ -2977,7 +2977,7 @@ mod profiles {
     }
 
     #[test]
-    #[should_panic(expected = "invalid value")]
+    #[should_panic(expected = "CounterGap: value not in 1..=9 & !{5}")]
     fn counter_next_panics_before_a_hole() {
         let before = CounterGap::try_make(4).unwrap();
 

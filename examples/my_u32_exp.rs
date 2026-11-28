@@ -1123,9 +1123,7 @@ mod __my_u32 {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("MyU32: map result rejected")
                     }
                 };
             }

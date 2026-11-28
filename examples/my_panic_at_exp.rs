@@ -436,9 +436,7 @@ mod __percent {
                     Ok(Self(match core::num::NonZeroU8::new(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("Percent: zero cannot be stored")
                         }
                     }))
                 }
@@ -663,9 +661,7 @@ mod __percent {
                     Ok(Self(match core::num::NonZeroU8::new(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("Percent: zero cannot be stored")
                         }
                     }))
                 }
@@ -684,9 +680,7 @@ mod __percent {
                     Ok(Self(match core::num::NonZeroU8::new(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("Percent: zero cannot be stored")
                         }
                     }))
                 }
@@ -728,9 +722,7 @@ mod __percent {
                     Some(Self(match core::num::NonZeroU8::new(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("Percent: zero cannot be stored")
                         }
                     }))
                 }
@@ -762,9 +754,7 @@ mod __percent {
                     Ok(Self(match core::num::NonZeroU8::new(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("Percent: zero cannot be stored")
                         }
                     }))
                 }

@@ -186,3 +186,9 @@ path = "examples/my_limit.rs"
 [[example]]
 name = "my_limit_exp"
 path = "examples/my_limit_exp.rs"
+[[example]]
+name = "my_error"
+path = "examples/my_error.rs"
+[[example]]
+name = "my_error_exp"
+path = "examples/my_error_exp.rs"

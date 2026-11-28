@@ -35,7 +35,7 @@ pub extern "C" fn raw_code(it: u32) -> bool {
         if ((it >= 1 && it < 12) || it >= 87) && it != 10 && it % 3 != 0 {
             Ok(match core::num::NonZeroU32::new(it) {
                 Some(value) => value,
-                None => panic!("zero cannot be stored by this integral type"),
+                None => panic!("Code: zero cannot be stored"),
             })
         }
         else {
@@ -51,7 +51,7 @@ pub extern "C" fn written_code(it: u32) -> bool {
         if ((it >= 1 && it < 12) || it >= 87) && it != 10 && it % 3 != 0 {
             Ok(match core::num::NonZeroU32::new(it) {
                 Some(value) => value,
-                None => panic!("zero cannot be stored by this integral type"),
+                None => panic!("Code: zero cannot be stored"),
             })
         }
         else {
@@ -73,7 +73,7 @@ pub extern "C" fn written_code64(it: i64) -> bool {
         if ((it >= -5 && it < 12) || it >= 87) && it != 10 && it % 3 != 0 {
             Ok(match core::num::NonZeroI64::new(it) {
                 Some(value) => value,
-                None => panic!("zero cannot be stored by this integral type"),
+                None => panic!("Code64: zero cannot be stored"),
             })
         }
         else {
@@ -115,7 +115,7 @@ const fn raw_bounded_body(it: i32) -> Result<core::num::NonZeroI32, i32> {
     return if it.unsigned_abs() <= 1000 && it % 7 != 0 {
         Ok(match core::num::NonZeroI32::new(it) {
             Some(value) => value,
-            None => panic!("zero cannot be stored by this integral type"),
+            None => panic!("Bounded: zero cannot be stored"),
         })
     }
     else {
@@ -136,7 +136,7 @@ pub extern "C" fn written_bounded(it: i32) -> bool {
         if it.unsigned_abs() <= 1000 && it % 7 != 0 {
             Ok(match core::num::NonZeroI32::new(it) {
                 Some(value) => value,
-                None => panic!("zero cannot be stored by this integral type"),
+                None => panic!("Bounded: zero cannot be stored"),
             })
         }
         else {
@@ -160,7 +160,7 @@ pub extern "C" fn raw_bits(it: u32) -> bool {
         if it.count_ones() == 1 || it.rem_euclid(16) == 3 {
             Ok(match core::num::NonZeroU32::new(it) {
                 Some(value) => value,
-                None => panic!("zero cannot be stored by this integral type"),
+                None => panic!("Bits: zero cannot be stored"),
             })
         }
         else {
@@ -176,7 +176,7 @@ pub extern "C" fn written_bits(it: u32) -> bool {
         if it.count_ones() == 1 || it.rem_euclid(16) == 3 {
             Ok(match core::num::NonZeroU32::new(it) {
                 Some(value) => value,
-                None => panic!("zero cannot be stored by this integral type"),
+                None => panic!("Bits: zero cannot be stored"),
             })
         }
         else {
@@ -200,7 +200,7 @@ pub extern "C" fn raw_unsorted(it: u32) -> bool {
         if (it >= 2 && it <= 4) || (it >= 8 && it < 10) {
             Ok(match core::num::NonZeroU32::new(it) {
                 Some(value) => value,
-                None => panic!("zero cannot be stored by this integral type"),
+                None => panic!("Unsorted: zero cannot be stored"),
             })
         }
         else {
@@ -216,7 +216,7 @@ pub extern "C" fn written_unsorted(it: u32) -> bool {
         if (it >= 8 && it < 10) || (it >= 2 && it <= 4) {
             Ok(match core::num::NonZeroU32::new(it) {
                 Some(value) => value,
-                None => panic!("zero cannot be stored by this integral type"),
+                None => panic!("Unsorted: zero cannot be stored"),
             })
         }
         else {
@@ -239,7 +239,7 @@ pub extern "C" fn raw_overlapping(it: u32) -> bool {
     let checked: Result<core::num::NonZeroU32, u32> = if it >= 1 && it < 10 {
         Ok(match core::num::NonZeroU32::new(it) {
             Some(value) => value,
-            None => panic!("zero cannot be stored by this integral type"),
+            None => panic!("Overlapping: zero cannot be stored"),
         })
     }
     else {
@@ -255,7 +255,7 @@ pub extern "C" fn written_overlapping(it: u32) -> bool {
         if (it >= 1 && it < 5) || (it >= 3 && it < 10) {
             Ok(match core::num::NonZeroU32::new(it) {
                 Some(value) => value,
-                None => panic!("zero cannot be stored by this integral type"),
+                None => panic!("Overlapping: zero cannot be stored"),
             })
         }
         else {

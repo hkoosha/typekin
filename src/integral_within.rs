@@ -390,7 +390,7 @@ impl Maker {
         let body = self.construction(
             quote! { raw },
             Check::DebugOnly(violated),
-            OnInvalid::Panic(violated),
+            OnInvalid::Panic(violated.to_string()),
         );
         let track_caller = self.track_write();
         return quote! {

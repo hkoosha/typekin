@@ -25,8 +25,9 @@ mod __page_id {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
+                            "PageId: `",
                             ::core::stringify!($value),
-                            " is outside the domain of PageId"
+                            "` not in 1.."
                         ),
                     ),
                 }
@@ -41,8 +42,9 @@ mod __page_id {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
+                        "PageId: `",
                         ::core::stringify!($value),
-                        " is outside the domain of PageId"
+                        "` not in 1.."
                     ),
                 ),
             };
@@ -1158,9 +1160,7 @@ mod __page_id {
                     Ok(Self(match core::num::NonZeroU8::new(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("PageId: zero cannot be stored")
                         }
                     }))
                 }
@@ -1181,9 +1181,7 @@ mod __page_id {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("PageId: map result not in 1..")
                     }
                 };
             }
@@ -1405,9 +1403,7 @@ mod __page_id {
                     Ok(Self(match core::num::NonZeroU8::new(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("PageId: zero cannot be stored")
                         }
                     }))
                 }
@@ -1423,14 +1419,12 @@ mod __page_id {
                     Self(match core::num::NonZeroU8::new(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("PageId: zero cannot be stored")
                         }
                     })
                 }
                 else {
-                    core::panic!("invalid value")
+                    core::panic!("PageId: value not in 1..")
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -1443,9 +1437,7 @@ mod __page_id {
                 return Self(match core::num::NonZeroU8::new(it) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "zero cannot be stored by this integral type"
-                        )
+                        core::panic!("PageId: zero cannot be stored")
                     }
                 });
             }
@@ -1483,14 +1475,12 @@ mod __page_id {
                     Self(match core::num::NonZeroU8::new(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("PageId: zero cannot be stored")
                         }
                     })
                 }
                 else {
-                    core::panic!("operation produced an invalid value")
+                    core::panic!("PageId: operation result not in 1..")
                 };
             }
             #[must_use]
@@ -1501,9 +1491,7 @@ mod __page_id {
                     Some(Self(match core::num::NonZeroU8::new(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("PageId: zero cannot be stored")
                         }
                     }))
                 }
@@ -1541,9 +1529,7 @@ mod __page_id {
                     Ok(Self(match core::num::NonZeroU8::new(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("PageId: zero cannot be stored")
                         }
                     }))
                 }
@@ -2331,8 +2317,9 @@ mod __version {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
+                            "Version: `",
                             ::core::stringify!($value),
-                            " is outside the domain of Version"
+                            "` not in ..64"
                         ),
                     ),
                 }
@@ -2347,8 +2334,9 @@ mod __version {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
+                        "Version: `",
                         ::core::stringify!($value),
-                        " is outside the domain of Version"
+                        "` not in ..64"
                     ),
                 ),
             };
@@ -3478,9 +3466,7 @@ mod __version {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("Version: map result not in ..64")
                     }
                 };
             }
@@ -3726,7 +3712,7 @@ mod __version {
                     Self(it)
                 }
                 else {
-                    core::panic!("invalid value")
+                    core::panic!("Version: value not in ..64")
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -3771,7 +3757,7 @@ mod __version {
                     Self(value)
                 }
                 else {
-                    core::panic!("operation produced an invalid value")
+                    core::panic!("Version: operation result not in ..64")
                 };
             }
             #[must_use]
@@ -5662,9 +5648,7 @@ mod __page_state {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("PageStateValue: map result rejected")
                     }
                 };
             }
@@ -7407,9 +7391,7 @@ mod __page_header {
                     Ok(Self(match core::num::NonZeroU32::new(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("PageHeader: zero cannot be stored")
                         }
                     }))
                 }
@@ -7425,14 +7407,14 @@ mod __page_header {
                     Self(match core::num::NonZeroU32::new(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("PageHeader: zero cannot be stored")
                         }
                     })
                 }
                 else {
-                    core::panic!("invalid value")
+                    core::panic!(
+                        "PageHeader: value has unclaimed bits set or an invalid field"
+                    )
                 };
             }
             #[doc(hidden)]
@@ -7556,9 +7538,7 @@ mod __page_header {
                 return Self(match core::num::NonZeroU32::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "zero cannot be stored by this integral type"
-                        )
+                        core::panic!("PageHeader: zero cannot be stored")
                     }
                 });
             }
@@ -7619,9 +7599,7 @@ mod __page_header {
                 return Self(match core::num::NonZeroU32::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "zero cannot be stored by this integral type"
-                        )
+                        core::panic!("PageHeader: zero cannot be stored")
                     }
                 });
             }
@@ -7668,9 +7646,7 @@ mod __page_header {
                 return Self(match core::num::NonZeroU32::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "zero cannot be stored by this integral type"
-                        )
+                        core::panic!("PageHeader: zero cannot be stored")
                     }
                 });
             }
@@ -7719,9 +7695,7 @@ mod __page_header {
                 return Self(match core::num::NonZeroU32::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "zero cannot be stored by this integral type"
-                        )
+                        core::panic!("PageHeader: zero cannot be stored")
                     }
                 });
             }
@@ -7746,9 +7720,7 @@ mod __page_header {
                 return Self(match core::num::NonZeroU32::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "zero cannot be stored by this integral type"
-                        )
+                        core::panic!("PageHeader: zero cannot be stored")
                     }
                 });
             }
@@ -7774,9 +7746,7 @@ mod __page_header {
                 return Self(match core::num::NonZeroU32::new(raw) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "zero cannot be stored by this integral type"
-                        )
+                        core::panic!("PageHeader: zero cannot be stored")
                     }
                 });
             }

@@ -231,9 +231,7 @@ mod __seq_point {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("SeqPoint: map result rejected")
                     }
                 };
             }
@@ -997,9 +995,7 @@ mod __seq_offset {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("SeqOffset: map result rejected")
                     }
                 };
             }

@@ -883,11 +883,13 @@ impl Maker {
             let or_err = self.ctx.names.get(IntegralName::OrErr);
             return self.target.qualify_path(&parse_quote! { Self::#or_err });
         });
+        let error = self.ctx.error.as_ref().map(|it| quote! { #it });
         return Construction {
             blind_trust,
             or_panic,
             within,
             or_err,
+            error,
         };
     }
 }

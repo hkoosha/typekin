@@ -1095,9 +1095,7 @@ mod __my_blind_trust {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("MyBlindTrust: map result rejected")
                     }
                 };
             }

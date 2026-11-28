@@ -27,7 +27,10 @@ use syn::{
     parse_quote,
 };
 
-use crate::integral_cfg::IntegralFlag;
+use crate::integral_cfg::{
+    IntegralFlag,
+    IntegralName,
+};
 use crate::zz_flags::{
     Flag,
     FlagGrammar,
@@ -50,17 +53,20 @@ use crate::zz_hide::{
     HideIn,
 };
 use crate::zz_lib::{
+    Failure,
     FnAttrs,
     Key,
     Konst,
     KonstFamily,
     Konsts,
+    Messages,
     NUMERIC_LINTS,
     Named as _,
     Output,
     lint_scope,
     reject_generics,
     repr_transparent,
+    unit_error,
 };
 use crate::zz_lit::LitMacro;
 use crate::zz_names::{
@@ -124,7 +130,10 @@ pub(crate) fn ekran(
         let definition = envelope.lit_definition(lit);
         quote! { #definition #guard }
     });
-    let stream = maker.ekran()?;
+    let (stream, error_names) = maker.ekran()?;
+    for name in error_names {
+        envelope.export(syn::parse_quote! { pub }, name);
+    }
 
     return Ok(envelope.finish(
         quote! { #attributes #repr_attr },
@@ -191,6 +200,7 @@ fn lit_macro(
             declared,
             int.lit_name.as_ref(),
             int.lit_path.as_ref(),
+            maker.messages.around_value(Failure::Literal),
         )?)),
         true => Ok(None),
         false => match int.lit_requested() {
@@ -278,6 +288,11 @@ pub(crate) struct Maker {
     unsigned: Ident,
     konst: FlagKonst,
     value_text: ValueText,
+    /// The value type's failure messages.
+    messages: Messages,
+    /// `{Value}ParseError`, the value type's `FromStr` error under `error =
+    /// Name`.
+    parse_error: Option<Ident>,
 }
 
 impl Maker {
@@ -308,6 +323,16 @@ impl Maker {
             None => quote! { #vl::raw },
         };
         let value_text = Self::override_nested(&mut cfg);
+        let messages = Messages::new(
+            &vl,
+            cfg.int.verdict(),
+            format!("{} names and hex bits", ty.unraw()),
+        );
+        let parse_error = cfg.int.wide.error.named().map(|_| {
+            return Names::<IntegralName>::default()
+                .resolve(vl.clone(), BTreeSet::new())
+                .get(IntegralName::ParseError);
+        });
         let mut this = Self {
             seal: names.get(BitflagName::SealTrait),
             fn_conv: names.get(BitflagName::Conversion),
@@ -315,6 +340,8 @@ impl Maker {
             unsigned: format_ident!("{}", repr.unsigned().name()),
             konst: FlagKonst::new(&cfg.int),
             value_text,
+            messages,
+            parse_error,
             vl,
             el: format_ident!("{}", repr.name()),
             repr,
@@ -382,7 +409,9 @@ impl Maker {
         );
     }
 
-    pub(crate) fn ekran(mut self) -> syn::Result<TokenStream> {
+    /// The value type, its error types, then the lint scope; and the error
+    /// types' names, which `hide_in` re-exports.
+    pub(crate) fn ekran(mut self) -> syn::Result<(TokenStream, Vec<Ident>)> {
         self.cfg.int.validation.resolve(
             crate::zz_values::Num::Int(self.repr),
             crate::zz_domain_float::MathProvider::Core,
@@ -394,6 +423,14 @@ impl Maker {
         {
             return self.ty.fail("bitflag integral domain must include zero");
         }
+        if let Some(error) = self.cfg.int.wide.error.named()
+            && !self.cfg.bit.has(BitFlag::ImplValue)
+        {
+            return error.fail(
+                "`error` configures the value type's integral impls, which \
+                `without = impl_value` removes",
+            );
+        }
         let validation = self.cfg.int.validation.emit(&quote! { bits });
         let vl = self.ekran_vl();
         let vl_impl = self.ekran_vl_impl();
@@ -404,16 +441,24 @@ impl Maker {
         let iter_impl = self.ekran_iter();
         let friends = self.ekran_friendship();
         let vl_display = self.vl_display_impl();
-        let from_str = self.ekran_from_str(&validation);
+        let (from_str, parse_error) = self.ekran_from_str(&validation);
         let serde_impls = self.ekran_serde(&validation);
 
-        let impl_int = match self.cfg.bit.has(BitFlag::ImplValue) {
-            false => TokenStream::new(),
+        let pub_ = syn::parse_quote! { pub };
+        let core = match self.cfg.bit.has(BitFlag::ImplValue) {
+            false => integral::Expansion::default(),
             true => {
                 let storage = self.vl_storage();
-                integral::ekran_with(self.vl, self.el, self.cfg.int, storage)?
+                integral::ekran_with(
+                    self.vl,
+                    self.el,
+                    self.cfg.int,
+                    storage,
+                    &pub_,
+                )?
             }
         };
+        let impl_int = &core.scoped;
 
         let scope = lint_scope(
             NUMERIC_LINTS,
@@ -441,13 +486,20 @@ impl Maker {
                 #serde_impls
             },
         );
+        let errors = &core.errors;
+        let parse_error_type = parse_error.as_ref().map(|(it, _)| it);
         let it = quote::quote! {
             #vl
 
+            #errors
+            #parse_error_type
+
             #scope
         };
+        let mut error_names = core.error_names;
+        error_names.extend(parse_error.map(|(_, name)| name));
 
-        return Ok(it);
+        return Ok((it, error_names));
     }
 
     // ---------------------------------
@@ -531,7 +583,9 @@ impl Maker {
         &self,
         constructor: TokenStream,
     ) -> TokenStream {
-        let storage = self.vl_storage().storage_expression(quote! { bits });
+        let zero = self.messages.panic(Failure::Zero);
+        let storage =
+            self.vl_storage().storage_expression(quote! { bits }, &zero);
         return quote! { #constructor(#storage) };
     }
 
@@ -544,7 +598,7 @@ impl Maker {
 
         return zz::unwrap_or_panic(
             quote! { Self::try_make(bits) },
-            "invalid value",
+            &self.messages.panic(Failure::Value),
         );
     }
 
@@ -1125,24 +1179,29 @@ impl Maker {
         });
     }
 
-    /// `FromStr` for the enum (a name) and the value type (integral
-    /// `from_str`); both fail with `()`.
+    /// `FromStr` for the enum (a name), failing with `()`, and the value
+    /// type (integral `from_str`), failing with `()` or, under `error =
+    /// Name`, with `{Value}ParseError`: that type and its name come second.
     fn ekran_from_str(
         &self,
         validation: &zz::Validation,
-    ) -> Option<TokenStream> {
+    ) -> (Option<TokenStream>, Option<(TokenStream, Ident)>) {
         if !self.value_text.from_str {
-            return None;
+            return (None, None);
         }
 
         let ty = &self.ty;
         let vl = &self.vl;
+        let error = match &self.parse_error {
+            Some(name) => quote! { #name },
+            None => quote! { () },
+        };
         let body = self.flag_parse_body(
             validation,
-            |_| quote! { () },
+            |_| error.clone(),
             self.vl_of_bits(quote! { Self }),
         );
-        return Some(quote! {
+        let impls = quote! {
             impl ::core::str::FromStr for #ty {
                 type Err = ();
 
@@ -1155,7 +1214,7 @@ impl Maker {
             }
 
             impl ::core::str::FromStr for #vl {
-                type Err = ();
+                type Err = #error;
 
                 #[inline]
                 fn from_str(
@@ -1164,7 +1223,19 @@ impl Maker {
                     #body
                 }
             }
+        };
+        let parse_error = self.parse_error.as_ref().map(|name| {
+            let doc = format!(" Why text did not parse as a [`{vl}`].");
+            let error = unit_error(
+                name,
+                &quote! { pub },
+                &doc,
+                &self.messages.panic(Failure::Parse),
+                self.cfg.int.konst_for(&[Konsts::TryMake]),
+            );
+            return (error, name.clone());
         });
+        return (Some(impls), parse_error);
     }
 
     /// Bitflag serde: the name and value helpers, then `Serialize` and

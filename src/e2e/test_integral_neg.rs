@@ -19,7 +19,7 @@ mod neg {
     }
 
     #[test]
-    #[should_panic(expected = "operation overflowed")]
+    #[should_panic(expected = "Checked: arithmetic overflow")]
     fn sequential_neg_of_minimum_panics() {
         let minimum = Checked::make(i32::MIN);
 
@@ -36,7 +36,7 @@ mod neg {
     }
 
     #[test]
-    #[should_panic(expected = "invalid value")]
+    #[should_panic(expected = "NonNegative: value not in 0..=10")]
     fn neg_outside_the_domain_panics() {
         let value = NonNegative::try_make(5).unwrap();
 
@@ -44,7 +44,7 @@ mod neg {
     }
 
     #[test]
-    #[should_panic(expected = "invalid value")]
+    #[should_panic(expected = "Lopsided: value not in -10..=5")]
     fn neg_on_an_asymmetric_domain_still_validates() {
         let value = Lopsided::try_make(-10).unwrap();
 

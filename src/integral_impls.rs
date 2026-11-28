@@ -26,6 +26,7 @@ use crate::zz_friend::{
 };
 use crate::zz_lib::{
     Check,
+    Failure,
     FnAttrs,
     Konst,
     Konsts,
@@ -237,23 +238,32 @@ impl Maker {
         );
     }
 
+    /// `FromStr`: the raw type's, then validation. Its error is `()`, or
+    /// `{Type}ParseError` under `error = Name`, for every failure.
     pub(crate) fn make_from_str(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::FromStr) {
             return TokenStream::new();
         }
 
         let el = &self.el;
+        let error = match &self.ctx.error {
+            Some(_) => {
+                let name = self.ctx.names.get(IntegralName::ParseError);
+                quote! { #name }
+            }
+            None => quote! { () },
+        };
         let result = self.construction(
             quote! { value },
             Check::Validate,
-            OnInvalid::Err(quote! { () }),
+            OnInvalid::Err(error.clone()),
         );
         let track_caller = self.track_write();
         return self.impl_trait(
             false,
             quote! { ::core::str::FromStr },
             quote! {
-                type Err = ();
+                type Err = #error;
 
                 #[inline(always)]
                 #track_caller
@@ -264,7 +274,7 @@ impl Maker {
                         match <#el as ::core::str::FromStr>::from_str(source) {
                             ::core::result::Result::Ok(value) => value,
                             ::core::result::Result::Err(_) => {
-                                return ::core::result::Result::Err(());
+                                return ::core::result::Result::Err(#error);
                             }
                         };
 
@@ -453,9 +463,7 @@ impl Maker {
                 self.construction(
                     quote! { it },
                     Check::Validate,
-                    OnInvalid::Panic(
-                        "invalid default value: validation rejects zero",
-                    ),
+                    OnInvalid::Panic(self.message(Failure::Default)),
                 ),
                 FnAttrs::of(self.validation_panics(), Output::Unmarked)
                     .track_caller,

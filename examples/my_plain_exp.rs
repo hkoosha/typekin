@@ -1063,9 +1063,7 @@ mod __my_plain {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("MyPlain: map result rejected")
                     }
                 };
             }

@@ -235,7 +235,7 @@ pub fn unused<D>() -> Tagged<D> {
 
 pub(crate) const LITERAL_OUTSIDE_DOMAIN: Rejection = Rejection {
     name: "literal_rejects_a_value_outside_the_domain",
-    expected: "0 is outside the domain of Port",
+    expected: "Port: `0` not in 1..=1023",
     source: r#"
 #[typekin::integral(domain = 1..=1023)]
 pub struct Port(u16);
@@ -248,7 +248,7 @@ pub fn unused() -> Port {
 
 pub(crate) const LITERAL_FLOAT_OUTSIDE_DOMAIN: Rejection = Rejection {
     name: "literal_rejects_a_float_outside_the_domain",
-    expected: "1.5 is outside the domain of Unit",
+    expected: "Unit: `1.5` not in 0.0..=1.0",
     source: r#"
 #[typekin::float(domain = 0.0..=1.0)]
 pub struct Unit(f64);
@@ -261,7 +261,7 @@ pub fn unused() -> Unit {
 
 pub(crate) const LITERAL_FAILING_CALLBACK: Rejection = Rejection {
     name: "literal_rejects_a_value_failing_a_valid_callback",
-    expected: "3 is outside the domain of Even",
+    expected: "Even: `3` rejected by is_even",
     source: r#"
 const fn is_even(raw: u8) -> bool {
     return raw % 2 == 0;

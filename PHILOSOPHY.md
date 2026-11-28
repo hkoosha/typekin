@@ -214,18 +214,25 @@ important.
 
 ## Error Types Stay Concrete
 
-Typekin does not currently introduce generic validation-error types into every
-generated API. Doing so would spread extra type parameters and bounds throughout
+Typekin does not introduce generic validation-error types into every generated
+API. Doing so would spread extra type parameters and bounds throughout
 construction, friendship, operations, and const code.
 
-The configuration accepts only `error = ()` for now. Any other error type is a
-targeted macro error. This reserves a clean place in the grammar without
-prematurely committing to a generic public design.
+`error = ()` is the default: fallible results return the rejected raw value, an
+`Option` of it below `panic_at = anything`, or `()`. `error = Name` asks typekin
+to generate the error instead: an enum carrying the raw value where one is
+returned today, and a zero-sized error with one fixed message where `()` is.
+Both are concrete, non-generic, `Copy`, and available in `core`, and no `Result`
+grows: the opt-in buys a message and `core::error::Error`, not a different cost
+model.
 
-A possible future direction is a concrete caller-supplied error type named in
-the macro configuration. That design would need to work coherently with ranges,
-literal membership, multiple callbacks, ownership of rejected input, and const
-validation before it is accepted.
+Messages are literals built at expansion, `{Type}: {what} {validation}`, the
+same text in panics, `message()`, and the literal macro. They never format the
+bad value; only an error's `Display` writes it, when the caller asks.
+
+A caller-supplied or crate-wide error type is left to the caller: combining
+errors from several types belongs in the caller's own `From` impls, together
+with the call-site context that typekin cannot know.
 
 ## Serde Is an Explicit Call-Site Integration
 

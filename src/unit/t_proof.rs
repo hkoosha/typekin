@@ -22,8 +22,9 @@ mod tests {
             format_ident!("{}", el.name()),
             Box::new(config),
             storage,
+            &syn::Visibility::Inherited,
         )
-        .map(|it| it.to_string());
+        .map(|it| it.scoped.to_string());
     }
 
     fn proven_expansion_of(

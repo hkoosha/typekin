@@ -83,6 +83,10 @@ Its `try_make` returned either `Result<Even, u32>` or
   has no drop glue. It still grows `Result<Self, (u32, &Location)>` past 16
   bytes, so x86-64 SysV returns it through memory, and it changes the error
   type.
+- Since ADR 0035, `error = Name` replaces the raw value and `()` with generated
+  error types that keep this decision: `Copy`, no drop glue, in `core`, no
+  larger than today's error, and still without an origin. Each has a fixed
+  message naming the type and its validation.
 
 ## Sources
 

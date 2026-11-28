@@ -36,6 +36,7 @@ use crate::zz_forward::{
 };
 use crate::zz_lib::{
     Check,
+    Failure,
     FnAttrs,
     Forward,
     Konst,
@@ -504,7 +505,7 @@ impl Maker {
         let body = self.construction(
             quote! { value },
             Check::Validate,
-            OnInvalid::Panic("operation produced an invalid value"),
+            OnInvalid::Panic(self.message(Failure::Result)),
         );
 
         let FnAttrs {

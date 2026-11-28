@@ -23,8 +23,9 @@ mod __percent {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
+                            "Percent: `",
                             ::core::stringify!($value),
-                            " is outside the domain of Percent"
+                            "` not in ..=100"
                         ),
                     ),
                 }
@@ -39,8 +40,9 @@ mod __percent {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
+                        "Percent: `",
                         ::core::stringify!($value),
-                        " is outside the domain of Percent"
+                        "` not in ..=100"
                     ),
                 ),
             };
@@ -1170,9 +1172,7 @@ mod __percent {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("Percent: map result not in ..=100")
                     }
                 };
             }
@@ -1398,7 +1398,7 @@ mod __percent {
                     Self(it)
                 }
                 else {
-                    core::panic!("invalid value")
+                    core::panic!("Percent: value not in ..=100")
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -1443,7 +1443,7 @@ mod __percent {
                     Self(value)
                 }
                 else {
-                    core::panic!("operation produced an invalid value")
+                    core::panic!("Percent: operation result not in ..=100")
                 };
             }
             #[must_use]
@@ -2279,8 +2279,9 @@ mod __port {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
+                            "Port: `",
                             ::core::stringify!($value),
-                            " is outside the domain of Port"
+                            "` not in 1..=1023 | 49_152..=65_535"
                         ),
                     ),
                 }
@@ -2295,8 +2296,9 @@ mod __port {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
+                        "Port: `",
                         ::core::stringify!($value),
-                        " is outside the domain of Port"
+                        "` not in 1..=1023 | 49_152..=65_535"
                     ),
                 ),
             };
@@ -3397,9 +3399,7 @@ mod __port {
                     Ok(Self(match core::num::NonZeroU16::new(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("Port: zero cannot be stored")
                         }
                     }))
                 }
@@ -3421,7 +3421,7 @@ mod __port {
                     Ok(value) => value,
                     Err(_) => {
                         core::panic!(
-                            "mapping operation produced an invalid value"
+                            "Port: map result not in 1..=1023 | 49_152..=65_535"
                         )
                     }
                 };
@@ -3674,9 +3674,7 @@ mod __port {
                     Ok(Self(match core::num::NonZeroU16::new(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("Port: zero cannot be stored")
                         }
                     }))
                 }
@@ -3692,14 +3690,14 @@ mod __port {
                     Self(match core::num::NonZeroU16::new(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("Port: zero cannot be stored")
                         }
                     })
                 }
                 else {
-                    core::panic!("invalid value")
+                    core::panic!(
+                        "Port: value not in 1..=1023 | 49_152..=65_535"
+                    )
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -3715,9 +3713,7 @@ mod __port {
                 return Self(match core::num::NonZeroU16::new(it) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "zero cannot be stored by this integral type"
-                        )
+                        core::panic!("Port: zero cannot be stored")
                     }
                 });
             }
@@ -3752,14 +3748,14 @@ mod __port {
                     Self(match core::num::NonZeroU16::new(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("Port: zero cannot be stored")
                         }
                     })
                 }
                 else {
-                    core::panic!("operation produced an invalid value")
+                    core::panic!(
+                        "Port: operation result not in 1..=1023 | 49_152..=65_535"
+                    )
                 };
             }
             #[must_use]
@@ -3770,9 +3766,7 @@ mod __port {
                     Some(Self(match core::num::NonZeroU16::new(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("Port: zero cannot be stored")
                         }
                     }))
                 }
@@ -3831,9 +3825,7 @@ mod __port {
                     Ok(Self(match core::num::NonZeroU16::new(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("Port: zero cannot be stored")
                         }
                     }))
                 }

@@ -87,7 +87,7 @@ mod arithmetic {
     }
 
     #[test]
-    #[should_panic(expected = "invalid value")]
+    #[should_panic(expected = "Unit: value not in 0.0..=1.0")]
     fn validated_arithmetic_panics_outside_the_domain() {
         let lhs = Unit::try_make(0.75).unwrap();
         let rhs = Unit::try_make(0.5).unwrap();
@@ -96,7 +96,7 @@ mod arithmetic {
     }
 
     #[test]
-    #[should_panic(expected = "invalid value")]
+    #[should_panic(expected = "Unit: value not in 0.0..=1.0")]
     fn validated_neg_panics_outside_the_domain() {
         let value = Unit::try_make(0.5).unwrap();
 
@@ -149,7 +149,7 @@ mod validation {
     }
 
     #[test]
-    #[should_panic(expected = "mapping operation produced an invalid value")]
+    #[should_panic(expected = "Unit: map result not in 0.0..=1.0")]
     fn map_panics_on_an_invalid_result() {
         let value = Unit::try_make(0.5).unwrap();
 
@@ -701,7 +701,7 @@ mod core_float {
     }
 
     #[test]
-    #[should_panic(expected = "operation produced an invalid value")]
+    #[should_panic(expected = "Unit: operation result not in 0.0..=1.0")]
     fn core_float_operation_validates_its_result() {
         let half = Unit::try_make(0.5).unwrap();
 
@@ -716,7 +716,7 @@ mod core_float {
     }
 
     #[test]
-    #[should_panic(expected = "operation produced an invalid value")]
+    #[should_panic(expected = "Unit: operation result not in 0.0..=1.0")]
     fn from_bits_rejects_an_invalid_value() {
         let bits = 2.0_f64.to_bits();
 
@@ -853,7 +853,7 @@ mod sum_and_product {
     }
 
     #[test]
-    #[should_panic(expected = "operation produced an invalid value")]
+    #[should_panic(expected = "Unit: operation result not in 0.0..=1.0")]
     fn sum_panics_on_an_invalid_result() {
         let values = [
             0.75,
@@ -865,7 +865,7 @@ mod sum_and_product {
     }
 
     #[test]
-    #[should_panic(expected = "operation produced an invalid value")]
+    #[should_panic(expected = "AtLeastOne: operation result not in 1.0..")]
     fn empty_sum_panics_when_zero_is_invalid() {
         let empty: [AtLeastOne; 0] = [];
 
@@ -885,7 +885,7 @@ mod closed_domains {
     }
 
     #[test]
-    #[should_panic(expected = "invalid value")]
+    #[should_panic(expected = "Lopsided: value not in -1.0..0.5")]
     fn neg_on_an_asymmetric_float_domain_still_validates() {
         let lowest = Lopsided::try_make(-1.0).unwrap();
 

@@ -127,6 +127,18 @@ mod configuration {
     }
 
     #[test]
+    fn error_rejects_a_path() {
+        let it = "repr = u32, error = errors::HeaderError";
+        let error = error(it, RECORD);
+        assert_eq!(
+            error,
+            "`error` names the error type typekin generates: one identifier, \
+            not a path",
+            "{it}",
+        );
+    }
+
+    #[test]
     fn rejects_friend() {
         let it = "repr = u32, friend = _(u8) -> Make";
         let error = error(it, RECORD);

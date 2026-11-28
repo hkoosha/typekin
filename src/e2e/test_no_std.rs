@@ -34,6 +34,11 @@ mod core_only {
     fn nightly_math_float_compiles_for_a_no_std_consumer() {
         assert_compiles(&CORE_CHECKED, &NIGHTLY_MATH_FLOAT);
     }
+
+    #[test]
+    fn error_types_compile_for_a_no_std_consumer() {
+        assert_compiles(&CORE_CHECKED, &ERROR_TYPES);
+    }
 }
 
 #[cfg(test)]
@@ -43,6 +48,11 @@ mod with_alloc {
     #[test]
     fn text_compiles_for_a_no_std_alloc_consumer() {
         assert_compiles(&ALLOC_CHECKED, &TEXT);
+    }
+
+    #[test]
+    fn text_error_compiles_for_a_no_std_alloc_consumer() {
+        assert_compiles(&ALLOC_CHECKED, &TEXT_ERROR);
     }
 }
 

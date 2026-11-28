@@ -604,6 +604,9 @@ pub(crate) struct Construction {
     /// `Make` then has `try_make(self) -> Result<Target, Relation>`, the
     /// relation being the rejected value, instead of `make`.
     pub(crate) or_err: Option<TokenStream>,
+    /// `error = Name`: `try_make` returns `_or_err`'s `Result<Target,
+    /// Name>` as it is, instead of the rejected value.
+    pub(crate) error: Option<TokenStream>,
 }
 
 /// A capability trait the protocol declares, under its generated name.
@@ -760,9 +763,14 @@ fn emit_capability_declaration(
     let method = protocol.constructs(capability.capability).then(|| {
         let target = &protocol.target;
         let relation = &protocol.relation;
+        let error = protocol
+            .construction
+            .as_ref()
+            .and_then(|it| it.error.as_ref())
+            .map_or_else(|| quote! { #relation }, |it| quote! { #it });
         return match protocol.reports_failure(capability.capability) {
             true => quote! {
-                fn try_make(self) -> ::core::result::Result<#target, #relation>;
+                fn try_make(self) -> ::core::result::Result<#target, #error>;
             },
             false => quote! { fn make(self) -> #target; },
         };
@@ -850,21 +858,33 @@ fn emit_friend_capability(
                 .filter(|_| protocol.reports_failure(capability))
             {
                 let relation = &protocol.relation;
+                let checked = quote! {
+                    #or_err(::core::option::Option::Some(raw))
+                };
+                let (error, body) = match &construction.error {
+                    Some(error) => (quote! { #error }, checked),
+                    None => (
+                        quote! { #relation },
+                        quote! {
+                            match #checked {
+                                ::core::result::Result::Ok(it) => {
+                                    ::core::result::Result::Ok(it)
+                                }
+                                ::core::result::Result::Err(_) => {
+                                    ::core::result::Result::Err(raw)
+                                }
+                            }
+                        },
+                    ),
+                };
                 return quote! {
                     #[inline(always)]
                     #track_caller
                     fn try_make(
                         self,
-                    ) -> ::core::result::Result<#target, #relation> {
+                    ) -> ::core::result::Result<#target, #error> {
                         #raw
-                        return match #or_err(::core::option::Option::Some(raw)) {
-                            ::core::result::Result::Ok(it) => {
-                                ::core::result::Result::Ok(it)
-                            }
-                            ::core::result::Result::Err(_) => {
-                                ::core::result::Result::Err(raw)
-                            }
-                        };
+                        return #body;
                     }
                 };
             }

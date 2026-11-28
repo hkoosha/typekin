@@ -95,6 +95,9 @@ The user wanted wrappers whose generated code does not panic.
   validation (unreachable), compile-time layout, literal, and `Within`
   assertions, and the integer `partial_cmp(..).unwrap()` (infallible).
 - `arithmetic` and `overflow` leave Rust's panics in place by design.
+- With `error = Name` (ADR 0035) the operators' error is the generated enum
+  instead of `Option<Raw>`: `Invalid(raw)` for `Some(raw)`, `Arithmetic` for
+  `None`, in the same size; the branches are unchanged.
 
 ## Sources
 

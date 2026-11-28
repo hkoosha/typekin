@@ -8,7 +8,11 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::quote;
+use quote::{
+    ToTokens as _,
+    quote,
+};
+use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
     ParseStream,
@@ -42,6 +46,7 @@ use crate::zz_hide::{
     HideIn,
 };
 use crate::zz_lib::{
+    Failure,
     FnAttrs,
     Form,
     Forward,
@@ -161,6 +166,26 @@ impl Debug for TextValidation {
     }
 }
 
+impl TextValidation {
+    /// What validation demands, for failure messages: `rejected by
+    /// {callbacks}` or `not in {"tcp", "udp"}`; `None` without validation.
+    fn verdict(&self) -> Option<String> {
+        return match self {
+            Self::None => None,
+            Self::Callbacks(callbacks) => {
+                Some(format!("rejected by {}", zz::callback_names(callbacks)))
+            }
+            Self::Values(values) => {
+                let values = values
+                    .iter()
+                    .map(|it| it.to_token_stream().to_string())
+                    .collect::<Vec<_>>();
+                Some(format!("not in {{{}}}", values.join(", ")))
+            }
+        };
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct Cfg {
     pub(crate) konst: Konst,
@@ -173,6 +198,8 @@ pub(crate) struct Cfg {
     pub(crate) friends: BTreeSet<Friend>,
     pub(crate) flags: TextFlags,
     pub(crate) hide_in: crate::zz_hide::HideIn,
+    /// `error = Name`: the zero-sized error of fallible results.
+    pub(crate) error: zz::ErrorChoice,
 }
 
 impl Cfg {
@@ -321,6 +348,7 @@ impl Cfg {
             friends: BTreeSet::new(),
             flags: Default::default(),
             hide_in: Default::default(),
+            error: zz::ErrorChoice::Unit,
         };
     }
 }
@@ -358,7 +386,7 @@ impl Parse for Cfg {
                 Key::Konst => {
                     this.konst = rest.parse()?;
                 }
-                Key::Error => zz::parse_unit_error(rest)?,
+                Key::Error => this.error = zz::parse_error(rest)?,
                 Key::Valid => {
                     this.check_no_validation(rest)?;
                     // `valid = []` validates nothing, as no `valid`.
@@ -399,6 +427,9 @@ pub(crate) enum TextName {
     EmptyConst,
     /// A forward, keyed as `without = fn_*` is.
     Fn(Form, FnName),
+    /// `error = Name`: the zero-sized error of fallible results. Only a
+    /// chosen name is generated.
+    Error,
 }
 
 impl NameKey for TextName {
@@ -406,7 +437,7 @@ impl NameKey for TextName {
 
     fn default_name(
         self,
-        _owner: &Ident,
+        owner: &Ident,
     ) -> String {
         return match self {
             Self::MakeTrait => "TextMake".to_string(),
@@ -414,6 +445,7 @@ impl NameKey for TextName {
             Self::Fn(form, function) => {
                 format!("{}{}", form.prefix(), function.name())
             }
+            Self::Error => format!("{}Error", owner.unraw()),
         };
     }
 }
@@ -440,6 +472,10 @@ pub(crate) struct TextMaker {
     /// The `Default` taken from the item's `#[derive]`, which typekin
     /// generates instead.
     default: Option<Path>,
+    messages: zz::Messages,
+    /// The error of fallible results, as a type and as its value: `()`, or
+    /// the unit struct of `error = Name`.
+    error: TokenStream,
 }
 
 impl TextMaker {
@@ -468,16 +504,55 @@ impl TextMaker {
         }
         let default = zz::take_derive(&mut item.attrs, &zz::DEFAULT_TRAIT)?;
         cfg.check_default(default.as_ref())?;
+        zz::reject_needless_error(
+            &cfg.error,
+            cfg.has_validation(),
+            "a `domain` or a `valid` callback",
+        )?;
+        let mut names = Names::default();
+        if let Some(name) = cfg.error.named() {
+            names.choose(TextName::Error, name.clone());
+        }
+        let names = names.resolve(item.ident.clone(), BTreeSet::new());
+        let error = match cfg.error.named() {
+            Some(_) => names.get(TextName::Error).to_token_stream(),
+            None => quote! { () },
+        };
+        let messages = zz::Messages::new(
+            &item.ident,
+            cfg.validation.verdict(),
+            String::new(),
+        );
 
         return Ok(Self {
             ty: item.ident.clone(),
-            names: Names::default()
-                .resolve(item.ident.clone(), BTreeSet::new()),
+            names,
             ty_string: cfg.alloc_path(quote! { string::String }),
             item,
             cfg,
             default,
+            messages,
+            error,
         });
+    }
+
+    /// The zero-sized error of `error = Name`, declared with `visibility`
+    /// beside the type, and its name.
+    fn ekran_error(
+        &self,
+        visibility: &syn::Visibility,
+    ) -> Option<(TokenStream, Ident)> {
+        self.cfg.error.named()?;
+        let name = self.names.get(TextName::Error);
+        let doc = format!(" Why a [`{}`] could not be built.", self.ty.unraw());
+        let error = zz::unit_error(
+            &name,
+            visibility,
+            &doc,
+            &self.messages.panic(Failure::Value),
+            self.cfg.konst_for(&[Konsts::Text]),
+        );
+        return Some((error, name));
     }
 
     fn validation_condition(&self) -> TokenStream {
@@ -501,12 +576,13 @@ impl TextMaker {
         let ty = &self.ty;
         let ty_string = &self.ty_string;
         let konst = Konst::konst(self.cfg.konst_for(&[Konsts::Text]));
+        let error = &self.error;
         let validation = self.validation_condition();
         let is_valid = [syn::parse_quote! { Self::is_valid }];
         let text = quote! { value.as_str() };
         let try_make = zz::Validation::new(None, &is_valid, &text).construct(
             zz::Check::Validate,
-            zz::OnInvalid::Err(quote! { () }),
+            zz::OnInvalid::Err(error.clone()),
             quote! { Self(value) },
         );
 
@@ -521,14 +597,14 @@ impl TextMaker {
                 #[inline(always)]
                 pub #konst fn try_make(
                     value: #ty_string,
-                ) -> ::core::result::Result<Self, ()> {
+                ) -> ::core::result::Result<Self, #error> {
                     #try_make
                 }
 
                 #[inline(always)]
                 pub fn try_from_str(
                     value: &str,
-                ) -> ::core::result::Result<Self, ()> {
+                ) -> ::core::result::Result<Self, #error> {
                     return Self::try_make(#ty_string::from(value));
                 }
 
@@ -536,7 +612,7 @@ impl TextMaker {
                 pub fn map<F>(
                     self,
                     function: F,
-                ) -> ::core::result::Result<Self, ()>
+                ) -> ::core::result::Result<Self, #error>
                 where
                     F: ::core::ops::FnOnce(&mut #ty_string),
                 {
@@ -572,6 +648,7 @@ impl TextMaker {
     /// the `String` method panics on an index out of bounds or inside a
     /// character.
     fn edit_forwards(&self) -> Vec<Forward> {
+        let error = &self.error;
         let track = |panics: bool| {
             return FnAttrs::of(panics, Output::MustUseType).track_caller;
         };
@@ -584,7 +661,7 @@ impl TextMaker {
                 return quote! {
                     #[inline(always)]
                     #track_caller
-                    pub fn #name(self #parameters) -> ::core::result::Result<Self, ()> {
+                    pub fn #name(self #parameters) -> ::core::result::Result<Self, #error> {
                         return self.map(|value| value.#call);
                     }
                 };
@@ -621,7 +698,7 @@ impl TextMaker {
                 return quote! {
                     #[inline(always)]
                     #track_replace_range
-                    pub fn #name<R>(self, range: R, text: &str) -> ::core::result::Result<Self, ()>
+                    pub fn #name<R>(self, range: R, text: &str) -> ::core::result::Result<Self, #error>
                     where
                         R: ::core::ops::RangeBounds<usize>,
                     {
@@ -639,7 +716,7 @@ impl TextMaker {
             Forward::new_try(FnName::Retain, &self.names, |name| {
                 return quote! {
                     #[inline(always)]
-                    pub fn #name<F>(self, mut predicate: F) -> ::core::result::Result<Self, ()>
+                    pub fn #name<F>(self, mut predicate: F) -> ::core::result::Result<Self, #error>
                     where
                         F: ::core::ops::FnMut(char) -> bool,
                     {
@@ -654,6 +731,7 @@ impl TextMaker {
     fn read_forwards(&self) -> Vec<Forward> {
         let ty_vec = self.cfg.alloc_path(quote! { vec::Vec });
         let konst = Konst::konst(self.cfg.konst_for(&[Konsts::Text]));
+        let error = &self.error;
         let access_konst = Konst::konst(self.cfg.konst_for(&[
             Konsts::TextAccess,
             Konsts::Text,
@@ -679,12 +757,12 @@ impl TextMaker {
                 return quote! {
                     #[inline(always)]
                     #track_remove
-                    pub fn #name(self, index: usize) -> ::core::result::Result<(Self, char), ()> {
+                    pub fn #name(self, index: usize) -> ::core::result::Result<(Self, char), #error> {
                         let mut value = self.0;
                         let removed = value.remove(index);
                         return match Self::try_make(value) {
                             ::core::result::Result::Ok(value) => ::core::result::Result::Ok((value, removed)),
-                            ::core::result::Result::Err(()) => ::core::result::Result::Err(()),
+                            ::core::result::Result::Err(#error) => ::core::result::Result::Err(#error),
                         };
                     }
                 };
@@ -692,12 +770,12 @@ impl TextMaker {
             Forward::new_try(FnName::Pop, &self.names, |name| {
                 return quote! {
                     #[inline(always)]
-                    pub fn #name(self) -> ::core::result::Result<(Self, ::core::option::Option<char>), ()> {
+                    pub fn #name(self) -> ::core::result::Result<(Self, ::core::option::Option<char>), #error> {
                         let mut value = self.0;
                         let popped = value.pop();
                         return match Self::try_make(value) {
                             ::core::result::Result::Ok(value) => ::core::result::Result::Ok((value, popped)),
-                            ::core::result::Result::Err(()) => ::core::result::Result::Err(()),
+                            ::core::result::Result::Err(#error) => ::core::result::Result::Err(#error),
                         };
                     }
                 };
@@ -724,7 +802,7 @@ impl TextMaker {
         let ty = &self.ty;
         let added = zz::unwrap_or_panic(
             quote! { self.map(|value| value.push_str(text)) },
-            "invalid value from text addition",
+            &self.messages.panic(Failure::TextAdd),
         );
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.validation_panics(), Output::Unmarked);
@@ -956,9 +1034,7 @@ impl TextMaker {
         let made = zz::Validation::new(None, callbacks, &quote! { "" })
             .construct(
                 zz::Check::Validate,
-                zz::OnInvalid::Panic(
-                    "invalid default text: validation rejects \"\"",
-                ),
+                zz::OnInvalid::Panic(self.messages.panic(Failure::Default)),
                 quote! { Self(#ty_string::new()) },
             );
         let FnAttrs { track_caller, .. } =
@@ -1111,7 +1187,7 @@ impl TextMaker {
 
         let made = zz::unwrap_or_panic(
             quote! { #ty::try_make(#conv(self)) },
-            "invalid value from untrusted text friend",
+            &self.messages.panic(Failure::TextFriend),
         );
         return quote! { return #made; };
     }
@@ -1216,11 +1292,20 @@ impl TextMaker {
             .flags
             .has(TextFlag::Clone)
             .then(|| quote! { #[derive(Clone)] });
+        let error =
+            self.ekran_error(&envelope.beside()).map(|(error, name)| {
+                envelope.export(envelope.declared().clone(), name);
+                return error;
+            });
+        let scope = lint_scope(TEXT_LINTS, generated);
 
         return Ok(envelope.finish(
             quote! { #repr #derive_clone },
             item,
-            lint_scope(TEXT_LINTS, generated),
+            quote! {
+                #error
+                #scope
+            },
         ));
     }
 }

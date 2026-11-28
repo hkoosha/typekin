@@ -24,8 +24,9 @@ mod __control_revision {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
+                            "ControlRevision: `",
                             ::core::stringify!($value),
-                            " is outside the domain of ControlRevision"
+                            "` not in 1.."
                         ),
                     ),
                 }
@@ -41,8 +42,9 @@ mod __control_revision {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
+                            "ControlRevision: `",
                             ::core::stringify!($value),
-                            " is outside the domain of ControlRevision"
+                            "` not in 1.."
                         ),
                     ),
                 };
@@ -150,7 +152,7 @@ mod __control_revision {
                         Some(value) => value,
                         None => {
                             core::panic!(
-                                "zero cannot be stored by this integral type"
+                                "ControlRevision: zero cannot be stored"
                             )
                         }
                     }))
@@ -172,9 +174,7 @@ mod __control_revision {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("ControlRevision: map result not in 1..")
                     }
                 };
             }
@@ -303,7 +303,7 @@ mod __control_revision {
             pub const FIRST: Self = Self(match core::num::NonZeroU64::new(1) {
                 Some(value) => value,
                 None => {
-                    core::panic!("zero cannot be stored by this integral type")
+                    core::panic!("ControlRevision: zero cannot be stored")
                 }
             });
             #[doc = r" The value after this one: `self + 1`, which never wraps."]
@@ -317,7 +317,7 @@ mod __control_revision {
                 let it = match lhs.checked_add(rhs) {
                     Some(value) => value,
                     None => {
-                        core::panic!("operation overflowed");
+                        core::panic!("ControlRevision: arithmetic overflow");
                     }
                 };
                 return Self::_proven(it);
@@ -365,7 +365,7 @@ mod __control_revision {
                         Some(value) => value,
                         None => {
                             core::panic!(
-                                "zero cannot be stored by this integral type"
+                                "ControlRevision: zero cannot be stored"
                             )
                         }
                     }))
@@ -383,13 +383,13 @@ mod __control_revision {
                         Some(value) => value,
                         None => {
                             core::panic!(
-                                "zero cannot be stored by this integral type"
+                                "ControlRevision: zero cannot be stored"
                             )
                         }
                     })
                 }
                 else {
-                    core::panic!("invalid value")
+                    core::panic!("ControlRevision: value not in 1..")
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -402,9 +402,7 @@ mod __control_revision {
                 return Self(match core::num::NonZeroU64::new(it) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "zero cannot be stored by this integral type"
-                        )
+                        core::panic!("ControlRevision: zero cannot be stored")
                     }
                 });
             }
@@ -448,7 +446,7 @@ mod __control_revision {
                         Some(value) => value,
                         None => {
                             core::panic!(
-                                "zero cannot be stored by this integral type"
+                                "ControlRevision: zero cannot be stored"
                             )
                         }
                     }))
@@ -702,8 +700,9 @@ mod __retry {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
+                            "Retry: `",
                             ::core::stringify!($value),
-                            " is outside the domain of Retry"
+                            "` not in ..=3"
                         ),
                     ),
                 }
@@ -718,8 +717,9 @@ mod __retry {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
+                        "Retry: `",
                         ::core::stringify!($value),
-                        " is outside the domain of Retry"
+                        "` not in ..=3"
                     ),
                 ),
             };

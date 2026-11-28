@@ -154,6 +154,9 @@ pub(crate) struct LitMacro {
     /// Every type and const parameter has a default, so the plain item form
     /// can name the type without arguments.
     defaults: bool,
+    /// The failure message's two literals around the stringified constant,
+    /// which they quote in backticks.
+    around: (String, String),
 }
 
 /// The literal macro's name: `lit_name`, else the snake-cased type name with
@@ -180,13 +183,15 @@ impl NameKey for LitMacroName {
 }
 
 impl LitMacro {
-    /// `name` and `path` are the `lit_name` and `lit_path` settings.
+    /// `name` and `path` are the `lit_name` and `lit_path` settings;
+    /// `around` is the failure message around the constant.
     pub(crate) fn new(
         ty: &Ident,
         generics: &Generics,
         visibility: &Visibility,
         name: Option<&Ident>,
         path: Option<&Path>,
+        around: (String, String),
     ) -> syn::Result<Self> {
         let type_name = ty.unraw().to_string();
         let mut names = Names::default();
@@ -234,6 +239,7 @@ impl LitMacro {
             path,
             generic: !generics.params.is_empty(),
             defaults,
+            around,
         });
     }
 
@@ -387,13 +393,13 @@ impl LitMacro {
     }
 
     /// `call` evaluated, with the guard on success and a panic naming the
-    /// value and the type otherwise.
+    /// type, the value and the validation otherwise.
     fn checked(
         &self,
         call: TokenStream,
     ) -> TokenStream {
         let guard = &self.guard;
-        let message = format!(" is outside the domain of {}", self.ty);
+        let (before, after) = &self.around;
         return quote! {
             match #call {
                 ::core::result::Result::Ok(value) => {
@@ -402,7 +408,7 @@ impl LitMacro {
                 }
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
-                    ::core::concat!(::core::stringify!($value), #message),
+                    ::core::concat!(#before, ::core::stringify!($value), #after),
                 ),
             }
         };

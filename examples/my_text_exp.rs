@@ -183,7 +183,9 @@ mod __my_tag {
                 return match self.map(|value| value.push_str(text)) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!("invalid value from text addition")
+                        core::panic!(
+                            "MyTag: text addition result not in {{\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}}"
+                        )
                     }
                 };
             }
@@ -289,7 +291,9 @@ mod __my_tag {
                 return match MyTag::try_make(into_my_tag(self)) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!("invalid value from untrusted text friend")
+                        core::panic!(
+                            "MyTag: friend value not in {{\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}}"
+                        )
                     }
                 };
             }

@@ -115,6 +115,43 @@ pub fn root(value: Fraction) -> Fraction {
 "#,
 };
 
+pub(crate) const ERROR_TYPES: Case = Case {
+    name: "error_types_compile_for_a_no_std_consumer",
+    source: r#"
+#[typekin::integral(domain = 1..=9, error = DigitError)]
+pub struct Digit(u8);
+
+#[typekin::integral(konst = none, panic_at = nothing, error = CountError)]
+pub struct Count(u32);
+
+#[typekin::bitflag(repr = u8, integral = [domain = ..=3, error = PermError])]
+pub enum Perm {
+    Read = 0b01,
+    Write = 0b10,
+}
+
+pub fn build_digit(value: u8) -> Result<Digit, DigitError> {
+    return Digit::try_make(value);
+}
+
+pub fn parse_digit(value: &str) -> Result<Digit, DigitParseError> {
+    return value.parse();
+}
+
+pub fn add(lhs: Count, rhs: Count) -> Result<Count, CountError> {
+    return lhs + rhs;
+}
+
+pub fn parse_perm(value: &str) -> Result<PermValue, PermValueParseError> {
+    return value.parse();
+}
+
+pub fn as_error(error: &DigitError) -> &dyn core::error::Error {
+    return error;
+}
+"#,
+};
+
 pub(crate) static CORE_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
     return check(
         &CORE,
@@ -125,6 +162,7 @@ pub(crate) static CORE_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &VALIDATED_FLOAT,
             &FLOAT_POINT,
             &NIGHTLY_MATH_FLOAT,
+            &ERROR_TYPES,
         ]),
     );
 });
@@ -175,8 +213,32 @@ pub fn blank_note() -> Note {
 "#,
 };
 
+pub(crate) const TEXT_ERROR: Case = Case {
+    name: "text_error_compiles_for_a_no_std_alloc_consumer",
+    source: r#"
+use alloc::string::String;
+
+#[typekin::text(std = false, domain = {"tcp", "udp"}, error = ProtoError)]
+pub struct Proto(String);
+
+pub fn build_proto(value: &str) -> Result<Proto, ProtoError> {
+    return Proto::try_from_str(value);
+}
+
+pub fn as_error(error: &ProtoError) -> &dyn core::error::Error {
+    return error;
+}
+"#,
+};
+
 pub(crate) static ALLOC_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
-    return check(&ALLOC, &cases(&[&TEXT]));
+    return check(
+        &ALLOC,
+        &cases(&[
+            &TEXT,
+            &TEXT_ERROR,
+        ]),
+    );
 });
 
 // -------------------------------------------------------------------------

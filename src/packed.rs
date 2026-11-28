@@ -70,9 +70,10 @@ use crate::zz_hide::{
     HideCfg,
     HideIn,
     Hideable,
-    inner_visibility,
 };
 use crate::zz_lib::{
+    ErrorChoice,
+    Failure,
     FnAttrs,
     Key,
     Konst,
@@ -84,6 +85,7 @@ use crate::zz_lib::{
     Site,
     lint_scope,
     one_or_list,
+    parse_error,
     parse_inner,
     reject_generics,
 };
@@ -96,6 +98,7 @@ use crate::zz_runner::MkErr;
 use crate::zz_values::{
     F,
     N,
+    Num,
     Width,
 };
 use crate::{
@@ -188,18 +191,18 @@ pub(crate) fn ekran(
     let maker = Maker::new(cfg, item.ident.clone(), repr, fields)?;
 
     let declared = envelope.declared().clone();
-    let values_visibility = match envelope.is_hidden() {
-        true => inner_visibility(&declared),
-        false => declared.clone(),
-    };
+    let beside = envelope.beside();
     if maker.cfg.flags.has(PackedFlag::ValuesStruct) {
-        envelope.export(declared, maker.names.get(PackedName::Values));
+        envelope.export(declared.clone(), maker.names.get(PackedName::Values));
     }
     let attributes = maker.attributes();
     let storage = maker.storage.field_type();
     item.fields = Fields::Unnamed(parse_quote! { (#storage) });
     item.semi_token = Some(Default::default());
-    let implementation = maker.ekran(&values_visibility)?;
+    let (implementation, error_names) = maker.ekran(&beside)?;
+    for name in error_names {
+        envelope.export(declared.clone(), name);
+    }
 
     return Ok(envelope.finish(attributes, item, implementation));
 }
@@ -646,21 +649,30 @@ impl Maker {
         };
     }
 
+    /// The values struct and the error types beside the record, then the
+    /// lint scope; and the error types' names, which `hide_in` re-exports.
     fn ekran(
         self,
-        values_visibility: &Visibility,
-    ) -> syn::Result<TokenStream> {
-        let values = self.ekran_values(values_visibility);
+        visibility: &Visibility,
+    ) -> syn::Result<(TokenStream, Vec<Ident>)> {
+        let values = self.ekran_values(visibility);
         let validator = self.ekran_validator();
         let accessors = self.ekran_accessors();
         let debug = self.ekran_debug();
         let proofs = self.ekran_proofs();
-        let core =
-            integral::ekran_with(self.ty, self.el, self.int, self.storage)?;
+        let core = integral::ekran_with(
+            self.ty,
+            self.el,
+            self.int,
+            self.storage,
+            visibility,
+        )?;
+        let errors = &core.errors;
+        let scoped = &core.scoped;
         let scope = lint_scope(
             NUMERIC_LINTS,
             quote! {
-                #core
+                #scoped
 
                 #validator
 
@@ -671,11 +683,14 @@ impl Maker {
                 #proofs
             },
         );
-        return Ok(quote! {
+        let implementation = quote! {
             #values
 
+            #errors
+
             #scope
-        });
+        };
+        return Ok((implementation, core.error_names));
     }
 
     // -------------------------------------------------------------------------
@@ -764,12 +779,16 @@ impl Maker {
     /// builds check it.
     fn construct(&self) -> TokenStream {
         let valid = [self.names.get(PackedName::ValidFn).into()];
-        let storage = self.storage.storage_expression(quote! { raw });
+        let zero = self
+            .int
+            .messages(&self.ty, Num::Int(self.repr))
+            .panic(Failure::Zero);
+        let storage = self.storage.storage_expression(quote! { raw }, &zero);
         let violated = "typekin packed record invariant violated";
         return crate::zz_lib::Validation::new(None, &valid, &quote! { raw })
             .construct(
                 crate::zz_lib::Check::DebugOnly(violated),
-                crate::zz_lib::OnInvalid::Panic(violated),
+                crate::zz_lib::OnInvalid::Panic(violated.to_string()),
                 quote! { Self(#storage) },
             );
     }
@@ -1321,6 +1340,8 @@ fn integral_cfg(
         ..Default::default()
     };
     int.wide.embed(&outer)?;
+    int.wide.error = cfg.error.clone();
+    int.verdict = Some("has unclaimed bits set or an invalid field".into());
     int.hide_in = cfg.hide_in.clone();
     return Ok(Box::new(int));
 }
@@ -1334,6 +1355,8 @@ pub(crate) struct Cfg {
     pub(crate) hide_in: HideIn,
     /// `values_name = Ident`: the values struct's name.
     values_name: Option<Ident>,
+    /// `error = Name`: the error enum of `try_make`.
+    error: ErrorChoice,
     settings: FlagSettings<PackedFlag>,
     flags: PackedFlags,
 }
@@ -1351,6 +1374,7 @@ impl Parse for Cfg {
             konst: Konst::default(),
             hide_in: HideIn::default(),
             values_name: None,
+            error: ErrorChoice::Unit,
             settings: FlagSettings::default(),
             flags: PackedFlags::default(),
         };
@@ -1378,6 +1402,7 @@ impl Cfg {
             Key::Konst => self.konst = rest.parse()?,
             Key::HideIn => self.hide_in = rest.parse()?,
             Key::ValuesName => self.values_name = Some(rest.parse()?),
+            Key::Error => self.error = parse_error(rest)?,
             Key::With | Key::Without => {
                 reject_integral_flags(rest)?;
                 self.settings.parse(rest, key == Key::With, &GRAMMAR)?;

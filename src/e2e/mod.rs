@@ -24,6 +24,7 @@ pub mod machinery;
 
 mod asm_case_compile_time;
 mod asm_case_domain_int;
+mod asm_case_error;
 mod asm_case_my_f32;
 mod asm_case_my_f64;
 mod asm_case_my_i32;
@@ -39,6 +40,7 @@ mod fx_compile_fail;
 mod fx_compile_pass;
 mod fx_cross_asm;
 mod fx_domain;
+mod fx_error;
 mod fx_float;
 mod fx_friendship;
 mod fx_hide;
@@ -47,6 +49,7 @@ mod fx_integral_generic;
 mod fx_integral_neg;
 mod fx_lit;
 mod fx_marker_tree;
+mod fx_messages;
 mod fx_no_std;
 mod fx_packed;
 mod fx_panic_at;
@@ -57,6 +60,7 @@ mod fx_within;
 
 mod test_bitflag;
 mod test_domain;
+mod test_error;
 mod test_float;
 mod test_friendship;
 mod test_hide;
@@ -65,6 +69,7 @@ mod test_integral_generic;
 mod test_integral_neg;
 mod test_lit;
 mod test_marker_tree;
+mod test_messages;
 mod test_packed;
 mod test_panic_at;
 mod test_panic_location;
@@ -81,6 +86,8 @@ mod test_compile_time_asm;
 mod test_cross_asm;
 #[cfg(feature = "default")]
 mod test_domain_asm;
+#[cfg(feature = "default")]
+mod test_error_asm;
 #[cfg(feature = "default")]
 mod test_float_asm;
 #[cfg(feature = "default")]

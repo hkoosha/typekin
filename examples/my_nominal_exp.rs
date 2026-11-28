@@ -333,8 +333,9 @@ mod __header_words {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
+                            "HeaderWords: `",
                             ::core::stringify!($value),
-                            " is outside the domain of HeaderWords"
+                            "` not in 5..=15"
                         ),
                     ),
                 }
@@ -349,8 +350,9 @@ mod __header_words {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
+                        "HeaderWords: `",
                         ::core::stringify!($value),
-                        " is outside the domain of HeaderWords"
+                        "` not in 5..=15"
                     ),
                 ),
             };
@@ -431,9 +433,7 @@ mod __header_words {
                     Ok(Self(match core::num::NonZeroU8::new(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("HeaderWords: zero cannot be stored")
                         }
                     }))
                 }
@@ -449,14 +449,12 @@ mod __header_words {
                     Self(match core::num::NonZeroU8::new(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            core::panic!("HeaderWords: zero cannot be stored")
                         }
                     })
                 }
                 else {
-                    core::panic!("invalid value")
+                    core::panic!("HeaderWords: value not in 5..=15")
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -472,9 +470,7 @@ mod __header_words {
                 return Self(match core::num::NonZeroU8::new(it) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "zero cannot be stored by this integral type"
-                        )
+                        core::panic!("HeaderWords: zero cannot be stored")
                     }
                 });
             }

@@ -24,8 +24,9 @@ mod __reply_payload_limit {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
+                            "ReplyPayloadLimit: `",
                             ::core::stringify!($value),
-                            " is outside the domain of ReplyPayloadLimit"
+                            "` not in 1..=65535"
                         ),
                     ),
                 }
@@ -41,8 +42,9 @@ mod __reply_payload_limit {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
+                            "ReplyPayloadLimit: `",
                             ::core::stringify!($value),
-                            " is outside the domain of ReplyPayloadLimit"
+                            "` not in 1..=65535"
                         ),
                     ),
                 };
@@ -221,7 +223,7 @@ mod __reply_payload_limit {
                         Some(value) => value,
                         None => {
                             core::panic!(
-                                "zero cannot be stored by this integral type"
+                                "ReplyPayloadLimit: zero cannot be stored"
                             )
                         }
                     }))
@@ -244,7 +246,7 @@ mod __reply_payload_limit {
                     Ok(value) => value,
                     Err(_) => {
                         core::panic!(
-                            "mapping operation produced an invalid value"
+                            "ReplyPayloadLimit: map result not in 1..=65535"
                         )
                     }
                 };
@@ -285,7 +287,7 @@ mod __reply_payload_limit {
                         Some(value) => value,
                         None => {
                             core::panic!(
-                                "zero cannot be stored by this integral type"
+                                "ReplyPayloadLimit: zero cannot be stored"
                             )
                         }
                     }))
@@ -311,13 +313,13 @@ mod __reply_payload_limit {
                         Some(value) => value,
                         None => {
                             core::panic!(
-                                "zero cannot be stored by this integral type"
+                                "ReplyPayloadLimit: zero cannot be stored"
                             )
                         }
                     })
                 }
                 else {
-                    core::panic!("invalid value")
+                    core::panic!("ReplyPayloadLimit: value not in 1..=65535")
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -343,9 +345,7 @@ mod __reply_payload_limit {
                 return Self(match core::num::NonZeroUsize::new(it) {
                     Some(value) => value,
                     None => {
-                        core::panic!(
-                            "zero cannot be stored by this integral type"
-                        )
+                        core::panic!("ReplyPayloadLimit: zero cannot be stored")
                     }
                 });
             }
@@ -395,7 +395,7 @@ mod __reply_payload_limit {
                         Some(value) => value,
                         None => {
                             core::panic!(
-                                "zero cannot be stored by this integral type"
+                                "ReplyPayloadLimit: zero cannot be stored"
                             )
                         }
                     }))

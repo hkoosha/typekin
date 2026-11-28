@@ -24,6 +24,7 @@ pub(crate) mod friendship;
 pub(crate) mod integral;
 pub(crate) mod integral_cfg;
 pub(crate) mod integral_compute;
+pub(crate) mod integral_error;
 pub(crate) mod integral_forward;
 pub(crate) mod integral_friend;
 pub(crate) mod integral_impls;
@@ -69,9 +70,9 @@ mod unit;
 /// # Configuration
 ///
 /// - `konst = none | stable | nightly`
-/// - `valid = PATH | [PATH, ...]`, `domain = SET`, and `error = ()`. `SET`
-///   combines ranges, rosters (`{1, 3}`), multiples (`mul(3)`), and integer
-///   functions (`abs in ..=3`, `abs !in ..=3`, `count_ones in {1}`,
+/// - `valid = PATH | [PATH, ...]`, `domain = SET`, and `error = () | Name`.
+///   `SET` combines ranges, rosters (`{1, 3}`), multiples (`mul(3)`), and
+///   integer functions (`abs in ..=3`, `abs !in ..=3`, `count_ones in {1}`,
 ///   `is_power_of_two`) with `!`, `&`, `|`, and parentheses:
 ///   `domain = (1..12 | 87..) & !{10} & !mul(3)`.
 /// - `friend = SPEC | [SPEC, ...]`, where `SPEC` is
@@ -127,6 +128,31 @@ mod unit;
 /// still constructs without a runtime check. `Sum` and `Product` collect
 /// into the operators' `Result`. `unsafe` friends, `with_blind_trust`, and
 /// `default_or_panic` are errors.
+///
+/// Panics name the type, what failed, and the validation as written, as
+/// literals fixed at expansion: `IntervalMs: value not in 200..=60000`,
+/// `Ticket: arithmetic overflow`. `error = Name` generates error types for
+/// the fallible results instead of the raw value and `()`, without growing
+/// any `Result`: the enum `Name` (`Invalid(Raw)` where there is validation,
+/// `Arithmetic` below `panic_at = anything`) for `try_make`, `try_map`,
+/// `try_of`, and operators below `anything`, and the zero-sized
+/// `{Type}ParseError` for `FromStr`. `try_into_*` keeps `()`. Each has
+/// `message()`, `Display` (the enum writes the rejected value), and
+/// `core::error::Error`; `error = Name` without anything to reject is an
+/// error.
+///
+/// ```
+/// #[typekin::integral(domain = 200..=60000, error = IntervalMsError)]
+/// struct IntervalMs(u32);
+///
+/// let rejected = IntervalMs::try_make(70000).unwrap_err();
+/// assert_eq!(rejected, IntervalMsError::Invalid(70000));
+/// assert_eq!(
+///     rejected.to_string(),
+///     "IntervalMs: value 70000 not in 200..=60000",
+/// );
+/// assert_eq!("soon".parse::<IntervalMs>(), Err(IntervalMsParseError));
+/// ```
 ///
 /// `FLAG` is an integral generation, operation, friendship, storage, or
 /// `konst_*` flag. `Math` expands to `Make` and `Bit` for integral friends.
@@ -623,7 +649,9 @@ pub fn tree(
 /// `SPEC` uses the friend conversion grammar. The bracketed `integral`
 /// configuration accepts default-profile integral validation, friend, flag, and
 /// accessor settings; it rejects `profile`, `facet`, `produce`, `tree`, and
-/// nonzero storage.
+/// nonzero storage. Its `error = Name` names the value type's error enum, and
+/// the value type's `FromStr` fails with `{Value}ParseError`; the enum's
+/// `FromStr` keeps `()`.
 /// Pointer-sized conversions follow the target width, as with [`integral`].
 #[proc_macro_attribute]
 pub fn bitflag(
@@ -655,6 +683,8 @@ pub fn bitflag(
 /// - `konst = none | stable | nightly`
 /// - `hide_in = MODULE | none`
 /// - `values_name = Ident` (default `{Type}Values`)
+/// - `error = () | Name`: `Name` replaces the raw value in `try_make`'s error
+///   with a generated enum, as in [`integral`]
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
 ///   `eq`, `hash`, and `values_struct` (on by default), `non_zero`, `ord`, and
 ///   `serde` (off by default)
@@ -708,7 +738,7 @@ pub fn packed(
 ///
 /// - `std = bool` and `konst = none | stable | nightly`
 /// - `valid = PATH | [PATH, ...]` or `domain = {"literal", ...}`
-/// - `error = ()`
+/// - `error = () | Name`
 /// - `friend = SPEC | [SPEC, ...]`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
@@ -716,7 +746,10 @@ pub fn packed(
 ///
 /// `valid` and `domain` are mutually exclusive. Text friends accept `Make`,
 /// `unsafe`, and self-only `Rel`; `Make` needs a conversion callback. Set
-/// `std = false` for an `alloc`-backed generated API.
+/// `std = false` for an `alloc`-backed generated API. `error = Name`
+/// generates the zero-sized `Name`, with a message naming the type and its
+/// validation, in place of `()` in every fallible result; the rejected
+/// candidate is still dropped.
 ///
 /// `without = fn_NAME` removes one generated function that forwards to
 /// `String` (`fn_len`, `fn_try_push`); naming a function the type does not

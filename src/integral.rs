@@ -51,8 +51,10 @@ use crate::zz_hide::Envelope;
 use crate::zz_lib::{
     Check,
     DEFAULT_TRAIT,
+    Failure,
     FnAttrs,
     Konst,
+    Messages,
     NUMERIC_LINTS,
     OnInvalid,
     Output,
@@ -131,6 +133,8 @@ pub(crate) fn ekran(
             envelope.declared(),
             attr.lit_name.as_ref(),
             attr.lit_path.as_ref(),
+            attr.messages(&item.ident, raw)
+                .around_value(Failure::Literal),
         )?),
         false => None,
     };
@@ -139,11 +143,18 @@ pub(crate) fn ekran(
         .map(|lit| lit.guard(&impl_generics, &target_ty, &where_clause));
     let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
 
-    let it = Maker::new_target(target, el, attr, storage)?.ekran()?;
-    let scope = lint_scope(NUMERIC_LINTS, it);
+    let expansion = Maker::new_target(target, el, attr, storage)?
+        .expansion(&envelope.beside())?;
+    for name in expansion.error_names {
+        envelope.export(envelope.declared().clone(), name);
+    }
+    let errors = expansion.errors;
+    let scope = lint_scope(NUMERIC_LINTS, expansion.scoped);
 
     let implementation = quote::quote! {
         #const_markers
+
+        #errors
 
         #lit_definition
 
@@ -347,12 +358,26 @@ fn manual_copy_clone(
     return quote! { #manual_copy #manual_clone };
 }
 
+/// A wrapper's generated code after its item, for a caller that adds its
+/// own: the error types of `error = Name`, which go beside the item where
+/// callers can name them, their names, which `hide_in` re-exports, and the
+/// rest, for the caller's lint scope.
+#[derive(Debug, Default)]
+pub(crate) struct Expansion {
+    pub(crate) errors: TokenStream,
+    pub(crate) error_names: Vec<Ident>,
+    pub(crate) scoped: TokenStream,
+}
+
+/// The integral code of a type another family declares (a bitflag value
+/// type, a packed record); `visibility` is that of its error types.
 pub(crate) fn ekran_with(
     ty: Ident,
     el: Ident,
     mut cfg: Box<Cfg>,
     storage: StoragePlan,
-) -> syn::Result<TokenStream> {
+    visibility: &Visibility,
+) -> syn::Result<Expansion> {
     cfg.settle(storage.raw, false)?;
     return Maker::new_target(
         IntegralTarget::new(ty, Generics::default()),
@@ -360,7 +385,7 @@ pub(crate) fn ekran_with(
         cfg,
         storage,
     )?
-    .ekran();
+    .expansion(visibility);
 }
 
 pub(crate) struct IntegralTarget {
@@ -646,15 +671,18 @@ impl IntegralTarget {
 
     /// `Self` built from `raw`, which validation accepted, a proof showed
     /// valid, or the caller vouches for (`_blind_trust`). `NonZero` storage
-    /// still rejects zero with a panic.
+    /// still rejects zero with a panic, with the literal `zero`.
     pub(crate) fn construct(
         &self,
         storage: &StoragePlan,
         raw: TokenStream,
         assert_layout: bool,
+        zero: &str,
     ) -> TokenStream {
-        return self
-            .construct_storage(storage.storage_expression(raw), assert_layout);
+        return self.construct_storage(
+            storage.storage_expression(raw, zero),
+            assert_layout,
+        );
     }
 
     /// `Self` holding `storage`, an expression of the field's type.
@@ -812,22 +840,22 @@ impl StoragePlan {
     }
 
     /// The storage holding `raw`. `NonZero` storage checks for zero with the
-    /// safe constructor and panics on it, whether or not validation already
-    /// rejected zero: typekin calls no `unsafe` code.
+    /// safe constructor and panics on it with the literal `zero`, whether or
+    /// not validation already rejected zero: typekin calls no `unsafe` code.
     pub(crate) fn storage_expression(
         &self,
         raw: TokenStream,
+        zero: &str,
     ) -> TokenStream {
         let storage = match self.base {
             Base::NonZero => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
+                let panic = crate::zz_lib::panic_with(zero);
                 quote! {
                     match ::core::num::#non_zero::new(#raw) {
                         ::core::option::Option::Some(value) => value,
                         ::core::option::Option::None => {
-                            ::core::panic!(
-                                "zero cannot be stored by this integral type"
-                            )
+                            #panic
                         }
                     }
                 }
@@ -1007,9 +1035,14 @@ pub(crate) struct Ctx {
     pub(crate) self_raw: TokenStream,
     pub(crate) get_raw: Path,
     pub(crate) fp_or_panic: Path,
-    /// `Option<Raw>`, the error a failing operator passes on in its
-    /// `Result` where it may not panic (`panic_at` below `anything`).
+    /// The error a failing operator passes on in its `Result` where it may
+    /// not panic (`panic_at` below `anything`): `Option<Raw>`, or the enum
+    /// of `error = Name`.
     pub(crate) failure: Option<TokenStream>,
+    /// The type's failure messages.
+    pub(crate) messages: Messages,
+    /// `error = Name`: the generated error enum.
+    pub(crate) error: Option<Ident>,
 }
 
 impl Ctx {
@@ -1019,8 +1052,17 @@ impl Ctx {
         storage: &StoragePlan,
         el: &Ident,
     ) -> Self {
-        let names = Names::<IntegralName>::default()
-            .resolve(target.ident.clone(), target.occupied_names.clone());
+        let mut names = Names::<IntegralName>::default();
+        if let Some(name) = cfg.wide.error.named() {
+            names.choose(IntegralName::Error, name.clone());
+        }
+        let names =
+            names.resolve(target.ident.clone(), target.occupied_names.clone());
+        let error = cfg
+            .wide
+            .error
+            .named()
+            .map(|_| names.get(IntegralName::Error));
         let ty = target.ty();
         let (impl_generics, where_clause) = target.impl_header(&[], &[]);
         let arguments = target.arguments();
@@ -1042,11 +1084,13 @@ impl Ctx {
         let rhs_raw = storage.extract(quote! { rhs.0 });
         let self_raw = storage.extract(quote! { self.0 });
         let failure = match translate(true, cfg.wide.panic_at, false) {
-            Some(Translation::Pass) => {
-                Some(quote! { ::core::option::Option<#el> })
-            }
-            Some(Translation::Unwrap(_)) | None => None,
+            Some(Translation::Pass) => Some(match &error {
+                Some(error) => quote! { #error },
+                None => quote! { ::core::option::Option<#el> },
+            }),
+            Some(Translation::Unwrap) | None => None,
         };
+        let messages = cfg.messages(&target.ident, storage.raw);
 
         return Self {
             cfg,
@@ -1063,6 +1107,8 @@ impl Ctx {
             get_raw,
             fp_or_panic,
             failure,
+            messages,
+            error,
         };
     }
 }
@@ -1149,7 +1195,7 @@ impl Maker {
     ) -> Option<&TokenStream> {
         return match (translation, fails) {
             (Translation::Pass, true) => self.ctx.failure.as_ref(),
-            (Translation::Pass, false) | (Translation::Unwrap(_), _) => None,
+            (Translation::Pass, false) | (Translation::Unwrap, _) => None,
         };
     }
 
@@ -1206,7 +1252,7 @@ impl Maker {
         translation: Translation,
     ) -> Option<Path> {
         return match (translation, fails) {
-            (Translation::Unwrap(_), _) => Some(panicking),
+            (Translation::Unwrap, _) => Some(panicking),
             (Translation::Pass, true) => {
                 let or_err = self.ctx.names.get(IntegralName::OrErr);
                 Some(parse_quote! { Self::#or_err })
@@ -1307,7 +1353,37 @@ impl Maker {
             &self.storage,
             raw,
             self.ctx.cfg.flags.has(IntegralFlag::Assertions),
+            &self.ctx.messages.panic(Failure::Zero),
         );
+    }
+
+    /// The literal a `failure` of this type panics with.
+    pub(crate) fn message(
+        &self,
+        failure: Failure,
+    ) -> String {
+        return self.ctx.messages.panic(failure);
+    }
+
+    /// The error of `try_make`, `try_map` and `try_of`: the rejected raw
+    /// value, or the enum of `error = Name`.
+    pub(crate) fn rejection(&self) -> TokenStream {
+        let el = &self.el;
+        return match &self.ctx.error {
+            Some(error) => quote! { #error },
+            None => quote! { #el },
+        };
+    }
+
+    /// `rejection`'s value for the rejected raw `raw`.
+    pub(crate) fn rejected(
+        &self,
+        raw: TokenStream,
+    ) -> TokenStream {
+        return match &self.ctx.error {
+            Some(error) => quote! { #error::Invalid(#raw) },
+            None => raw,
+        };
     }
 
     /// The statements ending a constructor's body: the raw value named
@@ -1476,8 +1552,23 @@ impl Maker {
         .collect();
     }
 
-    /// Everything generated after the annotated item, by section:
-    /// declarations, protocol traits, inherent items, trait impls.
+    /// The error types beside the item, then everything else generated
+    /// after it, by section: declarations, protocol traits, inherent items,
+    /// trait impls.
+    fn expansion(
+        &self,
+        visibility: &Visibility,
+    ) -> syn::Result<Expansion> {
+        return Ok(Expansion {
+            errors: self.ekran_errors(visibility),
+            error_names: self.error_names(),
+            scoped: self.ekran()?,
+        });
+    }
+
+    /// Everything generated after the annotated item but its error types,
+    /// by section: declarations, protocol traits, inherent items, trait
+    /// impls.
     fn ekran(&self) -> syn::Result<TokenStream> {
         self.check_prove()?;
         let declarations = self.ekran_declarations();

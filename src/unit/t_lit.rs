@@ -27,6 +27,7 @@ mod tests {
             &Visibility::Inherited,
             None,
             None,
+            (String::new(), String::new()),
         );
     }
 
@@ -34,8 +35,14 @@ mod tests {
         let item = syn::parse_str::<ItemStruct>(source);
         assert!(item.is_ok(), "{source}");
         let item = item.unwrap();
-        let lit =
-            LitMacro::new(&item.ident, &item.generics, &item.vis, None, None);
+        let lit = LitMacro::new(
+            &item.ident,
+            &item.generics,
+            &item.vis,
+            None,
+            None,
+            (String::new(), String::new()),
+        );
         assert!(lit.is_ok(), "{source}");
 
         return lit.unwrap().definition(&item.vis, false).to_string();

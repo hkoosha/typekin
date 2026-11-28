@@ -17,6 +17,7 @@ use quote::{
     quote,
 };
 use syn::Path;
+use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
     ParseStream,
@@ -112,8 +113,9 @@ pub(crate) enum Kind {
 
 /// `panic_at = anything | arithmetic | overflow | nothing`: what generated
 /// code may still panic on. Below `anything`, an operation that could fail
-/// returns `Result<T, Option<Raw>>`: `Some(raw)` for an invalid result,
-/// `None` when there is no result (division by zero, checked overflow).
+/// returns `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`):
+/// `Some(raw)` for an invalid result, `None` when there is no result
+/// (division by zero, checked overflow).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum PanicAt {
     /// Validation failures and arithmetic panic.
@@ -175,8 +177,8 @@ pub(crate) enum Translation {
     /// The body's value is the form's output: nothing can fail, or the
     /// form returns the `Result`.
     Pass,
-    /// A failure panics with this message.
-    Unwrap(&'static str),
+    /// A failure panics.
+    Unwrap,
 }
 
 /// How a form whose body `fails` (an invalid result, or none) turns it into
@@ -193,7 +195,7 @@ pub(crate) fn translate(
         return Some(Translation::Pass);
     }
     if !panic_at.fallible() {
-        return Some(Translation::Unwrap("invalid value"));
+        return Some(Translation::Unwrap);
     }
     return match fixed_output {
         true => None,
@@ -202,13 +204,15 @@ pub(crate) fn translate(
 }
 
 /// The settings that hold for a whole wrapper: `konst`, the resolved
-/// `konst_*` settings, and `panic_at`.
+/// `konst_*` settings, `panic_at`, and `error`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
     pub(crate) konsts: KonstFlags,
     /// `panic_at = ...`: what generated code may still panic on.
     pub(crate) panic_at: PanicAt,
+    /// `error = ...`: the error type of fallible results.
+    pub(crate) error: zz::ErrorChoice,
 }
 
 impl WrapperWide {
@@ -221,6 +225,7 @@ impl WrapperWide {
         match attr {
             Key::Konst => self.konst = rest.parse()?,
             Key::PanicAt => self.panic_at = zz::parse_choice(rest)?,
+            Key::Error => self.error = zz::parse_error(rest)?,
             _ => return Ok(false),
         }
 
@@ -230,7 +235,8 @@ impl WrapperWide {
     /// Takes the constness of the `outer` family this wrapper is nested in:
     /// each `konst_*` flag takes the outer value, and a disagreeing nested
     /// explicit setting fails at its span. `panic_at` stays: no outer family
-    /// has one. Call after `Cfg::resolve`, which clears the konst flags.
+    /// has one; so does `error`. Call after `Cfg::resolve`, which clears the
+    /// konst flags.
     pub(crate) fn embed(
         &mut self,
         outer: &Self,
@@ -353,6 +359,9 @@ pub(crate) struct Cfg {
     /// can store any value: generated code must not assume a valid one.
     pub(crate) visible_value: bool,
     math_span: Option<Span>,
+    /// The verdict of failure messages when the validation's own would
+    /// show a generated callback: packed sets it.
+    pub(crate) verdict: Option<String>,
 }
 
 impl Cfg {
@@ -370,6 +379,21 @@ impl Cfg {
 
     pub(crate) fn facets_present(&self) -> bool {
         return self.facets_present;
+    }
+
+    /// The verdict of failure messages: the override, else validation's.
+    pub(crate) fn verdict(&self) -> Option<String> {
+        return self.verdict.clone().or_else(|| self.validation.verdict());
+    }
+
+    /// The failure messages of `ty`, whose raw type is `raw`.
+    pub(crate) fn messages(
+        &self,
+        ty: &Ident,
+        raw: Num,
+    ) -> zz::Messages {
+        let syntax = zz::Messages::raw_syntax(raw);
+        return zz::Messages::new(ty, self.verdict(), syntax);
     }
 
     /// Whether same-type `==` is a derived `PartialEq`, so that constants
@@ -913,6 +937,13 @@ impl Cfg {
         self.settle_as_ref()?;
         self.settle_slots(generic);
         self.settle_default()?;
+        let rejects =
+            self.validation.has_validation() || self.wide.panic_at.fallible();
+        zz::reject_needless_error(
+            &self.wide.error,
+            rejects,
+            "a `domain`, a `valid` callback, or `panic_at` below `anything`",
+        )?;
         return Ok(());
     }
 
@@ -1325,7 +1356,6 @@ impl Cfg {
             }
 
             match attr {
-                Key::Error => zz::parse_unit_error(rest)?,
                 Key::With => self.root.parse(rest, true, &GRAMMAR)?,
                 Key::Without => self.root.parse(rest, false, &GRAMMAR)?,
                 Key::Friend => {
@@ -1766,6 +1796,11 @@ pub(crate) enum IntegralName {
     NextFn,
     /// `saturating_next`: `next`, or the value itself where `next` fails.
     SaturatingNextFn,
+    /// `error = Name`: the error enum of fallible results. Only a chosen
+    /// name is generated.
+    Error,
+    /// `{Type}ParseError`: `FromStr::Err` under `error = Name`.
+    ParseError,
 }
 
 impl NameKey for IntegralName {
@@ -1826,6 +1861,8 @@ impl NameKey for IntegralName {
             Self::FirstConst => "FIRST".to_string(),
             Self::NextFn => "next".to_string(),
             Self::SaturatingNextFn => "saturating_next".to_string(),
+            Self::Error => format!("{}Error", owner.unraw()),
+            Self::ParseError => format!("{}ParseError", owner.unraw()),
         };
     }
 

@@ -43,12 +43,13 @@ constness, and runtime cost as API behavior.
   dispatch), `integral_impls.rs` (trait and operator impls), `integral_items.rs`
   (inherent items), `integral_forward.rs` (the emitter of the `core` forwards,
   integer and float, from their rows), `integral_proof.rs` (closure-proof use
-  and `prove`), and `integral_within.rs` (`Within` friends and the constants
-  sources publish for them). `src/float.rs` holds the float-only `impl Maker`
-  emitters (the float constants, domain-decided queries, exponent formatting,
-  `Sum`/`Product`). `src/packed.rs` holds the packed record: field windows, the
-  `{Type}Values` struct and accessors, the validation callback it hands
-  `integral::ekran_with`, and the fit and `non_zero` proofs.
+  and `prove`), `integral_error.rs` (the error types of `error = Name`), and
+  `integral_within.rs` (`Within` friends and the constants sources publish for
+  them). `src/float.rs` holds the float-only `impl Maker` emitters (the float
+  constants, domain-decided queries, exponent formatting, `Sum`/`Product`).
+  `src/packed.rs` holds the packed record: field windows, the `{Type}Values`
+  struct and accessors, the validation callback it hands `integral::ekran_with`,
+  and the fit and `non_zero` proofs.
 - `src/marker_tree.rs`: standalone and embedded marker-tree generation.
 - `src/zz_runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
 - `src/zz_forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables
@@ -138,7 +139,29 @@ constness, and runtime cost as API behavior.
   deserialization. An unchanged clone of a valid value need not revalidate.
 - Integral ANDs its `domain` expression (checked first) with its `valid`
   callbacks; text treats `valid` callbacks and literal `domain` membership as
-  alternatives. Only `error = ()` is currently supported.
+  alternatives.
+- Every runtime panic of generated code is a literal built at expansion by
+  `zz_lib::Messages`: `{Type}: {subject} {verdict}`, the subject a
+  `zz_lib::Failure` row and the verdict the validation as written
+  (`not in {domain}`, `rejected by {callbacks}`, both, a text set, packed's
+  own). One message per type and kind, never formatted, never carrying the
+  value; it is emitted by `zz_lib::panic_with` (braces escaped, typekin's
+  edition), not `panic!("{}", ..)`, which keeps a formatting argument in the
+  code. The literal macro's error is built from the same parts. Typekin's
+  internal invariant messages (`typekin … violated`) stay as they are.
+- `error = ()` is the default. `error = Name` (integral, float, the
+  fixed-profile entry points, `text`, `packed`, bitflag's `integral = [..]`)
+  generates the error: an enum with `Invalid(Raw)` where there is validation and
+  `Arithmetic` below `panic_at = anything` (variants follow the configuration),
+  replacing `Raw` in `try_make`, `try_map`, `try_of` and the friend
+  `Make::try_make`, and `Option<Raw>` in operator results; a zero-sized
+  `{Type}ParseError` as `FromStr::Err`; text's own `Name` is zero-sized.
+  `try_into_*` and `TryInto` keep `()`. No `Result` may grow: a payload is never
+  wider than the raw type, and a payload-free error is zero-sized. Each error
+  has `message()` (const like `try_make`), `Display`, and `core::error::Error`,
+  and is declared beside the item (outside the lint scope) and re-exported under
+  `hide_in`. A path, another type, or a configuration that rejects nothing is an
+  error.
 - The integral `domain` is a set expression (`(1..12 | 87..) & !{10} & !mul(3)`)
   with no comparisons and no arithmetic; its EBNF grammar, the source of truth,
   is the module doc of `zz_domain.rs`. Typekin parses it untyped, resolves it
@@ -360,19 +383,19 @@ constness, and runtime cost as API behavior.
   assignment operators.
 - `panic_at = anything | arithmetic | overflow | nothing` (wrapper-wide; not in
   bitflag's `integral = [..]`) names what generated code may still panic on.
-  Below `anything`: operators output `Result<T, Option<Raw>>` through the
-  private `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result);
-  `Maker::compute` checks `sequential` always, division from `overflow`,
-  overflow at `nothing`. Every operation result is validated (no closure proofs,
-  no `_proven`, no `_or_panic` on validated types). A function never changes its
-  signature with the level: one that would have to panic is omitted (`translate`
-  returns `None`: `of` over every friend → `try_of`, `map`, assignments,
-  validated `core_*` and `float_math` forwards, `ilog*` where division is
-  checked), and `Sum`/`Product` are impls on the `Result`. A `Within` friend's
-  `make` cannot fail, so `of` stays for them: the protocol then declares a
-  `Within` trait whose `make` builds through `_within`, while `Make` has
-  `try_make`. `unsafe` friends, `with_blind_trust`, explicit assignments,
-  `proven`/`prove`, and `float_math` are errors.
+  Below `anything`: operators output `Result<T, Option<Raw>>` (`error = Name`:
+  `Result<T, Name>`) through the private `_or_err(Option<Raw>)` (`Some(raw)`
+  invalid, `None` no result); `Maker::compute` checks `sequential` always,
+  division from `overflow`, overflow at `nothing`. Every operation result is
+  validated (no closure proofs, no `_proven`, no `_or_panic` on validated
+  types). A function never changes its signature with the level: one that would
+  have to panic is omitted (`translate` returns `None`: `of` over every friend →
+  `try_of`, `map`, assignments, validated `core_*` and `float_math` forwards,
+  `ilog*` where division is checked), and `Sum`/`Product` are impls on the
+  `Result`. A `Within` friend's `make` cannot fail, so `of` stays for them: the
+  protocol then declares a `Within` trait whose `make` builds through `_within`,
+  while `Make` has `try_make`. `unsafe` friends, `with_blind_trust`, explicit
+  assignments, `proven`/`prove`, and `float_math` are errors.
 - An integral domain excluding zero selects `NonZero` storage; `wrapping` can
   select `Wrapping` storage. Rewritten storage requires a private field and
   `raw()` still exposes the primitive; `NonZero` storage has no `AsRef<raw>`

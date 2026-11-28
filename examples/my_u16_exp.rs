@@ -1082,9 +1082,7 @@ mod __my_u16 {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("MyU16: map result rejected")
                     }
                 };
             }

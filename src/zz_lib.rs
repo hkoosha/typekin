@@ -16,6 +16,7 @@ use proc_macro2::{
 use quote::{
     ToTokens,
     quote,
+    quote_spanned,
 };
 use syn::parse::{
     Parse,
@@ -596,19 +597,279 @@ pub(crate) fn lint_scope(
     };
 }
 
-/// `expr`'s `Ok` value; its `Err` panics with `message`, the arguments of
-/// `panic!`.
+/// `::core::panic!` with `message`, a literal built at expansion, as a
+/// format string with its braces escaped: the code is the code of a
+/// literal `panic!`, which `"{}"` with an argument is not. The invocation
+/// carries the macro's own edition (`mixed_site`), whose `panic!` always
+/// formats, so the escapes hold in a 2015 or 2018 caller too.
+pub(crate) fn panic_with(message: &str) -> TokenStream {
+    let escaped = message.replace('{', "{{").replace('}', "}}");
+    return quote_spanned! { Span::mixed_site()=>
+        ::core::panic!(#escaped)
+    };
+}
+
+/// `expr`'s `Ok` value; its `Err` panics with `message`.
 pub(crate) fn unwrap_or_panic(
     expr: TokenStream,
-    message: impl ToTokens,
+    message: &str,
 ) -> TokenStream {
+    let panic = panic_with(message);
     return quote! {
         match #expr {
             ::core::result::Result::Ok(value) => value,
             ::core::result::Result::Err(_) => {
-                ::core::panic!(#message)
+                #panic
             }
         }
+    };
+}
+
+/// What failed: the subject of a generated message, `{Type}: {subject}
+/// {verdict}`. One message per type and kind (D1); `#[track_caller]`
+/// already names the operation's line.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Failure {
+    /// Validation rejected a raw value on ingress (`_or_panic`).
+    Value,
+    /// Validation rejected the result of a named operation
+    /// (`_result_or_panic`).
+    Result,
+    /// Validation rejected `map`'s value.
+    Map,
+    /// Validation rejected the default (`with = default_or_panic`).
+    Default,
+    /// `sequential`'s checked arithmetic overflowed.
+    Overflow,
+    /// `NonZero` storage was handed zero.
+    Zero,
+    /// Validation rejected the result of text `+`.
+    TextAdd,
+    /// Validation rejected an untrusted text friend's value.
+    TextFriend,
+    /// The literal macro's constant: the value goes between backticks.
+    Literal,
+    /// An operation has no result (`Name::Arithmetic`).
+    Arithmetic,
+    /// `FromStr` failed: the text does not parse, or validation rejected
+    /// its value (`{Type}ParseError`).
+    Parse,
+}
+
+impl Named for Failure {
+    const TABLE: &'static [(Self, &'static str)] = &[
+        (Self::Value, "value"),
+        (Self::Result, "operation result"),
+        (Self::Map, "map result"),
+        (Self::Default, "default value"),
+        (Self::Overflow, "arithmetic overflow"),
+        (Self::Zero, "zero cannot be stored"),
+        (Self::TextAdd, "text addition result"),
+        (Self::TextFriend, "friend value"),
+        (Self::Literal, "literal"),
+        (
+            Self::Arithmetic,
+            "operation has no result (overflow or division by zero)",
+        ),
+        (Self::Parse, "text not"),
+    ];
+
+    fn index(self) -> usize {
+        return self as usize;
+    }
+}
+
+// Every row of `TABLE` is at its variant's index.
+const _: () = {
+    let table = Failure::TABLE;
+    let mut index = 0;
+    while index < table.len() {
+        assert!(table[index].0 as usize == index);
+        index += 1;
+    }
+};
+
+impl Failure {
+    /// Whether the message ends in the type's verdict: not for failures
+    /// that are not validation's.
+    fn has_verdict(self) -> bool {
+        return !matches!(self, Self::Overflow | Self::Zero | Self::Arithmetic);
+    }
+}
+
+/// The failure messages of one type, built once from its name and its
+/// validation's verdict: string literals, never formatted at run time.
+#[derive(Clone)]
+pub(crate) struct Messages {
+    ty: String,
+    /// `not in 1..=9`, `rejected by is_even`, both, or `None` without
+    /// validation.
+    verdict: Option<String>,
+    /// What `FromStr` reads: `a u32`, `Perm names and hex bits`.
+    syntax: String,
+}
+
+impl Messages {
+    pub(crate) fn new(
+        ty: &Ident,
+        verdict: Option<String>,
+        syntax: String,
+    ) -> Self {
+        return Self {
+            ty: syn::ext::IdentExt::unraw(ty).to_string(),
+            verdict,
+            syntax,
+        };
+    }
+
+    /// `syntax` for text that should hold a `raw`: `a u32`, `an i8`.
+    pub(crate) fn raw_syntax(raw: Num) -> String {
+        let name = raw.name();
+        let article = match name.starts_with([
+            'i',
+            'f',
+        ]) {
+            true => "an",
+            false => "a",
+        };
+        return format!("{article} {name}");
+    }
+
+    /// The verdict, or `rejected` where nothing validates.
+    fn verdict(&self) -> &str {
+        return self.verdict.as_deref().unwrap_or("rejected");
+    }
+
+    /// The literal a `failure` panics with (or an error's `message()`
+    /// returns): `IntervalMs: value not in 200..=60000`.
+    pub(crate) fn panic(
+        &self,
+        failure: Failure,
+    ) -> String {
+        let ty = &self.ty;
+        let subject = failure.name();
+        if failure == Failure::Parse {
+            let syntax = &self.syntax;
+            return match &self.verdict {
+                Some(verdict) => {
+                    format!("{ty}: {subject} {syntax} or value {verdict}")
+                }
+                None => format!("{ty}: {subject} {syntax}"),
+            };
+        }
+        if !failure.has_verdict() {
+            return format!("{ty}: {subject}");
+        }
+        let (before, after) = self.around_value(failure);
+        return format!("{}{after}", before.trim_end());
+    }
+
+    /// The two literals around the rejected value: `Display` writes
+    /// `IntervalMs: value `, the value, then ` not in 200..=60000`; the
+    /// literal macro quotes its constant (`` IntervalMs: `70000` not
+    /// in … ``).
+    pub(crate) fn around_value(
+        &self,
+        failure: Failure,
+    ) -> (String, String) {
+        let ty = &self.ty;
+        let verdict = self.verdict();
+        return match failure {
+            Failure::Literal => (format!("{ty}: `"), format!("` {verdict}")),
+            _ => (format!("{ty}: {} ", failure.name()), format!(" {verdict}")),
+        };
+    }
+}
+
+/// `error = ...`: the error type of fallible results.
+#[derive(Clone, Debug, Default)]
+pub(crate) enum ErrorChoice {
+    /// `error = ()`, the default: the raw value or `()`.
+    #[default]
+    Unit,
+    /// `error = Name`: typekin generates `Name`.
+    Named(Ident),
+}
+
+impl ErrorChoice {
+    pub(crate) fn named(&self) -> Option<&Ident> {
+        return match self {
+            Self::Unit => None,
+            Self::Named(name) => Some(name),
+        };
+    }
+}
+
+/// `()` or the identifier of the error type to generate.
+pub(crate) fn parse_error(input: ParseStream) -> syn::Result<ErrorChoice> {
+    let error: Type = input.parse()?;
+    return match &error {
+        Type::Tuple(tuple) if tuple.elems.is_empty() => Ok(ErrorChoice::Unit),
+        Type::Path(path) if path.qself.is_none() => {
+            match path.path.get_ident() {
+                Some(name) => Ok(ErrorChoice::Named(name.clone())),
+                None => error.fail(
+                    "`error` names the error type typekin generates: one \
+                    identifier, not a path",
+                ),
+            }
+        }
+        _ => error.fail(
+            "`error` takes `()` or the name of the error type to generate",
+        ),
+    };
+}
+
+/// Fails at `name` when nothing could be rejected: `error = Name` would
+/// generate an error nothing returns.
+pub(crate) fn reject_needless_error(
+    error: &ErrorChoice,
+    rejects: bool,
+    remedy: &str,
+) -> syn::Result<()> {
+    return match error.named() {
+        Some(name) if !rejects => name.fail(format!(
+            "`error = {name}` needs something to reject: {remedy}"
+        )),
+        _ => Ok(()),
+    };
+}
+
+/// A zero-sized error with one fixed message (D8): the layout of `()`, plus
+/// `message()`, `Display` and `core::error::Error`.
+pub(crate) fn unit_error(
+    name: &Ident,
+    visibility: &impl ToTokens,
+    doc: &str,
+    message: &str,
+    konst: bool,
+) -> TokenStream {
+    let konst = Konst::konst(konst);
+    return quote! {
+        #[doc = #doc]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        #visibility struct #name;
+
+        impl #name {
+            /// What failed, naming the type and its validation.
+            #[must_use]
+            #[inline(always)]
+            pub #konst fn message(&self) -> &'static str {
+                return #message;
+            }
+        }
+
+        impl ::core::fmt::Display for #name {
+            #[inline]
+            fn fmt(
+                &self,
+                formatter: &mut ::core::fmt::Formatter<'_>,
+            ) -> ::core::fmt::Result {
+                return formatter.write_str(#message);
+            }
+        }
+
+        impl ::core::error::Error for #name {}
     };
 }
 
@@ -626,8 +887,8 @@ pub(crate) enum Check {
 pub(crate) enum OnInvalid {
     Err(TokenStream),
     None,
-    /// A panic with this message.
-    Panic(&'static str),
+    /// A panic with this literal.
+    Panic(String),
     /// This value instead; the valid one is returned bare.
     Else(TokenStream),
 }
@@ -656,8 +917,10 @@ impl Validation {
 
     /// The statements ending a constructor's body: check the raw value,
     /// return `constructed` (built from it), else fail as `on_invalid`
-    /// says. `Check::DebugOnly` only asserts, and only when there is
-    /// something to check.
+    /// says. Without anything to check there is no invalid branch, whose
+    /// error might name a variant the configuration leaves out (D2e).
+    /// `Check::DebugOnly` only asserts, and only when there is something to
+    /// check.
     pub(crate) fn construct(
         &self,
         check: Check,
@@ -673,12 +936,12 @@ impl Validation {
                 quote! { ::core::option::Option::Some(#constructed) },
                 quote! { ::core::option::Option::None },
             ),
-            OnInvalid::Panic(message) => {
-                (constructed, quote! { ::core::panic!(#message) })
-            }
+            OnInvalid::Panic(message) => (constructed, panic_with(&message)),
             OnInvalid::Else(value) => (constructed, value),
         };
+        let checked = self.domain.is_some() || !self.callbacks.is_empty();
         return match check {
+            Check::Validate if !checked => quote! { return #valid; },
             Check::Validate => quote! {
                 return if #self {
                     #valid
@@ -688,8 +951,6 @@ impl Validation {
                 };
             },
             Check::DebugOnly(message) => {
-                let checked =
-                    self.domain.is_some() || !self.callbacks.is_empty();
                 let assertion = checked.then(|| {
                     return quote! {
                         ::core::debug_assert!(#self, #message,);
@@ -856,6 +1117,32 @@ impl ValidationCfg {
             (None, false) => String::new(),
         };
     }
+
+    /// What validation demands, for failure messages: `not in {domain}`,
+    /// `rejected by {callbacks}` (each by its last segment), or both;
+    /// `None` without validation.
+    pub(crate) fn verdict(&self) -> Option<String> {
+        let domain = self.domain_text();
+        let callbacks = callback_names(&self.callbacks);
+        return match (domain.is_empty(), callbacks.is_empty()) {
+            (true, true) => None,
+            (false, true) => Some(format!("not in {domain}")),
+            (true, false) => Some(format!("rejected by {callbacks}")),
+            (false, false) => {
+                Some(format!("not in {domain} or rejected by {callbacks}"))
+            }
+        };
+    }
+}
+
+/// `is_even, is_small`: each callback by its last segment.
+pub(crate) fn callback_names(callbacks: &[Path]) -> String {
+    return callbacks
+        .iter()
+        .filter_map(|it| it.segments.last())
+        .map(|it| it.ident.to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
 }
 
 impl Debug for ValidationCfg {
@@ -1529,14 +1816,4 @@ fn parse_key(stream: ParseStream) -> syn::Result<Option<Key>> {
     }
     let key: Ident = stream.parse()?;
     return Ok(Key::of(&key.to_string()));
-}
-
-pub(crate) fn parse_unit_error(input: ParseStream) -> syn::Result<()> {
-    let error: Type = input.parse()?;
-
-    if matches!(&error, Type::Tuple(tuple) if tuple.elems.is_empty()) {
-        return Ok(());
-    }
-
-    return error.fail("only `()` is currently supported for `error`");
 }

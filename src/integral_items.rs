@@ -32,6 +32,7 @@ use crate::zz_friend::{
 };
 use crate::zz_lib::{
     Check,
+    Failure,
     FnAttrs,
     Konst,
     Konsts,
@@ -353,10 +354,11 @@ impl Maker {
     }
 
     /// `try_of<T>(it: T) -> Result<Self, Raw>` over every `Make` friend,
-    /// whose `try_make` reports the rejected raw value.
+    /// whose `try_make` reports the rejected raw value (`error = Name`: the
+    /// enum).
     fn fn_conv_try_of(&self) -> TokenStream {
         let ty = &self.ctx.ty;
-        let el = &self.el;
+        let rejection = self.rejection();
         let arguments = &self.ctx.arguments;
         let is_konst = self.konst_of();
         let konst = Konst::konst(is_konst);
@@ -376,7 +378,7 @@ impl Maker {
             #[allow(private_bounds)]
             pub #konst fn #fn_try_of<#parameter>(
                 it: #parameter,
-            ) -> ::core::result::Result<#ty, #el>
+            ) -> ::core::result::Result<#ty, #rejection>
             where
                 #parameter: #bound,
             {
@@ -489,12 +491,13 @@ impl Maker {
         let result = self.construction(
             quote! { value },
             Check::Validate,
-            OnInvalid::Err(quote! { value }),
+            OnInvalid::Err(self.rejected(quote! { value })),
         );
+        let rejection = self.rejection();
         let map = self.fixed_form().map(|_| {
             let mapped = unwrap_or_panic(
                 quote! { self.try_map(function) },
-                "mapping operation produced an invalid value",
+                &self.message(Failure::Map),
             );
             let FnAttrs {
                 must_use,
@@ -523,7 +526,7 @@ impl Maker {
             pub #konst fn try_map<#callback>(
                 self,
                 function: #callback,
-            ) -> ::core::result::Result<Self, #el>
+            ) -> ::core::result::Result<Self, #rejection>
             where
                 #callback: #bound,
             {
@@ -1057,6 +1060,7 @@ impl Maker {
         }
 
         let el = &self.el;
+        let rejection = self.rejection();
         if !self.ctx.cfg.validation.has_validation() {
             let fp_or_panic = &self.ctx.fp_or_panic;
             let FnAttrs { track_caller, .. } =
@@ -1064,7 +1068,7 @@ impl Maker {
             return quote! {
                 #[inline(always)]
                 #track_caller
-                pub const fn try_make(it: #el) -> Result<Self, #el> {
+                pub const fn try_make(it: #el) -> Result<Self, #rejection> {
                     return Ok(#fp_or_panic(it));
                 }
             };
@@ -1074,13 +1078,13 @@ impl Maker {
         let body = self.construction(
             quote! { it },
             Check::Validate,
-            OnInvalid::Err(quote! { it }),
+            OnInvalid::Err(self.rejected(quote! { it })),
         );
         let track_caller = self.track_write();
         return quote! {
             #[inline(always)]
             #track_caller
-            pub #konst fn try_make(it: #el) -> Result<Self, #el> {
+            pub #konst fn try_make(it: #el) -> Result<Self, #rejection> {
                 #body
             }
         };
@@ -1095,7 +1099,7 @@ impl Maker {
     }
 
     /// The constructor a failure panics in (`_or_panic`): it validates and
-    /// panics with the translation's message, or just constructs where
+    /// panics with the type's `Value` message, or just constructs where
     /// there is nothing to validate. Its output is fixed, so a validated
     /// type has none where a failure may not panic: `_or_err` validates
     /// instead.
@@ -1114,10 +1118,10 @@ impl Maker {
             return TokenStream::new();
         };
         let body = match translation {
-            Translation::Unwrap(message) => self.construction(
+            Translation::Unwrap => self.construction(
                 quote! { it },
                 Check::Validate,
-                OnInvalid::Panic(message),
+                OnInvalid::Panic(self.message(Failure::Value)),
             ),
             Translation::Pass => {
                 let constructed = self.construct_self(quote! { it });
@@ -1140,7 +1144,8 @@ impl Maker {
 
     /// `_or_err`: an operation's `Option` of a raw result, validated. Its
     /// error is `Some(raw)` for an invalid result and `None` when there is
-    /// none. Only emitted where a failing operator passes its `Result` on.
+    /// none (`error = Name`: `Invalid(raw)` and `Arithmetic`). Only emitted
+    /// where a failing operator passes its `Result` on.
     pub(crate) fn make_or_err(&self) -> TokenStream {
         let Some(failure) = &self.ctx.failure
         else {
@@ -1149,11 +1154,20 @@ impl Maker {
         let el = &self.el;
         let or_err = self.ctx.names.get(IntegralName::OrErr);
         let konst = Konst::konst(self.ctx.cfg.helper_konst());
-        let none = quote! { ::core::option::Option::None };
+        let (none, invalid) = match &self.ctx.error {
+            Some(error) => (
+                quote! { #error::Arithmetic },
+                quote! { #error::Invalid(it) },
+            ),
+            None => (
+                quote! { ::core::option::Option::None },
+                quote! { ::core::option::Option::Some(it) },
+            ),
+        };
         let body = self.construction(
             quote! { it },
             Check::Validate,
-            OnInvalid::Err(quote! { ::core::option::Option::Some(it) }),
+            OnInvalid::Err(invalid),
         );
         let track_caller = self.track_write();
         return quote! {
@@ -1182,7 +1196,7 @@ impl Maker {
         let body = self.construction(
             quote! { it },
             Check::DebugOnly(violated),
-            OnInvalid::Panic(violated),
+            OnInvalid::Panic(violated.to_string()),
         );
         let track_caller = self.track_write();
         return quote! {

@@ -73,9 +73,10 @@ mod tests {
             format_ident!("u32"),
             Box::new(config.unwrap()),
             StoragePlan::primitive(N::U032),
+            &syn::Visibility::Inherited,
         );
         assert!(expansion.is_ok(), "{input}");
-        return expansion.unwrap().to_string();
+        return expansion.unwrap().scoped.to_string();
     }
 
     fn profile_config(
@@ -290,6 +291,7 @@ mod tests {
             format_ident!("u32"),
             Box::new(config.unwrap()),
             StoragePlan::new(N::U032, true, false),
+            &syn::Visibility::Inherited,
         );
         assert!(maker.is_err(), "{input}");
         let error = maker.err().unwrap();
@@ -1552,13 +1554,48 @@ mod tests {
     }
 
     #[test]
-    fn rejects_non_unit_error_type() {
-        let error = syn::parse_str::<Cfg>("konst = none, error = MyError")
-            .expect_err("only unit validation errors are reserved");
+    fn error_rejects_a_path() {
+        let it = "konst = none, domain = 1.., error = errors::PortError";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+        let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "only `()` is currently supported for `error`",
+            "`error` names the error type typekin generates: one identifier, \
+            not a path",
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.find("errors").unwrap(),
+            "{it}",
+        );
+    }
+
+    #[test]
+    fn error_rejects_a_type_that_is_no_name() {
+        let it = "konst = none, domain = 1.., error = &str";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "`error` takes `()` or the name of the error type to generate",
+        );
+        assert_eq!(error.span().start().column, it.find('&').unwrap(), "{it}",);
+    }
+
+    #[test]
+    fn error_rejects_a_type_that_rejects_nothing() {
+        let input = "konst = none, error = PlainError";
+        let source = "struct Plain(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "`error = PlainError` needs something to reject: a `domain`, a \
+            `valid` callback, or `panic_at` below `anything`",
         );
     }
 

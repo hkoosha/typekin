@@ -93,8 +93,13 @@ pub const PACKED: AsmCase = AsmCase {
     source: include_str!("../asm_case_packed.rs"),
 };
 
+pub const ERROR: AsmCase = AsmCase {
+    name: "error",
+    source: include_str!("../asm_case_error.rs"),
+};
+
 /// Every case; each build holds all of them.
-const CASES: [&AsmCase; 11] = [
+const CASES: [&AsmCase; 12] = [
     &MY_U32,
     &MY_U64_CONST,
     &MY_SEQUENCE,
@@ -106,8 +111,8 @@ const CASES: [&AsmCase; 11] = [
     &COMPILE_TIME,
     &WITHIN,
     &PACKED,
+    &ERROR,
 ];
-
 /// Crate attributes; `my_u64_const` needs the const-trait features.
 const HEADER: &str = "
 #![feature(const_clone)]

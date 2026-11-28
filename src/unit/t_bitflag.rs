@@ -493,18 +493,52 @@ mod tests {
         );
     }
 
-    #[test]
-    fn rejects_custom_error_type() {
-        let it = "
-            integral = [error = FlagError]
-        ";
+    /// The error of expanding `source` under `input`.
+    fn expansion_error(
+        input: &str,
+        source: &str,
+    ) -> syn::Error {
+        let configuration = syn::parse_str::<Cfg>(input);
+        assert!(configuration.is_ok(), "{input}");
+        let item = syn::parse_str::<ItemEnum>(source);
+        assert!(item.is_ok(), "{source}");
+        let expansion = ekran(Box::new(configuration.unwrap()), item.unwrap());
+        assert!(expansion.is_err(), "{input}: {source}");
+        return expansion.unwrap_err();
+    }
 
-        let error = syn::parse_str::<Cfg>(it)
-            .expect_err("other error types remain unsupported");
+    #[test]
+    fn error_rejects_a_value_type_without_validation() {
+        let input = "konst = none, integral = [error = PermError]";
+        let source = "#[repr(u8)] enum Perm { Read = 1 }";
+        let error = expansion_error(input, source);
 
         assert_eq!(
             error.to_string(),
-            "only `()` is currently supported for `error`",
+            "`error = PermError` needs something to reject: a `domain`, a \
+            `valid` callback, or `panic_at` below `anything`",
+        );
+    }
+
+    #[test]
+    fn error_rejects_a_value_type_without_integral_impls() {
+        let input = "
+            konst = none,
+            without = impl_value,
+            integral = [domain = ..=3, error = PermError]
+        ";
+        let source = "#[repr(u8)] enum Perm { Read = 1 }";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "`error` configures the value type's integral impls, which \
+            `without = impl_value` removes",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.lines().nth(3).unwrap().find("PermError").unwrap(),
+            "{input}",
         );
     }
 

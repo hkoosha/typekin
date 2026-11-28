@@ -421,6 +421,15 @@ impl Envelope {
         return &self.declared;
     }
 
+    /// The visibility of an item generated beside the annotated one: the
+    /// declared visibility, re-anchored one module deeper when hidden.
+    pub(crate) fn beside(&self) -> Visibility {
+        return match self.is_hidden() {
+            true => inner_visibility(&self.declared),
+            false => self.declared.clone(),
+        };
+    }
+
     /// Hidden: rejects `"super::…"` attribute strings and re-anchors nested
     /// visibilities. Always: expands the embedded tree.
     pub(crate) fn prepare(

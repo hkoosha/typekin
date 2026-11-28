@@ -591,3 +591,19 @@ pub const PACKED_OPERATIONS: &[Operation] = &[
 /// A getter that re-checks its field's domain: the check stays.
 pub const PACKED_CONTROL_OPERATIONS: &[Operation] =
     &[Operation::new("packed id", "raw_packed_id", "wrapped_packed_id")];
+
+/// `error = Name`: `try_make`, `FromStr`, and an operator below `panic_at =
+/// anything` must compile to hand-written code returning the same layouts.
+pub const ERROR_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "error try_make",
+        "raw_error_try_make",
+        "wrapped_error_try_make",
+    ),
+    Operation::new(
+        "error from_str",
+        "raw_error_from_str",
+        "wrapped_error_from_str",
+    ),
+    Operation::new("error add", "raw_error_add", "wrapped_error_add"),
+];

@@ -18,7 +18,11 @@ use crate::zz_forward::{
     Panics,
     Ret,
 };
-use crate::zz_lib::Konsts;
+use crate::zz_lib::{
+    Failure,
+    Konsts,
+    panic_with,
+};
 use crate::zz_profile_integral::{
     Arithmetic,
     Slot,
@@ -152,7 +156,11 @@ impl Maker {
                 let reports = saturating || level.fallible();
                 let tokens = match reports {
                     true => checked(spec),
-                    false => panicking(Arithmetic::Checked, spec),
+                    false => panicking(
+                        Arithmetic::Checked,
+                        spec,
+                        &self.message(Failure::Overflow),
+                    ),
                 };
                 Body {
                     tokens,
@@ -174,7 +182,7 @@ impl Maker {
         translation: Translation,
     ) -> bool {
         return computes
-            || matches!(translation, Translation::Unwrap(_))
+            || matches!(translation, Translation::Unwrap)
             || self.storage.write_panics();
     }
 
@@ -220,14 +228,15 @@ impl Maker {
             (false, true) => arithmetic.konst(),
             (false, false) => arithmetic,
         };
+        let overflow = self.message(Failure::Overflow);
+        let panicking = |arithmetic| panicking(arithmetic, spec, &overflow);
         return match (level.fallible(), plain) {
-            (false, true) => (panicking(arithmetic, spec), false),
-            (false, false) => (
-                panicking(arithmetic, spec),
-                arithmetic_panics(arithmetic, spec),
-            ),
-            (true, true) => (some(panicking(arithmetic, spec)), false),
-            (true, false) => reported(arithmetic, spec, level),
+            (false, true) => (panicking(arithmetic), false),
+            (false, false) => {
+                (panicking(arithmetic), arithmetic_panics(arithmetic, spec))
+            }
+            (true, true) => (some(panicking(arithmetic)), false),
+            (true, false) => reported(arithmetic, spec, level, &overflow),
         };
     }
 }
@@ -249,10 +258,11 @@ fn method_rhs(spec: &OpSpec) -> TokenStream {
 
 /// `spec` on the raw operands under `arithmetic`, panicking where that
 /// arithmetic does: the raw operator as Rust defines it, a wrapping one, or
-/// `sequential`'s checked one.
+/// `sequential`'s checked one, which panics with `overflow`.
 fn panicking(
     arithmetic: Arithmetic,
     spec: &OpSpec,
+    overflow: &str,
 ) -> TokenStream {
     let symbol = spec.token();
     return match arithmetic {
@@ -280,11 +290,12 @@ fn panicking(
         Arithmetic::Checked => {
             let method = format_ident!("checked_{}", spec.method);
             let rhs = method_rhs(spec);
+            let panic = panic_with(overflow);
             quote! {
                 match lhs.#method(#rhs) {
                     ::core::option::Option::Some(value) => value,
                     ::core::option::Option::None => {
-                        ::core::panic!("operation overflowed");
+                        #panic;
                     }
                 }
             }
@@ -317,6 +328,7 @@ fn reported(
     arithmetic: Arithmetic,
     spec: &OpSpec,
     level: PanicAt,
+    overflow: &str,
 ) -> (TokenStream, bool) {
     let division = matches!(spec.op, Op::Div | Op::Rem);
     let is_checked = match arithmetic {
@@ -330,7 +342,7 @@ fn reported(
     if is_checked {
         return (checked(spec), false);
     }
-    let value = some(panicking(arithmetic, spec));
+    let value = some(panicking(arithmetic, spec, overflow));
     if division && level.checks_division() {
         let guarded = quote! {
             if rhs == 0 {

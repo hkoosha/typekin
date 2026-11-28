@@ -220,13 +220,39 @@ mod tests {
     }
 
     #[test]
-    fn rejects_non_unit_error_configuration() {
-        let error = syn::parse_str::<Cfg>("konst = none, error = TextError")
-            .expect_err("only unit validation errors are reserved");
+    fn error_rejects_a_path() {
+        let it = "konst = none, valid = is_slug, error = errors::SlugError";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+        let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "only `()` is currently supported for `error`",
+            "`error` names the error type typekin generates: one identifier, \
+            not a path",
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.find("errors").unwrap(),
+            "{it}",
+        );
+    }
+
+    #[test]
+    fn error_rejects_text_without_validation() {
+        let input = "konst = none, error = NameError";
+        let source = "struct Name(String);";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "`error = NameError` needs something to reject: a `domain` or a \
+            `valid` callback",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("NameError").unwrap(),
+            "{input}",
         );
     }
 

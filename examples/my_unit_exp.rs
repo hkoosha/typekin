@@ -24,8 +24,9 @@ mod __unit {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
+                            "Unit: `",
                             ::core::stringify!($value),
-                            " is outside the domain of Unit"
+                            "` not in 0.0..=1.0"
                         ),
                     ),
                 }
@@ -40,8 +41,9 @@ mod __unit {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
+                        "Unit: `",
                         ::core::stringify!($value),
-                        " is outside the domain of Unit"
+                        "` not in 0.0..=1.0"
                     ),
                 ),
             };
@@ -326,9 +328,7 @@ mod __unit {
                 return match self.try_map(function) {
                     Ok(value) => value,
                     Err(_) => {
-                        core::panic!(
-                            "mapping operation produced an invalid value"
-                        )
+                        core::panic!("Unit: map result not in 0.0..=1.0")
                     }
                 };
             }
@@ -599,7 +599,7 @@ mod __unit {
                     Self(it)
                 }
                 else {
-                    core::panic!("invalid value")
+                    core::panic!("Unit: value not in 0.0..=1.0")
                 };
             }
             #[must_use]
@@ -610,7 +610,7 @@ mod __unit {
                     Self(value)
                 }
                 else {
-                    core::panic!("operation produced an invalid value")
+                    core::panic!("Unit: operation result not in 0.0..=1.0")
                 };
             }
         }
