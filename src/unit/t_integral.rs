@@ -184,6 +184,32 @@ mod tests {
     }
 
     #[test]
+    fn limit_facet_is_rejected() {
+        let input = "facet = limit";
+        let this = syn::parse_str::<Cfg>(input);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "a limit facet has no operators to select",
+        );
+    }
+
+    #[test]
+    fn limit_profile_rejects_a_float_field() {
+        let source = "struct Ratio(f64);";
+        let tokens = source.parse::<proc_macro2::TokenStream>();
+        assert!(tokens.is_ok(), "{source}");
+        let this = crate::profile_kind(ProfileKind::Limit, &tokens.unwrap());
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "the limit profile requires an integer value field",
+        );
+    }
+
+    #[test]
     fn first_rejects_a_callback_at_the_callback() {
         let input = "profile = counter, valid = is_odd";
         let config = parse_test_config(input);

@@ -747,6 +747,18 @@ pub(crate) struct SequentialStepper(u8);
 #[typekin::integral(profile = [counter, circular])]
 pub(crate) struct CircularCounter(u8);
 
+/// A capacity: compared with `usize` and converted losslessly, never
+/// computed.
+#[typekin::limit(domain = 1..=65535)]
+pub(crate) struct PayloadLimit(usize);
+
+#[typekin::limit(konst = none)]
+pub(crate) struct SignedLimit(i32);
+
+/// `with` restores the fallible conversions.
+#[typekin::limit(with = [try_into, fn_conv_try_into_lossy])]
+pub(crate) struct ConvertibleLimit(u32);
+
 #[derive(Debug, Eq, PartialEq)]
 pub struct FacetResult(pub(crate) u8);
 

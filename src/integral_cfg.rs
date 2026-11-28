@@ -1458,16 +1458,25 @@ impl IntegralFlag {
         Self::FnSaturatingNext,
     ];
 
-    /// What the `counter` preset turns off beyond the restricted math: a
-    /// counter only steps by one, so it is not added, subtracted, or
-    /// negated.
-    pub(crate) const COUNTER_OFF: &'static [Self] = &[
+    /// The arithmetic `RESTRICTED_MATH_FLAGS` leaves on: `+`, `-`, their
+    /// assignments, and `Neg`. Counters only step by one; limits and
+    /// nominal values are never computed.
+    pub(crate) const ADDITIVE_MATH: &'static [Self] = &[
         Self::MathAdd,
         Self::MathSub,
         Self::AssignAdd,
         Self::AssignSub,
         Self::MathNeg,
         Self::FnMathNeg,
+    ];
+
+    /// The conversions that report failure: `TryInto` and every
+    /// `try_into_*`, also those of the lossless targets, which `into_*`
+    /// covers.
+    pub(crate) const FALLIBLE_CONVERSIONS: &'static [Self] = &[
+        Self::TryInto,
+        Self::FnConvTryIntoLossy,
+        Self::FnConvTryIntoLossless,
     ];
 
     /// The float kind's defaults beyond the rows that are `on`;
@@ -1496,18 +1505,13 @@ impl IntegralFlag {
         Self::Product,
     ];
 
-    /// What the `nominal` preset turns off beyond the restricted math and
-    /// linear ordering: a nominal value is only told apart from others, so
-    /// it has no operator left and none of the surface that reads it as a
-    /// quantity (conversions, radix formatting, `AsRef`, `FromStr`, `map`,
-    /// and the `Within` source constants). `raw()` stays.
+    /// What the `nominal` preset turns off beyond the restricted math, the
+    /// additive math, linear ordering, and the fallible conversions: a
+    /// nominal value is only told apart from others, so it has no operator
+    /// left and none of the surface that reads it as a quantity (lossless
+    /// conversions, radix formatting, `AsRef`, `FromStr`, `map`, the
+    /// `Within` source constants, and the counter API). `raw()` stays.
     pub(crate) const NOMINAL_OFF: &'static [Self] = &[
-        Self::MathAdd,
-        Self::MathSub,
-        Self::AssignAdd,
-        Self::AssignSub,
-        Self::MathNeg,
-        Self::FnMathNeg,
         Self::FnOpCmp,
         Self::FmtBinary,
         Self::FmtOctal,
@@ -1517,10 +1521,7 @@ impl IntegralFlag {
         Self::FromStr,
         Self::Map,
         Self::Into,
-        Self::TryInto,
         Self::FnConvInto,
-        Self::FnConvTryIntoLossy,
-        Self::FnConvTryIntoLossless,
         Self::WithinSource,
         Self::First,
         Self::FnNext,

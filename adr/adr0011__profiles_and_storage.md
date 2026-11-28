@@ -46,18 +46,21 @@ with facets without a second configuration system.
   `wrapping` (physical `Wrapping<P>`, linear order, ordinary API), `point`
   (surface only: no point+point, allows point−point), `counter` (2026-11-28:
   `sequential` without `+`, `-`, `Neg`; adds `FIRST`, `next`,
-  `saturating_next`).
+  `saturating_next`), `limit` (2026-11-28: `int` without operators, `Neg`,
+  `core_int`, or fallible conversions; keeps ordering, lossless conversions,
+  and comparison with the primitive; no arithmetic of its own).
 - **Presets turn flags on too** (2026-11-28): `ProfileSpec::preset_on` beside
   `preset_off`, and layering resets the explicit settings of both. `counter`
   turns on `first`, `fn_next`, and `fn_saturating_next`, flags rather than
   profile-owned items like `precedes`, so other linear profiles can opt in
   (`with = fn_next`) and counters can opt out (`without = first` beside
   `valid` callbacks, which hide the lowest value). Circular profiles deny the
-  three: they have no linear successor.
+  three: they have no linear successor. `limit` turns `self_friend_rel` back
+  on after the restricted math clears it.
 - **Shorthands:**
-  `#[typekin::{int,circular,delta,sequential,wrapping,point,counter}(...)]` ≡
-  `integral(profile = NAME, ...)`; they cannot take `profile =` (use `integral`
-  for lists); profile settings go directly in the shorthand args.
+  `#[typekin::{int,circular,delta,sequential,wrapping,point,nominal,counter,limit}(...)]`
+  ≡ `integral(profile = NAME, ...)`; they cannot take `profile =` (use
+  `integral` for lists); profile settings go directly in the shorthand args.
 - **`produce = conv(_) -> T`** (was `out_type`): one output policy per type
   (facets may override). The wrapper result is built and validated first, then
   converted. `_` is the required placeholder (`Self` argument rejected). Never

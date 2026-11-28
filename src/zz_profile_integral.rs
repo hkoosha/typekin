@@ -92,7 +92,7 @@ pub(crate) struct ProfileSpec {
 }
 
 /// Every profile's row, at its kind's index.
-const PROFILES: [ProfileSpec; 8] = [
+const PROFILES: [ProfileSpec; 9] = [
     ProfileSpec {
         kind: ProfileKind::Int,
         arithmetic: Some(Arithmetic::Primitive),
@@ -175,6 +175,8 @@ const PROFILES: [ProfileSpec; 8] = [
         preset_off: &[
             IntegralFlag::RESTRICTED_MATH_FLAGS,
             IntegralFlag::ORDERING,
+            IntegralFlag::ADDITIVE_MATH,
+            IntegralFlag::FALLIBLE_CONVERSIONS,
             IntegralFlag::NOMINAL_OFF,
         ],
         preset_on: &[],
@@ -190,9 +192,27 @@ const PROFILES: [ProfileSpec; 8] = [
         arithmetic: Some(Arithmetic::Checked),
         preset_off: &[
             IntegralFlag::RESTRICTED_MATH_FLAGS,
-            IntegralFlag::COUNTER_OFF,
+            IntegralFlag::ADDITIVE_MATH,
         ],
         preset_on: IntegralFlag::COUNTER,
+        float: false,
+        facet: false,
+        wrapping_storage: false,
+        circular: false,
+        precedes: false,
+    },
+    // `int` without operators or fallible conversions: compared with the
+    // primitive and converted losslessly, never computed. The restricted
+    // math turns `self_friend_rel` off, so the preset turns it back on.
+    ProfileSpec {
+        kind: ProfileKind::Limit,
+        arithmetic: None,
+        preset_off: &[
+            IntegralFlag::RESTRICTED_MATH_FLAGS,
+            IntegralFlag::ADDITIVE_MATH,
+            IntegralFlag::FALLIBLE_CONVERSIONS,
+        ],
+        preset_on: &[IntegralFlag::SelfFriendRel],
         float: false,
         facet: false,
         wrapping_storage: false,
@@ -221,6 +241,7 @@ pub(crate) enum ProfileKind {
     Point,
     Nominal,
     Counter,
+    Limit,
 }
 
 impl Named for ProfileKind {
@@ -233,6 +254,7 @@ impl Named for ProfileKind {
         (Self::Point, "point"),
         (Self::Nominal, "nominal"),
         (Self::Counter, "counter"),
+        (Self::Limit, "limit"),
     ];
 
     fn index(self) -> usize {

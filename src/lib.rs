@@ -91,16 +91,16 @@ mod unit;
 ///   macro
 ///
 /// `PROFILE` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
-/// `nominal`, or `counter`. A profile body accepts `with` and `without`; only
-/// `circular` also accepts `precedes = bool`. `FACET` is one profile other
-/// than `nominal` and `counter`, with an optional body that accepts `with`,
-/// `without`, `friend`, and `produce`. A facet slot whose output is `Self`
-/// also gets its assignment operator (`+=` for a `math_add` slot) while its
-/// facet has the `assign_*` flag on; facets inherit the root's, and shift
-/// assignments stay wrapper-wide. Every binary operator has its own
-/// assignment flag (`assign_xor` for `^=`), on by default and independent of
-/// the operator's `math_*` flag. `TREE` uses the [`tree`] node grammar, and a
-/// bracketed list also takes the tree's `without`. Its private
+/// `nominal`, `counter`, or `limit`. A profile body accepts `with` and
+/// `without`; only `circular` also accepts `precedes = bool`. `FACET` is one
+/// profile other than `nominal`, `counter`, and `limit`, with an optional body
+/// that accepts `with`, `without`, `friend`, and `produce`. A facet slot whose
+/// output is `Self` also gets its assignment operator (`+=` for a `math_add`
+/// slot) while its facet has the `assign_*` flag on; facets inherit the
+/// root's, and shift assignments stay wrapper-wide. Every binary operator has
+/// its own assignment flag (`assign_xor` for `^=`), on by default and
+/// independent of the operator's `math_*` flag. `TREE` uses the [`tree`] node
+/// grammar, and a bracketed list also takes the tree's `without`. Its private
 /// `MarkerTreeRoot` seal stays generated, while its nodes are re-exported
 /// beside the annotated item.
 ///
@@ -451,6 +451,39 @@ pub fn counter(
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
     return profiled_integral(ProfileKind::Counter, attr, item);
+}
+
+/// Generates an integral newtype with the fixed `limit` profile: a bound that
+/// other values are checked against, such as a capacity, a maximum length, or
+/// a retry budget.
+///
+/// Equivalent to `#[typekin::integral(profile = limit, ...)]`: it takes the
+/// item and every configuration argument of [`integral`] except `profile`.
+///
+/// A limit keeps linear ordering, comparison with its primitive
+/// (`limit < len`), and the lossless conversions (`into_*`, `Into`). It drops
+/// every operator, so no `limit * 2` can leave the domain at run time, and
+/// `Neg`, the `core_int` methods, and the fallible conversions (`try_into_*`,
+/// `TryInto`; `with = [try_into, fn_conv_try_into_lossy]` restores them).
+/// Like `point` it selects no arithmetic, so operators that `with`
+/// re-enables follow the profile before it.
+///
+/// ```
+/// #[typekin::limit(domain = 1..=65535)]
+/// struct PayloadLimit(usize);
+///
+/// let limit = PayloadLimit::try_make(1024).unwrap();
+/// let len = 2048usize;
+/// assert!(limit < len);
+/// assert!(limit == 1024usize);
+/// assert_eq!(limit.into_u64(), 1024);
+/// ```
+#[proc_macro_attribute]
+pub fn limit(
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+) -> proc_macro::TokenStream {
+    return profiled_integral(ProfileKind::Limit, attr, item);
 }
 
 /// Generates a sealed hierarchy of marker traits and zero-sized leaf structs.

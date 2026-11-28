@@ -180,3 +180,9 @@ path = "examples/my_counter.rs"
 [[example]]
 name = "my_counter_exp"
 path = "examples/my_counter_exp.rs"
+[[example]]
+name = "my_limit"
+path = "examples/my_limit.rs"
+[[example]]
+name = "my_limit_exp"
+path = "examples/my_limit_exp.rs"

@@ -7,8 +7,8 @@ capability protocols, and marker hierarchies. Wrappers are transparent by
 default:
 
 - `integral` and its fixed-profile entry points `int`, `circular`, `delta`,
-  `sequential`, `wrapping`, `point`, `nominal`, and `counter`: integer
-  newtypes, validation, conversions, math, and bitwise operations.
+  `sequential`, `wrapping`, `point`, `nominal`, `counter`, and `limit`:
+  integer newtypes, validation, conversions, math, and bitwise operations.
 - `float` (and `point` on an `f32`/`f64` field): float newtypes sharing the
   integral configuration, with float-correct NaN, totality, and conversion
   semantics.
@@ -302,6 +302,12 @@ constness, and runtime cost as API behavior.
   tests). `saturating_next` returns `self` where `next` fails and never
   changes its signature. Both are const by `konst_value`, which makes the
   validating helpers const too.
+- `limit` is `int` without operators (`ADDITIVE_MATH` beside the restricted
+  math), `Neg`, `core_int`, and the fallible conversions
+  (`FALLIBLE_CONVERSIONS`: `TryInto`, every `try_into_*`). It keeps linear
+  ordering, the lossless conversions, and comparison with its primitive: the
+  restricted math clears `self_friend_rel`, so its `preset_on` sets it again.
+  Like `point` it selects no arithmetic, and it cannot be a facet.
 - Facets inherit root settings and dispatch by operator and exact RHS type.
   Explicit slots cannot overlap; even `facet = []` enables facet dispatch.
   Constness, `non_zero`, and `precedes` are wrapper-wide. A slot whose output is

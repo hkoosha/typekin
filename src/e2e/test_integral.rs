@@ -3078,6 +3078,87 @@ mod profiles {
     }
 
     #[test]
+    fn limit_profile_compares_with_its_primitive() {
+        let limit = PayloadLimit::try_make(1024).unwrap();
+        let longer = 2048usize;
+        let equal = 1024usize;
+
+        assert!(limit < longer);
+        assert!(limit == equal);
+        assert!(limit != longer);
+        assert_eq!(limit.partial_cmp(&longer), Some(Ordering::Less));
+    }
+
+    #[test]
+    fn limit_profile_keeps_linear_ordering() {
+        let low = PayloadLimit::try_make(512).unwrap();
+        let high = PayloadLimit::try_make(1024).unwrap();
+
+        assert_eq!(low.cmp(&high), Ordering::Less);
+        assert_eq!(low.max(high), high);
+    }
+
+    #[test]
+    fn limit_profile_keeps_lossless_conversions() {
+        let limit = PayloadLimit::try_make(65535).unwrap();
+        let wide: u128 = limit.into();
+
+        assert_eq!(limit.into_u64(), 65535);
+        assert_eq!(wide, 65535);
+    }
+
+    #[test]
+    fn limit_profile_has_no_fallible_conversions() {
+        assert_no_method!(PayloadLimit, try_into_u16);
+        assert_no_method!(PayloadLimit, try_into_u64);
+        assert_not_impl!(PayloadLimit: core::convert::TryInto<u16>);
+    }
+
+    #[test]
+    fn limit_profile_has_no_arithmetic_operators() {
+        assert_not_impl!(PayloadLimit: core::ops::Add<PayloadLimit>);
+        assert_not_impl!(PayloadLimit: core::ops::Sub<usize>);
+        assert_not_impl!(PayloadLimit: core::ops::Mul<usize>);
+        assert_not_impl!(PayloadLimit: core::ops::Mul<PayloadLimit>);
+        assert_not_impl!(PayloadLimit: core::ops::Div<usize>);
+        assert_not_impl!(PayloadLimit: core::ops::MulAssign<usize>);
+        assert_not_impl!(PayloadLimit: core::ops::Shl<usize>);
+        assert_not_impl!(PayloadLimit: core::ops::BitOr<PayloadLimit>);
+    }
+
+    #[test]
+    fn signed_limit_profile_has_no_neg() {
+        assert_not_impl!(SignedLimit: core::ops::Neg);
+    }
+
+    #[test]
+    fn limit_profile_has_no_core_int_methods() {
+        assert_no_method!(PayloadLimit, checked_mul);
+        assert_no_method!(PayloadLimit, saturating_add);
+        assert_no_method!(PayloadLimit, count_ones);
+    }
+
+    #[test]
+    fn limit_profile_validates_construction() {
+        let zero = PayloadLimit::try_make(0);
+        let above = PayloadLimit::try_make(65536);
+        let literal = payload_limit!(65535);
+
+        assert_eq!(zero, Err(0));
+        assert_eq!(above, Err(65536));
+        assert_eq!(literal.raw(), 65535);
+    }
+
+    #[test]
+    fn limit_profile_restores_fallible_conversions_with_with() {
+        let limit = ConvertibleLimit::make(300);
+        let narrow: Result<u8, ()> = limit.try_into();
+
+        assert_eq!(limit.try_into_u8(), Err(()));
+        assert_eq!(narrow, Err(()));
+    }
+
+    #[test]
     fn circular_profile_wraps_subtraction_assignment() {
         let mut assigned = CircularWithoutPrecedes::make(0);
         assigned -= CircularWithoutPrecedes::make(1);
