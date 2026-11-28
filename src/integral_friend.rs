@@ -696,11 +696,13 @@ impl Maker {
 
     /// The capability traits the protocol declares, in declaration order;
     /// `Unsafe` only when a friend is blind-trusted, since only that friend's
-    /// impl names it.
+    /// impl names it, and `Within` only for a `Within` friend.
     fn protocol_capabilities(&self) -> Vec<ProtocolCapability> {
         let flags = &self.ctx.cfg.flags;
-        let blind_trust =
-            any_friend_has(&self.ctx.cfg.friends, Capability::Unsafe);
+        let friends = &self.ctx.cfg.friends;
+        let blind_trust = any_friend_has(friends, Capability::Unsafe);
+        let within = flags.has(IntegralFlag::FriendzoneFriendMake)
+            && any_friend_has(friends, Capability::Within);
         return [
             (
                 flags.has(IntegralFlag::FriendzoneFriendMake),
@@ -719,6 +721,7 @@ impl Maker {
                 Capability::Rel,
             ),
             (blind_trust, Capability::Unsafe),
+            (within, Capability::Within),
         ]
         .into_iter()
         .filter_map(|(enabled, capability)| enabled.then_some(capability))
@@ -729,15 +732,19 @@ impl Maker {
         .vec();
     }
 
-    /// The protocol trait of `capability`, unless facets dispatch operators;
-    /// `Within` changes how `Make` constructs and has no trait.
+    /// The protocol trait of `capability`, unless facets dispatch operators.
+    /// `Within` changes how `Make` constructs; it has a trait of its own
+    /// only where `Make` reports failure, keeping the `make` that cannot
+    /// fail for the `of` its friends keep.
     fn emitted_trait(
         &self,
         capability: Capability,
     ) -> Option<Ident> {
-        if (self.ctx.cfg.slots.by_facets() && capability.is_operator())
-            || capability == Capability::Within
-        {
+        let omitted = match capability {
+            Capability::Within => self.fixed_form().is_some(),
+            _ => self.ctx.cfg.slots.by_facets() && capability.is_operator(),
+        };
+        if omitted {
             return None;
         }
         return Some(self.ctx.friends.of(capability).expect(TRAITS).clone());
@@ -832,11 +839,14 @@ impl Maker {
         };
     }
 
-    /// Whether `of` (or `try_of`) can panic: some `Make` friend's `make`
-    /// can.
-    pub(crate) fn of_panics(&self) -> bool {
+    /// Whether `of` (or `try_of`) over the friends holding `capability`
+    /// can panic: some such friend's `make` can.
+    pub(crate) fn of_panics(
+        &self,
+        capability: Capability,
+    ) -> bool {
         return self.ctx.cfg.friends.iter().any(|it| {
-            return it.has(Capability::Make) && self.make_panics(it);
+            return it.has(capability) && self.make_panics(it);
         });
     }
 

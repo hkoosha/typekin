@@ -38,6 +38,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_UNPUBLISHED_SOURCE,
             &WITHIN_OTHER_CRATE,
             &WITHIN_POINTER_WIDTH,
+            &WITHIN_OF_UNDER_PANIC_AT,
             &PACKED_FIELD_TOO_WIDE,
             &PACKED_SIGNED_FIELD_TOO_WIDE,
             &PACKED_NON_ZERO_UNPROVEN,
@@ -401,6 +402,35 @@ pub struct Index(usize);
 
 #[typekin::integral(friend = _(Index) -> Within)]
 pub struct Small(u32);
+"#,
+};
+
+/// Below `panic_at = anything`, `of` takes only the `Within` friends, whose
+/// values cannot be invalid; the others go through `try_of`.
+pub(crate) const WITHIN_OF_UNDER_PANIC_AT: Rejection = Rejection {
+    name: "panic_at_of_takes_only_within_friends",
+    expected: "the trait bound `panic_at_of_takes_only_within_friends::Raw: Within` is not satisfied",
+    source: r#"
+#[derive(Clone, Copy)]
+pub struct Raw(pub u8);
+
+pub fn raw_of(it: Raw) -> u8 {
+    return it.0;
+}
+
+#[typekin::integral(domain = ..=50)]
+pub struct Half(u8);
+
+#[typekin::integral(
+    panic_at = nothing,
+    domain = ..=100,
+    friend = [_(Half) -> Within, raw_of(Raw) -> Make],
+)]
+pub struct Whole(u8);
+
+pub fn whole(raw: Raw) -> Whole {
+    return Whole::of(raw);
+}
 "#,
 };
 

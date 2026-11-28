@@ -141,6 +141,11 @@ mod within {
     }
 
     #[test]
+    fn panic_at_of_takes_only_within_friends() {
+        assert_rejected(&CHECKED, &WITHIN_OF_UNDER_PANIC_AT);
+    }
+
+    #[test]
     fn within_refutes_a_generic_target_where_instantiated() {
         assert_rejected(&BUILT, &WITHIN_GENERIC_TARGET);
     }

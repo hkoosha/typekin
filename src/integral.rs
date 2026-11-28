@@ -903,6 +903,7 @@ pub(crate) struct FriendTraits {
     bit: Ident,
     rel: Ident,
     unsafe_: Ident,
+    within: Ident,
     conversion: Ident,
     arguments: TokenStream,
     /// `<T as Seal…>::conv_…` or `Seal…::conv_…`.
@@ -928,6 +929,7 @@ impl FriendTraits {
             bit: names.get(IntegralName::BitTrait),
             rel: names.get(IntegralName::RelTrait),
             unsafe_: names.get(IntegralName::UnsafeTrait),
+            within: names.get(IntegralName::WithinTrait),
             seal,
             conversion,
             arguments,
@@ -957,7 +959,8 @@ impl FriendTraits {
         return &self.conversion_path;
     }
 
-    /// The protocol trait of `capability`; `Cmp` and `Within` have none.
+    /// The protocol trait of `capability`; `Cmp` has none. `Within`'s is
+    /// declared only where `Make` reports failure.
     pub(crate) fn of(
         &self,
         capability: Capability,
@@ -968,7 +971,8 @@ impl FriendTraits {
             Capability::Bit => Some(&self.bit),
             Capability::Rel => Some(&self.rel),
             Capability::Unsafe => Some(&self.unsafe_),
-            Capability::Cmp | Capability::Within => None,
+            Capability::Within => Some(&self.within),
+            Capability::Cmp => None,
         };
     }
 

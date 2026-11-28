@@ -652,21 +652,28 @@ impl<'a> ProtocolHeader<'a> {
 }
 
 impl Protocol {
-    /// `make` belongs to `Make` when the protocol constructs.
+    /// `make` belongs to `Make` when the protocol constructs, and to
+    /// `Within` where that trait is declared.
     fn constructs(
         &self,
         capability: Capability,
     ) -> bool {
-        return self.construction.is_some() && capability == Capability::Make;
+        return self.construction.is_some()
+            && matches!(capability, Capability::Make | Capability::Within);
     }
 
-    /// Whether construction reports failure (`try_make`) instead of
-    /// panicking (`make`).
-    fn reports_failure(&self) -> bool {
-        return self
-            .construction
-            .as_ref()
-            .is_some_and(|it| it.or_err.is_some());
+    /// Whether `capability`'s construction reports failure (`try_make`)
+    /// instead of panicking (`make`): `Make`'s where the target says so.
+    /// `Within` never does; its friends' values are proven valid.
+    fn reports_failure(
+        &self,
+        capability: Capability,
+    ) -> bool {
+        return capability == Capability::Make
+            && self
+                .construction
+                .as_ref()
+                .is_some_and(|it| it.or_err.is_some());
     }
 }
 
@@ -753,7 +760,7 @@ fn emit_capability_declaration(
     let method = protocol.constructs(capability.capability).then(|| {
         let target = &protocol.target;
         let relation = &protocol.relation;
-        return match protocol.reports_failure() {
+        return match protocol.reports_failure(capability.capability) {
             true => quote! {
                 fn try_make(self) -> ::core::result::Result<#target, #relation>;
             },
@@ -802,10 +809,11 @@ fn emit_seal_impl(
     };
 }
 
-/// One capability impl of `friend`; `Make` constructs through the proven
+/// One capability impl of `friend`; `make` constructs through the proven
 /// constructor for a `Within` friend, the blind-trust one when the friend
-/// also holds `Unsafe`, and the validating one otherwise. Reporting
-/// failure, every friend validates and returns the rejected raw value.
+/// also holds `Unsafe`, and the validating one otherwise. Where `Make`
+/// reports failure, its `try_make` validates every friend and returns the
+/// rejected raw value, and only the `Within` trait keeps `make`.
 fn emit_friend_capability(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -836,7 +844,11 @@ fn emit_friend_capability(
             };
             let FnAttrs { track_caller, .. } =
                 FnAttrs::of(friend.make_panics, Output::Unmarked);
-            if let Some(or_err) = &construction.or_err {
+            if let Some(or_err) = construction
+                .or_err
+                .as_ref()
+                .filter(|_| protocol.reports_failure(capability))
+            {
                 let relation = &protocol.relation;
                 return quote! {
                     #[inline(always)]

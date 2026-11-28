@@ -8,6 +8,14 @@ struct Percent(u8);
 #[typekin::integral(konst = none, panic_at = nothing)]
 struct Count(u8);
 
+#[typekin::integral(
+    konst = none,
+    panic_at = nothing,
+    domain = ..=1000,
+    friend = _(Percent) -> Within,
+)]
+struct Permille(u16);
+
 fn main() {
     let ten = Percent::try_make(10).unwrap();
     let ninety = Percent::try_make(90).unwrap();
@@ -20,4 +28,7 @@ fn main() {
     assert_eq!(quotient.map(Count::raw), Err(None));
     let sum = Count::make(u8::MAX) + Count::make(1);
     assert_eq!(sum.map(Count::raw), Err(None));
+
+    // A `Within` friend is proven valid at compile time, so `of` stays.
+    assert_eq!(Permille::of(ten).raw(), 10);
 }

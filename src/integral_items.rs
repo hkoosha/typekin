@@ -294,53 +294,47 @@ impl Maker {
         };
     }
 
+    /// `of`, over the friends whose `make` cannot fail where a failure may
+    /// not panic: every `Make` friend at `panic_at = anything`, else only
+    /// the `Within` friends, through their own trait. `try_of` takes every
+    /// `Make` friend there.
     pub(crate) fn make_fn_conv_of(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::FnConvOf) {
             return TokenStream::new();
         }
 
+        if self.fixed_form().is_some() {
+            return self.fn_conv_of(Capability::Make);
+        }
+        let mut stream = self.fn_conv_try_of();
+        if self.has_friend_with(Capability::Within) {
+            stream.extend(self.fn_conv_of(Capability::Within));
+        }
+        return stream;
+    }
+
+    /// `of<T>(it: T) -> Self` over the friends of `capability`'s trait,
+    /// whose `make` it calls.
+    fn fn_conv_of(
+        &self,
+        capability: Capability,
+    ) -> TokenStream {
         let ty = &self.ctx.ty;
         let arguments = &self.ctx.arguments;
-        let is_konst = self.ctx.cfg.konst_for(&[
-            Konsts::Of,
-            Konsts::Conversion,
-        ]);
+        let is_konst = self.konst_of();
         let konst = Konst::konst(is_konst);
         let what = self
             .ctx
             .friends
-            .of(Capability::Make)
+            .of(capability)
             .expect("integral capabilities have protocol traits");
         let bound = Konst::bound(is_konst, quote! { #what #arguments });
         let parameter = self.target.fresh_ident("T");
-
-        // `of` returns the type itself: where a friend's invalid value may
-        // not panic, it gives way to `try_of`.
-        if self.fixed_form().is_none() {
-            let el = &self.el;
-            let fn_try_of = self.ctx.names.get(IntegralName::TryOfFn);
-            let FnAttrs { track_caller, .. } =
-                FnAttrs::of(self.of_panics(), Output::MustUseType);
-            return quote! {
-                #[inline(always)]
-                #track_caller
-                #[allow(private_bounds)]
-                pub #konst fn #fn_try_of<#parameter>(
-                    it: #parameter,
-                ) -> ::core::result::Result<#ty, #el>
-                where
-                    #parameter: #bound,
-                {
-                    return <#parameter as #what #arguments>::try_make(it);
-                }
-            };
-        }
-
         let fn_of = self.ctx.names.get(IntegralName::OfFn);
         let FnAttrs {
             must_use,
             track_caller,
-        } = FnAttrs::of(self.of_panics(), Output::Value);
+        } = FnAttrs::of(self.of_panics(capability), Output::Value);
 
         return quote! {
             #must_use
@@ -356,6 +350,47 @@ impl Maker {
                 return <#parameter as #what #arguments>::make(it);
             }
         };
+    }
+
+    /// `try_of<T>(it: T) -> Result<Self, Raw>` over every `Make` friend,
+    /// whose `try_make` reports the rejected raw value.
+    fn fn_conv_try_of(&self) -> TokenStream {
+        let ty = &self.ctx.ty;
+        let el = &self.el;
+        let arguments = &self.ctx.arguments;
+        let is_konst = self.konst_of();
+        let konst = Konst::konst(is_konst);
+        let what = self
+            .ctx
+            .friends
+            .of(Capability::Make)
+            .expect("integral capabilities have protocol traits");
+        let bound = Konst::bound(is_konst, quote! { #what #arguments });
+        let parameter = self.target.fresh_ident("T");
+        let fn_try_of = self.ctx.names.get(IntegralName::TryOfFn);
+        let FnAttrs { track_caller, .. } =
+            FnAttrs::of(self.of_panics(Capability::Make), Output::MustUseType);
+        return quote! {
+            #[inline(always)]
+            #track_caller
+            #[allow(private_bounds)]
+            pub #konst fn #fn_try_of<#parameter>(
+                it: #parameter,
+            ) -> ::core::result::Result<#ty, #el>
+            where
+                #parameter: #bound,
+            {
+                return <#parameter as #what #arguments>::try_make(it);
+            }
+        };
+    }
+
+    /// Whether `of` and `try_of` are `const`.
+    fn konst_of(&self) -> bool {
+        return self.ctx.cfg.konst_for(&[
+            Konsts::Of,
+            Konsts::Conversion,
+        ]);
     }
 
     /// `make(raw)`, which exists only for unvalidated types and only where

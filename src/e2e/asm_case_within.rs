@@ -24,6 +24,17 @@ pub struct Positive(u16);
 #[typekin::integral(domain = -128..=127, friend = _(i8) -> Within)]
 pub struct Signed(i16);
 
+/// Below `panic_at = anything`, a `Within` friend keeps `of`.
+#[typekin::integral(domain = ..=50)]
+pub struct Level(u8);
+
+#[typekin::integral(
+    panic_at = nothing,
+    domain = ..=1000,
+    friend = _(Level) -> Within,
+)]
+pub struct Reported(u32);
+
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn raw_within_score(percent: u8) -> u16 {
@@ -67,6 +78,18 @@ pub extern "C" fn wrapped_within_signed(raw: i8) -> Signed {
     return Signed::of(raw);
 }
 
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_within_reported(level: u8) -> u32 {
+    return level as u32;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_within_reported(level: Level) -> Reported {
+    return Reported::of(level);
+}
+
 /// Through pointers: LLVM folds calls whose result it can compute, such as
 /// the identity on `NonZeroU16`, and a linked binary drops the uncalled
 /// functions.
@@ -104,5 +127,14 @@ pub fn main() {
         std::hint::black_box(wrapped_within_signed);
     for raw in i8::MIN..=i8::MAX {
         assert_eq!(raw_signed(raw), signed(raw).raw());
+    }
+
+    let raw_reported: extern "C" fn(u8) -> u32 =
+        std::hint::black_box(raw_within_reported);
+    let reported: extern "C" fn(Level) -> Reported =
+        std::hint::black_box(wrapped_within_reported);
+    for raw in 0..=50u8 {
+        let level = Level::try_make(raw).unwrap();
+        assert_eq!(raw_reported(raw), reported(level).raw());
     }
 }

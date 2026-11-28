@@ -267,10 +267,11 @@ constness, and runtime cost as API behavior.
   infallible contract; use Rust's `TryFrom`/`TryInto` for expected rejection.
 - Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, `unsafe`, and
   `Within`. `Math` implies `Make` and `Bit`, while `Rel` enables comparisons
-  with `Copy` friends. `Within` implies `Make`, has no protocol trait, and only
-  changes how `Make` constructs; it converts through the source's raw value, so
-  an explicit conversion or `unsafe` beside it is an error. Facet friends accept
-  only `Math` and `Bit`, without expanding `Math`.
+  with `Copy` friends. `Within` implies `Make` and changes how `Make`
+  constructs; it has a protocol trait only below `panic_at = anything`, where
+  it keeps `of`. It converts through the source's raw value, so an explicit
+  conversion or `unsafe` beside it is an error. Facet friends accept only
+  `Math` and `Bit`, without expanding `Math`.
 - When the wrapper's own primitive holds `Rel` (`self_friend_rel`, or a
   declared friend), the primitive also compares on the left: typekin emits
   `PartialEq<W> for P` and `PartialOrd<W> for P` beside the friend impls,
@@ -329,14 +330,16 @@ constness, and runtime cost as API behavior.
   Below `anything`: operators output `Result<T, Option<Raw>>` through the
   private `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result);
   `Maker::compute` checks `sequential` always, division from `overflow`,
-  overflow at `nothing`. Every result is validated (no proofs, no
-  `_proven`/`_within`, no `_or_panic` on validated types). A function never
+  overflow at `nothing`. Every operation result is validated (no closure
+  proofs, no `_proven`, no `_or_panic` on validated types). A function never
   changes its signature with the level: one that would have to panic is omitted
-  (`translate` returns `None`: `of` → `try_of`, `map`, assignments, validated
-  `core_*` and `float_math` forwards, `ilog*` where division is checked), and
-  `Sum`/`Product` are impls on the `Result`. `unsafe` friends,
-  `with_blind_trust`, explicit assignments, `proven`/`prove`, and `float_math`
-  are errors.
+  (`translate` returns `None`: `of` over every friend → `try_of`, `map`,
+  assignments, validated `core_*` and `float_math` forwards, `ilog*` where
+  division is checked), and `Sum`/`Product` are impls on the `Result`. A
+  `Within` friend's `make` cannot fail, so `of` stays for them: the protocol
+  then declares a `Within` trait whose `make` builds through `_within`, while
+  `Make` has `try_make`. `unsafe` friends, `with_blind_trust`, explicit
+  assignments, `proven`/`prove`, and `float_math` are errors.
 - An integral domain excluding zero selects `NonZero` storage; `wrapping` can
   select `Wrapping` storage. Rewritten storage requires a private field and
   `raw()` still exposes the primitive; `NonZero` storage has no `AsRef<raw>`

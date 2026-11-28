@@ -376,10 +376,10 @@ impl Maker {
 
     /// The constructor of proven sources (`_within`): no validation, which a
     /// `debug_assert!` still checks. Only a `Within` friend's `make` calls
-    /// it, and `make` is not generated where an invalid value may not
-    /// panic: every source is validated there instead.
+    /// it: `Make`'s, or where `Make` reports failure, the `Within` trait's,
+    /// which `of` calls.
     pub(crate) fn make_within(&self) -> TokenStream {
-        if self.within.is_empty() || self.fixed_form().is_none() {
+        if self.within.is_empty() {
             return TokenStream::new();
         }
 

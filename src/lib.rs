@@ -117,13 +117,16 @@ mod unit;
 /// `Result<Output, Option<Raw>>`: `Err(Some(raw))` for a result that fails
 /// validation, `Err(None)` when there is no result (`sequential` overflow;
 /// division by zero and `MIN / -1` from `overflow`; any overflow at
-/// `nothing`). Every result is validated; domain proofs are not used.
+/// `nothing`). Every operator result is validated; closure proofs are off.
 /// Functions keep their signatures, so those that would have to panic are
-/// left out: assignment operators, `of` (`try_of` returns
-/// `Result<Self, Raw>`), `map` (`try_map` remains), and the `core_int`,
-/// `core_float`, and `float_math` functions returning a validated `Self`
-/// (`checked_*` and reads remain). `Sum` and `Product` collect into the
-/// operators' `Result`. `unsafe` friends and `with_blind_trust` are errors.
+/// left out: assignment operators, `of` for friends that can fail
+/// (`try_of` returns `Result<Self, Raw>` for every friend), `map` (`try_map`
+/// remains), and the `core_int`, `core_float`, and `float_math` functions
+/// returning a validated `Self` (`checked_*` and reads remain). `of` stays
+/// for `Within` friends, whose values are proven valid at compile time, and
+/// still constructs without a runtime check. `Sum` and `Product` collect
+/// into the operators' `Result`. `unsafe` friends and `with_blind_trust` are
+/// errors.
 ///
 /// `FLAG` is an integral generation, operation, friendship, storage, or
 /// `konst_*` flag. `Math` expands to `Make` and `Bit` for integral friends.

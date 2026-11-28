@@ -116,6 +116,17 @@ mod construction {
 
         assert_eq!(whole.map(Whole::raw), Ok(10));
     }
+
+    #[test]
+    fn within_friends_keep_of() {
+        let half = Half::try_make(10).unwrap();
+        let max = MaxFailures::try_make(32).unwrap();
+        let byte = 200u8;
+
+        assert_eq!(Whole::of(half).raw(), 10);
+        assert_eq!(FailureCount::of(max).raw(), 32);
+        assert_eq!(Widened::of(byte).raw(), 200);
+    }
 }
 
 #[cfg(test)]

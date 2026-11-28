@@ -1603,6 +1603,9 @@ pub(crate) enum IntegralName {
     BitTrait,
     RelTrait,
     UnsafeTrait,
+    /// `Within`: the trait whose infallible `make` `of` calls where `Make`
+    /// reports failure.
+    WithinTrait,
     /// `{Op}Rhs`: a facet's right-hand-side trait.
     RhsTrait(Op),
     /// `conv_{snake}`: the seal's conversion.
@@ -1668,6 +1671,7 @@ impl NameKey for IntegralName {
             Self::BitTrait => Capability::Bit.name().to_string(),
             Self::RelTrait => Capability::Rel.name().to_string(),
             Self::UnsafeTrait => Capability::Unsafe.name().to_string(),
+            Self::WithinTrait => Capability::Within.name().to_string(),
             Self::RhsTrait(operator) => {
                 format!("{}Rhs", operator.spec().trait_name)
             }
@@ -1723,6 +1727,7 @@ impl NameKey for IntegralName {
                 | Self::BitTrait
                 | Self::RelTrait
                 | Self::UnsafeTrait
+                | Self::WithinTrait
                 | Self::RhsTrait(_)
         );
     }

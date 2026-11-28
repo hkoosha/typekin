@@ -550,6 +550,11 @@ pub const WITHIN_OPERATIONS: &[Operation] = &[
         "raw_within_signed",
         "wrapped_within_signed",
     ),
+    Operation::new(
+        "within under panic_at",
+        "raw_within_reported",
+        "wrapped_within_reported",
+    ),
 ];
 
 /// A validated friend of the same pair: the check stays.

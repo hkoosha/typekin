@@ -53,6 +53,22 @@ pub(crate) struct Half(u8);
 )]
 pub(crate) struct Whole(u8);
 
+/// The downstream case: a sequential count whose maximum is a proven
+/// `Within` friend, with `+ 1u32` reporting overflow.
+#[typekin::integral(domain = 1..=32)]
+pub(crate) struct MaxFailures(u32);
+
+#[typekin::sequential(
+    panic_at = arithmetic,
+    friend = _(MaxFailures) -> [Within, Rel],
+    with = [self_friend_math_ops],
+)]
+pub(crate) struct FailureCount(u32);
+
+/// A primitive `Within` source, which typekin proves at expansion.
+#[typekin::integral(panic_at = nothing, domain = ..=1000, friend = _(u8) -> Within)]
+pub(crate) struct Widened(u32);
+
 #[typekin::integral(
     konst = none,
     panic_at = nothing,
