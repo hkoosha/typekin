@@ -4055,3 +4055,67 @@ mod function_removals {
         assert_eq!(value.count_zeros(), raw.count_zeros(), "{raw}");
     }
 }
+
+#[cfg(test)]
+mod default {
+    use super::*;
+
+    #[test]
+    fn derived_default_is_zero() {
+        let value = DefaultCount::default();
+
+        assert_eq!(value.raw(), 0);
+    }
+
+    #[test]
+    fn domain_admitting_zero_derives_default() {
+        let value = DefaultDigit::default();
+        let nine = DefaultDigit::try_make(9);
+
+        assert_eq!(value.raw(), 0);
+        assert_eq!(nine.map(|it| it.raw()), Ok(9));
+    }
+
+    #[test]
+    fn generic_default_does_not_bound_its_parameters() {
+        let value = DefaultTagged::<NoDefault>::default();
+
+        assert_eq!(value.raw(), 0);
+    }
+
+    #[test]
+    fn default_or_panic_builds_zero() {
+        let value = DefaultOrPanicSmall::default();
+
+        assert_eq!(value.raw(), 0);
+    }
+
+    #[test]
+    fn default_or_panic_panics_when_validation_rejects_zero() {
+        assert_panics(DefaultOrPanicOdd::default);
+    }
+
+    #[test]
+    fn callback_without_the_flag_has_no_default() {
+        crate::assert_not_impl!(CallbackWithoutDefault: Default);
+    }
+
+    #[test]
+    fn integral_without_derive_has_no_default() {
+        crate::assert_not_impl!(Number: Default);
+    }
+
+    #[test]
+    fn nightly_konst_makes_default_const() {
+        let value = NIGHTLY_DEFAULT_COUNT;
+
+        assert_eq!(value.raw(), 0);
+    }
+
+    #[test]
+    fn konst_default_makes_default_or_panic_const() {
+        let value = CONST_DEFAULT_SMALL;
+
+        assert_eq!(value.raw(), 0);
+    }
+}

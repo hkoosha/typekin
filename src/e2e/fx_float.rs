@@ -288,3 +288,32 @@ pub(crate) fn hash_of<T: Hash>(value: T) -> u64 {
     value.hash(&mut hasher);
     return hasher.finish();
 }
+
+/// `#[derive(Default)]` below the attribute: typekin generates it.
+#[typekin::float(domain = 0.0..=1.0)]
+#[derive(Default)]
+pub(crate) struct DefaultRatio(f64);
+
+pub(crate) const fn is_non_negative(value: f32) -> bool {
+    return value >= 0.0;
+}
+
+/// A callback admitting `0.0`: `Default` validates it at runtime.
+#[typekin::float(valid = is_non_negative, with = default_or_panic)]
+pub(crate) struct DefaultOrPanicLength(f32);
+
+pub(crate) const fn is_positive(value: f32) -> bool {
+    return value > 0.0;
+}
+
+/// A callback rejecting `0.0`: `Default` panics.
+#[typekin::float(valid = is_positive, with = default_or_panic)]
+pub(crate) struct DefaultOrPanicScale(f32);
+
+/// `konst_default`: a `const impl Default`.
+#[typekin::float(domain = 0.0..=1.0, with = konst_default)]
+#[derive(Default)]
+pub(crate) struct ConstDefaultRatio(f64);
+
+pub(crate) const CONST_DEFAULT_RATIO: ConstDefaultRatio =
+    ConstDefaultRatio::default();

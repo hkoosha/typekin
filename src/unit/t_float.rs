@@ -1308,4 +1308,17 @@ mod tests {
             "{expansion}"
         );
     }
+
+    #[test]
+    fn default_rejects_a_domain_without_positive_zero() {
+        let input = "domain = 1.0..";
+        let source = "#[derive(Default)] struct Scale(f64);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "`Default` builds 0.0, which the domain does not admit; admit \
+            0.0 or remove `Default`",
+        );
+    }
 }

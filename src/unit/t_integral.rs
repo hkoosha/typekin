@@ -2037,4 +2037,142 @@ mod tests {
             "{input}: {unvalidated}"
         );
     }
+
+    /// The error of expanding `source` under `input`, span included.
+    fn item_failure(
+        input: &str,
+        source: &str,
+    ) -> syn::Error {
+        let config = parse_test_config(input);
+        let item = syn::parse_str::<syn::ItemStruct>(source);
+        assert!(item.is_ok(), "{source}");
+        let expansion = ekran(Box::new(config), item.unwrap());
+        assert!(expansion.is_err(), "{input}: {source}");
+        return expansion.unwrap_err();
+    }
+
+    #[test]
+    fn default_rejects_a_validation_callback_at_the_derive() {
+        let input = "valid = is_small";
+        let source = "#[derive(Default)] struct Small(u8);";
+        let error = item_failure(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "`Default` cannot be derived with a `valid` callback; use \
+            `with = default_or_panic` for a `Default` that panics when \
+            validation rejects 0, or implement `Default` by hand",
+        );
+        assert_eq!(
+            error.span().start().column,
+            source.find("Default").unwrap(),
+            "{source}",
+        );
+    }
+
+    #[test]
+    fn default_rejects_a_domain_without_zero() {
+        let input = "domain = 1..";
+        let source = "#[derive(Default)] struct Positive(u8);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "`Default` builds 0, which the domain does not admit; admit 0 or \
+            remove `Default`",
+        );
+    }
+
+    #[test]
+    fn default_rejects_non_zero_storage() {
+        let input = "with = non_zero";
+        let source = "#[derive(Default)] struct Positive(u8);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "`Default` builds 0, which the domain does not admit; admit 0 or \
+            remove `Default`",
+        );
+    }
+
+    #[test]
+    fn default_or_panic_rejects_a_derived_default_at_the_derive() {
+        let input = "valid = is_small, with = default_or_panic";
+        let source = "#[derive(Default)] struct Small(u8);";
+        let error = item_failure(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "`with = default_or_panic` generates `Default`; remove \
+            `#[derive(Default)]`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            source.find("Default").unwrap(),
+            "{source}",
+        );
+    }
+
+    #[test]
+    fn default_or_panic_rejects_a_type_without_callbacks() {
+        let input = "domain = ..=9, with = default_or_panic";
+        let source = "struct Digit(u8);";
+        let error = item_failure(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "`default_or_panic` is for `valid` callbacks; the domain admits \
+            0, so use `#[derive(Default)]`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("default_or_panic").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn default_or_panic_rejects_a_domain_without_zero() {
+        let input = "domain = 1.., valid = is_small, with = default_or_panic";
+        let source = "struct Small(u8);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "`default_or_panic` would always panic: the domain does not \
+            admit 0",
+        );
+    }
+
+    #[test]
+    fn default_or_panic_rejects_a_panic_free_level() {
+        let input = "konst = none, panic_at = overflow, valid = is_small, \
+            with = default_or_panic";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "default_or_panic panics when validation rejects the default, \
+            which panic_at = overflow rules out",
+        );
+    }
+
+    #[test]
+    fn default_is_const_only_by_konst_default() {
+        let source = "#[derive(Default)] struct Count(u8);";
+        let stable = item_expansion("konst = stable", source).to_string();
+        let konst =
+            item_expansion("konst = stable, with = konst_default", source)
+                .to_string();
+        let impl_default = "impl :: core :: default :: Default for Count";
+
+        assert!(stable.contains(impl_default), "{stable}");
+        assert!(
+            !stable.contains("const impl :: core :: default"),
+            "{stable}"
+        );
+        assert!(konst.contains(&format!("const {impl_default}")), "{konst}");
+    }
 }

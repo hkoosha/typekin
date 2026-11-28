@@ -4,6 +4,7 @@
 #![feature(const_closures)]
 #![feature(const_cmp)]
 #![feature(const_convert)]
+#![feature(const_default)]
 #![feature(const_destruct)]
 #![feature(const_iter)]
 #![feature(const_ops)]

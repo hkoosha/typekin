@@ -217,8 +217,23 @@ constness, and runtime cost as API behavior.
   validation or with a `domain` holding `""`, an error at `Default` otherwise,
   and always an error with `valid` callbacks. For those, the opt-in
   `with = default_or_panic` (instead of the derive) generates a `Default`
-  that validates `""` through `try_make` at runtime and panics on rejection,
-  without `EMPTY`; beside the derive or without callbacks it is an error.
+  that runs the callbacks on `""` inline and panics on rejection, without
+  `EMPTY`; beside the derive or without callbacks it is an error.
+- An integral or float item's own `#[derive(Default)]` is consumed the same
+  way (`Cfg::derived_default`, checked in `settle_default` once the domain
+  is resolved): typekin generates `Default` from the primitive's default
+  (`0`, `+0.0`) without a runtime check and without bounds on generic
+  parameters, allowed when the domain admits zero at every pointer width and
+  there are no callbacks, an error at `Default` otherwise. With callbacks,
+  `with = default_or_panic` validates zero at runtime and panics; beside the
+  derive, without callbacks, with a domain rejecting zero, or below
+  `panic_at = anything` it is an error. A bitflag value type takes the flag
+  through its nested `integral = [..]`. Neither family gets a zero constant.
+- Every generated `Default` (text, integral, float) is a `const impl` by the
+  nightly-only `konst_default` (integral and text; text falls back to its
+  `text` master), so `konst = nightly` turns it on and the caller needs
+  `const_default`. Its validation is written inline, never through a helper
+  whose constness another flag decides.
 - The generated API cannot prevent direct access to a caller-declared public
   field. Keep validated value fields private for an external invariant boundary.
 - `hide_in` is on by default for `integral` (and its profile entry points),

@@ -1168,3 +1168,15 @@ mod display_native_values {
         assert_eq!(align_of::<SignedValue>(), align_of::<i16>());
     }
 }
+
+#[cfg(test)]
+mod default {
+    use super::*;
+
+    #[test]
+    fn value_default_or_panic_builds_zero() {
+        let value = EvenDefaultValue::default();
+
+        assert_eq!(value.raw(), 0);
+    }
+}

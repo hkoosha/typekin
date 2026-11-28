@@ -132,12 +132,6 @@ const GRAMMAR: FlagGrammar = FlagGrammar {
     ],
 };
 
-/// `Default` under `core`/`std`, as `#[derive]` names it.
-const DEFAULT_TRAIT: [&str; 2] = [
-    "default",
-    "Default",
-];
-
 /// What a text value must satisfy: `valid = [..]` callbacks or a
 /// `domain = {..}` of literals. `Parse` rejects both together.
 #[derive(Clone)]
@@ -472,7 +466,7 @@ impl TextMaker {
         ) {
             return field.ty.fail(shape_error);
         }
-        let default = zz::take_derive(&mut item.attrs, &DEFAULT_TRAIT)?;
+        let default = zz::take_derive(&mut item.attrs, &zz::DEFAULT_TRAIT)?;
         cfg.check_default(default.as_ref())?;
 
         return Ok(Self {
@@ -906,6 +900,15 @@ impl TextMaker {
         };
     }
 
+    /// `const` on the `Default` impls by `konst_default`, else the `text`
+    /// master.
+    fn default_konst(&self) -> Option<TokenStream> {
+        return Konst::konst(self.cfg.konst_for(&[
+            Konsts::Default,
+            Konsts::Text,
+        ]));
+    }
+
     /// `EMPTY` and `Default`, for a consumed `#[derive(Default)]`: the
     /// empty `String`, which `new` checked validation admits, built without
     /// a runtime check and without allocating.
@@ -916,6 +919,7 @@ impl TextMaker {
         let ty = &self.ty;
         let ty_string = &self.ty_string;
         let empty = self.names.get(TextName::EmptyConst);
+        let konst = self.default_konst();
 
         return quote! {
             impl #ty {
@@ -923,7 +927,7 @@ impl TextMaker {
                 pub const #empty: Self = Self(#ty_string::new());
             }
 
-            impl ::core::default::Default for #ty {
+            #konst impl ::core::default::Default for #ty {
                 #[inline(always)]
                 fn default() -> Self {
                     return Self::#empty;
@@ -932,28 +936,41 @@ impl TextMaker {
         };
     }
 
-    /// `Default` for `with = default_or_panic`: the empty `String` through
-    /// `try_make`, panicking when validation rejects it. No `EMPTY`: the
-    /// callbacks decide only at runtime.
+    /// `Default` for `with = default_or_panic`: the callbacks run on `""`,
+    /// and the empty `String` is built only when they admit it, else it
+    /// panics. The check is written inline, so a `const` impl does not
+    /// depend on `try_make`'s constness. No `EMPTY`: the callbacks decide
+    /// only when called.
     fn make_default_or_panic(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::DefaultOrPanic) {
             return TokenStream::new();
         }
+        let TextValidation::Callbacks(callbacks) = &self.cfg.validation
+        else {
+            unreachable!(
+                "`check_default` allows default_or_panic only with callbacks"
+            );
+        };
         let ty = &self.ty;
         let ty_string = &self.ty_string;
-        let made = zz::unwrap_or_panic(
-            quote! { Self::try_make(#ty_string::new()) },
-            "invalid default text: validation rejects \"\"",
-        );
+        let made = zz::Validation::new(None, callbacks, &quote! { "" })
+            .construct(
+                zz::Check::Validate,
+                zz::OnInvalid::Panic(
+                    "invalid default text: validation rejects \"\"",
+                ),
+                quote! { Self(#ty_string::new()) },
+            );
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.validation_panics(), Output::Unmarked);
+        let konst = self.default_konst();
 
         return quote! {
-            impl ::core::default::Default for #ty {
+            #konst impl ::core::default::Default for #ty {
                 #[inline(always)]
                 #track_caller
                 fn default() -> Self {
-                    return #made;
+                    #made
                 }
             }
         };

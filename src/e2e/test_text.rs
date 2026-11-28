@@ -1381,4 +1381,18 @@ mod default {
     fn callback_text_without_the_flag_has_no_default() {
         assert_not_impl!(CallbackText: Default);
     }
+
+    #[test]
+    fn nightly_konst_makes_default_const() {
+        let text = NIGHTLY_DEFAULT_TEXT;
+
+        assert_eq!(text.as_str(), "");
+    }
+
+    #[test]
+    fn konst_default_makes_default_or_panic_const() {
+        let text = CONST_DEFAULT_SHORT;
+
+        assert_eq!(text.as_str(), "");
+    }
 }

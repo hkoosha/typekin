@@ -313,6 +313,9 @@ pub(crate) struct Cfg {
     /// `without = fn_{name}` from the profiles and the root.
     pub(crate) removals: Removals,
     pub(crate) get_raw: Option<Path>,
+    /// The `Default` taken from the item's `#[derive]`, which typekin
+    /// generates instead.
+    pub(crate) derived_default: Option<Path>,
     pub(crate) tree: Option<marker_tree::Cfg>,
     pub(crate) validation: ValidationCfg,
     pub(crate) friends: BTreeSet<Friend>,
@@ -853,7 +856,8 @@ impl Cfg {
 
     /// Settles what depends on the declaration: resolves the domain for
     /// the value type, then `Neg`'s, `proven`'s, and `AsRef`'s defaults,
-    /// and the root's slots (`generic`: the wrapper has generic parameters).
+    /// the root's slots (`generic`: the wrapper has generic parameters),
+    /// and the `Default` typekin generates.
     pub(crate) fn settle(
         &mut self,
         raw: Num,
@@ -864,6 +868,61 @@ impl Cfg {
         self.settle_proven(raw)?;
         self.settle_as_ref()?;
         self.settle_slots(generic);
+        self.settle_default()?;
+        return Ok(());
+    }
+
+    /// The `Default` typekin generates, decided once the domain is resolved.
+    /// A consumed `#[derive(Default)]` builds the primitive's zero without a
+    /// runtime check, so validation must admit it: a domain holding zero at
+    /// every pointer width, and no callbacks. `with = default_or_panic`
+    /// validates zero at runtime instead, which only callbacks need.
+    fn settle_default(&self) -> syn::Result<()> {
+        let zero = match self.kind {
+            Kind::Int => "0",
+            Kind::Float => "0.0",
+        };
+        let admitted = self.validation.domain_admits_zero();
+        let callbacks = !self.validation.callbacks.is_empty();
+        if self.flags.has(IntegralFlag::DefaultOrPanic) {
+            let span = self.explicit_span(IntegralFlag::DefaultOrPanic);
+            if let Some(derive) = &self.derived_default {
+                return derive.fail(
+                    "`with = default_or_panic` generates `Default`; remove \
+                    `#[derive(Default)]`",
+                );
+            }
+            if !admitted {
+                return span.fail(format!(
+                    "`default_or_panic` would always panic: the domain does \
+                    not admit {zero}"
+                ));
+            }
+            if !callbacks {
+                return span.fail(format!(
+                    "`default_or_panic` is for `valid` callbacks; the domain \
+                    admits {zero}, so use `#[derive(Default)]`"
+                ));
+            }
+            return Ok(());
+        }
+        let Some(derive) = &self.derived_default
+        else {
+            return Ok(());
+        };
+        if !admitted {
+            return derive.fail(format!(
+                "`Default` builds {zero}, which the domain does not admit; \
+                admit {zero} or remove `Default`"
+            ));
+        }
+        if callbacks {
+            return derive.fail(format!(
+                "`Default` cannot be derived with a `valid` callback; use \
+                `with = default_or_panic` for a `Default` that panics when \
+                validation rejects {zero}, or implement `Default` by hand"
+            ));
+        }
         return Ok(());
     }
 
@@ -1047,8 +1106,9 @@ impl Cfg {
     }
 
     /// What `panic_at` below `anything` rules out: assignment operators,
-    /// which cannot report failure, and construction without validation
-    /// (`unsafe` friends, `with_blind_trust`).
+    /// which cannot report failure, construction without validation
+    /// (`unsafe` friends, `with_blind_trust`), and the panicking
+    /// `default_or_panic`.
     fn settle_panic_at(&mut self) -> syn::Result<()> {
         let level = self.wide.panic_at.name();
         let unsafe_friend = self.friends.iter().find_map(|friend| {
@@ -1073,6 +1133,13 @@ impl Cfg {
             return format!(
                 "{} returns `Self` from results it would have to panic on; \
                 panic_at = {level} leaves it out",
+                flag.name(),
+            );
+        })?;
+        self.deny_flags(&[IntegralFlag::DefaultOrPanic], |flag| {
+            return format!(
+                "{} panics when validation rejects the default, which \
+                panic_at = {level} rules out",
                 flag.name(),
             );
         })?;
@@ -1752,6 +1819,9 @@ pub(crate) enum IntegralFlag {
     Clone,
     Copy,
     Debug,
+    /// `Default` through validation, panicking when it rejects zero: for
+    /// `valid` callbacks, which typekin cannot decide.
+    DefaultOrPanic,
     Display,
     Hash,
     Eq,
@@ -1857,6 +1927,7 @@ impl Flag for IntegralFlag {
         FlagRow::on(Self::Clone, "clone"),
         FlagRow::on(Self::Copy, "copy"),
         FlagRow::on(Self::Debug, "debug"),
+        FlagRow::off(Self::DefaultOrPanic, "default_or_panic"),
         FlagRow::off(Self::Display, "display"),
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::on(Self::Eq, "eq"),

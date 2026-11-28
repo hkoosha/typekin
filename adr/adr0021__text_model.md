@@ -50,12 +50,19 @@ fail has to decide what happens to the value.
   `try_make` stays the way there. A derive above the attribute runs before
   typekin and is not seen.
 - **`with = default_or_panic` for callback types** (2026-11-28). Opt-in
-  replacement for the derive: `Default` calls `try_make(String::new())` and
-  panics when the callbacks reject `""`; no `EMPTY`, which cannot run the
-  callbacks. The name states the panic, as `_or_panic` does elsewhere. It is
-  an error beside `#[derive(Default)]` and without callbacks, where typekin
-  decides `""` at expansion (always valid, or always a panic). The derive
-  with a callback stays an error and names the flag.
+  replacement for the derive: `Default` runs the callbacks on `""` and
+  builds `String::new()`, or panics when they reject it; no `EMPTY`, which
+  cannot run the callbacks. The name states the panic, as `_or_panic` does
+  elsewhere. It is an error beside `#[derive(Default)]` and without
+  callbacks, where typekin decides `""` at expansion (always valid, or always
+  a panic). The derive with a callback stays an error and names the flag.
+  Integral and float got the same pair, building the primitive's zero.
+- **`const impl Default` by `konst_default`** (2026-11-28). User: "treat like
+  other const stuff". `Default` is const only on nightly (`const_default`),
+  so `konst_default` is a nightly-only flag: on under `konst = nightly`
+  (text: also by the `text` master), off under the stable default. The
+  check is inline rather than through `try_make`, so `konst_default` alone
+  makes it const.
 
 ## Rejected alternatives
 

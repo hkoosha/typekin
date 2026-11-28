@@ -435,6 +435,49 @@ impl Maker {
         );
     }
 
+    /// `Default` from the primitive's default (`0`, `+0.0`): built without
+    /// a runtime check for a consumed `#[derive(Default)]`, whose validation
+    /// `settle` showed admits it, or validated and panicking on rejection
+    /// for `with = default_or_panic`. A `const impl` by `konst_default`,
+    /// whose validation it writes inline rather than through a helper.
+    pub(crate) fn make_default(&self) -> TokenStream {
+        let or_panic = self.ctx.cfg.flags.has(IntegralFlag::DefaultOrPanic);
+        if !or_panic && self.ctx.cfg.derived_default.is_none() {
+            return TokenStream::new();
+        }
+
+        let el = &self.el;
+        let (body, track_caller) = match or_panic {
+            true => (
+                self.construction(
+                    quote! { it },
+                    Check::Validate,
+                    OnInvalid::Panic(
+                        "invalid default value: validation rejects zero",
+                    ),
+                ),
+                FnAttrs::of(self.validation_panics(), Output::Unmarked)
+                    .track_caller,
+            ),
+            false => {
+                let constructed = self.construct_self(quote! { it });
+                (quote! { return #constructed; }, self.track_write())
+            }
+        };
+        return self.impl_trait(
+            self.ctx.cfg.konst_for(&[Konsts::Default]),
+            quote! { ::core::default::Default },
+            quote! {
+                #[inline(always)]
+                #track_caller
+                fn default() -> Self {
+                    let it = <#el as ::core::default::Default>::default();
+                    #body
+                }
+            },
+        );
+    }
+
     pub(crate) fn make_hash(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Hash) {
             return TokenStream::new();

@@ -238,6 +238,14 @@ pub(crate) const fn is_even(bits: u8) -> bool {
     bits % 2 == 0
 }
 
+/// The value type's `Default` validates zero through `is_even`.
+#[repr(u8)]
+#[typekin::bitflag(integral = [valid = is_even, with = default_or_panic])]
+pub(crate) enum EvenDefault {
+    Two = 2,
+    Four = 4,
+}
+
 #[repr(u8)]
 #[typekin::bitflag(
     friend = [

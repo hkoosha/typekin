@@ -56,6 +56,7 @@ use crate::zz_values::{
     Int,
     N,
     Num,
+    Width,
 };
 
 #[derive(Clone)]
@@ -181,6 +182,7 @@ pub(crate) enum Konsts {
     Conversion,
     CoreFloat,
     CoreInt,
+    Default,
     Div,
     DivAssign,
     Eq,
@@ -306,6 +308,7 @@ impl Konsts {
             .integral()
             .stable(),
         KonstRow::of(Self::CoreInt, "core_int").integral().stable(),
+        KonstRow::of(Self::Default, "default").integral().text(),
         KonstRow::of(Self::Div, "div").integral(),
         KonstRow::of(Self::DivAssign, "div_assign").integral(),
         KonstRow::of(Self::Eq, "eq").integral(),
@@ -884,6 +887,25 @@ impl ValidationCfg {
             .is_some_and(|it| it.admits_zero_untyped() == Tri::False);
     }
 
+    /// The domain (with `non_zero`) admits the primitive's default, `0` or
+    /// `+0.0`, at every pointer width; callbacks are not consulted. Exact
+    /// once resolved, which callers need.
+    pub(crate) fn domain_admits_zero(&self) -> bool {
+        return match &self.resolved {
+            Some(Resolved::Int(it)) => Width::ALL
+                .into_iter()
+                .all(|width| it.contains(Int::NonNegative(0), width)),
+            Some(Resolved::Float(it)) => it.contains(0.0),
+            None => {
+                assert!(
+                    self.domain.is_none() && !self.non_zero,
+                    "the zero probe runs after the domain is resolved"
+                );
+                true
+            }
+        };
+    }
+
     pub(crate) fn require_non_zero(
         &mut self,
         required: bool,
@@ -979,6 +1001,12 @@ pub(crate) fn pop_attr(
 
     return Ok(Some(attrs.remove(index)));
 }
+
+/// `Default` under `core`/`std`, as `#[derive]` names it.
+pub(crate) const DEFAULT_TRAIT: [&str; 2] = [
+    "default",
+    "Default",
+];
 
 /// Removes the first `#[derive]` entry naming the standard trait at
 /// `std_path` (`["default", "Default"]`) and returns it as written: bare, or

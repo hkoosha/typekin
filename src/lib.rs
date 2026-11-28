@@ -125,8 +125,8 @@ mod unit;
 /// returning a validated `Self` (`checked_*` and reads remain). `of` stays
 /// for `Within` friends, whose values are proven valid at compile time, and
 /// still constructs without a runtime check. `Sum` and `Product` collect
-/// into the operators' `Result`. `unsafe` friends and `with_blind_trust` are
-/// errors.
+/// into the operators' `Result`. `unsafe` friends, `with_blind_trust`, and
+/// `default_or_panic` are errors.
 ///
 /// `FLAG` is an integral generation, operation, friendship, storage, or
 /// `konst_*` flag. `Math` expands to `Make` and `Bit` for integral friends.
@@ -150,7 +150,9 @@ mod unit;
 /// #[typekin::integral(domain = ..=255, friend = _(Percent) -> Within)]
 /// struct Byte(u16);
 ///
-/// assert_eq!(Byte::of(Percent::try_make(42).unwrap()).raw(), 42);
+/// fn main() {
+///     assert_eq!(Byte::of(Percent::try_make(42).unwrap()).raw(), 42);
+/// }
 /// ```
 ///
 /// `without = fn_NAME` removes one generated function that forwards to
@@ -158,6 +160,36 @@ mod unit;
 /// own; it is accepted only in `without`, and naming a function the type does
 /// not generate is an error. A profile body may remove functions too; a facet
 /// may not.
+///
+/// `#[derive(Default)]` written below the attribute is consumed: typekin
+/// generates `Default` itself as the primitive's default (`0`), built without
+/// a runtime check and without bounds on generic parameters. It is accepted
+/// when the domain admits zero at every pointer width and there are no
+/// `valid` callbacks; otherwise it is an error. With callbacks, opt in with
+/// `with = default_or_panic` (instead of the derive): `Default` validates
+/// zero at runtime and **panics** when validation rejects it. Without
+/// callbacks, or below `panic_at = anything`, the flag is an error. Both are
+/// a `const impl` under `konst = nightly` or `with = konst_default`, like the
+/// other trait impls; the caller then needs
+/// `#![feature(const_trait_impl, const_default)]`.
+///
+/// ```
+/// #[typekin::integral(domain = ..=9)]
+/// #[derive(Default)]
+/// struct Digit(u8);
+///
+/// const fn is_small(raw: u8) -> bool {
+///     return raw < 10;
+/// }
+///
+/// #[typekin::integral(valid = is_small, with = default_or_panic)]
+/// struct Small(u8);
+///
+/// fn main() {
+///     assert_eq!(Digit::default().raw(), 0);
+///     assert_eq!(Small::default().raw(), 0);
+/// }
+/// ```
 ///
 /// Signed integers implement `Neg` following the profile's arithmetic;
 /// unsigned ones have none. Integers convert to `f32`/`f64` with `into_*`
@@ -256,6 +288,8 @@ pub fn integral(
 ///   per call), `core_float` methods, and exact float-to-integer `try_into_*`.
 /// - `without = fn_NAME` removes one `core_float` or `float_math` function
 ///   (`fn_round_ties_even`, `fn_is_nan`), as for integers.
+/// - `#[derive(Default)]` and `with = default_or_panic` build `+0.0`, as
+///   integers build `0`.
 ///
 /// ```
 /// #[typekin::float(konst = none)]
@@ -700,10 +734,11 @@ pub fn packed(
 /// ```
 ///
 /// With `valid` callbacks, opt in with `with = default_or_panic` (instead of
-/// the derive): `Default` validates the empty `String` through `try_make`
-/// at runtime and **panics** when the callbacks reject it. There is no
-/// `EMPTY`. Without callbacks the flag is an error: typekin decides `""`
-/// at expansion there.
+/// the derive): `Default` runs the callbacks on `""` and **panics** when they
+/// reject it. There is no `EMPTY`. Without callbacks the flag is an error:
+/// typekin decides `""` at expansion there. Both `Default` impls are
+/// `const` under `konst = nightly` or `with = konst_default` (nightly:
+/// `#![feature(const_trait_impl, const_default)]`).
 ///
 /// ```
 /// fn is_short(value: &str) -> bool {

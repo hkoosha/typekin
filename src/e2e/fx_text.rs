@@ -151,7 +151,7 @@ pub(crate) struct DefaultByPath(String);
 #[derive(Default, Debug)]
 pub(crate) struct DefaultWithDebug(String);
 
-pub(crate) fn is_short(value: &str) -> bool {
+pub(crate) const fn is_short(value: &str) -> bool {
     return value.len() < 4;
 }
 
@@ -162,6 +162,21 @@ pub(crate) struct DefaultOrPanicShort(String);
 /// A callback rejecting `""`: `Default` panics.
 #[typekin::text(valid = is_slug, with = default_or_panic)]
 pub(crate) struct DefaultOrPanicSlug(String);
+
+/// `konst = nightly`: a `const impl Default`.
+#[typekin::text(konst = nightly)]
+#[derive(Default)]
+pub(crate) struct NightlyDefaultText(String);
+
+pub(crate) const NIGHTLY_DEFAULT_TEXT: NightlyDefaultText =
+    NightlyDefaultText::default();
+
+/// `konst_default` alone: the callback runs in a constant.
+#[typekin::text(valid = is_short, with = [default_or_panic, konst_default])]
+pub(crate) struct ConstDefaultOrPanicShort(String);
+
+pub(crate) const CONST_DEFAULT_SHORT: ConstDefaultOrPanicShort =
+    ConstDefaultOrPanicShort::default();
 
 #[typekin::text(without = display)]
 pub(crate) struct NoDisplayText(String);

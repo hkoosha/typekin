@@ -1410,3 +1410,34 @@ mod float_shared_flags_on_integers {
         crate::assert_not_impl!(Steps: core::fmt::LowerExp);
     }
 }
+
+#[cfg(test)]
+mod default {
+    use super::*;
+
+    #[test]
+    fn derived_default_is_positive_zero() {
+        let value = DefaultRatio::default();
+
+        assert_eq!(value.raw().to_bits(), 0.0f64.to_bits());
+    }
+
+    #[test]
+    fn default_or_panic_builds_zero() {
+        let value = DefaultOrPanicLength::default();
+
+        assert_eq!(value.raw().to_bits(), 0.0f32.to_bits());
+    }
+
+    #[test]
+    fn default_or_panic_panics_when_validation_rejects_zero() {
+        assert_panics(DefaultOrPanicScale::default);
+    }
+
+    #[test]
+    fn konst_default_makes_default_const() {
+        let value = CONST_DEFAULT_RATIO;
+
+        assert_eq!(value.raw().to_bits(), 0.0f64.to_bits());
+    }
+}

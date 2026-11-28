@@ -1715,3 +1715,60 @@ pub(crate) struct NoPrimitiveMake(u16);
 pub(crate) fn has_niche<T>() -> bool {
     return size_of::<Option<T>>() == size_of::<T>();
 }
+
+// ==============================================================================
+
+/// `#[derive(Default)]` below the attribute: typekin generates it.
+#[typekin::integral]
+#[derive(Default)]
+pub(crate) struct DefaultCount(u32);
+
+/// A domain that admits zero.
+#[typekin::integral(domain = ..=9)]
+#[derive(Default)]
+pub(crate) struct DefaultDigit(i8);
+
+/// A generic declaration: `Default` without a bound on `T`.
+#[typekin::integral]
+#[derive(::core::default::Default)]
+pub(crate) struct DefaultTagged<T>(u16);
+
+/// No `Default` of its own.
+pub(crate) struct NoDefault;
+
+pub(crate) const fn is_single_digit(raw: u8) -> bool {
+    return raw < 10;
+}
+
+pub(crate) const fn is_odd(raw: u8) -> bool {
+    return raw % 2 == 1;
+}
+
+/// A callback admitting zero: `Default` validates it at runtime.
+#[typekin::integral(valid = is_single_digit, with = default_or_panic)]
+pub(crate) struct DefaultOrPanicSmall(u8);
+
+/// A callback rejecting zero: `Default` panics.
+#[typekin::integral(valid = is_odd, with = default_or_panic)]
+pub(crate) struct DefaultOrPanicOdd(u8);
+
+#[typekin::integral(valid = is_single_digit)]
+pub(crate) struct CallbackWithoutDefault(u8);
+
+/// `konst = nightly`: a `const impl Default`.
+#[typekin::integral(konst = nightly)]
+#[derive(Default)]
+pub(crate) struct NightlyDefaultCount(u32);
+
+pub(crate) const NIGHTLY_DEFAULT_COUNT: NightlyDefaultCount =
+    NightlyDefaultCount::default();
+
+/// `konst_default` alone: the validation runs in a constant.
+#[typekin::integral(
+    valid = is_single_digit,
+    with = [default_or_panic, konst_default],
+)]
+pub(crate) struct ConstDefaultOrPanicSmall(u8);
+
+pub(crate) const CONST_DEFAULT_SMALL: ConstDefaultOrPanicSmall =
+    ConstDefaultOrPanicSmall::default();

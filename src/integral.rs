@@ -50,6 +50,7 @@ use crate::zz_friend::{
 use crate::zz_hide::Envelope;
 use crate::zz_lib::{
     Check,
+    DEFAULT_TRAIT,
     FnAttrs,
     Konst,
     NUMERIC_LINTS,
@@ -57,6 +58,7 @@ use crate::zz_lib::{
     Output,
     lint_scope,
     repr_transparent,
+    take_derive,
 };
 use crate::zz_names::{
     Names,
@@ -95,6 +97,7 @@ pub(crate) fn ekran(
     mut attr: Box<Cfg>,
     mut item: ItemStruct,
 ) -> syn::Result<TokenStream> {
+    attr.derived_default = take_derive(&mut item.attrs, &DEFAULT_TRAIT)?;
     let target = IntegralTarget::new(item.ident.clone(), item.generics.clone());
     let attributes = declaration_attributes(&attr, &target);
     let field = value_field(&item)?;
@@ -1456,6 +1459,7 @@ impl Maker {
             self.make_cast_impls(false),
             self.make_range(),
             self.make_debug(),
+            self.make_default(),
             self.make_hash(),
             self.make_eq(),
             self.make_ord(),
