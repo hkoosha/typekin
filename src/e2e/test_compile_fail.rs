@@ -136,6 +136,11 @@ mod within {
     }
 
     #[test]
+    fn within_via_refutes_a_value_outside_the_domain() {
+        assert_rejected(&CHECKED, &WITHIN_VIA_OUTSIDE_DOMAIN);
+    }
+
+    #[test]
     fn typekin_friend_needs_the_source_constants() {
         assert_rejected(&CHECKED, &TYPEKIN_FRIEND_UNPUBLISHED);
     }

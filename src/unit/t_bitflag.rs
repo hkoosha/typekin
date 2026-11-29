@@ -805,6 +805,20 @@ mod typekin_friends {
     use crate::bitflag::Cfg;
 
     #[test]
+    fn root_via_friend_is_rejected() {
+        let it = "friend = _(Source) via Mask -> Bit";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "bitflag root friends do not construct; declare a `via` friend \
+            in `integral = [friend = ...]`",
+            "{it}",
+        );
+    }
+
+    #[test]
     fn root_typekin_friend_is_rejected() {
         let it = "friend = typekin _(Source) -> Bit";
         let this = syn::parse_str::<Cfg>(it);

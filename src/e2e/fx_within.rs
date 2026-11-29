@@ -163,3 +163,77 @@ pub(crate) fn color_outside(text: &str) -> Color {
         ::core::mem::transmute::<String, Color>(String::from(text))
     };
 }
+
+/// A reading that is no typekin type: it converts into a `Percent`, whose
+/// domain stands for its own.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Reading(pub(crate) u8);
+
+impl From<Reading> for Percent {
+    fn from(it: Reading) -> Self {
+        let clamped = it.0.min(100);
+        return Percent::try_make(clamped).expect("clamped into ..=100");
+    }
+}
+
+/// A `via` friend: `Reading` converts into `Percent`, which is within
+/// `Gauge`; `Rel` and `Math` go through the same conversion.
+#[typekin::integral(
+    domain = ..=200,
+    friend = _(Reading) via Percent -> [Within, Rel, Math],
+)]
+pub(crate) struct Gauge(u16);
+
+/// A generic target proves its `via` friend where the conversion is
+/// instantiated.
+#[typekin::integral(domain = ..=1000, friend = _(Reading) via Percent -> Within)]
+pub(crate) struct GaugeOf<D>(u32);
+
+/// A level that converts into a primitive: typekin proves `u8` within
+/// `Level16` at expansion.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Level(pub(crate) u8);
+
+impl From<Level> for u8 {
+    fn from(it: Level) -> Self {
+        return it.0;
+    }
+}
+
+#[typekin::integral(domain = ..=255, friend = _(Level) via u8 -> Within)]
+pub(crate) struct Level16(u16);
+
+impl From<Reading> for Mask {
+    fn from(it: Reading) -> Self {
+        let low = it.0 & 0b1111;
+        return Mask::try_make(low).expect("masked into ..=15");
+    }
+}
+
+/// A bitflag value's nested `integral = [..]` takes `via` friends too.
+#[typekin::bitflag(integral = [friend = _(Reading) via Mask -> Within])]
+#[repr(u16)]
+pub(crate) enum Wire {
+    Low = 1,
+    High = 256,
+}
+
+/// A tally that converts into a `Small`, keeping its raw value even
+/// outside `Small`'s domain, as `unsafe` code may.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Tally(pub(crate) u8);
+
+impl From<Tally> for Small {
+    fn from(it: Tally) -> Self {
+        return small_outside(it.0);
+    }
+}
+
+/// A `typekin` friend `via` `Small`: `Make` skips the checks `Small`'s
+/// domain implies (`1..10`) and runs the rest (`!{3}`).
+#[typekin::integral(
+    domain = 1..10 & !{3},
+    unsafe_code = deny,
+    friend = typekin _(Tally) via Small -> Make,
+)]
+pub(crate) struct SparseTally(u8);

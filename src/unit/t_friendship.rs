@@ -173,4 +173,17 @@ mod typekin_friends {
             "{it}",
         );
     }
+
+    #[test]
+    fn via_friend_is_rejected() {
+        let it = "relation = u8, friend = _(Source) via Mask -> Inspect";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "`via` friends need an integer target",
+            "{it}",
+        );
+    }
 }

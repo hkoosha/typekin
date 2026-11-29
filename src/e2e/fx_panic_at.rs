@@ -53,6 +53,40 @@ pub(crate) struct Half(u8);
 )]
 pub(crate) struct Whole(u8);
 
+/// A reading that is no typekin type; it converts into a `Half`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct HalfReading(pub(crate) u8);
+
+impl From<HalfReading> for Half {
+    fn from(it: HalfReading) -> Self {
+        let clamped = it.0.clamp(1, 50);
+        return Half::try_make(clamped).expect("clamped into 1..=50");
+    }
+}
+
+/// A `via` friend keeps `of` below `panic_at = anything`.
+#[typekin::integral(
+    konst = none,
+    panic_at = arithmetic,
+    domain = 1..=100,
+    friend = _(HalfReading) via Half -> Within,
+)]
+pub(crate) struct ViaWhole(u8);
+
+/// The same friend without `via`: its `make` validates, so `of` becomes
+/// `try_of`.
+#[typekin::integral(
+    konst = none,
+    panic_at = arithmetic,
+    domain = 1..=100,
+    friend = raw_reading(HalfReading) -> Make,
+)]
+pub(crate) struct CheckedWhole(u8);
+
+pub(crate) const fn raw_reading(it: HalfReading) -> u8 {
+    return it.0;
+}
+
 /// The downstream case: a sequential count whose maximum is a proven
 /// `Within` friend, with `+ 1u32` reporting overflow.
 #[typekin::integral(domain = 1..=32)]

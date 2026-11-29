@@ -46,7 +46,6 @@ use crate::zz_lib::{
     FnAttrs,
     Konst,
     Konsts,
-    Named as _,
     OnInvalid,
     Output,
 };
@@ -272,8 +271,10 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Target side: planning
 
-    /// Every `Within` friend and its proof: primitive sources are decided
-    /// now, and a refuted or unprovable one fails at its span.
+    /// Every `Within` friend and its proof, made for the type whose domain
+    /// stands for the friend's (its `via` type, else itself): primitive
+    /// sources are decided now, and a refuted or unprovable one fails at
+    /// its span.
     pub(crate) fn plan_within(
         &self
     ) -> syn::Result<Vec<(Friend, WithinProof)>> {
@@ -283,10 +284,16 @@ impl Maker {
             if !friend.has(Capability::Within) {
                 continue;
             }
-            let path = friend.ty.path();
+            if self.target.is_target(friend.ty.path()) {
+                return friend.ty.path().fail(
+                    "a type is always within itself; remove this friend",
+                );
+            }
+            let path = friend.domain_source();
             if self.target.is_target(path) {
                 return path.fail(
-                    "a type is always within itself; remove this friend",
+                    "a type is always within itself; `via` must name another \
+                    type",
                 );
             }
             let primitive =
@@ -333,16 +340,18 @@ impl Maker {
         return self.repr().bounds_for_pointer_width(width);
     }
 
-    /// A primitive source at every width: `true` when proven, `false` when
-    /// rustc proves it from the table (an 8-bit source, a target opaque at
-    /// some width), an error when refuted at some width or unprovable.
+    /// A primitive domain source at every width: `true` when proven,
+    /// `false` when rustc proves it from the table (an 8-bit source, a
+    /// target opaque at some width), an error when refuted at some width or
+    /// unprovable.
     fn decide_primitive(
         &self,
         friend: &Friend,
         source: N,
     ) -> syn::Result<bool> {
-        let verdicts =
-            Width::ALL.map(|width| self.primitive_verdict(source, width));
+        let label = spelled(friend);
+        let verdicts = Width::ALL
+            .map(|width| self.primitive_verdict(source, &label, width));
         if verdicts.iter().all(|it| *it == Verdict::Proven) {
             return Ok(true);
         }
@@ -371,23 +380,23 @@ impl Maker {
                 format!("{text} at {}-bit pointer width", Width::ALL[position])
             }
         };
-        return friend.ty.path().fail(message);
+        return friend.domain_source().fail(message);
     }
 
     /// Whether every value of primitive `source` lies in the target at
-    /// `width`.
+    /// `width`; `label` names the friend in messages.
     fn primitive_verdict(
         &self,
         source: N,
+        label: &str,
         width: Width,
     ) -> Verdict {
-        let source_name = source.name();
         let ty = self.target.ident.unraw();
         let refuted = |value: Int, tail: String| {
-            let head = format!("`{source_name}` is not within `{ty}`: ");
+            let head = format!("`{label}` is not within `{ty}`: ");
             return Verdict::Refuted(message(&head, value, &tail));
         };
-        let cannot = format!("cannot prove `{source_name}` within `{ty}`: ");
+        let cannot = format!("cannot prove `{label}` within `{ty}`: ");
         let target = match self.target_form(width) {
             Ok(it) => it,
             Err(reason) => {
@@ -466,23 +475,29 @@ impl Maker {
         };
     }
 
-    /// The seal conversion of a `Within` friend: its raw value, cast
-    /// losslessly once proven. A generic target's proof runs where the
-    /// conversion is instantiated.
+    /// The seal conversion of a `Within` friend: the raw value of its
+    /// domain source, cast losslessly once proven; a `via` friend converts
+    /// into its `via` type with `Into` first. A generic target's proof runs
+    /// where the conversion is instantiated.
     pub(crate) fn within_conversion(
         &self,
         friend: &Friend,
     ) -> TokenStream {
         let el = &self.el;
-        let path = friend.ty.path();
+        let path = friend.domain_source();
+        let source = self.target.external_type(&parse_quote! { #path });
+        let friend_value = match &friend.via {
+            Some(_) => {
+                quote! { <Self as ::core::convert::Into<#source>>::into(self) }
+            }
+            None => quote! { self },
+        };
         let value =
             match path.get_ident().and_then(|it| Num::of(it.to_string())) {
-                Some(_) => quote! { self as #el },
+                Some(_) => quote! { #friend_value as #el },
                 None => {
-                    let source =
-                        self.target.external_type(&parse_quote! { #path });
                     let raw = self.ctx.names.get(IntegralName::WithinRawFn);
-                    quote! { <#source>::#raw(self) as #el }
+                    quote! { <#source>::#raw(#friend_value) as #el }
                 }
             };
         let force = match self.within_proof(friend) {
@@ -507,15 +522,22 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let source = spelled(friend);
+        let source = spelled_path(friend.ty.path());
         let ty = self.target.ident.unraw();
         let by = match self.within_proof(friend) {
             WithinProof::Expanded => "typekin at expansion",
             WithinProof::Compiled { .. } => "rustc at compile time",
         };
+        let values = match &friend.via {
+            Some(via) => format!(
+                "`{source}` converts into `{}`, and every value of it",
+                spelled_path(via)
+            ),
+            None => format!("every value of `{source}`"),
+        };
         let doc = format!(
-            " Cannot fail validation: every value of `{source}` lies in the \
-            domain of `{ty}` (proven by {by})."
+            " Cannot fail validation: {values} lies in the domain of `{ty}` \
+            (proven by {by})."
         );
         return quote! { #[doc = #doc] };
     }
@@ -595,7 +617,7 @@ impl Maker {
                 (quote! { ::core::option::Option::Some([true; 256]) }, None)
             }
             None => {
-                let path = friend.ty.path();
+                let path = friend.domain_source();
                 let names = &self.ctx.names;
                 let table = names.get(IntegralName::WithinTable);
                 let form = names.get(IntegralName::WithinForm);
@@ -613,7 +635,7 @@ impl Maker {
         let signed = match primitive {
             Some(source) => source.is_signed().into_token_stream(),
             None => {
-                let path = friend.ty.path();
+                let path = friend.domain_source();
                 let raw = self.ctx.names.get(IntegralName::WithinRaw);
                 quote! { <#path>::#raw.0 }
             }
@@ -771,10 +793,18 @@ impl Maker {
     /// `typekin` friend fails at the marker.
     pub(crate) fn check_typekin_targets(&self) -> syn::Result<()> {
         for (_, friend) in self.typekin_friends() {
+            let marker = friend.typekin.as_ref().expect("a typekin friend");
             if self.target.is_target(friend.ty.path()) {
-                let marker = friend.typekin.as_ref().expect("a typekin friend");
                 return marker.fail(
                     "a type always admits its own values; remove `typekin`",
+                );
+            }
+            if let Some(via) = &friend.via
+                && self.target.is_target(via)
+            {
+                return via.fail(
+                    "a type always admits its own values; `via` must name \
+                    another type",
                 );
             }
         }
@@ -802,11 +832,15 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> TokenStream {
+        let ty = self.target.ident.unraw();
+        let domain = spelled_path(friend.domain_source());
+        let converts = match &friend.via {
+            Some(_) => format!("Converts into `{domain}`, then skips"),
+            None => "Skips".to_string(),
+        };
         let doc = format!(
-            " Skips each check of `{}` that the domain of `{}` implies \
-            (decided by rustc at compile time).",
-            self.target.ident.unraw(),
-            spelled(friend),
+            " {converts} each check of `{ty}` that the domain of `{domain}` \
+            implies (decided by rustc at compile time)."
         );
         return quote! { #[doc = #doc] };
     }
@@ -889,12 +923,12 @@ impl Maker {
         friend: &Friend,
     ) -> TokenStream {
         let name = self.ctx.names.get(IntegralName::TypekinImplied(index));
-        let path = friend.ty.path();
+        let path = friend.domain_source();
         let lax = self.ctx.names.get(IntegralName::WithinLax);
         let message = format!(
             "`{}` uses `enforcement = lax` and publishes no domain; remove \
             `typekin`",
-            spelled(friend)
+            spelled_path(path)
         );
         let values = Width::ALL.map(|width| {
             let tiers = self.typekin_tiers(path, width);
@@ -1092,14 +1126,19 @@ impl ProofTexts {
     }
 }
 
-/// A friend's source type as written, without token spacing.
+/// A friend as its proofs name it, without token spacing: its source type,
+/// followed by `via` and the `via` type where it has one.
 fn spelled(friend: &Friend) -> String {
-    return friend
-        .ty
-        .path()
-        .to_token_stream()
-        .to_string()
-        .replace(' ', "");
+    let source = spelled_path(friend.ty.path());
+    return match &friend.via {
+        Some(via) => format!("{source} via {}", spelled_path(via)),
+        None => source,
+    };
+}
+
+/// A path as written, without token spacing.
+fn spelled_path(path: &syn::Path) -> String {
+    return path.to_token_stream().to_string().replace(' ', "");
 }
 
 /// `head`, `value` in decimal, and `tail`, as the generated proofs write

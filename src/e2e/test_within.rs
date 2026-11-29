@@ -239,3 +239,99 @@ mod typekin_text_friends {
         let _ = Pigment::of(shade);
     }
 }
+
+/// `via` friends: a type that is no typekin type converts into a typekin
+/// type (or a primitive) whose domain stands for its own.
+#[cfg(test)]
+mod via_friends {
+    use super::*;
+
+    #[test]
+    fn friend_converts_through_its_via_type() {
+        let reading = Reading(40);
+
+        let gauge: Gauge = Gauge::of(reading);
+
+        assert_eq!(gauge.raw(), 40, "{reading:?}");
+    }
+
+    #[test]
+    fn conversion_into_the_via_type_decides_the_value() {
+        let reading = Reading(180);
+
+        let gauge = Gauge::of(reading);
+
+        assert_eq!(gauge.raw(), 100, "{reading:?}");
+    }
+
+    #[test]
+    fn friend_compares_through_its_via_type() {
+        let reading = Reading(40);
+        let gauge = Gauge::try_make(40).unwrap();
+
+        assert!(gauge == reading, "{reading:?}");
+        assert!(gauge < Reading(41), "{reading:?}");
+    }
+
+    #[test]
+    fn friend_math_result_is_still_validated() {
+        let reading = Reading(60);
+        let gauge = Gauge::try_make(150).unwrap();
+
+        assert_eq!((Gauge::of(reading) + reading).raw(), 120);
+        assert_panics(move || gauge + reading);
+    }
+
+    #[test]
+    fn generic_target_converts_through_its_via_type() {
+        let reading = Reading(70);
+
+        let gauge = GaugeOf::<In>::of(reading);
+
+        assert_eq!(gauge.raw(), 70, "{reading:?}");
+    }
+
+    #[test]
+    fn primitive_via_type_converts() {
+        let level = Level(u8::MAX);
+
+        let wide = Level16::of(level);
+
+        assert_eq!(wide.raw(), 255, "{level:?}");
+    }
+
+    #[test]
+    fn bitflag_value_converts_through_its_via_type() {
+        let reading = Reading(0b1_0011);
+
+        let wire = WireValue::of(reading);
+
+        assert_eq!(wire.bits(), 0b0011, "{reading:?}");
+    }
+
+    #[test]
+    fn typekin_friend_constructs_through_its_via_type() {
+        let tally = Tally(2);
+
+        let sparse = SparseTally::of(tally);
+
+        assert_eq!(sparse.raw(), 2, "{tally:?}");
+    }
+
+    #[test]
+    fn typekin_friend_skips_what_its_via_type_implies() {
+        let tally = Tally(200);
+
+        let sparse = SparseTally::of(tally);
+
+        assert_eq!(sparse.raw(), 200, "{tally:?}");
+    }
+
+    #[test]
+    #[should_panic(expected = "SparseTally: value not in 1..10 & !{3}")]
+    fn typekin_friend_runs_what_its_via_type_does_not_imply() {
+        let tally = Tally(3);
+
+        let _ = SparseTally::of(tally);
+    }
+}

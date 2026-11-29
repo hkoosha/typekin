@@ -1119,6 +1119,17 @@ impl Maker {
         else if within {
             Some(self.within_conversion(friend))
         }
+        else if let Some(via) = &friend.via {
+            // A `typekin` friend `via` a typekin type: into it, then as a
+            // friend of that type converts.
+            let ty = self.target.external_type(&parse_quote! { #via });
+            let value = self.friend_conversion_expression(
+                via,
+                None,
+                quote! { <Self as ::core::convert::Into<#ty>>::into(self) },
+            );
+            Some(quote! { return #value; })
+        }
         else {
             let value = self.friend_conversion_expression(
                 friend.ty.path(),

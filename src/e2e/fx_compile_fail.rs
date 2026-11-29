@@ -37,6 +37,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_OVER_BUDGET,
             &WITHIN_UNPUBLISHED_SOURCE,
             &WITHIN_LAX_SOURCE,
+            &WITHIN_VIA_OUTSIDE_DOMAIN,
             &TYPEKIN_FRIEND_UNPUBLISHED,
             &TYPEKIN_FRIEND_LAX_SOURCE,
             &TYPEKIN_TEXT_FRIEND_LAX_SOURCE,
@@ -396,6 +397,28 @@ pub struct Loose(u16);
 
 #[typekin::integral(domain = ..=1000, friend = _(Loose) -> Within)]
 pub struct Tight(u16);
+"#,
+};
+
+/// A `via` friend is proven through its `via` type: a `via` type wider
+/// than the target fails with the proof's counterexample.
+pub(crate) const WITHIN_VIA_OUTSIDE_DOMAIN: Rejection = Rejection {
+    name: "within_via_refutes_a_value_outside_the_domain",
+    expected: "`Reading via Byte` is not within `Positive`: 0 is outside the domain of `Positive`",
+    source: r#"
+pub struct Reading(pub u8);
+
+#[typekin::integral(domain = ..=255)]
+pub struct Byte(u16);
+
+impl From<Reading> for Byte {
+    fn from(it: Reading) -> Byte {
+        return Byte::try_make(u16::from(it.0)).unwrap();
+    }
+}
+
+#[typekin::integral(domain = 1.., friend = _(Reading) via Byte -> Within)]
+pub struct Positive(u16);
 "#,
 };
 

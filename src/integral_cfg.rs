@@ -42,6 +42,7 @@ use crate::zz_friend::{
     Friend,
     INTEGRAL,
     check_typekin,
+    check_via,
     check_within,
     upsert_friend,
 };
@@ -1691,6 +1692,7 @@ impl Cfg {
             Kind::Int => INTEGRAL.parse_list(input)?,
             Kind::Float => FLOAT.parse_list(input)?,
         };
+        check_via(&friends)?;
         check_within(&friends)?;
         check_typekin(&friends)?;
         return Ok(friends);

@@ -616,6 +616,19 @@ mod typekin_friends {
     }
 
     #[test]
+    fn via_friend_is_rejected() {
+        let input = "friend = typekin _(Source) via Color -> Make";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "`via` friends need an integer target",
+            "{input}",
+        );
+    }
+
+    #[test]
     fn explicit_conversion_is_rejected() {
         let input = "friend = typekin conv(Source) -> Make";
         let this = syn::parse_str::<Cfg>(input);

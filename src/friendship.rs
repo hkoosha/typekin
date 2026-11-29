@@ -29,6 +29,7 @@ use syn::{
 use crate::zz_friend::{
     Capability,
     Friend,
+    VIA_TARGET,
     parse_capabilities,
 };
 use crate::zz_lib::{
@@ -188,6 +189,9 @@ impl Parse for Declared {
         if let Some(marker) = &friend.typekin {
             return marker
                 .fail("`typekin` friends need an integer or text target");
+        }
+        if let Some(via) = &friend.via {
+            return via.fail(VIA_TARGET);
         }
         let conversions = conversion
             .map(|conversion| {

@@ -75,7 +75,8 @@ mod unit;
 ///   `is_power_of_two`) with `!`, `&`, `|`, and parentheses:
 ///   `domain = (1..12 | 87..) & !{10} & !mul(3)`.
 /// - `friend = SPEC | [SPEC, ...]`, where `SPEC` is
-///   `conversion(Source) -> CAPABILITY | [CAPABILITY, ...]`
+///   `conversion(Source) -> CAPABILITY | [CAPABILITY, ...]`, or
+///   `[typekin] _(Source) [via Type] -> ...`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 /// - `get_raw = PATH`
 /// - `produce = CALLBACK(_) -> Type`: operators output `CALLBACK(raw)`, the
@@ -129,10 +130,11 @@ mod unit;
 /// (`try_of` returns `Result<Self, Raw>` for every friend), `map` (`try_map`
 /// remains), and the `core_int`, `core_float`, and `float_math` functions
 /// returning a validated `Self` (`checked_*` and reads remain). `of` stays
-/// for `Within` friends, whose values are proven valid at compile time, and
-/// still constructs without a runtime check. `Sum` and `Product` collect
-/// into the operators' `Result`. `default_or_panic` is an error, and so is
-/// `with = range` at `panic_at = nothing`.
+/// for `Within` friends (`via` friends included), whose values are proven
+/// valid at compile time, and still constructs without a runtime check.
+/// `Sum` and `Product` collect into the operators' `Result`.
+/// `default_or_panic` is an error, and so is `with = range` at
+/// `panic_at = nothing`.
 ///
 /// | `panic_at`   | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS |
 /// |--------------|------------|-----------------------|-------------------|------------------------|
@@ -269,6 +271,43 @@ mod unit;
 ///
 /// fn main() {
 ///     assert_eq!(Score::of(Small::try_make(7).unwrap()).raw(), 7);
+/// }
+/// ```
+///
+/// `via Type` proves a friend that is no typekin type through one that is:
+/// `friend = _(Reading) via Percent -> Within` converts a `Reading` into a
+/// `Percent` with `Into` (so `impl From<Reading> for Percent`), and the
+/// proof of `Percent` decides. `Type` may also be a primitive integer,
+/// decided at expansion. `Rel` and `Math` beside it convert the same way,
+/// and below `panic_at = anything` the friend keeps `of`. `typekin` friends
+/// take `via` too (`typekin _(Reading) via Small -> Make`). Whatever the
+/// conversion returns is trusted as a valid `Type`, as every `Within`
+/// source is; `via` beside an explicit conversion, on a primitive friend,
+/// without `Within` or `typekin`, in facets, and outside integral targets is
+/// an error.
+///
+/// ```
+/// #[typekin::integral(domain = ..=100)]
+/// struct Percent(u8);
+///
+/// struct Reading(u8);
+///
+/// impl From<Reading> for Percent {
+///     fn from(it: Reading) -> Self {
+///         return Percent::try_make(it.0.min(100)).unwrap();
+///     }
+/// }
+///
+/// #[typekin::integral(
+///     domain = ..=255,
+///     panic_at = arithmetic,
+///     friend = _(Reading) via Percent -> Within,
+/// )]
+/// struct Byte(u16);
+///
+/// fn main() {
+///     let byte: Byte = Byte::of(Reading(180));
+///     assert_eq!(byte.raw(), 100);
 /// }
 /// ```
 ///

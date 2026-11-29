@@ -119,6 +119,14 @@ panics, and when; `panic_at` still decides which failures become `Err`:
   0040), and their rejection here with them.
 - `master@23254e2:PLAN_1.md`'s 2026-11-08 value `total` is `panic_at = nothing`.
 
+## Amendment 2026-11-29: `via` friends keep `of` (ADR 0042, implemented)
+
+A friend that is neither a typekin type nor a primitive used to lose `of` below
+`anything`. Declared `_(Foo) via Bar -> Within`, it converts into the typekin
+type `Bar` with `Into` and is proven through `Bar`'s `Within` proof, so it
+implements the `Within` trait and keeps `of`, constructing through `_within`.
+Friends without `via` or `Within` still go through `try_of` only.
+
 ## Sources
 
 - omp session 2026-11-06 (this design; the user's choices are quoted)

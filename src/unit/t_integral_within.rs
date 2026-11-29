@@ -526,3 +526,246 @@ mod typekin_diagnostics {
         assert!(expansion.is_ok(), "{config}: {:?}", expansion.err());
     }
 }
+
+/// One test per `via` friend diagnostic, and the tokens a consumer cannot
+/// observe.
+#[cfg(test)]
+mod via {
+    use super::expand::{
+        error,
+        expanded,
+        float_error,
+    };
+
+    const SOURCE: &str = "pub struct Byte(u16);";
+
+    #[test]
+    fn friend_without_within_is_rejected() {
+        let config = "friend = _(Reading) via Percent -> Make";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "`via` reads the domain of the type it names; give the friend \
+            `Within`, or mark it `typekin` with `Make`"
+        );
+    }
+
+    #[test]
+    fn friend_with_the_default_capability_is_rejected() {
+        let config = "friend = _(Reading) via Percent";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "`via` reads the domain of the type it names; give the friend \
+            `Within`, or mark it `typekin` with `Make`"
+        );
+    }
+
+    #[test]
+    fn explicit_conversion_is_rejected() {
+        let config = "friend = reading(Reading) via Percent -> Within";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "`via` names the conversion: the friend converts into `Percent` \
+            with `Into`; write `_(Reading) via Percent`"
+        );
+    }
+
+    #[test]
+    fn primitive_friend_is_rejected() {
+        let config = "friend = _(u8) via Percent -> Within";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "a primitive friend has a domain of its own; remove `via`"
+        );
+    }
+
+    #[test]
+    fn friend_converting_into_itself_is_rejected() {
+        let config = "friend = _(Percent) via Percent -> Within";
+        let error = error(config, SOURCE);
+
+        assert_eq!(error, "the friend converts into itself; remove `via`");
+    }
+
+    #[test]
+    fn self_via_type_is_rejected() {
+        let config = "friend = _(Reading) via Self -> Within";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "a type is always within itself; `via` must name another type"
+        );
+    }
+
+    #[test]
+    fn own_name_via_type_is_rejected() {
+        let config = "friend = _(Reading) via Byte -> Within";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "a type is always within itself; `via` must name another type"
+        );
+    }
+
+    #[test]
+    fn float_via_type_is_rejected() {
+        let config = "friend = _(Reading) via f32 -> Within";
+        let error = error(config, SOURCE);
+
+        assert_eq!(error, "`Within` supports integer sources only");
+    }
+
+    #[test]
+    fn primitive_via_type_outside_the_domain_is_refuted() {
+        let config = "domain = ..=100, friend = _(Reading) via u8 -> Within";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "`Reading via u8` is not within `Byte`: 101 is outside the domain \
+            `..=100`"
+        );
+    }
+
+    #[test]
+    fn typekin_primitive_via_type_is_rejected() {
+        let config = "friend = typekin _(Reading) via u8 -> Make";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "a primitive friend's domain is its whole type; remove `typekin`"
+        );
+    }
+
+    #[test]
+    fn typekin_self_via_type_is_rejected() {
+        let config = "friend = typekin _(Reading) via Self -> Make";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "a type always admits its own values; `via` must name another \
+            type"
+        );
+    }
+
+    #[test]
+    fn typekin_within_friend_is_rejected() {
+        let config = "friend = typekin _(Reading) via Percent -> Within";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "`Within` already reads the friend's domain; remove `typekin`"
+        );
+    }
+
+    #[test]
+    fn facet_friend_is_rejected() {
+        let config = "facet = int { friend = _(Reading) via Percent -> Math }";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "facet friends select operators; `via` changes how `Make` \
+            constructs, so declare it on the root friend"
+        );
+    }
+
+    #[test]
+    fn float_target_is_rejected() {
+        let config = "friend = _(Reading) via Percent -> Make";
+        let error = float_error(config);
+
+        assert_eq!(error, "`via` friends need an integer target");
+    }
+
+    #[test]
+    fn missing_via_type_is_rejected() {
+        let config = "friend = _(Reading) via -> Within";
+        let error = error(config, SOURCE);
+
+        assert_eq!(error, "expected identifier");
+    }
+
+    #[test]
+    fn make_constructs_through_the_proven_constructor() {
+        let config =
+            "domain = ..=255, friend = _(Reading) via Percent -> Within";
+        let expansion = expanded(config, SOURCE);
+        let start = expansion.find("impl Make for Reading").unwrap();
+        let rest = &expansion[start + 1..];
+        let make = &rest[..rest.find(" impl ").unwrap_or(rest.len())];
+
+        assert!(make.contains("return Byte :: _within (raw) ;"), "{make}");
+        assert!(!make.contains("_or_panic"), "{make}");
+    }
+
+    #[test]
+    fn conversion_goes_through_the_via_type() {
+        let config =
+            "domain = ..=255, friend = _(Reading) via Percent -> Within";
+        let expansion = expanded(config, SOURCE);
+
+        assert!(
+            expansion.contains(
+                "< Percent > :: __typekin_within_v1_raw (< Self as :: core :: \
+                convert :: Into < Percent >> :: into (self)) as u16"
+            ),
+            "{config}: {expansion}"
+        );
+    }
+
+    #[test]
+    fn proof_reads_the_via_type() {
+        let config =
+            "domain = ..=255, friend = _(Reading) via Percent -> Within";
+        let expansion = expanded(config, SOURCE);
+
+        assert!(
+            expansion.contains("< Percent > :: __TYPEKIN_WITHIN_V1_FORM"),
+            "{config}: {expansion}"
+        );
+        assert!(
+            !expansion.contains("< Reading > :: __TYPEKIN_WITHIN_V1"),
+            "{config}: {expansion}"
+        );
+    }
+
+    #[test]
+    fn make_is_documented_as_proven_through_the_via_type() {
+        let config =
+            "domain = ..=255, friend = _(Reading) via Percent -> Within";
+        let expansion = expanded(config, SOURCE);
+
+        assert!(
+            expansion.contains(
+                "\" Cannot fail validation: `Reading` converts into \
+                `Percent`, and every value of it lies in the domain of `Byte` \
+                (proven by rustc at compile time).\""
+            ),
+            "{config}: {expansion}"
+        );
+    }
+
+    #[test]
+    fn primitive_via_type_is_proven_at_expansion() {
+        let config = "domain = ..=255, friend = _(Level) via u8 -> Within";
+        let expansion = expanded(config, SOURCE);
+
+        assert!(
+            !expansion.contains("__TYPEKIN_WITHIN_PROOF_"),
+            "{config}: {expansion}"
+        );
+    }
+}

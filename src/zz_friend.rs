@@ -55,6 +55,10 @@ pub(crate) struct Friend {
     /// `typekin`, written before the declaration: the friend is a typekin
     /// type whose published domain lets `Make` skip what it implies.
     pub(crate) typekin: Option<Ident>,
+    /// `via Type`, written after the source (`_(Foo) via Bar -> Within`):
+    /// the friend converts into `Type` with `Into`, and the domain of
+    /// `Type` (a typekin integral type or a primitive) stands for its own.
+    pub(crate) via: Option<Path>,
 }
 
 impl Parse for Friend {
@@ -138,6 +142,8 @@ pub(crate) struct CapabilityPolicy {
     /// Why the site rejects the `typekin` marker; `None` where it
     /// accepts it.
     pub(crate) typekin: Option<&'static str>,
+    /// Why the site rejects `via`; `None` where it accepts it.
+    pub(crate) via: Option<&'static str>,
 }
 
 /// The capabilities an integral friend can name.
@@ -169,6 +175,7 @@ pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
     rejects: &[],
     unknown: "unknown capability",
     typekin: None,
+    via: None,
 };
 
 /// Float root friends: floats have no bitwise operations, so `Math`
@@ -189,6 +196,7 @@ pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
     ],
     unknown: "unknown capability",
     typekin: Some("`typekin` friends need an integer or text target"),
+    via: Some(VIA_TARGET),
 };
 
 /// Facet friends select `Math` and `Bit` operations independently; the
@@ -201,6 +209,10 @@ pub(crate) const FACET: CapabilityPolicy = CapabilityPolicy {
     unknown: "unknown capability",
     typekin: Some(
         "facet friends select operators; `typekin` changes how `Make` \
+        constructs, so declare it on the root friend",
+    ),
+    via: Some(
+        "facet friends select operators; `via` changes how `Make` \
         constructs, so declare it on the root friend",
     ),
 };
@@ -223,6 +235,7 @@ pub(crate) const TEXT: CapabilityPolicy = CapabilityPolicy {
     ],
     unknown: "unknown text capability",
     typekin: None,
+    via: Some(VIA_TARGET),
 };
 
 const BITFLAG_ROOT_VALUE: &str = "bitflag root friends only support `Bit`; \
@@ -253,6 +266,10 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
     typekin: Some(
         "bitflag root friends do not construct; declare a `typekin` friend \
         in `integral = [friend = ...]`",
+    ),
+    via: Some(
+        "bitflag root friends do not construct; declare a `via` friend in \
+        `integral = [friend = ...]`",
     ),
 };
 
@@ -341,7 +358,8 @@ impl CapabilityPolicy {
             }
         }
 
-        return self.check_typekin(friend);
+        self.check_typekin(friend)?;
+        return self.check_via(friend);
     }
 
     /// The `typekin` marker, where the site rejects it.
@@ -351,6 +369,17 @@ impl CapabilityPolicy {
     ) -> syn::Result<()> {
         return match (&friend.typekin, self.typekin) {
             (Some(marker), Some(message)) => marker.fail(message),
+            _ => Ok(()),
+        };
+    }
+
+    /// `via`, where the site rejects it.
+    fn check_via(
+        &self,
+        friend: &Friend,
+    ) -> syn::Result<()> {
+        return match (&friend.via, self.via) {
+            (Some(via), Some(message)) => via.fail(message),
             _ => Ok(()),
         };
     }
@@ -399,6 +428,12 @@ impl Friend {
             .find(|it| Capability::of(it) == Some(capability));
     }
 
+    /// The type whose published domain stands for the friend's: the `via`
+    /// type, else the friend itself.
+    pub(crate) fn domain_source(&self) -> &Path {
+        return self.via.as_ref().unwrap_or_else(|| self.ty.path());
+    }
+
     /// A friend declared with a conversion and no capability: generated
     /// code only checks that the conversion exists.
     pub(crate) fn is_check_only(&self) -> bool {
@@ -441,6 +476,7 @@ impl Friend {
             }
         };
 
+        let via = parse_via(input)?;
         let capabilities = if input.peek(Token![->]) {
             let _ = input.parse::<Token![->]>()?;
             parse_capabilities(input)?
@@ -454,6 +490,7 @@ impl Friend {
             capabilities,
             ty: PathIdentity::new(ty),
             typekin,
+            via,
         });
     }
 }
@@ -476,6 +513,36 @@ fn parse_typekin_marker(input: ParseStream) -> syn::Result<Option<Ident>> {
     };
 }
 
+/// The word between a friend's source and its capabilities that names the
+/// type it converts through.
+const VIA_KEYWORD: &str = "via";
+
+/// Why a site other than an integer target rejects `via`.
+pub(crate) const VIA_TARGET: &str = "`via` friends need an integer target";
+
+/// `via Type` after the source, if written.
+fn parse_via(input: ParseStream) -> syn::Result<Option<Path>> {
+    let fork = input.fork();
+    if !fork.parse::<Ident>().is_ok_and(|it| it == VIA_KEYWORD) {
+        return Ok(None);
+    }
+    let _ = input.parse::<Ident>()?;
+    return input.parse::<Path>().map(Some);
+}
+
+/// A path as written, without token spacing.
+fn written(path: &Path) -> String {
+    return path.to_token_stream().to_string().replace(' ', "");
+}
+
+/// Whether `path` names a primitive number type.
+fn is_primitive(path: &Path) -> bool {
+    return path
+        .get_ident()
+        .and_then(|it| Num::of(it.to_string()))
+        .is_some();
+}
+
 /// Takes `key`'s friend out of `friends` (else `key` itself), edits it, and
 /// puts it back.
 pub(crate) fn upsert_friend(
@@ -494,6 +561,44 @@ pub(crate) fn any_friend_has(
     capability: Capability,
 ) -> bool {
     return friends.iter().any(|friend| friend.has(capability));
+}
+
+/// `via` friends of an integer target: the friend converts into the `via`
+/// type with `Into`, so `via` names the conversion and an explicit one is
+/// an error; a primitive friend has its own domain; and the `via` type's
+/// domain is read by `Within` or by a `typekin` friend's `Make`.
+pub(crate) fn check_via(friends: &BTreeSet<Friend>) -> syn::Result<()> {
+    for friend in friends {
+        let Some(via) = &friend.via
+        else {
+            continue;
+        };
+        let path = friend.ty.path();
+        if let Some(conversion) = &friend.conv {
+            return conversion.fail(format!(
+                "`via` names the conversion: the friend converts into `{}` \
+                with `Into`; write `_({}) via {}`",
+                written(via),
+                written(path),
+                written(via),
+            ));
+        }
+        if is_primitive(path) {
+            return via.fail(
+                "a primitive friend has a domain of its own; remove `via`",
+            );
+        }
+        if friend.ty == PathIdentity::new(via.clone()) {
+            return via.fail("the friend converts into itself; remove `via`");
+        }
+        if !friend.has(Capability::Within) && friend.typekin.is_none() {
+            return via.fail(
+                "`via` reads the domain of the type it names; give the friend \
+                `Within`, or mark it `typekin` with `Make`",
+            );
+        }
+    }
+    return Ok(());
 }
 
 /// `Within` friends convert through the source's raw value: an explicit
@@ -526,23 +631,18 @@ pub(crate) fn check_typekin(friends: &BTreeSet<Friend>) -> syn::Result<()> {
         else {
             continue;
         };
-        let path = friend.ty.path();
-        if path
-            .get_ident()
-            .and_then(|it| Num::of(it.to_string()))
-            .is_some()
-        {
+        let path = friend.domain_source();
+        if is_primitive(path) {
             return marker.fail(
                 "a primitive friend's domain is its whole type; remove \
                 `typekin`",
             );
         }
         if let Some(conversion) = &friend.conv {
-            let source = path.to_token_stream().to_string();
             return conversion.fail(format!(
                 "a `typekin` friend converts through the source's raw value; \
                 write `_({})`",
-                source.replace(' ', "")
+                written(friend.ty.path())
             ));
         }
         if friend.has(Capability::Within) {
@@ -596,6 +696,7 @@ impl From<&Path> for Friend {
             conv: None,
             capabilities: BTreeSet::new(),
             typekin: None,
+            via: None,
         };
     }
 }

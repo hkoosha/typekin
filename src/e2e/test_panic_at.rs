@@ -127,6 +127,34 @@ mod construction {
         assert_eq!(FailureCount::of(max).raw(), 32);
         assert_eq!(Widened::of(byte).raw(), 200);
     }
+
+    #[test]
+    fn via_friends_keep_of() {
+        let reading = HalfReading(30);
+
+        let whole: ViaWhole = ViaWhole::of(reading);
+
+        assert_eq!(whole.raw(), 30, "{reading:?}");
+    }
+
+    #[test]
+    fn via_friends_construct_through_try_of_too() {
+        let reading = HalfReading(80);
+
+        let whole = ViaWhole::try_of(reading);
+
+        assert_eq!(whole.map(ViaWhole::raw), Ok(50), "{reading:?}");
+    }
+
+    #[test]
+    fn friends_without_via_lose_of() {
+        let reading = HalfReading(30);
+
+        let whole = CheckedWhole::try_of(reading);
+
+        assert_eq!(whole.map(CheckedWhole::raw), Ok(30), "{reading:?}");
+        assert_no_associated_fn!(CheckedWhole, of);
+    }
 }
 
 #[cfg(test)]
