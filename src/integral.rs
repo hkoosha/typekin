@@ -112,6 +112,7 @@ pub(crate) fn ekran(
     let (raw, el) = value_type(attr.kind, field)?;
     let field_visibility = field.vis.clone();
     attr.settle(raw, target.has_generics())?;
+    attr.settle_version(raw, &field.ty)?;
     let storage = storage_plan(&mut attr, &target, raw, &field_visibility)?;
     value_privacy(&mut attr, &target, &storage, &field_visibility)?;
     let storage_enum = storage.declaration(
@@ -1508,6 +1509,7 @@ pub(crate) struct FriendTraits {
     bit: Ident,
     rel: Ident,
     within: Ident,
+    rescale: Ident,
     conversion: Ident,
     arguments: TokenStream,
     /// `<T as Seal…>::conv_…` or `Seal…::conv_…`.
@@ -1533,6 +1535,7 @@ impl FriendTraits {
             bit: names.get(IntegralName::BitTrait),
             rel: names.get(IntegralName::RelTrait),
             within: names.get(IntegralName::WithinTrait),
+            rescale: names.get(IntegralName::RescaleTrait),
             seal,
             conversion,
             arguments,
@@ -1574,6 +1577,7 @@ impl FriendTraits {
             Capability::Bit => Some(&self.bit),
             Capability::Rel => Some(&self.rel),
             Capability::Within => Some(&self.within),
+            Capability::Rescale => Some(&self.rescale),
             Capability::Cmp => None,
         };
     }
@@ -1624,6 +1628,10 @@ impl Ctx {
         let mut names = Names::<IntegralName>::default();
         if let Some(name) = cfg.wide.error.named() {
             names.choose(IntegralName::Error, name.clone());
+        }
+        if let Some(name) = cfg.version.as_ref().and_then(|it| it.error.clone())
+        {
+            names.choose(IntegralName::Unsupported, name);
         }
         let names =
             names.resolve(target.ident.clone(), target.occupied_names.clone());
@@ -1690,6 +1698,8 @@ pub(crate) struct Maker {
     empty_friend_checks: TokenStream,
     /// The `Within` friends and how each is proven.
     pub(crate) within: Vec<(Friend, WithinProof)>,
+    /// The `Rescale` friends, numbered by position.
+    pub(crate) rescale: Vec<Friend>,
     /// The closure proofs already run.
     pub(crate) proofs: ProofMemo,
     /// The domain proofs read now (`Maker::on_api`).
@@ -1721,6 +1731,7 @@ impl Maker {
             conditional_make: BTreeMap::new(),
             empty_friend_checks: TokenStream::new(),
             within: Vec::new(),
+            rescale: Vec::new(),
             proofs: ProofMemo::default(),
             proving: Cell::default(),
         };
@@ -1729,6 +1740,7 @@ impl Maker {
         this.empty_friend_checks = this.make_empty_friend_checks();
         this.fix_friendship()?;
         this.within = this.plan_within()?;
+        this.rescale = this.plan_rescale()?;
         this.check_typekin_targets()?;
 
         return Ok(this);
@@ -2002,7 +2014,8 @@ impl Maker {
     /// a `typekin` friend's, which skips what its domain implies. Where the
     /// storage may refuse the value (`StoragePlan::refusable`) and the
     /// check runs in every build, the refusal fails as `on_invalid` says,
-    /// with the values validation rejects.
+    /// with the values validation rejects. A generic type's `refine` proof
+    /// is forced here (`refine_force`).
     pub(crate) fn construction_by(
         &self,
         validation: Validation,
@@ -2010,6 +2023,7 @@ impl Maker {
         check: Check,
         on_invalid: OnInvalid,
     ) -> TokenStream {
+        let force = self.refine_force();
         let check = match (check, &on_invalid) {
             (Check::Validate, OnInvalid::Panic(_)) if self.lax() => {
                 self.lax_check(&raw)
@@ -2024,17 +2038,13 @@ impl Maker {
                 self.storage.holding(quote! { value }),
                 self.ctx.cfg.flags.has(IntegralFlag::Assertions),
             );
-            return validation.construct_stored(
-                on_invalid,
-                stored,
-                constructed,
-            );
+            let body =
+                validation.construct_stored(on_invalid, stored, constructed);
+            return quote! { #force #body };
         }
-        return validation.construct(
-            check,
-            on_invalid,
-            self.construct_self(raw),
-        );
+        let body =
+            validation.construct(check, on_invalid, self.construct_self(raw));
+        return quote! { #force #body };
     }
 
     /// Whether `enforcement = lax` guards this wrapper's checks.
@@ -2136,12 +2146,13 @@ impl Maker {
 
     /// The checks and constants that are neither a trait nor an impl of
     /// one: the friend conversion checks, the layout assertions, and the
-    /// `Within` proof machinery.
+    /// `Within` and `Rescale` proof machinery.
     fn ekran_declarations(&self) -> TokenStream {
         return [
             self.empty_friend_checks.clone(),
             self.make_assertions(),
             self.ekran_within(),
+            self.ekran_rescale(),
         ]
         .into_iter()
         .collect();
@@ -2155,8 +2166,12 @@ impl Maker {
         let forwards = self.make_forwards()?;
         let domain_consts = self.make_domain_consts()?;
         let first = self.make_first()?;
+        let version = self.make_version();
+        let make_clamped = self.make_make_clamped()?;
+        let from_f64_clamped = self.make_from_f64_clamped()?;
         let items = [
             self.make_fn_conv_of(),
+            self.make_rescale(),
             self.make_auto_of_raw(),
             self.make_fn_conv_raw(),
             self.make_fn_conv_into(),
@@ -2166,15 +2181,22 @@ impl Maker {
             self.make_precedes(),
             domain_consts,
             first,
+            version,
             self.make_next(),
             self.make_saturating_next(),
+            self.make_checked_next(),
+            make_clamped,
+            from_f64_clamped,
             self.make_fn_make_try(),
             self.make_or_panic(),
             self.make_or_err(),
             self.make_proven(),
             self.make_within(),
+            self.make_rescaled(),
             self.make_typekin_friends(),
             self.make_within_proofs(),
+            self.make_refine_proof(),
+            self.make_rescale_hulls(),
             self.make_within_source(),
             self.forward_items(),
         ];

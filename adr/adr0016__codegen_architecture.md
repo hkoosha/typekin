@@ -3,9 +3,9 @@
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (updated 2026-11-09 by ADR 0033: data rows, `Named` tables,
   the order rule)
-- Related: `AGENTS.md` (Implementation conventions), `master@00b5970:PLAN.md`
-  (D1–D11, App. B, G), `src/zz_flags.rs`, `src/zz_names.rs`, `src/zz_values.rs`,
-  `src/zz_friend.rs`, `master@23254e2:PLAN_3.md`; ADR 0007, 0018, 0025, 0033
+- Related: `AGENTS.md` (Implementation conventions), `src/zz_flags.rs`,
+  `src/zz_names.rs`, `src/zz_values.rs`, `src/zz_friend.rs`; ADR 0007, 0018,
+  0025, 0033
 
 ## Context
 
@@ -104,9 +104,8 @@ are organised. Several of them were tried the other way first.
 - **Enums for every name.** User: "Don't go crazy though, for a single use case…
   maybe a global const is better than an enum which pollutes the namespace."
 - **Nested module directories** (`src/zz_domain/closure.rs`). Flattened, and a
-  rule was added so new ones need the user's permission.
-  `arena/fin/PLAN_WITHIN.md`'s `src/zz_domain/within.rs` became
-  `zz_domain_within.rs`.
+  rule was added so new ones need the user's permission. A proposed
+  `src/zz_domain/within.rs` became `zz_domain_within.rs`.
 - **Making `zz_profile` generic by injecting the integral grammar.** It would
   not have removed the coupling: `IntegralFlags` stays imported.
   **Renaming it `integral_profile.rs`:** non-`zz_` names are macro entry points,
@@ -126,8 +125,7 @@ are organised. Several of them were tried the other way first.
   observable expanded code. That is more fragile than the duplication it would
   remove" (`arena/fin/DEDUP.md`).
 - **Shared serde skeleton (`zz_serde.rs`).** It failed its own acceptance test:
-  it saved 54 caller lines but cost at least 66 (`master@00b5970:PLAN.md` D10).
-  See ADR 0025.
+  it saved 54 caller lines but cost at least 66. See ADR 0025.
 - **Other sharing refused** to keep the output identical or readable: a central
   flag-check table (a closure per entry), an `#[inline(always)]` helper ("part
   of the visible item shape"), a cross-family fmt helper (four parameters for
@@ -167,7 +165,7 @@ are organised. Several of them were tried the other way first.
 - **No compat code:** breaking syntax changes ship with no migration
   diagnostics.
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phase 2)
+## Amendment 2026-11-28 (implemented)
 
 - The operation-helper layer is gone: each form carries its own body, shared per
   right-hand side through `{Op}Rhs` (ADR 0037).
@@ -177,7 +175,6 @@ are organised. Several of them were tried the other way first.
 - Commits `455cb27`, `3468e9a` (lang DSL); `arena/fin/DEDUP.md` ("Deliberate
   non-candidate", protocol emitters)
 - omp sessions 01a14f36, 01a14d66 (2026-10-18); 01a14f4f (2026-10-18)
-- `ceaa744:PLAN_REFACTOR.md` → `master@00b5970:PLAN.md` (B.3–B.4, G.2, G.6, D10)
 - omp session 01a1a57b (2026-11-04)
 - omp session 01a1a37f (2026-11-03)
 - omp session 01a1a328 (2026-11-03)
@@ -186,5 +183,4 @@ are organised. Several of them were tried the other way first.
 - omp session 01a0f766 (2026-10-01; trailing impl block); omp session 01a173f8
   (2026-10-25; no migration)
 - Commits `2f0ccb7`, `7f20e09`
-- AGENTS.md lines 101, 302, 351–353, 381–433; `master@23254e2:PLAN_3.md`
-  (prelude shadowing)
+- AGENTS.md lines 101, 302, 351–353, 381–433

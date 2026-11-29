@@ -79,6 +79,9 @@ pub(crate) enum Capability {
     /// `Make` without validation, after rustc has proven at compile time
     /// that every source value lies in the target's domain.
     Within,
+    /// The source's hull mapped linearly onto the target's, proven at
+    /// expansion or at compile time to be one interval on both sides.
+    Rescale,
 }
 
 impl Named for Capability {
@@ -89,6 +92,7 @@ impl Named for Capability {
         (Self::Rel, "Rel"),
         (Self::Cmp, "Cmp"),
         (Self::Within, "Within"),
+        (Self::Rescale, "Rescale"),
     ];
 
     fn index(self) -> usize {
@@ -153,6 +157,7 @@ const INTEGRAL_ACCEPTS: &[Capability] = &[
     Capability::Bit,
     Capability::Rel,
     Capability::Within,
+    Capability::Rescale,
 ];
 
 /// Integral root friends: `Math` implies `Make` and `Bit`; `Bit` implies
@@ -192,6 +197,10 @@ pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
         (
             Capability::Within,
             "`Within` supports integer wrappers only",
+        ),
+        (
+            Capability::Rescale,
+            "`Rescale` supports integer wrappers only",
         ),
     ],
     unknown: "unknown capability",
@@ -250,6 +259,7 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
         Capability::Bit,
         Capability::Cmp,
         Capability::Within,
+        Capability::Rescale,
     ],
     defaults: &[],
     implies: &[],
@@ -257,6 +267,10 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
         (
             Capability::Within,
             "`Within` belongs in the nested `integral = [...]` friend list",
+        ),
+        (
+            Capability::Rescale,
+            "`Rescale` belongs in the nested `integral = [...]` friend list",
         ),
         (Capability::Cmp, BITFLAG_ROOT_VALUE),
         (Capability::Make, BITFLAG_ROOT_VALUE),
@@ -591,28 +605,38 @@ pub(crate) fn check_via(friends: &BTreeSet<Friend>) -> syn::Result<()> {
         if friend.ty == PathIdentity::new(via.clone()) {
             return via.fail("the friend converts into itself; remove `via`");
         }
-        if !friend.has(Capability::Within) && friend.typekin.is_none() {
+        if !friend.has(Capability::Within)
+            && !friend.has(Capability::Rescale)
+            && friend.typekin.is_none()
+        {
             return via.fail(
                 "`via` reads the domain of the type it names; give the friend \
-                `Within`, or mark it `typekin` with `Make`",
+                `Within` or `Rescale`, or mark it `typekin` with `Make`",
             );
         }
     }
     return Ok(());
 }
 
-/// `Within` friends convert through the source's raw value: an explicit
-/// conversion beside `Within` is an error.
+/// `Within` and `Rescale` friends convert through the source's raw value:
+/// an explicit conversion beside either is an error.
 pub(crate) fn check_within(friends: &BTreeSet<Friend>) -> syn::Result<()> {
     for friend in friends {
-        if !friend.has(Capability::Within) {
+        let capability = [
+            Capability::Within,
+            Capability::Rescale,
+        ]
+        .into_iter()
+        .find(|it| friend.has(*it));
+        let Some(capability) = capability
+        else {
             continue;
-        }
+        };
         if let Some(conversion) = &friend.conv {
             let source = friend.ty.path().to_token_stream().to_string();
             return conversion.fail(format!(
-                "`Within` converts through the source's raw value; write \
-                `_({})`",
+                "`{}` converts through the source's raw value; write `_({})`",
+                capability.name(),
                 source.replace(' ', "")
             ));
         }
@@ -742,6 +766,23 @@ pub(crate) struct ProtocolFriend {
     /// Whether the friend's `make` (or `try_make`) can panic: the
     /// constructor it calls can.
     pub(crate) make_panics: bool,
+    /// The `make` of a `Rescale` friend's own trait, which does not convert
+    /// through the seal.
+    pub(crate) rescale: Option<RescaleMake>,
+}
+
+/// How a `Rescale` friend's `make` builds the target: the rescaled raw
+/// value of `self`, then the constructor that skips validation.
+#[derive(Clone)]
+pub(crate) struct RescaleMake {
+    /// The target's raw value, an expression of `self`.
+    pub(crate) raw: TokenStream,
+    /// The constructor `make` calls with it.
+    pub(crate) constructor: TokenStream,
+    /// The doc line saying why it cannot fail.
+    pub(crate) doc: TokenStream,
+    /// Whether the constructor can panic.
+    pub(crate) panics: bool,
 }
 
 pub(crate) struct Construction {
@@ -802,14 +843,17 @@ impl<'a> ProtocolHeader<'a> {
 }
 
 impl Protocol {
-    /// `make` belongs to `Make` when the protocol constructs, and to
-    /// `Within` where that trait is declared.
+    /// `make` belongs to `Make` when the protocol constructs, to `Within`
+    /// where that trait is declared, and to `Rescale`.
     fn constructs(
         &self,
         capability: Capability,
     ) -> bool {
         return self.construction.is_some()
-            && matches!(capability, Capability::Make | Capability::Within);
+            && matches!(
+                capability,
+                Capability::Make | Capability::Within | Capability::Rescale
+            );
     }
 
     /// Whether `capability`'s construction reports failure (`try_make`)
@@ -952,6 +996,8 @@ fn emit_seal_impl(
 /// constructor for a `Within` friend and the validating one otherwise.
 /// Where `Make` reports failure, its `try_make` validates every friend and
 /// returns the rejected raw value, and only the `Within` trait keeps `make`.
+/// A `Rescale` friend's `make` rescales `self` instead of converting it
+/// through the seal.
 fn emit_friend_capability(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -974,6 +1020,27 @@ fn emit_friend_capability(
         .filter(|_| protocol.constructs(capability))
         .map(|construction| {
             let target = &protocol.target;
+            if let (Capability::Rescale, Some(rescale)) =
+                (capability, &friend.rescale)
+            {
+                let RescaleMake {
+                    raw,
+                    constructor,
+                    doc,
+                    panics,
+                } = rescale;
+                let FnAttrs { track_caller, .. } =
+                    FnAttrs::of(*panics, Output::Unmarked);
+                return quote! {
+                    #doc
+                    #[inline(always)]
+                    #track_caller
+                    fn make(self) -> #target {
+                        let raw = #raw;
+                        return #constructor(raw);
+                    }
+                };
+            }
             let seal = &protocol.seal;
             let conversion = &protocol.conversion;
             let raw = quote! {

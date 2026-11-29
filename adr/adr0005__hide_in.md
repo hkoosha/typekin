@@ -22,8 +22,8 @@ protected the type's own field.
   `bitflag` root. The item and all generated code move into
   `#[doc(hidden)] mod __snake_name`, holding the item, then `use super::*;`,
   then the generated code. `$vis use` re-exports the type (for bitflag: the enum
-  and the value type). The user decided this (D19); hiding is on by default and
-  no other reason was recorded.
+  and the value type). The user decided this; hiding is on by default and no
+  other reason was recorded.
 - `hide_in = name` sets the module name. `hide_in = none` turns hiding off and
   gives exactly the unhidden expansion. A module named `none` is written
   `r#none`.
@@ -85,16 +85,13 @@ protected the type's own field.
 - Embedded `tree` output stays beside the module, and the module sees it through
   `use super::*`.
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phase 4b)
+## Amendment 2026-11-28: blind trust removed (implemented)
 
 - `blind_trust_visibility` is gone with blind trust (ADR 0040); the rule above
   on `_blind_trust` constructors no longer applies, since none exist.
 
 ## Sources
 
-- `git show 66ecab3:float-plan.md`: §3.4, D19, §12 (rejected list), §2.8
-  (`parent_path`), risk 19.
-- `prev.md` at `6a9e880`: the user's decision (D19).
+- `prev.md` at `6a9e880`: the user's decision.
 - Early `const _` sealing and `mod =`: omp session 01a0be5d (2026-09-20).
-- `66ecab3:float-plan.md`, `master@8d41b61:PLAN.md`, `ceaa744:PLAN_REFACTOR.md`,
-  `bfd34d0:crates/typekin/README.md`; `6a9e880:float-plan.md` §3.4 (D19), §12.
+- `bfd34d0:crates/typekin/README.md`.

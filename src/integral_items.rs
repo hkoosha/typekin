@@ -22,6 +22,7 @@ use crate::integral_cfg::{
 };
 use crate::integral_compute::OpRef;
 use crate::zz_domain_within::Opaque;
+use crate::zz_flags::Flag as _;
 use crate::zz_friend::{
     Capability,
     Friend,
@@ -58,6 +59,9 @@ const BIT_PARTS: [N; 4] = [
     N::U032,
     N::U064,
 ];
+
+/// The `debug_assert!` message of a clamped value outside the domain.
+const CLAMP_VIOLATED: &str = "typekin clamp violated";
 
 /// A lowest or highest value as `FIRST`, `MIN`, and `MAX` spell it: the raw
 /// type's `MIN` or `MAX`, which read the same at every pointer width, or a
@@ -736,22 +740,10 @@ impl Maker {
         doc: &str,
         values: [Option<Extreme>; Width::COUNT],
     ) -> TokenStream {
-        let el = &self.el;
         return by_width_grouped(values)
             .into_iter()
             .filter_map(|(cfg, value)| {
-                let raw = match value? {
-                    Extreme::Min => quote! { #el::MIN },
-                    Extreme::Max => quote! { #el::MAX },
-                    Extreme::Value(it) => {
-                        let magnitude =
-                            Literal::u128_unsuffixed(it.magnitude());
-                        match it.is_negative() {
-                            true => quote! { -#magnitude },
-                            false => quote! { #magnitude },
-                        }
-                    }
-                };
+                let raw = self.extreme_tokens(value?);
                 let constructed = self.construct_self(raw);
                 return Some(quote! {
                     #cfg
@@ -981,6 +973,301 @@ impl Maker {
         };
     }
 
+    /// `checked_next`: `next` as an `Option`, `None` where `next` would
+    /// fail. Its sum is checked at every `panic_at` level and an invalid
+    /// successor is `None`, so it never panics on either.
+    pub(crate) fn make_checked_next(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::FnCheckedNext) {
+            return TokenStream::new();
+        }
+
+        let body = self.compute(OpRef::Next { saturating: true });
+        let result = match body.fails {
+            true => self.construction(
+                quote! { it },
+                Check::Validate,
+                OnInvalid::None,
+            ),
+            false => {
+                let constructed =
+                    self.constructed(false, Translation::Pass, quote! { it });
+                quote! { return ::core::option::Option::Some(#constructed); }
+            }
+        };
+        let FnAttrs {
+            must_use,
+            track_caller,
+        } = FnAttrs::of(
+            self.form_panics(body.panics, body.fails, Translation::Pass),
+            Output::Value,
+        );
+        let doc = self.proof_doc(
+            self.ctx.cfg.validation.has_validation() && !body.fails,
+            || self.next_proven(),
+        );
+        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
+        let name = self.ctx.names.get(IntegralName::CheckedNextFn);
+        let get_raw = &self.ctx.get_raw;
+        let el = &self.el;
+        let expression = &body.tokens;
+        return quote! {
+            /// The value after this one, or `None` where there is none: at
+            /// the type's maximum or before a value validation rejects.
+            #doc
+            #must_use
+            #[inline(always)]
+            #track_caller
+            pub #konst fn #name(self) -> ::core::option::Option<Self> {
+                let lhs = #get_raw(self);
+                let rhs: #el = 1;
+                let ::core::option::Option::Some(it) = #expression
+                else {
+                    return ::core::option::Option::None;
+                };
+                #result
+            }
+        };
+    }
+
+    /// `make_clamped(raw) -> Self`: `raw` clamped into a domain that is one
+    /// interval at every pointer width, built without validation (a float's
+    /// NaN panics). Where it cannot be generated, the default flag drops it
+    /// and an explicit `with` is an error.
+    pub(crate) fn make_make_clamped(&self) -> syn::Result<TokenStream> {
+        let flag = IntegralFlag::FnMakeClamped;
+        if !self.ctx.cfg.flags.has(flag) {
+            return Ok(TokenStream::new());
+        }
+        let made = match self.num {
+            Num::Int(_) => self.int_make_clamped(),
+            Num::Float(_) => self.float_make_clamped(),
+        };
+        return self.clamped_or_error(flag, IntegralName::MakeClampedFn, made);
+    }
+
+    /// `from_f64_clamped(value) -> Option<Self>` on integers: `value`
+    /// rounded half away from zero and clamped as `make_clamped` clamps,
+    /// `None` only for NaN. Generated where `make_clamped` can be.
+    pub(crate) fn make_from_f64_clamped(&self) -> syn::Result<TokenStream> {
+        let flag = IntegralFlag::FnFromF64Clamped;
+        if !self.ctx.cfg.flags.has(flag) {
+            return Ok(TokenStream::new());
+        }
+        let made = self.clamp_hulls().map(|hulls| {
+            return self.clamped_items(&hulls, |clamp, construct| {
+                let el = &self.el;
+                let f64 = quote! { ::core::primitive::f64 };
+                let name = self.ctx.names.get(IntegralName::FromF64ClampedFn);
+                let FnAttrs {
+                    must_use,
+                    track_caller,
+                } = FnAttrs::of(self.storage.write_panics(), Output::Value);
+                let konst =
+                    Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
+                let doc = format!(
+                    " `value` rounded half away from zero, then clamped into \
+                    the domain `{}`; `None` only for NaN, and the infinities \
+                    clamp to the ends.",
+                    self.ctx.cfg.validation.domain_text(),
+                );
+                // Below 2^52 in magnitude the whole part converts exactly
+                // through `i64`; above, every `f64` is whole already.
+                quote! {
+                    #[doc = #doc]
+                    #[doc = ""]
+                    #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+                    #must_use
+                    #[inline(always)]
+                    #track_caller
+                    pub #konst fn #name(
+                        value: #f64,
+                    ) -> ::core::option::Option<Self> {
+                        if value.is_nan() {
+                            return ::core::option::Option::None;
+                        }
+                        let rounded = if value > -4503599627370496.0
+                            && value < 4503599627370496.0
+                        {
+                            let whole = value as ::core::primitive::i64 as #f64;
+                            let fraction = value - whole;
+                            if fraction >= 0.5 {
+                                whole + 1.0
+                            }
+                            else if fraction <= -0.5 {
+                                whole - 1.0
+                            }
+                            else {
+                                whole
+                            }
+                        }
+                        else {
+                            value
+                        };
+                        let raw = rounded as #el;
+                        #clamp
+                        #construct
+                    }
+                }
+            }, true);
+        });
+        return self.clamped_or_error(
+            flag,
+            IntegralName::FromF64ClampedFn,
+            made,
+        );
+    }
+
+    /// A clamping constructor's items; where it cannot be generated, why
+    /// fails at an explicit `with`, and the default flag drops it.
+    fn clamped_or_error(
+        &self,
+        flag: IntegralFlag,
+        name: IntegralName,
+        made: Result<TokenStream, String>,
+    ) -> syn::Result<TokenStream> {
+        let cause = match made {
+            Ok(items) => return Ok(items),
+            Err(cause) => cause,
+        };
+        return match self.ctx.cfg.explicit_flag(flag) {
+            Some((true, span)) => span.fail(format!(
+                "`{}` {cause}; remove `with = {}`",
+                self.ctx.names.get(name),
+                flag.name(),
+            )),
+            _ => Ok(TokenStream::new()),
+        };
+    }
+
+    /// The integer `make_clamped`.
+    fn int_make_clamped(&self) -> Result<TokenStream, String> {
+        let hulls = self.clamp_hulls()?;
+        return Ok(self.clamped_items(
+            &hulls,
+            |clamp, construct| {
+                let el = &self.el;
+                let name = self.ctx.names.get(IntegralName::MakeClampedFn);
+                let FnAttrs {
+                    must_use,
+                    track_caller,
+                } = FnAttrs::of(self.storage.write_panics(), Output::Value);
+                let konst =
+                    Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
+                let doc = format!(
+                    " `raw` clamped into the domain `{}`: `raw` itself where \
+                    it is valid, else the nearer end.",
+                    self.ctx.cfg.validation.domain_text(),
+                );
+                quote! {
+                    #[doc = #doc]
+                    #[doc = ""]
+                    #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+                    #must_use
+                    #[inline(always)]
+                    #track_caller
+                    pub #konst fn #name(raw: #el) -> Self {
+                        #clamp
+                        #construct
+                    }
+                }
+            },
+            false,
+        ));
+    }
+
+    /// The hull of the accepted domain at each pointer width, where it is
+    /// one interval; else what a clamping constructor lacks.
+    fn clamp_hulls(&self) -> Result<[(Int, Int); Width::COUNT], String> {
+        if !self.ctx.cfg.validation.has_validation() {
+            return Err("clamps into the domain, but there is none".to_string());
+        }
+        return self.interval_hulls().map_err(|cause| {
+            return format!(
+                "clamps into a domain that is one interval at every pointer \
+                width, but {cause}"
+            );
+        });
+    }
+
+    /// One item per distinct hull of `hulls`, behind the pointer widths
+    /// that have it: `item(clamp, construct)` with the statements that
+    /// clamp `raw` into the hull and build `Self` from it without
+    /// validation, returned in `Some` where `optional`.
+    fn clamped_items(
+        &self,
+        hulls: &[(Int, Int); Width::COUNT],
+        item: impl Fn(TokenStream, TokenStream) -> TokenStream,
+        optional: bool,
+    ) -> TokenStream {
+        let repr = self.repr();
+        let ends = Width::ALL.map(|width| {
+            let (lo, hi) = hulls[width.index()];
+            let ty = repr.at(width);
+            return (Extreme::of(lo, ty), Extreme::of(hi, ty));
+        });
+        return by_width_grouped(ends)
+            .into_iter()
+            .map(|(cfg, (lo, hi))| {
+                let below = (lo != Extreme::Min).then(|| {
+                    let lo = self.extreme_tokens(lo);
+                    quote! {
+                        if raw < #lo {
+                            #lo
+                        }
+                        else
+                    }
+                });
+                let above = (hi != Extreme::Max).then(|| {
+                    let hi = self.extreme_tokens(hi);
+                    quote! {
+                        if raw > #hi {
+                            #hi
+                        }
+                        else
+                    }
+                });
+                let clamp = quote! {
+                    let raw = #below #above {
+                        raw
+                    };
+                };
+                let on_invalid = match optional {
+                    true => OnInvalid::None,
+                    false => OnInvalid::Panic(CLAMP_VIOLATED.to_string()),
+                };
+                let construct = self.construction(
+                    quote! { raw },
+                    Check::DebugOnly(CLAMP_VIOLATED),
+                    on_invalid,
+                );
+                let item = item(clamp, construct);
+                return quote! {
+                    #cfg
+                    #item
+                };
+            })
+            .merged();
+    }
+
+    /// An extreme as `FIRST`, `MIN`, and `MAX` spell it.
+    fn extreme_tokens(
+        &self,
+        value: Extreme,
+    ) -> TokenStream {
+        let el = &self.el;
+        return match value {
+            Extreme::Min => quote! { #el::MIN },
+            Extreme::Max => quote! { #el::MAX },
+            Extreme::Value(it) => {
+                let magnitude = Literal::u128_unsuffixed(it.magnitude());
+                match it.is_negative() {
+                    true => quote! { -#magnitude },
+                    false => quote! { #magnitude },
+                }
+            }
+        };
+    }
+
     /// Total order of two non-NaN floats `lhs` and `rhs` (`-0.0 == +0.0`).
     pub(crate) fn float_cmp() -> TokenStream {
         return quote! {
@@ -1151,6 +1438,71 @@ impl Maker {
             #track_caller
             pub(self) const fn _proven(it: #el) -> Self {
                 #body
+            }
+        };
+    }
+
+    /// A version's API (ADR 0050): `CURRENT`, built without a check (it
+    /// lies in `supported` at every pointer width, checked at expansion),
+    /// `SUPPORTED` as written, `is_supported`, and `require_supported`,
+    /// which returns `Maker::unsupported_error` with the version found.
+    pub(crate) fn make_version(&self) -> TokenStream {
+        let Some(version) = &self.ctx.cfg.version
+        else {
+            return TokenStream::new();
+        };
+        let repr = self.repr();
+        let values = version.current();
+        let current = self.per_width_const(
+            &self.ctx.names.get(IntegralName::CurrentConst),
+            " The version this build writes.",
+            Width::ALL.map(|width| {
+                return Some(Extreme::of(
+                    values[width.index()],
+                    repr.at(width),
+                ));
+            }),
+        );
+        let text = version.supported_text();
+        let supported = self.ctx.names.get(IntegralName::SupportedConst);
+        let is_supported = self.ctx.names.get(IntegralName::IsSupportedFn);
+        let require = self.ctx.names.get(IntegralName::RequireSupportedFn);
+        let error = self.ctx.names.get(IntegralName::Unsupported);
+        let condition = version.supported().emit(&quote! { value });
+        let raw = &self.ctx.self_raw;
+        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
+        let is_doc = format!(
+            " Whether this build reads this version: whether it lies in \
+            `{text}`."
+        );
+        let require_doc = format!(
+            " This version where this build reads it (it lies in `{text}`), \
+            else the error carrying it."
+        );
+        return quote! {
+            #current
+
+            /// The versions this build reads, as written.
+            pub const #supported: &'static str = #text;
+
+            #[doc = #is_doc]
+            #[must_use]
+            #[inline(always)]
+            pub #konst fn #is_supported(self) -> bool {
+                let value = #raw;
+                return #condition;
+            }
+
+            #[doc = #require_doc]
+            #[inline(always)]
+            pub #konst fn #require(
+                self,
+            ) -> ::core::result::Result<Self, #error> {
+                let value = #raw;
+                if #condition {
+                    return ::core::result::Result::Ok(self);
+                }
+                return ::core::result::Result::Err(#error(value));
             }
         };
     }

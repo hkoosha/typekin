@@ -49,19 +49,19 @@ or generics through the API.
 - **Operators panic** on an invalid result instead of returning `Result`.
 - **Every binary operator has its own assignment flag** (`assign_add` …
   `assign_xor`), on by default and independent of the operator's `math_*` flag.
-  `^=` got `assign_xor` on 2026-11-09 (ADR 0033, D0.2); until then it had no
-  flag and followed `math_xor`, so `without = math_xor` removed it and a facet's
-  xor slot never got `BitXorAssign<Rhs>`. Both now behave like the other
-  operators: `without = math_xor` keeps `^=`, and a `Self`-output xor slot is
-  assignable while its owner has `assign_xor` on.
-- **One rule for `#[track_caller]` and `#[must_use]`** (ADR 0033, D0.6,
-  2026-11-09). A generated function or trait method whose body can panic
-  (validation that panics, rustc's own checks, the `NonZero` zero test) is
-  `#[track_caller]`, so the panic names the caller's line; an inherent function
-  that returns a value is `#[must_use]` unless its type already is (`Result`,
-  `impl Iterator`). Until then integer forwards had neither attribute and float
-  forwards had both. New `#[must_use]` attributes can raise `unused_must_use` in
-  user code; that is intended.
+  `^=` got `assign_xor` on 2026-11-09 (ADR 0033); until then it had no flag and
+  followed `math_xor`, so `without = math_xor` removed it and a facet's xor slot
+  never got `BitXorAssign<Rhs>`. Both now behave like the other operators:
+  `without = math_xor` keeps `^=`, and a `Self`-output xor slot is assignable
+  while its owner has `assign_xor` on.
+- **One rule for `#[track_caller]` and `#[must_use]`** (ADR 0033, 2026-11-09). A
+  generated function or trait method whose body can panic (validation that
+  panics, rustc's own checks, the `NonZero` zero test) is `#[track_caller]`, so
+  the panic names the caller's line; an inherent function that returns a value
+  is `#[must_use]` unless its type already is (`Result`, `impl Iterator`). Until
+  then integer forwards had neither attribute and float forwards had both. New
+  `#[must_use]` attributes can raise `unused_must_use` in user code; that is
+  intended.
 - **Errors:** `try_make` returns the rejected raw value; only `error = ()` is
   accepted, reserving the grammar.
 - **Empty domain** keeps the normal return types; every ordinary construction is
@@ -107,7 +107,7 @@ or generics through the API.
   in non-release builds.
 - No structured validation errors until a concrete error model is designed.
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phases 2 and 4)
+## Amendment 2026-11-28 (implemented)
 
 - Every operation that can fail has a checked form, merged with the `checked_*`
   forwards (ADR 0037).

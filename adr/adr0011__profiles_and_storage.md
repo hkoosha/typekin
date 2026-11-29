@@ -146,8 +146,8 @@ with facets without a second configuration system.
 - **`Option<SelfConverter>` for no output policy.** Replaced by required
   converter defaulting to `Self(_)`, treated as identity (now
   `Produce::Wrapper`).
-- **`Self` as converter argument.** Replaced by `_`; "the code is correct not
-  the plan".
+- **`Self` as converter argument.** Replaced by `_`; the user ruled that the
+  code, not the earlier design, was correct.
 - **Declaring `struct Id(NonZeroU32)`, or inferring nonzero from `valid`
   callbacks.** Callbacks are opaque; a primitive field plus validation gives no
   `Option<T>` niche. Requirement: "if the effective domain excludes zero, we
@@ -156,9 +156,10 @@ with facets without a second configuration system.
   Storage and semantics are separate concerns.
 - **Rewriting public fields.** Silently changes a public type and lets consumers
   depend on storage internals.
-- **Mandatory `Wrapping` storage for `circular`.** First plan did this; user
-  correction: "No, not mandatory Wrapping storage for circular profile. Only for
-  wrapping profile." Forced the `PrimitiveWrapping`/`WrapperWrapping` split.
+- **Mandatory `Wrapping` storage for `circular`.** An early design did this;
+  user correction: "No, not mandatory Wrapping storage for circular profile.
+  Only for wrapping profile." Forced the `PrimitiveWrapping`/`WrapperWrapping`
+  split.
 - **`wrapping` as an alias of circular, or omitting physical `Wrapping`.**
   Keeping real `Wrapping` preserves semantic type information and leaves room
   for Rust-specific optimizations.
@@ -187,7 +188,7 @@ with facets without a second configuration system.
   (ADR 0013); unprovable domains silently keep primitive storage.
 - README macro inventory near line 47 omits `point`.
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phases 3 and 7)
+## Amendment 2026-11-28 (implemented)
 
 - Profiles describe numbers only: who checks is `enforcement`, and whether a
   failure panics is `panic_at` (ADR 0036).

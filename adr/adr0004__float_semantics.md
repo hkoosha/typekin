@@ -37,18 +37,18 @@ the `math` provider are out of scope.
   valid values without validation. Types without `Ord` get inherent forwards
   that validate (`CORE_FLOAT_SELECTIONS`). Note `Ord::max(+0.0, -0.0)` follows
   `cmp` (equal → returns the second argument), not IEEE `max`.
-- **`f64 → f32` narrowing keeps NaN and ±inf (D3):**
-  `t as f64 == r || r.is_nan()`; a finite value must round-trip.
+- **`f64 → f32` narrowing keeps NaN and ±inf:** `t as f64 == r || r.is_nan()`; a
+  finite value must round-trip.
 - **Float → int `try_into_*`:** `as` round trip alone when the target's `MAX` is
   exact in the float; otherwise round trip plus `r < 2^bits` with folded exact
   bounds (`f32::INFINITY` stands in for 2^128). Per-pointer-width variants for
   `usize`/`isize`. Rejects rounding, NaN, inf, out of range; `-0.0` is ok.
-- **Lossy primitive friends (D6):** `Make` friends convert with `as` and may
-  round; `Rel`/`Math` primitive friends must convert exactly
+- **Lossy primitive friends:** `Make` friends convert with `as` and may round;
+  `Rel`/`Math` primitive friends must convert exactly
   (`"… is lossy; float Rel and Math friends must convert exactly"`).
 - **`Sum`/`Product`:** fold raw from `-0.0`/`1.0` exactly as `core` does,
-  validate the result once. On by default (D4). Empty sum is `-0.0`, so it
-  panics when the domain excludes `-0.0`.
+  validate the result once. On by default. Empty sum is `-0.0`, so it panics
+  when the domain excludes `-0.0`.
 - **`is_*` query folding:** each query depends only on sign × category (10
   classes). If every class the domain admits answers alike, the forward becomes
   a `const` `true`/`false` with a doc line. Exact for NaN/±inf/±0, conservative
@@ -77,20 +77,20 @@ the `math` provider are out of scope.
 - **Inherent NaN-propagating `min`/`max`/`clamp` on NaN-free types.** They would
   shadow `Ord`'s faster ones: x86 `max` 2 vs 9 insns, `min` 3 vs 10, `clamp` 12
   vs 20.
-- **`Err` on NaN in `try_into_f32`.** Plan recommended `Ok`; no further reason
+- **`Err` on NaN in `try_into_f32`.** `Ok` was chosen instead; no further reason
   recorded.
 - **Integral's plain `as` round trip for float→int.** Accepts `2^63` (saturates
   to `i64::MAX`), verified.
 - **Bounds checked first (`r >= LO && r < HI` before the round trip).** The
-  plan's own first form; measured 1–2 extra insns at O1/Os/Oz.
+  first form considered; measured 1–2 extra insns at O1/Os/Oz.
 - **Unfolded `-(MIN as F)` bound.** Changed LLVM's instruction order at O2/O3.
 - **Lossy `Rel`/`Math` friends.** `src/integral_friend.rs:399-400`: "comparisons
   and arithmetic must not silently round, so `Rel` and `Math` need an exact
   source."
 - **Per-element validation in `Sum`/`Product`.** "Slower, no semantic gain."
   Unvalidated fold is identical to raw `iter().sum::<f64>()`.
-- **`Sum`/`Product` off by default.** Plan recommended on (D4); no further
-  reason recorded.
+- **`Sum`/`Product` off by default.** On by default was chosen instead; no
+  further reason recorded.
 - **Forwarding `Self`-typed consts.** A domain can make them invalid (e.g.
   `NAN`, `MAX`).
 - **Folding queries on `pub`-field types.** Users can store any value, so the
@@ -107,12 +107,10 @@ the `math` provider are out of scope.
   macro cannot see a friend's kind, so no targeted error.
 - README's "Checked conversions reject … NaN" applies to float→int, not to
   `try_into_f32`.
-- Code comments cite `(D3)` from the deleted plan; this ADR is where that now
-  lives.
 - Open: fold `classify()`; doc line that forwarded consts are "of the wrapped
   primitive float, independent of `domain`".
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented)
+## Amendment 2026-11-28: enforcement and `unsafe_code` (implemented)
 
 - Floats accept every `enforcement` value; rustc's float arithmetic never
   panics, so `strict` acts as `invariant` (ADR 0036).
@@ -124,10 +122,7 @@ the `math` provider are out of scope.
 
 ## Sources
 
-- `git show 66ecab3:float-plan.md` §2.4, §2.5, §4.1, §4.5, §4.8, §12, §13 (D3,
-  D4, D6, D7), P4/P7 status
 - `6a9e880:prev.md` (Copilot session transcript, 2026-10-31); omp session
   01a1a328 (2026-11-03) (const forwarding, query folding)
-- `66ecab3:float-plan.md`, `master@8d41b61:PLAN.md`, `8d41b61:PHILOSOPHY.md`,
-  `bfd34d0:crates/typekin/README.md`
+- `8d41b61:PHILOSOPHY.md`, `bfd34d0:crates/typekin/README.md`
 - `8f83c7f:PHILOSOPHY.md`

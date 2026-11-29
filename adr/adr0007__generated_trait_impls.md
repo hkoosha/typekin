@@ -60,10 +60,9 @@ choices look like simplifiable boilerplate; this records why they are not.
 
 - **Default `PartialOrd` methods through `partial_cmp`.** Default `ge` costs 3→8
   insns on aarch64 and 8→15 on armv7 at O1/Os/Oz (embedded/`no_std` levels);
-  explicit forwarding is identical to raw on all four targets
-  (`66ecab3:float-plan.md` §2.2, D5).
+  explicit forwarding is identical to raw on all four targets.
 - **Explicit methods for floats only.** "One shape; protects ints from future
-  LLVM changes" (D5).
+  LLVM changes".
 - **`#[derive(Eq)]`.** Not const-capable; adds generic bounds.
 - **`Debug` printing only the raw value** (text printed `"abc"`). Rejected by
   the user rule above.
@@ -83,7 +82,7 @@ choices look like simplifiable boilerplate; this records why they are not.
 - A bitflag value's `Display` is not interchangeable with its integer's; use
   `raw()` with integer formatting for that.
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phase 2)
+## Amendment 2026-11-28: `Step` and `{Op}Rhs` forwarding (implemented)
 
 - `Step` overrides `forward` and `backward` through `Maker::compute` (ADR 0037):
   `int` follows the primitive, `sequential` panics with typekin's `Overflow`
@@ -93,8 +92,8 @@ choices look like simplifiable boilerplate; this records why they are not.
 
 ## Sources
 
-- `66ecab3:float-plan.md` §2.2, §4.4, D5; `6a9e880:prev.md` §2.2, §4.4, D5
-- `ceaa744:PLAN_REFACTOR.md` (`make_eq`); `src/integral_impls.rs:600`
+- `6a9e880:prev.md` (Copilot session transcript, 2026-10-31)
+- `src/integral_impls.rs:600` (`make_eq`)
 - omp session 01a16f65 (2026-10-24)
 - omp session 01a15048 (2026-10-18)
 - omp session 01a14f4f (2026-10-18)

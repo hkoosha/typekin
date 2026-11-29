@@ -3,9 +3,8 @@
 - Status: Accepted (implemented)
 - Date: 2026-11-04
 - Related: `src/integral_within.rs`, `src/zz_domain_within.rs`,
-  `src/zz_domain_within_const.rs`, `arena/fin/PLAN_WITHIN.md`, ADR 0006
-  (domain), ADR 0008 (friendship), ADR 0018 (`without`), ADR 0019 (asm), ADR
-  0023 (packed uses it)
+  `src/zz_domain_within_const.rs`, ADR 0006 (domain), ADR 0008 (friendship), ADR
+  0018 (`without`), ADR 0019 (asm), ADR 0023 (packed uses it)
 
 ## Context
 
@@ -17,17 +16,17 @@ at compile time, so the conversion has no branch and no panic path.
 
 - `Within` is a friend capability: `friend = [Within(Source)]`. `T::of(s)`
   converts through `raw as T`. Only `Make` routing changes; there is no `Within`
-  trait (§5.2).
+  trait.
 - Each wrapper publishes hidden versioned consts `__TYPEKIN_WITHIN_V1_*`
   describing its domain. The target emits a const check that rustc evaluates.
   `without = within_source` stops publication (`IntegralFlag::WithinSource`).
 - Proof tiers: an exhaustive table for `u8`/`i8` sources (used even when a form
-  exists, DW5); otherwise a form analysis with caps `MAX_MODULUS = 1024`,
+  exists); otherwise a form analysis with caps `MAX_MODULUS = 1024`,
   `MAX_EVALUATIONS = 65_536`, `MAX_PIECES = 256`. Beyond the caps the domain is
   `Opaque` with a reason. The const walk budget is
   `__TYPEKIN_WITHIN_BUDGET = 65_536` steps.
 - An exact evaluator handles every lens, value and width; `contains` returns
-  `bool` (W1).
+  `bool`.
 - `ResolvedDomain::values(width) -> Result<Form, Opaque>` is the exact per-width
   value set (ADR 0033, 2026-11-09): the form is no longer private to `Within`,
   and widths are a typed `Width` with `IntTy` bounds shared with closure proofs.
@@ -48,11 +47,11 @@ at compile time, so the conversion has no branch and no panic path.
 - **`unsafe` friend + docs.** "That is the status quo the feature replaces."
 - **Runtime check with a `#[cold]` panic.** "Still a branch and a panic path;
   the asm fixtures would stay `DiffEach`."
-- **Exhaustive tables for 16-bit+ sources (DW1).** "2²⁰ already trips
+- **Exhaustive tables for 16-bit+ sources.** "2²⁰ already trips
   `long_running_const_eval`". 2¹⁶ is cheap (0.22 s) but excluded "to keep
   compile cost flat".
-- **Form proof when a table is available (DW5).** The table is "exact by
-  construction, independent of the analyzer".
+- **Form proof when a table is available.** The table is "exact by construction,
+  independent of the analyzer".
 - **Lenses modeled only at zero (old `lens_value`).** Replaced by the exact
   evaluator, which is the oracle for forms and tests.
 - **Unbounded forms.** Caps bound the target loop, expansion time and constant
@@ -62,34 +61,33 @@ at compile time, so the conversion has no branch and no panic path.
   bodies". The only way through is the 8-bit table when the callback is
   const-callable.
 - **Two subset checks (proc-macro over `Int` + emitted tokens), pinned by
-  differential tests.** Planned in §5.3. The implementation replaced it with the
-  single `const fn` (reversal noted in `arena/fin/PLAN_WITHIN.md` "Where the
-  implementation departs").
+  differential tests.** The original design; the implementation replaced it with
+  the single `const fn`.
 - **Runtime helper crate.** "Every helper the const proof needs is emitted at
   the target site."
-- **`new_unchecked` after the proof (DW3).** "A proof bug cannot become UB."
-- **No check on proven paths (DW4).** `debug_assert!` stays as a "safety net,
-  free in release".
-- **A new configuration key (DW2).** As a capability it "reuses friend parsing,
-  `of`, `Make` routing". The name `Within` reads as "source is within target"
-  and avoids `core::ops::Sub`.
-- **Generated `From` (DW7).** "Friendship is not `From`" (`PHILOSOPHY.md`).
-  Users can write a one-line `From` that calls `of`.
+- **`new_unchecked` after the proof.** "A proof bug cannot become UB."
+- **No check on proven paths.** `debug_assert!` stays as a "safety net, free in
+  release".
+- **A new configuration key.** As a capability it "reuses friend parsing, `of`,
+  `Make` routing". The name `Within` reads as "source is within target" and
+  avoids `core::ops::Sub`.
+- **Generated `From`.** "Friendship is not `From`" (`PHILOSOPHY.md`). Users can
+  write a one-line `From` that calls `of`.
 - **Generated narrowing `TryFrom` the other way.** "Expected rejection belongs
   to user-written `TryFrom`."
 - **User conversion function.** Rejected: "`Within` converts through the
   source's raw value". The cast is lossless because the proof includes the
   target's raw range.
-- **Floats / `point` over float (DW8).** "Float rounding and NaN need a separate
+- **Floats / `point` over float.** "Float rounding and NaN need a separate
   design."
 - **`Within` in facets, on bitflag root friends, or `_(Self)`.** Rejected with
   diagnostics. Facet friends are only `Math`/`Bit`. On bitflags it "belongs in
   the nested `integral = [...]`". `_(Self)` fails with "a type is always within
   itself; remove this friend".
 - **A capability trait for `Within`.** None. It only alters `Make` routing.
-- **Unversioned or mandatory publication (DW6).** With versioning, a
-  "cross-crate mismatch fails loudly". The opt-out exists because "wrappers can
-  refuse to publish their raw value".
+- **Unversioned or mandatory publication.** With versioning, a "cross-crate
+  mismatch fails loudly". The opt-out exists because "wrappers can refuse to
+  publish their raw value".
 - **`[Within, unsafe]` together.** Rejected: "`Within` proves what `unsafe`
   trusts; use one."
 
@@ -97,19 +95,20 @@ at compile time, so the conversion has no branch and no panic path.
 
 - 16-bit+ sources with callback or very irregular domains cannot be proven
   (`Opaque`). Users fall back to `unsafe` or checked conversion.
-- The implementation departs from the plan: flat modules instead of
+- The implementation departs from the original design: flat modules instead of
   `src/zz_domain/within.rs`; the proof is forced in the friend's seal conversion
   (shared by `Make`, `Rel`, `Math`), not only in `make`; fixture-crate tests
   (`fx_*.rs`).
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented)
+## Amendment 2026-11-28 (implemented)
 
 - A `lax` source publishes no form and no 8-bit table; its constants give `lax`
   as the reason (ADR 0036, ADR 0040).
-- DW3 ("a proof bug cannot become UB") holds only under `unsafe_code = deny`.
-  `unsafe_code = allow` is the default since 2026-11-29 (ADR 0039), and there a
-  wrong `Within` proof can become UB in release (U1, U2, U5); debug builds still
-  panic first at the `debug_assert!` in `_within`.
+- Rejecting `new_unchecked` after the proof ("a proof bug cannot become UB")
+  protects only under `unsafe_code = deny`. `unsafe_code = allow` is the default
+  since 2026-11-29 (ADR 0039), and there a wrong `Within` proof can become UB in
+  release (U1, U2, U5); debug builds still panic first at the `debug_assert!` in
+  `_within`.
 - `Within` becomes the typekin-domain friend marker plus "nothing left to
   check", and the published forms also serve domain-aware construction, per
   conjunct (ADR 0040).
@@ -121,9 +120,3 @@ at compile time, so the conversion has no branch and no panic path.
   proof is `Bar`'s, unchanged; the seal conversion is `Foo → Bar → raw`. "User
   conversion function" stays rejected: `via` names a type, and the conversion is
   `Into`, beside which an explicit conversion is an error.
-
-## Sources
-
-- `arena/fin/PLAN_WITHIN.md` (a1c61ba; history a626315 → ae4a235 → 155f6e6
-  `within-plan.md`, a03de93 → 556c009 → 13703fb)
-- `arena/fin/PLAN_WITHIN.md` §10

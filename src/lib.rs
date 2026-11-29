@@ -18,6 +18,8 @@ use crate::zz_profile_integral::ProfileKind;
 use crate::zz_values::F;
 
 pub(crate) mod bitflag;
+pub(crate) mod bytes;
+pub(crate) mod duration;
 pub(crate) mod float;
 pub(crate) mod friendship;
 pub(crate) mod integral;
@@ -29,10 +31,15 @@ pub(crate) mod integral_friend;
 pub(crate) mod integral_impls;
 pub(crate) mod integral_items;
 pub(crate) mod integral_proof;
+pub(crate) mod integral_rescale;
+// Emitted verbatim; typekin itself only reads hulls with it.
+#[allow(dead_code)]
+pub(crate) mod integral_rescale_const;
 pub(crate) mod integral_within;
 pub(crate) mod marker_tree;
 pub(crate) mod packed;
 pub(crate) mod text;
+pub(crate) mod text_constraints;
 pub(crate) mod zz_conv;
 pub(crate) mod zz_domain;
 pub(crate) mod zz_domain_closure;
@@ -74,8 +81,9 @@ mod unit;
 ///   integer functions (`abs in ..=3`, `abs !in ..=3`, `count_ones in {1}`,
 ///   `is_power_of_two`) with `!`, `&`, `|`, and parentheses:
 ///   `domain = (1..12 | 87..) & !{10} & !mul(3)`.
-/// - `refine = SET` beside `domain`: the accepted domain, a subset of
-///   `domain` that validation checks while other types see `domain`
+/// - `refine = SET | [domain = SET, valid = PATH | [PATH, ...]]` beside
+///   `domain`: the accepted domain, a subset of `domain` that validation
+///   checks while other types see `domain`
 /// - `friend = SPEC | [SPEC, ...]`, where `SPEC` is
 ///   `conversion(Source) -> CAPABILITY | [CAPABILITY, ...]`, or
 ///   `[typekin] _(Source) [via Type] -> ...`
@@ -93,6 +101,7 @@ mod unit;
 /// - `panic_at = anything | arithmetic | overflow | nothing`
 /// - `enforcement = lax | invariant | strict`
 /// - `unsafe_code = allow | deny`
+/// - `round = half_away | floor | ceil`: how `Rescale` friends round
 /// - `prove = OP | [OP, ...]`: operations that must be proven closed over the
 ///   domain, each an operator flag (`math_add`, `math_add(Rhs)`) or a
 ///   `core_int` method (`abs`)
@@ -102,9 +111,10 @@ mod unit;
 ///   words (below)
 ///
 /// `PROFILE` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
-/// `nominal`, `counter`, or `limit`. A profile body accepts `with` and
-/// `without`; only `circular` also accepts `precedes = bool`. `FACET` is one
-/// profile other than `nominal`, `counter`, and `limit`, with an optional body
+/// `nominal`, `counter`, or `limit` ([`version`] is a macro of its own only).
+/// A profile body accepts `with` and `without`; only `circular` also accepts
+/// `precedes = bool`. `FACET` is one profile other than `nominal`, `counter`,
+/// and `limit`, with an optional body
 /// that accepts `with`, `without`, `friend`, and `produce`. A facet slot whose
 /// output is `Self` also gets its assignment operator (`+=` for a `math_add`
 /// slot) while its facet has the `assign_*` flag on; facets inherit the
@@ -257,6 +267,28 @@ mod unit;
 /// assert_eq!(Retries::DOMAIN, "1..=10 | 20..=30");
 /// ```
 ///
+/// Where the domain (`refine`, if written) is one interval at every pointer
+/// width, the wrapper also gets the clamping constructors:
+/// `make_clamped(raw) -> Self`, the valid value nearest to `raw`, and
+/// `from_f64_clamped(f64) -> Option<Self>`, which rounds half away from
+/// zero first and returns `None` only for NaN (the infinities clamp to the
+/// ends). Both build without a runtime check and are const like `next`
+/// (`konst_value`). A domain with holes, `valid` callbacks, no domain, the
+/// `nominal` and circular profiles, and bitflag value types (unless they
+/// ask) get neither; `without = fn_make_clamped` or
+/// `without = fn_from_f64_clamped` removes one, and asking for one where it
+/// cannot be generated is an error.
+///
+/// ```
+/// #[typekin::integral(domain = -50..=50)]
+/// struct Offset(i16);
+///
+/// assert_eq!(Offset::make_clamped(80).raw(), 50);
+/// assert_eq!(Offset::from_f64_clamped(-2.5).map(Offset::raw), Some(-3));
+/// assert_eq!(Offset::from_f64_clamped(f64::NEG_INFINITY).map(Offset::raw), Some(-50));
+/// assert!(Offset::from_f64_clamped(f64::NAN).is_none());
+/// ```
+///
 /// `FLAG` is an integral generation, operation, friendship, storage, or
 /// `konst_*` flag. `Math` expands to `Make` and `Bit` for integral friends,
 /// and `Bit` implies `Make`; that `Make` validates the friend's value.
@@ -321,12 +353,12 @@ mod unit;
 /// `Percent` with `Into` (so `impl From<Reading> for Percent`), and the
 /// proof of `Percent` decides. `Type` may also be a primitive integer,
 /// decided at expansion. `Rel` and `Math` beside it convert the same way,
-/// and below `panic_at = anything` the friend keeps `of`. `typekin` friends
-/// take `via` too (`typekin _(Reading) via Small -> Make`). Whatever the
-/// conversion returns is trusted as a valid `Type`, as every `Within`
-/// source is; `via` beside an explicit conversion, on a primitive friend,
-/// without `Within` or `typekin`, in facets, and outside integral targets is
-/// an error.
+/// and below `panic_at = anything` the friend keeps `of`. `typekin` and
+/// `Rescale` friends take `via` too (`typekin _(Reading) via Small -> Make`).
+/// Whatever the conversion returns is trusted as a valid `Type`, as every
+/// `Within` source is; `via` beside an explicit conversion, on a primitive
+/// friend, without `Within`, `Rescale`, or `typekin`, in facets, and outside
+/// integral targets is an error.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=100)]
@@ -350,6 +382,42 @@ mod unit;
 /// fn main() {
 ///     let byte: Byte = Byte::of(Reading(180));
 ///     assert_eq!(byte.raw(), 100);
+/// }
+/// ```
+///
+/// `_(Source) -> Rescale` maps the source's hull linearly onto the
+/// target's: `Percent::rescale(channel)` instead of
+/// `((v * 100 + 127) / 255)` and an `expect`. The hull is the least and the
+/// greatest value of a domain that must be one interval at every pointer
+/// width on both sides: a primitive source's whole type (decided at
+/// expansion), a typekin wrapper's API domain from the constants it
+/// publishes for `Within` (proven by rustc, which reports a source with
+/// holes, a single value, or `lax` as a compile error), and the target's
+/// domain, or its raw type without one. The value rounds half away from
+/// zero, or as `round = floor | ceil` says for all `Rescale` friends of the
+/// type, computed exactly in 128 bits (a 256-bit product where a span
+/// exceeds 64 bits), so `u64` and `u128` sources never overflow. The result
+/// is built without a runtime check, behind a `debug_assert!`. `Rescale`
+/// grants no `Make` (`of` would cast, not scale), converts through the
+/// source's raw value (no explicit conversion), takes `via`, and keeps
+/// `rescale` below `panic_at = anything`. A target with `refine` (whose
+/// scale would change as `refine` widens), `valid` callbacks, or holes, a
+/// float source or target, and facets reject it.
+///
+/// ```
+/// #[typekin::integral(domain = ..=255)]
+/// struct Channel(u16);
+///
+/// #[typekin::integral(
+///     domain = ..=100,
+///     friend = [_(Channel) -> Rescale, _(u64) -> Rescale],
+/// )]
+/// struct Percent(u8);
+///
+/// fn main() {
+///     let channel = Channel::try_make(128).unwrap();
+///     assert_eq!(Percent::rescale(channel).raw(), 50);
+///     assert_eq!(Percent::rescale(u64::MAX).raw(), 100);
 /// }
 /// ```
 ///
@@ -392,6 +460,53 @@ mod unit;
 ///     let low = Pct::try_make(42).unwrap() | Pct::try_make(21).unwrap();
 ///     assert_eq!(low.raw(), 63);
 ///     assert_eq!(Percent::of(low).raw(), 63);
+/// }
+/// ```
+///
+/// The list form `refine = [domain = SET, valid = PATH]` adds callbacks
+/// that only the accepted domain runs, after `valid`'s; its `SET` defaults
+/// to `domain`. Other types still see `domain` without them, so `Within`
+/// targets keep proving the type, which a root `valid` would prevent. As a
+/// root `valid` does, they block proofs, `FIRST`, `MIN`, and `MAX`, and
+/// failure messages name them (`Prime: value not in ..=50 or rejected by
+/// is_prime`). `SET` may reach outside `domain` where the callbacks reject
+/// every value there: `cargo check` evaluates a constant that calls them
+/// on each such value (at most 65536 per pointer width, else expansion
+/// fails) and fails with the first they accept
+/// (`Prime: refine not within domain: value not in 2..=100 accepted by
+/// is_odd: 1`). Those callbacks must then be `const fn` whatever `konst`
+/// says; rustc reports a non-const one. A generic type evaluates the
+/// constant where a constructor is instantiated, so `cargo build`, not
+/// `cargo check`, reports it.
+///
+/// ```
+/// const fn is_prime(raw: u8) -> bool {
+///     let mut divisor = 2;
+///     while divisor <= raw / divisor {
+///         if raw % divisor == 0 {
+///             return false;
+///         }
+///         divisor += 1;
+///     }
+///     return raw >= 2;
+/// }
+///
+/// // `..=50` reaches outside `domain` at 0 and 1, which `is_prime` rejects.
+/// #[typekin::integral(
+///     domain = 2..=100,
+///     refine = [domain = ..=50, valid = is_prime],
+///     without = domain_consts,
+/// )]
+/// struct Prime(u8);
+///
+/// // Proven against the published `2..=100`.
+/// #[typekin::integral(domain = 2..=100, friend = _(Prime) -> Within)]
+/// struct Factor(u8);
+///
+/// fn main() {
+///     assert_eq!(Prime::try_make(4).map(Prime::raw), Err(4));
+///     assert_eq!(Prime::try_make(53).map(Prime::raw), Err(53));
+///     assert_eq!(Factor::of(Prime::try_make(7).unwrap()).raw(), 7);
 /// }
 /// ```
 ///
@@ -598,9 +713,9 @@ pub fn integral(
 /// - `math = core | std | nightly` selects where `floor`, `sqrt`, … come from
 ///   in domains and the `float_math` API: `std` uses inherent methods,
 ///   `nightly` uses `core::fNN::math` (no_std, `#![feature(core_float_math)]`).
-/// - `Math` friends grant `Make` and arithmetic only; `Bit`, `Within`, and
-///   `typekin` friends are rejected, and so is `unsafe_code`: float code has
-///   no `unsafe` form.
+/// - `Math` friends grant `Make` and arithmetic only; `Bit`, `Within`,
+///   `Rescale`, and `typekin` friends are rejected, and so is `unsafe_code`:
+///   float code has no `unsafe` form.
 /// - Floats add `Neg`, `LowerExp`/`UpperExp`, `Sum`/`Product` (one validation
 ///   per call), `core_float` methods, and exact float-to-integer `try_into_*`.
 /// - `without = fn_NAME` removes one `core_float` or `float_math` function
@@ -612,6 +727,18 @@ pub fn integral(
 ///   `MAX == 1.0_f64.next_down()`), an infinity at an unbounded end, `+0.0`
 ///   where both zeros are valid, never NaN. Domains with a function lens or
 ///   `mul`, and `is_nan` alone, get only `DOMAIN`.
+/// - `make_clamped` clamps into a domain that is one interval of numbers,
+///   NaN excluded (`0.0..1.0` clamps `1.0` to `MAX`), and **panics** on NaN,
+///   which has no nearest value, with the message `of` gives; below
+///   `panic_at = anything` it is left out. There is no `from_f64_clamped`.
+///
+/// ```
+/// #[typekin::float(domain = 0.0..=1.0)]
+/// struct Unit(f64);
+///
+/// assert_eq!(Unit::make_clamped(-3.0).raw(), 0.0);
+/// assert_eq!(Unit::make_clamped(f64::INFINITY).raw(), 1.0);
+/// ```
 ///
 /// ```
 /// #[typekin::float(konst = none)]
@@ -786,16 +913,18 @@ pub fn nominal(
 /// item and every configuration argument of [`integral`] except `profile`.
 ///
 /// A counter keeps linear ordering and adds `FIRST`, the lowest valid value,
-/// `next()`, and `saturating_next()`. It drops every operator, comparison
-/// with the primitive, and the `core_int` methods, like `sequential` without
-/// `+`, `-`, and `Neg`. `next()` is `self + 1` with checked arithmetic: past
-/// the maximum or the domain it panics, and below `panic_at = anything` it
-/// returns `Result<Self, Option<Raw>>` as the operators do.
-/// `saturating_next()` returns `self` where `next()` would fail.
+/// `next()`, `saturating_next()`, and `checked_next()`. It drops every
+/// operator, comparison with the primitive, and the `core_int` methods, like
+/// `sequential` without `+`, `-`, and `Neg`. `next()` is `self + 1` with
+/// checked arithmetic: past the maximum or the domain it panics, and below
+/// `panic_at = anything` it returns `Result<Self, Option<Raw>>` as the
+/// operators do. `saturating_next()` returns `self` where `next()` would fail,
+/// and `checked_next()` returns `None` there, at every `panic_at` level; it
+/// never panics.
 ///
-/// The three are the flags `first`, `fn_next`, and `fn_saturating_next`,
-/// which other linear profiles take too. `FIRST` is found at expansion, so
-/// `valid` callbacks need `without = first`.
+/// The four are the flags `first`, `fn_next`, `fn_saturating_next`, and
+/// `fn_checked_next`, which other linear profiles take too. `FIRST` is found
+/// at expansion, so `valid` callbacks need `without = first`.
 ///
 /// ```
 /// #[typekin::counter(domain = 1..)]
@@ -806,6 +935,7 @@ pub fn nominal(
 /// assert_eq!(first.raw(), 1);
 /// assert!(first < first.next());
 /// assert_eq!(last.saturating_next(), last);
+/// assert_eq!(last.checked_next(), None);
 /// ```
 #[proc_macro_attribute]
 pub fn counter(
@@ -846,6 +976,58 @@ pub fn limit(
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
     return profiled_integral(ProfileKind::Limit, attr, item);
+}
+
+/// Generates an integral newtype with the fixed `version` profile: a format
+/// or protocol version, which every raw value is, and the versions this build
+/// reads.
+///
+/// It takes the item, an unsigned integer field, and every configuration
+/// argument of [`integral`] except `profile` and those that would validate,
+/// compute, or panic: `domain`, `refine`, `valid`, `facet`, `produce`,
+/// `prove`, `panic_at`, `enforcement`, and `message`, the operator and
+/// `core_int` flags, the counter flags, `non_zero`, and `Math` or `Bit`
+/// friends are errors. Two keys are its own and required:
+///
+/// - `supported = SET`: the versions this build reads, in the `domain`
+///   language (per pointer width for `usize`). It validates nothing: every raw
+///   value constructs and deserializes, so a reader can report the version it
+///   found or fall back.
+/// - `current = VALUE`: the version this build writes. Expansion fails unless
+///   it lies in `supported` at every pointer width.
+///
+/// A version keeps what a [`nominal`] value keeps (construction, `raw()`,
+/// `Eq`, `Hash`, `Debug`, `Copy`, `Clone`) and adds linear ordering, so
+/// versions compare; it has no operators and never steps. It adds:
+///
+/// - `CURRENT`, the version this build writes, and `SUPPORTED`, the
+///   supported set as written;
+/// - `is_supported(self) -> bool` and
+///   `require_supported(self) -> Result<Self, {Type}Unsupported>`, both const
+///   like `try_make`. The error carries the raw version found (`.0`) and has
+///   `message()`, `Display`, and `core::error::Error`:
+///   `FormatVersion: version not in 1..=2: 7`. `error = Name` names it;
+///   `noun = "words"` replaces the type's name in its message.
+///
+/// ```
+/// #[typekin::version(supported = 1..=2, current = 2, with = display)]
+/// struct FormatVersion(u16);
+///
+/// let found = FormatVersion::make(7);
+/// assert!(FormatVersion::CURRENT.is_supported());
+/// assert!(FormatVersion::make(1) < FormatVersion::CURRENT);
+/// let error = found.require_supported().unwrap_err();
+/// assert_eq!(error.0, 7);
+/// assert_eq!(error.message(), "FormatVersion: version not in 1..=2");
+/// assert_eq!(error.to_string(), "FormatVersion: version not in 1..=2: 7");
+/// assert_eq!(FormatVersion::SUPPORTED, "1..=2");
+/// ```
+#[proc_macro_attribute]
+pub fn version(
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+) -> proc_macro::TokenStream {
+    return profiled_integral(ProfileKind::Version, attr, item);
 }
 
 /// Generates a sealed hierarchy of marker traits and zero-sized leaf structs.
@@ -1043,6 +1225,9 @@ pub fn packed(
 /// - `std = bool` and `konst = none | stable | nightly`
 /// - `valid = CALLBACK | [CALLBACK, ...]` or `domain = {"literal", ...}`,
 ///   where `CALLBACK` is `PATH` or `PATH -> Reason`
+/// - `len = RANGE`, `chars = MEMBERS`, `forbid = MEMBERS`,
+///   `allow = MEMBERS`, and `case = lower | upper`: declarative constraints
+/// - `parsed = Type`: the text parses as `Type` by `FromStr`
 /// - `error = () | Name`
 /// - `noun = "words"` and `message = "words"`: the failure messages' words,
 ///   as in [`integral`]
@@ -1052,15 +1237,109 @@ pub fn packed(
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `hide_in = MODULE | none`
 ///
-/// `valid` and `domain` are mutually exclusive. Text friends accept `Make`
-/// only; `Make` needs a conversion callback or the `typekin` marker. Text
-/// always compares with itself, so a `Rel` friend is an error. Set
-/// `std = false` for an `alloc`-backed generated API. `error = Name`
-/// generates the zero-sized `Name`, with a message naming the type and its
-/// validation, in place of `()` in every fallible result; the rejected
-/// candidate is still dropped. A failure message writes a `domain`'s members
-/// in `str`'s `Debug` form (`Proto: value not in {"tcp", "udp"}`), and the
-/// Serde rejection appends the rejected string.
+/// `valid` and `domain` are mutually exclusive, and `domain`, which lists
+/// every value, excludes the declarative constraints and `parsed` too.
+/// Text friends accept `Make` only; `Make` needs a conversion callback or
+/// the `typekin` marker. Text always compares with itself, so a `Rel`
+/// friend is an error. Set `std = false` for an `alloc`-backed generated
+/// API. `error = Name` generates the zero-sized `Name`, with a message
+/// naming the type and its validation, in place of `()` in every fallible
+/// result; the rejected candidate is still dropped. A failure message
+/// writes a `domain`'s members in `str`'s `Debug` form
+/// (`Proto: value not in {"tcp", "udp"}`), and the Serde rejection appends
+/// the rejected string.
+///
+/// # Declarative constraints
+///
+/// - `len = 3..=30`: the byte length, one range of the integral domain
+///   grammar (`1..`, `..=4096`, `2..8`); a range admitting no length or
+///   every length is an error.
+/// - `chars = [..]`: the only characters allowed. `forbid = [..]`: characters
+///   never allowed, except those `allow = [..]` lists (`allow` needs
+///   `forbid`). A member is a `char` literal or a class named after a
+///   `char::is_ascii_*` method without `is_` (`ascii_alphanumeric`,
+///   `ascii_digit`, `ascii_graphic`, `ascii_control`, …) or `ascii`; one
+///   member or a bracketed list.
+/// - `case = lower` rejects ASCII upper-case letters, `case = upper` ASCII
+///   lower-case ones; other letters pass.
+///
+/// Every key must reject something the others admit, and no member may
+/// repeat another. They combine with each other and with `valid` (all must
+/// hold): the length first, then the characters in one pass over the bytes
+/// (a 128-bit table for ASCII; characters above ASCII are decoded only where
+/// a member lies above ASCII), then `parsed`, then the callbacks. A
+/// rejected character is attributed to `chars`, else `forbid`, else
+/// `case`. Validation allocates nothing.
+///
+/// The failure message names the key, never its characters:
+/// `DisplayName: length not in 3..=30`,
+/// `DisplayName: character not allowed by chars`. `Display` and the Serde
+/// rejection append the length found or the first rejected character
+/// (escaped as `char::escape_debug` does). With `error = Name`, `Name` is
+/// an enum carrying what failed: `Length { length }`, and
+/// `Chars`, `Forbid`, or `Case` with `{ character, offset }`, the byte
+/// offset of that character; each variant has its own `message()`. Panics
+/// (`of`, `+`) keep one static message per type naming every rejecting key
+/// and callback: `DisplayName: friend value rejected by len, chars`.
+///
+/// ```
+/// #[typekin::text(
+///     len = 3..=30,
+///     chars = [ascii_alphanumeric, ' ', '-', '_'],
+///     error = DisplayNameError,
+/// )]
+/// struct DisplayName(String);
+///
+/// #[typekin::text(forbid = ascii_control, allow = '\t')]
+/// struct FieldValue(String);
+///
+/// fn main() {
+///     let rejected = DisplayName::try_from_str("Ada!").unwrap_err();
+///     assert_eq!(
+///         rejected,
+///         DisplayNameError::Chars { character: '!', offset: 3 },
+///     );
+///     assert_eq!(
+///         rejected.to_string(),
+///         "DisplayName: character not allowed by chars: !",
+///     );
+///     assert!(FieldValue::try_from_str("a\tb").is_ok());
+///     assert!(FieldValue::try_from_str("a\nb").is_err());
+/// }
+/// ```
+///
+/// # Parsed text
+///
+/// `parsed = T`, with `T: FromStr`, validates with `T::from_str(text)` and
+/// generates `parsed(&self) -> T`, which parses again: the layout stays a
+/// `String`. The static message names `T`'s last segment
+/// (`BindAddress: text not a SocketAddr`); `Display` of the error and the
+/// Serde rejection append the `FromStr` error's `Display`, which `T::Err`
+/// must implement; panics do not. With `error = Name`, `Name::Parse`
+/// carries the `FromStr` error. Callbacks still take `&str`. A `FromStr`
+/// that is not deterministic is the consumer's problem: `parsed()` panics
+/// with `typekin parsed text invariant violated` when the text it once
+/// accepted no longer parses, and so it can under `enforcement = lax` in a
+/// release build.
+///
+/// ```
+/// use std::net::SocketAddr;
+///
+/// #[typekin::text(parsed = std::net::SocketAddr, error = BindAddressError)]
+/// struct BindAddress(String);
+///
+/// fn main() {
+///     let bind = BindAddress::try_from_str("127.0.0.1:8080").unwrap();
+///     let address: SocketAddr = bind.parsed();
+///     assert_eq!(address.port(), 8080);
+///
+///     let rejected = BindAddress::try_from_str("localhost").unwrap_err();
+///     assert_eq!(
+///         rejected.to_string(),
+///         "BindAddress: text not a SocketAddr: invalid socket address syntax",
+///     );
+/// }
+/// ```
 ///
 /// A callback is `fn(&str) -> bool`, or with `PATH -> Reason` a
 /// `fn(&str) -> Result<(), Reason>` whose `Reason: Display` says why:
@@ -1114,9 +1393,11 @@ pub fn packed(
 /// `friend = typekin _(Source) -> Make`, where `Source` is a typekin text
 /// type, converts through `Source::into_inner` and skips validation when
 /// every literal of the source's `domain` is in the target's; otherwise it
-/// validates. A target with `valid` callbacks always validates. A `lax`
-/// source, `Self`, an explicit conversion, and a friend without `Make` are
-/// errors.
+/// validates. For a target with declarative constraints it skips them when
+/// the source's `len` range and allowed characters lie within the
+/// target's, or when every literal of the source's `domain` passes them;
+/// `parsed` and `valid` callbacks are always checked. A `lax` source,
+/// `Self`, an explicit conversion, and a friend without `Make` are errors.
 ///
 /// `without = fn_NAME` removes one generated function that forwards to
 /// `String` (`fn_len`, `fn_try_push`); naming a function the type does not
@@ -1125,10 +1406,11 @@ pub fn packed(
 /// `#[derive(Default)]` written below `#[typekin::text(..)]` is consumed:
 /// typekin removes it from the derive list and generates `Default` and
 /// `pub const EMPTY: Self` itself, both the empty `String` without a runtime
-/// check. It is accepted without validation or with a `domain` that holds
-/// `""`; a domain without `""` and a `valid` callback are errors. Written
-/// above the attribute, the derive runs before typekin sees the item and
-/// cannot reach the hidden field.
+/// check. It is accepted without validation, with a `domain` that holds
+/// `""`, or with declarative constraints whose `len` admits it; a domain
+/// without `""`, such a `len`, `parsed`, and a `valid` callback are errors.
+/// Written above the attribute, the derive runs before typekin sees the
+/// item and cannot reach the hidden field.
 ///
 /// ```
 /// #[typekin::text(domain = {"", "draft"})]
@@ -1164,6 +1446,231 @@ pub fn text(
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
     return expand_hideable(attr, item, syn::parse2::<text::Cfg>, text::ekran);
+}
+
+/// Generates a fixed-width byte identifier: a `[u8; N]` newtype written as
+/// `2N` hex digits, such as a serial number, a device UID, or a MAC-like
+/// value.
+///
+/// # Inputs
+///
+/// - **Required item:** a non-generic tuple struct with exactly one
+///   `[u8; N]` field, `N` an integer literal of at least 1.
+/// - All configuration arguments are optional.
+///
+/// # Configuration
+///
+/// - `len = N`: redundant with the field; when given it must match it
+/// - `fmt = hex_lower | hex_upper`: the case `Debug`, `Display`, and Serde
+///   write, `hex_lower` by default; reading accepts either case
+/// - `valid = PATH | [PATH, ...]`, each a `fn(&[u8; N]) -> bool`
+/// - `error = () | Name`
+/// - `noun = "words"` and `message = "words"`: the failure messages' words,
+///   as in [`integral`]
+/// - `konst = none | stable | nightly`
+/// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
+///   `hash`, `ord`, and `repr` (on by default), `display`, `from_str`, and
+///   `serde` (off by default)
+/// - `hide_in = MODULE | none`, as in [`integral`]
+///
+/// The type is `Copy`, `Clone`, `Eq`, and, by default, `Ord` (byte by byte)
+/// and `Hash`; its `PartialEq` is derived, so constants match as patterns.
+/// `Debug` writes `DeviceUid(00a1…)`. Without `valid`, `from_bytes(bytes)`
+/// builds it and `From<[u8; N]>` converts; with `valid`,
+/// `try_from_bytes(bytes)` and `TryFrom<[u8; N]>` validate and return the
+/// rejected bytes, or `Name::Invalid(bytes)` with `error = Name`, an enum
+/// as large as the bytes. `bytes()`
+/// borrows the array, `to_bytes()` and `From<Type> for [u8; N]` return it,
+/// and `AsRef<[u8]>` views it. Under the default `konst = stable` the
+/// inherent functions are `const`, so `valid` callbacks must be `const fn`
+/// (`konst = none` drops that); `konst = nightly` also derives `Clone` and
+/// the comparisons with `derive_const` (nightly:
+/// `#![feature(const_trait_impl, derive_const, const_cmp, const_clone)]`).
+///
+/// `with = display` writes the `2N` digits, zero-padded, without
+/// allocating, and honors the formatter's width and alignment.
+/// `with = from_str` reads exactly `2N` hex digits of either case without
+/// allocating, then runs the callbacks. Its error is `()`; with
+/// `error = Name` and `valid` it is the generated `{Type}ParseError`
+/// (`Length(usize)`, `Digit(char)`, `Invalid([u8; N])`), and with
+/// `error = Name` without `valid` it is `Name` itself (`Length`, `Digit`),
+/// each variant with its context. The first character that is not a hex
+/// digit is reported before the length, so a length is always a count of
+/// hex digits. `error = Name` needs a `valid` callback or `with = from_str`.
+///
+/// Messages follow [`integral`]: `DeviceUid: text not 24 hex digits` with
+/// the length found appended, `DeviceUid: character not a hex digit` with
+/// the character, and `DeviceUid: value rejected by not_zero` with the
+/// value: the error's `Display` and the Serde rejection append them.
+///
+/// `with = serde` writes the hex text for human-readable formats and the
+/// array's own form, a tuple of `N` bytes, otherwise; it reads the same
+/// (and a byte string of length `N`), validating on every path.
+///
+/// `#[derive(Default)]` written below the attribute is consumed: typekin
+/// generates `Default` as zero bytes (for any `N`), which is an error beside
+/// `valid`.
+///
+/// ```
+/// const fn not_zero(bytes: &[u8; 12]) -> bool {
+///     let mut index = 0;
+///     while index < bytes.len() {
+///         if bytes[index] != 0 {
+///             return true;
+///         }
+///         index += 1;
+///     }
+///     return false;
+/// }
+///
+/// #[typekin::bytes(
+///     len = 12,
+///     valid = not_zero,
+///     error = DeviceUidError,
+///     with = [display, from_str],
+/// )]
+/// struct DeviceUid([u8; 12]);
+///
+/// fn main() {
+///     let raw = [0x00, 0xa1, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0xff];
+///     let uid = DeviceUid::try_from_bytes(raw).unwrap();
+///     assert_eq!(uid.to_string(), "00a102030405060708090aff");
+///     assert_eq!("00A102030405060708090AFF".parse(), Ok(uid));
+///
+///     let short = "00a1".parse::<DeviceUid>().unwrap_err();
+///     assert_eq!(short.to_string(), "DeviceUid: text not 24 hex digits: 4");
+///     let zero = DeviceUid::try_from_bytes([0; 12]).unwrap_err();
+///     assert_eq!(zero.message(), "DeviceUid: value rejected by not_zero");
+/// }
+/// ```
+#[proc_macro_attribute]
+pub fn bytes(
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+) -> proc_macro::TokenStream {
+    return expand_hideable(
+        attr,
+        item,
+        syn::parse2::<bytes::Cfg>,
+        bytes::ekran,
+    );
+}
+
+/// Generates a `Duration` newtype held as a whole number of one unit.
+///
+/// # Inputs
+///
+/// - **Required item:** a non-generic tuple struct with exactly one private
+///   `Duration` field (`Duration`, `core::time::Duration`, or
+///   `std::time::Duration`).
+/// - **Required argument:** `unit = nanos | micros | millis | secs | mins |
+///   hours`.
+/// - All other configuration arguments are optional.
+///
+/// # Configuration
+///
+/// - `domain = SET`: the counts of `unit` the type admits, in the integral
+///   `domain` language over `u64` (`1..=300000`, `(1..=9 | 60..) & !{30}`)
+/// - `konst = none | stable | nightly`
+/// - `error = () | Name`
+/// - `noun = "words"` and `message = "words"`, as in [`integral`]
+/// - `friend = SPEC | [SPEC, ...]`, each `-> Make`, `-> Rel`, or both
+/// - `lit_name = name` and `lit_path = crate::path::Type`
+/// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`:
+///   `serde`, `from_str`, `display`, `math_add`, `math_sub`, `math_mul`,
+///   `math_div`, `lit_macro`, and `repr` (on by default)
+/// - `hide_in = MODULE | none`
+///
+/// The type holds its `Duration`, so `get()` and `From<Self> for Duration`
+/// are free; `count()` is the number of units it holds. `try_from_count(u64)`
+/// and `try_make(Duration)` validate: `try_make` rejects a duration that is
+/// no whole number of units (never rounding) and, below a second, one whose
+/// count exceeds `u64::MAX`. Without `error = Name` they return the rejected
+/// count or `Duration`. The type is `Copy`, `Clone`, `Debug`
+/// (`Timeout(500ms)`), `Eq`, `Ord`, and `Hash`, and `repr(transparent)`
+/// unless `without = repr`.
+///
+/// A `Duration` holds at most `u64::MAX / 60` minutes and `u64::MAX / 3600`
+/// hours: for `mins` and `hours` a `domain` admitting more is an error, and
+/// without a `domain` the count is validated against that bound
+/// (`..=307445734561825860` minutes).
+///
+/// ```
+/// use core::time::Duration;
+///
+/// #[typekin::duration(
+///     unit = millis,
+///     domain = 1..=300000,
+///     with = [serde, from_str, display],
+/// )]
+/// pub struct Timeout(Duration);
+///
+/// fn main() {
+///     let timeout = Timeout::try_from_count(500).unwrap();
+///     let duration: Duration = timeout.into();
+///     assert_eq!(duration, Duration::from_millis(500));
+///     assert_eq!(timeout.count(), 500);
+///     assert_eq!(timeout!(500), timeout);
+///     assert_eq!("500".parse::<Timeout>(), Ok(timeout));
+///
+///     let fraction = Duration::from_micros(1500);
+///     assert_eq!(Timeout::try_make(fraction), Err(fraction));
+/// }
+/// ```
+///
+/// Failure messages follow [`integral`], with the unit as the subject:
+/// `Timeout: millis not in 1..=300000: 500000`,
+/// `Timeout: duration not a whole number of millis: 1.5ms` (the context is
+/// the `Duration`'s `Debug`), and below a second
+/// `Timeout: duration longer than u64::MAX millis`. `error = Name` generates
+/// `Name`, an enum of `NotWhole(Duration)`, `TooLong(Duration)`, and
+/// `Invalid(u64)` as far as the configuration can reject each, for
+/// `try_make`; `{Type}CountError`, with `Invalid(u64)` where the count is
+/// validated (else uninhabited), for `try_from_count`; and
+/// `{Type}ParseError` for `FromStr`. Each `Result` keeps the size it has
+/// without `error`.
+///
+/// `with = serde` writes and reads the count as a `u64`, revalidating what
+/// it reads. It also generates a Serde `with` module beside the type,
+/// `{type}_serde` (`timeout_serde`), for a plain `Duration` field, and
+/// `{type}_serde::option` for an `Option<Duration>` one: the same format,
+/// and serializing fails where the type would reject the duration. A module
+/// cannot be declared inside a type, so it is not `Timeout::serde`.
+/// `from_str` reads a count as `u64::from_str` does (no unit suffix), and
+/// `display` writes the count.
+///
+/// `math_add` and `math_sub` (`Self` operands), `math_mul` and `math_div`
+/// (`u64` factors) each generate the operator, its assignment, and
+/// `checked_add` …: the count is computed with checked arithmetic, then
+/// validated. The operators **panic** on overflow, division by zero, or a
+/// count the domain rejects; the `checked_*` forms return `None`.
+///
+/// `friend = _(Type) -> Make` converts `Type` into a `Duration` (`Into`, or
+/// a `conversion(Type)` function) and builds through `of`, which
+/// **panics** on a rejected duration. `-> Rel` compares with the friend
+/// (`PartialEq` and `PartialOrd`); `_(Duration) -> Rel` also compares a
+/// `Duration` on the left.
+///
+/// `konst = stable` (the default) makes `count`, `get`, `try_from_count`,
+/// `try_make`, and the `checked_*` forms `const`, and generates the literal
+/// macro (`timeout!(500)`, a compile-time checked count) where the count is
+/// validated. `nightly` also makes the operators, `From<Self> for Duration`,
+/// and the friend protocol `const` impls. Comparisons stay non-const:
+/// `Duration`'s own are not `const`.
+///
+/// The Serde module refers to the type through `super::`, so it does not
+/// work for a type declared inside a function body.
+#[proc_macro_attribute]
+pub fn duration(
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+) -> proc_macro::TokenStream {
+    return expand_hideable(
+        attr,
+        item,
+        syn::parse2::<duration::Cfg>,
+        duration::ekran,
+    );
 }
 
 /// Generates a capability protocol for a concrete relationship type.

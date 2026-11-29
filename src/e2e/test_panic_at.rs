@@ -331,4 +331,22 @@ mod counters {
         assert_eq!(last.saturating_next(), last);
         assert_eq!(turn.saturating_next(), turn);
     }
+
+    #[test]
+    fn checked_next_is_none_past_the_maximum() {
+        let last = Turn::make(u8::MAX);
+        let first = Turn::FIRST;
+
+        assert_eq!(last.checked_next(), None, "{last:?}");
+        assert_eq!(first.checked_next().map(Turn::raw), Some(1), "{first:?}");
+    }
+
+    #[test]
+    fn checked_next_is_none_past_the_domain() {
+        let last = Lap::try_make(100).unwrap();
+
+        let after = last.checked_next();
+
+        assert_eq!(after, None, "{last:?}");
+    }
 }

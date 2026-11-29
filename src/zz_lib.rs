@@ -44,7 +44,11 @@ use crate::zz_domain_float::{
     ResolvedFloatDomain,
 };
 use crate::zz_domain_int::ResolvedDomain;
-use crate::zz_domain_within::check_refines;
+use crate::zz_domain_within::{
+    Form as Values,
+    check_refines,
+    refine_escapes,
+};
 use crate::zz_names::{
     NameKey,
     ResolvedNames,
@@ -675,6 +679,24 @@ pub(crate) enum Failure {
     /// `FromStr` failed: the text does not parse, or validation rejected
     /// its value (`{Type}ParseError`).
     Parse,
+    /// A version lies outside its `supported` set (`require_supported`).
+    Version,
+    /// `bytes`' `FromStr` or Serde read text of the wrong length; the
+    /// message names the syntax (`text not 24 hex digits`) and never the
+    /// validation.
+    Syntax,
+    /// `bytes`' `FromStr` or Serde read a character that is not a hex
+    /// digit.
+    HexDigit,
+    /// A text's byte length lies outside its `len` (ADR 0045); its verdict
+    /// is the range, given to `Messages::rejection`.
+    TextLength,
+    /// A text's character constraints (`chars`, `forbid`, `case`) reject
+    /// one of its characters (ADR 0045); the verdict names the key.
+    TextCharacter,
+    /// A text does not parse as its `parsed = T` (ADR 0046); the verdict
+    /// names `T`.
+    TextParsed,
 }
 
 impl Named for Failure {
@@ -698,6 +720,12 @@ impl Named for Failure {
             "operation has no result (overflow or division by zero)",
         ),
         (Self::Parse, "text not"),
+        (Self::Version, "version"),
+        (Self::Syntax, "text not"),
+        (Self::HexDigit, "character not a hex digit"),
+        (Self::TextLength, "length"),
+        (Self::TextCharacter, "character"),
+        (Self::TextParsed, "text"),
     ];
 
     fn index(self) -> usize {
@@ -726,6 +754,8 @@ impl Failure {
                 | Self::Unstorable
                 | Self::Arithmetic
                 | Self::TextIndex
+                | Self::Syntax
+                | Self::HexDigit
         );
     }
 }
@@ -789,6 +819,12 @@ pub(crate) struct Messages {
     /// What `FromStr` reads: `a u32`, `Perm names and hex bits`.
     syntax: String,
     wording: Wording,
+    /// A version's `supported` set as written: the verdict of its
+    /// `Version` message, `not in {supported}`.
+    supported: Option<String>,
+    /// What the ingress message calls the checked value: `value`, or a
+    /// family's own word (a duration's unit, `millis`).
+    value: &'static str,
 }
 
 impl Messages {
@@ -803,7 +839,36 @@ impl Messages {
             verdict,
             syntax,
             wording: wording.clone(),
+            supported: None,
+            value: Failure::Value.name(),
         };
+    }
+
+    /// These messages for a version whose `supported` set reads
+    /// `supported`.
+    pub(crate) fn with_supported(
+        mut self,
+        supported: &str,
+    ) -> Self {
+        self.supported = Some(supported.to_string());
+        return self;
+    }
+
+    /// These messages with `value` in place of the word `value` in the
+    /// ingress message and in `Parse`'s second clause:
+    /// `Timeout: millis not in 1..=300000`.
+    pub(crate) fn valuing(
+        mut self,
+        value: &'static str,
+    ) -> Self {
+        self.value = value;
+        return self;
+    }
+
+    /// What leads every message but the ingress one: `noun`, else the
+    /// type's name.
+    pub(crate) fn lead(&self) -> &str {
+        return self.wording.noun.as_deref().unwrap_or(&self.ty);
     }
 
     /// `syntax` for text that should hold a `raw`: `a u32`, `an i8`.
@@ -834,25 +899,36 @@ impl Messages {
         &self,
         failure: Failure,
     ) -> String {
-        let lead = self.wording.noun.as_deref().unwrap_or(&self.ty);
+        let lead = self.lead();
         let subject = failure.name();
         let verdict = self.verdict();
+        let value = self.value;
         return match failure {
             Failure::Value => match (&self.wording.message, &self.wording.noun)
             {
                 (Some(message), _) => message.clone(),
                 (None, Some(noun)) => format!("{noun} {verdict}"),
-                (None, None) => format!("{}: {subject} {verdict}", self.ty),
+                (None, None) => format!("{}: {value} {verdict}", self.ty),
             },
             Failure::Parse => {
                 let syntax = &self.syntax;
                 match &self.verdict {
                     Some(verdict) => {
-                        format!("{lead}: {subject} {syntax} or value {verdict}")
+                        format!(
+                            "{lead}: {subject} {syntax} or {value} {verdict}"
+                        )
                     }
                     None => format!("{lead}: {subject} {syntax}"),
                 }
             }
+            Failure::Version => {
+                let supported = self
+                    .supported
+                    .as_deref()
+                    .expect("a version's messages know its supported set");
+                format!("{lead}: {subject} not in {supported}")
+            }
+            Failure::Syntax => format!("{lead}: {subject} {}", self.syntax),
             _ if !failure.has_verdict() => format!("{lead}: {subject}"),
             _ => format!("{lead}: {subject} {verdict}"),
         };
@@ -864,6 +940,29 @@ impl Messages {
         failure: Failure,
     ) -> String {
         return format!("{}: ", self.panic(failure));
+    }
+
+    /// The static part of one ingress rejection whose verdict is its own,
+    /// not the type's: a text whose validation has several parts rejects
+    /// with the part that failed (`DisplayName: length not in 3..=30`,
+    /// `Username: value rejected by check`; ADR 0045). `message` replaces
+    /// every such literal, as it replaces the ingress message; `noun`
+    /// replaces `{Type}: value` for `Value` and `{Type}` otherwise, as in
+    /// [`Messages::panic`].
+    pub(crate) fn rejection(
+        &self,
+        failure: Failure,
+        verdict: &str,
+    ) -> String {
+        let subject = failure.name();
+        return match (&self.wording.message, &self.wording.noun, failure) {
+            (Some(message), _, _) => message.clone(),
+            (None, Some(noun), Failure::Value) => format!("{noun} {verdict}"),
+            (None, noun, _) => {
+                let lead = noun.as_deref().unwrap_or(&self.ty);
+                format!("{lead}: {subject} {verdict}")
+            }
+        };
     }
 }
 
@@ -1195,22 +1294,80 @@ impl Resolved {
 
 /// A type's validation: `valid` callbacks, and up to two domains (ADR
 /// 0041). `domain` is the API domain, what other types see; `refine`, a
-/// subset of it, is the accepted domain, what validation checks. Every
-/// accessor describes the accepted domain (`refine` when present, else
-/// `domain`); `api_view` and the `api_*` accessors describe the API domain.
+/// subset of it, is the accepted domain, what validation checks: a set,
+/// callbacks of its own, or both. Every accessor describes the accepted
+/// domain (`refine` when present, else `domain`); `api_view` and the
+/// `api_*` accessors describe the API domain.
 #[derive(Default, Clone)]
 pub(crate) struct ValidationCfg {
+    /// The accepted validation's callbacks: `valid`'s, then `refine`'s.
+    /// `api_view` has `valid`'s alone.
     pub(crate) callbacks: Vec<Path>,
     /// `domain`: the API domain.
     pub(crate) domain: Option<Domain>,
     /// `refine`: the accepted domain, which narrows `domain`.
-    pub(crate) refine: Option<Domain>,
+    pub(crate) refine: Option<Refine>,
     /// The accepted domain, resolved.
     resolved: Option<Resolved>,
     /// The validation as the API domain alone decides it, where `refine`
     /// narrows `domain`; set by `resolve`.
     api: Option<Box<ValidationCfg>>,
+    /// Per pointer width, the values the `refine` set admits outside
+    /// `domain`, which `refine`'s callbacks must reject; set by `resolve`
+    /// where there are some.
+    escapes: Option<[Values; Width::COUNT]>,
     non_zero: bool,
+}
+
+/// `refine = SET`, or `refine = [domain = SET, valid = CALLBACKS]`: the
+/// accepted domain (ADR 0041). The list form adds callbacks that only the
+/// accepted validation runs, after `valid`'s, and its `domain`, the
+/// accepted set, defaults to the root's.
+#[derive(Clone)]
+pub(crate) struct Refine {
+    /// The accepted set; `None` keeps the root's `domain`.
+    pub(crate) set: Option<Domain>,
+    /// The callbacks only the accepted validation runs.
+    pub(crate) callbacks: Vec<Path>,
+    /// The value after `refine =`, for diagnostics.
+    pub(crate) span: Span,
+}
+
+impl Parse for Refine {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        if !input.peek(syn::token::Bracket) {
+            let set = input.parse::<Domain>()?;
+            return Ok(Self {
+                span: set.span,
+                set: Some(set),
+                callbacks: Vec::new(),
+            });
+        }
+        let content;
+        let brackets = bracketed!(content in input);
+        let span = brackets.span.join();
+        let mut set = None;
+        let mut callbacks = Vec::new();
+        parse_inner(&content, Site::Refine, |key, input| {
+            match key {
+                Key::Domain => set = Some(input.parse()?),
+                Key::Valid => callbacks = parse_callbacks(input)?,
+                _ => return Ok(false),
+            }
+            return Ok(true);
+        })?;
+        if callbacks.is_empty() {
+            return span.fail(
+                "`refine = [..]` adds `valid` callbacks; narrow the set alone \
+                with `refine = SET`",
+            );
+        }
+        return Ok(Self {
+            set,
+            callbacks,
+            span,
+        });
+    }
 }
 
 impl ValidationCfg {
@@ -1254,15 +1411,19 @@ impl ValidationCfg {
 
     /// Types the domains (and `non_zero`) for the value type. Called where
     /// the type is first known; repeated calls re-resolve. With `refine`,
-    /// both domains resolve, and `refine` must lie in `domain` at every
-    /// pointer width (`zz_domain_within::check_refines`).
+    /// both domains resolve, and the `refine` set must lie in `domain` at
+    /// every pointer width (`zz_domain_within::check_refines`); beside
+    /// `refine`'s callbacks, the values it admits outside `domain` are
+    /// kept for the proof that those callbacks reject them
+    /// (`zz_domain_within::refine_escapes`).
     pub(crate) fn resolve(
         &mut self,
         subject: Num,
         math: MathProvider,
     ) -> syn::Result<()> {
         self.api = None;
-        if let Some(refine) = &self.refine {
+        self.escapes = None;
+        if let Some(refine) = self.refine.clone() {
             if self.domain.is_none() {
                 return refine.span.fail(
                     "`refine` narrows a `domain`; declare the `domain` it \
@@ -1274,15 +1435,33 @@ impl ValidationCfg {
                 return refine.span.fail("`refine` requires an integer type");
             };
             let mut api = Self {
+                callbacks: self.api_callbacks(),
                 refine: None,
                 ..self.clone()
             };
             api.resolve(subject, math)?;
-            let accepted = refine.resolve(int, self.non_zero)?;
             let domain = api.resolved().expect("the API domain is resolved");
-            let text = api.domain_text();
-            check_refines(&accepted, domain, (refine.span, &text))?;
-            self.resolved = Some(Resolved::Int(accepted));
+            self.resolved = match &refine.set {
+                None => api.resolved.clone(),
+                Some(set) => {
+                    let accepted = set.resolve(int, self.non_zero)?;
+                    let text = api.domain_text();
+                    match refine.callbacks.is_empty() {
+                        true => {
+                            check_refines(
+                                &accepted,
+                                domain,
+                                (set.span, &text),
+                            )?;
+                        }
+                        false => {
+                            self.escapes =
+                                refine_escapes(&accepted, domain, set.span)?;
+                        }
+                    }
+                    Some(Resolved::Int(accepted))
+                }
+            };
             self.api = Some(Box::new(api));
             return Ok(());
         }
@@ -1332,9 +1511,28 @@ impl ValidationCfg {
         return self.api.is_some();
     }
 
-    /// The accepted domain as written: `refine`, else `domain`.
+    /// The callbacks only the accepted validation runs: `refine`'s.
+    pub(crate) fn refine_callbacks(&self) -> &[Path] {
+        return self.refine.as_ref().map_or(&[], |it| &it.callbacks);
+    }
+
+    /// The API validation's callbacks: `valid`'s, without `refine`'s.
+    fn api_callbacks(&self) -> Vec<Path> {
+        let kept = self.callbacks.len() - self.refine_callbacks().len();
+        return self.callbacks[..kept].to_vec();
+    }
+
+    /// Per pointer width, the values the `refine` set admits outside
+    /// `domain`, which `refine`'s callbacks must reject in a constant rustc
+    /// evaluates (ADR 0041); `None` where there are none at any width.
+    pub(crate) fn escapes(&self) -> Option<&[Values; Width::COUNT]> {
+        return self.escapes.as_ref();
+    }
+
+    /// The accepted domain as written: the `refine` set, else `domain`.
     pub(crate) fn accepted_domain(&self) -> Option<&Domain> {
-        return self.refine.as_ref().or(self.domain.as_ref());
+        let set = self.refine.as_ref().and_then(|it| it.set.as_ref());
+        return set.or(self.domain.as_ref());
     }
 
     /// The resolved integer domain, if any.
@@ -1457,10 +1655,11 @@ impl ValidationCfg {
             Some(Resolved::Float(_)) => return false,
             None => {}
         }
+        let set = self.refine.as_ref().and_then(|it| it.set.as_ref());
         return self
             .domain
             .iter()
-            .chain(&self.refine)
+            .chain(set)
             .any(|it| it.admits_zero_untyped() == Tri::False);
     }
 
@@ -1496,9 +1695,17 @@ impl ValidationCfg {
         input: ParseStream,
     ) -> syn::Result<bool> {
         match attr {
-            Key::Valid => self.callbacks = parse_callbacks(input)?,
+            Key::Valid => {
+                let mut callbacks = parse_callbacks(input)?;
+                callbacks.extend_from_slice(self.refine_callbacks());
+                self.callbacks = callbacks;
+            }
             Key::Domain => self.domain = Some(input.parse()?),
-            Key::Refine => self.refine = Some(input.parse()?),
+            Key::Refine => {
+                let refine: Refine = input.parse()?;
+                self.callbacks.extend_from_slice(&refine.callbacks);
+                self.refine = Some(refine);
+            }
             _ => return Ok(false),
         };
 
@@ -1857,17 +2064,24 @@ pub(crate) fn find_repr_n(
 /// A configuration argument key, `key = ...`, as read by [`parse_inner`].
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Key {
+    Allow,
+    Case,
+    Chars,
     Conversion,
+    Current,
     Domain,
     Enforcement,
     Error,
     ExtraCaps,
     Facet,
+    Fmt,
+    Forbid,
     Friend,
     GetRaw,
     HideIn,
     Integral,
     Konst,
+    Len,
     LitName,
     LitPath,
     Math,
@@ -1875,6 +2089,7 @@ pub(crate) enum Key {
     Mod,
     Noun,
     PanicAt,
+    Parsed,
     Precedes,
     Produce,
     Profile,
@@ -1882,11 +2097,14 @@ pub(crate) enum Key {
     Refine,
     Relation,
     Repr,
+    Round,
     Scope,
     Seal,
     Std,
     Suffix,
+    Supported,
     Tree,
+    Unit,
     UnsafeCode,
     Valid,
     Value,
@@ -1898,17 +2116,24 @@ pub(crate) enum Key {
 
 impl Named for Key {
     const TABLE: &'static [(Self, &'static str)] = &[
+        (Self::Allow, "allow"),
+        (Self::Case, "case"),
+        (Self::Chars, "chars"),
         (Self::Conversion, "conversion"),
+        (Self::Current, "current"),
         (Self::Domain, "domain"),
         (Self::Enforcement, "enforcement"),
         (Self::Error, "error"),
         (Self::ExtraCaps, "extra_caps"),
         (Self::Facet, "facet"),
+        (Self::Fmt, "fmt"),
+        (Self::Forbid, "forbid"),
         (Self::Friend, "friend"),
         (Self::GetRaw, "get_raw"),
         (Self::HideIn, "hide_in"),
         (Self::Integral, "integral"),
         (Self::Konst, "konst"),
+        (Self::Len, "len"),
         (Self::LitName, "lit_name"),
         (Self::LitPath, "lit_path"),
         (Self::Math, "math"),
@@ -1916,6 +2141,7 @@ impl Named for Key {
         (Self::Mod, "mod"),
         (Self::Noun, "noun"),
         (Self::PanicAt, "panic_at"),
+        (Self::Parsed, "parsed"),
         (Self::Precedes, "precedes"),
         (Self::Produce, "produce"),
         (Self::Profile, "profile"),
@@ -1923,11 +2149,14 @@ impl Named for Key {
         (Self::Refine, "refine"),
         (Self::Relation, "relation"),
         (Self::Repr, "repr"),
+        (Self::Round, "round"),
         (Self::Scope, "scope"),
         (Self::Seal, "seal"),
         (Self::Std, "std"),
         (Self::Suffix, "suffix"),
+        (Self::Supported, "supported"),
         (Self::Tree, "tree"),
+        (Self::Unit, "unit"),
         (Self::UnsafeCode, "unsafe_code"),
         (Self::Valid, "valid"),
         (Self::Value, "value"),
@@ -1961,6 +2190,9 @@ pub(crate) enum Site {
     Root,
     /// The arguments of a fixed-profile macro (`circular`, `point`, …).
     FixedProfile,
+    /// The arguments of `version`: a fixed profile without validation,
+    /// arithmetic, or anything that panics.
+    Version,
     /// Bitflag's `integral = [..]`.
     Nested,
     /// A facet body.
@@ -1969,6 +2201,12 @@ pub(crate) enum Site {
     Packed,
     /// The arguments of `text`.
     Text,
+    /// The arguments of `bytes`.
+    Bytes,
+    /// The list form of `refine = [..]`.
+    Refine,
+    /// The arguments of `duration`.
+    Duration,
 }
 
 /// A key a site rejects, with its message.
@@ -2015,6 +2253,11 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
     ),
     (
         Site::Facet,
+        Key::Round,
+        "`round` is wrapper-wide and cannot be configured inside a facet",
+    ),
+    (
+        Site::Facet,
         Key::UnsafeCode,
         "`unsafe_code` is wrapper-wide and cannot be configured inside a facet",
     ),
@@ -2058,6 +2301,60 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Key::Message,
         "message belongs on the bitflag root, not in integral = [..]",
     ),
+    (
+        Site::Version,
+        Key::Profile,
+        "profile is selected by this macro",
+    ),
+    (
+        Site::Version,
+        Key::Domain,
+        "a version accepts every raw value; `supported` names the versions \
+        this build reads",
+    ),
+    (
+        Site::Version,
+        Key::Refine,
+        "a version accepts every raw value; `supported` names the versions \
+        this build reads",
+    ),
+    (
+        Site::Version,
+        Key::Valid,
+        "a version accepts every raw value; check it with \
+        `require_supported` after construction",
+    ),
+    (
+        Site::Version,
+        Key::Facet,
+        "a version has no operators for a facet to select",
+    ),
+    (
+        Site::Version,
+        Key::Produce,
+        "a version has no operators whose output `produce` could change",
+    ),
+    (
+        Site::Version,
+        Key::Prove,
+        "a version has no operations to prove",
+    ),
+    (
+        Site::Version,
+        Key::PanicAt,
+        "nothing in a version panics; `require_supported` returns its error",
+    ),
+    (
+        Site::Version,
+        Key::Enforcement,
+        "nothing in a version panics, so there is no check to enforce",
+    ),
+    (
+        Site::Version,
+        Key::Message,
+        "a version accepts every raw value, so it has no ingress message; \
+        `noun` words the message of `require_supported`",
+    ),
 ];
 
 /// Why `site` rejects `key`, when a rule says it does. [`parse_inner`] asks
@@ -2073,8 +2370,9 @@ pub(crate) fn rejection(
 }
 
 impl Site {
-    /// What a key the family does not take is called here: `packed` names
-    /// it, the other sites report an unknown attribute.
+    /// What a key the family does not take is called here: `packed`,
+    /// `bytes`, and `duration` name it, `refine = [..]` lists what it takes,
+    /// and the other sites report an unknown attribute.
     fn unsupported(
         self,
         key: Key,
@@ -2083,8 +2381,19 @@ impl Site {
             Self::Packed => {
                 Some(format!("`packed` does not support `{}`", key.name()))
             }
+            Self::Bytes => {
+                Some(format!("`bytes` does not support `{}`", key.name()))
+            }
+            Self::Refine => Some(format!(
+                "`refine = [..]` takes `domain` and `valid`, not `{}`",
+                key.name()
+            )),
+            Self::Duration => {
+                Some(format!("`duration` does not support `{}`", key.name()))
+            }
             Self::Root
             | Self::FixedProfile
+            | Self::Version
             | Self::Nested
             | Self::Facet
             | Self::Text => None,

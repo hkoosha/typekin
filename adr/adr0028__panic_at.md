@@ -107,17 +107,17 @@ ADR 0036 keeps this key as is and adds a second one:
 panics, and when; `panic_at` still decides which failures become `Err`:
 
 - A failure reported as `Err` is always checked by typekin, in every build,
-  whatever `enforcement` says (R2).
+  whatever `enforcement` says.
 - `lax` below `anything` is an error, reported at `enforcement`: every
-  validation there is reported, so `lax` would guard nothing (R12).
-- `strict` at `nothing` is accepted and expands as `invariant` (R14); at
-  `arithmetic` and `overflow` it adds check-first forms for the classes that
-  still panic.
+  validation there is reported, so `lax` would guard nothing.
+- `strict` at `nothing` is accepted and expands as `invariant`; at `arithmetic`
+  and `overflow` it adds check-first forms for the classes that still panic.
 - `with = range` is an error at `nothing`, since `Step::forward`/`backward`
   cannot return a reported overflow.
 - The `unsafe` friend and `with_blind_trust` named in Decision are gone (ADR
   0040), and their rejection here with them.
-- `master@23254e2:PLAN_1.md`'s 2026-11-08 value `total` is `panic_at = nothing`.
+- The `total` level proposed on 2026-11-08 (beyond `strict`) is
+  `panic_at = nothing`.
 
 ## Amendment 2026-11-29: `via` friends keep `of` (ADR 0042, implemented)
 

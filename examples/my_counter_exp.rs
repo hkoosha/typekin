@@ -1,5 +1,5 @@
-//! Counters only step by one: `FIRST`, `next`, and `saturating_next`, with
-//! linear ordering and no arithmetic operators.
+//! Counters only step by one: `FIRST`, `next`, `saturating_next`, and
+//! `checked_next`, with linear ordering and no arithmetic operators.
 
 #[doc(hidden)]
 mod __control_revision {
@@ -26,9 +26,8 @@ mod __control_revision {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "ControlRevision: `",
-                            ::core::stringify!($value),
-                            "` not in 1.."
+                            "ControlRevision: literal not in 1..: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -44,9 +43,8 @@ mod __control_revision {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "ControlRevision: `",
-                            ::core::stringify!($value),
-                            "` not in 1.."
+                            "ControlRevision: literal not in 1..: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 };
@@ -318,7 +316,25 @@ mod __control_revision {
                     Err(())
                 };
             }
-            #[doc = r" The lowest valid value."]
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "1..";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self({
+                let value = 1;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("ControlRevision: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU64::new_unchecked(value) }
+            });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self({
+                let value = u64::MAX;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("ControlRevision: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU64::new_unchecked(value) }
+            });
+            #[doc = " The lowest valid value."]
             pub const FIRST: Self = Self({
                 let value = 1;
                 if cfg!(debug_assertions) && value == 0 {
@@ -363,6 +379,77 @@ mod __control_revision {
                     return self;
                 };
                 return Self::_proven(it);
+            }
+            #[doc = r" The value after this one, or `None` where there is none: at"]
+            #[doc = r" the type's maximum or before a value validation rejects."]
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_next(self) -> Option<Self> {
+                let lhs = Self::raw(self);
+                let rhs: u64 = 1;
+                let Some(it) = lhs.checked_add(rhs)
+                else {
+                    return None;
+                };
+                return Some(Self::_proven(it));
+            }
+            #[doc = " `raw` clamped into the domain `1..`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn make_clamped(raw: u64) -> Self {
+                let raw = if raw < 1 { 1 } else { raw };
+                debug_assert!((raw >= (1)), "typekin clamp violated",);
+                return Self({
+                    let value = raw;
+                    if cfg!(debug_assertions) && value == 0 {
+                        core::panic!("ControlRevision: zero cannot be stored")
+                    }
+                    unsafe { core::num::NonZeroU64::new_unchecked(value) }
+                });
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `1..`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u64;
+                let raw = if raw < 1 { 1 } else { raw };
+                debug_assert!((raw >= (1)), "typekin clamp violated",);
+                return Some(Self({
+                    let value = raw;
+                    if cfg!(debug_assertions) && value == 0 {
+                        core::panic!("ControlRevision: zero cannot be stored")
+                    }
+                    unsafe { core::num::NonZeroU64::new_unchecked(value) }
+                }));
             }
             #[inline(always)]
             #[track_caller]
@@ -832,9 +919,8 @@ mod __retry {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "Retry: `",
-                            ::core::stringify!($value),
-                            "` not in ..=3"
+                            "Retry: literal not in ..=3: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -849,9 +935,8 @@ mod __retry {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "Retry: `",
-                        ::core::stringify!($value),
-                        "` not in ..=3"
+                        "Retry: literal not in ..=3: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -1100,7 +1185,25 @@ mod __retry {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
-            #[doc = r" The lowest valid value."]
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "..=3";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self =
+                Self(match __RetryStorage::__typekin_store(u8::MIN) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Retry: value outside the stored range")
+                    }
+                });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self =
+                Self(match __RetryStorage::__typekin_store(3) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Retry: value outside the stored range")
+                    }
+                });
+            #[doc = " The lowest valid value."]
             pub const FIRST: Self =
                 Self(match __RetryStorage::__typekin_store(u8::MIN) {
                     Some(value) => value,
@@ -1133,6 +1236,82 @@ mod __retry {
                     }
                 }
                 return self;
+            }
+            #[doc = r" The value after this one, or `None` where there is none: at"]
+            #[doc = r" the type's maximum or before a value validation rejects."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next(self) -> Option<Self> {
+                let lhs = Self::raw(self);
+                let rhs: u8 = 1;
+                let Some(it) = lhs.checked_add(rhs)
+                else {
+                    return None;
+                };
+                if it <= 3 {
+                    if let Some(value) = __RetryStorage::__typekin_store(it) {
+                        return Some(Self(value));
+                    }
+                }
+                return None;
+            }
+            #[doc = " `raw` clamped into the domain `..=3`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn make_clamped(raw: u8) -> Self {
+                let raw = if raw > 3 { 3 } else { raw };
+                debug_assert!((raw <= (3)), "typekin clamp violated",);
+                return Self(match __RetryStorage::__typekin_store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Retry: value outside the stored range")
+                    }
+                });
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `..=3`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u8;
+                let raw = if raw > 3 { 3 } else { raw };
+                debug_assert!((raw <= (3)), "typekin clamp violated",);
+                return Some(Self(
+                    match __RetryStorage::__typekin_store(raw) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Retry: value outside the stored range"
+                            )
+                        }
+                    },
+                ));
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
@@ -1441,9 +1620,12 @@ fn main() {
     assert!(first < second);
     assert_eq!(second.raw(), 2);
     assert_eq!(size_of::<Option<ControlRevision>>(), size_of::<u64>());
+    let newest = ControlRevision::try_make(u64::MAX).unwrap();
+    assert_eq!(newest.checked_next(), None);
 
     let last = Retry::try_make(3).unwrap();
     assert_eq!(Retry::FIRST.next().map(Retry::raw), Ok(1));
     assert_eq!(last.next(), Err(Some(4)));
     assert_eq!(last.saturating_next(), last);
+    assert_eq!(last.checked_next(), None);
 }

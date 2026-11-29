@@ -1,0 +1,695 @@
+use serde_test::{
+    Token as SerdeToken,
+    assert_de_tokens_error,
+    assert_tokens,
+};
+
+use crate::fx_messages::panic_message;
+use crate::fx_text_constraints::*;
+use crate::*;
+
+/// `len`: the byte length lies in the range.
+#[cfg(test)]
+mod len {
+    use super::*;
+
+    #[test]
+    fn accepts_the_lower_bound() {
+        let text = "Ada";
+
+        let name = DisplayName::try_from_str(text);
+
+        assert!(name.is_ok(), "{text}");
+    }
+
+    #[test]
+    fn accepts_the_inclusive_upper_bound() {
+        let text = "a".repeat(30);
+
+        let name = DisplayName::try_from_str(&text);
+
+        assert!(name.is_ok(), "{text}");
+    }
+
+    #[test]
+    fn rejects_below_the_range_with_the_length() {
+        let text = "Al";
+
+        let error = DisplayName::try_from_str(text).unwrap_err();
+
+        assert_eq!(error, DisplayNameError::Length { length: 2 }, "{text}");
+    }
+
+    #[test]
+    fn rejects_above_the_range_with_the_length() {
+        let text = "a".repeat(31);
+
+        let error = DisplayName::try_from_str(&text).unwrap_err();
+
+        assert_eq!(error, DisplayNameError::Length { length: 31 }, "{text}");
+    }
+
+    #[test]
+    fn counts_bytes_not_characters() {
+        let (fits, long) = ("é".repeat(8), "é".repeat(9));
+
+        let fits = DeviceText::try_from_str(&fits);
+        let long = DeviceText::try_from_str(&long).unwrap_err();
+
+        assert!(fits.is_ok());
+        assert_eq!(long, DeviceTextError::Length { length: 18 });
+    }
+
+    #[test]
+    fn open_upper_bound_admits_long_text() {
+        let text = "a".repeat(1000);
+
+        let id = ToolId::try_from_str(&text);
+
+        assert!(id.is_ok(), "{text}");
+    }
+
+    #[test]
+    fn open_upper_bound_rejects_the_empty_text() {
+        let text = "";
+
+        let error = ToolId::try_from_str(text).unwrap_err();
+
+        assert_eq!(error, ToolIdError::Length { length: 0 }, "{text}");
+    }
+
+    #[test]
+    fn upper_bound_alone_admits_the_empty_text() {
+        let text = "";
+
+        let device = DeviceText::try_from_str(text);
+
+        assert!(device.is_ok(), "{text}");
+    }
+
+    #[test]
+    fn exclusive_upper_bound_rejects_its_end() {
+        let (inside, end) = ("abc", "abcd");
+
+        let inside = Pair::try_from_str(inside);
+        let end = Pair::try_from_str(end);
+
+        assert!(inside.is_ok());
+        assert!(end.is_err());
+    }
+}
+
+/// `chars`, `forbid`, `allow`, and `case`: each character passes.
+#[cfg(test)]
+mod characters {
+    use super::*;
+
+    #[test]
+    fn chars_accepts_its_classes_and_characters() {
+        let text = "Ada Love-lace_2";
+
+        let name = DisplayName::try_from_str(text);
+
+        assert!(name.is_ok(), "{text}");
+    }
+
+    #[test]
+    fn chars_rejects_the_first_other_character_at_its_offset() {
+        let text = "Ada!?";
+
+        let error = DisplayName::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error,
+            DisplayNameError::Chars {
+                character: '!',
+                offset: 3,
+            },
+            "{text}",
+        );
+    }
+
+    #[test]
+    fn chars_rejects_a_character_above_ascii() {
+        let text = "Adaé";
+
+        let error = DisplayName::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error,
+            DisplayNameError::Chars {
+                character: 'é',
+                offset: 3,
+            },
+            "{text}",
+        );
+    }
+
+    #[test]
+    fn chars_accepts_members_above_ascii() {
+        let text = "café€";
+
+        let accented = Accented::try_from_str(text);
+
+        assert!(accented.is_ok(), "{text}");
+    }
+
+    #[test]
+    fn chars_above_ascii_reports_byte_offsets() {
+        let text = "é€ü";
+
+        let error = Accented::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error,
+            AccentedError::Chars {
+                character: 'ü',
+                offset: 5,
+            },
+            "{text}",
+        );
+    }
+
+    #[test]
+    fn chars_above_ascii_reject_an_ascii_character() {
+        let text = "éA";
+
+        let error = Accented::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error,
+            AccentedError::Chars {
+                character: 'A',
+                offset: 2,
+            },
+            "{text}",
+        );
+    }
+
+    #[test]
+    fn forbid_rejects_its_members() {
+        let text = "bin/tool";
+
+        let error = ToolId::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error,
+            ToolIdError::Forbid {
+                character: '/',
+                offset: 3,
+            },
+            "{text}",
+        );
+    }
+
+    #[test]
+    fn forbid_beside_chars_leaves_chars_its_own_rejections() {
+        let text = "a b";
+
+        let error = ToolId::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error,
+            ToolIdError::Chars {
+                character: ' ',
+                offset: 1,
+            },
+            "{text}",
+        );
+    }
+
+    #[test]
+    fn forbid_alone_admits_every_other_character() {
+        let text = "naïve €";
+
+        let device = DeviceText::try_from_str(text);
+
+        assert!(device.is_ok(), "{text}");
+    }
+
+    #[test]
+    fn forbid_rejects_a_nul() {
+        let text = "a\0b";
+
+        let error = DeviceText::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error,
+            DeviceTextError::Forbid {
+                character: '\0',
+                offset: 1,
+            },
+            "{text:?}",
+        );
+    }
+
+    #[test]
+    fn allow_wins_over_forbid() {
+        let text = "a\tb";
+
+        let field = FieldValue::try_from_str(text);
+
+        assert!(field.is_ok(), "{text:?}");
+    }
+
+    #[test]
+    fn forbid_rejects_what_allow_does_not_list() {
+        let text = "a\nb";
+
+        let error = FieldValue::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error,
+            FieldValueError::Forbid {
+                character: '\n',
+                offset: 1,
+            },
+            "{text:?}",
+        );
+    }
+
+    #[test]
+    fn case_lower_rejects_an_upper_case_letter() {
+        let text = "my-Token";
+
+        let error = Token::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error,
+            TokenError::Case {
+                character: 'T',
+                offset: 3,
+            },
+            "{text}",
+        );
+    }
+
+    #[test]
+    fn chars_is_attributed_before_case() {
+        let text = "my!Token";
+
+        let error = Token::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error,
+            TokenError::Chars {
+                character: '!',
+                offset: 2,
+            },
+            "{text}",
+        );
+    }
+
+    #[test]
+    fn case_upper_rejects_a_lower_case_letter() {
+        let text = "LOUd";
+
+        let error = Shout::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error,
+            ShoutError::Case {
+                character: 'd',
+                offset: 3,
+            },
+            "{text}",
+        );
+    }
+
+    #[test]
+    fn case_is_ascii_only() {
+        let text = "LOUD É é!";
+
+        let shout = Shout::try_from_str(text);
+
+        assert!(shout.is_ok(), "{text}");
+    }
+
+    #[test]
+    fn length_is_checked_before_characters() {
+        let text = "a!";
+
+        let error = DisplayName::try_from_str(text).unwrap_err();
+
+        assert_eq!(error, DisplayNameError::Length { length: 2 }, "{text}");
+    }
+}
+
+/// Messages, the error type, and the default `error = ()`.
+#[cfg(test)]
+mod messages {
+    use super::*;
+
+    #[test]
+    fn length_error_appends_the_length() {
+        let text = "Al";
+
+        let error = DisplayName::try_from_str(text).unwrap_err();
+
+        assert_eq!(error.message(), "DisplayName: length not in 3..=30");
+        assert_eq!(error.to_string(), "DisplayName: length not in 3..=30: 2");
+    }
+
+    #[test]
+    fn chars_error_appends_the_character() {
+        let text = "Ada!";
+
+        let error = DisplayName::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error.message(),
+            "DisplayName: character not allowed by chars",
+        );
+        assert_eq!(
+            error.to_string(),
+            "DisplayName: character not allowed by chars: !",
+        );
+    }
+
+    #[test]
+    fn forbid_error_names_forbid() {
+        let text = "bin/tool";
+
+        let error = ToolId::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "ToolId: character not allowed by forbid: /",
+        );
+    }
+
+    #[test]
+    fn case_error_names_case() {
+        let text = "Token";
+
+        let error = Token::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "Token: character not allowed by case: T"
+        );
+    }
+
+    #[test]
+    fn a_control_character_is_escaped() {
+        let text = "a\0b";
+
+        let error = DeviceText::try_from_str(text).unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "DeviceText: character not allowed by forbid: \\0",
+        );
+    }
+
+    #[test]
+    fn callback_rejection_keeps_the_callbacks_message() {
+        let text = "admin";
+
+        let error = User::try_from_str(text).unwrap_err();
+
+        assert_eq!(error, UserError::Invalid, "{text}");
+        assert_eq!(error.to_string(), "User: value rejected by not_admin");
+    }
+
+    #[test]
+    fn constraints_are_checked_before_callbacks() {
+        let text = "ad";
+
+        let error = User::try_from_str(text).unwrap_err();
+
+        assert_eq!(error, UserError::Length { length: 2 }, "{text}");
+    }
+
+    #[test]
+    fn noun_replaces_the_type_name() {
+        let text = "12345";
+
+        let panic = panic_message(|| {
+            let _ = Pin::try_from_str("1").unwrap() + "2345";
+        });
+        let rejected = Pin::try_from_str(text);
+
+        assert!(rejected.is_err(), "{text}");
+        assert_eq!(
+            panic,
+            "pin code: text addition result rejected by len, chars",
+        );
+    }
+
+    #[test]
+    fn message_replaces_every_ingress_message() {
+        let (long, letter) = ("12345", "1a");
+
+        let long = PinCode::try_from_str(long).unwrap_err();
+        let letter = PinCode::try_from_str(letter).unwrap_err();
+
+        assert_eq!(long.to_string(), "not a pin: 5");
+        assert_eq!(letter.to_string(), "not a pin: a");
+    }
+
+    #[test]
+    fn panics_name_every_rejecting_key_and_callback() {
+        let user = User::try_from_str("ada").unwrap();
+
+        let panic = panic_message(|| {
+            let _ = user + "!";
+        });
+
+        assert_eq!(
+            panic,
+            "User: text addition result rejected by len, chars, not_admin",
+        );
+    }
+
+    #[test]
+    fn unit_error_rejects_with_unit() {
+        let text = "12a";
+
+        let rejected = Digits::try_from_str(text);
+
+        assert_eq!(rejected, Err(()), "{text}");
+    }
+
+    #[test]
+    fn error_without_foreign_payload_is_copy_and_hash() {
+        accepts_copy::<DisplayNameError>();
+        accepts_hash::<DisplayNameError>();
+        accepts_eq::<DisplayNameError>();
+    }
+
+    #[test]
+    fn result_keeps_the_size_of_string() {
+        let result = size_of::<Result<DisplayName, DisplayNameError>>();
+
+        assert_eq!(result, size_of::<String>());
+    }
+}
+
+/// Serde rejects as `Display` does.
+#[cfg(test)]
+mod serde {
+    use super::*;
+
+    #[test]
+    fn round_trip() {
+        let name = DisplayName::try_from_str("Ada").unwrap();
+
+        assert_tokens(&name, &[SerdeToken::Str("Ada")]);
+    }
+
+    #[test]
+    fn length_rejection_appends_the_length() {
+        assert_de_tokens_error::<DisplayName>(
+            &[SerdeToken::Str("Al")],
+            "DisplayName: length not in 3..=30: 2",
+        );
+    }
+
+    #[test]
+    fn character_rejection_appends_the_character() {
+        assert_de_tokens_error::<DisplayName>(
+            &[SerdeToken::Str("Ada!")],
+            "DisplayName: character not allowed by chars: !",
+        );
+    }
+
+    #[test]
+    fn callback_rejection_appends_the_value() {
+        assert_de_tokens_error::<User>(
+            &[SerdeToken::Str("admin")],
+            "User: value rejected by not_admin: admin",
+        );
+    }
+
+    #[test]
+    fn unit_error_still_reports_the_part() {
+        assert_de_tokens_error::<Digits>(
+            &[SerdeToken::Str("12a")],
+            "Digits: character not allowed by chars: a",
+        );
+    }
+}
+
+/// Mutation revalidates every constraint.
+#[cfg(test)]
+mod mutation {
+    use super::*;
+
+    #[test]
+    fn push_of_a_rejected_character_fails() {
+        let name = DisplayName::try_from_str("Ada").unwrap();
+
+        let error = name.try_push('!').unwrap_err();
+
+        assert_eq!(
+            error,
+            DisplayNameError::Chars {
+                character: '!',
+                offset: 3,
+            },
+        );
+    }
+
+    #[test]
+    fn truncate_below_the_length_fails() {
+        let name = DisplayName::try_from_str("Ada").unwrap();
+
+        let error = name.try_truncate(2).unwrap_err();
+
+        assert_eq!(error, DisplayNameError::Length { length: 2 });
+    }
+
+    #[test]
+    fn map_into_the_other_case_fails() {
+        let token = Token::try_from_str("token").unwrap();
+
+        let error = token.map(|it| it.make_ascii_uppercase()).unwrap_err();
+
+        assert_eq!(
+            error,
+            TokenError::Case {
+                character: 'T',
+                offset: 0,
+            },
+        );
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "DisplayName: text addition result rejected by len, chars"
+    )]
+    fn add_of_a_rejected_character_panics() {
+        let name = DisplayName::try_from_str("Ada").unwrap();
+
+        let _ = name + "!";
+    }
+
+    #[test]
+    fn valid_edit_succeeds() {
+        let name = DisplayName::try_from_str("Ada").unwrap();
+
+        let name = name.try_push_str(" Lovelace").unwrap();
+
+        assert_eq!(name.as_str(), "Ada Lovelace");
+    }
+}
+
+/// Generated traits and constants.
+#[cfg(test)]
+mod surface {
+    use super::*;
+
+    #[test]
+    fn constrained_text_has_no_infallible_from() {
+        assert_not_impl!(DisplayName: From<String>);
+        assert_not_impl!(DisplayName: From<&'static str>);
+    }
+
+    #[test]
+    fn default_builds_the_empty_text_where_len_admits_it() {
+        let device = DeviceText::default();
+
+        assert_eq!(device, DeviceText::EMPTY);
+        assert_eq!(device.as_str(), "");
+    }
+
+    #[test]
+    fn nightly_konst_makes_the_checks_const() {
+        const LENGTH: ConstPinError = match ConstPin::try_make(String::new()) {
+            Ok(_) => panic!("len rejects the empty text"),
+            Err(error) => error,
+        };
+
+        assert_eq!(LENGTH, ConstPinError::Length { length: 0 });
+    }
+}
+
+/// `typekin` friends between declarative types.
+#[cfg(test)]
+mod typekin_friends {
+    use super::*;
+
+    #[test]
+    fn implied_source_constructs_its_value() {
+        let word = Word::try_from_str("hello").unwrap();
+
+        let phrase = Phrase::of(word);
+
+        assert_eq!(phrase.as_str(), "hello");
+    }
+
+    #[test]
+    fn implied_source_skips_validation() {
+        let outside = word_outside("NOT A WORD!");
+
+        let phrase = Phrase::of(outside);
+
+        assert_eq!(phrase.as_str(), "NOT A WORD!");
+    }
+
+    #[test]
+    fn narrower_characters_still_validate_a_valid_value() {
+        let letters = Letters::try_from_str("AB").unwrap();
+
+        let initials = Initials::of(letters);
+
+        assert_eq!(initials.as_str(), "AB");
+    }
+
+    #[test]
+    #[should_panic(expected = "Initials: friend value rejected by len, chars")]
+    fn narrower_characters_reject_an_invalid_value() {
+        let letters = Letters::try_from_str("ab").unwrap();
+
+        let _ = Initials::of(letters);
+    }
+
+    #[test]
+    fn implied_constraints_skip_only_the_declarative_part() {
+        let outside = word_outside("NOT A WORD!");
+
+        let command = Command::of(outside);
+
+        assert_eq!(command.as_str(), "NOT A WORD!");
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Command: friend value rejected by len, chars, not_stop"
+    )]
+    fn implied_constraints_still_run_the_callback() {
+        let word = Word::try_from_str("stop").unwrap();
+
+        let _ = Command::of(word);
+    }
+
+    #[test]
+    fn literal_source_whose_values_pass_is_implied() {
+        let outside = hue_outside("NOT A HUE!");
+
+        let tint = Tint::of(outside);
+
+        assert_eq!(tint.as_str(), "NOT A HUE!");
+    }
+}

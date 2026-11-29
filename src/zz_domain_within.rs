@@ -65,6 +65,10 @@ pub(crate) const MAX_EVALUATIONS: u128 = 65_536;
 /// Above this many pieces a domain has no form, which bounds the size of the
 /// published constant.
 pub(crate) const MAX_PIECES: usize = 256;
+/// Above this many values a `refine` set admits outside `domain` at one
+/// pointer width, its callbacks are not run on them: the proof constant
+/// stays well inside rustc's `long_running_const_eval` budget.
+pub(crate) const MAX_ESCAPES: u128 = 65_536;
 
 /// The members `lo, lo + modulus, …, hi` of one residue class.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -237,6 +241,24 @@ impl Form {
         });
         return quote! { (#modulus, &[#(#pieces),*]) };
     }
+
+    /// How many members the form has, saturating.
+    pub(crate) fn count(&self) -> u128 {
+        return self
+            .pieces
+            .iter()
+            .map(|it| self.members(it))
+            .fold(0, u128::saturating_add);
+    }
+
+    /// How many members `piece`, one of the form's, has, saturating.
+    pub(crate) fn members(
+        &self,
+        piece: &Piece,
+    ) -> u128 {
+        let span = piece.hi.checked_sub(piece.lo).expect("type values fit");
+        return (span.magnitude() / self.modulus).saturating_add(1);
+    }
 }
 
 /// The shared check over two forms, with the target's raw range.
@@ -264,13 +286,12 @@ pub(crate) fn check_refines(
     api: &ResolvedDomain,
     (span, domain_text): (Span, &str),
 ) -> syn::Result<()> {
-    let cannot = "cannot prove `refine` within `domain`: ";
     let verdicts = Width::ALL.map(|width| {
         let (refine, domain) = match (accepted.values(width), api.values(width))
         {
             (Ok(refine), Ok(domain)) => (refine, domain),
             (Err(why), _) | (_, Err(why)) => {
-                return Some(format!("{cannot}{}", why.cause()));
+                return Some(format!("{CANNOT_REFINE}{}", why.cause()));
             }
         };
         let bounds = api.subject.bounds_for_pointer_width(width);
@@ -285,23 +306,76 @@ pub(crate) fn check_refines(
                 ))
             }
             __TypekinWithin::Budget(steps) => Some(format!(
-                "{cannot}the check needs {steps} steps, above the subdomain \
-                proof budget of {__TYPEKIN_WITHIN_BUDGET}"
+                "{CANNOT_REFINE}the check needs {steps} steps, above the \
+                subdomain proof budget of {__TYPEKIN_WITHIN_BUDGET}"
             )),
         };
     });
-    let Some(position) = verdicts.iter().position(Option::is_some)
-    else {
-        return Ok(());
+    return match first_failure(&verdicts) {
+        Some(message) => span.fail(message),
+        None => Ok(()),
     };
+}
+
+/// The head of a `refine` subset check that cannot run.
+const CANNOT_REFINE: &str = "cannot prove `refine` within `domain`: ";
+
+/// The values the `refine` set (`accepted`) admits outside `domain`
+/// (`api`) at every pointer width, as forms (ADR 0041): `refine`'s
+/// callbacks must reject each, which a constant rustc evaluates checks.
+/// `None` where there are none at any width. Fails at `span` (the `refine`
+/// set) where they have no form or more than `MAX_ESCAPES` members at some
+/// width.
+pub(crate) fn refine_escapes(
+    accepted: &ResolvedDomain,
+    api: &ResolvedDomain,
+    span: Span,
+) -> syn::Result<Option<[Form; Width::COUNT]>> {
+    let outside = ResolvedDomain {
+        subject: accepted.subject,
+        per_width: Width::ALL.map(|width| {
+            let index = width.index();
+            return RNode::And(vec![
+                accepted.per_width[index].clone(),
+                RNode::Not(Box::new(api.per_width[index].clone())),
+            ]);
+        }),
+    };
+    let forms = Width::ALL.map(|width| outside.values(width));
+    let verdicts = forms.each_ref().map(|form| {
+        return match form {
+            Err(why) => Some(format!("{CANNOT_REFINE}{}", why.cause())),
+            Ok(form) if form.count() > MAX_ESCAPES => Some(format!(
+                "`refine` admits {} values outside `domain`, above the limit \
+                of {MAX_ESCAPES} that its `valid` callbacks are checked on; \
+                narrow the `refine` set",
+                form.count()
+            )),
+            Ok(_) => None,
+        };
+    });
+    if let Some(message) = first_failure(&verdicts) {
+        return span.fail(message);
+    }
+    let forms = forms.map(|it| it.expect("every width has a form"));
+    if forms.iter().all(|it| it.pieces.is_empty()) {
+        return Ok(None);
+    }
+    return Ok(Some(forms));
+}
+
+/// The message of the first width whose verdict fails, with that width
+/// named where the verdicts differ.
+fn first_failure(verdicts: &[Option<String>; Width::COUNT]) -> Option<String> {
+    let position = verdicts.iter().position(Option::is_some)?;
     let text = verdicts[position].clone().expect("a failing verdict");
-    let message = match verdicts.iter().all(|it| *it == verdicts[position]) {
-        true => text,
-        false => {
-            format!("{text} at {}-bit pointer width", Width::ALL[position])
-        }
+    return match verdicts.iter().all(|it| *it == verdicts[position]) {
+        true => Some(text),
+        false => Some(format!(
+            "{text} at {}-bit pointer width",
+            Width::ALL[position]
+        )),
     };
-    return span.fail(message);
 }
 
 /// The shared check's items (`zz_domain_within_const`), verbatim, for a

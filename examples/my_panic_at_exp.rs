@@ -157,7 +157,6 @@ mod __percent {
         }
         impl Make for Percent {
             #[inline(always)]
-            #[track_caller]
             fn try_make(self) -> Result<Percent, u8> {
                 let raw = <Self as Seal>::conv_percent(self);
                 return match Percent::_or_err(Some(raw)) {
@@ -466,7 +465,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -479,7 +477,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -492,7 +489,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_pow(
                 self,
                 exp: u32,
@@ -781,7 +777,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -807,7 +802,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -972,7 +966,6 @@ mod __percent {
         }
         impl Percent {
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn try_of<T>(it: T) -> Result<Percent, u8>
             where
@@ -1084,7 +1077,6 @@ mod __percent {
                 return it as f64;
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -1093,19 +1085,14 @@ mod __percent {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                return if value >= 1 && value <= 100 {
-                    Ok(Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value >= 1 && value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(value)
-                };
+                return Err(value);
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1177,43 +1164,125 @@ mod __percent {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "1..=100";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self =
+                Self(match __PercentStorage::__typekin_store(1) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Percent: value outside the stored range")
+                    }
+                });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self =
+                Self(match __PercentStorage::__typekin_store(100) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Percent: value outside the stored range")
+                    }
+                });
+            #[doc = " `raw` clamped into the domain `1..=100`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn try_make(it: u8) -> Result<Self, u8> {
-                return if it >= 1 && it <= 100 {
-                    Ok(Self(match __PercentStorage::__typekin_store(it) {
+            pub fn make_clamped(raw: u8) -> Self {
+                let raw = if raw < 1 {
+                    1
+                }
+                else if raw > 100 {
+                    100
+                }
+                else {
+                    raw
+                };
+                debug_assert!(
+                    ((raw >= (1)) && (raw <= (100))),
+                    "typekin clamp violated",
+                );
+                return Self(match __PercentStorage::__typekin_store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Percent: value outside the stored range")
+                    }
+                });
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `1..=100`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u8;
+                let raw = if raw < 1 {
+                    1
+                }
+                else if raw > 100 {
+                    100
+                }
+                else {
+                    raw
+                };
+                debug_assert!(
+                    ((raw >= (1)) && (raw <= (100))),
+                    "typekin clamp violated",
+                );
+                return Some(Self(
+                    match __PercentStorage::__typekin_store(raw) {
                         Some(value) => value,
                         None => {
                             core::panic!(
                                 "Percent: value outside the stored range"
                             )
                         }
-                    }))
-                }
-                else {
-                    Err(it)
-                };
+                    },
+                ));
             }
             #[inline(always)]
-            #[track_caller]
+            pub fn try_make(it: u8) -> Result<Self, u8> {
+                if it >= 1 && it <= 100 {
+                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+            #[inline(always)]
             pub(self) fn _or_err(it: Option<u8>) -> Result<Self, Option<u8>> {
                 let Some(it) = it
                 else {
                     return Err(None);
                 };
-                return if it >= 1 && it <= 100 {
-                    Ok(Self(match __PercentStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if it >= 1 && it <= 100 {
+                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(Some(it))
-                };
+                return Err(Some(it));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);
@@ -1248,37 +1317,27 @@ mod __percent {
             #[inline(always)]
             #[track_caller]
             pub fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                return if value >= 1 && value <= 100 {
-                    Some(Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value >= 1 && value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _make(value: u8) -> Option<Self> {
-                return if value >= 1 && value <= 100 {
-                    Some(Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value >= 1 && value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -1300,19 +1359,14 @@ mod __percent {
                         return Err(());
                     }
                 };
-                return if value >= 1 && value <= 100 {
-                    Ok(Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value >= 1 && value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl Into<usize> for Percent {
@@ -1438,7 +1492,6 @@ mod __percent {
         {
             type Output = <T as AddRhs>::Output;
             #[inline(always)]
-            #[track_caller]
             fn add(
                 self,
                 rhs: T,
@@ -1449,7 +1502,6 @@ mod __percent {
         impl AddRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn add(
                 lhs: Percent,
                 rhs: Percent,
@@ -1481,7 +1533,6 @@ mod __percent {
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn add(
                 lhs: Percent,
                 rhs: T,
@@ -1514,7 +1565,6 @@ mod __percent {
         {
             type Output = <T as SubRhs>::Output;
             #[inline(always)]
-            #[track_caller]
             fn sub(
                 self,
                 rhs: T,
@@ -1525,7 +1575,6 @@ mod __percent {
         impl SubRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn sub(
                 lhs: Percent,
                 rhs: Percent,
@@ -1557,7 +1606,6 @@ mod __percent {
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn sub(
                 lhs: Percent,
                 rhs: T,
@@ -1590,7 +1638,6 @@ mod __percent {
         {
             type Output = <T as MulRhs>::Output;
             #[inline(always)]
-            #[track_caller]
             fn mul(
                 self,
                 rhs: T,
@@ -1601,7 +1648,6 @@ mod __percent {
         impl MulRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn mul(
                 lhs: Percent,
                 rhs: Percent,
@@ -1633,7 +1679,6 @@ mod __percent {
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn mul(
                 lhs: Percent,
                 rhs: T,
@@ -1666,7 +1711,6 @@ mod __percent {
         {
             type Output = <T as DivRhs>::Output;
             #[inline(always)]
-            #[track_caller]
             fn div(
                 self,
                 rhs: T,
@@ -1677,7 +1721,6 @@ mod __percent {
         impl DivRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn div(
                 lhs: Percent,
                 rhs: Percent,
@@ -1709,7 +1752,6 @@ mod __percent {
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn div(
                 lhs: Percent,
                 rhs: T,
@@ -1742,7 +1784,6 @@ mod __percent {
         {
             type Output = <T as RemRhs>::Output;
             #[inline(always)]
-            #[track_caller]
             fn rem(
                 self,
                 rhs: T,
@@ -1753,7 +1794,6 @@ mod __percent {
         impl RemRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn rem(
                 lhs: Percent,
                 rhs: Percent,
@@ -1785,7 +1825,6 @@ mod __percent {
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn rem(
                 lhs: Percent,
                 rhs: T,
@@ -1818,7 +1857,6 @@ mod __percent {
         {
             type Output = <T as BitAndRhs>::Output;
             #[inline(always)]
-            #[track_caller]
             fn bitand(
                 self,
                 rhs: T,
@@ -1829,7 +1867,6 @@ mod __percent {
         impl BitAndRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn bitand(
                 lhs: Percent,
                 rhs: Percent,
@@ -1861,7 +1898,6 @@ mod __percent {
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn bitand(
                 lhs: Percent,
                 rhs: T,
@@ -1894,7 +1930,6 @@ mod __percent {
         {
             type Output = <T as BitOrRhs>::Output;
             #[inline(always)]
-            #[track_caller]
             fn bitor(
                 self,
                 rhs: T,
@@ -1905,7 +1940,6 @@ mod __percent {
         impl BitOrRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn bitor(
                 lhs: Percent,
                 rhs: Percent,
@@ -1937,7 +1971,6 @@ mod __percent {
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn bitor(
                 lhs: Percent,
                 rhs: T,
@@ -1970,7 +2003,6 @@ mod __percent {
         {
             type Output = <T as BitXorRhs>::Output;
             #[inline(always)]
-            #[track_caller]
             fn bitxor(
                 self,
                 rhs: T,
@@ -1981,7 +2013,6 @@ mod __percent {
         impl BitXorRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn bitxor(
                 lhs: Percent,
                 rhs: Percent,
@@ -2013,7 +2044,6 @@ mod __percent {
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn bitxor(
                 lhs: Percent,
                 rhs: T,
@@ -2042,7 +2072,6 @@ mod __percent {
         impl core::ops::Shl<usize> for Percent {
             type Output = Result<Self, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn shl(
                 self,
                 rhs: usize,
@@ -2060,7 +2089,6 @@ mod __percent {
         impl core::ops::Shr<usize> for Percent {
             type Output = Result<Self, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn shr(
                 self,
                 rhs: usize,
@@ -2078,7 +2106,6 @@ mod __percent {
         impl core::ops::Not for Percent {
             type Output = Result<Self, Option<u8>>;
             #[inline(always)]
-            #[track_caller]
             fn not(self) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = Some(!lhs);
@@ -4254,12 +4281,10 @@ mod __permille {
         const fn __typekin_within_refute(
             head: &str,
             value: __TypekinWithinValue,
-            tail: &str,
         ) -> ! {
             let mut text = __TypekinWithinText::new();
             text.push(head);
             text.push_value(value);
-            text.push(tail);
             core::panic!("{}", text.as_str());
         }
         const fn __typekin_within_explain(
@@ -5290,6 +5315,54 @@ mod __permille {
                 let s = t as u16;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "..=1000";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self(u16::MIN);
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self(1000);
+            #[doc = " `raw` clamped into the domain `..=1000`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            pub fn make_clamped(raw: u16) -> Self {
+                let raw = if raw > 1000 { 1000 } else { raw };
+                debug_assert!((raw <= (1000)), "typekin clamp violated",);
+                return Self(raw);
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `..=1000`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            pub fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u16;
+                let raw = if raw > 1000 { 1000 } else { raw };
+                debug_assert!((raw <= (1000)), "typekin clamp violated",);
+                return Some(Self(raw));
+            }
             #[inline(always)]
             pub fn try_make(it: u16) -> Result<Self, u16> {
                 return if it <= 1000 { Ok(Self(it)) } else { Err(it) };
@@ -5334,17 +5407,15 @@ mod __permille {
                                 (raw < 0, raw.unsigned_abs() as u128);
                             if raw < 0 || raw > 255 {
                                 __typekin_within_refute(
-                                    "`Percent` is not within `Permille`: ",
+                                    "Percent not within Permille: value outside u16: ",
                                     counterexample,
-                                    " does not fit `u16`",
                                 );
                             }
                             let value = raw as u16;
                             if !(value <= 1000) {
                                 __typekin_within_refute(
-                                    "`Percent` is not within `Permille`: ",
+                                    "Percent not within Permille: value not in ..=1000: ",
                                     counterexample,
-                                    " is outside the domain of `Permille`",
                                 );
                             }
                         }
@@ -5366,30 +5437,27 @@ mod __permille {
                                 __TypekinWithin::Proven => {}
                                 __TypekinWithin::Range(negative, magnitude) => {
                                     __typekin_within_refute(
-                                        "`Percent` is not within `Permille`: ",
+                                        "Percent not within Permille: value outside u16: ",
                                         (negative, magnitude),
-                                        " does not fit `u16`",
                                     )
                                 }
                                 __TypekinWithin::Domain(
                                     negative,
                                     magnitude,
                                 ) => __typekin_within_refute(
-                                    "`Percent` is not within `Permille`: ",
+                                    "Percent not within Permille: value not in ..=1000: ",
                                     (negative, magnitude),
-                                    " is outside the domain of `Permille`",
                                 ),
                                 __TypekinWithin::Budget(needed) => {
                                     __typekin_within_refute(
-                                        "cannot prove `Percent` within `Permille`: the check needs ",
+                                        "cannot prove Percent within Permille: steps above the subdomain proof budget of 65536: ",
                                         (false, needed),
-                                        " steps, above the subdomain proof budget of 65536",
                                     )
                                 }
                             }
                         }
                         None => __typekin_within_explain(
-                            "cannot prove `Percent` within `Permille`: ",
+                            "cannot prove Percent within Permille: ",
                             <Percent>::__TYPEKIN_WITHIN_V1_WHY,
                         ),
                     }
@@ -7105,7 +7173,6 @@ mod __strict {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_pow(
                 self,
                 exp: u32,
@@ -8002,7 +8069,6 @@ mod __strict {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -8064,7 +8130,6 @@ mod __strict {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -8401,7 +8466,6 @@ mod __strict {
                 return it as f64;
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -8410,19 +8474,13 @@ mod __strict {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                return if value <= 100 {
-                    Ok(Self(match __StrictStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Strict: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(value)
-                };
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
@@ -8435,19 +8493,13 @@ mod __strict {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                return if value <= 100 {
-                    Self(match __StrictStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Strict: value outside the stored range"
-                            )
-                        }
-                    })
+                if value <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(value)
+                    {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Strict: map result not in ..=100")
-                };
+                core::panic!("Strict: map result not in ..=100")
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -8519,40 +8571,101 @@ mod __strict {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "..=100";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self =
+                Self(match __StrictStorage::__typekin_store(u8::MIN) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Strict: value outside the stored range")
+                    }
+                });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self =
+                Self(match __StrictStorage::__typekin_store(100) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Strict: value outside the stored range")
+                    }
+                });
+            #[doc = " `raw` clamped into the domain `..=100`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn try_make(it: u8) -> Result<Self, u8> {
-                return if it <= 100 {
-                    Ok(Self(match __StrictStorage::__typekin_store(it) {
+            pub fn make_clamped(raw: u8) -> Self {
+                let raw = if raw > 100 { 100 } else { raw };
+                debug_assert!((raw <= (100)), "typekin clamp violated",);
+                return Self(match __StrictStorage::__typekin_store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Strict: value outside the stored range")
+                    }
+                });
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `..=100`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u8;
+                let raw = if raw > 100 { 100 } else { raw };
+                debug_assert!((raw <= (100)), "typekin clamp violated",);
+                return Some(Self(
+                    match __StrictStorage::__typekin_store(raw) {
                         Some(value) => value,
                         None => {
                             core::panic!(
                                 "Strict: value outside the stored range"
                             )
                         }
-                    }))
+                    },
+                ));
+            }
+            #[inline(always)]
+            pub fn try_make(it: u8) -> Result<Self, u8> {
+                if it <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                return if it <= 100 {
-                    Self(match __StrictStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Strict: value outside the stored range"
-                            )
-                        }
-                    })
+                if it <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(it) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Strict: value not in ..=100")
-                };
+                core::panic!("Strict: value not in ..=100")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -8601,55 +8714,37 @@ mod __strict {
             #[inline(always)]
             #[track_caller]
             pub fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                return if value <= 100 {
-                    Some(Self(match __StrictStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Strict: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _result_or_panic(value: u8) -> Self {
-                return if value <= 100 {
-                    Self(match __StrictStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Strict: value outside the stored range"
-                            )
-                        }
-                    })
+                if value <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(value)
+                    {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Strict: operation result not in ..=100")
-                };
+                core::panic!("Strict: operation result not in ..=100")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _make(value: u8) -> Option<Self> {
-                return if value <= 100 {
-                    Some(Self(match __StrictStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Strict: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -8677,19 +8772,13 @@ mod __strict {
                         return Err(());
                     }
                 };
-                return if value <= 100 {
-                    Ok(Self(match __StrictStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Strict: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl Into<usize> for Strict {
@@ -11691,6 +11780,54 @@ mod __lax {
                 let s = t as u8;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "..=100";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self(u8::MIN);
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self(100);
+            #[doc = " `raw` clamped into the domain `..=100`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            pub fn make_clamped(raw: u8) -> Self {
+                let raw = if raw > 100 { 100 } else { raw };
+                debug_assert!((raw <= (100)), "typekin clamp violated",);
+                return Self(raw);
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `..=100`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            pub fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u8;
+                let raw = if raw > 100 { 100 } else { raw };
+                debug_assert!((raw <= (100)), "typekin clamp violated",);
+                return Some(Self(raw));
+            }
             #[inline(always)]
             pub fn try_make(it: u8) -> Result<Self, u8> {
                 return if it <= 100 { Ok(Self(it)) } else { Err(it) };
@@ -11720,7 +11857,7 @@ mod __lax {
                 &'static [(u128, bool, u128, bool, u128)],
             )> = None;
             #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "`Lax` has `enforcement = lax`, so release builds can hold values outside its domain";
+            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "Lax has enforcement = lax, so release builds can hold values outside its domain";
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]

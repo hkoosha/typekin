@@ -687,6 +687,9 @@ pub(crate) struct CounterId(u64);
 
 pub(crate) const COUNTER_ID_SECOND: CounterId = CounterId::FIRST.next();
 
+pub(crate) const COUNTER_ID_CHECKED_SECOND: Option<CounterId> =
+    CounterId::FIRST.checked_next();
+
 #[typekin::counter]
 pub(crate) struct CounterGeneration(u8);
 
@@ -712,7 +715,9 @@ pub(crate) struct CounterTag;
 pub(crate) struct TaggedCounter<T>(u32);
 
 /// Another linear profile opts into the counter API and keeps `+`.
-#[typekin::sequential(with = [first, fn_next, fn_saturating_next])]
+#[typekin::sequential(
+    with = [first, fn_next, fn_saturating_next, fn_checked_next],
+)]
 pub(crate) struct SequentialStepper(u8);
 
 /// A circular layer drops the counter API with the linear order.

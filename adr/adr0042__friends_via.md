@@ -2,13 +2,12 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-29
-- Related: `master@209290d:PLAN_1.md` §3.2; `src/zz_friend.rs` (`Friend::via`,
-  `Friend::domain_source`, `parse_via`, `check_via`, `CapabilityPolicy::via`),
-  `src/integral_within.rs` (`plan_within`, `within_conversion`, `within_doc`,
-  `typekin_implied`, `check_typekin_targets`), `src/integral_friend.rs`
-  (`protocol_friend`), `src/friendship.rs`, `examples/my_within.rs`; ADR 0008
-  (friendship), ADR 0024 (`Within`), ADR 0028 (`panic_at`), ADR 0040 (`typekin`
-  friends)
+- Related: `src/zz_friend.rs` (`Friend::via`, `Friend::domain_source`,
+  `parse_via`, `check_via`, `CapabilityPolicy::via`), `src/integral_within.rs`
+  (`plan_within`, `within_conversion`, `within_doc`, `typekin_implied`,
+  `check_typekin_targets`), `src/integral_friend.rs` (`protocol_friend`),
+  `src/friendship.rs`, `examples/my_within.rs`; ADR 0008 (friendship), ADR 0024
+  (`Within`), ADR 0028 (`panic_at`), ADR 0040 (`typekin` friends)
 
 ## Context
 
@@ -67,9 +66,10 @@ values are checked, by the typekin type's own validation.
   `Within`.
 - **Trust.** Nothing beyond the existing `Within` trust of a typekin source:
   whatever `Into` returns is a `Bar`, and a `Bar` is trusted to hold a valid
-  value (ADR 0040, L19). A `Bar` built outside its domain by user `unsafe` code
-  is not checked again in release builds; `_within`'s `debug_assert!` still
-  catches it in debug builds.
+  value (ADR 0040). A `Bar` built outside its domain by user `unsafe` code is
+  not checked again in release builds: the target stores it, which is undefined
+  behavior under the default `unsafe_code = allow` (ADR 0039); `_within`'s
+  `debug_assert!` still catches it in debug builds.
 
 ## Rejected alternatives
 
@@ -101,5 +101,5 @@ values are checked, by the typekin type's own validation.
 
 ## Sources
 
-- `PLAN_1.md` §3.2 (future work of `master@23254e2:PLAN_1.md` §13); the user's
-  choice of `_(Foo) via Bar -> Within` (2026-11-29)
+- omp session 2026-11-29: the user's choice of `_(Foo) via Bar -> Within` for
+  friends that are neither typekin types nor primitives.

@@ -1147,14 +1147,13 @@ impl ResolvedFloatDomain {
         return eval(&self.root, value, self.subject);
     }
 
-    /// The least and the greatest member that is a number, `+0.0` rather
-    /// than `-0.0` where both pass; or why they are not found at
-    /// expansion. Between consecutive breakpoints (the interval ends and
-    /// `!=` values, both zeros, `MIN_POSITIVE`, `MAX`, and the infinities,
-    /// each with both signs) every test on the value itself is constant,
-    /// so each extreme is a breakpoint or the value next to one. Function
-    /// lenses and `mul` are not constant there.
-    pub(crate) fn extremes(&self) -> Result<(f64, f64), String> {
+    /// The values where a test on the value itself may change its truth
+    /// (both signs of the breakpoints: interval ends and `!=` values, both
+    /// zeros, `MIN_POSITIVE`, `MAX`, and the infinities), each with its
+    /// neighbours: between consecutive breakpoints every such test is
+    /// constant, so these values stand for every number. Function lenses
+    /// and `mul` are not constant there.
+    fn candidates(&self) -> Result<Vec<f64>, String> {
         let (max, min_positive) = match self.subject {
             F::F032 => (f64::from(f32::MAX), f64::from(f32::MIN_POSITIVE)),
             F::F064 => (f64::MAX, f64::MIN_POSITIVE),
@@ -1166,7 +1165,7 @@ impl ResolvedFloatDomain {
             f64::INFINITY,
         ];
         breakpoints_of(&self.root, &mut breakpoints)?;
-        let members = breakpoints
+        return Ok(breakpoints
             .iter()
             .flat_map(|&it| {
                 [
@@ -1181,6 +1180,16 @@ impl ResolvedFloatDomain {
                     step(it, self.subject, false),
                 ];
             })
+            .collect());
+    }
+
+    /// The least and the greatest member that is a number, `+0.0` rather
+    /// than `-0.0` where both pass; or why they are not found at
+    /// expansion. Each extreme is one of the `candidates`.
+    pub(crate) fn extremes(&self) -> Result<(f64, f64), String> {
+        let members = self
+            .candidates()?
+            .into_iter()
             .filter(|it| self.contains(*it))
             .collect::<Vec<_>>();
         let least = members.iter().copied().min_by(f64::total_cmp);
@@ -1196,6 +1205,23 @@ impl ResolvedFloatDomain {
             };
         };
         return Ok((positive_zero(least), positive_zero(greatest)));
+    }
+
+    /// The extremes, where the members are every number between them (both
+    /// zeros where zero lies between) and no NaN: then clamping a number
+    /// into them yields a member. `None` otherwise, or where the
+    /// `candidates` do not stand for every number.
+    pub(crate) fn interval(&self) -> Option<(f64, f64)> {
+        if self.contains(f64::NAN) || self.contains(-f64::NAN) {
+            return None;
+        }
+        let (least, greatest) = self.extremes().ok()?;
+        let candidates = self.candidates().ok()?;
+        return candidates
+            .into_iter()
+            .filter(|it| least <= *it && *it <= greatest)
+            .all(|it| self.contains(it))
+            .then_some((least, greatest));
     }
 
     /// Some NaN passes.

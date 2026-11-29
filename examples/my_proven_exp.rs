@@ -147,9 +147,8 @@ mod __percent {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "Percent: `",
-                            ::core::stringify!($value),
-                            "` not in ..=100"
+                            "Percent: literal not in ..=100: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -164,9 +163,8 @@ mod __percent {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "Percent: `",
-                        ::core::stringify!($value),
-                        "` not in ..=100"
+                        "Percent: literal not in ..=100: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -1933,6 +1931,82 @@ mod __percent {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "..=100";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self =
+                Self(match __PercentStorage::__typekin_store(u8::MIN) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Percent: value outside the stored range")
+                    }
+                });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self =
+                Self(match __PercentStorage::__typekin_store(100) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Percent: value outside the stored range")
+                    }
+                });
+            #[doc = " `raw` clamped into the domain `..=100`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn make_clamped(raw: u8) -> Self {
+                let raw = if raw > 100 { 100 } else { raw };
+                debug_assert!((raw <= (100)), "typekin clamp violated",);
+                return Self(match __PercentStorage::__typekin_store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Percent: value outside the stored range")
+                    }
+                });
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `..=100`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u8;
+                let raw = if raw > 100 { 100 } else { raw };
+                debug_assert!((raw <= (100)), "typekin clamp violated",);
+                return Some(Self(
+                    match __PercentStorage::__typekin_store(raw) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Percent: value outside the stored range"
+                            )
+                        }
+                    },
+                ));
+            }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if it <= 100 {
@@ -3274,9 +3348,8 @@ mod __port {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "Port: `",
-                            ::core::stringify!($value),
-                            "` not in 1..=1023 | 49_152..=65_535"
+                            "Port: literal not in 1..=1023 | 49_152..=65_535: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -3291,9 +3364,8 @@ mod __port {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "Port: `",
-                        ::core::stringify!($value),
-                        "` not in 1..=1023 | 49_152..=65_535"
+                        "Port: literal not in 1..=1023 | 49_152..=65_535: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -5058,6 +5130,24 @@ mod __port {
                 let s = t as u16;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "1..=1023 | 49_152..=65_535";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self({
+                let value = 1;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("Port: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+            });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self({
+                let value = u16::MAX;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("Port: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+            });
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
@@ -6494,9 +6584,8 @@ mod __spread {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "Spread: `",
-                            ::core::stringify!($value),
-                            "` not in abs in ..=1000"
+                            "Spread: literal not in abs in ..=1000: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -6511,9 +6600,8 @@ mod __spread {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "Spread: `",
-                        ::core::stringify!($value),
-                        "` not in abs in ..=1000"
+                        "Spread: literal not in abs in ..=1000: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -8188,6 +8276,76 @@ mod __spread {
                 let t = r as i8;
                 let s = t as i32;
                 return if s == r && true { Ok(t) } else { Err(()) };
+            }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "abs in ..=1000";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self(-1000);
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self(1000);
+            #[doc = " `raw` clamped into the domain `abs in ..=1000`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn make_clamped(raw: i32) -> Self {
+                let raw = if raw < -1000 {
+                    -1000
+                }
+                else if raw > 1000 {
+                    1000
+                }
+                else {
+                    raw
+                };
+                debug_assert!(
+                    ((raw).unsigned_abs() <= (1000)),
+                    "typekin clamp violated",
+                );
+                return Self(raw);
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `abs in ..=1000`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as i32;
+                let raw = if raw < -1000 {
+                    -1000
+                }
+                else if raw > 1000 {
+                    1000
+                }
+                else {
+                    raw
+                };
+                debug_assert!(
+                    ((raw).unsigned_abs() <= (1000)),
+                    "typekin clamp violated",
+                );
+                return Some(Self(raw));
             }
             #[inline(always)]
             pub const fn try_make(it: i32) -> Result<Self, i32> {

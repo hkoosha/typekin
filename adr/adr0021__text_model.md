@@ -75,7 +75,7 @@ fail has to decide what happens to the value.
   a concrete `RejectedText`-style wrapper is deferred, not built.
 - **Restoring the original on failure.** Needs "cloning, allocation, or an
   operation-specific rollback log".
-- **`valid` AND `domain` composed.** The first text plan composed them with
+- **`valid` AND `domain` composed.** The first text design composed them with
   logical AND; `184d932` made them exclusive ("Choose exactly one validation
   mode"). No reason recorded for the reversal.
 - **Text `domain` through the integral range/expression grammar.** Text
@@ -101,7 +101,7 @@ fail has to decide what happens to the value.
 - Operators like `Add<&str>` panic via `map` (see ADR 0022 for the
   panic-vs-`Result` rule).
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (Phases 4b, 10)
+## Amendment 2026-11-28
 
 - Blind trust is gone from text (`with_blind_trust`, `_blind_trust`, the
   `unsafe` friend) (ADR 0040); text `typekin` friends (below) take its place
@@ -156,6 +156,5 @@ fail has to decide what happens to the value.
 - omp session 01a14b3f (2026-10-17)
 - omp sessions 01a11d13 (2026-10-08), 01a0fb72 (2026-10-02)
 - omp session 01a1a5e0 (2026-11-04) (enum warning)
-- commit `184d932`; old text plan `master@a2c7f6c:PLAN.md`
-- `master@a2c7f6c:PLAN.md`, `8d41b61:PHILOSOPHY.md`, `a03de93:PLAN_TODO.md`,
-  `556c009:PLAN_COMPILE_TIME.md`; PHILOSOPHY.md (rejected-text rationale)
+- commit `184d932`
+- `8d41b61:PHILOSOPHY.md`; PHILOSOPHY.md (rejected-text rationale)

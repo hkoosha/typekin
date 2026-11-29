@@ -7,7 +7,9 @@
 //! wrapper friend in an associated constant that rustc evaluates: the table
 //! against the target's own (accepted) validation when both are
 //! const-callable, else the source's form against the target's with the
-//! shared check. Primitive sources are decided here, at expansion.
+//! shared check. Primitive sources are decided here, at expansion. The
+//! same machinery proves that `refine`'s callbacks reject every value its
+//! set admits outside `domain`.
 
 use proc_macro2::{
     Literal,
@@ -49,6 +51,8 @@ use crate::zz_lib::{
     Konsts,
     OnInvalid,
     Output,
+    Validation,
+    callback_names,
 };
 use crate::zz_runner::MkErr;
 use crate::zz_values::{
@@ -242,7 +246,8 @@ impl Maker {
         if cfg.visible_value || !cfg.validation.has_validation() {
             return quote! { ::core::option::Option::Some([true; 256]) };
         }
-        if self.lax() || !self.validation_konst() {
+        let api_callbacks = cfg.validation.api_view().callbacks.is_empty();
+        if self.lax() || !(api_callbacks || self.validation_konst()) {
             return quote! { ::core::option::Option::None };
         }
         let el = &self.el;
@@ -563,8 +568,9 @@ impl Maker {
     }
 
     /// The shared check and message helpers, then the constants that force
-    /// a non-generic target's proofs, and its `typekin` friends' implied
-    /// checks, during `cargo check`.
+    /// a non-generic target's proofs, its `typekin` friends' implied checks,
+    /// and its `refine` proof, during `cargo check`. `Rescale` friends that
+    /// rustc proves explain a missing form with the message helpers too.
     pub(crate) fn ekran_within(&self) -> TokenStream {
         let names = &self.ctx.names;
         let proofs = self
@@ -581,16 +587,27 @@ impl Maker {
             .typekin_friends()
             .map(|(index, _)| names.get(IntegralName::TypekinImplied(index)))
             .collect::<Vec<_>>();
-        if proofs.is_empty() && implied.is_empty() {
+        let refine = self.ctx.cfg.validation.escapes().map(|_| {
+            return names.get(IntegralName::RefineProof);
+        });
+        if proofs.is_empty()
+            && implied.is_empty()
+            && refine.is_none()
+            && !self.rescale_compiled()
+        {
             return TokenStream::new();
         }
 
         let check = emit_check();
         let forced = (!self.target.has_generics()).then(|| {
             let target = self.target.ty();
+            let refine = refine.map(|it| {
+                return quote! { const _: () = <#target>::#it; };
+            });
             quote! {
                 #(const _: () = <#target>::#proofs;)*
                 #(const _: &[bool] = <#target>::#implied;)*
+                #refine
             }
         });
         let messages = emit_messages();
@@ -601,6 +618,87 @@ impl Maker {
 
             #forced
         };
+    }
+
+    /// The proof that `refine`'s callbacks reject every value its set
+    /// admits outside `domain` (ADR 0041), where it admits some: an
+    /// associated constant rustc evaluates, calling the callbacks on each
+    /// of those values (`ValidationCfg::escapes`) at the pointer width
+    /// compiled for, and failing with the first they accept. A non-generic
+    /// type forces it during `cargo check` (`ekran_within`), a generic one
+    /// where a constructor is instantiated (`refine_force`).
+    pub(crate) fn make_refine_proof(&self) -> TokenStream {
+        let validation = &self.ctx.cfg.validation;
+        let Some(escapes) = validation.escapes()
+        else {
+            return TokenStream::new();
+        };
+        let el = &self.el;
+        let name = self.ctx.names.get(IntegralName::RefineProof);
+        let callbacks = validation.refine_callbacks();
+        let accepts = Validation::new(None, callbacks, &quote! { value });
+        let head = format!(
+            "{}: refine not within domain: value not in {} accepted by {}: ",
+            self.target.ident.unraw(),
+            validation.api_domain_text(),
+            callback_names(callbacks),
+        );
+        let counterexample = match self.repr().is_signed() {
+            true => quote! { (value < 0, value.unsigned_abs() as u128) },
+            false => quote! { (false, value as u128) },
+        };
+        let checks = escapes.each_ref().map(|form| {
+            if form.pieces.is_empty() {
+                return TokenStream::new();
+            }
+            let step = Literal::u128_suffixed(form.modulus);
+            let pieces = form.pieces.iter().map(|piece| {
+                let negative = piece.lo.is_negative();
+                let magnitude = Literal::u128_suffixed(piece.lo.magnitude());
+                let members = Literal::u128_suffixed(form.members(piece));
+                return quote! { (#negative, #magnitude, #members) };
+            });
+            return quote! {
+                let pieces: &[(bool, u128, u128)] = &[#(#pieces),*];
+                let step = #step as #el;
+                let mut piece = 0usize;
+                while piece < pieces.len() {
+                    let (negative, magnitude, members) = pieces[piece];
+                    let mut value = if negative {
+                        (0 as #el).wrapping_sub(magnitude as #el)
+                    }
+                    else {
+                        magnitude as #el
+                    };
+                    let mut member = 0u128;
+                    while member < members {
+                        if #accepts {
+                            __typekin_within_refute(#head, #counterexample);
+                        }
+                        value = value.wrapping_add(step);
+                        member += 1;
+                    }
+                    piece += 1;
+                }
+            };
+        });
+        let check = per_width_statement(checks);
+        return quote! {
+            #[doc(hidden)]
+            const #name: () = { #check };
+        };
+    }
+
+    /// The statement that forces a generic type's `refine` proof
+    /// (`make_refine_proof`) in a constructor, where it is instantiated.
+    pub(crate) fn refine_force(&self) -> Option<TokenStream> {
+        let validation = &self.ctx.cfg.validation;
+        if !self.target.has_generics() || validation.escapes().is_none() {
+            return None;
+        }
+        let target = self.target.ty();
+        let name = self.ctx.names.get(IntegralName::RefineProof);
+        return Some(quote! { let () = <#target>::#name; });
     }
 
     /// A proof constant's body: the table tier when the source has a table

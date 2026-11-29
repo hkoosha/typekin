@@ -28,26 +28,30 @@ use crate::zz_values::Num;
 impl Maker {
     /// The error types `ekran_errors` declares, which `hide_in` re-exports.
     pub(crate) fn error_names(&self) -> Vec<Ident> {
-        let Some(error) = &self.ctx.error
-        else {
-            return Vec::new();
-        };
-        let mut names = vec![error.clone()];
-        if self.ctx.cfg.flags.has(IntegralFlag::FromStr) {
-            names.push(self.ctx.names.get(IntegralName::ParseError));
+        let mut names = Vec::new();
+        if let Some(error) = &self.ctx.error {
+            names.push(error.clone());
+            if self.ctx.cfg.flags.has(IntegralFlag::FromStr) {
+                names.push(self.ctx.names.get(IntegralName::ParseError));
+            }
+        }
+        if self.ctx.cfg.version.is_some() {
+            names.push(self.ctx.names.get(IntegralName::Unsupported));
         }
         return names;
     }
 
-    /// The error types of `error = Name`, declared with `visibility` beside
-    /// the wrapper: in its lint scope callers could not name them.
+    /// The error types of `error = Name`, and a version's error, declared
+    /// with `visibility` beside the wrapper: in its lint scope callers
+    /// could not name them.
     pub(crate) fn ekran_errors(
         &self,
         visibility: &Visibility,
     ) -> TokenStream {
+        let unsupported = self.unsupported_error(visibility);
         let Some(error) = &self.ctx.error
         else {
-            return TokenStream::new();
+            return unsupported;
         };
         let enumeration = self.error_enum(error, visibility);
         let parse = self.ctx.cfg.flags.has(IntegralFlag::FromStr).then(|| {
@@ -67,6 +71,7 @@ impl Maker {
         return quote! {
             #enumeration
             #parse
+            #unsupported
         };
     }
 
@@ -160,6 +165,62 @@ impl Maker {
             }
 
             impl ::core::error::Error for #error {}
+        };
+    }
+
+    /// A version's error (ADR 0050): the version `require_supported`
+    /// found outside `supported`, as its raw value. Its `message()` is
+    /// const like `require_supported`, and `Display` appends the version.
+    fn unsupported_error(
+        &self,
+        visibility: &Visibility,
+    ) -> TokenStream {
+        if self.ctx.cfg.version.is_none() {
+            return TokenStream::new();
+        }
+        let name = self.ctx.names.get(IntegralName::Unsupported);
+        let el = &self.el;
+        let derive = derive_attr(quote! {
+            ::core::clone::Clone,
+            ::core::marker::Copy,
+            ::core::fmt::Debug,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::core::hash::Hash
+        });
+        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
+        let doc = format!(
+            " A [`{}`] this build does not read: the version found.",
+            self.target.ident.unraw()
+        );
+        let message = self.message(Failure::Version);
+        let head = self.ctx.messages.head(Failure::Version);
+        return quote! {
+            #[doc = #doc]
+            #derive
+            #visibility struct #name(pub #el);
+
+            impl #name {
+                /// What failed, naming the type and the versions it reads.
+                #[must_use]
+                #[inline(always)]
+                pub #konst fn message(&self) -> &'static str {
+                    return #message;
+                }
+            }
+
+            impl ::core::fmt::Display for #name {
+                #[inline]
+                fn fmt(
+                    &self,
+                    formatter: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    formatter.write_str(#head)?;
+                    return ::core::write!(formatter, "{}", self.0);
+                }
+            }
+
+            impl ::core::error::Error for #name {}
         };
     }
 }

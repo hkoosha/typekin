@@ -2,9 +2,8 @@
 
 - Status: Implemented
 - Date: 2026-11-29
-- Related: `PLAN_2.md` G3 ("Publish the domain as items");
-  `src/integral_items.rs` (`make_domain_consts`, `make_first`, `Extreme`),
-  `src/float.rs` (`float_bounds`), `src/zz_domain_float.rs`
+- Related: `src/integral_items.rs` (`make_domain_consts`, `make_first`,
+  `Extreme`), `src/float.rs` (`float_bounds`), `src/zz_domain_float.rs`
   (`ResolvedFloatDomain::extremes`), `src/zz_domain_within.rs`
   (`ValidationCfg::lowest`, `highest`), `src/integral_cfg.rs`
   (`IntegralFlag::DomainConsts`, `IntegralName::MinConst`, `MaxConst`,
@@ -29,7 +28,8 @@ form (ADR 0024), per pointer width (ADR 0013), built without validation.
   - `pub const DOMAIN: &'static str`: `ValidationCfg::domain_text()`, the domain
     as written (with ADR 0041's `refine`, the accepted domain's text, since that
     accessor follows it). The integral and float domain grammar has no quotes,
-    so the text obeys `PLAN_2.md` G3's no-quote rule.
+    so the text obeys ADR 0035's rule that typekin's words contain no quote or
+    backtick.
   - `pub const MIN: Self` and `pub const MAX: Self`: the smallest and the
     largest valid value, built through the storage path without validation, as
     `FIRST` is. They are members by construction, so `try_make(MIN.raw())` is

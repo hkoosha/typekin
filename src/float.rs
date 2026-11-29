@@ -26,12 +26,19 @@ use crate::integral_compute::{
     Body,
     OpRef,
 };
+use crate::zz_domain_within::Opaque;
 use crate::zz_forward::{
     CoreFwd,
     InDomain,
 };
 use crate::zz_lib::{
+    Check,
+    Failure,
     FnAttrs,
+    Konst,
+    Konsts,
+    Named as _,
+    OnInvalid,
     Output,
 };
 use crate::zz_values::{
@@ -174,6 +181,90 @@ impl Maker {
             true => quote! { -#magnitude },
             false => magnitude,
         };
+    }
+
+    /// The float `make_clamped`: `raw` clamped into a domain that is one
+    /// interval of numbers (`ResolvedFloatDomain::interval`), built without
+    /// validation in release builds, except for NaN, which has no nearest
+    /// member and panics with the ingress message in every build. It can
+    /// panic, so a `panic_at` below `anything` leaves it out; or what it
+    /// lacks.
+    pub(crate) fn float_make_clamped(&self) -> Result<TokenStream, String> {
+        let Num::Float(float) = self.num
+        else {
+            unreachable!("float clamping is a float's");
+        };
+        if self.fixed_form().is_none() {
+            return Err(format!(
+                "panics on NaN, which panic_at = {} leaves out",
+                self.ctx.cfg.wide.panic_at.name(),
+            ));
+        }
+        let validation = &self.ctx.cfg.validation;
+        let domain = validation
+            .float_domain()
+            .ok_or("clamps into the domain, but there is none")?;
+        let interval = "clamps into a domain that is one interval of numbers";
+        if !validation.callbacks.is_empty() {
+            let cause = Opaque::callbacks(&validation.callbacks).cause();
+            return Err(format!("{interval}, but {cause}"));
+        }
+        let (least, greatest) = domain.interval().ok_or_else(|| {
+            return format!("{interval}, but the domain is not one");
+        })?;
+        let below = (least != f64::NEG_INFINITY).then(|| {
+            let least = self.float_value(least, float);
+            quote! {
+                if raw < #least {
+                    #least
+                }
+                else
+            }
+        });
+        let above = (greatest != f64::INFINITY).then(|| {
+            let greatest = self.float_value(greatest, float);
+            quote! {
+                if raw > #greatest {
+                    #greatest
+                }
+                else
+            }
+        });
+        let construct = self.construction(
+            quote! { raw },
+            Check::Guarded(Some(quote! { raw.is_nan() })),
+            OnInvalid::Panic(self.message(Failure::Value)),
+        );
+        let el = &self.el;
+        let name = self.ctx.names.get(IntegralName::MakeClampedFn);
+        let FnAttrs {
+            must_use,
+            track_caller,
+        } = FnAttrs::of(true, Output::Value);
+        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
+        let doc = format!(
+            " `raw` clamped into the domain `{}`: `raw` itself where it is \
+            valid, else the nearer end.",
+            validation.domain_text(),
+        );
+        return Ok(quote! {
+            #[doc = #doc]
+            #[doc = ""]
+            #[doc = " Cannot fail validation for a number: the domain is one interval (decided by typekin at expansion)."]
+            #[doc = ""]
+            #[doc = " # Panics"]
+            #[doc = ""]
+            #[doc = " On NaN, which has no nearest valid value, as `of` does."]
+            #must_use
+            #[inline(always)]
+            #track_caller
+            pub #konst fn #name(raw: #el) -> Self {
+                let raw = #below #above {
+                    raw
+                };
+                #construct
+            }
+        });
     }
 
     /// A `core_float` query that every valid value answers alike returns

@@ -39,6 +39,11 @@ mod core_only {
     fn error_types_compile_for_a_no_std_consumer() {
         assert_compiles(&CORE_CHECKED, &ERROR_TYPES);
     }
+
+    #[test]
+    fn rescale_and_clamping_compile_for_a_no_std_consumer() {
+        assert_compiles(&CORE_CHECKED, &RESCALE_AND_CLAMPING);
+    }
 }
 
 #[cfg(test)]
@@ -53,6 +58,11 @@ mod with_alloc {
     #[test]
     fn text_error_compiles_for_a_no_std_alloc_consumer() {
         assert_compiles(&ALLOC_CHECKED, &TEXT_ERROR);
+    }
+
+    #[test]
+    fn text_constraints_compile_for_a_no_std_alloc_consumer() {
+        assert_compiles(&ALLOC_CHECKED, &TEXT_CONSTRAINTS);
     }
 }
 
@@ -73,5 +83,15 @@ mod without_alloc_and_serde_and_stable {
     #[test]
     fn generic_integrals_compile_in_no_std_on_stable() {
         assert_compiles(&STABLE_CHECKED, &GENERIC);
+    }
+
+    #[test]
+    fn bytes_compile_in_no_std_without_alloc_on_stable() {
+        assert_compiles(&STABLE_CHECKED, &BYTES);
+    }
+
+    #[test]
+    fn duration_compiles_in_no_std_on_stable() {
+        assert_compiles(&STABLE_CHECKED, &DURATION);
     }
 }

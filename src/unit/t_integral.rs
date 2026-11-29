@@ -409,6 +409,22 @@ mod tests {
     }
 
     #[test]
+    fn rejects_checked_next_in_circular_profile() {
+        let input = "
+            profile = circular {},
+            with = fn_checked_next
+        ";
+        let this = syn::parse_str::<Cfg>(input);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "fn_checked_next steps through a linear order, which circular \
+            profiles lack",
+        );
+    }
+
+    #[test]
     fn rejects_first_for_floats() {
         let input = "with = first";
         let this = Cfg::parse_float.parse_str(input);

@@ -1,6 +1,8 @@
 //! Proven friendship: `_(Source) -> Within` builds the target without
 //! validation, because rustc proves at compile time that every value of the
 //! source lies in the target's domain. `of` compiles to a plain cast.
+//! A friend that is no typekin type proves itself `via` a typekin type it
+//! converts into.
 
 #[doc(hidden)]
 mod __percent {
@@ -147,9 +149,8 @@ mod __percent {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "Percent: `",
-                            ::core::stringify!($value),
-                            "` not in ..=100"
+                            "Percent: literal not in ..=100: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -164,9 +165,8 @@ mod __percent {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "Percent: `",
-                        ::core::stringify!($value),
-                        "` not in ..=100"
+                        "Percent: literal not in ..=100: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -1933,6 +1933,82 @@ mod __percent {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "..=100";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self =
+                Self(match __PercentStorage::__typekin_store(u8::MIN) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Percent: value outside the stored range")
+                    }
+                });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self =
+                Self(match __PercentStorage::__typekin_store(100) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Percent: value outside the stored range")
+                    }
+                });
+            #[doc = " `raw` clamped into the domain `..=100`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn make_clamped(raw: u8) -> Self {
+                let raw = if raw > 100 { 100 } else { raw };
+                debug_assert!((raw <= (100)), "typekin clamp violated",);
+                return Self(match __PercentStorage::__typekin_store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Percent: value outside the stored range")
+                    }
+                });
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `..=100`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u8;
+                let raw = if raw > 100 { 100 } else { raw };
+                debug_assert!((raw <= (100)), "typekin clamp violated",);
+                return Some(Self(
+                    match __PercentStorage::__typekin_store(raw) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Percent: value outside the stored range"
+                            )
+                        }
+                    },
+                ));
+            }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if it <= 100 {
@@ -3274,9 +3350,8 @@ mod __port {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "Port: `",
-                            ::core::stringify!($value),
-                            "` not in 1..=1023 | 49_152.."
+                            "Port: literal not in 1..=1023 | 49_152..: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -3291,9 +3366,8 @@ mod __port {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "Port: `",
-                        ::core::stringify!($value),
-                        "` not in 1..=1023 | 49_152.."
+                        "Port: literal not in 1..=1023 | 49_152..: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -5056,6 +5130,24 @@ mod __port {
                 let s = t as u16;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "1..=1023 | 49_152..";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self({
+                let value = 1;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("Port: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+            });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self({
+                let value = u16::MAX;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("Port: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+            });
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
@@ -6467,6 +6559,15 @@ pub use __port::Port;
 #[allow(unused_imports)]
 pub use __port::port;
 
+/// No typekin type: it converts into a `Percent`.
+pub struct Reading(pub u8);
+
+impl From<Reading> for Percent {
+    fn from(it: Reading) -> Self {
+        return Percent::try_make(it.0.min(100)).unwrap();
+    }
+}
+
 #[doc(hidden)]
 mod __byte {
     #[repr(transparent)]
@@ -6767,9 +6868,8 @@ mod __byte {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "Byte: `",
-                            ::core::stringify!($value),
-                            "` not in ..=255"
+                            "Byte: literal not in ..=255: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -6784,9 +6884,8 @@ mod __byte {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "Byte: `",
-                        ::core::stringify!($value),
-                        "` not in ..=255"
+                        "Byte: literal not in ..=255: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -7145,12 +7244,10 @@ mod __byte {
         const fn __typekin_within_refute(
             head: &str,
             value: __TypekinWithinValue,
-            tail: &str,
         ) -> ! {
             let mut text = __TypekinWithinText::new();
             text.push(head);
             text.push_value(value);
-            text.push(tail);
             core::panic!("{}", text.as_str());
         }
         const fn __typekin_within_explain(
@@ -7163,6 +7260,7 @@ mod __byte {
             core::panic!("{}", text.as_str());
         }
         const _: () = <Byte>::__TYPEKIN_WITHIN_PROOF_0;
+        const _: () = <Byte>::__TYPEKIN_WITHIN_PROOF_1;
         trait Seal {
             fn conv_byte(self) -> u16;
         }
@@ -7194,6 +7292,25 @@ mod __byte {
         }
         impl Make for Percent {
             #[doc = " Cannot fail validation: every value of `Percent` lies in the domain of `Byte` (proven by rustc at compile time)."]
+            #[inline(always)]
+            #[track_caller]
+            fn make(self) -> Byte {
+                let raw = <Self as Seal>::conv_byte(self);
+                return Byte::_within(raw);
+            }
+        }
+        impl Seal for Reading {
+            #[inline(always)]
+            fn conv_byte(self) -> u16 {
+                return <Percent>::__typekin_within_v1_raw(<Self as Into<
+                    Percent,
+                >>::into(
+                    self
+                )) as u16;
+            }
+        }
+        impl Make for Reading {
+            #[doc = " Cannot fail validation: `Reading` converts into `Percent`, and every value of it lies in the domain of `Byte` (proven by rustc at compile time)."]
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Byte {
@@ -8923,6 +9040,78 @@ mod __byte {
                 let s = t as u16;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "..=255";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self =
+                Self(match __ByteStorage::__typekin_store(u16::MIN) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Byte: value outside the stored range")
+                    }
+                });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self =
+                Self(match __ByteStorage::__typekin_store(255) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Byte: value outside the stored range")
+                    }
+                });
+            #[doc = " `raw` clamped into the domain `..=255`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn make_clamped(raw: u16) -> Self {
+                let raw = if raw > 255 { 255 } else { raw };
+                debug_assert!((raw <= (255)), "typekin clamp violated",);
+                return Self(match __ByteStorage::__typekin_store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Byte: value outside the stored range")
+                    }
+                });
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `..=255`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u16;
+                let raw = if raw > 255 { 255 } else { raw };
+                debug_assert!((raw <= (255)), "typekin clamp violated",);
+                return Some(Self(match __ByteStorage::__typekin_store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Byte: value outside the stored range")
+                    }
+                }));
+            }
             #[inline(always)]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
                 if it <= 255 {
@@ -8990,17 +9179,15 @@ mod __byte {
                                 (raw < 0, raw.unsigned_abs() as u128);
                             if raw < 0 || raw > 255 {
                                 __typekin_within_refute(
-                                    "`Percent` is not within `Byte`: ",
+                                    "Percent not within Byte: value outside u16: ",
                                     counterexample,
-                                    " does not fit `u16`",
                                 );
                             }
                             let value = raw as u16;
                             if !(value <= 255) {
                                 __typekin_within_refute(
-                                    "`Percent` is not within `Byte`: ",
+                                    "Percent not within Byte: value not in ..=255: ",
                                     counterexample,
-                                    " is outside the domain of `Byte`",
                                 );
                             }
                         }
@@ -9022,30 +9209,100 @@ mod __byte {
                                 __TypekinWithin::Proven => {}
                                 __TypekinWithin::Range(negative, magnitude) => {
                                     __typekin_within_refute(
-                                        "`Percent` is not within `Byte`: ",
+                                        "Percent not within Byte: value outside u16: ",
                                         (negative, magnitude),
-                                        " does not fit `u16`",
                                     )
                                 }
                                 __TypekinWithin::Domain(
                                     negative,
                                     magnitude,
                                 ) => __typekin_within_refute(
-                                    "`Percent` is not within `Byte`: ",
+                                    "Percent not within Byte: value not in ..=255: ",
                                     (negative, magnitude),
-                                    " is outside the domain of `Byte`",
                                 ),
                                 __TypekinWithin::Budget(needed) => {
                                     __typekin_within_refute(
-                                        "cannot prove `Percent` within `Byte`: the check needs ",
+                                        "cannot prove Percent within Byte: steps above the subdomain proof budget of 65536: ",
                                         (false, needed),
-                                        " steps, above the subdomain proof budget of 65536",
                                     )
                                 }
                             }
                         }
                         None => __typekin_within_explain(
-                            "cannot prove `Percent` within `Byte`: ",
+                            "cannot prove Percent within Byte: ",
+                            <Percent>::__TYPEKIN_WITHIN_V1_WHY,
+                        ),
+                    }
+                }
+            };
+            #[doc(hidden)]
+            const __TYPEKIN_WITHIN_PROOF_1: () = {
+                if let Some(table) = <Percent>::__TYPEKIN_WITHIN_V1_TABLE {
+                    let signed: bool = <Percent>::__TYPEKIN_WITHIN_V1_RAW.0;
+                    let mut index = 0usize;
+                    while index < 256 {
+                        if table[index] {
+                            let raw: i16 = if signed {
+                                index as i16 - 128
+                            }
+                            else {
+                                index as i16
+                            };
+                            let counterexample =
+                                (raw < 0, raw.unsigned_abs() as u128);
+                            if raw < 0 || raw > 255 {
+                                __typekin_within_refute(
+                                    "Reading via Percent not within Byte: value outside u16: ",
+                                    counterexample,
+                                );
+                            }
+                            let value = raw as u16;
+                            if !(value <= 255) {
+                                __typekin_within_refute(
+                                    "Reading via Percent not within Byte: value not in ..=255: ",
+                                    counterexample,
+                                );
+                            }
+                        }
+                        index += 1;
+                    }
+                }
+                else {
+                    match <Percent>::__TYPEKIN_WITHIN_V1_FORM {
+                        Some(source) => {
+                            match __typekin_within_subset(
+                                source,
+                                (
+                                    1u128,
+                                    &[(0u128, false, 0u128, false, 255u128)],
+                                ),
+                                (false, 0u128),
+                                (false, u16::MAX as u128),
+                            ) {
+                                __TypekinWithin::Proven => {}
+                                __TypekinWithin::Range(negative, magnitude) => {
+                                    __typekin_within_refute(
+                                        "Reading via Percent not within Byte: value outside u16: ",
+                                        (negative, magnitude),
+                                    )
+                                }
+                                __TypekinWithin::Domain(
+                                    negative,
+                                    magnitude,
+                                ) => __typekin_within_refute(
+                                    "Reading via Percent not within Byte: value not in ..=255: ",
+                                    (negative, magnitude),
+                                ),
+                                __TypekinWithin::Budget(needed) => {
+                                    __typekin_within_refute(
+                                        "cannot prove Reading via Percent within Byte: steps above the subdomain proof budget of 65536: ",
+                                        (false, needed),
+                                    )
+                                }
+                            }
+                        }
+                        None => __typekin_within_explain(
+                            "cannot prove Reading via Percent within Byte: ",
                             <Percent>::__TYPEKIN_WITHIN_V1_WHY,
                         ),
                     }
@@ -10366,9 +10623,8 @@ mod __positive {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "Positive: `",
-                            ::core::stringify!($value),
-                            "` not in 1.."
+                            "Positive: literal not in 1..: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -10383,9 +10639,8 @@ mod __positive {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "Positive: `",
-                        ::core::stringify!($value),
-                        "` not in 1.."
+                        "Positive: literal not in 1..: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -10744,12 +10999,10 @@ mod __positive {
         const fn __typekin_within_refute(
             head: &str,
             value: __TypekinWithinValue,
-            tail: &str,
         ) -> ! {
             let mut text = __TypekinWithinText::new();
             text.push(head);
             text.push_value(value);
-            text.push(tail);
             core::panic!("{}", text.as_str());
         }
         const fn __typekin_within_explain(
@@ -12517,6 +12770,80 @@ mod __positive {
                 let s = t as u16;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "1..";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self({
+                let value = 1;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("Positive: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+            });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self({
+                let value = u16::MAX;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("Positive: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+            });
+            #[doc = " `raw` clamped into the domain `1..`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn make_clamped(raw: u16) -> Self {
+                let raw = if raw < 1 { 1 } else { raw };
+                debug_assert!((raw >= (1)), "typekin clamp violated",);
+                return Self({
+                    let value = raw;
+                    if cfg!(debug_assertions) && value == 0 {
+                        core::panic!("Positive: zero cannot be stored")
+                    }
+                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                });
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `1..`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u16;
+                let raw = if raw < 1 { 1 } else { raw };
+                debug_assert!((raw >= (1)), "typekin clamp violated",);
+                return Some(Self({
+                    let value = raw;
+                    if cfg!(debug_assertions) && value == 0 {
+                        core::panic!("Positive: zero cannot be stored")
+                    }
+                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                }));
+            }
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
@@ -12599,17 +12926,15 @@ mod __positive {
                                 (raw < 0, raw.unsigned_abs() as u128);
                             if raw < 0 || raw > 255 {
                                 __typekin_within_refute(
-                                    "`Port` is not within `Positive`: ",
+                                    "Port not within Positive: value outside u16: ",
                                     counterexample,
-                                    " does not fit `u16`",
                                 );
                             }
                             let value = raw as u16;
                             if !(value >= 1) {
                                 __typekin_within_refute(
-                                    "`Port` is not within `Positive`: ",
+                                    "Port not within Positive: value not in 1..: ",
                                     counterexample,
-                                    " is outside the domain of `Positive`",
                                 );
                             }
                         }
@@ -12631,30 +12956,27 @@ mod __positive {
                                 __TypekinWithin::Proven => {}
                                 __TypekinWithin::Range(negative, magnitude) => {
                                     __typekin_within_refute(
-                                        "`Port` is not within `Positive`: ",
+                                        "Port not within Positive: value outside u16: ",
                                         (negative, magnitude),
-                                        " does not fit `u16`",
                                     )
                                 }
                                 __TypekinWithin::Domain(
                                     negative,
                                     magnitude,
                                 ) => __typekin_within_refute(
-                                    "`Port` is not within `Positive`: ",
+                                    "Port not within Positive: value not in 1..: ",
                                     (negative, magnitude),
-                                    " is outside the domain of `Positive`",
                                 ),
                                 __TypekinWithin::Budget(needed) => {
                                     __typekin_within_refute(
-                                        "cannot prove `Port` within `Positive`: the check needs ",
+                                        "cannot prove Port within Positive: steps above the subdomain proof budget of 65536: ",
                                         (false, needed),
-                                        " steps, above the subdomain proof budget of 65536",
                                     )
                                 }
                             }
                         }
                         None => __typekin_within_explain(
-                            "cannot prove `Port` within `Positive`: ",
+                            "cannot prove Port within Positive: ",
                             <Port>::__TYPEKIN_WITHIN_V1_WHY,
                         ),
                     }
@@ -14026,7 +14348,9 @@ fn main() {
     let from_percent = Byte::of(percent);
     let from_u8 = Byte::of(7u8);
     let positive = Positive::of(port);
+    // Validation is `Percent`'s, inside the user's `From`.
+    let from_reading = Byte::of(Reading(180));
 
     println!("{} {}", from_percent.raw(), from_u8.raw());
-    println!("{}", positive.raw());
+    println!("{} {}", positive.raw(), from_reading.raw());
 }

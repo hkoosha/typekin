@@ -2942,6 +2942,70 @@ mod profiles {
     }
 
     #[test]
+    fn counter_checked_next_steps_by_one() {
+        let first = CounterSigned::FIRST;
+
+        let second = first.checked_next();
+
+        assert_eq!(second.map(CounterSigned::raw), Some(-2), "{first:?}");
+    }
+
+    #[test]
+    fn counter_checked_next_is_const() {
+        let second = COUNTER_ID_CHECKED_SECOND;
+
+        assert_eq!(second.map(CounterId::raw), Some(2));
+    }
+
+    #[test]
+    fn counter_checked_next_is_none_past_the_maximum() {
+        let last = CounterGeneration::make(u8::MAX);
+
+        let after = last.checked_next();
+
+        assert_eq!(after, None, "{last:?}");
+    }
+
+    #[test]
+    fn counter_checked_next_is_none_past_a_proven_maximum() {
+        let last = CounterId::try_make(u64::MAX).unwrap();
+
+        let after = last.checked_next();
+
+        assert_eq!(after, None, "{last:?}");
+    }
+
+    #[test]
+    fn counter_checked_next_is_none_past_the_domain() {
+        let last = CounterSigned::try_make(3).unwrap();
+
+        let after = last.checked_next();
+
+        assert_eq!(after, None, "{last:?}");
+    }
+
+    #[test]
+    fn counter_checked_next_is_none_before_a_hole() {
+        let before_hole = CounterGap::try_make(4).unwrap();
+        let after_hole = CounterGap::try_make(6).unwrap();
+
+        let into_hole = before_hole.checked_next();
+        let past_hole = after_hole.checked_next();
+
+        assert_eq!(into_hole, None, "{before_hole:?}");
+        assert_eq!(past_hole.map(CounterGap::raw), Some(7), "{after_hole:?}");
+    }
+
+    #[test]
+    fn counter_checked_next_with_a_callback_is_none_past_it() {
+        let last = CounterCallback::try_make(9).unwrap();
+
+        let after = last.checked_next();
+
+        assert_eq!(after, None, "{last:?}");
+    }
+
+    #[test]
     fn counter_profile_keeps_linear_ordering() {
         let first = CounterId::FIRST;
         let second = first.next();
@@ -3005,12 +3069,14 @@ mod profiles {
         assert_eq!(first.next(), one);
         assert_eq!((first + one).raw(), 1);
         assert_eq!(last.saturating_next(), last);
+        assert_eq!(last.checked_next(), None);
     }
 
     #[test]
     fn circular_layer_drops_the_counter_api() {
         assert_no_method!(CircularCounter, next);
         assert_no_method!(CircularCounter, saturating_next);
+        assert_no_method!(CircularCounter, checked_next);
         assert_not_impl!(CircularCounter: core::cmp::PartialOrd);
     }
 

@@ -303,9 +303,8 @@ mod __page_id {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "PageId: `",
-                            ::core::stringify!($value),
-                            "` not in 1.."
+                            "PageId: literal not in 1..: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -320,9 +319,8 @@ mod __page_id {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "PageId: `",
-                        ::core::stringify!($value),
-                        "` not in 1.."
+                        "PageId: literal not in 1..: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -2059,6 +2057,82 @@ mod __page_id {
                 let s = t as u8;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "1..";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self =
+                Self(match __PageIdStorage::__typekin_store(1) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("PageId: value outside the stored range")
+                    }
+                });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self =
+                Self(match __PageIdStorage::__typekin_store(u8::MAX) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("PageId: value outside the stored range")
+                    }
+                });
+            #[doc = " `raw` clamped into the domain `1..`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn make_clamped(raw: u8) -> Self {
+                let raw = if raw < 1 { 1 } else { raw };
+                debug_assert!((raw >= (1)), "typekin clamp violated",);
+                return Self(match __PageIdStorage::__typekin_store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("PageId: value outside the stored range")
+                    }
+                });
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `1..`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u8;
+                let raw = if raw < 1 { 1 } else { raw };
+                debug_assert!((raw >= (1)), "typekin clamp violated",);
+                return Some(Self(
+                    match __PageIdStorage::__typekin_store(raw) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "PageId: value outside the stored range"
+                            )
+                        }
+                    },
+                ));
+            }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if it >= 1 {
@@ -3466,9 +3540,8 @@ mod __version {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "Version: `",
-                            ::core::stringify!($value),
-                            "` not in ..64"
+                            "Version: literal not in ..64: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -3483,9 +3556,8 @@ mod __version {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "Version: `",
-                        ::core::stringify!($value),
-                        "` not in ..64"
+                        "Version: literal not in ..64: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -5251,6 +5323,82 @@ mod __version {
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
+            }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "..64";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self =
+                Self(match __VersionStorage::__typekin_store(u8::MIN) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Version: value outside the stored range")
+                    }
+                });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self =
+                Self(match __VersionStorage::__typekin_store(63) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Version: value outside the stored range")
+                    }
+                });
+            #[doc = " `raw` clamped into the domain `..64`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn make_clamped(raw: u8) -> Self {
+                let raw = if raw > 63 { 63 } else { raw };
+                debug_assert!((raw < (64)), "typekin clamp violated",);
+                return Self(match __VersionStorage::__typekin_store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Version: value outside the stored range")
+                    }
+                });
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `..64`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u8;
+                let raw = if raw > 63 { 63 } else { raw };
+                debug_assert!((raw < (64)), "typekin clamp violated",);
+                return Some(Self(
+                    match __VersionStorage::__typekin_store(raw) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Version: value outside the stored range"
+                            )
+                        }
+                    },
+                ));
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
@@ -9835,7 +9983,7 @@ mod __page_header {
                 &'static [(u128, bool, u128, bool, u128)],
             )> = None;
             #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "`PageHeader` is a packed record, whose validation of unclaimed bits and fields is opaque to subdomain proofs";
+            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "PageHeader is a packed record, whose validation of unclaimed bits and fields is opaque to subdomain proofs";
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
@@ -10532,12 +10680,10 @@ mod __page_header {
         const fn __typekin_within_refute(
             head: &str,
             value: __TypekinWithinValue,
-            tail: &str,
         ) -> ! {
             let mut text = __TypekinWithinText::new();
             text.push(head);
             text.push_value(value);
-            text.push(tail);
             core::panic!("{}", text.as_str());
         }
         const fn __typekin_within_explain(
@@ -10553,9 +10699,8 @@ mod __page_header {
             let (signed, bits): (bool, u32) = <PageId>::__TYPEKIN_WITHIN_V1_RAW;
             if bits < 8 {
                 __typekin_within_refute(
-                    "`PageId` does not fit bits 24..32 of `PageHeader`: the window is wider than `PageId`'s ",
+                    "PageId does not fit bits 24..32 of PageHeader: window wider than the bits of PageId: ",
                     (false, bits as u128),
-                    " bits",
                 );
             }
             if bits > 8 {
@@ -10580,22 +10725,20 @@ mod __page_header {
                             __TypekinWithin::Range(negative, magnitude)
                             | __TypekinWithin::Domain(negative, magnitude) => {
                                 __typekin_within_refute(
-                                    "`PageId` does not fit bits 24..32 of `PageHeader`: ",
+                                    "PageId does not fit bits 24..32 of PageHeader: value needs more than 8 bits: ",
                                     (negative, magnitude),
-                                    " needs more than 8 bits",
                                 )
                             }
                             __TypekinWithin::Budget(needed) => {
                                 __typekin_within_refute(
-                                    "cannot prove `PageId` fits bits 24..32 of `PageHeader`: the check needs ",
+                                    "cannot prove PageId fits bits 24..32 of PageHeader: steps above the subdomain proof budget of 65536: ",
                                     (false, needed),
-                                    " steps, above the subdomain proof budget of 65536",
                                 )
                             }
                         }
                     }
                     None => __typekin_within_explain(
-                        "cannot prove `PageId` fits bits 24..32 of `PageHeader`: ",
+                        "cannot prove PageId fits bits 24..32 of PageHeader: ",
                         <PageId>::__TYPEKIN_WITHIN_V1_WHY,
                     ),
                 }
@@ -10606,9 +10749,8 @@ mod __page_header {
                 <PageStateValue>::__TYPEKIN_WITHIN_V1_RAW;
             if bits < 8 {
                 __typekin_within_refute(
-                    "`PageStateValue` does not fit bits 16..24 of `PageHeader`: the window is wider than `PageStateValue`'s ",
+                    "PageStateValue does not fit bits 16..24 of PageHeader: window wider than the bits of PageStateValue: ",
                     (false, bits as u128),
-                    " bits",
                 );
             }
             if bits > 8 {
@@ -10633,22 +10775,20 @@ mod __page_header {
                             __TypekinWithin::Range(negative, magnitude)
                             | __TypekinWithin::Domain(negative, magnitude) => {
                                 __typekin_within_refute(
-                                    "`PageStateValue` does not fit bits 16..24 of `PageHeader`: ",
+                                    "PageStateValue does not fit bits 16..24 of PageHeader: value needs more than 8 bits: ",
                                     (negative, magnitude),
-                                    " needs more than 8 bits",
                                 )
                             }
                             __TypekinWithin::Budget(needed) => {
                                 __typekin_within_refute(
-                                    "cannot prove `PageStateValue` fits bits 16..24 of `PageHeader`: the check needs ",
+                                    "cannot prove PageStateValue fits bits 16..24 of PageHeader: steps above the subdomain proof budget of 65536: ",
                                     (false, needed),
-                                    " steps, above the subdomain proof budget of 65536",
                                 )
                             }
                         }
                     }
                     None => __typekin_within_explain(
-                        "cannot prove `PageStateValue` fits bits 16..24 of `PageHeader`: ",
+                        "cannot prove PageStateValue fits bits 16..24 of PageHeader: ",
                         <PageStateValue>::__TYPEKIN_WITHIN_V1_WHY,
                     ),
                 }
@@ -10659,9 +10799,8 @@ mod __page_header {
                 <Version>::__TYPEKIN_WITHIN_V1_RAW;
             if bits < 6 {
                 __typekin_within_refute(
-                    "`Version` does not fit bits 10..16 of `PageHeader`: the window is wider than `Version`'s ",
+                    "Version does not fit bits 10..16 of PageHeader: window wider than the bits of Version: ",
                     (false, bits as u128),
-                    " bits",
                 );
             }
             if bits > 6 {
@@ -10686,16 +10825,14 @@ mod __page_header {
                             __TypekinWithin::Range(negative, magnitude)
                             | __TypekinWithin::Domain(negative, magnitude) => {
                                 __typekin_within_refute(
-                                    "`Version` does not fit bits 10..16 of `PageHeader`: ",
+                                    "Version does not fit bits 10..16 of PageHeader: value needs more than 6 bits: ",
                                     (negative, magnitude),
-                                    " needs more than 6 bits",
                                 )
                             }
                             __TypekinWithin::Budget(needed) => {
                                 __typekin_within_refute(
-                                    "cannot prove `Version` fits bits 10..16 of `PageHeader`: the check needs ",
+                                    "cannot prove Version fits bits 10..16 of PageHeader: steps above the subdomain proof budget of 65536: ",
                                     (false, needed),
-                                    " steps, above the subdomain proof budget of 65536",
                                 )
                             }
                         }
@@ -10718,19 +10855,18 @@ mod __page_header {
                                 };
                                 if table[index] && (value < lo || value > hi) {
                                     __typekin_within_refute(
-                                        "`Version` does not fit bits 10..16 of `PageHeader`: ",
+                                        "Version does not fit bits 10..16 of PageHeader: value needs more than 6 bits: ",
                                         (
                                             value < 0,
                                             value.unsigned_abs() as u128,
                                         ),
-                                        " needs more than 6 bits",
                                     );
                                 }
                                 index += 1;
                             }
                         }
                         None => __typekin_within_explain(
-                            "cannot prove `Version` fits bits 10..16 of `PageHeader`: ",
+                            "cannot prove Version fits bits 10..16 of PageHeader: ",
                             <Version>::__TYPEKIN_WITHIN_V1_WHY,
                         ),
                     },
@@ -10809,7 +10945,7 @@ mod __page_header {
                 })
             {
                 core::panic!(
-                    "cannot prove `non_zero` for `PageHeader`: every field admits zero"
+                    "cannot prove non_zero for PageHeader: every field admits zero"
                 );
             }
         };

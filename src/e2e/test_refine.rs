@@ -153,3 +153,180 @@ mod dependents {
         }
     }
 }
+
+/// `refine = [domain = SET, valid = CALLBACKS]`: callbacks only the
+/// accepted domain runs, and a set they may carry outside `domain`.
+#[cfg(test)]
+mod callbacks {
+    use super::*;
+
+    #[test]
+    fn callback_narrows_the_accepted_domain() {
+        let prime = 7;
+        let composite = 4;
+        let prime_result = Prime::try_make(prime).map(Prime::raw);
+        let composite_result = Prime::try_make(composite).map(Prime::raw);
+
+        assert_eq!(prime_result, Ok(prime), "{prime}");
+        assert_eq!(composite_result, Err(composite), "{composite}");
+    }
+
+    #[test]
+    fn domain_still_rejects_beside_a_callback() {
+        let above = 101;
+        let result = Prime::try_make(above).map(Prime::raw);
+
+        assert_eq!(result, Err(above), "{above}");
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Prime: value not in 2..=100 or rejected by is_prime"
+    )]
+    fn failure_message_names_the_callback() {
+        let two = Prime::try_make(2);
+        assert!(two.is_ok());
+        let two = two.unwrap();
+
+        let _ = two + two;
+    }
+
+    #[test]
+    fn set_and_callback_narrow_together() {
+        let prime = 47;
+        let large_prime = 53;
+        let composite = 49;
+        let prime_result = SmallPrime::try_make(prime).map(SmallPrime::raw);
+        let large_result =
+            SmallPrime::try_make(large_prime).map(SmallPrime::raw);
+        let composite_result =
+            SmallPrime::try_make(composite).map(SmallPrime::raw);
+
+        assert_eq!(prime_result, Ok(prime), "{prime}");
+        assert_eq!(large_result, Err(large_prime), "{large_prime}");
+        assert_eq!(composite_result, Err(composite), "{composite}");
+    }
+
+    #[test]
+    fn set_outside_domain_accepts_nothing_outside_domain() {
+        let zero = 0;
+        let one = 1;
+        let zero_result = SmallPrime::try_make(zero).map(SmallPrime::raw);
+        let one_result = SmallPrime::try_make(one).map(SmallPrime::raw);
+
+        assert_eq!(zero_result, Err(zero), "{zero}");
+        assert_eq!(one_result, Err(one), "{one}");
+    }
+
+    #[test]
+    fn negative_values_outside_domain_are_rejected() {
+        let negative = -5;
+        let inside = 30;
+        let outside_set = 60;
+        let negative_result = Natural::try_make(negative).map(Natural::raw);
+        let inside_result = Natural::try_make(inside).map(Natural::raw);
+        let outside_result = Natural::try_make(outside_set).map(Natural::raw);
+
+        assert_eq!(negative_result, Err(negative), "{negative}");
+        assert_eq!(inside_result, Ok(inside), "{inside}");
+        assert_eq!(outside_result, Err(outside_set), "{outside_set}");
+    }
+
+    /// 65536 values outside `domain`, the most a proof walks, compile.
+    #[test]
+    fn set_at_the_limit_validates() {
+        let last = 100;
+        let first_outside = 101;
+        let last_result = Bounded::try_make(last).map(Bounded::raw);
+        let outside_result = Bounded::try_make(first_outside).map(Bounded::raw);
+
+        assert_eq!(last_result, Ok(last), "{last}");
+        assert_eq!(outside_result, Err(first_outside), "{first_outside}");
+    }
+
+    #[test]
+    fn generic_type_validates_through_its_callback() {
+        let prime = 7;
+        let composite = 4;
+        let prime_result =
+            TaggedPrime::<()>::try_make(prime).map(TaggedPrime::raw);
+        let composite_result =
+            TaggedPrime::<()>::try_make(composite).map(TaggedPrime::raw);
+
+        assert_eq!(prime_result, Ok(prime), "{prime}");
+        assert_eq!(composite_result, Err(composite), "{composite}");
+    }
+
+    /// No value lies outside `domain`, so nothing calls the callback in a
+    /// constant.
+    #[test]
+    fn callback_without_values_outside_domain_needs_no_const() {
+        let even = 4;
+        let odd = 5;
+        let even_result = RuntimeEven::try_make(even).map(RuntimeEven::raw);
+        let odd_result = RuntimeEven::try_make(odd).map(RuntimeEven::raw);
+
+        assert_eq!(even_result, Ok(even), "{even}");
+        assert_eq!(odd_result, Err(odd), "{odd}");
+    }
+
+    #[test]
+    fn bitflag_value_rejects_bits_its_callback_rejects() {
+        let single = 0b10;
+        let both = 0b11;
+        let single_result = ModeValue::try_make(single).map(ModeValue::raw);
+        let both_result = ModeValue::try_make(both).map(ModeValue::raw);
+
+        assert_eq!(single_result, Ok(single), "{single}");
+        assert_eq!(both_result, Err(both), "{both}");
+    }
+
+    /// The callback blocks the proof that `|` stays inside `..=63`.
+    #[test]
+    fn checked_bit_or_validates_against_the_callback() {
+        let lhs = Digit::try_make(8);
+        let rhs = Digit::try_make(3);
+        assert!(lhs.is_ok() && rhs.is_ok());
+        let lhs = lhs.unwrap();
+        let rhs = rhs.unwrap();
+
+        assert_eq!(lhs.checked_bitor(rhs), None, "{lhs:?} | {rhs:?}");
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Digit: value not in ..=63 or rejected by below_ten"
+    )]
+    fn bit_or_panics_on_a_result_the_callback_rejects() {
+        let lhs = Digit::try_make(8);
+        let rhs = Digit::try_make(3);
+        assert!(lhs.is_ok() && rhs.is_ok());
+        let lhs = lhs.unwrap();
+        let rhs = rhs.unwrap();
+
+        let _ = lhs | rhs;
+    }
+
+    /// Storage follows the `refine` set; callbacks are opaque to it.
+    #[test]
+    fn set_without_zero_gives_a_niche() {
+        assert_eq!(
+            size_of::<Option<NonZeroPrime>>(),
+            size_of::<NonZeroPrime>()
+        );
+    }
+
+    /// `Factor` proves both sources from the forms they publish, which
+    /// their `refine` callbacks leave out.
+    #[test]
+    fn within_target_of_the_api_domain_takes_both_sources() {
+        let prime = Prime::try_make(97);
+        let small = SmallPrime::try_make(2);
+        assert!(prime.is_ok() && small.is_ok());
+        let prime = prime.unwrap();
+        let small = small.unwrap();
+
+        assert_eq!(Factor::of(prime).raw(), 97, "{prime:?}");
+        assert_eq!(Factor::of(small).raw(), 2, "{small:?}");
+    }
+}

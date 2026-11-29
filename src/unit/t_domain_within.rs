@@ -249,6 +249,87 @@ mod forms {
     }
 }
 
+/// The values a `refine` set admits outside `domain` (ADR 0041), which its
+/// callbacks must reject: at every 8-bit value and pointer width, a value
+/// is among them exactly when the set admits it and `domain` does not.
+#[cfg(test)]
+mod escapes {
+    use proc_macro2::Span;
+
+    use super::forms::{
+        assert_invariants,
+        contains,
+        resolved,
+    };
+    use crate::zz_domain_within::refine_escapes;
+    use crate::zz_values::{
+        Int,
+        N,
+        Width,
+    };
+
+    fn assert_exact(
+        refine: &str,
+        domain: &str,
+        subject: N,
+    ) {
+        let accepted = resolved(refine, subject);
+        let api = resolved(domain, subject);
+        let escapes = refine_escapes(&accepted, &api, Span::call_site());
+        assert!(escapes.is_ok(), "{refine}: {:?}", escapes.err());
+        let escapes = escapes.unwrap();
+        let (min, max) = subject.bounds_for_pointer_width(Width::W16);
+        for width in Width::ALL {
+            let form = escapes.as_ref().map(|it| &it[width.index()]);
+            if let Some(form) = form {
+                assert_invariants(refine, form);
+            }
+            for value in min.to_i128()..=max.to_i128() {
+                let it = Int::from_i128(value);
+                let expected =
+                    accepted.contains(it, width) && !api.contains(it, width);
+                assert_eq!(
+                    form.is_some_and(|form| contains(form, it)),
+                    expected,
+                    "{refine} outside {domain}: {value} at {width} bits"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn range_beyond_the_domain_is_exact() {
+        assert_exact("..=200", "..=100", N::U008);
+        assert_exact("-100..=0", "-50..=50", N::I008);
+    }
+
+    #[test]
+    fn hole_in_the_domain_is_exact() {
+        assert_exact("..=100", "..=100 & !{50}", N::U008);
+    }
+
+    #[test]
+    fn periodic_domain_is_exact() {
+        assert_exact("..=100", "mul(3)", N::U008);
+        assert_exact("mul(2)", "mul(3) | ..=10", N::I008);
+    }
+
+    #[test]
+    fn lens_domain_is_exact() {
+        assert_exact("abs in ..=60", "-50..=50", N::I008);
+    }
+
+    #[test]
+    fn set_inside_the_domain_has_none() {
+        let accepted = resolved("10..=50", N::U008);
+        let api = resolved("..=100", N::U008);
+        let escapes = refine_escapes(&accepted, &api, Span::call_site());
+        assert!(escapes.is_ok(), "{:?}", escapes.err());
+
+        assert!(escapes.unwrap().is_none());
+    }
+}
+
 /// Types too wide to enumerate: the form agrees with `contains` at every
 /// segment start, one value either side, one modulus either side, the
 /// type's ends, and zero.

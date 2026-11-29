@@ -24,9 +24,8 @@ mod __port {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "Port: `",
-                            ::core::stringify!($value),
-                            "` not in 1..=1023 | 49_152..=65_535"
+                            "Port: literal not in 1..=1023 | 49_152..=65_535: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -41,9 +40,8 @@ mod __port {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "Port: `",
-                        ::core::stringify!($value),
-                        "` not in 1..=1023 | 49_152..=65_535"
+                        "Port: literal not in 1..=1023 | 49_152..=65_535: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -1808,6 +1806,24 @@ mod __port {
                 let s = t as u16;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "1..=1023 | 49_152..=65_535";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self({
+                let value = 1;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("Port: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+            });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self({
+                let value = u16::MAX;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("Port: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+            });
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
@@ -3240,7 +3256,7 @@ mod __packet {
                     ::core::result::Result::Ok(value) => {
                         value.__typekin_lit_8b71a21cb91fb41a();
                         value
-                    }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: `", ::core::stringify!($value), "` not in 1.."),),
+                    }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
                 }
             }
         };
@@ -3250,7 +3266,7 @@ mod __packet {
                     ::core::result::Result::Ok(value) => {
                         value.__typekin_lit_8b71a21cb91fb41a();
                         value
-                    }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: `", ::core::stringify!($value), "` not in 1.."),),
+                    }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
                 }
             }
         };
@@ -3260,7 +3276,7 @@ mod __packet {
                     ::core::result::Result::Ok(value) => {
                         value.__typekin_lit_8b71a21cb91fb41a();
                         value
-                    }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: `", ::core::stringify!($value), "` not in 1.."),),
+                    }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
                 };
                 VALUE
             }
@@ -5074,6 +5090,108 @@ mod __packet {
                 else {
                     Err(())
                 };
+            }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "1..";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = {
+                let () = <Packet<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                Self(
+                    {
+                        let value = 1;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Packet: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    },
+                    core::marker::PhantomData,
+                )
+            };
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = {
+                let () = <Packet<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                Self(
+                    {
+                        let value = u32::MAX;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Packet: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    },
+                    core::marker::PhantomData,
+                )
+            };
+            #[doc = " `raw` clamped into the domain `1..`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn make_clamped(raw: u32) -> Self {
+                let raw = if raw < 1 { 1 } else { raw };
+                debug_assert!((raw >= (1)), "typekin clamp violated",);
+                return {
+                    let () = <Packet<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(
+                        {
+                            let value = raw;
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!("Packet: zero cannot be stored")
+                            }
+                            unsafe {
+                                core::num::NonZeroU32::new_unchecked(value)
+                            }
+                        },
+                        core::marker::PhantomData,
+                    )
+                };
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `1..`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u32;
+                let raw = if raw < 1 { 1 } else { raw };
+                debug_assert!((raw >= (1)), "typekin clamp violated",);
+                return Some({
+                    let () = <Packet<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(
+                        {
+                            let value = raw;
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!("Packet: zero cannot be stored")
+                            }
+                            unsafe {
+                                core::num::NonZeroU32::new_unchecked(value)
+                            }
+                        },
+                        core::marker::PhantomData,
+                    )
+                });
             }
             #[inline(always)]
             #[track_caller]

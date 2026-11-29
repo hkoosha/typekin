@@ -541,7 +541,7 @@ mod via {
         assert_eq!(
             error,
             "`via` reads the domain of the type it names; give the friend \
-            `Within`, or mark it `typekin` with `Make`"
+            `Within` or `Rescale`, or mark it `typekin` with `Make`"
         );
     }
 
@@ -553,7 +553,7 @@ mod via {
         assert_eq!(
             error,
             "`via` reads the domain of the type it names; give the friend \
-            `Within`, or mark it `typekin` with `Make`"
+            `Within` or `Rescale`, or mark it `typekin` with `Make`"
         );
     }
 

@@ -5673,6 +5673,80 @@ mod __non_zero_serial {
                     Err(())
                 };
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "1..";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self(core::num::Wrapping({
+                let value = 1;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("NonZeroSerial: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU32::new_unchecked(value) }
+            }));
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self(core::num::Wrapping({
+                let value = u32::MAX;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("NonZeroSerial: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU32::new_unchecked(value) }
+            }));
+            #[doc = " `raw` clamped into the domain `1..`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn make_clamped(raw: u32) -> Self {
+                let raw = if raw < 1 { 1 } else { raw };
+                debug_assert!((raw >= (1)), "typekin clamp violated",);
+                return Self(core::num::Wrapping({
+                    let value = raw;
+                    if cfg!(debug_assertions) && value == 0 {
+                        core::panic!("NonZeroSerial: zero cannot be stored")
+                    }
+                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                }));
+            }
+            #[doc = " `value` rounded half away from zero, then clamped into the domain `1..`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
+                    return None;
+                }
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
+                {
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
+                    }
+                    else if fraction <= -0.5 {
+                        whole - 1.0
+                    }
+                    else {
+                        whole
+                    }
+                }
+                else {
+                    value
+                };
+                let raw = rounded as u32;
+                let raw = if raw < 1 { 1 } else { raw };
+                debug_assert!((raw >= (1)), "typekin clamp violated",);
+                return Some(Self(core::num::Wrapping({
+                    let value = raw;
+                    if cfg!(debug_assertions) && value == 0 {
+                        core::panic!("NonZeroSerial: zero cannot be stored")
+                    }
+                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                })));
+            }
             #[inline(always)]
             #[track_caller]
             pub fn try_make(it: u32) -> Result<Self, u32> {

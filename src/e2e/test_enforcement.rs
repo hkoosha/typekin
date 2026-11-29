@@ -258,6 +258,15 @@ mod lax {
     }
 
     #[test]
+    fn checked_next_reports_the_end_of_the_domain() {
+        let last = LaxLap::try_make(100).unwrap();
+
+        let after = last.checked_next();
+
+        assert_eq!(after, None, "{last:?}");
+    }
+
+    #[test]
     fn fallible_ingress_validates() {
         let raw = 101;
 

@@ -47,6 +47,12 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_OTHER_CRATE,
             &WITHIN_POINTER_WIDTH,
             &WITHIN_OF_UNDER_PANIC_AT,
+            &REFINE_CALLBACK_OUTSIDE_DOMAIN,
+            &REFINE_NON_CONST_CALLBACK,
+            &RESCALE_HOLEY_SOURCE,
+            &RESCALE_POINT_SOURCE,
+            &RESCALE_LAX_SOURCE,
+            &RESCALE_GRANTS_NO_MAKE,
             &PACKED_FIELD_TOO_WIDE,
             &PACKED_SIGNED_FIELD_TOO_WIDE,
             &PACKED_NON_ZERO_UNPROVEN,
@@ -68,7 +74,14 @@ pub(crate) const REJECTED_BUILT: Fixture = Fixture {
 };
 
 pub(crate) static BUILT: LazyLock<Checked> = LazyLock::new(|| {
-    return compile(&REJECTED_BUILT, &rejections(&[&WITHIN_GENERIC_TARGET]));
+    return compile(
+        &REJECTED_BUILT,
+        &rejections(&[
+            &WITHIN_GENERIC_TARGET,
+            &REFINE_GENERIC,
+            &RESCALE_GENERIC_TARGET,
+        ]),
+    );
 });
 
 // -------------------------------------------------------------------------
@@ -590,6 +603,153 @@ pub(crate) const WITHIN_GENERIC_TARGET: Rejection = Rejection {
     name: "within_refutes_a_generic_target_where_instantiated",
     expected: "Tagged<D> not within Half: value not in ..=50: 51",
     source: WITHIN_GENERIC_SOURCE,
+};
+
+// -------------------------------------------------------------------------
+// refine
+
+/// `..=200` admits 101 to 200 outside `domain`; `is_even` must reject each
+/// and accepts 102.
+pub(crate) const REFINE_CALLBACK_OUTSIDE_DOMAIN: Rejection = Rejection {
+    name: "refine_refutes_a_callback_accepting_a_value_outside_the_domain",
+    expected: "Wide: refine not within domain: value not in ..=100 accepted by is_even: 102",
+    source: r#"
+const fn is_even(raw: u8) -> bool {
+    return raw % 2 == 0;
+}
+
+#[typekin::integral(
+    domain = ..=100,
+    refine = [domain = ..=200, valid = is_even],
+    without = domain_consts,
+)]
+pub struct Wide(u8);
+"#,
+};
+
+/// The proof calls the callback in a constant, whatever `konst` says.
+pub(crate) const REFINE_NON_CONST_CALLBACK: Rejection = Rejection {
+    name: "refine_needs_a_const_callback_for_values_outside_the_domain",
+    expected: "is_odd_at_runtime` in constants",
+    source: r#"
+fn is_odd_at_runtime(raw: u8) -> bool {
+    return raw % 2 == 1;
+}
+
+#[typekin::integral(
+    konst = none,
+    domain = 2..=100,
+    refine = [domain = ..=50, valid = is_odd_at_runtime],
+    without = domain_consts,
+)]
+pub struct Odd(u8);
+"#,
+};
+
+/// A generic type proves where a constructor is instantiated, which only a
+/// build reaches; `cargo check` accepts the same code
+/// (`test_compile_pass`). `no_mangle` makes `wide` a codegen root of the
+/// private case module.
+pub(crate) const REFINE_GENERIC_SOURCE: &str = r#"
+const fn is_negative(raw: i8) -> bool {
+    return raw < 0;
+}
+
+#[typekin::integral(
+    domain = -50..=50,
+    refine = [domain = -100..=0, valid = is_negative],
+    without = domain_consts,
+)]
+pub struct Tagged<D>(i8);
+
+pub struct In;
+
+#[unsafe(no_mangle)]
+pub fn wide(raw: i8) -> Option<Tagged<In>> {
+    return Tagged::try_make(raw).ok();
+}
+"#;
+
+pub(crate) const REFINE_GENERIC: Rejection = Rejection {
+    name: "refine_refutes_a_generic_type_where_instantiated",
+    expected: "Tagged: refine not within domain: value not in -50..=50 accepted by is_negative: -100",
+    source: REFINE_GENERIC_SOURCE,
+};
+
+// Rescale
+
+/// A wrapper source's hull comes from its published form, which must be
+/// one interval.
+pub(crate) const RESCALE_HOLEY_SOURCE: Rejection = Rejection {
+    name: "rescale_rejects_a_source_with_holes",
+    expected: "cannot rescale Sparse onto Percent: the domain of Sparse is not one interval",
+    source: r#"
+#[typekin::integral(domain = ..=10 | 20..=30)]
+pub struct Sparse(u8);
+
+#[typekin::integral(domain = ..=100, friend = _(Sparse) -> Rescale)]
+pub struct Percent(u8);
+"#,
+};
+
+pub(crate) const RESCALE_POINT_SOURCE: Rejection = Rejection {
+    name: "rescale_rejects_a_source_of_one_value",
+    expected: "cannot rescale Lone onto Percent: the domain of Lone holds a single value",
+    source: r#"
+#[typekin::integral(domain = {7})]
+pub struct Lone(u8);
+
+#[typekin::integral(domain = ..=100, friend = _(Lone) -> Rescale)]
+pub struct Percent(u8);
+"#,
+};
+
+/// A `lax` source publishes no form: release builds hold values outside
+/// its hull.
+pub(crate) const RESCALE_LAX_SOURCE: Rejection = Rejection {
+    name: "rescale_rejects_a_lax_source",
+    expected: "cannot rescale Loose onto Percent: Loose has enforcement = lax, so release builds can hold values outside its domain",
+    source: r#"
+#[typekin::integral(domain = ..=200, enforcement = lax)]
+pub struct Loose(u8);
+
+#[typekin::integral(domain = ..=100, friend = _(Loose) -> Rescale)]
+pub struct Percent(u8);
+"#,
+};
+
+/// `Rescale` grants no `Make`: `of` would cast the source, not scale it.
+pub(crate) const RESCALE_GRANTS_NO_MAKE: Rejection = Rejection {
+    name: "rescale_friend_takes_no_of",
+    expected: "the trait bound `u64: rescale_friend_takes_no_of::__percent::_::Make` is not satisfied",
+    source: r#"
+#[typekin::integral(domain = ..=100, friend = _(u64) -> Rescale)]
+pub struct Percent(u8);
+
+pub fn percent(raw: u64) -> Percent {
+    return Percent::of(raw);
+}
+"#,
+};
+
+/// A generic target reads a wrapper source's hull where it is
+/// instantiated. `no_mangle` makes `carried` a codegen root of the private
+/// case module.
+pub(crate) const RESCALE_GENERIC_TARGET: Rejection = Rejection {
+    name: "rescale_rejects_a_generic_target_where_instantiated",
+    expected: "cannot rescale Sparse onto Carried: the domain of Sparse is not one interval",
+    source: r#"
+#[typekin::integral(domain = ..=10 | 20..=30)]
+pub struct Sparse(u8);
+
+#[typekin::integral(domain = ..=100, friend = _(Sparse) -> Rescale)]
+pub struct Carried<D>(u8);
+
+#[unsafe(no_mangle)]
+pub fn carried(sparse: Sparse) -> Carried<u8> {
+    return Carried::rescale(sparse);
+}
+"#,
 };
 
 // -------------------------------------------------------------------------

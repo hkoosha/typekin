@@ -3,7 +3,7 @@
 - Status: Accepted (implemented)
 - Date: 2026-11-04
 - Related: `src/zz_domain.rs` (EBNF module doc), `src/zz_domain_int.rs`,
-  `src/zz_domain_float.rs`, `src/zz_lib.rs` (`set`, D12 order), `src/text.rs`,
+  `src/zz_domain_float.rs`, `src/zz_lib.rs` (`set`, check order), `src/text.rs`,
   README domain section, AGENTS.md:121-132; ADR 0002 (literals), ADR 0003
   (closure proofs), ADR 0004 (floats), ADR 0021 (text), ADR 0041 (`refine`)
 
@@ -26,8 +26,8 @@ like what they meant or prevented some of that analysis.
   a lone value needs braces: `{5}`.
 - Constants are literals, `<prim>::MIN`/`MAX` (`u32::MAX` is accepted, a bare
   `MAX` is not) and the float constants. User constants, parenthesized constants
-  (`(1)..5`, D17) and arithmetic (`1..10 - 2`) are errors. There is no
-  difference operator; write `& !{…}`.
+  (`(1)..5`) and arithmetic (`1..10 - 2`) are errors. There is no difference
+  operator; write `& !{…}`.
 - Precedence: `&` binds tighter than `|`, as in Rust and in logic. That is the
   only precedence rule; every other ambiguity is an error that asks for
   parentheses.
@@ -36,15 +36,15 @@ like what they meant or prevented some of that analysis.
   `closed` operand is unambiguous, so `!1..5` is accepted.
 - Normalization never adds a comparison. Redundant `!{c}` are dropped, and rule
   N8 turns a `!{c}` at an interval end into an exclusive end.
-- A domain that admits every value or none is an error (D11).
-- The domain is checked before `valid` callbacks (D12): callbacks only ever see
+- A domain that admits every value or none is an error.
+- The domain is checked before `valid` callbacks: callbacks only ever see
   in-domain values, and the cheap rejection runs first.
 - Lenses are a whitelist of pure, total functions (`abs`, `count_ones`,
   `rem_euclid(c)`, `isqrt` for unsigned, …). `pow`, `ilog*`, signed `isqrt`,
   `checked_*`/`wrapping_*`/ `saturating_*`, `powi`, transcendentals and
   arbitrary calls are rejected; use `valid = path`.
 - Float divisors (`mul`, `rem_euclid`, `div_euclid`) must be exactly the written
-  decimal (D13); `mul(0.1)` is an error.
+  decimal; `mul(0.1)` is an error.
 - The grammar is an EBNF in the `//!` module doc of `zz_domain.rs`. It is the
   source of truth; the "In plain words" section after it may lag behind.
 - Text domains use braces too (`{"a", "b"}`) but keep their own parser
@@ -65,7 +65,7 @@ like what they meant or prevented some of that analysis.
    `Int::{Negative, NonNegative}` still stores bounds this way.
 
 4. A logical expression replaced the lists: `(1..12 || 87..) && !=10 && !%3`
-   (float-plan, user-approved breaking change).
+   (user-approved breaking change).
 
 5. Commit `13703fb` introduced today's set notation. The user had called the
    logical syntax "made up". The complaints:
@@ -115,10 +115,10 @@ like what they meant or prevented some of that analysis.
 - **`powi` and transcendentals.** "Membership would depend on the opt-level or
   the platform."
 - **`pow` as a lens.** It can overflow.
-- **Parenthesized constants (accepted with lookahead, D17).** Ambiguous with
+- **Parenthesized constants (accepted with lookahead).** Ambiguous with
   grouping, and with no arithmetic nothing needs them.
-- **Accepting tautologies and contradictions silently (D11).** Rejected;
-  `domain = ..` is an error, while `..` inside a larger expression is fine.
+- **Accepting tautologies and contradictions silently.** Rejected; `domain = ..`
+  is an error, while `..` inside a larger expression is fine.
 - **Keeping `[..]` beside the expression syntax, or migration diagnostics.**
   AGENTS.md forbids compatibility shims and migration diagnostics, and the user
   declined them.
@@ -146,19 +146,18 @@ like what they meant or prevented some of that analysis.
   `Within` forms, and compared with the shared subset check
   (`zz_domain_within::check_refines`); a violation fails at the `refine`
   expression with a counterexample, and a domain without a form or a check over
-  budget fails with the reason. D11 applies to `refine` alone too.
+  budget fails with the reason. A `refine` that admits every value or none is an
+  error on its own too.
 - `refine` needs a `domain` beside it, is integral only (floats, `text`, facets,
-  and `packed` reject it), and is checked before callbacks in the D12 order, as
-  `domain` is. Generated documentation and failure messages show the accepted
-  domain as written; the "Cannot fail validation" doc lines show `domain`.
+  and `packed` reject it), and is checked before callbacks, as `domain` is.
+  Generated documentation and failure messages show the accepted domain as
+  written; the "Cannot fail validation" doc lines show `domain`.
 
 ## Sources
 
-- `git show 66ecab3:float-plan.md`: §2.7, §5.5, §5.7, §12, D10–D17.
 - Commit `13703fb` "domain syntax".
 - omp session 01a1a64c (2026-11-04): set-notation session, turns 1–7.
-- `66ecab3:float-plan.md`, `master@8d41b61:PLAN.md`, `ceaa744:PLAN_REFACTOR.md`,
-  `bfd34d0:crates/typekin/README.md`.
+- `bfd34d0:crates/typekin/README.md`.
 - omp session 01a107be (2026-10-04): `+` removal, const-only bounds,
   sign+magnitude.
 - Commits `6a9e880`, `13703fb`, `c819096`, `5d21fb1`, `e9b5728`.

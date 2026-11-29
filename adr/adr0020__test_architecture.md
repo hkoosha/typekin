@@ -4,7 +4,7 @@
 - Date: 2026-11-04
 - Related: `src/e2e` (`test_*.rs`, `fx_*.rs`, `machinery/`, `mod.rs`),
   `src/unit`, `.config/nextest.toml`, `justfile` (`test`, `test-fast`),
-  AGENTS.md (test rules), `master@23254e2:PLAN_3.md`; ADR 0019
+  AGENTS.md (test rules); ADR 0019
 
 ## Context
 
@@ -91,13 +91,13 @@ failures did not say what broke.
 
 - Three fast proof tests (proven division, proven core-int method, unproven add
   keeps validation) were deleted in the move; only the slow set's asm covers
-  them. Tracked in `master@23254e2:PLAN_3.md`.
+  them.
 - `test-all` aliases `test-slow`, so it runs neither cross nor wasm32 tests;
   flagged, unanswered.
 - `test_hide` may no longer cover a private type hidden by `hide_in` [INFERENCE,
   unverified].
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phase 8)
+## Amendment 2026-11-28 (implemented)
 
 - Miri runs over the generated `unsafe` forms (`unsafe_code = allow`, the
   default) as their own feature-gated module set (`src/e2e/test_miri.rs`); a

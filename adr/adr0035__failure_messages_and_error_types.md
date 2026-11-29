@@ -2,10 +2,9 @@
 
 - Status: Accepted (amended 2026-11-28 and 2026-11-29)
 - Date: 2026-11-28
-- Related: `arena/PLAN_ERROR_MSG.md`, `master@23254e2:PLAN_1.md` L31 and L32,
-  `PLAN_2.md` G3 and G4, ADR 0019 (assembly verification), ADR 0021 (text
-  model), ADR 0026 (no backtraces in errors), ADR 0028 (`panic_at`), ADR 0033
-  (operation model)
+- Related: ADR 0019 (assembly verification), ADR 0021 (text model), ADR 0026 (no
+  backtraces in errors), ADR 0028 (`panic_at`), ADR 0033 (operation model), ADR
+  0036 (enforcement)
 
 ## Context
 
@@ -27,7 +26,7 @@ in a crate with many wrappers did not say which one failed.
   `friend value`); the verdict is the validation: `not in {domain as written}`,
   `rejected by {last segment, ...}`, both, a text literal set, or packed's
   `has unclaimed bits set or an invalid field`. `#[track_caller]` already gives
-  the line, so operators share one message (D1).
+  the line, so operators share one message.
 - Panics stay where they were: operators panic inside `_or_panic`, so a custom
   `_or_panic` still intercepts them. `translate` only decides whether a form
   panics (`Translation::Unwrap` lost its message).
@@ -49,7 +48,7 @@ in a crate with many wrappers did not say which one failed.
   Accepted at the integral and float roots, the fixed-profile entry points,
   `text`, `packed`, and bitflag's `integral = [..]`.
 
-- **No return type grows (D8).** Where today's error carries a value, the enum
+- **No return type grows.** Where today's error carries a value, the enum
   carries it in the same size; where it is `()`, a zero-sized error with one
   message takes its place:
 
@@ -59,22 +58,22 @@ in a crate with many wrappers did not say which one failed.
   | operators, `Sum`, `Product` below `anything` | `Result<_, Option<Raw>>` | `Result<_, Name>` |
   | `FromStr::Err` | `()` | `{Type}ParseError` |
   | text `try_*`, `map` | `Result<_, ()>` | `Result<_, Name>` (zero-sized) |
-  | `try_into_*`, `TryInto` | `Result<_, ()>` | unchanged (D2c) |
+  | `try_into_*`, `TryInto` | `Result<_, ()>` | unchanged |
 
 - The enum has `Invalid(Raw)` where there is validation and `Arithmetic` below
   `panic_at = anything`; which variants exist follows the configuration, not a
-  reachability analysis (D2e). `message()` is `const` like `try_make` and
-  returns the Layer 0 literal; `Display` writes the two literals around the
-  value (since 2026-11-29: the literal, then `:` and the value); every error
-  implements `core::error::Error`. None is generic: payloads are raw types.
+  reachability analysis. `message()` is `const` like `try_make` and returns the
+  Layer 0 literal; `Display` writes the two literals around the value (since
+  2026-11-29: the literal, then `:` and the value); every error implements
+  `core::error::Error`. None is generic: payloads are raw types.
 
 - The error types are emitted beside the item, outside the lint scope where
   callers could not name them, with the item's visibility, and re-exported under
   `hide_in` (`Envelope::beside`). The bitflag value type's are `pub`, as the
   value type is.
 
-- A rejected text candidate is still dropped (D3); a caller who needs the
-  rejected value parses the primitive and calls `try_make`.
+- A rejected text candidate is still dropped; a caller who needs the rejected
+  value parses the primitive and calls `try_make`.
 
 ## Evidence
 
@@ -107,11 +106,11 @@ in a crate with many wrappers did not say which one failed.
 
 - **One message per operator.** `#[track_caller]` already names the line.
 - **Reporting which conjunct failed, or splitting `Arithmetic`.** Either adds a
-  comparison to every validation (D2a, D2b).
+  comparison to every validation.
 - **`&'static str` in the enum.** It doubles the payload; `message()` matches on
-  the variant instead (D2d).
+  the variant instead.
 - **The bad value in panic messages.** Formatting at run time; only `Display`
-  writes the value, and only when the caller formats (D2f).
+  writes the value, and only when the caller formats.
 - **The enum for `try_into_*`.** It grows `u32 → u8` from 2 to 8 bytes, and a
   zero-sized error with one message per wrapper could not name the target.
 - **A caller-supplied or crate-wide error type.** Callers combine errors with
@@ -129,7 +128,7 @@ in a crate with many wrappers did not say which one failed.
   2026-11-29 it appends the value, see the amendment).
 - Bitflag's enum `FromStr` keeps `()`: `error` configures the value type.
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented)
+## Amendment 2026-11-28: check levels (implemented)
 
 - `strict`'s integer prechecks panic with the existing `Failure::Arithmetic` and
   `Failure::Overflow` rows, and the `lax` guard asserts with the literal of the
@@ -139,7 +138,7 @@ in a crate with many wrappers did not say which one failed.
   with a new row, `Failure::TextIndex` ("`{Type}`: index outside the text or
   inside a character"), since no existing row describes an index (ADR 0021).
 
-## Amendment 2026-11-29: the message format, your own words, and reasons (`PLAN_2.md` G3, G4)
+## Amendment 2026-11-29: the message format, your own words, and reasons
 
 ### Context
 
@@ -178,7 +177,7 @@ was embedded in a quoted log or JSON field.
   |---|---|
   | panic (any kind), `message()` | none |
   | `Invalid(raw)`'s `Display` | value |
-  | text error's `Display` (`Rejected(reason)`) | reason (the error does not keep the candidate, D3) |
+  | text error's `Display` (`Rejected(reason)`) | reason (the error does not keep the candidate) |
   | Serde rejection (integral, float, packed, bitflag value and enum) | value |
   | Serde rejection (text) | value, then reason |
   | literal macro | the literal's tokens as written |
@@ -201,10 +200,11 @@ was embedded in a quoted log or JSON field.
   generated proofs are panics of generated code, so they are in scope: a static
   head, the counterexample or reason after `: `, no quote or backtick
   (`Byte not within Positive: value not in 1..: 0`,
-  `Version does not fit bits 10..16 of Header: value needs more than 6 bits: 64`,
-  `cannot prove Wide within Narrow: the domain of Wide uses count_ones, which is opaque to subdomain proofs`,
   `cannot prove non_zero for Flags: every field admits zero`,
   `Loose uses enforcement = lax and publishes no domain; remove typekin`). A
+  packed field that does not fit appends the value after the bits it needs
+  (`…: value needs more than 6 bits: 64`), and a proof that cannot run appends
+  its reason (`cannot prove Wide within Narrow: the domain of Wide uses …`). A
   `Within` refutation's verdict is the target's validation as its own messages
   write it (`value rejected by not_seven: 7`). The published
   `__TYPEKIN_WITHIN_V1_WHY` reasons use the same wording, and so do the
@@ -224,7 +224,7 @@ was embedded in a quoted log or JSON field.
   Each is a static literal: no placeholders, not blank, and a quote or backtick
   in it is an error at the literal.
 
-- **Reasons (G4).** A text callback may be `check -> Reason`, a
+- **Reasons.** A text callback may be `check -> Reason`, a
   `fn(&str) -> Result<(), Reason>` with `Reason: Display`. Typekin cannot see a
   callback's signature, so the reason type is written in the configuration,
   after the arrow a function signature would use; every reason callback of one
@@ -240,10 +240,10 @@ was embedded in a quoted log or JSON field.
   - With `error = ()` the error stays `()`; the Serde rejection still appends
     the reason.
   - Panics (`of`, `+`, `with = default_or_panic`) keep the static part.
-  - **Deviation from D8.** Such an error is as large as `Reason` (plus a tag),
-    so text's `Result` grows beyond the candidate-free zero-sized error for
-    these callbacks only, by the consumer's choice of a reason; a callback
-    without a reason keeps the zero-sized error.
+  - **Deviation from "No return type grows".** Such an error is as large as
+    `Reason` (plus a tag), so text's `Result` grows beyond the candidate-free
+    zero-sized error for these callbacks only, by the consumer's choice of a
+    reason; a callback without a reason keeps the zero-sized error.
 
 - Integral `valid` callbacks stay `bool`: `-> Reason` there is an error at the
   arrow.
@@ -277,5 +277,5 @@ was embedded in a quoted log or JSON field.
 
 ## Sources
 
-- omp session 2026-11-28 (`arena/PLAN_ERROR_MSG.md`, its implementation and the
-  measurements above)
+- omp session 2026-11-28 (the design, its implementation and the measurements
+  above)

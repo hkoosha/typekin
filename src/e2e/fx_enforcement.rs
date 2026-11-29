@@ -49,6 +49,11 @@ pub(crate) struct LaxPercent(u8);
 #[typekin::sequential(konst = none, enforcement = lax)]
 pub(crate) struct LaxTicket(u8);
 
+/// A `lax` counter: `checked_next` reports what `next` would only check
+/// with debug assertions.
+#[typekin::counter(konst = none, enforcement = lax, domain = ..=100)]
+pub(crate) struct LaxLap(u8);
+
 /// A `lax` domain that would narrow the lossless conversions.
 #[typekin::integral(konst = none, enforcement = lax, domain = ..=255)]
 pub(crate) struct LaxByte(u16);

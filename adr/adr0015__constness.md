@@ -4,8 +4,8 @@
 - Date: 2026-11-04
 - Related: `src/zz_lib.rs` (`Konst`, `Konsts::is_stable`), `src/zz_flags.rs`
   (`konst_for`), `src/integral_cfg.rs` (`helper_konst`, `embed_konst`),
-  `src/integral_forward.rs`, `Cargo.toml`, `master@23254e2:PLAN_3.md`,
-  PHILOSOPHY.md "Constness Is Public API", ADR 0002, ADR 0009, ADR 0021
+  `src/integral_forward.rs`, `Cargo.toml`, PHILOSOPHY.md "Constness Is Public
+  API", ADR 0002, ADR 0009, ADR 0021
 
 ## Context
 
@@ -32,7 +32,7 @@ Constness is public API, so typekin must not change it behind the caller's back.
   const" error of its own. It emits what was configured, and rustc reports the
   non-const call.
 - Validation helpers are `const` only when a const item uses them, or when there
-  is no validation (`helper_konst`, D16).
+  is no validation (`helper_konst`).
 - `text` and `bitflag` use the same tri-state. Bitflag passes its `Konst` and
   every resolved `konst_*` on to its nested integral. `integral = [konst = …]`
   inside a bitflag is rejected, and conflicting forwarded flags get a diagnostic
@@ -70,7 +70,7 @@ Constness is public API, so typekin must not change it behind the caller's back.
 - **Stable policy repeated at each emitter / string registries `KONST_FLAGS`.**
   These were replaced by the single typed `Konsts` enum. Flags that belong to
   another macro are rejected.
-- **`rust-version` 1.90 (also 1.86/1.94 considered).** "D8's 1.90 floor covered
+- **`rust-version` 1.90 (also 1.86/1.94 considered).** The 1.90 floor "covered
   floats only — the default integral output (`core_int`'s `highest_one`, …)
   already fails on 1.96." The crate ships 1.97.
 
@@ -83,7 +83,7 @@ Constness is public API, so typekin must not change it behind the caller's back.
 - (Two open points listed here, the `nightly` feature and `with_const_map_fn`,
   are settled by the 2026-11-29 amendment.)
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phases 2 and 4)
+## Amendment 2026-11-28 (implemented)
 
 - Checked forms are `checked_op<R>` through `{Op}Rhs`, `const` exactly when
   their operator is, so stable `const` code lost the former `checked_*` forwards
@@ -107,10 +107,8 @@ Constness is public API, so typekin must not change it behind the caller's back.
 - omp sessions 01a14166 (2026-10-15), 01a16f69 (2026-10-24), 01a17ef7
   (2026-10-27), 01a14f2a (2026-10-18); 01a14d75 (2026-10-18), 01a0f766
   (2026-10-01); 01a11d13 (2026-10-08)
-- `66ecab3:float-plan.md` (D8, D16, §12), `master@8d41b61:PLAN.md` §2,
-  `8d41b61:PHILOSOPHY.md`, `bfd34d0:crates/typekin/README.md`,
-  `master@23254e2:PLAN_3.md`; commits da5904a, 5a5424d
-- Commits 5cb75a7, 184d932, 8deb1e7, df99e66; `6a9e880:float-plan.md` D8, D16,
-  §12
+- `8d41b61:PHILOSOPHY.md`, `bfd34d0:crates/typekin/README.md`; commits da5904a,
+  5a5424d
+- Commits 5cb75a7, 184d932, 8deb1e7, df99e66
 - `bfd34d0:crates/typekin/README.md` ("Const mode"), `5d21fb1:NUTYPE.md`
   (Surface table, "Const" row)

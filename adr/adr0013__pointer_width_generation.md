@@ -5,9 +5,8 @@
 - Related: `src/integral.rs` (`pointer_width_cfg`, `cast_targets`),
   `src/zz_values.rs` (`can_safe_cast_to`), `src/integral_items.rs`,
   `src/integral_friend.rs`, `src/zz_domain_int.rs`, `src/unit`,
-  `src/e2e/fx_pointer_width_compile.rs`, `src/lib.rs` cross-compilation docs,
-  `arena/fin/PLAN_WITHIN.md`; ADR 0006 (domain), ADR 0011 (NonZero storage), ADR
-  0022 (integral API)
+  `src/e2e/fx_pointer_width_compile.rs`, `src/lib.rs` cross-compilation docs;
+  ADR 0006 (domain), ADR 0011 (NonZero storage), ADR 0022 (integral API)
 
 ## Context
 
@@ -65,7 +64,7 @@ conversions and wrong domain checks.
 - wasm32 fixtures need the wasm32 target and run in the slow set (default
   features, `src/e2e/mod.rs`).
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phase 7)
+## Amendment 2026-11-28 (implemented)
 
 - Enum storage needs the same hull at every pointer width, or the wrapper keeps
   its other storage (ADR 0038).

@@ -1,16 +1,15 @@
 # ADR 0040: Friends with a typekin domain, replacing blind trust
 
-- Status: Implemented (`master@23254e2:PLAN_1.md` Phase 4b; text friends Phase
-  10)
+- Status: Implemented
 - Date: 2026-11-28
-- Related: `master@23254e2:PLAN_1.md` §3.7, §5 (L17-L20, L38), §7 (Q30-Q33);
-  `src/zz_friend.rs` (`Capability`, per-site tables, `check_within`, protocol
-  emission), `src/friendship.rs`, `src/integral_friend.rs` (friend `Make`),
-  `src/integral_items.rs` (`_blind_trust`), `src/text.rs` (`_blind_trust`),
-  `src/zz_hide.rs` (`blind_trust_visibility`), `src/integral_within.rs`
-  (`make_within_source`), `src/zz_domain_within.rs` (`Opaque`), `src/zz_lib.rs`
-  (`Validation`), `examples/my_blind_trust.rs`; ADR 0005, ADR 0008, ADR 0009,
-  ADR 0014, ADR 0021, ADR 0024, ADR 0028, ADR 0036, ADR 0039
+- Related: `src/zz_friend.rs` (`Capability`, per-site tables, `check_within`,
+  protocol emission), `src/friendship.rs`, `src/integral_friend.rs` (friend
+  `Make`), `src/integral_items.rs` (`_blind_trust`), `src/text.rs`
+  (`_blind_trust`), `src/zz_hide.rs` (`blind_trust_visibility`),
+  `src/integral_within.rs` (`make_within_source`), `src/zz_domain_within.rs`
+  (`Opaque`), `src/zz_lib.rs` (`Validation`), `examples/my_blind_trust.rs`; ADR
+  0005, ADR 0008, ADR 0009, ADR 0014, ADR 0021, ADR 0024, ADR 0028, ADR 0036,
+  ADR 0039
 
 ## Context
 
@@ -23,19 +22,18 @@ wholly inside the target's, and nothing covers partial overlap.
 
 ## Decision
 
-- **Blind trust goes (L17)** in every family: `Capability::Unsafe` and its
-  `implies` row, the `unsafe trait`/`unsafe impl` protocol emission and
-  standalone `friends`' share of it, `with_blind_trust`
-  (`IntegralFlag::WithBlindTrust`, `TextFlag::WithBlindTrust`), the
-  `_blind_trust` constructors with `blind_trust_visibility` and
-  `IntegralName::BlindTrust`, the `Within`-beside-`unsafe` diagnostic
-  (`check_within`), `settle_panic_at`'s rejection of both, and
-  `examples/my_blind_trust.rs` with its fixtures and tests.
+- **Blind trust goes** in every family: `Capability::Unsafe` and its `implies`
+  row, the `unsafe trait`/`unsafe impl` protocol emission and standalone
+  `friends`' share of it, `with_blind_trust` (`IntegralFlag::WithBlindTrust`,
+  `TextFlag::WithBlindTrust`), the `_blind_trust` constructors with
+  `blind_trust_visibility` and `IntegralName::BlindTrust`, the
+  `Within`-beside-`unsafe` diagnostic (`check_within`), `settle_panic_at`'s
+  rejection of both, and `examples/my_blind_trust.rs` with its fixtures and
+  tests.
 
-- **Replacement (L18): a marker on the friend declaration** (Q32, answered
-  2026-11-28), outside the capability list:
-  `friend = typekin _(Percent) -> Math`. It says the friend is a typekin type
-  with a generated domain.
+- **Replacement: a marker on the friend declaration** (decided 2026-11-28),
+  outside the capability list: `friend = typekin _(Percent) -> Math`. It says
+  the friend is a typekin type with a generated domain.
   - It is a property of the friend, not a capability: it applies to whatever the
     friend can do, construction (`Make`) and, where useful, the right-hand side
     of `Math` and `Bit`.
@@ -43,7 +41,7 @@ wholly inside the target's, and nothing covers partial overlap.
     whole type.
   - A friend without the hidden `__TYPEKIN_WITHIN_V1_*` constants (not a typekin
     type, or `without = within_source`) fails to compile at the marker. A `lax`
-    friend publishes none (L38) and fails too.
+    friend publishes none and fails too.
   - A friend whose published form is `Opaque` (callbacks, lenses, caps) gets
     full validation, apart from what its 8-bit table proves.
 
@@ -53,27 +51,27 @@ wholly inside the target's, and nothing covers partial overlap.
   `panic_at = anything` construction through it is `try_of`, and `of` keeps
   taking `Within` friends only (ADR 0028).
 
-- **Per check (Q31, answered 2026-11-28).** The target's validation splits into
-  its top-level conjuncts (domain atoms, each callback; `Validation`). For each
+- **Per check (decided 2026-11-28).** The target's validation splits into its
+  top-level conjuncts (domain atoms, each callback; `Validation`). For each
   conjunct rustc computes a constant from the friend's published form, with the
   `Within` subset check, saying whether the friend's domain implies it; the
   conjunct is emitted as `IMPLIED || check(raw)`, which rustc folds. The 8-bit
   table gives exact answers for `u8`/`i8` friends. The subset check and the
-  forms need formal evidence (ADR 0003, Q10).
+  forms need formal evidence (ADR 0003, written proofs only).
 
-- **`Within` (Q33, answered 2026-11-28)** is the marker plus the requirement
-  that nothing is left to check; it fails to compile otherwise, as today.
+- **`Within` (decided 2026-11-28)** is the marker plus the requirement that
+  nothing is left to check; it fails to compile otherwise, as today.
 
-- **The friend's domain is always trusted (L19).** Typekin never checks what
-  that domain guarantees, even when user `unsafe` code built an invalid friend
-  value. Two limits: the safe storage path still tests zero for `NonZero`
-  storage (LLVM folds it where the friend's storage tells it the value is not
-  zero, ADR 0038; U2 removes it under `unsafe_code = allow`, the default, ADR
-  0039); and a `lax` friend is rejected (above).
+- **The friend's domain is always trusted.** Typekin never checks what that
+  domain guarantees, even when user `unsafe` code built an invalid friend value.
+  Two limits: the safe storage path still tests zero for `NonZero` storage (LLVM
+  folds it where the friend's storage tells it the value is not zero, ADR 0038;
+  U2 removes it under `unsafe_code = allow`, the default, ADR 0039); and a `lax`
+  friend is rejected (above).
 
-- **Which capabilities imply `Make` (L20; Q30, answered 2026-11-28).** A
-  capability implies `Make` only where it already reaches the friend's value
-  through valid operations, so `Make` adds no power. `Math` and `Bit` imply it
+- **Which capabilities imply `Make` (decided 2026-11-28).** A capability implies
+  `Make` only where it already reaches the friend's value through valid
+  operations, so `Make` adds no power. `Math` and `Bit` imply it
   unconditionally; that `Make` validates the friend's value like any other, and
   a domain-aware friend skips only what its domain guarantees:
 
@@ -93,10 +91,10 @@ wholly inside the target's, and nothing covers partial overlap.
   target's domain; `Math` has implied `Make` without that condition since ADR
   0008.
 
-- **Text** lost blind trust in Phase 4b; `master@23254e2:PLAN_1.md` Phase 10
-  added text friends with a typekin text domain,
-  `friend = typekin _(Source) -> Make`, where every source literal must lie in
-  the target's literal domain (ADR 0021 amendment 2026-11-29).
+- **Text** lost blind trust with the other families; text friends with a typekin
+  text domain came later, `friend = typekin _(Source) -> Make`, where every
+  source literal must lie in the target's literal domain (ADR 0021 amendment
+  2026-11-29).
 
 ## Rejected alternatives
 
@@ -107,7 +105,7 @@ wholly inside the target's, and nothing covers partial overlap.
 - **Requiring containment.** That is `Within`; partial overlap still saves the
   implied checks.
 - **Checking a trusted friend's domain anyway.** Repeats the work the marker
-  exists to skip (L19).
+  exists to skip.
 
 ## Implementation notes (2026-11-29)
 
@@ -146,15 +144,13 @@ wholly inside the target's, and nothing covers partial overlap.
 
 ## Consequences
 
-- An invalid friend value built with user `unsafe` passes through unchecked
-  (L19), and is UB in the target under `unsafe_code = allow` (ADR 0039).
-- Removing blind trust can land at any time after Phase 0
-  (`master@23254e2:PLAN_1.md` Phase 4b); AGENTS.md's blind-trust rules and its
-  naming-rule example go in Phase 9, PHILOSOPHY.md's passage with them.
+- An invalid friend value built with user `unsafe` passes through unchecked, and
+  is UB in the target under `unsafe_code = allow` (ADR 0039).
+- AGENTS.md's blind-trust rules and its naming-rule example go with blind trust,
+  and PHILOSOPHY.md's passage with them.
 - [INFERENCE] Text's `Rel` on `Self` generates nothing today (`make_comparison`
-  is unconditional; `master@23254e2:PLAN_9.md` B7).
+  is unconditional).
 
 ## Sources
 
-- `master@23254e2:PLAN_1.md` §3.7 (2026-11-08, reworked 2026-11-28); the user's
-  answers of 2026-11-08 (L17-L20) and 2026-11-28 (Q30-Q33)
+- The user's answers of 2026-11-08 and 2026-11-28

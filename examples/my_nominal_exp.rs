@@ -361,9 +361,8 @@ mod __header_words {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "HeaderWords: `",
-                            ::core::stringify!($value),
-                            "` not in 5..=15"
+                            "HeaderWords: literal not in 5..=15: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -378,9 +377,8 @@ mod __header_words {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "HeaderWords: `",
-                        ::core::stringify!($value),
-                        "` not in 5..=15"
+                        "HeaderWords: literal not in 5..=15: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -444,6 +442,28 @@ mod __header_words {
             pub const fn raw(self) -> u8 {
                 return self.0 as u8;
             }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "5..=15";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self =
+                Self(match __HeaderWordsStorage::__typekin_store(5) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!(
+                            "HeaderWords: value outside the stored range"
+                        )
+                    }
+                });
+            #[doc = " The largest valid value."]
+            pub const MAX: Self =
+                Self(match __HeaderWordsStorage::__typekin_store(15) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!(
+                            "HeaderWords: value outside the stored range"
+                        )
+                    }
+                });
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if it >= 5 && it <= 15 {

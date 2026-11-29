@@ -1,14 +1,11 @@
 # ADR 0039: Opt-out `unsafe` code, and where UB can arise
 
-- Status: Implemented (`master@23254e2:PLAN_1.md` Phase 8); opt-out since
-  2026-11-29
+- Status: Implemented; opt-out since 2026-11-29
 - Date: 2026-11-28
-- Related: `master@23254e2:PLAN_1.md` §4.5, §4.6, §5 (L14, L15), §6 (R11), §7
-  (Q26-Q28); `master@23254e2:PLAN_9.md` B5; `src/integral.rs`
-  (`storage_expression`, `extract`), `src/integral_items.rs` (`_proven`),
-  `src/integral_within.rs` (`_within`), AGENTS.md ("generated code calls no
-  `unsafe`"); ADR 0003, ADR 0004, ADR 0019, ADR 0020, ADR 0022, ADR 0023, ADR
-  0024, ADR 0036, ADR 0038, ADR 0040
+- Related: `src/integral.rs` (`storage_expression`, `extract`),
+  `src/integral_items.rs` (`_proven`), `src/integral_within.rs` (`_within`),
+  AGENTS.md ("generated code calls no `unsafe`"); ADR 0003, ADR 0004, ADR 0019,
+  ADR 0020, ADR 0022, ADR 0023, ADR 0024, ADR 0036, ADR 0038, ADR 0040
 
 ## Context
 
@@ -16,23 +13,23 @@ Generated code is safe today, and no typekin path is UB. Some optimizations have
 no safe form: a hull wider than enum storage (ADR 0038) allows, removing the
 zero test of `NonZero` construction after validation, and signed `/` whose
 `MIN / -1` test no storage removes. The user first wanted an off-by-default
-setting that emits `unsafe` where it gives faster code (L14), and the places
-where UB can arise documented, today and with it (L15). On 2026-11-29 the
-setting became on by default (amendment below); "the opt-in" below means
-`unsafe_code = allow`, now the default.
+setting that emits `unsafe` where it gives faster code, and the places where UB
+can arise documented, today and with it. On 2026-11-29 the setting became on by
+default (amendment below); "the opt-in" below means `unsafe_code = allow`, now
+the default.
 
 ## Decision
 
-- **A wrapper-wide key** (spelling: Q26), `unsafe_code = allow | deny`. Since
-  2026-11-29 `allow` is the default (opt-out); see the amendment below. With it,
-  typekin emits `unsafe` wherever it buys an optimization no safe form gives.
+- **A wrapper-wide key**, `unsafe_code = allow | deny`. Since 2026-11-29 `allow`
+  is the default (opt-out); see the amendment below. With it, typekin emits
+  `unsafe` wherever it buys an optimization no safe form gives.
 
-- **Every use rests on an invariant that holds in every build (R11):** a
-  validation that has run, or a proof with formal evidence (ADR 0003, Q10).
+- **Every use rests on an invariant that holds in every build:** a validation
+  that has run, or a proof with formal evidence (ADR 0003, written proofs only).
   Hence:
   - `lax` with the opt-in is an error (ADR 0036);
   - a domain-aware friend's value outside its domain (possible only through user
-    `unsafe`, ADR 0040 L19) becomes UB in the target;
+    `unsafe`, ADR 0040) becomes UB in the target;
   - the forms resting on proofs wait for the evidence table;
   - below `panic_at = anything` nothing is proven, so only U1, U2 and U5 apply.
 
@@ -54,19 +51,19 @@ setting became on by default (amendment below); "the opt-in" below means
 - **Debug builds still check.** The `debug_assert!` in `_proven` and `_within`
   stays, and each U form gets a `debug_assert!` of its fact.
 
-- **Where UB can arise (L15):**
+- **Where UB can arise:**
 
   | Source of an invalid value                                                                                                   | Today                                                                                                                                                                       | With the opt-in                                        |
   |------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------|
   | Wrong closure, precheck or `Within` proof (an analyzer bug)                                                                  | debug builds: the `debug_assert!` panics. Release: the invalid value is stored silently; zero into `NonZero` storage panics ("`{Type}`: zero cannot be stored")              | UB in release; debug builds still panic first          |
-  | A friend's value outside its declared domain (possible only through user `unsafe`), taken through a domain-aware friendship | trusted (L19): the target may store an invalid value; zero into `NonZero` storage still panics                                                                              | UB, at construction (U2, U5) or at the first read (U1) |
-  | `lax` in release (ADR 0036)                                                                                                  | the invalid value is stored; zero into `NonZero` storage panics                                                                                                             | not allowed: `lax` with the opt-in is an error (R11)   |
+  | A friend's value outside its declared domain (possible only through user `unsafe`), taken through a domain-aware friendship | trusted (ADR 0040): the target may store an invalid value; zero into `NonZero` storage still panics                                                                         | UB, at construction (U2, U5) or at the first read (U1) |
+  | `lax` in release (ADR 0036)                                                                                                  | the invalid value is stored; zero into `NonZero` storage panics                                                                                                             | not allowed: `lax` with the opt-in is an error         |
   | User `unsafe` (`transmute`, FFI, `bytemuck`) of an invalid raw                                                               | primitive storage: an invalid but defined value. `NonZero` storage: zero is already UB (Rust's validity invariant). Enum storage (ADR 0038): any value outside the hull is UB | UB for any invalid value, at the first read (U1)       |
 
   Zero in `NonZero` storage is UB today only through user `unsafe`; every
   typekin path panics instead (`storage_expression` uses `NonZeroX::new`). ADR
   0003's earlier claim that a wrong proof "reaches `new_unchecked`" was stale
-  (`master@23254e2:PLAN_9.md` B5, corrected 2026-11-28).
+  (corrected 2026-11-28).
 
 - **ADR 0003's objections** to `assert_unchecked` (`unsafe` on every access,
   possible pessimization, correctness invisible to tests) are answered: the
@@ -74,17 +71,17 @@ setting became on by default (amendment below); "the opt-in" below means
   it as its own feature-gated module set (ADR 0020); `deny` restores the safe
   output.
 
-## Answered questions (2026-11-28)
+## Decisions (2026-11-28)
 
-- **Q26. Spelling:** a root key `unsafe_code = allow | deny`; it mirrors rustc's
+- **Spelling:** a root key `unsafe_code = allow | deny`; it mirrors rustc's
   `unsafe_code` lint and stays out of profiles. Its default was `deny` until the
   amendment below.
-- **Q27. Forms:** U1-U5 for integers; U6 later; floats reject the key with a
-  targeted diagnostic; `packed` accepts it as a no-op. Each U form gets a
-  `debug_assert!` of its fact, and `lax` with the opt-in is an error (R11).
-- **Q28. `#![forbid(unsafe_code)]` in the consumer:** left as is; the opt-in key
-  is the record. Generated `unsafe` keeps typekin's spans. Planned as a
-  compile-fail test; rustc does not lint macro-generated `unsafe`, so the
+- **Forms:** U1-U5 for integers; U6 later; floats reject the key with a targeted
+  diagnostic; `packed` accepts it as a no-op. Each U form gets a `debug_assert!`
+  of its fact, and `lax` with the opt-in is an error.
+- **`#![forbid(unsafe_code)]` in the consumer:** left as is; the opt-in key is
+  the record. Generated `unsafe` keeps typekin's spans. A rejection was intended
+  as a compile-fail test; rustc does not lint macro-generated `unsafe`, so the
   rejection cannot exist (amendment below).
 
 ## Rejected alternatives
@@ -92,15 +89,15 @@ setting became on by default (amendment below); "the opt-in" below means
 - **`unsafe` by default** was rejected on 2026-11-28 and adopted on 2026-11-29
   (amendment below).
 - **`unsafe` under `lax`.** `lax`'s validation runs only in debug builds, so the
-  invariant does not hold in release (R11).
+  invariant does not hold in release.
 - **Assuming callback results.** An assumed call may stay in the code.
 
 ## Consequences
 
 - AGENTS.md's "generated code calls no `unsafe`" now says generated `unsafe` is
   opt-out and `unsafe_code = deny` restores fully safe output.
-- ADR 0024's DW3 ("a proof bug cannot become UB") holds only under
-  `unsafe_code = deny`.
+- ADR 0024's rule that a wrong proof cannot become undefined behavior holds only
+  under `unsafe_code = deny`.
 - `unsafe` core methods are still never forwarded as API (ADR 0022), even where
   typekin uses them internally.
 - [INFERENCE] std's own precondition checks on `assert_unchecked`,
@@ -113,20 +110,21 @@ setting became on by default (amendment below); "the opt-in" below means
   is on by default and built with `transmute`. Every rule that called `unsafe`
   opt-in now says opt-out.
 - **Defaults.** `WrapperWide::unsafe_code()`: as written, else `allow`, except
-  `deny` under `enforcement = lax` (R11: explicit `allow` beside `lax` is an
-  error) and for floats (the key on a float is an error). Facets, text and
-  bitflag's nested `integral = [..]` reject the key; the bitflag root forwards
-  it; `packed` accepts it and leaves its output unchanged.
+  `deny` under `enforcement = lax` (explicit `allow` beside `lax` is an error)
+  and for floats (the key on a float is an error). Facets, text and bitflag's
+  nested `integral = [..]` reject the key; the bitflag root forwards it;
+  `packed` accepts it and leaves its output unchanged.
 - **Forms implemented.** U1 (`StoragePlan::extract`: the hull assumed on every
   read of a private field, `debug_assert!` first), U2 (`new_unchecked` with a
   debug-build zero test), U3 and U4 (`Maker::unproven`:
   `unchecked_add`/`sub`/`mul`, `assert_unchecked` before a proven `/` or `%`,
   `debug_assert!` first), U5 (enum storage's range test and `transmute`). U6
   waits. `Cfg::generates_unsafe` decides.
-- **Q28 finding.** rustc does not lint `unsafe` blocks that an external proc
-  macro generates: a consumer with `#![forbid(unsafe_code)]` compiles under the
-  default (`FORBIDDEN_UNSAFE_CONSUMER`, a compile-pass case), so the planned
-  rejection cannot exist.
+- **`#![forbid(unsafe_code)]` finding.** rustc does not lint `unsafe` blocks
+  that an external proc macro generates: a consumer with
+  `#![forbid(unsafe_code)]` compiles under the default
+  (`FORBIDDEN_UNSAFE_CONSUMER`, a compile-pass case), so the planned rejection
+  cannot exist.
 - **Tests.** Unit diagnostics (`t_integral`, `t_float`, `t_text`, `t_bitflag`,
   `t_packed`), U3/U4 tokens (`t_proof`), the `STORAGE` assembly case (U1, U5 and
   enum storage against hand-written code; `deny` controls keep their checks),
@@ -217,7 +215,5 @@ setting became on by default (amendment below); "the opt-in" below means
 
 ## Sources
 
-- `master@23254e2:PLAN_1.md` §4.5 probe (stable 1.99.1 and nightly 1.102,
-  x86-64, opt-level 2; throwaway, deleted); the user's answers of 2026-11-08
-  (L14, L15) and 2026-11-28 (R11)
-- `master@23254e2:PLAN_9.md` §1 (B5)
+- A probe (stable 1.99.1 and nightly 1.102, x86-64, opt-level 2; throwaway,
+  deleted); the user's answers of 2026-11-08 and 2026-11-28

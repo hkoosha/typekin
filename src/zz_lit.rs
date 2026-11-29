@@ -157,6 +157,9 @@ pub(crate) struct LitMacro {
     /// The failure message and `: `, which the stringified constant
     /// follows: `Port: literal not in 1..=1023: 0`.
     head: String,
+    /// The const constructor the expansion calls: `try_make`, or a
+    /// duration's `try_from_count`.
+    constructor: Ident,
 }
 
 /// The literal macro's name: `lit_name`, else the snake-cased type name with
@@ -240,7 +243,17 @@ impl LitMacro {
             generic: !generics.params.is_empty(),
             defaults,
             head,
+            constructor: Ident::new("try_make", Span::call_site()),
         });
+    }
+
+    /// This macro calling `constructor` in place of `try_make`.
+    pub(crate) fn constructing_with(
+        mut self,
+        constructor: Ident,
+    ) -> Self {
+        self.constructor = constructor;
+        return self;
     }
 
     /// The name callers use: `port` for `port!`.
@@ -340,6 +353,7 @@ impl LitMacro {
 
     fn arms(&self) -> TokenStream {
         let ty = &self.path;
+        let constructor = &self.constructor;
         let item = |ty_tokens: TokenStream, call: TokenStream| {
             let checked = self.checked(call);
             return quote! {
@@ -356,7 +370,8 @@ impl LitMacro {
 
         let plain = match (self.generic, self.defaults) {
             (false, _) | (true, true) => {
-                let it = item(quote! { #ty }, quote! { #ty::try_make($value) });
+                let it =
+                    item(quote! { #ty }, quote! { #ty::#constructor($value) });
                 quote! { ($value:expr) => { #it }; }
             }
             (true, false) => {
@@ -372,7 +387,7 @@ impl LitMacro {
                 }
             }
         };
-        let inline_plain = inline(quote! { #ty::try_make($value) });
+        let inline_plain = inline(quote! { #ty::#constructor($value) });
         if !self.generic {
             return quote! {
                 (const $value:expr) => { #inline_plain };
@@ -381,7 +396,7 @@ impl LitMacro {
         }
 
         let explicit_ty = quote! { #ty<$($args)*> };
-        let explicit_call = quote! { #ty::<$($args)*>::try_make($value) };
+        let explicit_call = quote! { #ty::<$($args)*>::#constructor($value) };
         let inline_explicit = inline(explicit_call.clone());
         let item_explicit = item(explicit_ty, explicit_call);
         return quote! {

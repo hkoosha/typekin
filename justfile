@@ -74,7 +74,7 @@ z-new it file:
     >> justfile
 
 [parallel]
-all: u32-expand u16-expand non-expand sequence-expand tcp-expand plain-expand i128-expand flag-expand friend-expand friendship-expand friendships-expand text-expand u32-stable-const-expand f64-expand unit-expand f32-point-expand lit-expand proven-expand within-expand packed-expand nominal-expand counter-expand limit-expand error-expand refine-expand storage-expand
+all: u32-expand u16-expand non-expand sequence-expand tcp-expand plain-expand i128-expand flag-expand friend-expand friendship-expand friendships-expand text-expand u32-stable-const-expand f64-expand unit-expand f32-point-expand lit-expand proven-expand within-expand packed-expand nominal-expand counter-expand limit-expand error-expand refine-expand storage-expand version-expand bytes-expand text-constraints-expand parsed-expand duration-expand rescale-expand
   @just fmt
 
 [group("example")]
@@ -211,3 +211,33 @@ refine: refine-expand fmt
 storage-expand: (z-expand 'my_storage')
 [group("example")]
 storage: storage-expand fmt
+
+[group("example")]
+version-expand: (z-expand 'my_version')
+[group("example")]
+version: version-expand fmt
+
+[group("example")]
+bytes-expand: (z-expand 'my_bytes')
+[group("example")]
+bytes: bytes-expand fmt
+
+[group("example")]
+text-constraints-expand: (z-expand 'my_text_constraints')
+[group("example")]
+text-constraints: text-constraints-expand fmt
+
+[group("example")]
+parsed-expand: (z-expand 'my_parsed')
+[group("example")]
+parsed: parsed-expand fmt
+
+[group("example")]
+duration-expand: (z-expand 'my_duration')
+[group("example")]
+duration: duration-expand fmt
+
+[group("example")]
+rescale-expand: (z-expand 'my_rescale')
+[group("example")]
+rescale: rescale-expand fmt

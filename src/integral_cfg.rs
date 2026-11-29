@@ -27,6 +27,10 @@ use syn::spanned::Spanned as _;
 use crate::integral::Niche;
 use crate::integral_proof::ProveItem;
 use crate::zz_conv::Produce;
+use crate::zz_domain::{
+    Const,
+    Domain,
+};
 use crate::zz_domain_float::MathProvider;
 use crate::zz_domain_int::ResolvedDomain;
 use crate::zz_flags::{
@@ -322,6 +326,41 @@ const _: () = {
     }
 };
 
+/// `round = half_away | floor | ceil`: how a `Rescale` friend's value
+/// rounds where it falls between two integers of the target.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum Round {
+    /// To the nearer integer, a tie away from zero.
+    #[default]
+    HalfAway,
+    /// Toward negative infinity.
+    Floor,
+    /// Toward positive infinity.
+    Ceil,
+}
+
+impl Named for Round {
+    const TABLE: &'static [(Self, &'static str)] = &[
+        (Self::HalfAway, "half_away"),
+        (Self::Floor, "floor"),
+        (Self::Ceil, "ceil"),
+    ];
+
+    fn index(self) -> usize {
+        return self as usize;
+    }
+}
+
+// Every row of `TABLE` is at its variant's index.
+const _: () = {
+    let table = Round::TABLE;
+    let mut index = 0;
+    while index < table.len() {
+        assert!(table[index].0 as usize == index);
+        index += 1;
+    }
+};
+
 /// What a form does with a body that may fail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Translation {
@@ -356,7 +395,7 @@ pub(crate) fn translate(
 
 /// The settings that hold for a whole wrapper: `konst`, the resolved
 /// `konst_*` settings, `panic_at`, `enforcement`, `error`, `unsafe_code`,
-/// and the failure messages' `noun` and `message`.
+/// the failure messages' `noun` and `message`, and `Rescale`'s `round`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
@@ -373,6 +412,9 @@ pub(crate) struct WrapperWide {
     pub(crate) unsafe_code: Option<(UnsafeCode, Span)>,
     /// `noun = "..."` and `message = "..."`.
     pub(crate) wording: zz::Wording,
+    /// `round = ...` with the span of its value; `None` is the default,
+    /// `half_away`.
+    pub(crate) round: Option<(Round, Span)>,
 }
 
 impl WrapperWide {
@@ -396,6 +438,10 @@ impl WrapperWide {
             Key::UnsafeCode => {
                 let span = rest.span();
                 self.unsafe_code = Some((zz::parse_choice(rest)?, span));
+            }
+            Key::Round => {
+                let span = rest.span();
+                self.round = Some((zz::parse_choice(rest)?, span));
             }
             _ => return Ok(false),
         }
@@ -474,6 +520,135 @@ impl WrapperWide {
         self.unsafe_code = outer.unsafe_code;
         self.wording = outer.wording.clone();
         return Ok(());
+    }
+}
+
+/// The settings of `#[typekin::version]` (ADR 0050): the versions this
+/// build reads, the version it writes, and the name of the error
+/// `require_supported` returns. `supported` is the integral domain
+/// language, but no validation: every raw value is a version.
+#[derive(Clone, Default)]
+pub(crate) struct VersionCfg {
+    /// `supported = SET`.
+    supported: Option<Domain>,
+    /// `current = VALUE`: a constant of the domain language.
+    current: Option<Const>,
+    /// `error = Name`: the error's name, else `{Type}Unsupported`.
+    pub(crate) error: Option<Ident>,
+    /// `supported` and `current` resolved for the value type: by
+    /// `Cfg::settle_version`.
+    resolved: Option<(ResolvedDomain, [Int; Width::COUNT])>,
+}
+
+impl VersionCfg {
+    /// Parses the value of `supported`, `current`, or `error`; `false` for
+    /// any other key. `error` only names the generated error, which
+    /// `require_supported` always returns, so `error = ()` is an error.
+    fn parse_attr(
+        &mut self,
+        attr: Key,
+        rest: ParseStream,
+    ) -> syn::Result<bool> {
+        match attr {
+            Key::Supported => self.supported = Some(rest.parse()?),
+            Key::Current => self.current = Some(rest.parse()?),
+            Key::Error => {
+                let span = rest.span();
+                self.error = match zz::parse_error(rest)? {
+                    zz::ErrorChoice::Named(name) => Some(name),
+                    zz::ErrorChoice::Unit => {
+                        return span.fail(
+                            "`require_supported` always returns a generated \
+                            error; `error = Name` names it",
+                        );
+                    }
+                };
+            }
+            _ => return Ok(false),
+        }
+        return Ok(true);
+    }
+
+    /// `supported` and `current` are required.
+    fn check_complete(&self) -> syn::Result<()> {
+        if self.supported.is_none() {
+            return Span::call_site().fail(
+                "a version needs `supported = SET`, the versions this build \
+                reads",
+            );
+        }
+        if self.current.is_none() {
+            return Span::call_site().fail(
+                "a version needs `current = VALUE`, the version this build \
+                writes",
+            );
+        }
+        return Ok(());
+    }
+
+    /// Resolves `supported` for `raw` at every pointer width, and checks
+    /// that `current` is a `raw` value in it there.
+    fn settle(
+        &mut self,
+        raw: N,
+    ) -> syn::Result<()> {
+        let supported = self.supported.as_ref().expect("checked at parse");
+        let current = self.current.as_ref().expect("checked at parse");
+        let resolved = supported.resolve_as(
+            raw,
+            false,
+            (
+                "supported",
+                "a version needs values this build does not read",
+            ),
+        )?;
+        let values = current.int_values(raw)?;
+        let text = supported.text();
+        let verdicts = Width::ALL.map(|width| {
+            let value = values[width.index()];
+            let (min, max) = raw.bounds_for_pointer_width(width);
+            if value < min || value > max {
+                return Some(format!(
+                    "`current` is not a {} value: {value}",
+                    raw.name()
+                ));
+            }
+            if !resolved.contains(value, width) {
+                return Some(format!(
+                    "`current` is not in `supported`: {value} is outside \
+                    `{text}`"
+                ));
+            }
+            return None;
+        });
+        if let Some(position) = verdicts.iter().position(Option::is_some) {
+            let verdict =
+                verdicts[position].clone().expect("a failing verdict");
+            return match verdicts.iter().all(|it| *it == verdicts[position]) {
+                true => current.span.fail(verdict),
+                false => current.span.fail(format!(
+                    "{verdict} at {}-bit pointer width",
+                    Width::ALL[position]
+                )),
+            };
+        }
+        self.resolved = Some((resolved, values));
+        return Ok(());
+    }
+
+    /// `supported` as written.
+    pub(crate) fn supported_text(&self) -> &str {
+        return self.supported.as_ref().map_or("", Domain::text);
+    }
+
+    /// `supported`, resolved for the value type.
+    pub(crate) fn supported(&self) -> &ResolvedDomain {
+        return &self.resolved.as_ref().expect("settled before emission").0;
+    }
+
+    /// `current` at each pointer width.
+    pub(crate) fn current(&self) -> [Int; Width::COUNT] {
+        return self.resolved.as_ref().expect("settled before emission").1;
     }
 }
 
@@ -583,6 +758,9 @@ pub(crate) struct Cfg {
     /// Why the validation has no `Within` form when the validation's own
     /// reason would name a generated callback: packed sets it.
     pub(crate) opaque: Option<crate::zz_domain_within::Opaque>,
+    /// `#[typekin::version]`'s own settings; `None` for every other entry
+    /// point.
+    pub(crate) version: Option<VersionCfg>,
 }
 
 impl Cfg {
@@ -614,12 +792,12 @@ impl Cfg {
         raw: Num,
     ) -> zz::Messages {
         let syntax = zz::Messages::raw_syntax(raw);
-        return zz::Messages::new(
-            ty,
-            self.verdict(),
-            syntax,
-            &self.wide.wording,
-        );
+        let messages =
+            zz::Messages::new(ty, self.verdict(), syntax, &self.wide.wording);
+        return match &self.version {
+            Some(version) => messages.with_supported(version.supported_text()),
+            None => messages,
+        };
     }
 
     /// Whether same-type `==` is a derived `PartialEq`, so that constants
@@ -1210,6 +1388,69 @@ impl Cfg {
         return Ok(());
     }
 
+    /// A version's `supported` and `current`, settled for the value type
+    /// `raw` of the field typed `field` (ADR 0050): an unsigned integer.
+    pub(crate) fn settle_version(
+        &mut self,
+        raw: Num,
+        field: &syn::Type,
+    ) -> syn::Result<()> {
+        let Some(version) = &mut self.version
+        else {
+            return Ok(());
+        };
+        return match raw {
+            Num::Int(raw) if !raw.is_signed() => version.settle(raw),
+            _ => field.fail(
+                "a version is an unsigned integer: u8, u16, u32, u64, u128, \
+                or usize",
+            ),
+        };
+    }
+
+    /// What a version rules out once its flags are layered (ADR 0050):
+    /// it needs `supported` and `current`, and it has no arithmetic, no
+    /// steps, no `non_zero` validation, and no friend that computes.
+    fn check_version(&mut self) -> syn::Result<()> {
+        let Some(version) = &self.version
+        else {
+            return Ok(());
+        };
+        version.check_complete()?;
+        self.deny_flags(IntegralFlag::ARITHMETIC, |flag| {
+            return format!(
+                "a version has no arithmetic; remove `with = {}`",
+                flag.name()
+            );
+        })?;
+        self.deny_flags(IntegralFlag::COUNTER, |flag| {
+            return format!(
+                "a version does not step; remove `with = {}`",
+                flag.name()
+            );
+        })?;
+        self.deny_flags(&[IntegralFlag::NonZero], |_| {
+            return "a version accepts every raw value; `non_zero` would \
+                reject 0"
+                .to_string();
+        })?;
+        for friend in &self.friends {
+            for capability in [
+                Capability::Math,
+                Capability::Bit,
+            ] {
+                if let Some(written) = friend.capability(capability) {
+                    return written.fail(format!(
+                        "a version has no arithmetic; give the friend `Make` \
+                        or `Rel` instead of `{}`",
+                        capability.name()
+                    ));
+                }
+            }
+        }
+        return Ok(());
+    }
+
     /// The `Default` typekin generates, decided once the domain is resolved.
     /// A consumed `#[derive(Default)]` builds the primitive's zero without a
     /// runtime check, so validation must admit it: a domain holding zero at
@@ -1679,6 +1920,7 @@ impl Cfg {
         self.resolve_non_zero();
         self.resolve_layers();
         self.settle_flags()?;
+        self.check_version()?;
         self.resolve_facet_layer()?;
         return Ok(());
     }
@@ -1740,6 +1982,13 @@ impl Cfg {
                 return format!(
                     "{} steps through a linear order, which circular \
                     profiles lack",
+                    flag.name(),
+                );
+            })?;
+            self.deny_flags(IntegralFlag::CLAMPED, |flag| {
+                return format!(
+                    "{} clamps into a linear order, which circular profiles \
+                    lack",
                     flag.name(),
                 );
             })?;
@@ -1937,6 +2186,11 @@ impl Cfg {
     ) -> syn::Result<()> {
         let fixed_profile = site == Site::FixedProfile;
         return zz::parse_inner(input, site, |attr, rest| {
+            if let Some(version) = &mut self.version
+                && version.parse_attr(attr, rest)?
+            {
+                return Ok(true);
+            }
             if self.validation.parse_attr(attr, rest)?
                 || self.wide.parse_attr(attr, rest)?
             {
@@ -2006,12 +2260,17 @@ impl Cfg {
         profile: ProfileKind,
         kind: Kind,
     ) -> syn::Result<Self> {
+        let site = match profile {
+            ProfileKind::Version => Site::Version,
+            _ => Site::FixedProfile,
+        };
         let mut this = Self {
             profile: Profiles::one(Profile::from_name(profile)),
             kind,
+            version: (site == Site::Version).then(VersionCfg::default),
             ..Default::default()
         };
-        this.parse_attrs(input, Site::FixedProfile)?;
+        this.parse_attrs(input, site)?;
         this.resolve()?;
         return Ok(this);
     }
@@ -2127,6 +2386,8 @@ impl IntegralFlag {
         Self::First,
         Self::FnNext,
         Self::FnSaturatingNext,
+        Self::FnCheckedNext,
+        Self::FnFromF64Clamped,
         Self::NonZero,
         Self::Proven,
         Self::EnumStorage,
@@ -2189,6 +2450,48 @@ impl IntegralFlag {
         Self::First,
         Self::FnNext,
         Self::FnSaturatingNext,
+        Self::FnCheckedNext,
+    ];
+
+    /// What computes a value from others: the operators and their
+    /// assignments, same-type and primitive arithmetic, the `core_int`
+    /// methods, and `Step`. A version has none of it (ADR 0050).
+    pub(crate) const ARITHMETIC: &'static [Self] = &[
+        Self::MathAdd,
+        Self::MathSub,
+        Self::MathMul,
+        Self::MathDiv,
+        Self::MathRem,
+        Self::MathAnd,
+        Self::MathOr,
+        Self::MathXor,
+        Self::MathShl,
+        Self::MathShr,
+        Self::MathNeg,
+        Self::MathNot,
+        Self::AssignAdd,
+        Self::AssignSub,
+        Self::AssignMul,
+        Self::AssignDiv,
+        Self::AssignRem,
+        Self::AssignAnd,
+        Self::AssignOr,
+        Self::AssignXor,
+        Self::AssignShl,
+        Self::AssignShr,
+        Self::SelfMath,
+        Self::SelfBit,
+        Self::SelfFriendMathOps,
+        Self::SelfFriendMathBit,
+        Self::CoreInt,
+        Self::Range,
+    ];
+
+    /// The clamping constructors: on where the domain is one interval at
+    /// every pointer width, an error where asked for otherwise.
+    pub(crate) const CLAMPED: &'static [Self] = &[
+        Self::FnMakeClamped,
+        Self::FnFromF64Clamped,
     ];
 
     /// The arithmetic `RESTRICTED_MATH_FLAGS` leaves on: `+`, `-`, their
@@ -2240,7 +2543,8 @@ impl IntegralFlag {
     /// nominal value is only told apart from others, so it has no operator
     /// left and none of the surface that reads it as a quantity (lossless
     /// conversions, radix formatting, `AsRef`, `FromStr`, `map`, the
-    /// `Within` source constants, and the counter API). `raw()` stays.
+    /// `Within` source constants, the counter API, and the clamping
+    /// constructors). `raw()` stays.
     pub(crate) const NOMINAL_OFF: &'static [Self] = &[
         Self::FmtBinary,
         Self::FmtOctal,
@@ -2255,6 +2559,9 @@ impl IntegralFlag {
         Self::First,
         Self::FnNext,
         Self::FnSaturatingNext,
+        Self::FnCheckedNext,
+        Self::FnMakeClamped,
+        Self::FnFromF64Clamped,
     ];
 
     /// The flags a facet may set: its operand slots.
@@ -2324,6 +2631,8 @@ pub(crate) enum IntegralName {
     /// `Within`: the trait whose infallible `make` `of` calls where `Make`
     /// reports failure.
     WithinTrait,
+    /// `Rescale`: the trait whose infallible `make` `rescale` calls.
+    RescaleTrait,
     /// `{Op}Rhs`: a facet's right-hand-side trait.
     RhsTrait(Op),
     /// `conv_{snake}`: the seal's conversion.
@@ -2380,6 +2689,9 @@ pub(crate) enum IntegralName {
     TypekinImplied(usize),
     /// `_typekin_{n}`: the constructor of the `n`th `typekin` friend.
     TypekinFn(usize),
+    /// `__TYPEKIN_REFINE_PROOF`: the proof that `refine`'s callbacks reject
+    /// every value its set admits outside `domain`.
+    RefineProof,
     /// `__{Type}Storage`: the enum of enum storage.
     StorageEnum,
     /// `FIRST`: a counter's lowest valid value.
@@ -2394,6 +2706,31 @@ pub(crate) enum IntegralName {
     NextFn,
     /// `saturating_next`: `next`, or the value itself where `next` fails.
     SaturatingNextFn,
+    /// `checked_next`: `next` as an `Option`, `None` where `next` fails.
+    CheckedNextFn,
+    /// `CURRENT`: the version this build writes.
+    CurrentConst,
+    /// `SUPPORTED`: the versions this build reads, as written.
+    SupportedConst,
+    /// `is_supported`: whether this build reads a version.
+    IsSupportedFn,
+    /// `require_supported`: a version this build reads, or its error.
+    RequireSupportedFn,
+    /// `{Type}Unsupported`: `require_supported`'s error; `error = Name`
+    /// chooses it.
+    Unsupported,
+    /// `rescale`: the constructor from a `Rescale` friend.
+    RescaleFn,
+    /// `_rescaled`: the constructor of rescaled values, which skips
+    /// validation.
+    RescaledFn,
+    /// `__TYPEKIN_RESCALE_{n}`: the `n`th `Rescale` friend's source and
+    /// target hulls.
+    RescaleHulls(usize),
+    /// `make_clamped`: the raw value clamped into the domain.
+    MakeClampedFn,
+    /// `from_f64_clamped`: an `f64` rounded and clamped into the domain.
+    FromF64ClampedFn,
     /// `error = Name`: the error enum of fallible results. Only a chosen
     /// name is generated.
     Error,
@@ -2461,12 +2798,25 @@ impl NameKey for IntegralName {
                 format!("__TYPEKIN_IMPLIED_{index}")
             }
             Self::TypekinFn(index) => format!("_typekin_{index}"),
+            Self::RefineProof => "__TYPEKIN_REFINE_PROOF".to_string(),
             Self::FirstConst => "FIRST".to_string(),
             Self::MinConst => "MIN".to_string(),
             Self::MaxConst => "MAX".to_string(),
             Self::DomainConst => "DOMAIN".to_string(),
             Self::NextFn => "next".to_string(),
             Self::SaturatingNextFn => "saturating_next".to_string(),
+            Self::CheckedNextFn => "checked_next".to_string(),
+            Self::CurrentConst => "CURRENT".to_string(),
+            Self::SupportedConst => "SUPPORTED".to_string(),
+            Self::IsSupportedFn => "is_supported".to_string(),
+            Self::RequireSupportedFn => "require_supported".to_string(),
+            Self::Unsupported => format!("{}Unsupported", owner.unraw()),
+            Self::RescaleTrait => Capability::Rescale.name().to_string(),
+            Self::RescaleFn => "rescale".to_string(),
+            Self::RescaledFn => "_rescaled".to_string(),
+            Self::RescaleHulls(index) => format!("__TYPEKIN_RESCALE_{index}"),
+            Self::MakeClampedFn => "make_clamped".to_string(),
+            Self::FromF64ClampedFn => "from_f64_clamped".to_string(),
             Self::Error => format!("{}Error", owner.unraw()),
             Self::ParseError => format!("{}ParseError", owner.unraw()),
             Self::StorageEnum => format!("__{}Storage", owner.unraw()),
@@ -2482,6 +2832,7 @@ impl NameKey for IntegralName {
                 | Self::BitTrait
                 | Self::RelTrait
                 | Self::WithinTrait
+                | Self::RescaleTrait
                 | Self::RhsTrait(_)
                 | Self::StorageEnum
         );
@@ -2566,9 +2917,17 @@ pub(crate) enum IntegralFlag {
     FnNext,
     /// `saturating_next`: `next`, or `self` where `next` fails.
     FnSaturatingNext,
+    /// `checked_next`: `next`, or `None` where `next` fails.
+    FnCheckedNext,
     /// `MIN`, `MAX`, and `DOMAIN`: the domain as constants, where there is
     /// one; `MIN` and `MAX` where they are found at expansion.
     DomainConsts,
+    /// `make_clamped`: the raw value clamped into a domain that is one
+    /// interval.
+    FnMakeClamped,
+    /// `from_f64_clamped`: an `f64` rounded half away from zero and clamped
+    /// into a domain that is one interval.
+    FnFromF64Clamped,
     // Float kind: on by default for floats (see `Kind::Float`), rejected
     // or opt-in for integers.
     MathNeg,
@@ -2661,7 +3020,10 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::First, "first"),
         FlagRow::off(Self::FnNext, "fn_next"),
         FlagRow::off(Self::FnSaturatingNext, "fn_saturating_next"),
+        FlagRow::off(Self::FnCheckedNext, "fn_checked_next"),
         FlagRow::on(Self::DomainConsts, "domain_consts"),
+        FlagRow::on(Self::FnMakeClamped, "fn_make_clamped"),
+        FlagRow::on(Self::FnFromF64Clamped, "fn_from_f64_clamped"),
         FlagRow::off(Self::MathNeg, "math_neg"),
         FlagRow::off(Self::CoreFloat, "core_float"),
         FlagRow::off(Self::FloatMath, "float_math"),

@@ -82,7 +82,7 @@ break code typekin itself generates.
   `try_` removal on a family without `try_` forms (`fn_try_push` on an integral)
   is an "unknown flag".
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phases 2 and 4)
+## Amendment 2026-11-28 (implemented)
 
 - The `fn_math_*` flags are removed with the helpers, and `fn_op_eq`/`fn_op_cmp`
   with `_eq`/`_cmp` (ADR 0037).
@@ -92,9 +92,8 @@ break code typekin itself generates.
 
 ## Sources
 
-- omp session 01a1a5e0 (2026-11-04); `a03de93:PLAN_TODO.md` item 2
+- omp session 01a1a5e0 (2026-11-04)
 - omp session 01a1a37f (2026-11-03)
 - Commits 404be48, 2f0ccb7
-- `a03de93:PLAN_TODO.md` item 3
 - omp session 01a14f36 (2026-10-18)
 - omp session 01a17f3f (2026-10-27; `examples/my_u32_exp.rs`)

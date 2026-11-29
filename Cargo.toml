@@ -197,3 +197,39 @@ path = "examples/my_storage.rs"
 [[example]]
 name = "my_storage_exp"
 path = "examples/my_storage_exp.rs"
+[[example]]
+name = "my_version"
+path = "examples/my_version.rs"
+[[example]]
+name = "my_version_exp"
+path = "examples/my_version_exp.rs"
+[[example]]
+name = "my_bytes"
+path = "examples/my_bytes.rs"
+[[example]]
+name = "my_bytes_exp"
+path = "examples/my_bytes_exp.rs"
+[[example]]
+name = "my_text_constraints"
+path = "examples/my_text_constraints.rs"
+[[example]]
+name = "my_text_constraints_exp"
+path = "examples/my_text_constraints_exp.rs"
+[[example]]
+name = "my_parsed"
+path = "examples/my_parsed.rs"
+[[example]]
+name = "my_parsed_exp"
+path = "examples/my_parsed_exp.rs"
+[[example]]
+name = "my_duration"
+path = "examples/my_duration.rs"
+[[example]]
+name = "my_duration_exp"
+path = "examples/my_duration_exp.rs"
+[[example]]
+name = "my_rescale"
+path = "examples/my_rescale.rs"
+[[example]]
+name = "my_rescale_exp"
+path = "examples/my_rescale_exp.rs"

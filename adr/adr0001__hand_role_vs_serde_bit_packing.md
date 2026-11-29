@@ -2,14 +2,14 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `arena/fin/PLAN_PACKED.md`
+- Related: ADR 0023 (`packed` design)
 
 ## Context
 
-`arena/fin/PLAN_PACKED.md` adds `#[typekin::packed]`: a named-field struct
-becomes a transparent unsigned-integer wrapper whose fields are typed bit
-windows. Typekin emits the shifts and masks, proves at compile time that every
-field fits its window, and offers Serde on top (`with = serde`).
+With `#[typekin::packed]` (ADR 0023), a named-field struct becomes a transparent
+unsigned-integer wrapper whose fields are typed bit windows. Typekin emits the
+shifts and masks, proves at compile time that every field fits its window, and
+offers Serde on top (`with = serde`).
 
 A consumer who already uses Serde sees two unrelated mechanisms. The question
 was whether the packer could be a Serde data format instead: derive `Serialize`
@@ -34,11 +34,10 @@ packing as a Serde data format and does not depend on Serde for it.
 
 ### Experiment
 
-A throwaway crate implemented option B for the `PageHeader` of
-`arena/fin/PLAN_PACKED.md` §0 and compared it against hand-written shifts and
-masks (setup, code, and method in the appendix). The hand-written probes stand
-in for `packed`, which is not implemented yet; `arena/fin/PLAN_PACKED.md` §7
-requires its `make` and accessors to match such code.
+A throwaway crate implemented option B for a `PageHeader` record and compared it
+against hand-written shifts and masks (setup, code, and method in the appendix).
+The hand-written probes stand in for `packed`, which is not implemented yet; its
+`make` and accessors are required to match such code.
 
 Instructions per probe, including every non-inlined callee, over the number of
 functions:
@@ -95,9 +94,9 @@ Notes:
   and arrays at the integer's size.
 - **Bit positions**: Serde's data model carries field names and order, not
   widths or positions. The layout has to live beside the struct. A table keyed
-  by field order silently moves bits when fields are reordered, which
-  `arena/fin/PLAN_PACKED.md` DK2 rejects; the alternatives are per-field
-  `serialize_with` adapters or magic newtype names.
+  by field order silently moves bits when fields are reordered, which ADR 0023
+  rejects; the alternatives are per-field `serialize_with` adapters or magic
+  newtype names.
 - **What the packer sees**: `Serializer::is_human_readable` defaults to `true`,
   so a bitflag value field with default (auto) Serde emits text such as
   `"Dirty | Pinned"` into a bit packer unless the format overrides it. Every
@@ -117,10 +116,9 @@ Notes:
   reused from the Serde ecosystem.
 - Consumers see two mechanisms with distinct jobs: `packed` decides the
   in-memory layout and Serde the encoding. They meet through `with = serde` on
-  the packed type: the raw integer per `arena/fin/PLAN_PACKED.md` §3.2. A
-  field-wise or auto mode, which decodes each field through its own
-  `Deserialize` and builds the record through the infallible `make`, remains
-  open.
+  the packed type: the raw integer. A field-wise or auto mode, which decodes
+  each field through its own `Deserialize` and builds the record through the
+  infallible `make`, remains open.
 - A Serde bit format remains a reasonable consumer-side choice when a record
   only crosses an I/O boundary, an unpacked in-memory value is acceptable, and
   fit errors may surface at runtime. Typekin does not provide one.

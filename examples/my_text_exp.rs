@@ -143,7 +143,7 @@ mod __my_tag {
                 let removed = value.remove(index);
                 return match Self::try_make(value) {
                     Ok(value) => Ok((value, removed)),
-                    Err(()) => Err(()),
+                    Err(error) => Err(error),
                 };
             }
             #[inline(always)]
@@ -152,7 +152,7 @@ mod __my_tag {
                 let popped = value.pop();
                 return match Self::try_make(value) {
                     Ok(value) => Ok((value, popped)),
-                    Err(()) => Err(()),
+                    Err(error) => Err(error),
                 };
             }
             #[must_use]
@@ -338,6 +338,12 @@ mod __my_tag {
             ]);
             #[doc(hidden)]
             pub const __TYPEKIN_TEXT_V1_LAX: bool = false;
+            #[doc(hidden)]
+            pub const __TYPEKIN_TEXT_V1_LENGTH: (usize, usize) =
+                (0, usize::MAX);
+            #[doc(hidden)]
+            pub const __TYPEKIN_TEXT_V1_CHARS: &'static [(u32, u32)] =
+                &[(0x0, 0x10FFFF)];
         }
     };
 }

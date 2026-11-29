@@ -192,6 +192,56 @@ mod within {
 }
 
 #[cfg(test)]
+mod refine {
+    use super::*;
+
+    #[test]
+    fn refine_refutes_a_callback_accepting_a_value_outside_the_domain() {
+        assert_rejected(&CHECKED, &REFINE_CALLBACK_OUTSIDE_DOMAIN);
+    }
+
+    #[test]
+    fn refine_needs_a_const_callback_for_values_outside_the_domain() {
+        assert_rejected(&CHECKED, &REFINE_NON_CONST_CALLBACK);
+    }
+
+    #[test]
+    fn refine_refutes_a_generic_type_where_instantiated() {
+        assert_rejected(&BUILT, &REFINE_GENERIC);
+    }
+}
+
+#[cfg(test)]
+mod rescale {
+    use super::*;
+
+    #[test]
+    fn rescale_rejects_a_source_with_holes() {
+        assert_rejected(&CHECKED, &RESCALE_HOLEY_SOURCE);
+    }
+
+    #[test]
+    fn rescale_rejects_a_source_of_one_value() {
+        assert_rejected(&CHECKED, &RESCALE_POINT_SOURCE);
+    }
+
+    #[test]
+    fn rescale_rejects_a_lax_source() {
+        assert_rejected(&CHECKED, &RESCALE_LAX_SOURCE);
+    }
+
+    #[test]
+    fn rescale_friend_takes_no_of() {
+        assert_rejected(&CHECKED, &RESCALE_GRANTS_NO_MAKE);
+    }
+
+    #[test]
+    fn rescale_rejects_a_generic_target_where_instantiated() {
+        assert_rejected(&BUILT, &RESCALE_GENERIC_TARGET);
+    }
+}
+
+#[cfg(test)]
 mod packed {
     use super::*;
 

@@ -104,8 +104,8 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`default_or_panic` is for `valid` callbacks; the validation \
-            admits \"\", so use `#[derive(Default)]`",
+            "`default_or_panic` is for `valid` callbacks and `parsed`; the \
+            validation admits \"\", so use `#[derive(Default)]`",
         );
         assert_eq!(
             error.span().start().column,
@@ -122,8 +122,8 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`default_or_panic` is for `valid` callbacks; the validation \
-            admits \"\", so use `#[derive(Default)]`",
+            "`default_or_panic` is for `valid` callbacks and `parsed`; the \
+            validation admits \"\", so use `#[derive(Default)]`",
         );
     }
 
@@ -285,8 +285,8 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`error = NameError` needs something to reject: a `domain` or a \
-            `valid` callback",
+            "`error = NameError` needs something to reject: a `domain`, \
+            `len`, `chars`, `forbid`, `case`, `parsed`, or a `valid` callback",
         );
         assert_eq!(
             error.span().start().column,

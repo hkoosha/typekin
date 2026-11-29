@@ -158,7 +158,7 @@ type pair and carries no permissions.
   01a0fb72: "I want this: `inspector_text(InspectorSource) -> [Inspect, Trust]`,
   as if defining an fn."
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phases 2 and 4b)
+## Amendment 2026-11-28: `{Op}Rhs`, typekin friends (implemented)
 
 - Friend right-hand sides go through `{Op}Rhs` for every wrapper (ADR 0037).
 - The `unsafe` capability (blind trust) is gone, replaced by friends with a
@@ -206,10 +206,8 @@ type pair and carries no permissions.
   consuming friends.
 - Commits `4200870`, `5cb75a7`, `40139a0`, `97b850a`, `fb7ec18`, `3e4b0f1`,
   `048618f`, `5d21fb1`, `6c7405e`, `3beaaef`, `0892e78`, `d1640cd`, `9021592`,
-  `da5904a`, `f36e8d5`, `38bf76f`, `83131e7`, `7471731`, `200af1a`;
-  `master@a2c7f6c:PLAN.md` "Friendship Ownership Migration".
+  `da5904a`, `f36e8d5`, `38bf76f`, `83131e7`, `7471731`, `200af1a`.
 - omp sessions 01a14b3f / 01a14b3e (2026-10-17): `try_of`, `From`, Project,
   split, reverse ops, text Math.
-- Three emitters: `arena/fin/DEDUP.md`. History: `66ecab3:float-plan.md`,
-  `master@8d41b61:PLAN.md`, `8d41b61:PHILOSOPHY.md`, `master@00b5970:PLAN.md`,
-  `ceaa744:PLAN_REFACTOR.md`, `bfd34d0:crates/typekin/README.md`.
+- Three emitters: `arena/fin/DEDUP.md`. History: `8d41b61:PHILOSOPHY.md`,
+  `bfd34d0:crates/typekin/README.md`.

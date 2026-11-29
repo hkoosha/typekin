@@ -11,6 +11,7 @@ use proc_macro2::{
 };
 use quote::{
     ToTokens as _,
+    format_ident,
     quote,
 };
 use syn::ext::IdentExt as _;
@@ -29,6 +30,11 @@ use syn::{
 };
 
 use crate::integral_cfg::Enforcement;
+use crate::text_constraints::{
+    CharRule,
+    Constraints,
+    Rejection,
+};
 use crate::zz_flags::{
     Flag,
     FlagGrammar,
@@ -255,11 +261,129 @@ impl TextValidation {
 
     /// The reason type the callbacks name, if any does.
     fn reason(&self) -> Option<&Type> {
+        return self.callbacks().iter().find_map(|it| it.reason.as_ref());
+    }
+
+    /// The `valid` callbacks, in declaration order.
+    fn callbacks(&self) -> &[TextCallback] {
         return match self {
-            Self::Callbacks(callbacks) => {
-                callbacks.iter().find_map(|it| it.reason.as_ref())
-            }
-            Self::None | Self::Values(_) => None,
+            Self::Callbacks(callbacks) => callbacks,
+            Self::None | Self::Values(_) => &[],
+        };
+    }
+}
+
+/// What failed, for the code that reports it: a constraint, or a `valid`
+/// callback with its reason (`None` for a `bool` one).
+enum Part {
+    Constraint(Rejection),
+    Callback(Option<TokenStream>),
+}
+
+/// What a variant of the generated error carries.
+enum Payload {
+    /// `{ length: usize }`.
+    Length,
+    /// `{ character: char, offset: usize }`.
+    Character,
+    /// A value of the consumer's type, written by its `Display`: a
+    /// `FromStr` error or a callback's reason.
+    Foreign(TokenStream),
+    None,
+}
+
+/// One variant of the enum `error = Name` generates.
+struct ErrorVariant {
+    name: Ident,
+    doc: String,
+    payload: Payload,
+    /// What `message()` returns for it.
+    message: String,
+}
+
+impl ErrorVariant {
+    fn declaration(&self) -> TokenStream {
+        let (name, doc) = (&self.name, format!(" {}", self.doc));
+        let fields = match &self.payload {
+            Payload::Length => quote! {
+                {
+                    /// The byte length found.
+                    length: usize,
+                }
+            },
+            Payload::Character => quote! {
+                {
+                    /// The first character rejected.
+                    character: char,
+                    /// Its byte offset in the text.
+                    offset: usize,
+                }
+            },
+            Payload::Foreign(ty) => quote! { (#ty) },
+            Payload::None => TokenStream::new(),
+        };
+        return quote! {
+            #[doc = #doc]
+            #name #fields,
+        };
+    }
+
+    /// The `Display` arm: the message, then `: ` and the context.
+    fn display(&self) -> TokenStream {
+        let (name, message) = (&self.name, &self.message);
+        let head = format!("{message}: ");
+        return match &self.payload {
+            Payload::Length => quote! {
+                Self::#name { length } => {
+                    formatter.write_str(#head)?;
+                    ::core::fmt::Display::fmt(length, formatter)
+                }
+            },
+            Payload::Character => quote! {
+                Self::#name { character, .. } => {
+                    formatter.write_str(#head)?;
+                    ::core::fmt::Display::fmt(&character.escape_debug(), formatter)
+                }
+            },
+            Payload::Foreign(_) => quote! {
+                Self::#name(inner) => {
+                    formatter.write_str(#head)?;
+                    ::core::write!(formatter, "{}", inner)
+                }
+            },
+            Payload::None => quote! {
+                Self::#name => formatter.write_str(#message),
+            },
+        };
+    }
+
+    /// The hand-written `Debug` arm, a foreign payload by its `Display`.
+    fn debug(&self) -> TokenStream {
+        let name = &self.name;
+        let text = name.to_string();
+        return match &self.payload {
+            Payload::Length => quote! {
+                Self::#name { length } => formatter
+                    .debug_struct(#text)
+                    .field("length", length)
+                    .finish(),
+            },
+            Payload::Character => quote! {
+                Self::#name { character, offset } => formatter
+                    .debug_struct(#text)
+                    .field("character", character)
+                    .field("offset", offset)
+                    .finish(),
+            },
+            Payload::Foreign(_) => quote! {
+                Self::#name(inner) => formatter
+                    .debug_tuple(#text)
+                    .field(&::core::format_args!("{}", inner))
+                    .finish(),
+            },
+            Payload::None => quote! {
+                Self::#name => formatter.write_str(#text),
+            },
         };
     }
 }
@@ -273,6 +397,9 @@ pub(crate) struct Cfg {
     pub(crate) std: bool,
     pub(crate) tree: Option<marker_tree::Cfg>,
     validation: TextValidation,
+    /// `len`, `chars`, `forbid`, `allow`, `case`, and `parsed`, which
+    /// combine with `valid` and exclude `domain` (ADR 0045, ADR 0046).
+    constraints: Constraints,
     pub(crate) friends: BTreeSet<Friend>,
     pub(crate) flags: TextFlags,
     pub(crate) hide_in: crate::zz_hide::HideIn,
@@ -367,8 +494,64 @@ impl Cfg {
         return Ok(());
     }
 
+    /// Fails at `span`, a key's value, when `domain` meets a constraint
+    /// key: a literal domain already decides every value.
+    fn check_domain_alone(
+        &self,
+        span: Span,
+    ) -> syn::Result<()> {
+        if matches!(self.validation, TextValidation::Values(_))
+            && self.constraints.any()
+        {
+            span.fail(
+                "`domain` lists every value; it cannot be combined with \
+                `len`, `chars`, `forbid`, `allow`, `case`, or `parsed`",
+            )?;
+        }
+        return Ok(());
+    }
+
     fn has_validation(&self) -> bool {
-        return !matches!(self.validation, TextValidation::None);
+        return !matches!(self.validation, TextValidation::None)
+            || self.constraints.any();
+    }
+
+    /// Whether a rejection reports more than one static message or carries
+    /// context beyond the value: declarative constraints, `parsed`, or a
+    /// callback's reason. Such a type's `error = Name` is an enum, and its
+    /// Serde rejection names the part that failed.
+    fn reports_parts(&self) -> bool {
+        return self.constraints.any() || self.validation.reason().is_some();
+    }
+
+    /// What validation demands, for the messages of panics and of the
+    /// zero-sized error: a literal domain's verdict, or `not a T` for
+    /// `parsed`, then `rejected by` each rejecting key and callback, joined
+    /// by `or` as integral joins its domain and callbacks.
+    fn verdict(&self) -> Option<String> {
+        if let TextValidation::Values(_) = &self.validation {
+            return self.validation.verdict();
+        }
+        let parsed = self.constraints.parsed.as_ref().map(|it| it.verdict());
+        let mut rejecting = self
+            .constraints
+            .rejecting_keys()
+            .into_iter()
+            .map(|it| it.name().to_string())
+            .collect::<Vec<_>>();
+        let callbacks = self
+            .validation
+            .callbacks()
+            .iter()
+            .map(|it| it.path.clone())
+            .collect::<Vec<_>>();
+        if !callbacks.is_empty() {
+            rejecting.push(zz::callback_names(&callbacks));
+        }
+        let rejecting = (!rejecting.is_empty())
+            .then(|| format!("rejected by {}", rejecting.join(", ")));
+        let parts = parsed.into_iter().chain(rejecting).collect::<Vec<_>>();
+        return (!parts.is_empty()).then(|| parts.join(" or "));
     }
 
     /// The `enforcement` level, `invariant` by default.
@@ -380,13 +563,16 @@ impl Cfg {
 
     /// The `Default` typekin generates. `#[derive(Default)]` builds `""`
     /// without a runtime check, so the validation must admit it: no
-    /// validation, or a domain holding `""`. `with = default_or_panic`
-    /// validates `""` at runtime instead, which only a `valid` callback
-    /// needs: typekin decides every other validation here.
+    /// validation, a domain holding `""`, or declarative constraints whose
+    /// `len` admits it. `with = default_or_panic` validates `""` at
+    /// runtime instead, which only `valid` callbacks and `parsed` need:
+    /// typekin decides every other validation here.
     fn check_default(
         &self,
         derive: Option<&Path>,
     ) -> syn::Result<()> {
+        let opaque = !self.validation.callbacks().is_empty()
+            || self.constraints.parsed.is_some();
         if let Some((true, span)) = self.settings.flag(TextFlag::DefaultOrPanic)
         {
             if let Some(derive) = derive {
@@ -396,7 +582,6 @@ impl Cfg {
                 );
             }
             return match &self.validation {
-                TextValidation::Callbacks(_) => Ok(()),
                 TextValidation::Values(values)
                     if !values.iter().any(|it| it.value().is_empty()) =>
                 {
@@ -405,9 +590,15 @@ impl Cfg {
                         does not admit \"\"",
                     )
                 }
+                _ if !self.constraints.admits_empty() => span.fail(
+                    "`default_or_panic` would always panic: `len` does not \
+                    admit \"\"",
+                ),
+                _ if opaque => Ok(()),
                 _ => span.fail(
-                    "`default_or_panic` is for `valid` callbacks; the \
-                    validation admits \"\", so use `#[derive(Default)]`",
+                    "`default_or_panic` is for `valid` callbacks and \
+                    `parsed`; the validation admits \"\", so use \
+                    `#[derive(Default)]`",
                 ),
             };
         }
@@ -417,7 +608,6 @@ impl Cfg {
         };
 
         return match &self.validation {
-            TextValidation::None => Ok(()),
             TextValidation::Values(values)
                 if values.iter().any(|it| it.value().is_empty()) =>
             {
@@ -432,6 +622,18 @@ impl Cfg {
                 `with = default_or_panic` for a `Default` that panics when \
                 validation rejects \"\", or implement `Default` by hand",
             ),
+            TextValidation::None if self.constraints.parsed.is_some() => derive
+                .fail(
+                    "`Default` cannot be derived with `parsed`; use \
+                    `with = default_or_panic` for a `Default` that panics \
+                    when \"\" does not parse, or implement `Default` by hand",
+                ),
+            TextValidation::None if !self.constraints.admits_empty() => derive
+                .fail(
+                    "`Default` builds \"\", which `len` does not admit; \
+                    remove `Default`",
+                ),
+            TextValidation::None => Ok(()),
         };
     }
 
@@ -445,6 +647,7 @@ impl Cfg {
             std,
             tree: None,
             validation: TextValidation::None,
+            constraints: Constraints::default(),
             friends: BTreeSet::new(),
             flags: Default::default(),
             hide_in: Default::default(),
@@ -465,6 +668,7 @@ impl Debug for Cfg {
             .field("konst", &self.konst)
             .field("std", &self.std)
             .field("validation", &self.validation)
+            .field("constraints", &self.constraints.any())
             .field("tree", &self.tree.is_some())
             .field("friends", &self.friends)
             .field("flags", &self.flags)
@@ -506,8 +710,15 @@ impl Parse for Cfg {
                 }
                 Key::Domain => {
                     this.check_no_validation(rest)?;
+                    let span = rest.span();
                     this.validation =
                         TextValidation::Values(Self::parse_values(rest)?);
+                    this.check_domain_alone(span)?;
+                }
+                key if Constraints::takes(key) => {
+                    let span = rest.span();
+                    this.constraints.parse_attr(key, rest)?;
+                    this.check_domain_alone(span)?;
                 }
                 Key::Friend => this.parse_friends(rest)?,
                 Key::Tree => {
@@ -522,6 +733,7 @@ impl Parse for Cfg {
             return Ok(true);
         })?;
         this.settings.apply(&mut this.flags);
+        this.constraints.check()?;
 
         return Ok(this);
     }
@@ -536,17 +748,28 @@ pub(crate) enum TextName {
     EmptyConst,
     /// A forward, keyed as `without = fn_*` is.
     Fn(Form, FnName),
-    /// `error = Name`: the zero-sized error of fallible results. Only a
-    /// chosen name is generated.
+    /// `error = Name`: the error of fallible results, zero-sized or an
+    /// enum of what failed. Only a chosen name is generated.
     Error,
     /// `__TYPEKIN_TEXT_V1_VALUES`: the literal domain a text type
     /// publishes for `typekin` friends.
     SourceValues,
     /// `__TYPEKIN_TEXT_V1_LAX`: whether a source's validation is `lax`.
     SourceLax,
+    /// `__TYPEKIN_TEXT_V1_LENGTH`: the inclusive byte-length bounds of a
+    /// source's values (ADR 0045).
+    SourceLength,
+    /// `__TYPEKIN_TEXT_V1_CHARS`: the characters a source's values hold,
+    /// as sorted ranges of code points (ADR 0045).
+    SourceChars,
     /// `__TYPEKIN_TEXT_IMPLIED_{n}`: whether the `n`th `typekin` friend's
     /// published domain implies this one.
     TypekinImplied(usize),
+    /// The private scan for the first character the character constraints
+    /// reject.
+    CharacterScan,
+    /// `parsed`: the value as its `parsed = T` (ADR 0046).
+    Parsed,
 }
 
 impl NameKey for TextName {
@@ -565,9 +788,13 @@ impl NameKey for TextName {
             Self::Error => format!("{}Error", owner.unraw()),
             Self::SourceValues => "__TYPEKIN_TEXT_V1_VALUES".to_string(),
             Self::SourceLax => "__TYPEKIN_TEXT_V1_LAX".to_string(),
+            Self::SourceLength => "__TYPEKIN_TEXT_V1_LENGTH".to_string(),
+            Self::SourceChars => "__TYPEKIN_TEXT_V1_CHARS".to_string(),
             Self::TypekinImplied(index) => {
                 format!("__TYPEKIN_TEXT_IMPLIED_{index}")
             }
+            Self::CharacterScan => "__typekin_rejected_character".to_string(),
+            Self::Parsed => "parsed".to_string(),
         };
     }
 }
@@ -629,7 +856,8 @@ impl TextMaker {
         zz::reject_needless_error(
             &cfg.error,
             cfg.has_validation(),
-            "a `domain` or a `valid` callback",
+            "a `domain`, `len`, `chars`, `forbid`, `case`, `parsed`, or a \
+            `valid` callback",
         )?;
         let mut names = Names::default();
         if let Some(name) = cfg.error.named() {
@@ -642,7 +870,7 @@ impl TextMaker {
         };
         let messages = zz::Messages::new(
             &item.ident,
-            cfg.validation.verdict(),
+            cfg.verdict(),
             String::new(),
             &cfg.wording,
         );
@@ -660,7 +888,7 @@ impl TextMaker {
     }
 
     /// The error of `error = Name`, declared with `visibility` beside the
-    /// type, and its name: zero-sized, or carrying a callback's reason.
+    /// type, and its name: zero-sized, or an enum of what failed.
     fn ekran_error(
         &self,
         visibility: &syn::Visibility,
@@ -668,9 +896,9 @@ impl TextMaker {
         self.cfg.error.named()?;
         let name = self.names.get(TextName::Error);
         let doc = format!(" Why a [`{}`] could not be built.", self.ty.unraw());
-        let error = match self.cfg.validation.reason() {
-            Some(reason) => self.reason_error(&name, reason, visibility, &doc),
-            None => zz::unit_error(
+        let error = match self.cfg.reports_parts() {
+            true => self.parts_error(&name, visibility, &doc),
+            false => zz::unit_error(
                 &name,
                 visibility,
                 &doc,
@@ -681,70 +909,176 @@ impl TextMaker {
         return Some((error, name));
     }
 
-    /// The error beside a callback that names a reason (ADR 0035, G4):
-    /// `Rejected(Reason)` carries it, and `Invalid` stands for a `bool`
-    /// callback's rejection where there is one. Every variant has the same
-    /// `message()`, and `Display` appends the reason. Its traits need
-    /// nothing of the reason but `Display`: `Debug` writes the reason by
-    /// it, and nothing is derived.
-    fn reason_error(
+    /// The variants of the enum `error = Name` generates, in check order:
+    /// `Length`, one per character constraint (`Chars`, `Forbid`, `Case`),
+    /// `Parse`, then `Invalid` for a `bool` callback's rejection and
+    /// `Rejected` for a callback's reason, each present only where the
+    /// configuration can fail that way.
+    fn error_variants(&self) -> Vec<ErrorVariant> {
+        let constraints = &self.cfg.constraints;
+        let mut variants = Vec::new();
+        if constraints.length_verdict().is_some() {
+            variants.push(ErrorVariant {
+                name: format_ident!("Length"),
+                doc: "The byte length lies outside `len`.".to_string(),
+                payload: Payload::Length,
+                message: self.length_message(),
+            });
+        }
+        for rule in constraints.char_rules() {
+            variants.push(ErrorVariant {
+                name: rule.variant(),
+                doc: format!(
+                    "`{}` rejects a character: the first one, at its byte \
+                    offset.",
+                    rule.key().name(),
+                ),
+                payload: Payload::Character,
+                message: self.character_message(rule),
+            });
+        }
+        if let Some(parsed) = &constraints.parsed {
+            variants.push(ErrorVariant {
+                name: format_ident!("Parse"),
+                doc: "The text does not parse: the `FromStr` error."
+                    .to_string(),
+                payload: Payload::Foreign(parsed.error()),
+                message: self.parsed_message(),
+            });
+        }
+        let callbacks = self.cfg.validation.callbacks();
+        if callbacks.iter().any(|it| it.reason.is_none()) {
+            variants.push(ErrorVariant {
+                name: format_ident!("Invalid"),
+                doc: "A callback without a reason rejected the text."
+                    .to_string(),
+                payload: Payload::None,
+                message: self.callbacks_message(),
+            });
+        }
+        if let Some(reason) = self.cfg.validation.reason() {
+            variants.push(ErrorVariant {
+                name: format_ident!("Rejected"),
+                doc: "A callback rejected the text, saying why.".to_string(),
+                payload: Payload::Foreign(reason.to_token_stream()),
+                message: self.callbacks_message(),
+            });
+        }
+        return variants;
+    }
+
+    /// `DisplayName: length not in 3..=30`.
+    fn length_message(&self) -> String {
+        let verdict = self.cfg.constraints.length_verdict().unwrap_or_default();
+        return self.messages.rejection(Failure::TextLength, &verdict);
+    }
+
+    /// `ToolId: character not allowed by forbid`.
+    fn character_message(
+        &self,
+        rule: CharRule,
+    ) -> String {
+        let verdict = format!("not allowed by {}", rule.key().name());
+        return self.messages.rejection(Failure::TextCharacter, &verdict);
+    }
+
+    /// `BindAddress: text not a SocketAddr`.
+    fn parsed_message(&self) -> String {
+        let verdict = self
+            .cfg
+            .constraints
+            .parsed
+            .as_ref()
+            .map(|it| it.verdict())
+            .unwrap_or_default();
+        return self.messages.rejection(Failure::TextParsed, &verdict);
+    }
+
+    /// `Username: value rejected by check`: the callbacks' own message,
+    /// beside the other parts of a validation.
+    fn callbacks_message(&self) -> String {
+        let paths = self
+            .cfg
+            .validation
+            .callbacks()
+            .iter()
+            .map(|it| it.path.clone())
+            .collect::<Vec<_>>();
+        let verdict = format!("rejected by {}", zz::callback_names(&paths));
+        return self.messages.rejection(Failure::Value, &verdict);
+    }
+
+    /// The error of a validation with parts (ADR 0035, G4; ADR 0045, ADR
+    /// 0046): an enum with a variant per way to fail. Each variant has its
+    /// own `message()`, and `Display` appends its context: the length, the
+    /// character (escaped as `char::escape_debug` does), the `FromStr`
+    /// error, or the reason. Without a foreign payload it derives what the
+    /// zero-sized error does; with one it needs nothing of the payload but
+    /// `Display`: `Debug` writes the payload by it, and nothing is derived.
+    fn parts_error(
         &self,
         name: &Ident,
-        reason: &Type,
         visibility: &syn::Visibility,
         doc: &str,
     ) -> TokenStream {
         let konst = Konst::konst(self.cfg.konst_for(&[Konsts::Text]));
-        let message = self.messages.panic(Failure::Value);
-        let head = self.messages.head(Failure::Value);
-        let plain = match &self.cfg.validation {
-            TextValidation::Callbacks(callbacks) => {
-                callbacks.iter().any(|it| it.reason.is_none())
-            }
-            TextValidation::None | TextValidation::Values(_) => false,
-        };
-        let (variant, debug, display) = match plain {
-            true => (
-                quote! {
-                    /// A callback without a reason rejected the text.
-                    Invalid,
-                },
-                quote! { Self::Invalid => formatter.write_str("Invalid"), },
-                quote! { Self::Invalid => formatter.write_str(#message), },
-            ),
-            false => Default::default(),
-        };
+        let variants = self.error_variants();
+        let foreign = variants
+            .iter()
+            .any(|it| matches!(it.payload, Payload::Foreign(_)));
+        let declarations = variants.iter().map(ErrorVariant::declaration);
+        let messages = variants.iter().map(|it| {
+            let (variant, message) = (&it.name, &it.message);
+            return quote! { Self::#variant { .. } => #message, };
+        });
+        let displays = variants.iter().map(ErrorVariant::display);
+        let debug = foreign.then(|| {
+            let arms = variants.iter().map(ErrorVariant::debug);
+            return quote! {
+                impl ::core::fmt::Debug for #name {
+                    fn fmt(
+                        &self,
+                        formatter: &mut ::core::fmt::Formatter<'_>,
+                    ) -> ::core::fmt::Result {
+                        return match self {
+                            #(#arms)*
+                        };
+                    }
+                }
+            };
+        });
+        let derive = (!foreign).then(|| {
+            return quote! {
+                #[::core::prelude::v1::derive(
+                    ::core::clone::Clone,
+                    ::core::marker::Copy,
+                    ::core::fmt::Debug,
+                    ::core::cmp::PartialEq,
+                    ::core::cmp::Eq,
+                    ::core::hash::Hash,
+                )]
+            };
+        });
         return quote! {
             #[doc = #doc]
+            #derive
             #visibility enum #name {
-                #variant
-                /// A callback rejected the text, saying why.
-                Rejected(#reason),
+                #(#declarations)*
             }
 
             impl #name {
-                /// What failed, naming the type and its validation.
+                /// What failed, naming the type and the part of its
+                /// validation that rejected the text.
                 #[must_use]
                 #[inline(always)]
                 pub #konst fn message(&self) -> &'static str {
-                    return #message;
-                }
-            }
-
-            impl ::core::fmt::Debug for #name {
-                fn fmt(
-                    &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
-                ) -> ::core::fmt::Result {
                     return match self {
-                        #debug
-                        Self::Rejected(reason) => formatter
-                            .debug_tuple("Rejected")
-                            .field(&::core::format_args!("{}", reason))
-                            .finish(),
+                        #(#messages)*
                     };
                 }
             }
+
+            #debug
 
             impl ::core::fmt::Display for #name {
                 #[inline]
@@ -753,11 +1087,7 @@ impl TextMaker {
                     formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
                     return match self {
-                        #display
-                        Self::Rejected(reason) => {
-                            formatter.write_str(#head)?;
-                            ::core::write!(formatter, "{}", reason)
-                        }
+                        #(#displays)*
                     };
                 }
             }
@@ -766,28 +1096,85 @@ impl TextMaker {
         };
     }
 
-    /// The generated error when it carries a callback's reason.
-    fn reason_error_name(&self) -> Option<Ident> {
+    /// The generated error when it is an enum of what failed.
+    fn parts_error_name(&self) -> Option<Ident> {
         self.cfg.error.named()?;
-        self.cfg.validation.reason()?;
-        return Some(self.names.get(TextName::Error));
+        return self
+            .cfg
+            .reports_parts()
+            .then(|| self.names.get(TextName::Error));
+    }
+
+    /// `Err(Name::Variant ..)` for `part`.
+    fn part_error(
+        name: &Ident,
+        part: Part,
+    ) -> TokenStream {
+        let error = match part {
+            Part::Constraint(Rejection::Length { length }) => {
+                quote! { #name::Length { length: #length } }
+            }
+            Part::Constraint(Rejection::Character {
+                rule,
+                character,
+                offset,
+            }) => {
+                let variant = rule.variant();
+                quote! {
+                    #name::#variant {
+                        character: #character,
+                        offset: #offset,
+                    }
+                }
+            }
+            Part::Constraint(Rejection::Parsed { error }) => {
+                quote! { #name::Parse(#error) }
+            }
+            Part::Callback(None) => quote! { #name::Invalid },
+            Part::Callback(Some(reason)) => quote! { #name::Rejected(#reason) },
+        };
+        return quote! { ::core::result::Result::Err(#error) };
     }
 
     fn validation_condition(&self) -> TokenStream {
-        return match &self.cfg.validation {
-            TextValidation::None => quote! { true },
-            TextValidation::Callbacks(callbacks) => {
-                let value = quote! { value };
-                let calls = callbacks.iter().map(|it| it.condition(&value));
-                let validation = zz::Validation::calls(calls.collect());
-                quote! { #validation }
-            }
-            TextValidation::Values(values) => values
+        if let TextValidation::Values(values) = &self.cfg.validation {
+            return values
                 .iter()
                 .map(|value| quote! { value == #value })
                 .reduce(|left, right| quote! { (#left) || (#right) })
-                .unwrap_or_else(|| quote! { false }),
-        };
+                .unwrap_or_else(|| quote! { false });
+        }
+        let value = quote! { value };
+        let mut conjuncts = self.declared_conditions(&value);
+        conjuncts.extend(self.rest_conditions(&value));
+        let validation = zz::Validation::calls(conjuncts);
+        return quote! { #validation };
+    }
+
+    /// The declarative conjuncts on `value`, a `&str` (length, then
+    /// characters), which a `typekin` friend's published shape can imply.
+    fn declared_conditions(
+        &self,
+        value: &TokenStream,
+    ) -> Vec<TokenStream> {
+        let scan = self.names.get(TextName::CharacterScan);
+        return self.cfg.constraints.declared_conditions(&scan, value);
+    }
+
+    /// The conjuncts on `value`, a `&str`, that only a call decides:
+    /// `parsed`, then each `valid` callback in declaration order.
+    fn rest_conditions(
+        &self,
+        value: &TokenStream,
+    ) -> Vec<TokenStream> {
+        let parsed = self.cfg.constraints.parsed_condition(value);
+        let callbacks = self
+            .cfg
+            .validation
+            .callbacks()
+            .iter()
+            .map(|it| it.condition(value));
+        return parsed.into_iter().chain(callbacks).collect();
     }
 
     /// Each `valid` callback on `text`, a `&str`, in declaration order, as
@@ -800,11 +1187,10 @@ impl TextMaker {
         text: &TokenStream,
         fail: impl Fn(Option<TokenStream>) -> TokenStream,
     ) -> TokenStream {
-        let TextValidation::Callbacks(callbacks) = &self.cfg.validation
-        else {
-            unreachable!("only callbacks name a reason");
-        };
-        return callbacks
+        return self
+            .cfg
+            .validation
+            .callbacks()
             .iter()
             .map(|callback| {
                 let path = &callback.path;
@@ -830,27 +1216,79 @@ impl TextMaker {
             .collect();
     }
 
-    /// `is_valid`, `try_make`, `try_from_str`, `map` and `into_inner`.
+    /// Every check of `text`, a `&str`, in order (length, characters,
+    /// `parsed`, callbacks), as statements that return `fail(part)` at the
+    /// first rejection: for the ingress that reports which part failed
+    /// (`try_make` with its error, Serde).
+    fn part_checks(
+        &self,
+        text: &TokenStream,
+        fail: impl Fn(Part) -> TokenStream,
+    ) -> TokenStream {
+        let scan = self.names.get(TextName::CharacterScan);
+        let constraints = self
+            .cfg
+            .constraints
+            .rejections(&scan, text, |it| fail(Part::Constraint(it)));
+        let callbacks =
+            self.reason_checks(text, |reason| fail(Part::Callback(reason)));
+        return quote! {
+            #constraints
+            #callbacks
+        };
+    }
+
+    /// `parsed(&self) -> T`: the value parsed again. Validation parsed it,
+    /// so the `Err` arm is typekin's invariant, reached only by a `lax`
+    /// release build or a `FromStr` that changes its answer.
+    fn make_parsed(&self) -> TokenStream {
+        let Some(parsed) = &self.cfg.constraints.parsed
+        else {
+            return TokenStream::new();
+        };
+        let ty = &self.ty;
+        let target = &parsed.ty;
+        let name = self.names.get(TextName::Parsed);
+        let value = zz::unwrap_or_panic(
+            parsed.parse_call(&quote! { self.0.as_str() }),
+            "typekin parsed text invariant violated",
+        );
+        let FnAttrs {
+            must_use,
+            track_caller,
+        } = FnAttrs::of(true, Output::Value);
+
+        return quote! {
+            impl #ty {
+                /// The text parsed as the type of `parsed`, again.
+                #must_use
+                #[inline(always)]
+                #track_caller
+                pub fn #name(&self) -> #target {
+                    return #value;
+                }
+            }
+        };
+    }
+
+    /// `is_valid`, `try_make`, `try_from_str`, `map` and `into_inner`, and
+    /// the character scan the validation calls.
     fn make_core(&self) -> TokenStream {
         let ty = &self.ty;
         let ty_string = &self.ty_string;
         let konst = Konst::konst(self.cfg.konst_for(&[Konsts::Text]));
         let error = &self.error;
         let validation = self.validation_condition();
+        let scan = self
+            .cfg
+            .constraints
+            .scan_fn(&self.names.get(TextName::CharacterScan));
         let is_valid = [syn::parse_quote! { Self::is_valid }];
         let text = quote! { value.as_str() };
-        let try_make = match self.reason_error_name() {
+        let try_make = match self.parts_error_name() {
             Some(name) => {
-                let checks = self.reason_checks(&text, |reason| {
-                    return match reason {
-                        None => quote! {
-                            ::core::result::Result::Err(#name::Invalid)
-                        },
-                        Some(reason) => quote! {
-                            ::core::result::Result::Err(#name::Rejected(#reason))
-                        },
-                    };
-                });
+                let checks = self
+                    .part_checks(&text, |part| Self::part_error(&name, part));
                 quote! {
                     #checks
                     return ::core::result::Result::Ok(Self(value));
@@ -865,6 +1303,8 @@ impl TextMaker {
 
         return quote! {
             impl #ty {
+                #scan
+
                 #[must_use]
                 #[inline(always)]
                 #konst fn is_valid(value: &str) -> bool {
@@ -1366,26 +1806,20 @@ impl TextMaker {
         };
     }
 
-    /// `Default` for `with = default_or_panic`: the callbacks run on `""`,
-    /// and the empty `String` is built only when they admit it, else it
-    /// panics. The check is written inline, so a `const` impl does not
-    /// depend on `try_make`'s constness. No `EMPTY`: the callbacks decide
-    /// only when called.
+    /// `Default` for `with = default_or_panic`: `parsed` and the callbacks
+    /// run on `""`, and the empty `String` is built only when they admit
+    /// it, else it panics; `check_default` decided the declarative
+    /// constraints admit it. The check is written inline, so a `const`
+    /// impl does not depend on `try_make`'s constness. No `EMPTY`: the
+    /// calls decide only when made.
     fn make_default_or_panic(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::DefaultOrPanic) {
             return TokenStream::new();
         }
-        let TextValidation::Callbacks(callbacks) = &self.cfg.validation
-        else {
-            unreachable!(
-                "`check_default` allows default_or_panic only with callbacks"
-            );
-        };
         let ty = &self.ty;
         let ty_string = &self.ty_string;
-        let empty = quote! { "" };
-        let calls = callbacks.iter().map(|it| it.condition(&empty));
-        let made = zz::Validation::calls(calls.collect()).construct(
+        let calls = self.rest_conditions(&quote! { "" });
+        let made = zz::Validation::calls(calls).construct(
             self.ingress_check(),
             zz::OnInvalid::Panic(self.messages.panic(Failure::Default)),
             quote! { Self(#ty_string::new()) },
@@ -1507,11 +1941,12 @@ impl TextMaker {
         };
     }
 
-    /// `__TYPEKIN_TEXT_IMPLIED_{n}`: whether every value `typekin` friend
-    /// `n` publishes lies in this domain, so its construction skips
-    /// validation. A `lax` source publishes nothing to trust, and a
-    /// `valid` callback here is never implied. `const _` items evaluate
-    /// them during `cargo check`.
+    /// `__TYPEKIN_TEXT_IMPLIED_{n}`: whether what `typekin` friend `n`
+    /// publishes implies this validation's literal domain or declarative
+    /// constraints, so its construction skips them. `parsed` and `valid`
+    /// callbacks are never implied; without a domain or a declarative
+    /// constraint nothing is. A `lax` source publishes nothing to trust.
+    /// `const _` items evaluate them during `cargo check`.
     fn typekin_implied(&self) -> TokenStream {
         if !self.cfg.has_validation() {
             return TokenStream::new();
@@ -1589,6 +2024,9 @@ impl TextMaker {
                     }
                 }
             },
+            _ if self.cfg.constraints.declares() => {
+                self.typekin_implied_declared(&source)
+            }
             TextValidation::Callbacks(_) | TextValidation::None => {
                 quote! { false }
             }
@@ -1604,14 +2042,53 @@ impl TextMaker {
         };
     }
 
+    /// Whether `source`'s values satisfy the declarative constraints: its
+    /// published length range and characters lie in theirs, or every
+    /// literal of its published domain passes them (ADR 0045).
+    fn typekin_implied_declared(
+        &self,
+        source: &TokenStream,
+    ) -> TokenStream {
+        let source_values = self.names.get(TextName::SourceValues);
+        let source_length = self.names.get(TextName::SourceLength);
+        let source_chars = self.names.get(TextName::SourceChars);
+        let shape = self.cfg.constraints.implied_shape(
+            &quote! { <#source>::#source_length },
+            &quote! { <#source>::#source_chars },
+        );
+        let declared = zz::Validation::calls(
+            self.declared_conditions(&quote! { values[index] }),
+        );
+        return quote! {
+            (#shape) || match <#source>::#source_values {
+                ::core::option::Option::None => false,
+                ::core::option::Option::Some(values) => {
+                    let mut index = 0;
+                    let mut every = true;
+                    while index < values.len() {
+                        if !(#declared) {
+                            every = false;
+                        }
+                        index += 1;
+                    }
+                    every
+                }
+            }
+        };
+    }
+
     /// What every text type publishes for `typekin` friends of other text
     /// types: its literal domain (`None` without one, with callbacks, or
-    /// under `lax`) and whether it is `lax`. Friends take its `String`
-    /// with `into_inner`.
+    /// under `lax`), the byte-length bounds and the characters its
+    /// declarative constraints allow (every length and character without
+    /// them or under `lax`), and whether it is `lax`. Friends take its
+    /// `String` with `into_inner`.
     fn make_typekin_source(&self) -> TokenStream {
         let ty = &self.ty;
         let source_values = self.names.get(TextName::SourceValues);
         let source_lax = self.names.get(TextName::SourceLax);
+        let source_length = self.names.get(TextName::SourceLength);
+        let source_chars = self.names.get(TextName::SourceChars);
         let lax = self.cfg.enforcement() == Enforcement::Lax;
         let values = match &self.cfg.validation {
             TextValidation::Values(values) if !lax => {
@@ -1619,6 +2096,13 @@ impl TextMaker {
             }
             _ => quote! { ::core::option::Option::None },
         };
+        let unconstrained = Constraints::default();
+        let published = match lax {
+            true => &unconstrained,
+            false => &self.cfg.constraints,
+        };
+        let length = published.published_length();
+        let chars = published.published_chars();
 
         return quote! {
             impl #ty {
@@ -1626,6 +2110,10 @@ impl TextMaker {
                 pub const #source_values: ::core::option::Option<&'static [&'static str]> = #values;
                 #[doc(hidden)]
                 pub const #source_lax: bool = #lax;
+                #[doc(hidden)]
+                pub const #source_length: (usize, usize) = #length;
+                #[doc(hidden)]
+                pub const #source_chars: &'static [(u32, u32)] = #chars;
             }
         };
     }
@@ -1692,8 +2180,10 @@ impl TextMaker {
     }
 
     /// `make_text`: validation that panics on an invalid value. A
-    /// `typekin` friend's `String` skips it where the source's published
-    /// domain implies this one.
+    /// `typekin` friend's `String` skips the part the source's published
+    /// domain implies (`__TYPEKIN_TEXT_IMPLIED_{n}`: a literal domain or
+    /// the declarative constraints) and still checks `parsed` and the
+    /// callbacks.
     fn make_friend_body(
         &self,
         friend: &Friend,
@@ -1715,17 +2205,21 @@ impl TextMaker {
         if !self.cfg.has_validation() {
             return quote! { return #ty(#value); };
         }
+        let message = self.messages.panic(Failure::TextFriend);
         let made = self.lax_ingress(
-            zz::unwrap_or_panic(
-                quote! { #ty::try_make(value) },
-                &self.messages.panic(Failure::TextFriend),
-            ),
+            zz::unwrap_or_panic(quote! { #ty::try_make(value) }, &message),
             quote! { #ty(value) },
         );
         let implied = implied.map(|name| {
+            let rest = self.rest_conditions(&quote! { value.as_str() });
+            let made = zz::Validation::calls(rest).construct(
+                self.ingress_check(),
+                zz::OnInvalid::Panic(message.clone()),
+                quote! { #ty(value) },
+            );
             return quote! {
                 if #ty::#name {
-                    return #ty(value);
+                    #made
                 }
             };
         });
@@ -1737,26 +2231,55 @@ impl TextMaker {
     }
 
     /// `Serialize` as `str`; `Deserialize` reads a `String` and validates
-    /// it, rejecting with the type's `Value` message, the string, and a
-    /// callback's reason, in that order (ADR 0035).
+    /// it. A rejection by a `valid` callback or a literal domain is the
+    /// type's `Value` message, the string, and a callback's reason, in
+    /// that order (ADR 0035); one by a declarative constraint or `parsed`
+    /// is the error's `Display`: that part's message, then the length, the
+    /// character, or the `FromStr` error (ADR 0045, ADR 0046).
     fn make_serde(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::Serde) {
             return TokenStream::new();
         }
         let ty = &self.ty;
         let ty_string = &self.ty_string;
-        let head = self.messages.head(Failure::Value);
         let custom = quote! { <D::Error as ::serde::de::Error>::custom };
-        let rejected = quote! {
-            #custom(::core::format_args!("{}{}", #head, value))
-        };
-        let deserialized = match self.cfg.validation.reason() {
-            Some(_) => {
+        let deserialized = match self.cfg.reports_parts() {
+            true => {
                 let text = quote! { value.as_str() };
-                let checks = self.reason_checks(&text, |reason| {
-                    let error = match reason {
-                        None => rejected.clone(),
-                        Some(reason) => quote! {
+                let head = format!("{}: ", self.callbacks_message());
+                let checks = self.part_checks(&text, |part| {
+                    let error = match part {
+                        Part::Constraint(Rejection::Length { length }) => {
+                            let head = format!("{}: ", self.length_message());
+                            quote! {
+                                #custom(::core::format_args!("{}{}", #head, #length))
+                            }
+                        }
+                        Part::Constraint(Rejection::Character {
+                            rule,
+                            character,
+                            ..
+                        }) => {
+                            let head =
+                                format!("{}: ", self.character_message(rule));
+                            quote! {
+                                #custom(::core::format_args!(
+                                    "{}{}",
+                                    #head,
+                                    #character.escape_debug(),
+                                ))
+                            }
+                        }
+                        Part::Constraint(Rejection::Parsed { error }) => {
+                            let head = format!("{}: ", self.parsed_message());
+                            quote! {
+                                #custom(::core::format_args!("{}{}", #head, #error))
+                            }
+                        }
+                        Part::Callback(None) => quote! {
+                            #custom(::core::format_args!("{}{}", #head, value))
+                        },
+                        Part::Callback(Some(reason)) => quote! {
                             #custom(::core::format_args!(
                                 "{}{}: {}",
                                 #head,
@@ -1772,11 +2295,14 @@ impl TextMaker {
                     return ::core::result::Result::Ok(Self(value));
                 }
             }
-            None => {
+            false => {
+                let head = self.messages.head(Failure::Value);
                 let is_valid = quote! { Self::is_valid(value.as_str()) };
                 zz::Validation::calls(vec![is_valid]).construct(
                     zz::Check::Validate,
-                    zz::OnInvalid::Err(rejected),
+                    zz::OnInvalid::Err(quote! {
+                        #custom(::core::format_args!("{}{}", #head, value))
+                    }),
                     quote! { Self(value) },
                 )
             }
@@ -1848,6 +2374,7 @@ impl TextMaker {
             self.make_default(),
             self.make_default_or_panic(),
             self.make_display(),
+            self.make_parsed(),
             self.make_friendship(),
             self.make_typekin_source(),
             self.make_serde(),

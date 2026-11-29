@@ -1,0 +1,64 @@
+use core::fmt::{
+    Display,
+    Formatter,
+};
+use core::str::FromStr;
+
+use crate::*;
+
+pub(crate) fn nonzero_port(value: &str) -> bool {
+    return !value.ends_with(":0");
+}
+
+/// A socket address with a non-zero port.
+#[typekin::text(
+    parsed = std::net::SocketAddr,
+    valid = nonzero_port,
+    error = BindAddressError,
+    with = serde,
+    friend = typekin _(Endpoint) -> Make,
+)]
+pub(crate) struct BindAddress(String);
+
+/// A source for `BindAddress`: no literal domain or declarative constraint,
+/// so its construction always validates.
+#[typekin::text(len = 1..)]
+pub(crate) struct Endpoint(String);
+
+/// `parsed` with the default `error = ()`, beside declarative constraints.
+#[typekin::text(parsed = u8, len = 1..=3, chars = ascii_digit, with = serde)]
+pub(crate) struct Octet(String);
+
+/// The error of `Even`'s `FromStr`, without `Debug`.
+pub(crate) struct NotEven;
+
+impl Display for NotEven {
+    fn fmt(
+        &self,
+        formatter: &mut Formatter<'_>,
+    ) -> core::fmt::Result {
+        return formatter.write_str("odd or no number");
+    }
+}
+
+/// A number that parses only when even.
+pub(crate) struct Even(pub(crate) u32);
+
+impl FromStr for Even {
+    type Err = NotEven;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        return match text.parse::<u32>() {
+            Ok(value) if value % 2 == 0 => Ok(Self(value)),
+            _ => Err(NotEven),
+        };
+    }
+}
+
+/// A `FromStr` error without `Debug` and an article for a vowel.
+#[typekin::text(parsed = Even, error = EvenTextError)]
+pub(crate) struct EvenText(String);
+
+/// `parsed` with `with = default_or_panic`: `""` does not parse.
+#[typekin::text(parsed = u8, with = default_or_panic)]
+pub(crate) struct Count(String);

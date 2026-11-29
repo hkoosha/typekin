@@ -4,7 +4,7 @@
 - Date: 2026-11-04
 - Related: README §Serde, PHILOSOPHY.md "Serde Is an Explicit Call-Site
   Integration", `src/integral_impls.rs`, `src/text.rs`, `src/bitflag.rs`
-  (`ekran_serde`, `SerdeRepr`), `master@00b5970:PLAN.md` D10, ADR 0009, 0016
+  (`ekran_serde`, `SerdeRepr`), ADR 0009, 0016
 
 ## Context
 
@@ -35,10 +35,10 @@ dependencies and every ingress must keep the invariant.
   consuming crate.
 - **Serde for standalone friendship.** It cannot infer a canonical
   representation.
-- **Shared serde skeleton (`zz_serde.rs`, P5.3).** Saved 54 caller lines but
-  cost at least 66: net +13 lines at best (5,049 → 5,062); the earlier −60
-  estimate was an inference. Dropped by its own acceptance
-  (`master@00b5970:PLAN.md` D10); each family keeps its own Serde emitter.
+- **Shared serde skeleton (`zz_serde.rs`).** Saved 54 caller lines but cost at
+  least 66: net +13 lines at best (5,049 → 5,062); the earlier −60 estimate was
+  an inference. Dropped because it did not shorten the code; each family keeps
+  its own Serde emitter.
 
 ## Consequences
 
@@ -49,6 +49,5 @@ dependencies and every ingress must keep the invariant.
 ## Sources
 
 - omp session 01a14b3f (2026-10-17)
-- `master@00b5970:PLAN.md` D10; omp session 01a14d75 (2026-10-18) (README
-  claims)
+- omp session 01a14d75 (2026-10-18) (README claims)
 - PHILOSOPHY.md lines 218–264; README.md §Serde

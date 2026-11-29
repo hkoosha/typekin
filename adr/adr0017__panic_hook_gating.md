@@ -67,8 +67,7 @@ pub(crate) fn typekin_catch_panics() -> bool { return TYPEKIN_MACHINERY_DEBUG; }
   `expand`/`expand_hideable` bounds).
 - Turning it on means editing the source. It must never be committed as `true`.
 - Config and item parsing run before `catching`, so panics during parsing are
-  never caught (`master@00b5970:PLAN.md` Appendix A: "Parse errors stay outside
-  `catching`").
+  never caught: parse errors stay outside `catching`.
 - Calling `catching` from unit tests requires `proc_macro2` tokens. `catching`
   now returns `proc_macro2::TokenStream`, and `lib.rs` converts the result.
 

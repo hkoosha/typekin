@@ -1,18 +1,16 @@
 # ADR 0033: One operation model for code generation
 
-- Status: Accepted (implemented; "Left for the check-levels plan" landed with
+- Status: Accepted (implemented; "Left for the check-levels work" landed with
   it, see the 2026-11-28 amendment)
 - Date: 2026-11-09
-- Related: `master@2127ed1:PLAN_0.md` (the plan this records; its remainder as
-  of 2026-11-28: `master@23254e2:PLAN_2.md`), `master@23254e2:PLAN_1.md` (the
-  check-levels plan; not implemented when this landed), `AGENTS.md`
-  (Implementation conventions), `src/zz_lib.rs` (`Named`, `parse_choice`,
-  `Site`, `rejection`, `Removals`, `Validation`), `src/zz_flags.rs` (`FlagRow`),
-  `src/zz_values.rs` (`OpSpec`, `Width`, `IntTy`, `IntervalSet`),
-  `src/zz_forward.rs` (`CoreFwd`), `src/zz_profile_integral.rs` (`PROFILES`,
-  `Slot`), `src/integral_cfg.rs` (`WrapperWide`, `OpFlags`, `translate`),
-  `src/integral_compute.rs` (`compute`), `src/integral.rs` (`StoragePlan`); ADR
-  0003, 0009, 0010, 0011, 0016, 0018, 0022, 0024, 0028, 0034
+- Related: `AGENTS.md` (Implementation conventions), `src/zz_lib.rs` (`Named`,
+  `parse_choice`, `Site`, `rejection`, `Removals`, `Validation`),
+  `src/zz_flags.rs` (`FlagRow`), `src/zz_values.rs` (`OpSpec`, `Width`, `IntTy`,
+  `IntervalSet`), `src/zz_forward.rs` (`CoreFwd`), `src/zz_profile_integral.rs`
+  (`PROFILES`, `Slot`), `src/integral_cfg.rs` (`WrapperWide`, `OpFlags`,
+  `translate`), `src/integral_compute.rs` (`compute`), `src/integral.rs`
+  (`StoragePlan`); ADR 0003, 0009, 0010, 0011, 0016, 0018, 0022, 0024, 0028,
+  0034
 
 ## Context
 
@@ -24,10 +22,11 @@ constructors each spelled out "check the raw value, construct, else fail", four
 representations of an integer value set coexisted, and the emission order
 differed from site to site while being treated as public output.
 
-The check-levels plan (check levels, checked forms, enum storage, opt-in
-`unsafe`) adds more of each. This plan was written to follow it. The user had it
-applied first instead, to the tree as it stood with `panic_at` (ADR 0028), so
-that the check-levels plan lands on one owner per concept.
+The check-levels work (check levels, checked forms, enum storage, opt-in
+`unsafe`; ADR 0036 to 0040) adds more of each. This model was first meant to
+follow it. The user had it applied first instead, to the tree as it stood with
+`panic_at` (ADR 0028), so that the check-levels work lands on one owner per
+concept.
 
 ## Decision
 
@@ -158,11 +157,11 @@ that the check-levels plan lands on one owner per concept.
 - Generated items moved relative to each other once (D0.1); the checked-in
   `_exp.rs` examples were regenerated.
 
-- The source did not get smaller, against the plan's estimate (about 29.2k lines
-  in `src/*.rs` before and after). The tables and shared emitters removed about
-  750 lines; the slot/`compute`/`translate` model and the attribute rule added
-  them back, because the helper layer and both operator paths stay until the
-  check-levels plan removes them (ADR 0037).
+- The source did not get smaller, against the estimate made beforehand (about
+  29.2k lines in `src/*.rs` before and after). The tables and shared emitters
+  removed about 750 lines; the slot/`compute`/`translate` model and the
+  attribute rule added them back, because the helper layer and both operator
+  paths stay until the check-levels work removes them (ADR 0037).
 
 - Constructor bodies took one shape (`return if … { … } else { … };`): the
   bodies of `try_make`, `_or_panic`, `_result_or_panic` and `_or_err` (which
@@ -179,9 +178,9 @@ that the check-levels plan lands on one owner per concept.
   `String` call sits in a closure, so a panic there still reports generated
   code; packed's `__typekin_packed_valid` is unmarked.
 
-## Left for the check-levels plan
+## Left for the check-levels work
 
-These parts of the plan have no subject until the check-levels plan is
+These parts of the model have no subject until the check-levels work is
 implemented; each already has its owner:
 
 - `enforcement` (`lax` guard, `strict` prechecks) and `unsafe_code` (U1-U5):
@@ -192,11 +191,11 @@ implemented; each already has its owner:
   both paths;
 - enum storage and the hull query: a `Base` arm and a `ResolvedDomain` query
   over `IntervalSet`;
-- friends with a typekin domain and implied conjuncts (Q31): the conjunct list.
+- friends with a typekin domain and implied conjuncts: the conjunct list.
 
 ## Amendment 2026-11-28
 
-"Left for the check-levels plan" is now recorded in ADR 0036 (`enforcement`),
+"Left for the check-levels work" is now recorded in ADR 0036 (`enforcement`),
 ADR 0037 (checked forms, `{Op}Rhs` dispatch), ADR 0038 (enum storage), ADR 0039
 (`unsafe_code`) and ADR 0040 (friends with a typekin domain), and every item is
 implemented. Generated `unsafe` is opt-out, not opt-in (ADR 0039 amendment); the
@@ -204,6 +203,5 @@ bitflag value type's enum storage stays opt-in (D0.5).
 
 ## Sources
 
-- `master@2127ed1:PLAN_0.md` (2026-11-08) and the omp session of 2026-11-09 that
-  applied it (the user's choices: apply to the current tree, include the
-  intended output changes, no commits)
+- The omp session of 2026-11-09 that applied this model (the user's choices:
+  apply to the current tree, include the intended output changes, no commits)

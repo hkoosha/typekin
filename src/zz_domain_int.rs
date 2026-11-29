@@ -392,6 +392,17 @@ fn predicate_operand_check(
     };
 }
 
+impl Const {
+    /// The constant's value at each pointer width, typed against `ty`
+    /// as a domain bound is: a matching suffix, `ty::MIN`, `ty::MAX`.
+    pub(crate) fn int_values(
+        &self,
+        ty: N,
+    ) -> syn::Result<[Int; Width::COUNT]> {
+        return type_const(self, ty, None);
+    }
+}
+
 /// Values of a constant at each pointer width, typed against `ty`. `lens`
 /// names the function whose result `ty` is, for diagnostics.
 fn type_const(
@@ -520,20 +531,35 @@ impl Domain {
         subject: N,
         non_zero: bool,
     ) -> syn::Result<ResolvedDomain> {
+        return self.resolve_as(
+            subject,
+            non_zero,
+            ("domain", "remove the domain"),
+        );
+    }
+
+    /// `resolve`, naming the set in its diagnostics: `key` with the remedy
+    /// for a set of every value; `domain`, or a version's `supported`.
+    pub(crate) fn resolve_as(
+        &self,
+        subject: N,
+        non_zero: bool,
+        (key, every): (&str, &str),
+    ) -> syn::Result<ResolvedDomain> {
         let typed = type_node(&self.root, subject)?;
         let per_width =
             Width::ALL.map(|width| normalize(fold(&typed, width), width));
 
         if per_width.iter().all(|it| matches!(it, RNode::Const(true))) {
             return self.span.fail(format!(
-                "domain admits every {} value; remove the domain",
+                "{key} admits every {} value; {every}",
                 subject.name()
             ));
         }
         if per_width.iter().all(|it| matches!(it, RNode::Const(false))) {
             return self
                 .span
-                .fail(format!("domain admits no {} value", subject.name()));
+                .fail(format!("{key} admits no {} value", subject.name()));
         }
 
         let per_width = match non_zero {

@@ -98,7 +98,7 @@ LLVM actually deliver it, at the opt-levels and on the targets consumers use.
 - Proof of zero cost lives only in the slow set (default features); see ADR 0020
   for the fast-suite gap.
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented)
+## Amendment 2026-11-28 (implemented)
 
 - New comparisons: `enforcement` (`ENFORCEMENT`: `strict` prechecks, a proven
   `strict` operation equal to bare `wrapping_*`; ADR 0036), and `STORAGE`: enum

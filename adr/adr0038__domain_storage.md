@@ -1,12 +1,11 @@
 # ADR 0038: Storage that tells rustc and LLVM the domain
 
-- Status: Implemented (`master@23254e2:PLAN_1.md` Phase 7)
+- Status: Implemented
 - Date: 2026-11-28
-- Related: `master@23254e2:PLAN_1.md` §4.4, §5 (L10, D7), §7 (Q21, Q23);
-  `src/integral.rs` (`StoragePlan`, `Base`, `storage_expression`, `extract`),
-  `src/integral_cfg.rs` (`requires_non_zero_storage`, `settle_as_ref`),
-  `src/zz_domain_closure.rs` (`ResolvedDomain`); ADR 0011, ADR 0013, ADR 0019,
-  ADR 0033, ADR 0034, ADR 0039
+- Related: `src/integral.rs` (`StoragePlan`, `Base`, `storage_expression`,
+  `extract`), `src/integral_cfg.rs` (`requires_non_zero_storage`,
+  `settle_as_ref`), `src/zz_domain_closure.rs` (`ResolvedDomain`); ADR 0011, ADR
+  0013, ADR 0019, ADR 0033, ADR 0034, ADR 0039
 
 ## Context
 
@@ -14,18 +13,17 @@ Typekin knows the domain; rustc and LLVM do not. Proofs (ADR 0003) remove
 typekin's own checks, but not rustc's class-A tests (`/ 0`, `MIN / -1`), which
 no safe code removes, nor bounds checks in the user's code. Generated code
 should be rewritten wherever a different shape lets rustc and LLVM see the
-domain (L10).
+domain (the user's answer of 2026-11-08).
 
 ## Decision
 
-- **Finding, not a decision (formerly R10).** Without `unsafe`, rustc and LLVM
-  learn a domain through two channels: the storage type's validity range
-  (`range` on parameters, `!range` on loads, surviving calls and memory), and a
-  dominating branch inside one inlined body, lost at the next store or call. So
-  typekin's knowledge reaches LLVM through the choice of storage.
+- **Finding, not a decision.** Without `unsafe`, rustc and LLVM learn a domain
+  through two channels: the storage type's validity range (`range` on
+  parameters, `!range` on loads, surviving calls and memory), and a dominating
+  branch inside one inlined body, lost at the next store or call. So typekin's
+  knowledge reaches LLVM through the choice of storage.
 
-- **Probe** (`master@23254e2:PLAN_1.md` §4.4; stable 1.99.1, x86-64, opt-levels
-  1 and 2):
+- **Probe** (throwaway, deleted; stable 1.99.1, x86-64, opt-levels 1 and 2):
 
   | Storage                                                      | Code                                                    | Result                                      |
   |--------------------------------------------------------------|---------------------------------------------------------|---------------------------------------------|
@@ -47,11 +45,11 @@ domain (L10).
   | Encoding                                                           | LLVM learns             | Cost                                                | Layout                                                  |
   |--------------------------------------------------------------------|-------------------------|-----------------------------------------------------|---------------------------------------------------------|
   | Enum, `#[repr(raw)]`, one variant per value of the hull `[lo, hi]` | the exact hull          | compile time grows with the hull; reads free (`as`) | size, alignment and scalar ABI unchanged; niches appear |
-  | `NonZero` (today, D7)                                              | `raw != 0`              | none                                                | unchanged                                               |
+  | `NonZero` (today)                                                  | `raw != 0`              | none                                                | unchanged                                               |
   | Niche storage (ADR 0034, opt-in)                                   | `raw != e`              | one encode per write, one decode per read           | unchanged; `Option<W>` keeps W's size                   |
   | Narrower primitive field                                           | the narrow type's range | none                                                | **`size_of` changes**                                   |
 
-- **Rules, if enum storage is adopted (Q21):**
+- **Rules, if enum storage is adopted:**
   - one storage type per wrapper, precedence enum (subsuming `NonZero` when the
     hull excludes 0), then `NonZero`, then niche (ADR 0034), then `Wrapping`;
     each a `Base` arm of `StoragePlan`, chosen where `requires_non_zero_storage`
@@ -76,15 +74,15 @@ domain (L10).
   at opt-level 0. Holes, `mul`, callbacks and closure under an operation stay
   typekin's proofs. No signature depends on what LLVM folds.
 
-## Answered questions (2026-11-28)
+## Decisions (2026-11-28)
 
-- **Q21. Enum storage** is the default when the hull has at most 256 values at
-  every width and the domain is not the whole type: `without = enum_storage`
-  turns it off, `with = enum_storage` raises the limit to 4 096; every validated
+- **Enum storage** is the default when the hull has at most 256 values at every
+  width and the domain is not the whole type: `without = enum_storage` turns it
+  off, `with = enum_storage` raises the limit to 4 096; every validated
   `u8`/`i8` qualifies. The rules above hold as written; the 2026-11-29 amendment
   ties the default to `unsafe_code = allow`.
-- **Q23. Narrower primitive field**: an opt-in flag. It changes `size_of`, so it
-  is never chosen by default.
+- **Narrower primitive field**: an opt-in flag. It changes `size_of`, so it is
+  never chosen by default.
 
 ## Amendment 2026-11-29: implementation and the `match` finding
 
@@ -97,7 +95,7 @@ domain (L10).
   (ADR 0039), and enum storage builds its value with a range test and
   `transmute` (U5), which folds.
 
-- **Default.** Enum storage is on by default (Q21: hull of at most 256 values at
+- **Default.** Enum storage is on by default (hull of at most 256 values at
   every width, narrower than the raw type) under `unsafe_code = allow`, the new
   default. Under `unsafe_code = deny` it is opt-in (`with = enum_storage`, safe
   `match`); under `enforcement = lax` it is off by default, because release
@@ -115,10 +113,10 @@ domain (L10).
   with `as`. Bitflag value types take it only with
   `integral = [with = enum_storage]`.
 
-- **Narrow storage (Q23)** is `with = narrow_storage`
-  (`Cfg::settle_narrow_storage`, `Base::Narrow`): the narrowest fixed-width
-  primitive of the raw type's signedness holding the hull; an alternative to
-  enum storage, rejected on bitflag value types.
+- **Narrow storage** is `with = narrow_storage` (`Cfg::settle_narrow_storage`,
+  `Base::Narrow`): the narrowest fixed-width primitive of the raw type's
+  signedness holding the hull; an alternative to enum storage, rejected on
+  bitflag value types.
 
 - **Tests.** `src/e2e/test_enum_storage.rs`, with one test per construction path
   for a value outside the hull (`outside_the_hull`: validating paths reject it;
@@ -183,12 +181,11 @@ domain (L10).
   enum-stored wrapper (FFI, `bytemuck`, `transmute`) becomes UB; today it is
   only an invalid value. `Option<Wrapper>` can shrink. Both are observable
   layout facts and need documenting.
-- Implementation: `master@23254e2:PLAN_1.md` Phase 7, with assembly tests (ADR
-  0019) and a `without = enum_storage` negative control.
+- Implementation: with assembly tests (ADR 0019) and a `without = enum_storage`
+  negative control.
 
 ## Sources
 
-- `master@23254e2:PLAN_1.md` §4.4 (probes and compile costs, throwaway,
-  deleted); the user's answers of 2026-11-08 (L10) and 2026-11-28 (R10 became a
-  finding)
+- The probes and compile costs above (throwaway, deleted); the user's answers of
+  2026-11-08 and 2026-11-28 (the latter made the storage channel a finding)
 - ADR 0034 (niche storage measurements)

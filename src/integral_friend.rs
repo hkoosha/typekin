@@ -933,16 +933,22 @@ impl Maker {
     }
 
     /// The capability traits the protocol declares, in declaration order;
-    /// `Within` only for a `Within` friend.
+    /// `Within` only for a `Within` friend, `Rescale` only for a `Rescale`
+    /// friend.
     fn protocol_capabilities(&self) -> Vec<ProtocolCapability> {
         let flags = &self.ctx.cfg.flags;
         let friends = &self.ctx.cfg.friends;
-        let within = flags.has(IntegralFlag::FriendzoneFriendMake)
-            && any_friend_has(friends, Capability::Within);
+        let constructs = flags.has(IntegralFlag::FriendzoneFriendMake);
+        let within = constructs && any_friend_has(friends, Capability::Within);
+        let rescale =
+            constructs && any_friend_has(friends, Capability::Rescale);
         return PROTOCOL_TRAITS
             .iter()
             .map(|&(flag, capability)| (flags.has(flag), capability))
-            .chain([(within, Capability::Within)])
+            .chain([
+                (within, Capability::Within),
+                (rescale, Capability::Rescale),
+            ])
             .filter_map(|(enabled, capability)| enabled.then_some(capability))
             .filter_map(|capability| {
                 let name = self.emitted_trait(capability)?;
@@ -1115,11 +1121,23 @@ impl Maker {
         }
 
         let within = friend.has(Capability::Within);
+        let rescale = friend
+            .has(Capability::Rescale)
+            .then(|| self.rescale_make(friend));
+        let rescale_only =
+            capabilities.values().all(|it| *it == Capability::Rescale);
         let conversion = if self.target.is_target(friend.ty.path()) {
             None
         }
         else if within {
             Some(self.within_conversion(friend))
+        }
+        else if let Some(rescale) = rescale.as_ref().filter(|_| rescale_only)
+        {
+            // The seal of a friend that only rescales converts as `make`
+            // does: no other conversion is declared.
+            let raw = &rescale.raw;
+            Some(quote! { return #raw; })
         }
         else if let Some(via) = &friend.via {
             // A `typekin` friend `via` a typekin type: into it, then as a
@@ -1156,6 +1174,7 @@ impl Maker {
             make_with,
             try_make_with,
             make_panics: self.make_panics(friend),
+            rescale,
         });
     }
 

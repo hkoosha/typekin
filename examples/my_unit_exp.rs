@@ -26,9 +26,8 @@ mod __unit {
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
                         ::core::concat!(
-                            "Unit: `",
-                            ::core::stringify!($value),
-                            "` not in 0.0..=1.0"
+                            "Unit: literal not in 0.0..=1.0: ",
+                            ::core::stringify!($value)
                         ),
                     ),
                 }
@@ -43,9 +42,8 @@ mod __unit {
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
                     ::core::concat!(
-                        "Unit: `",
-                        ::core::stringify!($value),
-                        "` not in 0.0..=1.0"
+                        "Unit: literal not in 0.0..=1.0: ",
+                        ::core::stringify!($value)
                     ),
                 ),
             };
@@ -715,6 +713,40 @@ mod __unit {
                 else {
                     Err(())
                 };
+            }
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "0.0..=1.0";
+            #[doc = r" The smallest valid value."]
+            pub const MIN: Self = Self(0.0);
+            #[doc = r" The largest valid value."]
+            pub const MAX: Self = Self(1.0);
+            #[doc = " `raw` clamped into the domain `0.0..=1.0`: `raw` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation for a number: the domain is one interval (decided by typekin at expansion)."]
+            #[doc = ""]
+            #[doc = " # Panics"]
+            #[doc = ""]
+            #[doc = " On NaN, which has no nearest valid value, as `of` does."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn make_clamped(raw: f64) -> Self {
+                let raw = if raw < 0.0 {
+                    0.0
+                }
+                else if raw > 1.0 {
+                    1.0
+                }
+                else {
+                    raw
+                };
+                if raw.is_nan() {
+                    core::panic!("Unit: value not in 0.0..=1.0")
+                }
+                if cfg!(debug_assertions) && !(raw >= 0.0 && raw <= 1.0) {
+                    core::panic!("Unit: value not in 0.0..=1.0")
+                }
+                return Self(raw);
             }
             #[inline(always)]
             pub const fn try_make(it: f64) -> Result<Self, f64> {
@@ -1663,6 +1695,11 @@ fn main() {
 
     // `-0.0 == 0.0`, and both hash alike.
     assert_eq!(Unit::try_make(-0.0).unwrap(), Unit::try_make(0.0).unwrap());
+
+    // The domain as constants: its smallest and largest valid values.
+    assert_eq!(Unit::MIN.raw(), 0.0);
+    assert_eq!(Unit::MAX.raw(), 1.0);
+    assert_eq!(Unit::DOMAIN, "0.0..=1.0");
 
     println!("{half:.2} {quarter}");
 }

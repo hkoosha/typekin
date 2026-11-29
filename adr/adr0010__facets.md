@@ -69,10 +69,8 @@ and output conversion.
   outputs in general. The user's verdict: "Nope. I don't like this." `point` now
   exists only as a composable surface profile (ADR 0012).
 - **Stacking several `#[integral]` attributes (core/self/binary profiles, named
-  kernels or namespaces).** "No, this is horrible. It can be simpler given that
-  we have friendship." The plan required that facets "must not require stacking
-  multiple `#[integral]` attributes or introduce a special-purpose affine
-  macro."
+  we have friendship." Facets must not require stacking multiple `#[integral]`
+  attributes or introduce a special-purpose affine macro.
 - **One blanket impl per facet (`impl<T: FacetMath> Add<T> for A`).**
   "Implementations are not scope bound, they are global." Rust treats
   independently generated blanket impls as potentially overlapping even when
@@ -84,8 +82,8 @@ and output conversion.
   *pipeline*, while facets are a *set of identities*. "Calling both 'profiles'
   obscures this semantic distinction."
 - **Naming it `overloads`.** The construct "has more identity, identity of its
-  own." `domains` and `contexts` were considered too. The draft's plural
-  `facets` became singular `facet` with one-or-list syntax.
+  own." `domains` and `contexts` were considered too. An early plural `facets`
+  became singular `facet` with one-or-list syntax.
 - **Moving the root syntax into an explicit `self` facet.** The user first asked
   for it, then reversed: "Actually changed my mind. You were right. Syntax stays
   the same, at resolution time it goes into default facet." Public syntax stays
@@ -115,20 +113,15 @@ and output conversion.
 - Facet and global paths share `Arithmetic::make_operator_expr` with an
   `ArithmeticOp` enum (the user rejected `operation: &str`: "It must be enum").
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented)
+## Amendment 2026-11-28 (implemented)
 
 - Every wrapper dispatches through `{Op}Rhs`, facets or not, and each impl also
   holds `checked_op`'s body (ADR 0037).
-- `enforcement` and `unsafe_code` are wrapper-wide; facets reject them (R3, ADR
+- `enforcement` and `unsafe_code` are wrapper-wide; facets reject them (ADR
   0036, ADR 0039).
 
 ## Sources
 
 - omp session 01a1737e (2026-10-25)
-- the facets plan "Per-operand integral facets", archived as
-  `arena/fin/PLAN_FACETS.md` from `arena@d01798b:PLAN.md` (a commit of the arena
-  repository: `git -C arena show d01798b:PLAN.md`); earlier versions are
-  `arena@1847020:PLAN.md`, `arena@d74f084:PLAN.md` and `arena@d2a8c3e:PLAN.md`,
-  where the implicit default facet first appears
 - omp sessions 01a173f8 (2026-10-25), 01a16f65 (2026-10-24), 01a173b7
   (2026-10-25)

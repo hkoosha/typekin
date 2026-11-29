@@ -3,9 +3,8 @@
 - Status: Accepted (implemented)
 - Date: 2026-11-04
 - Related: `src/bitflag.rs`, `src/zz_friend.rs` (`BITFLAG_ROOT`,
-  `ProtocolCapability`), `master@00b5970:PLAN.md` §6.1–6.3 and §7, PHILOSOPHY.md
-  "Bitflags Follow an Established Text Model", ADR 0008, 0015, 0018, 0021, 0022,
-  0025
+  `ProtocolCapability`), PHILOSOPHY.md "Bitflags Follow an Established Text
+  Model", ADR 0008, 0015, 0018, 0021, 0022, 0025
 
 ## Context
 
@@ -84,14 +83,14 @@ features apply to flags, and how values print, parse and serialize.
 - Text compatibility with `bitflags` is grammar only; the type model stays
   Typekin's.
 
-## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented)
+## Amendment 2026-11-28 (implemented)
 
 - `enforcement` and `unsafe_code` are accepted at the root and forwarded to the
   nested value type, which rejects its own, as with `konst` (ADR 0036, ADR
   0039).
 - `union`, `intersection` and `symmetric_difference` stay as stable `const fn`s,
-  an exception to "no inherent duplicates" (L34, ADR 0037).
-- Nested `unsafe` friends and `with_blind_trust` are gone (L17, ADR 0040); the
+  an exception to "no inherent duplicates" (ADR 0037).
+- Nested `unsafe` friends and `with_blind_trust` are gone (ADR 0040); the
   passages above on `_blind_trust` and `unsafe` protocol traits are history.
 - Enum storage for the value type needs an explicit `with = enum_storage` in the
   nested `integral = [..]`, even under the default `unsafe_code = allow` (ADR
@@ -111,12 +110,10 @@ features apply to flags, and how values print, parse and serialize.
 
 ## Sources
 
-- `ceaa744:PLAN_REFACTOR.md` §6.1–6.3, C.3
 - omp session 01a15048 (2026-10-18)
 - omp session 01a0b451 (2026-09-18)
 - omp session 01a0f766 (2026-10-01)
 - omp session 01a14b3f (2026-10-17); `my_thingy`: arena git commits `ef7c6e9`,
   `455cb27`
 - commits `10abfea`, `404be48`
-- `master@00b5970:PLAN.md` §6.1–6.3; `src/bitflag.rs` `resolve_repr`,
-  `parse_integral`, `complemented`
+- `src/bitflag.rs` `resolve_repr`, `parse_integral`, `complemented`

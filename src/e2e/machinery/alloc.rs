@@ -20,6 +20,25 @@ thread_local! {
         }));
 }
 
+thread_local! {
+    // Allocations and reallocations made on this thread, for
+    // `allocations_during`.
+    static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
+}
+
+fn count_allocation() {
+    let _ = ALLOCATIONS.try_with(|it| it.set(it.get() + 1));
+}
+
+/// What `run` returns, and how many allocations and reallocations it made on
+/// this thread.
+pub fn allocations_during<T>(run: impl FnOnce() -> T) -> (T, usize) {
+    let before = ALLOCATIONS.with(Cell::get);
+    let value = run();
+    let after = ALLOCATIONS.with(Cell::get);
+    return (value, after - before);
+}
+
 struct AllocationObservation {
     address: usize,
     deallocations: usize,
@@ -130,6 +149,7 @@ unsafe impl GlobalAlloc for ObservedAllocator {
         &self,
         layout: Layout,
     ) -> *mut u8 {
+        count_allocation();
         return unsafe { System.alloc(layout) };
     }
 
@@ -155,6 +175,7 @@ unsafe impl GlobalAlloc for ObservedAllocator {
         layout: Layout,
         size: usize,
     ) -> *mut u8 {
+        count_allocation();
         let replacement = unsafe { System.realloc(pointer, layout, size) };
         if !replacement.is_null() {
             with(|it| {
