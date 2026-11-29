@@ -1,14 +1,21 @@
 #[doc(hidden)]
 mod __percent {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub(super) struct Percent(__PercentStorage);
 
     #[allow(unused_imports)]
     use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
-    #[derive(Copy, Clone, PartialEq, Eq)]
+    #[derive(
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+    )]
     #[repr(u8)]
     enum __PercentStorage {
         V1 = 1,
@@ -2269,7 +2276,9 @@ use __percent::Percent;
 #[doc(hidden)]
 mod __count {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub(super) struct Count(u8);
 
     #[allow(unused_imports)]
@@ -3897,7 +3906,9 @@ use __count::Count;
 #[doc(hidden)]
 mod __permille {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub(super) struct Permille(u16);
 
     #[allow(unused_imports)]
@@ -6428,14 +6439,21 @@ use __permille::Permille;
 #[doc(hidden)]
 mod __strict {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub(super) struct Strict(__StrictStorage);
 
     #[allow(unused_imports)]
     use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
-    #[derive(Copy, Clone, PartialEq, Eq)]
+    #[derive(
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+    )]
     #[repr(u8)]
     enum __StrictStorage {
         V0 = 0,
@@ -9973,7 +9991,9 @@ use __strict::Strict;
 #[doc(hidden)]
 mod __lax {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub(super) struct Lax(u8);
 
     #[allow(unused_imports)]

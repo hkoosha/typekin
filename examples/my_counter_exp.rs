@@ -4,7 +4,9 @@
 #[doc(hidden)]
 mod __control_revision {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub(super) struct ControlRevision(core::num::NonZeroU64);
 
     #[allow(unused_imports)]
@@ -491,6 +493,23 @@ mod __control_revision {
         }
         #[allow(clippy::unnecessary_cast)]
         impl ControlRevision {}
+        impl AsRef<u64> for ControlRevision {
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[inline(always)]
+            fn as_ref(&self) -> &u64 {
+                return {
+                    let non_zero: &core::num::NonZeroU64 = &self.0;
+                    let raw = unsafe {
+                        &*core::ptr::from_ref(non_zero).cast::<u64>()
+                    };
+                    debug_assert!(
+                        *raw == non_zero.get(),
+                        "typekin storage invariant violated",
+                    );
+                    raw
+                };
+            }
+        }
         impl core::str::FromStr for ControlRevision {
             type Err = ();
             #[inline(always)]
@@ -766,14 +785,21 @@ use __control_revision::control_revision;
 #[doc(hidden)]
 mod __retry {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub(super) struct Retry(__RetryStorage);
 
     #[allow(unused_imports)]
     use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
-    #[derive(Copy, Clone, PartialEq, Eq)]
+    #[derive(
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+    )]
     #[repr(u8)]
     enum __RetryStorage {
         V0 = 0,

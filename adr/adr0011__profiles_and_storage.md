@@ -182,10 +182,10 @@ with facets without a second configuration system.
   (ADR 0013); unprovable domains silently keep primitive storage.
 - README macro inventory near line 47 omits `point`.
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phases 3 and 7)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phases 3 and 7)
 
 - Profiles describe numbers only: who checks is `enforcement`, and whether a
-  failure panics is `panic_at` (L13, R1, ADR 0036).
+  failure panics is `panic_at` (ADR 0036).
 - Storage precedence, one storage type per wrapper: enum, `NonZero`, niche (ADR
   0034, not implemented), `Wrapping` (ADR 0038). `with = narrow_storage` is an
   alternative to enum storage that changes `size_of`.

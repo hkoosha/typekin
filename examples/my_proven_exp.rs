@@ -5,14 +5,21 @@
 #[doc(hidden)]
 mod __percent {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub struct Percent(__PercentStorage);
 
     #[allow(unused_imports)]
     use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
-    #[derive(Copy, Clone, PartialEq, Eq)]
+    #[derive(
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+    )]
     #[repr(u8)]
     enum __PercentStorage {
         V0 = 0,
@@ -3296,7 +3303,9 @@ pub use __percent::percent;
 #[doc(hidden)]
 mod __port {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub struct Port(core::num::NonZeroU16);
 
     #[allow(unused_imports)]
@@ -5272,6 +5281,23 @@ mod __port {
                 return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
             }
         }
+        impl AsRef<u16> for Port {
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[inline(always)]
+            fn as_ref(&self) -> &u16 {
+                return {
+                    let non_zero: &core::num::NonZeroU16 = &self.0;
+                    let raw = unsafe {
+                        &*core::ptr::from_ref(non_zero).cast::<u16>()
+                    };
+                    debug_assert!(
+                        *raw == non_zero.get(),
+                        "typekin storage invariant violated",
+                    );
+                    raw
+                };
+            }
+        }
         impl core::str::FromStr for Port {
             type Err = ();
             #[inline(always)]
@@ -6497,7 +6523,9 @@ pub use __port::port;
 #[doc(hidden)]
 mod __spread {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub struct Spread(i32);
 
     #[allow(unused_imports)]

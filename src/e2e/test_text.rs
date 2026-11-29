@@ -707,21 +707,21 @@ mod tests {
     }
 
     #[test]
-    fn self_relation_preserves_checked_validation() {
-        let earlier = RelatedText::try_from_str("draft").unwrap();
-        let later = RelatedText::try_from_str("published").unwrap();
+    fn validated_text_orders_by_its_string() {
+        let earlier = OrderedText::try_from_str("draft").unwrap();
+        let later = OrderedText::try_from_str("published").unwrap();
         assert!(earlier < later);
         assert_eq!(earlier.cmp(&later), core::cmp::Ordering::Less);
-        assert_eq!(earlier, RelatedText::try_from_str("draft").unwrap());
+        assert_eq!(earlier, OrderedText::try_from_str("draft").unwrap());
         for invalid in [
             "",
             "Draft",
             "é",
         ] {
-            let checked: Result<RelatedText, ()> =
-                RelatedText::try_make(String::from(invalid));
+            let checked: Result<OrderedText, ()> =
+                OrderedText::try_make(String::from(invalid));
             assert_eq!(checked, Err(()));
-            assert_eq!(RelatedText::try_from_str(invalid), Err(()));
+            assert_eq!(OrderedText::try_from_str(invalid), Err(()));
         }
     }
 
@@ -817,11 +817,6 @@ mod tests {
     #[test]
     fn empty_friend_list_generates_no_constructor() {
         assert_no_associated_fn!(NoFriendText, of);
-    }
-
-    #[test]
-    fn implicit_self_rel_friend_generates_no_constructor() {
-        assert_no_associated_fn!(SelfRelText, of);
     }
 
     #[test]

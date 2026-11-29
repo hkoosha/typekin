@@ -239,6 +239,19 @@ mod tests {
     }
 
     #[test]
+    fn rejects_neg_in_nested_integral_configuration() {
+        let it = "integral = [with = math_neg]";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "bitflag value types have no `math_neg`; the complement of a set \
+            of flags is `!`",
+        );
+    }
+
+    #[test]
     fn rejects_tree_in_nested_integral_configuration() {
         let it = "integral = [tree = Direction { In }]";
         let this = syn::parse_str::<Cfg>(it);
@@ -646,22 +659,14 @@ mod tests {
     }
 
     #[test]
-    fn default_konst_follows_crate_feature() {
+    fn default_konst_is_stable() {
         let it = "friend = [Foo(u8) -> Bit]";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_ok(), "{it}");
         let config = this.unwrap();
 
-        assert_eq!(
-            config.int.wide.konst,
-            crate::zz_lib::Konst::default(),
-            "{it}"
-        );
-        assert_eq!(
-            config.int.konst_for(&[Konsts::Math]),
-            cfg!(feature = "nightly"),
-            "{it}",
-        );
+        assert_eq!(config.int.wide.konst, crate::zz_lib::Konst::Stable, "{it}");
+        assert!(!config.int.konst_for(&[Konsts::Math]), "{it}");
     }
 
     #[test]

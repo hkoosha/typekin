@@ -1,9 +1,9 @@
 # ADR 0038: Storage that tells rustc and LLVM the domain
 
-- Status: Implemented (`PLAN_1.md` Phase 7)
+- Status: Implemented (`master@23254e2:PLAN_1.md` Phase 7)
 - Date: 2026-11-28
-- Related: `PLAN_1.md` §4.4, §5 (L10, D7), §7 (Q21, Q23); `src/integral.rs`
-  (`StoragePlan`, `Base`, `storage_expression`, `extract`),
+- Related: `master@23254e2:PLAN_1.md` §4.4, §5 (L10, D7), §7 (Q21, Q23);
+  `src/integral.rs` (`StoragePlan`, `Base`, `storage_expression`, `extract`),
   `src/integral_cfg.rs` (`requires_non_zero_storage`, `settle_as_ref`),
   `src/zz_domain_closure.rs` (`ResolvedDomain`); ADR 0011, ADR 0013, ADR 0019,
   ADR 0033, ADR 0034, ADR 0039
@@ -24,7 +24,8 @@ domain (L10).
   dominating branch inside one inlined body, lost at the next store or call. So
   typekin's knowledge reaches LLVM through the choice of storage.
 
-- **Probe** (`PLAN_1.md` §4.4; stable 1.99.1, x86-64, opt-levels 1 and 2):
+- **Probe** (`master@23254e2:PLAN_1.md` §4.4; stable 1.99.1, x86-64, opt-levels
+  1 and 2):
 
   | Storage                                                      | Code                                                    | Result                                      |
   |--------------------------------------------------------------|---------------------------------------------------------|---------------------------------------------|
@@ -102,7 +103,9 @@ domain (L10).
   `match`); under `enforcement = lax` it is off by default, because release
   builds keep values outside the domain, which the storage cannot hold. An
   explicit `with = as_ref_` keeps the default storage primitive instead of
-  failing.
+  failing; beside a domain without zero that is `NonZero` storage, which lends
+  `&raw` under `allow` by a pointer cast (ADR 0039, U7) and rejects
+  `with = as_ref_` under `deny`.
 
 - **Code.** `Cfg::settle_enum_storage`/`enum_hull` (`src/integral_cfg.rs`)
   decide it; `Base::Enum { lo, hi, name }` (`src/integral.rs`) emits the
@@ -156,11 +159,12 @@ domain (L10).
   enum-stored wrapper (FFI, `bytemuck`, `transmute`) becomes UB; today it is
   only an invalid value. `Option<Wrapper>` can shrink. Both are observable
   layout facts and need documenting.
-- Implementation: `PLAN_1.md` Phase 7, with assembly tests (ADR 0019) and a
-  `without = enum_storage` negative control.
+- Implementation: `master@23254e2:PLAN_1.md` Phase 7, with assembly tests (ADR
+  0019) and a `without = enum_storage` negative control.
 
 ## Sources
 
-- `PLAN_1.md` §4.4 (probes and compile costs, throwaway, deleted); the user's
-  answers of 2026-11-08 (L10) and 2026-11-28 (R10 became a finding)
+- `master@23254e2:PLAN_1.md` §4.4 (probes and compile costs, throwaway,
+  deleted); the user's answers of 2026-11-08 (L10) and 2026-11-28 (R10 became a
+  finding)
 - ADR 0034 (niche storage measurements)

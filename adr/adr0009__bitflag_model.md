@@ -1,10 +1,11 @@
 # ADR 0009: Bitflag model
 
-- Status: Accepted (implemented), except the `Neg` rejection (planned)
+- Status: Accepted (implemented)
 - Date: 2026-11-04
 - Related: `src/bitflag.rs`, `src/zz_friend.rs` (`BITFLAG_ROOT`,
-  `ProtocolCapability`), PLAN.md §6.1–6.3 and §7, PHILOSOPHY.md "Bitflags Follow
-  an Established Text Model", ADR 0008, 0015, 0018, 0021, 0022, 0025
+  `ProtocolCapability`), `master@00b5970:PLAN.md` §6.1–6.3 and §7, PHILOSOPHY.md
+  "Bitflags Follow an Established Text Model", ADR 0008, 0015, 0018, 0021, 0022,
+  0025
 
 ## Context
 
@@ -40,7 +41,7 @@ features apply to flags, and how values print, parse and serialize.
   combined and unknown bits, its domain must include zero, and it is the typekin
   type most likely to cross FFI, where a rewritten bit pattern turns an
   out-of-domain value into undefined behavior. A storage that rewrites the field
-  (`PLAN_1.md`'s enum storage, ADR 0034's niche storage) will therefore need an
+  (enum storage, ADR 0038; niche storage, ADR 0034) will therefore need an
   explicit opt-in in the nested configuration.
 - **`Not` is bitflag's own:** `!value` is `complemented()`, masked to the
   declared flags, instead of the integral bitwise `Not`.
@@ -77,18 +78,16 @@ features apply to flags, and how values print, parse and serialize.
 
 ## Consequences
 
-- Signed-repr bitflags without `integral = [..]` now gain `Neg`. PLAN.md asked
-  to ship the `Neg` rejection ("two's-complement negation has no set meaning;
-  the meaningful complement is `Not`") in the same release; it is not
-  implemented yet.
+- Signed-repr bitflags without `integral = [..]` gained `Neg` for a while; the
+  2026-11-29 amendment removes it.
 - Value-level capabilities live only under `integral = [friend = ..]`.
 - Text compatibility with `bitflags` is grammar only; the type model stays
   Typekin's.
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented)
 
 - `enforcement` and `unsafe_code` are accepted at the root and forwarded to the
-  nested value type, which rejects its own, as with `konst` (L23, ADR 0036, ADR
+  nested value type, which rejects its own, as with `konst` (ADR 0036, ADR
   0039).
 - `union`, `intersection` and `symmetric_difference` stay as stable `const fn`s,
   an exception to "no inherent duplicates" (L34, ADR 0037).
@@ -97,6 +96,18 @@ features apply to flags, and how values print, parse and serialize.
 - Enum storage for the value type needs an explicit `with = enum_storage` in the
   nested `integral = [..]`, even under the default `unsafe_code = allow` (ADR
   0033 D0.5, ADR 0038); `with = narrow_storage` is rejected there.
+
+## Amendment 2026-11-29: no `Neg` on bitflag values (implemented)
+
+- Bitflag value types have no `Neg`, whatever the sign of their `repr`:
+  two's-complement negation has no meaning for a set of flags, whose complement
+  is `Not`. The nested configuration drops the `math_neg` default, and an
+  explicit `integral = [with = math_neg]` is an error at the flag ("bitflag
+  value types have no `math_neg`; the complement of a set of flags is `!`")
+  (`parse_integral`, `src/bitflag.rs`).
+- Tests: `src/e2e/test_bitflag.rs` asserts `Neg` absent for signed values with
+  and without `integral = [..]`; `src/unit/t_bitflag.rs`
+  `rejects_neg_in_nested_integral_configuration`.
 
 ## Sources
 
@@ -107,5 +118,5 @@ features apply to flags, and how values print, parse and serialize.
 - omp session 01a14b3f (2026-10-17); `my_thingy`: arena git commits `ef7c6e9`,
   `455cb27`
 - commits `10abfea`, `404be48`
-- PLAN.md §6.1–6.3; `src/bitflag.rs` `resolve_repr`, `parse_integral`,
-  `complemented`
+- `master@00b5970:PLAN.md` §6.1–6.3; `src/bitflag.rs` `resolve_repr`,
+  `parse_integral`, `complemented`

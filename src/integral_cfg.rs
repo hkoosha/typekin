@@ -512,6 +512,9 @@ pub(crate) struct Cfg {
     /// The verdict of failure messages when the validation's own would
     /// show a generated callback: packed sets it.
     pub(crate) verdict: Option<String>,
+    /// Why the validation has no `Within` form when the validation's own
+    /// reason would name a generated callback: packed sets it.
+    pub(crate) opaque: Option<crate::zz_domain_within::Opaque>,
 }
 
 impl Cfg {
@@ -580,7 +583,10 @@ impl Cfg {
             Konsts::PartialEq,
             Konsts::Comparison,
         ]);
-        return Some(Konst::derive_when(is_konst, quote! { PartialEq }));
+        return Some(Konst::derive_when(
+            is_konst,
+            quote! { ::core::cmp::PartialEq },
+        ));
     }
 
     fn validate_facet(it: &FacetCfg) -> syn::Result<()> {
@@ -979,7 +985,7 @@ impl Cfg {
     }
 
     /// Turns `flags` off; an explicit request for one fails with `message`.
-    fn deny_flags(
+    pub(crate) fn deny_flags(
         &mut self,
         flags: &[IntegralFlag],
         message: impl Fn(IntegralFlag) -> String,
@@ -1098,7 +1104,7 @@ impl Cfg {
         self.settle_neg(raw)?;
         self.settle_ascii(raw)?;
         self.settle_proven(raw)?;
-        self.settle_as_ref()?;
+        self.settle_as_ref(raw)?;
         self.settle_slots(generic);
         self.settle_default()?;
         let rejects =
@@ -1165,17 +1171,23 @@ impl Cfg {
         return Ok(());
     }
 
-    /// `NonZero` storage cannot lend `&raw` without `unsafe`, so `AsRef`
-    /// defaults off there, and asking for it is an error.
-    fn settle_as_ref(&mut self) -> syn::Result<()> {
-        if !self.requires_non_zero_storage() {
+    /// `NonZero` storage lends `&raw` only by a pointer cast (ADR 0039,
+    /// U7), so under `unsafe_code = deny` `AsRef` defaults off there, and
+    /// asking for it is an error.
+    fn settle_as_ref(
+        &mut self,
+        raw: Num,
+    ) -> syn::Result<()> {
+        if !self.requires_non_zero_storage() || self.generates_unsafe(raw) {
             return Ok(());
         }
         return self.deny_flags(&[IntegralFlag::AsRef], |flag| {
             let name = flag.name();
             return format!(
-                "{name} cannot borrow the raw value of NonZero storage; \
-                use `without = non_zero` to store the primitive"
+                "{name} cannot borrow the raw value of NonZero storage under \
+                `unsafe_code = deny`; use `unsafe_code = allow` to borrow it \
+                by a pointer cast, or `without = non_zero` to store the \
+                primitive"
             );
         });
     }
@@ -1616,7 +1628,7 @@ impl Cfg {
     /// arithmetic and bitwise helpers) are `const fn`.
     ///
     /// Constness follows the configuration only, never what validation
-    /// calls (D16): the helpers are const when a const item consumes them.
+    /// calls (ADR 0015): the helpers are const when a const item consumes them.
     /// Every consumer (operators, assignments, `Step`, `of`/`make`, friend
     /// impls) uses a non-stable konst flag, which is exactly what
     /// `konst_friendship` tests, except `next`, which is const by the
@@ -2285,7 +2297,6 @@ pub(crate) enum IntegralFlag {
     Repr,
     Serde,
     TryInto,
-    WithConstMapFn,
     LitMacro,
     NonZero,
     Proven,
@@ -2387,7 +2398,6 @@ impl Flag for IntegralFlag {
         FlagRow::on(Self::Repr, "repr"),
         FlagRow::off(Self::Serde, "serde"),
         FlagRow::on(Self::TryInto, "try_into"),
-        FlagRow::off(Self::WithConstMapFn, "with_const_map_fn"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
         FlagRow::off(Self::NonZero, "non_zero"),
         FlagRow::off(Self::Proven, "proven"),

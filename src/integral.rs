@@ -109,10 +109,10 @@ pub(crate) fn ekran(
     let storage = storage_plan(&mut attr, &target, raw, &field_visibility)?;
     value_privacy(&mut attr, &target, &storage, &field_visibility)?;
     let storage_enum = storage.declaration(
-        &attr.wide.konst.derive(quote! { Clone }),
+        &attr.wide.konst.derive(quote! { ::core::clone::Clone }),
         &attr
             .derive_partial_eq(false)
-            .unwrap_or_else(|| quote! { #[derive(PartialEq)] }),
+            .unwrap_or_else(|| quote! { #[derive(::core::cmp::PartialEq)] }),
     );
 
     let mut envelope = Envelope::new(&attr.hide_in, &item, &item.vis);
@@ -180,10 +180,10 @@ fn declaration_attributes(
     let repr = repr_transparent(cfg.flags.has(IntegralFlag::Repr));
     let derive_copy: Option<TokenStream> = (cfg.flags.has(IntegralFlag::Copy)
         && !target.has_generics())
-    .then(|| quote! { #[derive(Copy)] });
+    .then(|| quote! { #[derive(::core::marker::Copy)] });
     let derive_clone: Option<TokenStream> =
         (cfg.flags.has(IntegralFlag::Clone) && !target.has_generics())
-            .then(|| cfg.wide.konst.derive(quote! { Clone }));
+            .then(|| cfg.wide.konst.derive(quote! { ::core::clone::Clone }));
     let derive_eq = cfg.derive_partial_eq(target.has_generics());
     return quote! { #repr #derive_copy #derive_clone #derive_eq };
 }
@@ -889,7 +889,8 @@ pub(crate) struct StoragePlan {
     pub(crate) base: Base,
     pub(crate) wrapping: bool,
     /// `unsafe_code = allow` (ADR 0039): writes that validation or a proof
-    /// already checked skip the storage's safe test (U2, U5).
+    /// already checked skip the storage's safe test (U2, U5), and `NonZero`
+    /// storage lends the raw value by a pointer cast (U7).
     unchecked: bool,
     /// The hull every stored value lies in, which reads assume (U1).
     assumed: Option<(Int, Int)>,
@@ -1022,10 +1023,11 @@ impl StoragePlan {
     /// safe constructor, enum storage for its hull with the enum's
     /// constructor, narrow storage that the value survives the narrowing,
     /// each panicking with the literal `unstorable`, whether or not
-    /// validation already ruled the value out. Under `unsafe_code = allow`,
-    /// `NonZero` storage is built with `new_unchecked` (U2) and narrow
-    /// storage casts, each testing only in debug builds; enum storage keeps
-    /// its hull test.
+    /// validation already ruled the value out; a validating constructor
+    /// takes `refusable` instead where there is one. Under
+    /// `unsafe_code = allow`, `NonZero` storage is built with
+    /// `new_unchecked` (U2) and narrow storage casts, each testing only in
+    /// debug builds; enum storage keeps its hull test.
     pub(crate) fn storage_expression(
         &self,
         raw: TokenStream,
@@ -1057,10 +1059,10 @@ impl StoragePlan {
                     }
                 }
             }
-            Base::NonZero => {
-                let non_zero = format_ident!("{}", self.non_zero_name());
-                checked(quote! { ::core::num::#non_zero::new(#raw) })
-            }
+            Base::NonZero => checked(
+                self.refusable(&raw)
+                    .expect("safe NonZero storage has a safe constructor"),
+            ),
             Base::Enum { name, .. } => {
                 checked(quote! { #name::__typekin_store(#raw) })
             }
@@ -1084,11 +1086,40 @@ impl StoragePlan {
             Base::Plain => raw,
         };
 
+        return self.holding(storage);
+    }
+
+    /// The safe constructor of the field's content from `raw`, an
+    /// `Option`, where a write can be refused: `NonZero` storage outside
+    /// `unsafe_code = allow`. A validating constructor rejects its `None`
+    /// with the values validation rejects (`Validation::construct_stored`),
+    /// so LLVM merges the zero test into validation's own tests rather
+    /// than keeping a panic where it cannot see that validation excludes
+    /// zero (a `mul` atom).
+    pub(crate) fn refusable(
+        &self,
+        raw: &TokenStream,
+    ) -> Option<TokenStream> {
+        return match self.base {
+            Base::NonZero if !self.unchecked => {
+                let non_zero = format_ident!("{}", self.non_zero_name());
+                Some(quote! { ::core::num::#non_zero::new(#raw) })
+            }
+            _ => None,
+        };
+    }
+
+    /// The field holding `content`, the storage's own value: in `Wrapping`
+    /// or not.
+    pub(crate) fn holding(
+        &self,
+        content: TokenStream,
+    ) -> TokenStream {
         return if self.wrapping {
-            quote! { ::core::num::Wrapping(#storage) }
+            quote! { ::core::num::Wrapping(#content) }
         }
         else {
-            storage
+            content
         };
     }
 
@@ -1139,19 +1170,61 @@ impl StoragePlan {
         };
     }
 
-    /// A borrow of the raw value in `storage`. Only the raw type itself can
-    /// lend one without `unsafe`, so `Cfg::settle` turns `AsRef` off for the
-    /// others.
+    /// A borrow of the raw value in `storage`: the raw type itself lends
+    /// one, `NonZero` storage under `unsafe_code = allow` by a pointer cast
+    /// (U7, documented on the borrowing method by `borrow_doc`). `None`
+    /// where the storage lends none: enum and narrow storage hold no raw
+    /// value, and safe `NonZero` storage has no safe borrow; `Cfg::settle`
+    /// turns `AsRef` off for them, with a diagnostic where it was asked
+    /// for (a plan an `ekran_with` caller builds can still lack one).
     pub(crate) fn extract_ref(
         &self,
         storage: TokenStream,
-    ) -> TokenStream {
-        assert!(
-            self.base == Base::Plain,
-            "only primitive storage can lend the raw value"
+    ) -> Option<TokenStream> {
+        let field = match self.wrapping {
+            true => quote! { (#storage).0 },
+            false => storage,
+        };
+        let raw = format_ident!("{}", self.raw.name());
+        return match self.base {
+            Base::Plain => Some(quote! { &#field }),
+            Base::NonZero if self.unchecked => {
+                let non_zero = format_ident!("{}", self.non_zero_name());
+                // U7 goes once `rust-version` (Cargo.toml) reaches 1.101,
+                // which stabilizes `impl From<&NonZero<T>> for &T`
+                // (`more_from_nonzero`): borrow through it instead, for
+                // `unsafe_code = deny` too, and drop the `deny` rejection in
+                // `Cfg::settle_as_ref`.
+                Some(quote! {
+                    {
+                        let non_zero: &::core::num::#non_zero = &#field;
+                        // SAFETY: `NonZero<T>` has the layout of `T` and its
+                        // values are valid `T`s, so a shared borrow of one
+                        // reads as a `T` (U7); debug builds compare below.
+                        let raw = unsafe {
+                            &*::core::ptr::from_ref(non_zero).cast::<#raw>()
+                        };
+                        ::core::debug_assert!(
+                            *raw == non_zero.get(),
+                            "typekin storage invariant violated",
+                        );
+                        raw
+                    }
+                })
+            }
+            Base::NonZero | Base::Enum { .. } | Base::Narrow(_) => None,
+        };
+    }
+
+    /// The doc line of a method that borrows through `extract_ref`, where
+    /// that is a pointer cast (U7): when the cast goes.
+    pub(crate) fn borrow_doc(&self) -> Option<&'static str> {
+        return (self.base == Base::NonZero && self.unchecked).then_some(
+            " Borrows out of `NonZero` storage by a pointer cast (typekin's \
+            `unsafe_code = allow`); once typekin's `rust-version` reaches \
+            1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this \
+            becomes that safe conversion.",
         );
-        let raw = self.extract_plain(storage);
-        return quote! { &#raw };
     }
 
     /// The enum of enum storage, declared beside the item: one variant per
@@ -1206,10 +1279,10 @@ impl StoragePlan {
         return quote! {
             #[doc(hidden)]
             #dead_code
-            #[derive(Copy)]
+            #[derive(::core::marker::Copy)]
             #clone
             #partial_eq
-            #[derive(Eq)]
+            #[derive(::core::cmp::Eq)]
             #[repr(#raw)]
             enum #name {
                 #(#variants = #values,)*
@@ -1731,7 +1804,10 @@ impl Maker {
     }
 
     /// `construction`, checking `validation` in place of the type's own:
-    /// a `typekin` friend's, which skips what its domain implies.
+    /// a `typekin` friend's, which skips what its domain implies. Where the
+    /// storage may refuse the value (`StoragePlan::refusable`) and the
+    /// check runs in every build, the refusal fails as `on_invalid` says,
+    /// with the values validation rejects.
     pub(crate) fn construction_by(
         &self,
         validation: Validation,
@@ -1745,6 +1821,20 @@ impl Maker {
             }
             (check, _) => check,
         };
+        if let (Check::Validate, Some(stored)) =
+            (&check, self.storage.refusable(&raw))
+            && validation.checks()
+        {
+            let constructed = self.target.construct_storage(
+                self.storage.holding(quote! { value }),
+                self.ctx.cfg.flags.has(IntegralFlag::Assertions),
+            );
+            return validation.construct_stored(
+                on_invalid,
+                stored,
+                constructed,
+            );
+        }
         return validation.construct(
             check,
             on_invalid,

@@ -444,8 +444,8 @@ fn const_value(
 }
 
 /// `mul(c)`, `rem_euclid(c)`, `div_euclid(c)`: finite, positive, and exactly
-/// the written decimal (D13): `mul(0.1)` would test a different divisor than
-/// written.
+/// the written decimal (ADR 0006): `mul(0.1)` would test a different
+/// divisor than written.
 fn check_divisor(
     divisor: &Const,
     value: f64,

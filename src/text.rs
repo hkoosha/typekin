@@ -262,6 +262,7 @@ impl Cfg {
             }
         }
         check_typekin(&friends)?;
+        TEXT.reject(&friends)?;
 
         self.friends = friends;
         return Ok(());
@@ -674,9 +675,11 @@ impl TextMaker {
         });
     }
 
-    /// The `try_` forwards that edit the `String` through `map`. `rejects`:
-    /// when the `String` method panics on its index, out of bounds or
-    /// inside a character; `strict` tests it first.
+    /// The `try_` forwards that edit the `String` and then validate it. The
+    /// `String` method is called in the generated function itself, not in a
+    /// closure, so `#[track_caller]` reports the caller when it panics.
+    /// `rejects`: when the `String` method panics on its index, out of
+    /// bounds or inside a character; `strict` tests it first.
     fn edit_forwards(&self) -> Vec<Forward> {
         let error = &self.error;
         let track = |panics: bool| {
@@ -694,7 +697,9 @@ impl TextMaker {
                     #track_caller
                     pub fn #name(self #parameters) -> ::core::result::Result<Self, #error> {
                         #precheck
-                        return self.map(|value| value.#call);
+                        let mut value = self.0;
+                        value.#call;
+                        return Self::try_make(value);
                     }
                 };
             });
@@ -761,7 +766,9 @@ impl TextMaker {
                             R: ::core::ops::RangeBounds<usize>,
                         {
                             #range_precheck
-                            return self.map(|value| value.replace_range(range, text));
+                            let mut value = self.0;
+                            value.replace_range(range, text);
+                            return Self::try_make(value);
                         }
                     };
                 },
@@ -778,11 +785,13 @@ impl TextMaker {
             Forward::new_in(Form::Try, FnName::Retain, &self.names, |name| {
                 return quote! {
                     #[inline(always)]
-                    pub fn #name<F>(self, mut predicate: F) -> ::core::result::Result<Self, #error>
+                    pub fn #name<F>(self, predicate: F) -> ::core::result::Result<Self, #error>
                     where
                         F: ::core::ops::FnMut(char) -> bool,
                     {
-                        return self.map(|value| value.retain(|character| predicate(character)));
+                        let mut value = self.0;
+                        value.retain(predicate);
+                        return Self::try_make(value);
                     }
                 };
             }),
@@ -1568,7 +1577,7 @@ impl TextMaker {
             .cfg
             .flags
             .has(TextFlag::Clone)
-            .then(|| quote! { #[derive(Clone)] });
+            .then(|| quote! { #[derive(::core::clone::Clone)] });
         let error =
             self.ekran_error(&envelope.beside()).map(|(error, name)| {
                 envelope.export(envelope.declared().clone(), name);

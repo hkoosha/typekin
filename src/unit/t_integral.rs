@@ -460,15 +460,16 @@ mod tests {
     }
 
     #[test]
-    fn non_zero_storage_rejects_an_explicit_as_ref() {
-        let input = "domain = 1.., with = as_ref_";
-        let source = "struct Code(u8);";
+    fn denied_non_zero_storage_rejects_an_explicit_as_ref() {
+        let input = "domain = 1.., with = as_ref_, unsafe_code = deny";
+        let source = "struct Code(u32);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
-            "as_ref_ cannot borrow the raw value of NonZero storage; use \
-            `without = non_zero` to store the primitive",
+            "as_ref_ cannot borrow the raw value of NonZero storage under \
+            `unsafe_code = deny`; use `unsafe_code = allow` to borrow it by a \
+            pointer cast, or `without = non_zero` to store the primitive",
         );
     }
 
@@ -919,24 +920,18 @@ mod tests {
     }
 
     #[test]
-    fn default_konst_follows_the_crate_feature() {
+    fn default_konst_is_stable() {
         let input = "";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_ok(), "{input}");
         let cfg = this.unwrap();
-        assert_eq!(cfg.wide.konst, Konst::default());
-        assert_eq!(
-            cfg.konst_for(&[
-                Konsts::Add,
-                Konsts::Math
-            ]),
-            cfg!(feature = "nightly")
-        );
-        assert_eq!(
-            cfg.konst_for(&[Konsts::Friendship]),
-            cfg!(feature = "nightly")
-        );
-        assert_eq!(cfg.konst_friendship(), cfg!(feature = "nightly"));
+        assert_eq!(cfg.wide.konst, Konst::Stable);
+        assert!(!cfg.konst_for(&[
+            Konsts::Add,
+            Konsts::Math
+        ]));
+        assert!(!cfg.konst_for(&[Konsts::Friendship]));
+        assert!(!cfg.konst_friendship());
 
         let input = "without = [konst_try_make]";
         let this = syn::parse_str::<Cfg>(input);
@@ -1977,15 +1972,14 @@ mod tests {
     }
 
     #[test]
-    fn defaults_missing_konst_to_crate_default() {
-        let config = syn::parse_str::<Cfg>("friend = [Foo(u8) -> Bit]")
-            .expect("konst should default to the crate feature");
+    fn defaults_missing_konst_to_stable() {
+        let input = "friend = [Foo(u8) -> Bit]";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_ok(), "{input}");
+        let config = this.unwrap();
 
-        assert_eq!(config.wide.konst, Konst::default());
-        assert_eq!(
-            config.konst_for(&[Konsts::Math]),
-            cfg!(feature = "nightly")
-        );
+        assert_eq!(config.wide.konst, Konst::Stable, "{input}");
+        assert!(!config.konst_for(&[Konsts::Math]), "{input}");
     }
 
     #[test]

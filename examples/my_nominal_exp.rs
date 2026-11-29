@@ -4,7 +4,9 @@
 #[doc(hidden)]
 mod __port {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub(super) struct Port(u16);
 
     #[allow(unused_imports)]
@@ -158,7 +160,9 @@ use __port::Port;
 #[doc(hidden)]
 mod __echo_id {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub(super) struct EchoId(u16);
 
     #[allow(unused_imports)]
@@ -302,7 +306,9 @@ use __echo_id::EchoId;
 #[doc(hidden)]
 mod __header_words {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     #[doc = " An IPv4 IHL or TCP data offset: a header length in 32-bit words."]
     pub(super) struct HeaderWords(__HeaderWordsStorage);
 
@@ -310,7 +316,12 @@ mod __header_words {
     use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
-    #[derive(Copy, Clone, PartialEq, Eq)]
+    #[derive(
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+    )]
     #[repr(u8)]
     enum __HeaderWordsStorage {
         V5 = 5,

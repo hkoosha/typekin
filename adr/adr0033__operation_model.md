@@ -1,17 +1,18 @@
 # ADR 0033: One operation model for code generation
 
-- Status: Accepted (implemented; "Left for `PLAN_1.md`" landed with `PLAN_1.md`,
-  see the 2026-11-28 amendment)
+- Status: Accepted (implemented; "Left for the check-levels plan" landed with
+  it, see the 2026-11-28 amendment)
 - Date: 2026-11-09
-- Related: `PLAN_2.md` (the plan this records, then `PLAN_0.md`), `PLAN_1.md`
-  (check levels; not implemented when this landed), `AGENTS.md` (Implementation
-  conventions), `src/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `rejection`,
-  `Removals`, `Validation`), `src/zz_flags.rs` (`FlagRow`), `src/zz_values.rs`
-  (`OpSpec`, `Width`, `IntTy`, `IntervalSet`), `src/zz_forward.rs` (`CoreFwd`),
-  `src/zz_profile_integral.rs` (`PROFILES`, `Slot`), `src/integral_cfg.rs`
-  (`WrapperWide`, `OpFlags`, `translate`), `src/integral_compute.rs`
-  (`compute`), `src/integral.rs` (`StoragePlan`); ADR 0003, 0009, 0010, 0011,
-  0016, 0018, 0022, 0024, 0028, 0034
+- Related: `master@2127ed1:PLAN_0.md` (the plan this records; its remainder as
+  of 2026-11-28: `master@23254e2:PLAN_2.md`), `master@23254e2:PLAN_1.md` (the
+  check-levels plan; not implemented when this landed), `AGENTS.md`
+  (Implementation conventions), `src/zz_lib.rs` (`Named`, `parse_choice`,
+  `Site`, `rejection`, `Removals`, `Validation`), `src/zz_flags.rs` (`FlagRow`),
+  `src/zz_values.rs` (`OpSpec`, `Width`, `IntTy`, `IntervalSet`),
+  `src/zz_forward.rs` (`CoreFwd`), `src/zz_profile_integral.rs` (`PROFILES`,
+  `Slot`), `src/integral_cfg.rs` (`WrapperWide`, `OpFlags`, `translate`),
+  `src/integral_compute.rs` (`compute`), `src/integral.rs` (`StoragePlan`); ADR
+  0003, 0009, 0010, 0011, 0016, 0018, 0022, 0024, 0028, 0034
 
 ## Context
 
@@ -23,10 +24,10 @@ constructors each spelled out "check the raw value, construct, else fail", four
 representations of an integer value set coexisted, and the emission order
 differed from site to site while being treated as public output.
 
-`PLAN_1.md` (check levels, checked forms, enum storage, opt-in `unsafe`) adds
-more of each. `PLAN_2.md` was written to follow it. The user had it applied
-first instead, to the tree as it stood with `panic_at` (ADR 0028), so that
-`PLAN_1.md` lands on one owner per concept.
+The check-levels plan (check levels, checked forms, enum storage, opt-in
+`unsafe`) adds more of each. This plan was written to follow it. The user had it
+applied first instead, to the tree as it stood with `panic_at` (ADR 0028), so
+that the check-levels plan lands on one owner per concept.
 
 ## Decision
 
@@ -81,8 +82,8 @@ first instead, to the tree as it stood with `panic_at` (ADR 0028), so that
 - **D0.5, bitflag value-type storage.** Bitflag constructs through `StoragePlan`
   like every wrapper. Its value types keep primitive storage: they hold combined
   and unknown bits, must include zero, and are the type most likely to cross
-  FFI, so a rewritten storage (`PLAN_1.md`'s enum storage, ADR 0034's niche
-  storage) will need an explicit opt-in in the nested configuration.
+  FFI, so a rewritten storage (enum storage, ADR 0038; ADR 0034's niche storage)
+  will need an explicit opt-in in the nested configuration.
 
 - **D0.6, one attribute rule** (`zz_lib::FnAttrs`). `#[track_caller]` on every
   generated function and trait method whose body can panic: the computation
@@ -97,9 +98,9 @@ first instead, to the tree as it stood with `panic_at` (ADR 0028), so that
   derived from the form, its `Body` and its `Translation`, never set per row.
 
 - **D0.7, closure eligibility is unchanged.** Proofs stay gated by the plain
-  interval shape; widening it is future work (`PLAN_2.md` §2). Done 2026-11-29:
-  a domain whose exact form has modulus 1 is read as its intervals (ADR 0003,
-  "Wider eligibility").
+  interval shape; widening it is future work. Done 2026-11-29: a domain whose
+  exact form has modulus 1 is read as its intervals (ADR 0003, "Wider
+  eligibility").
 
 - **D0.8, rustdoc.** The fixed-profile macros and `float` refer to `integral`'s
   configuration and name only their differences.
@@ -160,8 +161,8 @@ first instead, to the tree as it stood with `panic_at` (ADR 0028), so that
 - The source did not get smaller, against the plan's estimate (about 29.2k lines
   in `src/*.rs` before and after). The tables and shared emitters removed about
   750 lines; the slot/`compute`/`translate` model and the attribute rule added
-  them back, because the helper layer and both operator paths stay until
-  `PLAN_1.md` removes them.
+  them back, because the helper layer and both operator paths stay until the
+  check-levels plan removes them (ADR 0037).
 
 - Constructor bodies took one shape (`return if … { … } else { … };`): the
   bodies of `try_make`, `_or_panic`, `_result_or_panic` and `_or_err` (which
@@ -178,10 +179,10 @@ first instead, to the tree as it stood with `panic_at` (ADR 0028), so that
   `String` call sits in a closure, so a panic there still reports generated
   code; packed's `__typekin_packed_valid` is unmarked.
 
-## Left for `PLAN_1.md`
+## Left for the check-levels plan
 
-These parts of `PLAN_2.md` have no subject until `PLAN_1.md` is implemented;
-each already has its owner:
+These parts of the plan have no subject until the check-levels plan is
+implemented; each already has its owner:
 
 - `enforcement` (`lax` guard, `strict` prechecks) and `unsafe_code` (U1-U5):
   `compute()` and the `Check` passed to construction; `WrapperWide` gains the
@@ -195,15 +196,14 @@ each already has its owner:
 
 ## Amendment 2026-11-28
 
-"Left for `PLAN_1.md`" is now recorded in ADR 0036 (`enforcement`), ADR 0037
-(checked forms, `{Op}Rhs` dispatch), ADR 0038 (enum storage), ADR 0039
+"Left for the check-levels plan" is now recorded in ADR 0036 (`enforcement`),
+ADR 0037 (checked forms, `{Op}Rhs` dispatch), ADR 0038 (enum storage), ADR 0039
 (`unsafe_code`) and ADR 0040 (friends with a typekin domain), and every item is
-implemented (`PLAN_1.md` Phases 1-8 and 10). Generated `unsafe` is opt-out, not
-opt-in (ADR 0039 amendment); the bitflag value type's enum storage stays opt-in
-(D0.5).
+implemented. Generated `unsafe` is opt-out, not opt-in (ADR 0039 amendment); the
+bitflag value type's enum storage stays opt-in (D0.5).
 
 ## Sources
 
-- `PLAN_2.md` (2026-11-08) and the omp session of 2026-11-09 that applied it
-  (the user's choices: apply to the current tree, include the intended output
-  changes, no commits)
+- `master@2127ed1:PLAN_0.md` (2026-11-08) and the omp session of 2026-11-09 that
+  applied it (the user's choices: apply to the current tree, include the
+  intended output changes, no commits)

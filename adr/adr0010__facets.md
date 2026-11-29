@@ -115,7 +115,7 @@ and output conversion.
 - Facet and global paths share `Arithmetic::make_operator_expr` with an
   `ArithmeticOp` enum (the user rejected `operation: &str`: "It must be enum").
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented)
 
 - Every wrapper dispatches through `{Op}Rhs`, facets or not, and each impl also
   holds `checked_op`'s body (ADR 0037).
@@ -125,7 +125,7 @@ and output conversion.
 ## Sources
 
 - omp session 01a1737e (2026-10-25); arena git commits (`git -C arena log`)
-- arena git `1847020`, `d74f084`, `d2a8c3e`, `d01798b` (`PLAN.md`; the implicit
-  default facet appears in `d2a8c3e`)
+- arena git `1847020`, `d74f084`, `d2a8c3e`, `d01798b` (arena's plan file; the
+  implicit default facet appears in `d2a8c3e`)
 - omp sessions 01a173f8 (2026-10-25), 01a16f65 (2026-10-24), 01a173b7
   (2026-10-25)

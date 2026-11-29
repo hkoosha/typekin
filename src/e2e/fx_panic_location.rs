@@ -15,6 +15,16 @@ pub(crate) struct Percent(u8);
 #[typekin::integral(konst = none)]
 pub(crate) struct Count(u8);
 
+/// Text: its checked mutations panic in the `String` method on an invalid
+/// index.
+#[typekin::text]
+pub(crate) struct Word(String);
+
+/// A `Word` holding `é`, whose byte 1 is inside a character.
+pub(crate) fn accented_word() -> Word {
+    return Word::try_make(String::from("é")).unwrap();
+}
+
 /// How often `panic_location` runs its operation again when another test
 /// replaced the panic hook in between.
 const ATTEMPTS: usize = 1000;

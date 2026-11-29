@@ -679,7 +679,7 @@ fn parse_primary(
     });
 }
 
-/// `(1)` or `(-u8::MAX)`: a group holding only a constant (D17).
+/// `(1)` or `(-u8::MAX)`: a group holding only a constant (ADR 0006).
 fn is_parenthesized_constant(input: ParseStream) -> bool {
     use syn::parse::Parser as _;
 

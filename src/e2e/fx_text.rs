@@ -103,7 +103,7 @@ pub(crate) struct CallbackChainText(String);
 #[typekin::text(domain = {"", "é"})]
 pub(crate) struct LiteralText(String);
 
-#[typekin::text(friend = self(Self) -> [Rel])]
+#[typekin::text]
 pub(crate) struct DisplayText(String);
 
 /// `#[derive(Default)]` below the attribute: typekin generates it.
@@ -213,11 +213,8 @@ pub(crate) fn is_serde_text_valid(value: &str) -> bool {
 )]
 pub(crate) struct SerdeText(String);
 
-#[typekin::text(
-    valid = is_slug,
-    friend = Self::into_inner(Self) -> Rel,
-)]
-pub(crate) struct RelatedText(String);
+#[typekin::text(valid = is_slug)]
+pub(crate) struct OrderedText(String);
 
 pub(crate) struct CheckedSource(pub(crate) String);
 
@@ -254,16 +251,13 @@ pub(crate) struct CapabilityFreeFriendText(String);
 #[typekin::text(friend = [], valid = is_slug)]
 pub(crate) struct NoFriendText(String);
 
-#[typekin::text(friend = [_(Self) -> Rel])]
-pub(crate) struct SelfRelText(String);
-
 pub(crate) fn self_make_text(text: SelfMakeText) -> String {
     return text.into_inner();
 }
 
 #[typekin::text(
     valid = is_slug,
-    friend = [self_make_text(Self,) -> [Make, Rel]],
+    friend = self_make_text(Self,) -> Make,
 )]
 pub(crate) struct SelfMakeText(String);
 

@@ -56,6 +56,7 @@ use crate::integral_cfg::{
     UnsafeCode,
 };
 use crate::zz_domain_within::{
+    Opaque,
     emit_check,
     emit_messages,
 };
@@ -643,11 +644,12 @@ impl Maker {
     /// `repr(transparent)`, `Copy`, the (possibly const) `Clone` derive, and
     /// the structural `PartialEq` of the `eq` flag.
     fn attributes(&self) -> TokenStream {
-        let derive_clone = self.cfg.konst.derive(quote! { Clone });
+        let derive_clone =
+            self.cfg.konst.derive(quote! { ::core::clone::Clone });
         let derive_eq = self.int.derive_partial_eq(false);
         return quote! {
             #[repr(transparent)]
-            #[derive(Copy)]
+            #[derive(::core::marker::Copy)]
             #derive_clone
             #derive_eq
         };
@@ -811,11 +813,15 @@ impl Maker {
 
         let values = self.names.get(PackedName::Values);
         let flags = &self.cfg.flags;
-        let debug = flags.has(PackedFlag::Debug).then(|| quote! { , Debug });
+        let debug = flags
+            .has(PackedFlag::Debug)
+            .then(|| quote! { , ::core::fmt::Debug });
         let eq = flags
             .has(PackedFlag::Eq)
-            .then(|| quote! { , PartialEq, Eq });
-        let hash = flags.has(PackedFlag::Hash).then(|| quote! { , Hash });
+            .then(|| quote! { , ::core::cmp::PartialEq, ::core::cmp::Eq });
+        let hash = flags
+            .has(PackedFlag::Hash)
+            .then(|| quote! { , ::core::hash::Hash });
         let doc = format!(
             " The field values of [`{}`], for `{}` and `{}`.",
             self.ty.unraw(),
@@ -837,7 +843,7 @@ impl Maker {
         });
         return quote! {
             #[doc = #doc]
-            #[derive(Clone, Copy #debug #eq #hash)]
+            #[derive(::core::clone::Clone, ::core::marker::Copy #debug #eq #hash)]
             #visibility struct #values {
                 #(#fields)*
             }
@@ -1348,6 +1354,7 @@ fn integral_cfg(
     int.wide.embed(&outer)?;
     int.wide.error = cfg.error.clone();
     int.verdict = Some("has unclaimed bits set or an invalid field".into());
+    int.opaque = Some(Opaque::Packed);
     int.hide_in = cfg.hide_in.clone();
     return Ok(Box::new(int));
 }

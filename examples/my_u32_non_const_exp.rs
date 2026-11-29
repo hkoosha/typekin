@@ -1,7 +1,9 @@
 #[doc(hidden)]
 mod __my_u32 {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub struct MyU32(u32);
 
     #[allow(unused_imports)]

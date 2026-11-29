@@ -40,6 +40,32 @@ mod tests {
     }
 
     #[test]
+    fn denied_non_zero_storage_rejects_zero_through_validation() {
+        let zero = 0;
+        let valid = -4;
+
+        assert_eq!(
+            size_of::<Option<DeniedSignedCode>>(),
+            size_of::<DeniedSignedCode>(),
+        );
+        assert_eq!(DeniedSignedCode::try_make(zero), Err(zero));
+        assert_eq!(
+            DeniedSignedCode::try_make(valid).map(DeniedSignedCode::raw),
+            Ok(valid),
+        );
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "DeniedSignedCode: value not in (-5..12 | 87..) & !{10} & !mul(3)"
+    )]
+    fn denied_non_zero_storage_panics_on_zero_with_the_validation_message() {
+        let zero = 0;
+
+        let _ = DeniedSignedCode::of(zero);
+    }
+
+    #[test]
     fn not_equal_zero_infers_non_zero_storage() {
         assert_eq!(size_of::<Option<NotZero>>(), size_of::<NotZero>());
         assert_eq!(NotZero::try_make(0), Err(0));

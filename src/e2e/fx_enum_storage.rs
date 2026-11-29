@@ -27,6 +27,11 @@ pub(crate) struct Visible(pub(crate) u8);
 #[typekin::integral(domain = ..=100, with = as_ref_)]
 pub(crate) struct Lent(u8);
 
+/// Beside a domain without zero, an explicit `with = as_ref_` keeps the
+/// default `NonZero` storage, which lends by a pointer cast.
+#[typekin::integral(domain = 1..=100, with = as_ref_)]
+pub(crate) struct LentNonZero(u8);
+
 /// `with = enum_storage` raises the limit to 4096 values.
 #[typekin::integral(domain = ..=1000, with = enum_storage)]
 pub(crate) struct Wide(u16);

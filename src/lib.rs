@@ -18,7 +18,6 @@ use crate::zz_profile_integral::ProfileKind;
 use crate::zz_values::F;
 
 pub(crate) mod bitflag;
-pub(crate) mod constructor;
 pub(crate) mod float;
 pub(crate) mod friendship;
 pub(crate) mod integral;
@@ -292,14 +291,17 @@ mod unit;
 /// is unchanged. `without = enum_storage` turns it off; under
 /// `unsafe_code = deny` or `lax` it is off unless `with = enum_storage`
 /// asks for it (up to 4096 values). An explicit `with = as_ref_` keeps the
-/// primitive. `with = narrow_storage` instead stores the narrowest primitive
-/// of the same signedness that holds the hull, which changes `size_of`.
-/// `raw()` always returns the declared primitive.
+/// primitive, or `NonZero` beside a domain without zero.
+/// `with = narrow_storage` instead stores the narrowest primitive of the
+/// same signedness that holds the hull, which changes `size_of`. `raw()`
+/// always returns the declared primitive. `AsRef<raw>` exists on primitive
+/// storage, and on `NonZero` storage only under `unsafe_code = allow`.
 ///
 /// `unsafe_code = allow` is the default for integers: generated code uses
 /// `unsafe` where it rests on a validation that has run or a proof, telling
 /// LLVM the domain (`assert_unchecked` on reads, `NonZero::new_unchecked`,
-/// `unchecked_add` for proven operations, `transmute` into enum storage).
+/// `unchecked_add` for proven operations, `transmute` into enum storage),
+/// and to borrow the raw value out of `NonZero` storage (a pointer cast).
 /// Each such fact is `debug_assert!`ed first. The catch: a value outside
 /// its domain, which only user `unsafe` code (`transmute`, FFI) can build,
 /// is undefined behavior at its first read or construction, not merely an
@@ -772,10 +774,11 @@ pub fn tree(
 ///
 /// `SPEC` uses the friend conversion grammar. The bracketed `integral`
 /// configuration accepts default-profile integral validation, friend, flag, and
-/// accessor settings; it rejects `profile`, `facet`, `produce`, `tree`, and
-/// nonzero storage. Its `error = Name` names the value type's error enum, and
-/// the value type's `FromStr` fails with `{Value}ParseError`; the enum's
-/// `FromStr` keeps `()`.
+/// accessor settings; it rejects `profile`, `facet`, `produce`, `tree`,
+/// nonzero storage, and `math_neg`: the value type has no `Neg`, since the
+/// complement of a set of flags is `!`. Its `error = Name` names the value
+/// type's error enum, and the value type's `FromStr` fails with
+/// `{Value}ParseError`; the enum's `FromStr` keeps `()`.
 /// Pointer-sized conversions follow the target width, as with [`integral`].
 #[proc_macro_attribute]
 pub fn bitflag(
@@ -873,7 +876,8 @@ pub fn packed(
 /// - `hide_in = MODULE | none`
 ///
 /// `valid` and `domain` are mutually exclusive. Text friends accept `Make`
-/// and self-only `Rel`; `Make` needs a conversion callback. Set
+/// only; `Make` needs a conversion callback or the `typekin` marker. Text
+/// always compares with itself, so a `Rel` friend is an error. Set
 /// `std = false` for an `alloc`-backed generated API. `error = Name`
 /// generates the zero-sized `Name`, with a message naming the type and its
 /// validation, in place of `()` in every fallible result; the rejected
@@ -969,32 +973,6 @@ pub fn friends(
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
     return expand::<friendship::Cfg, Item>(attr, item, friendship::ekran);
-}
-
-/// Adds an explicit constructor to a friendship protocol.
-///
-/// # Inputs
-///
-/// - **Required item:** a concrete item with a
-///   `#[typekin::friendship(...)]` attribute immediately below this one.
-/// - **Required arguments:** `relationship = PATH` and
-///   `scope = self | _ | [visibility] module_name`.
-/// - All other configuration arguments are optional.
-///
-/// # Configuration
-///
-/// - `maker = Ident`
-/// - `friend = Type | [Type, ...]`
-///
-/// Each selected friend must be declared by the paired friendship attribute.
-/// `relationship` receives the generated relation and must construct `Self`.
-#[proc_macro_attribute]
-#[doc(hidden)] // Experimental AND unfinished!
-pub fn constructor(
-    attr: proc_macro::TokenStream,
-    item: proc_macro::TokenStream,
-) -> proc_macro::TokenStream {
-    return expand::<constructor::Cfg, Item>(attr, item, constructor::ekran);
 }
 
 fn profiled_integral(

@@ -1,17 +1,3 @@
-#![cfg_attr(
-    feature = "nightly",
-    feature(
-        const_clone,
-        const_cmp,
-        const_convert,
-        const_destruct,
-        const_iter,
-        const_ops,
-        const_trait_impl,
-        derive_const,
-    )
-)]
-
 #[typekin::bitflag(
     repr = u128,
     suffix = "s",

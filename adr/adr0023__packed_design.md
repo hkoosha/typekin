@@ -2,7 +2,7 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `PLAN_PACKED.md` (K0–K7 done), `src/packed.rs`,
+- Related: `arena/fin/PLAN_PACKED.md` (K0–K7 done), `src/packed.rs`,
   `examples/my_packed.rs`, README "Packed records", ADR 0001 (why hand-rolled
   packing at all), ADR 0024 (`Within`, which proves field windows), ADR 0006,
   ADR 0009
@@ -11,8 +11,8 @@
 
 ADR 0001 decided to pack records by hand instead of using a Serde format. This
 ADR records how the `packed` record macro looks, which alternatives were
-rejected while planning it (DK1–DK9, §10, §11 of `PLAN_PACKED.md`), and where
-the implementation refined the plan.
+rejected while planning it (DK1–DK9, §10, §11 of `arena/fin/PLAN_PACKED.md`),
+and where the implementation refined the plan.
 
 ## Decision
 
@@ -98,16 +98,17 @@ the implementation refined the plan.
 - Layout is stable under field reordering and domain edits, at the cost of
   explicit bit ranges.
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phases 3 and 8)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phases 3 and 8)
 
 - Packed accepts `enforcement` and `unsafe_code` and ignores both, a deliberate
-  exception to the targeted-diagnostic rule (L23).
-- A window holding a `lax` field must be as wide as the field's raw type (L38).
+  exception to the targeted-diagnostic rule.
+- A window holding a `lax` field must be as wide as the field's raw type (ADR
+  0040).
 - A `lax` field is read back through a path whose check `lax` guards, so in
-  release the stored value comes back unchanged (Q40, ADR 0036).
+  release the stored value comes back unchanged (ADR 0036).
 
 ## Sources
 
-- `PLAN_PACKED.md` (HEAD; history 0c3e9aa `packed-plan.md` → a03de93 → 13703fb,
-  which added DK9, §10 codec entry, §11 and the `Values` rename)
-- `PLAN_PACKED.md` §10; omp session 01a14b3e (2026-10-17)
+- `arena/fin/PLAN_PACKED.md` (final; history 0c3e9aa `packed-plan.md` → a03de93
+  → 13703fb, which added DK9, §10 codec entry, §11 and the `Values` rename)
+- `arena/fin/PLAN_PACKED.md` §10; omp session 01a14b3e (2026-10-17)

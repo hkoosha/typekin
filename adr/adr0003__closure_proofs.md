@@ -44,9 +44,9 @@ can never leave the domain, yet the asm still had a redundant
   "Wider eligibility" (2026-11-29) feeds the proof that exact set where its form
   has modulus 1 (E15).
 - `prove = [...]` is a checked requirement (called "a checked contract" until
-  2026-11-28, `PLAN_1.md` L26): it fails expansion with a counterexample and
-  names a blocking atom. It **only checks**: emission never consults it, so
-  `prove` cannot change which `_proven` paths exist (PLAN.md).
+  2026-11-28): it fails expansion with a counterexample and names a blocking
+  atom. It **only checks**: emission never consults it, so `prove` cannot change
+  which `_proven` paths exist.
 - Proven items carry the doc line "Cannot fail validation: every result lies in
   the domain `…` at every pointer width (proven by typekin at expansion)", with
   the domain as written. Reason: "Infallibility is caller-visible API" (DB5).
@@ -57,11 +57,11 @@ can never leave the domain, yet the asm still had a redundant
   the user's decision; **no reason recorded**. Measured facts nearby: exhaustive
   const evaluation of 2^20 values trips the deny-by-default
   `long_running_const_eval` lint after 2.35 s, while 65,536 values check in 0.22
-  s (PLAN_WITHIN §1.2, measured for `Within`'s rustc-side enumeration, not for
-  these interval proofs), and the soundness sweeps against Rust's own operations
-  are exhaustive only for `u8` and `i8` (boundary samples for `u128`/`i128`,
-  `t_domain_closure.rs:872`). [INFERENCE] The default follows the width where
-  soundness is exhaustively tested.
+  s (`arena/fin/PLAN_WITHIN.md` §1.2, measured for `Within`'s rustc-side
+  enumeration, not for these interval proofs), and the soundness sweeps against
+  Rust's own operations are exhaustive only for `u8` and `i8` (boundary samples
+  for `u128`/`i128`, `t_domain_closure.rs:872`). [INFERENCE] The default follows
+  the width where soundness is exhaustively tested.
 
 ## Rejected alternatives
 
@@ -76,14 +76,14 @@ can never leave the domain, yet the asm still had a redundant
   "safety net for analyzer bugs, as std debug-checks unchecked preconditions;
   free in release" (DB2). The 2026-11-04 text said that with `NonZero` storage a
   wrong proof reaches `new_unchecked`, i.e. UB, and held proof code "to the same
-  bar as the zero probe". Corrected 2026-11-28 (`PLAN_9.md` B5): generated code
-  builds `NonZero` storage with `NonZeroX::new` (`storage_expression`,
-  `src/integral.rs`), so a wrong proof panics there under `unsafe_code = deny`.
-  Under `unsafe_code = allow`, the default since 2026-11-29 (ADR 0039), a wrong
-  proof can become UB in release through U3 (`unchecked_*`) and U4
-  (`assert_unchecked` before `/`, `%`); debug builds still panic first at the
-  `debug_assert!` each form carries. `Within` chose a safe storage path too
-  (PLAN_WITHIN DW3).
+  bar as the zero probe". Corrected 2026-11-28: generated code builds `NonZero`
+  storage with `NonZeroX::new` (`storage_expression`, `src/integral.rs`), so a
+  wrong proof panics there under `unsafe_code = deny`. Under
+  `unsafe_code = allow`, the default since 2026-11-29 (ADR 0039), a wrong proof
+  can become UB in release through U3 (`unchecked_*`) and U4 (`assert_unchecked`
+  before `/`, `%`); debug builds still panic first at the `debug_assert!` each
+  form carries. `Within` chose a safe storage path too
+  (`arena/fin/PLAN_WITHIN.md` DW3).
 - **One proof per operator / per single width.** Per RHS because
   "`Percent / Percent` may be proven while `Percent / u8` is not" (DB4); every
   width as the "same rule as domain folding and zero probes" (DB3).
@@ -100,42 +100,42 @@ can never leave the domain, yet the asm still had a redundant
 - Superseded by the budget (amendment below): every width is proven by default
   within 8 intervals.
 - `Shl` never gets a proof or proof doc; only `Shr`/`ShrAssign` do.
-- Xor's friend `BitXorAssign` now uses `binary_op`'s proof doc (PLAN.md P6.4),
-  but no accepted domain proves xor for a raw right-hand side, so that doc is
-  unreachable and untested.
+- Xor's friend `BitXorAssign` now uses `binary_op`'s proof doc
+  (`master@00b5970:PLAN.md` P6.4), but no accepted domain proves xor for a raw
+  right-hand side, so that doc is unreachable and untested.
 - Three fast proof tests (proven division, proven core-int method, unproven add
-  keeps validation) were deleted as covered by asm tests that only run under
-  `test_slow`; not restored.
+  keeps validation) were deleted as covered by asm tests that only run in the
+  slow set (default features); not restored.
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phases 5, 6 and 9)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (Phases 5, 6, 9)
 
-- **Wording**: `prove` is "a checked requirement" (L26), here, in
+- **Wording**: `prove` is "a checked requirement", here, in
   `examples/my_proven.rs` and in README; the stale `new_unchecked` claim is
-  corrected (above, `PLAN_9.md` B5).
-- **Policy per `enforcement` (R7)**, at `panic_at = anything`: `sequential` and
+  corrected (above).
+- **Policy per `enforcement`**, at `panic_at = anything`: `sequential` and
   `counter` → `Checked`; `int` at `strict` → `Checked`; `int` at
   `lax`/`invariant` → `Wrapping`; wrapping profiles → `Wrapping`
   (`closure_policy`, ADR 0036).
-- **New obligations** (`PLAN_1.md` §4.1), all at every pointer width, for valid
-  operands: overflow precheck (the hull of exact results fits; emits
-  `wrapping_*`); `/ 0` and `% 0` (the divisor's domain excludes 0, same-type
-  right-hand side only); `MIN / -1` (lhs excludes `MIN` or rhs excludes -1);
-  `-x`, `abs(x)` (the domain excludes `MIN`); `ilog*`, `isqrt` arguments;
-  `next_power_of_two` (maximum ≤ 2^(BITS-1)). At `strict` they also remove the
-  prechecks typekin adds in place of rustc's. A proof never changes a signature
-  (L29 superseded, ADR 0028): it changes how a form is computed and adds the doc
-  line.
+- **New obligations** (`master@23254e2:PLAN_1.md` §4.1), all at every pointer
+  width, for valid operands: overflow precheck (the hull of exact results fits;
+  emits `wrapping_*`); `/ 0` and `% 0` (the divisor's domain excludes 0,
+  same-type right-hand side only); `MIN / -1` (lhs excludes `MIN` or rhs
+  excludes -1); `-x`, `abs(x)` (the domain excludes `MIN`); `ilog*`, `isqrt`
+  arguments; `next_power_of_two` (maximum ≤ 2^(BITS-1)). At `strict` they also
+  remove the prechecks typekin adds in place of rustc's. A proof never changes a
+  signature (L29 superseded, ADR 0028): it changes how a form is computed and
+  adds the doc line.
 - **Formal evidence (D9).** Proofs need formal evidence; tests serve only as
   regression checks. Only `ClosureOp` × `Policy` × `Rhs` combinations listed in
   an evidence table may return `Closure::Proven`.
   - **Q10 (answered 2026-11-28): written proofs only.** Each rule gets a written
     lemma over the exact integers, with the per-width bounds as parameters; no
     solver or model checker is involved.
-- **Budget** (`PLAN_1.md` §4.3): proofs on by default at every width when each
-  operand's domain has at most 8 intervals at every width; `with = proven` up to
-  `MAX_INTERVALS = 16`; `without = proven` off; `prove` implies them. This
-  replaces the `u8`/`i8`-only default above. Cost grows with interval count, not
-  value count (`PLAN_1.md` §8).
+- **Budget** (`master@23254e2:PLAN_1.md` §4.3): proofs on by default at every
+  width when each operand's domain has at most 8 intervals at every width;
+  `with = proven` up to `MAX_INTERVALS = 16`; `without = proven` off; `prove`
+  implies them. This replaces the `u8`/`i8`-only default above. Cost grows with
+  interval count, not value count (`master@23254e2:PLAN_1.md` §8).
   - **Q11 (answered 2026-11-28):** default ≤ 8 intervals, `with = proven` up to
     the hard cap of 16.
 - **`unsafe`.** The "Rejected alternatives" entry on `assert_unchecked` holds
@@ -144,7 +144,7 @@ can never leave the domain, yet the asm still had a redundant
   proof can become UB in release (U3, U4), with a `debug_assert!` of each
   assumed fact in debug builds.
 
-## Amendment 2026-11-29: written evidence (`PLAN_1.md` Phase 5)
+## Amendment 2026-11-29: written evidence (`master@23254e2:PLAN_1.md` Phase 5)
 
 Q10 chose written proofs. Each lemma below states what one rule of
 `src/zz_domain_closure.rs`, `src/zz_domain_within.rs` or
@@ -302,7 +302,7 @@ vacuous.
   `[l, M]` at every width, `v + 1` for `v` in it is either in it or past `M`,
   where `next` has no result.
 
-### Obligations (`PLAN_1.md` Phase 6)
+### Obligations (`master@23254e2:PLAN_1.md` Phase 6)
 
 - **E13 (no overflow).** `ResolvedDomain::fits`: E2 and E3 (E7 for unary
   operators) give, per sign-split part, a hull of every exact result on valid
@@ -396,7 +396,7 @@ before.
 - `556c009:PLAN_COMPILE_TIME.md` §1.4, §2, §B.2, §B.3, DB1–DB7, §5
 - commit `5d14cb7` ("proven: closure proofs default on for u8/i8, opt-in for
   wider integers")
-- `PLAN_WITHIN.md` §1.2, §10, DW3; `PLAN.md` P6.4
+- `arena/fin/PLAN_WITHIN.md` §1.2, §10, DW3; `master@00b5970:PLAN.md` P6.4
 - `a03de93:PLAN_TODO.md`; omp sessions 01a1a37f (2026-11-03), 01a1a64e
-  (2026-11-04); `66ecab3:float-plan.md`, `a2c7f6c:PLAN.md`, `8d41b61:PLAN.md`,
-  `ceaa744:PLAN_REFACTOR.md`
+  (2026-11-04); `66ecab3:float-plan.md`, `master@a2c7f6c:PLAN.md`,
+  `master@8d41b61:PLAN.md`, `ceaa744:PLAN_REFACTOR.md`

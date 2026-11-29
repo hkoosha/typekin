@@ -60,3 +60,52 @@ mod tests {
         assert_eq!(location, expected, "Percent::of({invalid})");
     }
 }
+
+#[cfg(test)]
+mod text_mutations {
+    use super::*;
+
+    #[test]
+    fn try_insert_inside_a_character_reports_the_caller() {
+        let index = 1;
+
+        let expected = (file!().to_owned(), line!() + 1);
+        let insert = || accented_word().try_insert(index, 'x');
+        let location = panic_location(insert);
+
+        assert_eq!(location, expected, "try_insert({index}, 'x')");
+    }
+
+    #[test]
+    fn try_insert_str_inside_a_character_reports_the_caller() {
+        let index = 1;
+
+        let expected = (file!().to_owned(), line!() + 1);
+        let insert = || accented_word().try_insert_str(index, "x");
+        let location = panic_location(insert);
+
+        assert_eq!(location, expected, "try_insert_str({index}, \"x\")");
+    }
+
+    #[test]
+    fn try_replace_range_inside_a_character_reports_the_caller() {
+        let range = 1..2;
+
+        let expected = (file!().to_owned(), line!() + 1);
+        let replace = || accented_word().try_replace_range(range.clone(), "x");
+        let location = panic_location(replace);
+
+        assert_eq!(location, expected, "try_replace_range({range:?}, \"x\")");
+    }
+
+    #[test]
+    fn try_truncate_inside_a_character_reports_the_caller() {
+        let length = 1;
+
+        let expected = (file!().to_owned(), line!() + 1);
+        let truncate = || accented_word().try_truncate(length);
+        let location = panic_location(truncate);
+
+        assert_eq!(location, expected, "try_truncate({length})");
+    }
+}

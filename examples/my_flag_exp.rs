@@ -1,20 +1,15 @@
-#![cfg_attr(
-    feature = "nightly",
-    feature(
-        const_clone,
-        const_cmp,
-        const_convert,
-        const_destruct,
-        const_iter,
-        const_ops,
-        const_trait_impl,
-        derive_const,
-    )
-)]
-
 #[doc(hidden)]
 mod __my_flag {
-    #[derive(Clone, Eq, PartialEq, Ord, PartialOrd, Copy, Hash, Debug)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Ord,
+        ::core::cmp::PartialOrd,
+        ::core::marker::Copy,
+        ::core::hash::Hash,
+        ::core::fmt::Debug,
+    )]
     #[repr(u128)]
     pub enum MyFlag {
         Z = 0,
@@ -24,7 +19,9 @@ mod __my_flag {
     }
     #[allow(unused_imports)]
     use super::*;
-    #[derive(Clone, PartialEq, Copy)]
+    #[derive(
+        ::core::clone::Clone, ::core::cmp::PartialEq, ::core::marker::Copy,
+    )]
     #[repr(transparent)]
     pub struct MyFlags(u128);
 

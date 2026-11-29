@@ -11,13 +11,21 @@ fn is_slug(value: &str) -> bool {
 #[doc(hidden)]
 mod __interval_ms {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub struct IntervalMs(core::num::NonZeroU32);
 
     #[allow(unused_imports)]
     use super::*;
     #[doc = " Why a [`IntervalMs`] could not be built."]
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::fmt::Debug,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+    )]
     pub enum IntervalMsError {
         #[doc = r" Validation rejected the raw value."]
         Invalid(u32),
@@ -49,7 +57,14 @@ mod __interval_ms {
     }
     impl core::error::Error for IntervalMsError {}
     #[doc = " Why text did not parse as a [`IntervalMs`]."]
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::fmt::Debug,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::hash::Hash,
+    )]
     pub struct IntervalMsParseError;
 
     impl IntervalMsParseError {
@@ -2053,6 +2068,23 @@ mod __interval_ms {
                     as u32;
             }
         }
+        impl AsRef<u32> for IntervalMs {
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[inline(always)]
+            fn as_ref(&self) -> &u32 {
+                return {
+                    let non_zero: &core::num::NonZeroU32 = &self.0;
+                    let raw = unsafe {
+                        &*core::ptr::from_ref(non_zero).cast::<u32>()
+                    };
+                    debug_assert!(
+                        *raw == non_zero.get(),
+                        "typekin storage invariant violated",
+                    );
+                    raw
+                };
+            }
+        }
         impl core::str::FromStr for IntervalMs {
             type Err = IntervalMsParseError;
             #[inline(always)]
@@ -3279,13 +3311,21 @@ pub use __interval_ms::interval_ms;
 #[doc(hidden)]
 mod __gauge {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub struct Gauge(u32);
 
     #[allow(unused_imports)]
     use super::*;
     #[doc = " Why a [`Gauge`] could not be built."]
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::fmt::Debug,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+    )]
     pub enum GaugeError {
         #[doc = r" Validation rejected the raw value."]
         Invalid(u32),
@@ -3324,7 +3364,14 @@ mod __gauge {
     }
     impl core::error::Error for GaugeError {}
     #[doc = " Why text did not parse as a [`Gauge`]."]
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::fmt::Debug,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::hash::Hash,
+    )]
     pub struct GaugeParseError;
 
     impl GaugeParseError {
@@ -5427,13 +5474,20 @@ pub use __gauge::GaugeParseError;
 #[doc(hidden)]
 mod __slug {
     #[repr(transparent)]
-    #[derive(Clone)]
+    #[derive(::core::clone::Clone)]
     pub struct Slug(String);
 
     #[allow(unused_imports)]
     use super::*;
     #[doc = " Why a [`Slug`] could not be built."]
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::fmt::Debug,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::hash::Hash,
+    )]
     pub struct SlugError;
 
     impl SlugError {
@@ -5500,14 +5554,18 @@ mod __slug {
                 self,
                 character: char,
             ) -> Result<Self, SlugError> {
-                return self.map(|value| value.push(character));
+                let mut value = self.0;
+                value.push(character);
+                return Self::try_make(value);
             }
             #[inline(always)]
             pub fn try_push_str(
                 self,
                 text: &str,
             ) -> Result<Self, SlugError> {
-                return self.map(|value| value.push_str(text));
+                let mut value = self.0;
+                value.push_str(text);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
@@ -5516,7 +5574,9 @@ mod __slug {
                 index: usize,
                 character: char,
             ) -> Result<Self, SlugError> {
-                return self.map(|value| value.insert(index, character));
+                let mut value = self.0;
+                value.insert(index, character);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
@@ -5525,7 +5585,9 @@ mod __slug {
                 index: usize,
                 text: &str,
             ) -> Result<Self, SlugError> {
-                return self.map(|value| value.insert_str(index, text));
+                let mut value = self.0;
+                value.insert_str(index, text);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
@@ -5537,7 +5599,9 @@ mod __slug {
             where
                 R: core::ops::RangeBounds<usize>,
             {
-                return self.map(|value| value.replace_range(range, text));
+                let mut value = self.0;
+                value.replace_range(range, text);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
@@ -5545,23 +5609,27 @@ mod __slug {
                 self,
                 length: usize,
             ) -> Result<Self, SlugError> {
-                return self.map(|value| value.truncate(length));
+                let mut value = self.0;
+                value.truncate(length);
+                return Self::try_make(value);
             }
             #[inline(always)]
             pub fn try_clear(self) -> Result<Self, SlugError> {
-                return self.map(|value| value.clear());
+                let mut value = self.0;
+                value.clear();
+                return Self::try_make(value);
             }
             #[inline(always)]
             pub fn try_retain<F>(
                 self,
-                mut predicate: F,
+                predicate: F,
             ) -> Result<Self, SlugError>
             where
                 F: FnMut(char) -> bool,
             {
-                return self.map(|value| {
-                    value.retain(|character| predicate(character))
-                });
+                let mut value = self.0;
+                value.retain(predicate);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]

@@ -192,7 +192,7 @@ impl Maker {
         };
     }
 
-    /// The overflow behavior of an arithmetic policy (R7). A primitive
+    /// The overflow behavior of an arithmetic policy (ADR 0036). A primitive
     /// operator panics (debug) or wraps (release), and the wrapped results
     /// cover both; `strict` checks it first, so its results never wrapped.
     /// `lax` takes `invariant`'s policy: its validation runs only in debug

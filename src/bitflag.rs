@@ -150,21 +150,25 @@ fn derive_attributes(cfg: &Cfg) -> TokenStream {
     let derive_clone = cfg
         .bit
         .has(BitFlag::Clone)
-        .then(|| cfg.konst.derive(quote! { Clone }));
-    let derive_comparison =
-        cfg.konst.derive(quote! { Eq, PartialEq, Ord, PartialOrd });
+        .then(|| cfg.konst.derive(quote! { ::core::clone::Clone }));
+    let derive_comparison = cfg.konst.derive(quote! {
+        ::core::cmp::Eq,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Ord,
+        ::core::cmp::PartialOrd
+    });
     let derive_copy = cfg
         .bit
         .has(BitFlag::Copy)
-        .then(|| quote! { #[derive(Copy)] });
+        .then(|| quote! { #[derive(::core::marker::Copy)] });
     let derive_hash = cfg
         .bit
         .has(BitFlag::Hash)
-        .then(|| quote! { #[derive(Hash)] });
+        .then(|| quote! { #[derive(::core::hash::Hash)] });
     let derive_debug = cfg
         .bit
         .has(BitFlag::Debug)
-        .then(|| quote! { #[derive(Debug)] });
+        .then(|| quote! { #[derive(::core::fmt::Debug)] });
 
     return quote! {
         #derive_clone
@@ -534,7 +538,12 @@ impl Maker {
     /// structural `PartialEq` comes with the integral impls.
     fn ekran_vl(&self) -> TokenStream {
         let ty_value = &self.vl;
-        let derive_clone = self.cfg.int.wide.konst.derive(quote! { Clone });
+        let derive_clone = self
+            .cfg
+            .int
+            .wide
+            .konst
+            .derive(quote! { ::core::clone::Clone });
         let derive_eq = self
             .cfg
             .bit
@@ -547,14 +556,14 @@ impl Maker {
             &derive_clone,
             derive_eq
                 .as_ref()
-                .unwrap_or(&quote! { #[derive(PartialEq)] }),
+                .unwrap_or(&quote! { #[derive(::core::cmp::PartialEq)] }),
         );
 
         return match self.cfg.bit.has(BitFlag::MakeValue) {
             true => quote! {
                 #derive_clone
                 #derive_eq
-                #[derive(Copy)]
+                #[derive(::core::marker::Copy)]
                 #repr
                 pub struct #ty_value(#field);
 
@@ -750,24 +759,26 @@ impl Maker {
             #[must_use]
             #[inline(always)]
             #track_caller
-            pub #konst fn from_bits(bits: #el) -> Option<Self> {
+            pub #konst fn from_bits(bits: #el) -> ::core::option::Option<Self> {
                 let value = Self::from_bits_retain(bits);
                 return if value.contains_unknown_bits() {
-                    None
+                    ::core::option::Option::None
                 }
                 else {
-                    Some(value)
+                    ::core::option::Option::Some(value)
                 };
             }
 
             #[inline(always)]
             #track_caller
-            pub #konst fn try_as_known_bits_only(self) -> Result<Self, Self> {
+            pub #konst fn try_as_known_bits_only(
+                self,
+            ) -> ::core::result::Result<Self, Self> {
                 return if self.contains_unknown_bits() {
-                    Err(self)
+                    ::core::result::Result::Err(self)
                 }
                 else {
-                    Ok(self)
+                    ::core::result::Result::Ok(self)
                 };
             }
 
@@ -804,16 +815,20 @@ impl Maker {
             #[must_use]
             #[inline(always)]
             #track_caller
-            pub #from_konst fn from_name(name: &str) -> Option<Self> {
+            pub #from_konst fn from_name(
+                name: &str,
+            ) -> ::core::option::Option<Self> {
                 return match #ty::from_name(name) {
-                    Some(flag) => Some(flag.into_value()),
-                    None => None,
+                    ::core::option::Option::Some(flag) => {
+                        ::core::option::Option::Some(flag.into_value())
+                    }
+                    ::core::option::Option::None => ::core::option::Option::None,
                 };
             }
 
             #[inline(always)]
             #track_caller
-            pub #konst fn into_flag(self) -> Result<#ty, Self> {
+            pub #konst fn into_flag(self) -> ::core::result::Result<#ty, Self> {
                 let items = #ty::items();
                 let max = items.len();
                 let mut i = 0;
@@ -821,12 +836,12 @@ impl Maker {
                 while i < max {
                     let flag = items[i];
                     if flag.into_value().bits() == self.bits() {
-                        return Ok(flag);
+                        return ::core::result::Result::Ok(flag);
                     }
                     i += 1;
                 }
 
-                return Err(self);
+                return ::core::result::Result::Err(self);
             }
         };
     }
@@ -838,7 +853,9 @@ impl Maker {
 
         return quote! {
             #[inline(always)]
-            pub #iterator_konst fn iter_known_flags(self) -> impl Iterator<Item = #ty> {
+            pub #iterator_konst fn iter_known_flags(
+                self,
+            ) -> impl ::core::iter::Iterator<Item = #ty> {
                 return IterFlags {
                     value: self,
                     index: 0,
@@ -846,7 +863,9 @@ impl Maker {
             }
 
             #[inline(always)]
-            pub #iterator_konst fn iter(self) -> impl Iterator<Item = Self> {
+            pub #iterator_konst fn iter(
+                self,
+            ) -> impl ::core::iter::Iterator<Item = Self> {
                 return IterValues {
                     value: self,
                     index: 0,
@@ -854,19 +873,24 @@ impl Maker {
             }
 
             #[inline(always)]
-            pub fn iter_names(self) -> impl Iterator<Item = (&'static str, Self)> {
+            pub fn iter_names(
+                self,
+            ) -> impl ::core::iter::Iterator<Item = (&'static str, Self)> {
                 return self
                     .iter_known_flags()
                     .map(|flag| (flag.name(), flag.into_value()));
             }
 
             #[inline(always)]
-            pub fn iter_defined_names() -> impl Iterator<Item = (&'static str, Self)> {
+            pub fn iter_defined_names(
+            ) -> impl ::core::iter::Iterator<Item = (&'static str, Self)> {
                 return #ty::iter().map(|flag| (flag.name(), flag.into_value()));
             }
 
             #[inline(always)]
-            pub fn iter_equal_names(self) -> impl Iterator<Item = &'static str> {
+            pub fn iter_equal_names(
+                self,
+            ) -> impl ::core::iter::Iterator<Item = &'static str> {
                 return #ty::iter()
                     .filter(move |flag| flag.into_value() == self)
                     .map(|flag| flag.name());
@@ -911,7 +935,7 @@ impl Maker {
             #track_caller
             pub fn contains<T>(self, that: T) -> bool
             where
-                T: Into<Self>,
+                T: ::core::convert::Into<Self>,
             {
                 return self.contains_all(that.into());
             }
@@ -1159,7 +1183,7 @@ impl Maker {
                         return ::core::result::Result::Err(#empty);
                     }
 
-                    let value = if let Some(hex) =
+                    let value = if let ::core::option::Option::Some(hex) =
                         part.strip_prefix("0x")
                     {
                         if hex.is_empty() {
@@ -1584,7 +1608,9 @@ impl Maker {
                 #[must_use]
                 #[inline(always)]
                 #track_caller
-                pub #konst fn from_bits(bits: #el) -> Option<#vl> {
+                pub #konst fn from_bits(
+                    bits: #el,
+                ) -> ::core::option::Option<#vl> {
                     return #vl::from_bits(bits);
                 }
 
@@ -1596,7 +1622,8 @@ impl Maker {
                 }
 
                 #[inline(always)]
-                pub fn iter_defined_names() -> impl Iterator<Item = (&'static str, #vl)> {
+                pub fn iter_defined_names(
+                ) -> impl ::core::iter::Iterator<Item = (&'static str, #vl)> {
                     return #vl::iter_defined_names();
                 }
             }
@@ -1627,7 +1654,9 @@ impl Maker {
             .iter()
             .map(|it| {
                 let name = it.to_string();
-                return quote! { #name => Some(#ty::#it), };
+                return quote! {
+                    #name => ::core::option::Option::Some(#ty::#it),
+                };
             })
             .vec();
 
@@ -1653,7 +1682,9 @@ impl Maker {
 
                 #[inline]
                 #[must_use]
-                pub #from_konst fn from_name(name: &str) -> Option<Self> {
+                pub #from_konst fn from_name(
+                    name: &str,
+                ) -> ::core::option::Option<Self> {
                     return match name {
                         #(#from_name_arms)*
 
@@ -1683,13 +1714,15 @@ impl Maker {
                 }
 
                 #[inline(always)]
-                pub #iterator_konst fn iter() -> impl Iterator<Item = Self> {
+                pub #iterator_konst fn iter(
+                ) -> impl ::core::iter::Iterator<Item = Self> {
                     return IterItems { index: 0 };
                 }
 
                 #[inline(always)]
                 #track_caller
-                pub #iterator_konst fn iter_values() -> impl Iterator<Item = #vl> {
+                pub #iterator_konst fn iter_values(
+                ) -> impl ::core::iter::Iterator<Item = #vl> {
                     return #vl::all().iter();
                 }
 
@@ -1902,27 +1935,29 @@ impl Maker {
                 index: usize,
             }
 
-            #konst impl core::iter::Iterator for IterItems {
+            #konst impl ::core::iter::Iterator for IterItems {
                 type Item = #ty;
 
-                fn next(&mut self) -> Option<Self::Item> {
+                fn next(&mut self) -> ::core::option::Option<Self::Item> {
                     let items = #ty::items();
                     let max = items.len();
 
                     while self.index < max {
                         let next = items[self.index];
                         self.index += 1;
-                        return Some(next);
+                        return ::core::option::Option::Some(next);
                     }
 
-                    return None;
+                    return ::core::option::Option::None;
                 }
 
                 #[inline(always)]
-                fn size_hint(&self) -> (usize, Option<usize>) {
+                fn size_hint(
+                    &self,
+                ) -> (usize, ::core::option::Option<usize>) {
                     let max = #ty::items().len();
 
-                    return (max, Some(max));
+                    return (max, ::core::option::Option::Some(max));
                 }
             }
 
@@ -1931,11 +1966,11 @@ impl Maker {
                 index: usize,
             }
 
-            #konst impl core::iter::Iterator for IterFlags {
+            #konst impl ::core::iter::Iterator for IterFlags {
                 type Item = #ty;
 
                 #track_caller
-                fn next(&mut self) -> Option<Self::Item> {
+                fn next(&mut self) -> ::core::option::Option<Self::Item> {
                     let items = #ty::items();
                     let max = items.len();
 
@@ -1944,17 +1979,19 @@ impl Maker {
                         self.index += 1;
                         if self.value.contains_all(next.into_value()) {
                             self.value = self.value.without(next.into_value());
-                            return Some(next);
+                            return ::core::option::Option::Some(next);
                         }
                     }
 
-                    return None;
+                    return ::core::option::Option::None;
                 }
 
                 #[inline]
-                fn size_hint(&self) -> (usize, Option<usize>) {
+                fn size_hint(
+                    &self,
+                ) -> (usize, ::core::option::Option<usize>) {
                     let bound = #raw(self.value).count_ones() as usize;
-                    return (bound, Some(bound));
+                    return (bound, ::core::option::Option::Some(bound));
                 }
             }
 
@@ -1963,11 +2000,11 @@ impl Maker {
                 index: usize,
             }
 
-            #konst impl Iterator for IterValues {
+            #konst impl ::core::iter::Iterator for IterValues {
                 type Item = #vl;
 
                 #track_caller
-                fn next(&mut self) -> Option<Self::Item> {
+                fn next(&mut self) -> ::core::option::Option<Self::Item> {
                     let items = #ty::items();
                     let max = items.len();
 
@@ -1976,23 +2013,25 @@ impl Maker {
                         self.index += 1;
                         if self.value.contains_all(next) {
                             self.value = self.value.without(next);
-                            return Some(next);
+                            return ::core::option::Option::Some(next);
                         }
                     }
 
                     if !self.value.is_empty() {
                         let it = self.value;
                         self.value = Self::Item::empty();
-                        return Some(it);
+                        return ::core::option::Option::Some(it);
                     }
 
-                    return None;
+                    return ::core::option::Option::None;
                 }
 
                 #[inline]
-                fn size_hint(&self) -> (usize, Option<usize>) {
+                fn size_hint(
+                    &self,
+                ) -> (usize, ::core::option::Option<usize>) {
                     let bound = (#raw(self.value).count_ones() + 1) as usize;
-                    return (bound, Some(bound));
+                    return (bound, ::core::option::Option::Some(bound));
                 }
             }
         };
@@ -2296,8 +2335,8 @@ impl Cfg {
 }
 
 /// The nested `integral = [..]` configuration (also `[]` when absent): the
-/// default profile, resolved, without facets, `produce`, `non_zero` or a
-/// domain that excludes zero.
+/// default profile, resolved, without facets, `produce`, `non_zero`, `Neg`
+/// or a domain that excludes zero.
 fn parse_integral(content: ParseStream) -> syn::Result<integral_cfg::Cfg> {
     let mut int = integral_cfg::Cfg::parse_with_konst_unresolved(content)?;
     if int.facets_present() {
@@ -2338,6 +2377,15 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral_cfg::Cfg> {
             `narrow_storage`",
         );
     }
+    // Two's-complement negation means nothing for a set of flags; its
+    // complement is `!` (ADR 0009).
+    int.deny_flags(IntegralFlag::NEG, |flag| {
+        let name = flag.name();
+        return format!(
+            "bitflag value types have no `{name}`; the complement of a set \
+            of flags is `!`"
+        );
+    })?;
     return Ok(int);
 }
 

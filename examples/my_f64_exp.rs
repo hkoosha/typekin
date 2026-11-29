@@ -1,7 +1,9 @@
 #[doc(hidden)]
 mod __meters {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub struct Meters(f64);
 
     #[allow(unused_imports)]

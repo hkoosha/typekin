@@ -202,6 +202,10 @@ pub(crate) struct NonZeroU16(u16);
 #[typekin::integral(konst = none, domain = 1..)]
 pub(crate) struct NonZeroU32(u32);
 
+/// `NonZeroU32` without `unsafe`: no `AsRef<u32>`.
+#[typekin::integral(konst = none, domain = 1.., unsafe_code = deny)]
+pub(crate) struct DeniedNonZeroU32(u32);
+
 #[typekin::integral(
     hide_in = none,
     konst = none,
@@ -1357,17 +1361,6 @@ impl GenericProduce {
         return GenericOffset(raw.into());
     }
 }
-
-#[typekin::integral(
-    hide_in = none,
-    konst = none,
-    error = (),
-    with = [serde, with_const_map_fn],
-)]
-pub(crate) struct ConstMapFn(u8);
-
-pub(crate) const CONST_MAP_FN: ConstMapFn =
-    ConstMapFn(20).map(const |value| value + 3);
 
 #[typekin::integral(konst = none, without = [serde, map])]
 pub(crate) struct WithoutSerdeAndMap(u8);

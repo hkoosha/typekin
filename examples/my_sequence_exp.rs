@@ -1485,7 +1485,9 @@ use __seq_offset::SeqOffset;
 #[doc(hidden)]
 mod __wrapping_counter {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub(super) struct WrappingCounter(core::num::Wrapping<u32>);
 
     #[allow(unused_imports)]
@@ -3924,7 +3926,9 @@ use __wrapping_counter::WrappingCounter;
 #[doc(hidden)]
 mod __non_zero_serial {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub(super) struct NonZeroSerial(core::num::Wrapping<core::num::NonZeroU32>);
 
     #[allow(unused_imports)]
@@ -5842,6 +5846,23 @@ mod __non_zero_serial {
             pub const fn dword0(self) -> u32 {
                 return (Self::raw(self) >> 32 * 0usize & 0xFFFFFFFF as u32)
                     as u32;
+            }
+        }
+        impl AsRef<u32> for NonZeroSerial {
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[inline(always)]
+            fn as_ref(&self) -> &u32 {
+                return {
+                    let non_zero: &core::num::NonZeroU32 = &self.0.0;
+                    let raw = unsafe {
+                        &*core::ptr::from_ref(non_zero).cast::<u32>()
+                    };
+                    debug_assert!(
+                        *raw == non_zero.get(),
+                        "typekin storage invariant violated",
+                    );
+                    raw
+                };
             }
         }
         impl core::str::FromStr for NonZeroSerial {

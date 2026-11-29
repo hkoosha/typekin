@@ -1,14 +1,15 @@
 # ADR 0036: `enforcement`: who checks what, and when
 
-- Status: Accepted (implemented, `PLAN_1.md` Phases 1, 3 and 10)
+- Status: Accepted (implemented, `master@23254e2:PLAN_1.md` Phases 1, 3 and 10)
 - Date: 2026-11-28
-- Related: `PLAN_1.md` §1, §2.1, §3.1-§3.5, §5 (L1-L4, L21-L23, L27, L37-L40,
-  L44), §6 (R1, R2, R7, R12, R14), §7 (Q13, Q40); `src/integral_cfg.rs`
-  (`WrapperWide`, `settle_panic_at`, `translate`), `src/integral_compute.rs`
-  (`Maker::compute`, `panicking`, `reported`, `checked`), `src/zz_lib.rs`
-  (`Validation`, `Check`, `Failure`), `src/integral_proof.rs`
-  (`closure_policy`), `src/zz_forward.rs` (`CORE_INT`, `Panics`); ADR 0003, ADR
-  0004, ADR 0012, ADR 0023, ADR 0024, ADR 0028, ADR 0033, ADR 0035, ADR 0037
+- Related: `master@23254e2:PLAN_1.md` §1, §2.1, §3.1-§3.5, §5 (L1-L4, L21-L23,
+  L27, L37-L40, L44), §6 (R1, R2, R7, R12, R14), §7 (Q13, Q40);
+  `src/integral_cfg.rs` (`WrapperWide`, `settle_panic_at`, `translate`),
+  `src/integral_compute.rs` (`Maker::compute`, `panicking`, `reported`,
+  `checked`), `src/zz_lib.rs` (`Validation`, `Check`, `Failure`),
+  `src/integral_proof.rs` (`closure_policy`), `src/zz_forward.rs` (`CORE_INT`,
+  `Panics`); ADR 0003, ADR 0004, ADR 0012, ADR 0023, ADR 0024, ADR 0028, ADR
+  0033, ADR 0035, ADR 0037
 
 ## Context
 
@@ -19,8 +20,8 @@ build. `panic_at` (ADR 0028) decides which failures surface as `Result`, but
 nothing lets a user drop typekin's checks from release builds, or make typekin
 check what rustc may leave unchecked.
 
-The probe of `PLAN_1.md` §2.1 (stable 1.99.1, `-O`, both `overflow-checks`
-settings) gives two classes:
+The probe of `master@23254e2:PLAN_1.md` §2.1 (stable 1.99.1, `-O`, both
+`overflow-checks` settings) gives two classes:
 
 - **class B** panics only with `overflow-checks`: overflow, shift ≥ BITS,
   `-MIN`, `MIN.abs()`, `pow`, `next_power_of_two`, `next_multiple_of`;
@@ -48,7 +49,7 @@ settings) gives two classes:
   The 2026-11-08 value `total` is `panic_at = nothing` (L1, L24 and L25 are
   superseded).
 
-- **The two tables** (verbatim from `PLAN_1.md` §1):
+- **The two tables** (verbatim from `master@23254e2:PLAN_1.md` §1):
 
   | `panic_at`   | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS |
   |--------------|------------|-----------------------|-------------------|------------------------|
@@ -96,10 +97,10 @@ settings) gives two classes:
   `checked_*` per operation covers both at `strict` and wherever `panic_at`
   reports. `MIN % -1` is a failure, as in rustc and `checked_rem`.
 
-- **`strict` checks first, per operation** (`PLAN_1.md` §3.4): `checked_*` for
-  `+ - *`, `/ %` (`int`, `sequential`), `Neg`, `abs`, `pow`, signed `isqrt`,
-  `ilog*`, `*_euclid`, `next_power_of_two`, `next_multiple_of`; `rhs == 0` first
-  for wrapping `/ %`, `div_ceil`, `saturating_div` and the
+- **`strict` checks first, per operation** (`master@23254e2:PLAN_1.md` §3.4):
+  `checked_*` for `+ - *`, `/ %` (`int`, `sequential`), `Neg`, `abs`, `pow`,
+  signed `isqrt`, `ilog*`, `*_euclid`, `next_power_of_two`, `next_multiple_of`;
+  `rhs == 0` first for wrapping `/ %`, `div_ceil`, `saturating_div` and the
   `{wrapping,overflowing}_{div,rem}{,_euclid}` forwards; for `usize` shift
   amounts `rhs > u32::MAX` → failure, then `checked_sh*`; `n < BITS` first for
   the nightly `funnel_*`; `Step::forward_checked` → failure (ADR 0037). The
@@ -109,7 +110,7 @@ settings) gives two classes:
   `wrapping_*` and `saturating_*` without division, `rotate_*`, `abs_diff`, …)
   are unchanged; validation still applies.
 
-- **What `lax` guards** (`PLAN_1.md` §3.5):
+- **What `lax` guards** (`master@23254e2:PLAN_1.md` §3.5):
   - guarded, debug builds only: validation on infallible paths (operators,
     `Neg`, `core_int` forwards, `_result_or_panic`, friend `Make`/`of`, `map`,
     `default_or_panic`, `counter`'s `next`) and `sequential`'s overflow check;
@@ -142,10 +143,10 @@ settings) gives two classes:
 - **Scope (L23).** Floats accept every value; rustc's float arithmetic never
   panics, so `strict` acts as `invariant`. Bitflag accepts the key at the root
   and forwards it to its nested value type, which rejects its own, as with
-  `konst`. Text accepts it since `PLAN_1.md` Phase 10 (ADR 0021 amendment
-  2026-11-29: `lax` guards panicking ingress, `strict` prechecks indices with
-  `Failure::TextIndex`); a `lax` text publishes no domain. Packed accepts
-  `enforcement` and ignores it, a deliberate exception to the targeted
+  `konst`. Text accepts it since `master@23254e2:PLAN_1.md` Phase 10 (ADR 0021
+  amendment 2026-11-29: `lax` guards panicking ingress, `strict` prechecks
+  indices with `Failure::TextIndex`); a `lax` text publishes no domain. Packed
+  accepts `enforcement` and ignores it, a deliberate exception to the targeted
   diagnostic rule. The key is wrapper-wide, not per facet: validation is one
   function per wrapper (R3).
 
@@ -187,11 +188,11 @@ settings) gives two classes:
 - At `strict`, `int` and `sequential` arithmetic emit the same checks; the
   profiles still differ in preset flags.
 - README's "The Catch" recipe (`cfg(not(debug_assertions))` validators) becomes
-  `enforcement = lax`, subject to Q12 (`PLAN_1.md` §7).
-- Implementation (`PLAN_1.md` Phases 1-3): a `Key` row, an `Enforcement` enum
-  with one name table, a `WrapperWide` field and its `validate()`; the value is
-  an input of `Maker::compute` and of the `Check` that construction receives
-  (ADR 0033).
+  `enforcement = lax`, subject to Q12 (`master@23254e2:PLAN_1.md` §7).
+- Implementation (`master@23254e2:PLAN_1.md` Phases 1-3): a `Key` row, an
+  `Enforcement` enum with one name table, a `WrapperWide` field and its
+  `validate()`; the value is an input of `Maker::compute` and of the `Check`
+  that construction receives (ADR 0033).
 - Phase 1 (done): `Key::Enforcement`, `integral_cfg::Enforcement`,
   `WrapperWide::enforcement` (value and span) and `WrapperWide::validate()`
   (R12, at the value). Integral, float and the fixed-profile entry points accept
@@ -215,7 +216,7 @@ settings) gives two classes:
     at `strict`. `isqrt`'s twin exists only for signed types, so unsigned
     `isqrt`, which cannot panic, calls the plain function.
   - `sequential`'s shift checks the `usize` amount first at every level
-    (`checked`), which fixes `PLAN_9.md` B1.
+    (`checked`), which fixes `master@23254e2:PLAN_9.md` B1.
   - `lax`: `Maker::construction` turns `Check::Validate` beside
     `OnInvalid::Panic` into `Check::Guarded`,
     `if cfg!(debug_assertions) && !(valid) { panic }`, keeping a NaN-free
@@ -236,6 +237,6 @@ settings) gives two classes:
 
 ## Sources
 
-- `PLAN_1.md` (2026-11-08, reworked 2026-11-28); the user's answers of
-  2026-11-08 (L1-L43) and 2026-11-28 (L44, R1-R14, Q40)
-- `PLAN_1.md` §2.1 probe (throwaway, deleted)
+- `master@23254e2:PLAN_1.md` (2026-11-08, reworked 2026-11-28); the user's
+  answers of 2026-11-08 (L1-L43) and 2026-11-28 (L44, R1-R14, Q40)
+- `master@23254e2:PLAN_1.md` §2.1 probe (throwaway, deleted)

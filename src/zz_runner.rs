@@ -54,7 +54,7 @@ pub(crate) fn catching(
                     }
                     return it;
                 })
-                .map_err(|it| quote::quote! { compile_error!(#it); })
+                .map_err(|it| quote::quote! { ::core::compile_error!(#it); })
                 .unwrap_or_else(|it| it)
         }
     };

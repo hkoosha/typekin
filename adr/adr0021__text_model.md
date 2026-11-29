@@ -101,15 +101,15 @@ fail has to decide what happens to the value.
 - Operators like `Add<&str>` panic via `map` (see ADR 0022 for the
   panic-vs-`Result` rule).
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phases 4b and 10)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (Phases 4b, 10)
 
 - Blind trust is gone from text (`with_blind_trust`, `_blind_trust`, the
-  `unsafe` friend) (L17, ADR 0040); text `typekin` friends (below) take its
-  place where the source's domain is known.
-- Text accepts `enforcement` (L23, ADR 0036); its meanings are in the 2026-11-29
+  `unsafe` friend) (ADR 0040); text `typekin` friends (below) take its place
+  where the source's domain is known.
+- Text accepts `enforcement` (ADR 0036); its meanings are in the 2026-11-29
   amendment. Text still has no `unsafe_code` key.
 
-## Amendment 2026-11-29: `enforcement` and `typekin` friends (`PLAN_1.md` Phase 10)
+## Amendment 2026-11-29: `enforcement` and `typekin` friends
 
 - **`lax`**: panicking ingress (text `+`, friend `of` construction,
   `with = default_or_panic`) validates only with debug assertions, so a release
@@ -120,8 +120,8 @@ fail has to decide what happens to the value.
   `try_truncate` and `try_remove` test their index first and panic with
   `{Type}: index outside the text or inside a character`, a new
   `Failure::TextIndex` row, instead of `String`'s own message. This deviates
-  from L32 and ADR 0035, which reuse existing rows for `strict` prechecks: no
-  existing row describes an index.
+  from ADR 0035, which reuse existing rows for `strict` prechecks: no existing
+  row describes an index.
 - **`typekin` friends**: `friend = typekin _(Source) -> Make`, where `Source` is
   a typekin text type, converts through `Source::into_inner`. Every text type
   publishes hidden `__TYPEKIN_TEXT_V1_VALUES` (its literal domain; `None`
@@ -133,6 +133,20 @@ fail has to decide what happens to the value.
   implied. Errors: a `lax` source (fails to compile), `Self`, an explicit
   conversion, a friend without `Make`.
 
+## Amendment 2026-11-29: `Rel` rejected, checked edits without a closure
+
+- **`Rel` friends are rejected.** Text always compares with itself, so the
+  self-only `Rel` friend it accepted generated nothing. It is now an error
+  ("text always compares with itself; remove the `Rel` friend"), also beside
+  `Make` (ADR 0008). Text friends are `Make` only.
+- **Checked edits call `String` directly.** `try_insert`, `try_insert_str`,
+  `try_replace_range`, `try_truncate` (and `try_push`, `try_push_str`,
+  `try_clear`, `try_retain`) move the `String` out, call its method in the
+  generated function itself, then validate with `try_make`. They no longer go
+  through `map`'s closure, where `#[track_caller]` did not reach, so an invalid
+  index panics at the caller's location at every `enforcement`
+  (`src/e2e/test_panic_location.rs`).
+
 ## Sources
 
 - omp sessions 01a14b74 (2026-10-17), 01a14d75 (2026-10-18), 01a0f766
@@ -140,6 +154,6 @@ fail has to decide what happens to the value.
 - omp session 01a14b3f (2026-10-17)
 - omp sessions 01a11d13 (2026-10-08), 01a0fb72 (2026-10-02)
 - omp session 01a1a5e0 (2026-11-04) (enum warning)
-- commit `184d932`; old text plan `a2c7f6c:PLAN.md`
-- `a2c7f6c:PLAN.md`, `8d41b61:PHILOSOPHY.md`, `a03de93:PLAN_TODO.md`,
+- commit `184d932`; old text plan `master@a2c7f6c:PLAN.md`
+- `master@a2c7f6c:PLAN.md`, `8d41b61:PHILOSOPHY.md`, `a03de93:PLAN_TODO.md`,
   `556c009:PLAN_COMPILE_TIME.md`; PHILOSOPHY.md (rejected-text rationale)

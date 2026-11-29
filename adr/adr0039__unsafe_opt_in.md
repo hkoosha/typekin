@@ -1,12 +1,14 @@
 # ADR 0039: Opt-out `unsafe` code, and where UB can arise
 
-- Status: Implemented (`PLAN_1.md` Phase 8); opt-out since 2026-11-29
+- Status: Implemented (`master@23254e2:PLAN_1.md` Phase 8); opt-out since
+  2026-11-29
 - Date: 2026-11-28
-- Related: `PLAN_1.md` §4.5, §4.6, §5 (L14, L15), §6 (R11), §7 (Q26-Q28);
-  `PLAN_9.md` B5; `src/integral.rs` (`storage_expression`, `extract`),
-  `src/integral_items.rs` (`_proven`), `src/integral_within.rs` (`_within`),
-  AGENTS.md ("generated code calls no `unsafe`"); ADR 0003, ADR 0004, ADR 0019,
-  ADR 0020, ADR 0022, ADR 0023, ADR 0024, ADR 0036, ADR 0038, ADR 0040
+- Related: `master@23254e2:PLAN_1.md` §4.5, §4.6, §5 (L14, L15), §6 (R11), §7
+  (Q26-Q28); `master@23254e2:PLAN_9.md` B5; `src/integral.rs`
+  (`storage_expression`, `extract`), `src/integral_items.rs` (`_proven`),
+  `src/integral_within.rs` (`_within`), AGENTS.md ("generated code calls no
+  `unsafe`"); ADR 0003, ADR 0004, ADR 0019, ADR 0020, ADR 0022, ADR 0023, ADR
+  0024, ADR 0036, ADR 0038, ADR 0040
 
 ## Context
 
@@ -43,7 +45,8 @@ setting became on by default (amendment below); "the opt-in" below means
   | U3 `unchecked_add`/`sub`/`mul`/`shl`/`shr`                                                                                | operations proven free of overflow, shift amounts proven < BITS    | `wrapping_*`; adds no-wrap facts                                                            |
   | U4 `assert_unchecked` before signed `/` and `%`                                                                           | divisor proven ≠ 0 and `(MIN, -1)` proven impossible               | rustc's class-A tests, which no safe form removes                                           |
   | U5 `transmute` from the raw value                                                                                         | enum storage construction after validation                         | the `match`                                                                                 |
-  | U6 pattern-type storage                                                                                                   | `nightly` Cargo feature only; an incomplete internal rustc feature | enum storage, at any hull size                                                              |
+  | U6 pattern-type storage                                                                                                   | an explicit nightly opt-in (the crate's `nightly` Cargo feature it was planned behind is gone, ADR 0015); an incomplete internal rustc feature | enum storage, at any hull size                                                              |
+  | U7 a pointer cast from `&NonZero<T>` to `&T`                                                                              | `AsRef<raw>` on `NonZero` storage, inside `Wrapping` or not        | the missing borrow: `deny` rejects `AsRef<raw>` there                                       |
 
 - **U1 assumes only pure, cheap facts, never callbacks**: an assumed expression
   may not be removed when it contains a call (probe: LLVM ignores `x % 3 != 0`).
@@ -63,7 +66,7 @@ setting became on by default (amendment below); "the opt-in" below means
   Zero in `NonZero` storage is UB today only through user `unsafe`; every
   typekin path panics instead (`storage_expression` uses `NonZeroX::new`). ADR
   0003's earlier claim that a wrong proof "reaches `new_unchecked`" was stale
-  (`PLAN_9.md` B5, corrected 2026-11-28).
+  (`master@23254e2:PLAN_9.md` B5, corrected 2026-11-28).
 
 - **ADR 0003's objections** to `assert_unchecked` (`unsafe` on every access,
   possible pessimization, correctness invisible to tests) are answered: the
@@ -135,9 +138,39 @@ setting became on by default (amendment below); "the opt-in" below means
   out-of-domain value, or user `unsafe` (the table above, "with the opt-in"
   column) is now the default; `unsafe_code = deny` restores the safe column.
 
+## Amendment 2026-11-29: U7, and `NonZero` storage under `deny`
+
+- **U7, the user's decision.** `AsRef<raw>` on `NonZero` storage (and
+  `Wrapping<NonZero>`) was rejected because the borrow needs `unsafe`. Under
+  `allow` it now exists: `StoragePlan::extract_ref` borrows the `NonZero` (out
+  of `Wrapping` by field access) and casts the reference to `&T`, sound because
+  `NonZero<T>` and `Wrapping<T>` are `#[repr(transparent)]` with documented
+  same-layout guarantees and every `NonZero<T>` value is a valid `T`; a
+  `debug_assert!` compares the borrow with `get()`. U6 stays reserved for
+  pattern-type storage. Under `deny`, `AsRef` stays off by default there and an
+  explicit `with = as_ref_` is an error naming `unsafe_code = allow`
+  (`Cfg::settle_as_ref`). Enum and narrow storage hold no raw value and keep
+  rejecting it.
+- **When U7 goes.** `impl From<&NonZero<T>> for &T` (`more_from_nonzero`) is
+  stable in 1.101 (`since = "1.101.0"` in nightly 1.102's `core`). Once
+  `rust-version` (1.97) reaches 1.101, the borrow becomes that conversion, U7 is
+  retired, and `deny` gets `AsRef<raw>` too. The emitter says so beside the
+  cast, and the generated `as_ref` carries the same note as a doc line.
+- **Under `deny`, zero joins validation's rejection.** Validated construction
+  (`Check::Validate`, `Maker::construction_by`) builds `NonZero` storage through
+  `NonZeroX::new` inside the validated branch, and its `None` takes the same
+  invalid branch as a rejected value (`Validation::construct_stored`):
+  `try_make` returns `Err`, `_or_panic` panics with the validation's message.
+  LLVM merges the two tests, so the zero test disappears even where it cannot
+  see that validation excludes zero (`mul(3)`: `Code64` in the `DOMAIN_INT`
+  assembly case now matches hand-written code without `NonZero` at opt-levels 1,
+  2, 3 and s). Constructors without a check in every build (`_proven`,
+  `_within`, `lax`'s guarded checks, built results) keep the panicking
+  `NonZeroX::new` ("zero cannot be stored").
+
 ## Sources
 
-- `PLAN_1.md` §4.5 probe (stable 1.99.1 and nightly 1.102, x86-64, opt-level 2;
-  throwaway, deleted); the user's answers of 2026-11-08 (L14, L15) and
-  2026-11-28 (R11)
-- `PLAN_9.md` §1 (B5)
+- `master@23254e2:PLAN_1.md` §4.5 probe (stable 1.99.1 and nightly 1.102,
+  x86-64, opt-level 2; throwaway, deleted); the user's answers of 2026-11-08
+  (L14, L15) and 2026-11-28 (R11)
+- `master@23254e2:PLAN_9.md` §1 (B5)

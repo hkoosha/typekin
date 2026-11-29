@@ -4,7 +4,9 @@
 #[doc(hidden)]
 mod __port {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub struct Port(core::num::NonZeroU16);
 
     #[allow(unused_imports)]
@@ -1978,6 +1980,23 @@ mod __port {
             #[inline(always)]
             pub const fn word0(self) -> u16 {
                 return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
+            }
+        }
+        impl AsRef<u16> for Port {
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[inline(always)]
+            fn as_ref(&self) -> &u16 {
+                return {
+                    let non_zero: &core::num::NonZeroU16 = &self.0;
+                    let raw = unsafe {
+                        &*core::ptr::from_ref(non_zero).cast::<u16>()
+                    };
+                    debug_assert!(
+                        *raw == non_zero.get(),
+                        "typekin storage invariant violated",
+                    );
+                    raw
+                };
             }
         }
         impl core::str::FromStr for Port {
@@ -5294,6 +5313,23 @@ mod __packet {
             pub const fn dword0(self) -> u32 {
                 return (Self::raw(self) >> 32 * 0usize & 0xFFFFFFFF as u32)
                     as u32;
+            }
+        }
+        impl<D: Direction> AsRef<u32> for Packet<D> {
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[inline(always)]
+            fn as_ref(&self) -> &u32 {
+                return {
+                    let non_zero: &core::num::NonZeroU32 = &self.0;
+                    let raw = unsafe {
+                        &*core::ptr::from_ref(non_zero).cast::<u32>()
+                    };
+                    debug_assert!(
+                        *raw == non_zero.get(),
+                        "typekin storage invariant violated",
+                    );
+                    raw
+                };
             }
         }
         impl<D: Direction> core::str::FromStr for Packet<D> {

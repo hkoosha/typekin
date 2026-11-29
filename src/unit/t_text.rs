@@ -214,7 +214,7 @@ mod tests {
     #[test]
     fn rejects_unknown_attribute_after_implicit_friend() {
         let input = "
-            friend = _(Source) -> [Rel],
+            friend = typekin _(Source) -> [Make],
             unknown = true
         ";
         let this = syn::parse_str::<Cfg>(input);
@@ -224,7 +224,7 @@ mod tests {
     #[test]
     fn rejects_duplicate_friends_after_implicit_friend() {
         let input = "
-            friend = _(Source) -> Rel,
+            friend = typekin _(Source) -> Make,
             friend = []
         ";
         let this = syn::parse_str::<Cfg>(input);
@@ -290,18 +290,14 @@ mod tests {
     }
 
     #[test]
-    fn defaults_owned_text_konst_to_nightly_feature() {
+    fn defaults_owned_text_konst_to_stable() {
         let input = "valid = is_slug";
         let parsed = syn::parse_str::<Cfg>(input);
         assert!(parsed.is_ok(), "{input}");
         let config = parsed.unwrap();
 
-        assert_eq!(config.konst, crate::zz_lib::Konst::default(), "{input}");
-        assert_eq!(
-            config.konst_for(&[Konsts::Text]),
-            cfg!(feature = "nightly"),
-            "{input}",
-        );
+        assert_eq!(config.konst, crate::zz_lib::Konst::Stable, "{input}");
+        assert!(!config.konst_for(&[Konsts::Text]), "{input}");
     }
 
     #[test]
@@ -516,9 +512,29 @@ mod tests {
     }
 
     #[test]
-    fn rejects_implicit_rel_friend_capability() {
-        let input = "friend = [_(Source) -> [Rel]]";
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
+    fn rejects_rel_friend() {
+        let input = "friend = [_(Self) -> [Rel]]";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "text always compares with itself; remove the `Rel` friend",
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_rel_beside_make() {
+        let input = "friend = convert(Self) -> [Make, Rel]";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "text always compares with itself; remove the `Rel` friend",
+            "{input}",
+        );
     }
 
     #[test]

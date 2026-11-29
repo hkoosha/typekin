@@ -65,9 +65,9 @@ Its `try_make` returned either `Result<Even, u32>` or
   - `std` only. Generated integral code uses `::core` and must stay `no_std`.
   - `Backtrace` is neither `Copy` nor `Clone` and has drop glue. The current
     errors are free to copy and discard.
-  - For validated types, the `test_slow` assembly comparison against
-    hand-written raw code would no longer match on any path that returns `Err`,
-    because the capture call stays in (ADR 0019).
+  - For validated types, the slow-set assembly comparison against hand-written
+    raw code would no longer match on any path that returns `Err`, because the
+    capture call stays in (ADR 0019).
   - The error type would change, which AGENTS.md does not allow.
 - **Capture on panic paths.** Not needed: under `RUST_BACKTRACE` the panic hook
   already prints a backtrace, and `_result_or_panic` and `map` are

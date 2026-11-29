@@ -10,9 +10,9 @@
 #[doc(hidden)]
 mod __my_plain {
     #[repr(transparent)]
-    #[derive(Copy)]
-    #[derive_const(Clone)]
-    #[derive_const(PartialEq)]
+    #[derive(::core::marker::Copy)]
+    #[derive_const(::core::clone::Clone)]
+    #[derive_const(::core::cmp::PartialEq)]
     pub struct MyPlain(i64);
 
     #[allow(unused_imports)]

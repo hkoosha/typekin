@@ -1,10 +1,11 @@
 # ADR 0040: Friends with a typekin domain, replacing blind trust
 
-- Status: Implemented (`PLAN_1.md` Phase 4b; text friends Phase 10)
+- Status: Implemented (`master@23254e2:PLAN_1.md` Phase 4b; text friends Phase
+  10)
 - Date: 2026-11-28
-- Related: `PLAN_1.md` §3.7, §5 (L17-L20, L38), §7 (Q30-Q33); `src/zz_friend.rs`
-  (`Capability`, per-site tables, `check_within`, protocol emission),
-  `src/friendship.rs`, `src/integral_friend.rs` (friend `Make`),
+- Related: `master@23254e2:PLAN_1.md` §3.7, §5 (L17-L20, L38), §7 (Q30-Q33);
+  `src/zz_friend.rs` (`Capability`, per-site tables, `check_within`, protocol
+  emission), `src/friendship.rs`, `src/integral_friend.rs` (friend `Make`),
   `src/integral_items.rs` (`_blind_trust`), `src/text.rs` (`_blind_trust`),
   `src/zz_hide.rs` (`blind_trust_visibility`), `src/integral_within.rs`
   (`make_within_source`), `src/zz_domain_within.rs` (`Opaque`), `src/zz_lib.rs`
@@ -92,10 +93,10 @@ wholly inside the target's, and nothing covers partial overlap.
   target's domain; `Math` has implied `Make` without that condition since ADR
   0008.
 
-- **Text** lost blind trust in Phase 4b; `PLAN_1.md` Phase 10 added text friends
-  with a typekin text domain, `friend = typekin _(Source) -> Make`, where every
-  source literal must lie in the target's literal domain (ADR 0021 amendment
-  2026-11-29).
+- **Text** lost blind trust in Phase 4b; `master@23254e2:PLAN_1.md` Phase 10
+  added text friends with a typekin text domain,
+  `friend = typekin _(Source) -> Make`, where every source literal must lie in
+  the target's literal domain (ADR 0021 amendment 2026-11-29).
 
 ## Rejected alternatives
 
@@ -147,13 +148,13 @@ wholly inside the target's, and nothing covers partial overlap.
 
 - An invalid friend value built with user `unsafe` passes through unchecked
   (L19), and is UB in the target under `unsafe_code = allow` (ADR 0039).
-- Removing blind trust can land at any time after Phase 0 (`PLAN_1.md` Phase
-  4b); AGENTS.md's blind-trust rules and its naming-rule example go in Phase 9,
-  PHILOSOPHY.md's passage with them.
+- Removing blind trust can land at any time after Phase 0
+  (`master@23254e2:PLAN_1.md` Phase 4b); AGENTS.md's blind-trust rules and its
+  naming-rule example go in Phase 9, PHILOSOPHY.md's passage with them.
 - [INFERENCE] Text's `Rel` on `Self` generates nothing today (`make_comparison`
-  is unconditional; `PLAN_9.md` B7).
+  is unconditional; `master@23254e2:PLAN_9.md` B7).
 
 ## Sources
 
-- `PLAN_1.md` §3.7 (2026-11-08, reworked 2026-11-28); the user's answers of
-  2026-11-08 (L17-L20) and 2026-11-28 (Q30-Q33)
+- `master@23254e2:PLAN_1.md` §3.7 (2026-11-08, reworked 2026-11-28); the user's
+  answers of 2026-11-08 (L17-L20) and 2026-11-28 (Q30-Q33)

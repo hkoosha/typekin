@@ -353,8 +353,7 @@ impl Maker {
 
         let el = &self.el;
         let get_raw = &self.ctx.get_raw;
-        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Map])
-            || self.ctx.cfg.flags.has(IntegralFlag::WithConstMapFn);
+        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Map]);
         let konst = Konst::konst(is_konst);
         let bound =
             Konst::bound(is_konst, quote! { ::core::ops::FnOnce(#el) -> #el });
@@ -543,8 +542,8 @@ impl Maker {
         );
     }
 
-    /// Narrowing keeps NaN (D3) and infinities; a finite value must survive
-    /// the round trip.
+    /// Narrowing keeps NaN (ADR 0004) and infinities; a finite value must
+    /// survive the round trip.
     fn lossy_float_to_float_body(
         source: &Ident,
         target: &Ident,
@@ -867,8 +866,10 @@ impl Maker {
             return quote! {
                 #[inline(always)]
                 #track_caller
-                pub const fn try_make(it: #el) -> Result<Self, #rejection> {
-                    return Ok(#fp_or_panic(it));
+                pub const fn try_make(
+                    it: #el,
+                ) -> ::core::result::Result<Self, #rejection> {
+                    return ::core::result::Result::Ok(#fp_or_panic(it));
                 }
             };
         }
@@ -883,7 +884,9 @@ impl Maker {
         return quote! {
             #[inline(always)]
             #track_caller
-            pub #konst fn try_make(it: #el) -> Result<Self, #rejection> {
+            pub #konst fn try_make(
+                it: #el,
+            ) -> ::core::result::Result<Self, #rejection> {
                 #body
             }
         };

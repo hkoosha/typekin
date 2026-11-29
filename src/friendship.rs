@@ -30,7 +30,6 @@ use crate::zz_friend::{
     Capability,
     Friend,
     parse_capabilities,
-    upsert_friend,
 };
 use crate::zz_lib::{
     Key,
@@ -42,13 +41,9 @@ use crate::zz_names::{
     Names,
     ResolvedNames,
 };
-use crate::zz_runner::{
-    MkErr,
-    ToCollection,
-};
+use crate::zz_runner::MkErr;
 use crate::zz_values::Num;
 use crate::{
-    constructor,
     zz_lib as zz,
     zz_runner,
 };
@@ -61,6 +56,8 @@ pub(crate) enum FriendsName {
     /// `to_{snake}` of the relation's last path segment, or `convert`,
     /// unless `conversion` names one.
     Conversion,
+    /// `of`, the constructor.
+    Of,
 }
 
 impl NameKey for FriendsName {
@@ -73,6 +70,7 @@ impl NameKey for FriendsName {
     ) -> String {
         return match self {
             Self::Seal => "Seal".to_string(),
+            Self::Of => "of".to_string(),
             Self::Conversion => relation.as_ref().map_or_else(
                 || "convert".to_string(),
                 |relation| {
@@ -91,8 +89,8 @@ pub(crate) struct Cfg {
     value: Option<Type>,
     /// `seal` and `conversion`.
     names: Names<FriendsName>,
-    module: Option<constructor::ModuleCfg>,
-    scope: Option<constructor::Scope>,
+    module: Option<ModuleCfg>,
+    scope: Option<Scope>,
     friends: BTreeSet<Friend>,
     /// Per friend, the conversion each capability was declared with:
     /// merged declarations (`[a(T) -> Make, b(T) -> Math]`) keep their own.
@@ -105,6 +103,79 @@ pub(crate) struct Cfg {
 struct Declared {
     friend: Friend,
     conversions: BTreeMap<Ident, Path>,
+}
+
+/// `mod = [visibility] name`: the module the protocol's items go into.
+#[derive(Clone)]
+struct ModuleCfg {
+    visibility: syn::Visibility,
+    name: Ident,
+}
+
+impl Parse for ModuleCfg {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let visibility = input.parse()?;
+        let name = input.parse()?;
+
+        return Ok(Self { visibility, name });
+    }
+}
+
+/// Where the protocol's items go: `self` (beside the item), `_` (an
+/// anonymous `const` scope) or a module.
+#[derive(Clone)]
+enum Scope {
+    Self_,
+    Const,
+    Module(ModuleCfg),
+}
+
+impl Scope {
+    fn module(&self) -> Option<&ModuleCfg> {
+        return match self {
+            Self::Module(module) => Some(module),
+            Self::Self_ | Self::Const => None,
+        };
+    }
+
+    fn wrap(
+        &self,
+        items: TokenStream,
+    ) -> TokenStream {
+        return match self {
+            Self::Self_ => items,
+            Self::Const => quote! {
+                const _: () = {
+                    #items
+                };
+            },
+            Self::Module(module) => {
+                let visibility = &module.visibility;
+                let name = &module.name;
+
+                quote! {
+                    #visibility mod #name {
+                        #items
+                    }
+                }
+            }
+        };
+    }
+}
+
+impl Parse for Scope {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        if input.peek(Token![self]) {
+            let _: Token![self] = input.parse()?;
+            return Ok(Self::Self_);
+        }
+        if input.peek(Token![_]) {
+            let _: Token![_] = input.parse()?;
+            return Ok(Self::Const);
+        }
+
+        return Ok(Self::Module(input.parse()?));
+    }
 }
 
 impl Parse for Declared {
@@ -157,25 +228,6 @@ impl Cfg {
             _ => None,
         };
         return self.names.clone().resolve(relation, BTreeSet::new());
-    }
-
-    fn constructor(&self) -> constructor::Cfg {
-        let friends = self
-            .friends
-            .iter()
-            .map(|friend| {
-                return constructor::Friend {
-                    ty: friend.ty.clone(),
-                };
-            })
-            .set();
-
-        return constructor::Cfg {
-            relationship: syn::parse_quote! { Self::of_parts },
-            names: Names::default(),
-            friends,
-            scope: self.scope.clone().unwrap_or(constructor::Scope::Const),
-        };
     }
 
     /// Every capability trait the protocol declares; the constructor
@@ -295,42 +347,6 @@ impl Parse for Cfg {
     }
 }
 
-pub(crate) fn ekran(
-    attr: Cfg,
-    item: Item,
-) -> syn::Result<TokenStream> {
-    let constructor = attr.constructor();
-
-    return expand(item, attr, constructor);
-}
-
-pub(crate) fn expand_with_constructor(
-    item: Item,
-    friendship: Cfg,
-    constructor: constructor::Cfg,
-) -> syn::Result<TokenStream> {
-    if friendship.module.is_some()
-        && !matches!(constructor.scope, constructor::Scope::Self_,)
-    {
-        return item.fail(
-            "`constructor mod` conflicts with the friendship protocol module",
-        );
-    }
-
-    return expand(item, friendship, constructor);
-}
-
-/// `Module(friendship.module)`, else the constructor's scope.
-fn resolve_scope(
-    cfg: &Cfg,
-    scope: &constructor::Scope,
-) -> constructor::Scope {
-    return match &cfg.module {
-        Some(module) => constructor::Scope::Module(module.clone()),
-        None => scope.clone(),
-    };
-}
-
 /// The relation, value and target as the protocol's items name them.
 struct FriendshipTypes {
     relation: TokenStream,
@@ -372,21 +388,31 @@ impl FriendshipTypes {
     }
 }
 
-fn expand(
-    mut item: Item,
+pub(crate) fn ekran(
     mut friendship: Cfg,
-    constructor: constructor::Cfg,
+    item: Item,
 ) -> syn::Result<TokenStream> {
-    let (target, visibility, _) = zz::get_concrete_type(&mut item)?;
+    let (target, visibility) = zz::get_concrete_type(&item)?;
     let target = target.clone();
     let visibility = visibility.clone();
-    let scope = resolve_scope(&friendship, &constructor.scope);
+    let scope = match &friendship.module {
+        Some(module) => Scope::Module(module.clone()),
+        None => friendship.scope.clone().unwrap_or(Scope::Const),
+    };
 
     if friendship.relation.is_none() {
         return item.fail("missing required argument: `relation`");
     }
 
-    grant_constructor(&mut friendship, &constructor, &target)?;
+    // `of` takes every friend, so each one is `Make`.
+    friendship.friends = friendship
+        .friends
+        .into_iter()
+        .map(|mut friend| {
+            friend.capabilities.insert(Capability::Make.ident());
+            return friend;
+        })
+        .collect();
 
     for friend in &friendship.friends {
         if friend.conv.is_none() {
@@ -399,17 +425,7 @@ fn expand(
     let names = friendship.resolved_names();
     let types =
         FriendshipTypes::new(&friendship, &target, scope.module().is_some());
-    let constructor = constructor::expand(
-        &constructor.in_self_scope(),
-        constructor::Protocol {
-            target: types.target.clone(),
-            visibility,
-            relation: types.relation.clone(),
-            value: types.value.clone(),
-            seal: names.get(FriendsName::Seal),
-            conversion: names.get(FriendsName::Conversion),
-        },
-    );
+    let constructor = emit_constructor(&names, &types, &visibility);
     let protocol =
         emit_friendship(&friendship, &names, &types, constructor, &scope);
 
@@ -420,38 +436,45 @@ fn expand(
     });
 }
 
-fn grant_constructor(
-    cfg: &mut Cfg,
-    constructor: &constructor::Cfg,
-    target: &Ident,
-) -> syn::Result<()> {
-    for requested in &constructor.friends {
-        let is_self = requested.ty.path().is_ident("Self");
-        let target_identity = is_self.then(|| target.to_string());
-        let identity = target_identity
-            .as_deref()
-            .unwrap_or(requested.ty.identity());
-        let friend = cfg
-            .friends
-            .iter()
-            .find(|friend| {
-                return friend.ty.identity() == identity
-                    || is_self && friend.ty.path().is_ident("Self");
-            })
-            .cloned()
-            .ok_or_else(|| {
-                syn::Error::new(
-                    target.span(),
-                    "constructor friend is not declared by friendship",
-                )
-            })?;
+/// The relation's own `Make` impl and `of`, which builds the target through
+/// `Self::of_parts` from any `Make` friend.
+fn emit_constructor(
+    names: &ResolvedNames<FriendsName>,
+    types: &FriendshipTypes,
+    visibility: &syn::Visibility,
+) -> TokenStream {
+    let FriendshipTypes {
+        relation,
+        value,
+        target,
+        ..
+    } = types;
+    let of = names.get(FriendsName::Of);
+    let seal = names.get(FriendsName::Seal);
+    let conversion = names.get(FriendsName::Conversion);
+    let make = Capability::Make.ident();
 
-        upsert_friend(&mut cfg.friends, friend, |friend| {
-            friend.capabilities.insert(Capability::Make.ident());
-        });
-    }
+    return quote! {
+        impl #target {
+            #[allow(private_bounds)]
+            #[inline(always)]
+            #visibility fn #of<T>(it: T) -> Self
+            where
+                T: #make + #seal,
+            {
+                return Self::of_parts(<T as #make>::#conversion(it));
+            }
+        }
 
-    return Ok(());
+        impl #seal for #relation {}
+
+        impl #make for #relation {
+            #[inline(always)]
+            fn #conversion(self) -> #value {
+                return self;
+            }
+        }
+    };
 }
 
 fn emit_friendship(
@@ -459,7 +482,7 @@ fn emit_friendship(
     names: &ResolvedNames<FriendsName>,
     types: &FriendshipTypes,
     constructor: TokenStream,
-    scope: &constructor::Scope,
+    scope: &Scope,
 ) -> TokenStream {
     let seal = names.get(FriendsName::Seal);
     let conversion = names.get(FriendsName::Conversion);

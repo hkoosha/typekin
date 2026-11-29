@@ -2,10 +2,9 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `typekin_testing/` (`test_*.rs`, `fx_*.rs`, `src/machinery/`),
-  `../src/unit`, `typekin_testing/Cargo.toml`,
-  `typekin_testing/.config/nextest.toml`, root `justfile` (`z-test`), AGENTS.md
-  (test rules), PLAN_3.md; ADR 0019
+- Related: `src/e2e` (`test_*.rs`, `fx_*.rs`, `machinery/`, `mod.rs`),
+  `src/unit`, `.config/nextest.toml`, `justfile` (`test`, `test-fast`),
+  AGENTS.md (test rules), `master@23254e2:PLAN_3.md`; ADR 0019
 
 ## Context
 
@@ -15,12 +14,12 @@ failures did not say what broke.
 
 ## Decision
 
-- **Test at the layer where the behavior is observable.** Default:
-  `typekin_testing`, as a downstream consumer. `../src/unit` keeps only
-  diagnostics, crate-private analysis (closure proofs, domain normalization,
-  float query analysis), token details and non-host pointer widths. Separate
-  fixture crates only for what needs rustc to reject code, crate attributes, or
-  another target.
+- **Test at the layer where the behavior is observable.** Default: `src/e2e`
+  (formerly a separate test crate), as a downstream consumer. `src/unit` keeps
+  only diagnostics, crate-private analysis (closure proofs, domain
+  normalization, float query analysis), token details and non-host pointer
+  widths. Separate fixture crates only for what needs rustc to reject code,
+  crate attributes, or another target.
 - **Absence via macros, not crates:** `assert_not_impl!`, `assert_no_method!`,
   `assert_no_associated_fn!` (`machinery/absent.rs`). About 45 slow tests became
   fast. Changes to `absent.rs`/`fixture.rs` need a negative control.
@@ -30,15 +29,17 @@ failures did not say what broke.
   rejection cases never share a crate; remaining fixtures batched into shared
   crates (~42 s → 8.6 s).
 - **Never pass by skipping.** A missing target or tool fails the test.
-- **A feature per environment requirement:** `test_slow_aarch64`,
-  `test_slow_armv7`, `test_slow_i686` (umbrella `test_slow_cross`),
-  `test_slow_wasm32`, all outside `test_slow`. `test_slow` = `test_fast` +
-  `test_slow_only` + `test_slow_z`.
+- **A feature per environment requirement** (each cross target, wasm32,
+  opt-level z, and an umbrella slow feature) was the first design. Superseded:
+  these features are gone; the slow modules (asm, cross, compile-pass/fail,
+  Miri, `no_std`, pointer widths) are gated on `feature = "default"` in
+  `src/e2e/mod.rs`, and `--no-default-features` (`just test-fast`) runs the fast
+  set.
 - **Fixtures and machinery always compile;** only tests are gated, and only
   whole modules (`mod opt_level_z`, `mod pointer_width_64`), never single
   `#[test]` fns. `lib.rs` stays attribute-free; `cfg`s live on modules in the
   test files, `#[global_allocator]` in `machinery/alloc.rs`. Helpers live in
-  `src/machinery/` (exception to the flat-module rule).
+  `src/e2e/machinery/` (exception to the flat-module rule).
 - **`test_<name>.rs` holds tests, `fx_<name>.rs` the shared fixtures.**
   Validated fields stay private; fixtures provide helper fns instead of widening
   visibility.
@@ -67,8 +68,8 @@ failures did not say what broke.
   fixture.
 - **Early return when wasm32 is missing.** Hid broken fixtures (private tuple
   construction under `hide_in`, non-const calls in `const` items).
-- **Cross targets inside `test_slow`.** A `test_slow` run failed with "can't
-  find crate for `std`" without the rustup target.
+- **Cross targets inside the slow set.** A slow run failed with "can't find
+  crate for `std`" without the rustup target.
 - **Gating fixtures on features.** "Compilation of test fixtures is quite fast";
   gate only if enabling would need machinery the env lacks.
 - **`cfg`s centralised in `lib.rs`.** User wanted `lib.rs` "attribute free".
@@ -89,14 +90,14 @@ failures did not say what broke.
 ## Consequences
 
 - Three fast proof tests (proven division, proven core-int method, unproven add
-  keeps validation) were deleted in the move; only `test_slow` asm covers them.
-  Tracked in PLAN_3.md.
+  keeps validation) were deleted in the move; only the slow set's asm covers
+  them. Tracked in `master@23254e2:PLAN_3.md`.
 - `test-all` aliases `test-slow`, so it runs neither cross nor wasm32 tests;
   flagged, unanswered.
 - `test_hide` may no longer cover a private type hidden by `hide_in` [INFERENCE,
   unverified].
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phase 8)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phase 8)
 
 - Miri runs over the generated `unsafe` forms (`unsafe_code = allow`, the
   default) as their own feature-gated module set (`src/e2e/test_miri.rs`); a

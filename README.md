@@ -323,8 +323,8 @@ Friend capabilities gate construction and operations. Integral automatically
 includes itself and its backing integer for operations, and grants raw/widening
 construction when unvalidated; bitflag registers its enum/value pair. Additional
 friends are declared explicitly. Conversions consume their inputs. Text equality
-and ordering remain same-type operations; integral comparisons against another
-type require a `Rel` friend.
+and ordering remain same-type operations, so a text `Rel` friend is an error;
+integral comparisons against another type require a `Rel` friend.
 
 ### Friends with a typekin domain
 
@@ -1045,7 +1045,8 @@ modeled after [bitflags](https://crates.io/crates/bitflags), but with a
 different implementation.
 
 `konst` defaults to `stable`. `suffix` and `value_name` control the generated
-value-type name.
+value-type name. The value type has no `Neg`, even for a signed `repr`: the
+complement of a set of flags is `!`.
 
 ### Example
 
@@ -1207,9 +1208,8 @@ construction, raw value access, and core integer and float methods const. A
 `konst = nightly`. For packed records, it also makes `make`, `fields`, the
 getters, and the setters const. For text, it enables const read-only accessors;
 `nightly` additionally enables supported owned construction and conversion.
-Enabling Typekin's `nightly` Cargo feature changes the default to
-`konst = nightly`, and `with`/`without` accept individual `konst_*` flags
-(except on `packed`, which takes `konst` only).
+`with`/`without` accept individual `konst_*` flags (except on `packed`, which
+takes `konst` only).
 
 Full integral const generation requires `konst = nightly`. Until the relevant
 const features stabilize, it remains nightly-only. These gates are sufficient

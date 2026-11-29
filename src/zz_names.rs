@@ -14,7 +14,7 @@ use proc_macro2::{
 };
 
 /// One family's name keys: `IntegralName`, `BitflagName`, `TextName`,
-/// `FriendsName`, `ConstructorName`.
+/// `FriendsName`.
 pub(crate) trait NameKey: Copy + Ord {
     /// What the defaults derive from: the target's identifier, or for
     /// `friends` its relation.

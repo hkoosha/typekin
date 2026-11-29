@@ -3,7 +3,9 @@ use std::collections::BTreeSet;
 #[doc(hidden)]
 mod __unit {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     #[doc = " Every range rejects NaN, so `Unit` is totally ordered: `Eq`, `Ord`, and"]
     #[doc = " `Hash` are generated. Queries the domain decides, such as `is_nan` and"]
     #[doc = " `is_finite`, return constants."]

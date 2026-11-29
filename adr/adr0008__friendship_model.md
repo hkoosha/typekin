@@ -4,9 +4,9 @@
 - Date: 2026-11-04
 - Related: `src/zz_friend.rs` (`Capability`, `emit_protocol`),
   `src/friendship.rs` (`emit_friendship`), `src/text.rs` (`make_friendship`),
-  `src/integral_friend.rs`, `src/constructor.rs`, AGENTS.md "Make ownership and
-  capability explicit", PHILOSOPHY.md "Friendship Is an Infallible Contract";
-  ADR 0007, 0009, 0010, 0014, 0018, 0021, 0024
+  `src/integral_friend.rs`, AGENTS.md "Make ownership and capability explicit",
+  PHILOSOPHY.md "Friendship Is an Infallible Contract"; ADR 0007, 0009, 0010,
+  0014, 0018, 0021, 0024
 
 ## Context
 
@@ -22,7 +22,7 @@ type pair and carries no permissions.
   value the friend converts to), a seal trait, and one capability trait per
   capability that extends the seal. Friends implement these traits. Everything
   is emitted inside `const _: () = { .. }` (`zz_lib::lint_scope`,
-  `constructor::Scope::Const`), so nothing outside can name the traits or add
+  `friendship::Scope::Const`), so nothing outside can name the traits or add
   impls.
 - **Grammar:** `conversion(Source) -> Caps` ("as if defining an fn"). A single
   declaration or a bracketed list is accepted. `_(Source)` means the implicit
@@ -142,7 +142,7 @@ type pair and carries no permissions.
   relation. Mutation goes through `map`.
 - **One configurable protocol emitter.** "A single configurable emitter would
   create a mode matrix over observable expanded code. That is more fragile than
-  the duplication it would remove." (arena/DEDUP.md)
+  the duplication it would remove." (`arena/fin/DEDUP.md`)
 
 ## Consequences
 
@@ -158,16 +158,26 @@ type pair and carries no permissions.
   01a0fb72: "I want this: `inspector_text(InspectorSource) -> [Inspect, Trust]`,
   as if defining an fn."
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phases 2 and 4b)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phases 2 and 4b)
 
 - Friend right-hand sides go through `{Op}Rhs` for every wrapper (ADR 0037).
 - The `unsafe` capability (blind trust) is gone, replaced by friends with a
   typekin domain, `friend = typekin _(T) -> …`, whose construction is
-  domain-aware validated `Make` (L17-L19, ADR 0040). Text in this ADR on
+  domain-aware validated `Make` (ADR 0040). Text in this ADR on
   `unsafe`/`Unsafe` is history. Text friends gain the same marker
   (`friend = typekin _(Source) -> Make`, ADR 0021).
-- Root `Bit` implies `Make`, validated like any `Make` (L20, Q30); the other
+- Root `Bit` implies `Make`, validated like any `Make` (ADR 0040); the other
   implications are confirmed as they are (ADR 0040's table).
+
+## Amendment 2026-11-29: text `Rel` rejected, `constructor` removed
+
+- Text always generates `PartialEq`, `Eq`, `PartialOrd` and `Ord` with itself,
+  so a text `Rel` friend (self-only until now) changed nothing and was silently
+  accepted. It is now an error at the capability ("text always compares with
+  itself; remove the `Rel` friend"); text accepts `Make` only (ADR 0021). The
+  `self_only` column of `CapabilityPolicy`, which only text's `Rel` used, is
+  gone.
+- `#[typekin::constructor]` is removed (ADR 0014); `friends` keeps its `of`.
 
 ## Sources
 
@@ -183,9 +193,9 @@ type pair and carries no permissions.
 - Commits `4200870`, `5cb75a7`, `40139a0`, `97b850a`, `fb7ec18`, `3e4b0f1`,
   `048618f`, `5d21fb1`, `6c7405e`, `3beaaef`, `0892e78`, `d1640cd`, `9021592`,
   `da5904a`, `f36e8d5`, `38bf76f`, `83131e7`, `7471731`, `200af1a`;
-  `a2c7f6c:PLAN.md` "Friendship Ownership Migration".
+  `master@a2c7f6c:PLAN.md` "Friendship Ownership Migration".
 - omp sessions 01a14b3f / 01a14b3e (2026-10-17): `try_of`, `From`, Project,
   split, reverse ops, text Math.
-- Three emitters: `arena/DEDUP.md`. History: `66ecab3:float-plan.md`,
-  `8d41b61:PLAN.md`, `8d41b61:PHILOSOPHY.md`, `2936856:PLAN.md`,
+- Three emitters: `arena/fin/DEDUP.md`. History: `66ecab3:float-plan.md`,
+  `master@8d41b61:PLAN.md`, `8d41b61:PHILOSOPHY.md`, `master@00b5970:PLAN.md`,
   `ceaa744:PLAN_REFACTOR.md`, `bfd34d0:crates/typekin/README.md`.

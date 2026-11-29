@@ -9,9 +9,9 @@
 #[doc(hidden)]
 mod __page_header {
     #[repr(transparent)]
-    #[derive(Copy)]
-    #[derive_const(Clone)]
-    #[derive_const(PartialEq)]
+    #[derive(::core::marker::Copy)]
+    #[derive_const(::core::clone::Clone)]
+    #[derive_const(::core::cmp::PartialEq)]
     pub(super) struct PageHeader(u32);
 
     #[allow(unused_imports)]

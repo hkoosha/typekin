@@ -133,8 +133,6 @@ pub(crate) struct CapabilityPolicy {
     pub(crate) implies: &'static [(Capability, &'static [Capability])],
     /// Checked after `implies`, over the whole list, row by row per friend.
     pub(crate) rejects: &'static [(Capability, &'static str)],
-    /// Capabilities only a `Self` friend may hold.
-    pub(crate) self_only: &'static [(Capability, &'static str)],
     /// A name outside `accepts`.
     pub(crate) unknown: &'static str,
     /// Why the site rejects the `typekin` marker; `None` where it
@@ -169,7 +167,6 @@ pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
         (Capability::Within, &[Capability::Make]),
     ],
     rejects: &[],
-    self_only: &[],
     unknown: "unknown capability",
     typekin: None,
 };
@@ -190,7 +187,6 @@ pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
             "`Within` supports integer wrappers only",
         ),
     ],
-    self_only: &[],
     unknown: "unknown capability",
     typekin: Some("`typekin` friends need an integer or text target"),
 };
@@ -202,7 +198,6 @@ pub(crate) const FACET: CapabilityPolicy = CapabilityPolicy {
     defaults: &[Capability::Math],
     implies: &[],
     rejects: &[],
-    self_only: &[],
     unknown: "unknown capability",
     typekin: Some(
         "facet friends select operators; `typekin` changes how `Make` \
@@ -210,8 +205,9 @@ pub(crate) const FACET: CapabilityPolicy = CapabilityPolicy {
     ),
 };
 
-/// Text friends: `Make` (with a conversion, or `typekin` from a text
-/// source) and `Rel` on `Self`.
+/// Text friends: `Make`, with a conversion or `typekin` from a text source.
+/// Text always compares with itself, so a `Rel` friend would generate
+/// nothing: it is rejected.
 pub(crate) const TEXT: CapabilityPolicy = CapabilityPolicy {
     accepts: &[
         Capability::Make,
@@ -219,8 +215,12 @@ pub(crate) const TEXT: CapabilityPolicy = CapabilityPolicy {
     ],
     defaults: &[],
     implies: &[],
-    rejects: &[],
-    self_only: &[(Capability::Rel, "text `Rel` is only available for Self")],
+    rejects: &[
+        (
+            Capability::Rel,
+            "text always compares with itself; remove the `Rel` friend",
+        ),
+    ],
     unknown: "unknown text capability",
     typekin: None,
 };
@@ -249,7 +249,6 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
         (Capability::Make, BITFLAG_ROOT_VALUE),
         (Capability::Math, BITFLAG_ROOT_VALUE),
     ],
-    self_only: &[],
     unknown: "unknown capability",
     typekin: Some(
         "bitflag root friends do not construct; declare a `typekin` friend \
@@ -291,7 +290,7 @@ impl CapabilityPolicy {
         }
 
         for friend in &friends {
-            self.check_accepts(friend)?;
+            self.check(friend)?;
         }
 
         let friends = friends
@@ -328,31 +327,9 @@ impl CapabilityPolicy {
         return Ok(());
     }
 
-    /// `accepts`, `self_only` and the `typekin` marker for one friend, in
+    /// `accepts` and the `typekin` marker for one friend, in
     /// capability-name order.
     pub(crate) fn check(
-        &self,
-        friend: &Friend,
-    ) -> syn::Result<()> {
-        for written in &friend.capabilities {
-            let capability =
-                Capability::of(written).filter(|it| self.accepts.contains(it));
-            let Some(capability) = capability
-            else {
-                return written.fail(self.unknown);
-            };
-            if let Some((_, message)) =
-                self.self_only.iter().find(|(it, _)| *it == capability)
-                && !friend.ty.path().is_ident("Self")
-            {
-                return written.fail(*message);
-            }
-        }
-
-        return self.check_typekin(friend);
-    }
-
-    fn check_accepts(
         &self,
         friend: &Friend,
     ) -> syn::Result<()> {

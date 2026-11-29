@@ -59,15 +59,16 @@ pub(crate) fn typekin_catch_panics() -> bool { return TYPEKIN_MACHINERY_DEBUG; }
 - Off by default. No reason recorded. [INFERENCE] The panic hook is global to
   the whole compiler process, and `take_hook()` restores the default hook rather
   than the previous one. rustc already reports proc-macro panics, so the wrapper
-  is mainly a backtrace aid for typekin developers. `arena/judge` later called a
-  global hook inside the compiler "a hacky pattern".
+  is mainly a backtrace aid for typekin developers. `arena/fin/JUDGED.md` later
+  called a global hook inside the compiler "a hacky pattern".
 - By default, a panic inside typekin reaches rustc as a plain proc-macro panic,
   without typekin's `compile_error!` or backtrace. This change is undocumented.
 - Every entry point must be `UnwindSafe` even when catching is off (`lib.rs`
   `expand`/`expand_hideable` bounds).
 - Turning it on means editing the source. It must never be committed as `true`.
 - Config and item parsing run before `catching`, so panics during parsing are
-  never caught (PLAN.md: "Parse errors stay outside `catching`").
+  never caught (`master@00b5970:PLAN.md` Appendix A: "Parse errors stay outside
+  `catching`").
 - Calling `catching` from unit tests requires `proc_macro2` tokens. `catching`
   now returns `proc_macro2::TokenStream`, and `lib.rs` converts the result.
 

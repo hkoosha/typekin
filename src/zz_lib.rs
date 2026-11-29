@@ -388,21 +388,12 @@ const _: () = {
     }
 };
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum Konst {
     None,
+    #[default]
     Stable,
     Nightly,
-}
-
-impl Default for Konst {
-    fn default() -> Self {
-        #[cfg(feature = "nightly")]
-        return Self::Nightly;
-
-        #[cfg(not(feature = "nightly"))]
-        return Self::Stable;
-    }
 }
 
 impl Named for Konst {
@@ -642,7 +633,7 @@ pub(crate) fn fail_on_none(
 }
 
 /// What failed: the subject of a generated message, `{Type}: {subject}
-/// {verdict}`. One message per type and kind (D1); `#[track_caller]`
+/// {verdict}`. One message per type and kind (ADR 0035); `#[track_caller]`
 /// already names the operation's line.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Failure {
@@ -868,8 +859,8 @@ pub(crate) fn reject_needless_error(
     };
 }
 
-/// A zero-sized error with one fixed message (D8): the layout of `()`, plus
-/// `message()`, `Display` and `core::error::Error`.
+/// A zero-sized error with one fixed message (ADR 0035): the layout of
+/// `()`, plus `message()`, `Display` and `core::error::Error`.
 pub(crate) fn unit_error(
     name: &Ident,
     visibility: &impl ToTokens,
@@ -880,7 +871,14 @@ pub(crate) fn unit_error(
     let konst = Konst::konst(konst);
     return quote! {
         #[doc = #doc]
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        #[derive(
+            ::core::clone::Clone,
+            ::core::marker::Copy,
+            ::core::fmt::Debug,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::core::hash::Hash,
+        )]
         #visibility struct #name;
 
         impl #name {
@@ -965,20 +963,8 @@ impl Validation {
         on_invalid: OnInvalid,
         constructed: TokenStream,
     ) -> TokenStream {
-        let diverges = matches!(on_invalid, OnInvalid::Panic(_));
-        let (valid, invalid) = match on_invalid {
-            OnInvalid::Err(error) => (
-                quote! { ::core::result::Result::Ok(#constructed) },
-                quote! { ::core::result::Result::Err(#error) },
-            ),
-            OnInvalid::None => (
-                quote! { ::core::option::Option::Some(#constructed) },
-                quote! { ::core::option::Option::None },
-            ),
-            OnInvalid::Panic(message) => (constructed, panic_with(&message)),
-            OnInvalid::Else(value) => (constructed, value),
-        };
-        let checked = self.domain.is_some() || !self.callbacks.is_empty();
+        let (valid, invalid, diverges) = on_invalid.branches(constructed);
+        let checked = self.checks();
         return match check {
             Check::Validate if !checked => quote! { return #valid; },
             Check::Validate => quote! {
@@ -1026,6 +1012,63 @@ impl Validation {
                 }
             }
         };
+    }
+
+    /// Whether there is anything to check: a domain or a callback.
+    pub(crate) fn checks(&self) -> bool {
+        return self.domain.is_some() || !self.callbacks.is_empty();
+    }
+
+    /// `construct` under `Check::Validate` for a value the storage may
+    /// still refuse: `stored` is the storage's safe constructor, an
+    /// `Option`, and `constructed` is built from its `Some`, bound to
+    /// `value`. Its `None` takes the one invalid branch with the values
+    /// validation rejects, where LLVM merges the two tests, rather than
+    /// panicking on its own. Only for a validation that `checks`.
+    pub(crate) fn construct_stored(
+        &self,
+        on_invalid: OnInvalid,
+        stored: TokenStream,
+        constructed: TokenStream,
+    ) -> TokenStream {
+        assert!(self.checks(), "a refused write needs an invalid branch");
+        let (valid, invalid, diverges) = on_invalid.branches(constructed);
+        let fail = match diverges {
+            true => invalid,
+            false => quote! { return #invalid; },
+        };
+        return quote! {
+            if #self {
+                if let ::core::option::Option::Some(value) = #stored {
+                    return #valid;
+                }
+            }
+            #fail
+        };
+    }
+}
+
+impl OnInvalid {
+    /// A constructor's valid and invalid results for `constructed`, and
+    /// whether the invalid one diverges (a panic).
+    fn branches(
+        self,
+        constructed: TokenStream,
+    ) -> (TokenStream, TokenStream, bool) {
+        let diverges = matches!(self, Self::Panic(_));
+        let (valid, invalid) = match self {
+            Self::Err(error) => (
+                quote! { ::core::result::Result::Ok(#constructed) },
+                quote! { ::core::result::Result::Err(#error) },
+            ),
+            Self::None => (
+                quote! { ::core::option::Option::Some(#constructed) },
+                quote! { ::core::option::Option::None },
+            ),
+            Self::Panic(message) => (constructed, panic_with(&message)),
+            Self::Else(value) => (constructed, value),
+        };
+        return (valid, invalid, diverges);
     }
 }
 
@@ -1089,7 +1132,7 @@ pub(crate) struct ValidationCfg {
 
 impl ValidationCfg {
     /// The validation of `value`: the domain first, then callbacks in
-    /// declaration order (D12), so callbacks only see values the domain
+    /// declaration order (ADR 0006), so callbacks only see values the domain
     /// admits.
     pub(crate) fn emit(
         &self,
@@ -1330,22 +1373,16 @@ pub(crate) fn reject_generics(
 }
 
 pub(crate) fn get_concrete_type(
-    item: &mut syn::Item
-) -> syn::Result<(&Ident, &Visibility, &mut Vec<Attribute>)> {
+    item: &syn::Item
+) -> syn::Result<(&Ident, &Visibility)> {
     const MSG: &str = "friendship only supports struct, enum, and union targets that have no generics";
 
     let span = item.span();
 
-    let (target, visibility, attrs, generics) = match item {
-        syn::Item::Struct(item) => {
-            (&item.ident, &item.vis, &mut item.attrs, &item.generics)
-        }
-        syn::Item::Enum(item) => {
-            (&item.ident, &item.vis, &mut item.attrs, &item.generics)
-        }
-        syn::Item::Union(item) => {
-            (&item.ident, &item.vis, &mut item.attrs, &item.generics)
-        }
+    let (target, visibility, generics) = match item {
+        syn::Item::Struct(item) => (&item.ident, &item.vis, &item.generics),
+        syn::Item::Enum(item) => (&item.ident, &item.vis, &item.generics),
+        syn::Item::Union(item) => (&item.ident, &item.vis, &item.generics),
         _ => return span.fail(MSG),
     };
 
@@ -1353,35 +1390,7 @@ pub(crate) fn get_concrete_type(
         return span.fail(MSG);
     }
 
-    return Ok((target, visibility, attrs));
-}
-
-pub(crate) fn pop_attr(
-    attrs: &mut Vec<Attribute>,
-    name: &str,
-) -> syn::Result<Option<Attribute>> {
-    let indexes = attrs
-        .iter()
-        .enumerate()
-        .filter_map(|(index, attr)| {
-            attr.path()
-                .segments
-                .last()
-                .filter(|segment| segment.ident == name)
-                .map(|_| index)
-        })
-        .vec();
-
-    let Some(index) = indexes.first().copied()
-    else {
-        return Ok(None);
-    };
-
-    if let Some(duplicate) = indexes.get(1) {
-        return attrs[*duplicate].fail("duplicated attribute");
-    }
-
-    return Ok(Some(attrs.remove(index)));
+    return Ok((target, visibility));
 }
 
 /// `Default` under `core`/`std`, as `#[derive]` names it.
@@ -1689,7 +1698,6 @@ pub(crate) enum Key {
     Konst,
     LitName,
     LitPath,
-    Maker,
     Math,
     Mod,
     PanicAt,
@@ -1698,7 +1706,6 @@ pub(crate) enum Key {
     Profile,
     Prove,
     Relation,
-    Relationship,
     Repr,
     Scope,
     Seal,
@@ -1729,7 +1736,6 @@ impl Named for Key {
         (Self::Konst, "konst"),
         (Self::LitName, "lit_name"),
         (Self::LitPath, "lit_path"),
-        (Self::Maker, "maker"),
         (Self::Math, "math"),
         (Self::Mod, "mod"),
         (Self::PanicAt, "panic_at"),
@@ -1738,7 +1744,6 @@ impl Named for Key {
         (Self::Profile, "profile"),
         (Self::Prove, "prove"),
         (Self::Relation, "relation"),
-        (Self::Relationship, "relationship"),
         (Self::Repr, "repr"),
         (Self::Scope, "scope"),
         (Self::Seal, "seal"),

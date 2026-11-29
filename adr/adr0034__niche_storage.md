@@ -2,11 +2,10 @@
 
 - Status: Accepted (not implemented)
 - Date: 2026-11-08
-- Related: `PLAN_1.md` §4.4 (storage that tells LLVM the domain; Q21-Q23; U6),
-  `PLAN_2.md` W10 (`StoragePlan` as the only storage path) and D0.5, ADR 0011
-  (profiles and storage), ADR 0013 (pointer widths), ADR 0016 (codegen
-  architecture), ADR 0019 (assembly verification). ADR numbers 0028-0033 were
-  reserved by `PLAN_1.md` §12 and, for 0033, by `PLAN_2.md`.
+- Related: `master@23254e2:PLAN_1.md` §4.4 (storage that tells LLVM the domain;
+  Q21-Q23; U6), `master@23254e2:PLAN_2.md` W10 (`StoragePlan` as the only
+  storage path) and D0.5, ADR 0011 (profiles and storage), ADR 0013 (pointer
+  widths), ADR 0016 (codegen architecture), ADR 0019 (assembly verification).
 
 ## Context
 
@@ -27,15 +26,15 @@ the real range, but they are rejected in user crates on nightly 1.102
 ("attributes starting with `rustc` are reserved"). Nightly pattern types
 (`pattern_type!(u32 is 0..=4294967290)`) do express it; they need `unsafe`
 transmutes and an incomplete feature, so they serve here only as a reference
-(`PLAN_1.md` U6).
+(`master@23254e2:PLAN_1.md` U6).
 
 ## Decision
 
 - **Opt-in niche storage.** Typekin offers a storage that maps one excluded
   value onto 0 and stores the result in `NonZero*`. It is off by default,
   including for bitflag value types (where FFI makes it riskier still, see
-  `PLAN_2.md` D0.5). Working name: `with = niche_storage`, beside `PLAN_1.md`'s
-  `enum_storage`.
+  `master@23254e2:PLAN_2.md` D0.5). Working name: `with = niche_storage`, beside
+  `enum_storage` (ADR 0038).
 
 - **When it applies:** the domain includes 0 (otherwise plain `NonZero` storage
   applies, at no cost) and excludes at least one value at every pointer width.
@@ -57,16 +56,16 @@ transmutes and an incomplete feature, so they serve here only as a reference
   The first three rules are the same at every pointer width. The fourth must
   pick the same `e` at every width or emit a per-width `cfg` (ADR 0013).
 
-- **Precedence** (extends `PLAN_1.md` §4.4): enum storage (small hulls, exact
-  range, many niches), then `NonZero` (0 excluded, free), then niche storage
-  (opt-in), then `Wrapping`.
+- **Precedence** (extends `master@23254e2:PLAN_1.md` §4.4): enum storage (small
+  hulls, exact range, many niches), then `NonZero` (0 excluded, free), then
+  niche storage (opt-in), then `Wrapping`.
 
 - **One storage path.** Reads decode and writes encode only inside `StoragePlan`
-  (`PLAN_2.md` W10). Writes keep the safe `NonZero::new` zero test, which folds
-  after validation in every probe below; under `unsafe_code = allow` it becomes
-  U2. Traits, Serde, `Within` forms, packed fields and literal macros go through
-  `raw()`, as for every rewritten storage (private field, no `AsRef<raw>`, no
-  `get_raw` field access).
+  (`master@23254e2:PLAN_2.md` W10). Writes keep the safe `NonZero::new` zero
+  test, which folds after validation in every probe below; under
+  `unsafe_code = allow` it becomes U2. Traits, Serde, `Within` forms, packed
+  fields and literal macros go through `raw()`, as for every rewritten storage
+  (private field, no `AsRef<raw>`, no `get_raw` field access).
 
 - **Not "shift", not "swap".** The whole-gap shift and the zero swap are
   rejected below.
@@ -96,11 +95,12 @@ transmutes and an incomplete feature, so they serve here only as a reference
 - **`rustc_layout_scalar_valid_range_*`.** Rejected by nightly 1.102 in user
   crates, needs `unsafe`.
 - **Pattern types now.** Nightly-only, incomplete, construction and reads need
-  `transmute`. Kept as `PLAN_1.md` U6.
+  `transmute`. Kept as `master@23254e2:PLAN_1.md` U6.
 - **Enum storage for large hulls.** Compile cost grows with the hull
-  (`PLAN_1.md` §4.4: 315 ms per type at 4 096 values, opt-level 2); a `u32` hull
-  is out of reach.
-- **A narrower primitive field.** Changes `size_of` (`PLAN_1.md` Q23).
+  (`master@23254e2:PLAN_1.md` §4.4: 315 ms per type at 4 096 values, opt-level
+  2); a `u32` hull is out of reach.
+- **A narrower primitive field.** Changes `size_of` (`master@23254e2:PLAN_1.md`
+  Q23).
 
 ## Measurements
 
@@ -729,9 +729,10 @@ to `cmp edi, 2147483641`.
   niche) sits in memory: collections, struct fields, caches, lookup tables.
   Elsewhere it costs. Users choose it per type; the documentation must state
   both sides and the changed bit pattern.
-- `PLAN_1.md` Q22 recommended `NonZero` holding `raw ^ k` only to remove the
-  signed `MIN / -1` test. This ADR generalizes that storage to every domain that
-  excludes a value; the 2026-11-28 revision of `PLAN_1.md` settles Q22 here.
+- `master@23254e2:PLAN_1.md` Q22 recommended `NonZero` holding `raw ^ k` only to
+  remove the signed `MIN / -1` test. This ADR generalizes that storage to every
+  domain that excludes a value; the 2026-11-28 revision of
+  `master@23254e2:PLAN_1.md` settles Q22 here.
 - When implemented, the assembly suite (ADR 0019) compares niche storage with
   hand-written encoded code, not with raw code, and keeps a negative control
   without it. It must include a register-only chain of fallible operations (the
@@ -744,7 +745,7 @@ to `cmp edi, 2147483641`.
 - Bitflag value types, enum storage and pattern types interact only through the
   precedence above.
 
-## Amendment 2026-11-28: `PLAN_1.md` (precedence implemented; niche storage not)
+## Amendment 2026-11-28: precedence implemented; niche storage not
 
 - Niche storage's place in the storage precedence: enum (ADR 0038), then
   `NonZero`, then niche storage, then `Wrapping`; one storage type per wrapper.
@@ -760,5 +761,5 @@ to `cmp edi, 2147483641`.
   `cargo +nightly build --release --offline --features ranged`), then
   `taskset -c 8 target/release/shifted_bench u32|u64|i32|i64`. Assembly:
   `cargo +stable rustc --release --offline -- --emit asm -C llvm-args=-x86-asm-syntax=intel`.
-- `PLAN_1.md` §4.4 (enum storage probe and compile costs, the `NonZero`
-  encodings table), `PLAN_2.md` D0.5 and W10.
+- `master@23254e2:PLAN_1.md` §4.4 (enum storage probe and compile costs, the
+  `NonZero` encodings table), `master@23254e2:PLAN_2.md` D0.5 and W10.

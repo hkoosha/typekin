@@ -6,6 +6,15 @@ pub struct Code(u32);
 #[typekin::integral(domain = (-5..12 | 87..) & !{10} & !mul(3))]
 pub struct SignedCode(i64);
 
+/// `SignedCode` without `unsafe`: `NonZeroI64::new` builds the storage, and
+/// validation's rejection takes the zero it refuses.
+#[typekin::integral(
+    domain = (-5..12 | 87..) & !{10} & !mul(3),
+    friend = _(i64) -> Make,
+    unsafe_code = deny,
+)]
+pub struct DeniedSignedCode(i64);
+
 #[typekin::integral(domain = !{0})]
 pub struct NotZero(u16);
 

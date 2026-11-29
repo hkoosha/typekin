@@ -102,7 +102,7 @@ The user wanted wrappers whose generated code does not panic.
 
 ## Amendment 2026-11-28: `enforcement` beside `panic_at` (implemented)
 
-`PLAN_1.md` L44 (ADR 0036) keeps this key as is and adds a second one:
+ADR 0036 keeps this key as is and adds a second one:
 `enforcement = lax | invariant | strict` decides who checks a failure that
 panics, and when; `panic_at` still decides which failures become `Err`:
 
@@ -114,10 +114,10 @@ panics, and when; `panic_at` still decides which failures become `Err`:
   `arithmetic` and `overflow` it adds check-first forms for the classes that
   still panic.
 - `with = range` is an error at `nothing`, since `Step::forward`/`backward`
-  cannot return a reported overflow (R13, `PLAN_9.md` B3).
-- The `unsafe` friend and `with_blind_trust` named in Decision are gone (L17,
-  ADR 0040), and their rejection here with them.
-- `PLAN_1.md`'s 2026-11-08 value `total` is `panic_at = nothing`.
+  cannot return a reported overflow.
+- The `unsafe` friend and `with_blind_trust` named in Decision are gone (ADR
+  0040), and their rejection here with them.
+- `master@23254e2:PLAN_1.md`'s 2026-11-08 value `total` is `panic_at = nothing`.
 
 ## Sources
 

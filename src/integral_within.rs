@@ -210,7 +210,18 @@ impl Maker {
         if self.lax() && self.ctx.cfg.validation.has_validation() {
             return Err(Opaque::Lax);
         }
-        return self.ctx.cfg.validation.form(repr, width);
+        return self.validation_form(width);
+    }
+
+    /// What validation admits at `width`; a generated validation (packed's)
+    /// gives its own reason for having no form.
+    fn validation_form(
+        &self,
+        width: Width,
+    ) -> Result<Form, Opaque> {
+        let cfg = &self.ctx.cfg;
+        let form = cfg.validation.form(self.repr(), width);
+        return form.map_err(|it| cfg.opaque.clone().unwrap_or(it));
     }
 
     /// An 8-bit wrapper's validation at every raw value, when it is
@@ -311,7 +322,7 @@ impl Maker {
         &self,
         width: Width,
     ) -> Result<Form, Opaque> {
-        return self.ctx.cfg.validation.form(self.repr(), width);
+        return self.validation_form(width);
     }
 
     /// The target's raw range at `width`.

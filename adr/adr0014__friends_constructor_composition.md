@@ -1,11 +1,10 @@
 # ADR 0014: `friends` and `constructor` composition
 
-- Status: Accepted (implemented); `constructor` is `#[doc(hidden)]` and
-  experimental
+- Status: Superseded in part (2026-11-29): `#[typekin::constructor]` is removed;
+  `friends` keeps generating `of`
 - Date: 2026-11-04
-- Related: `src/friendship.rs` (`expand_with_constructor`, `resolve_scope`),
-  `src/constructor.rs` (`Scope`, `Scope::wrap`, `ekran`), `src/lib.rs`
-  (`friends`, `constructor`), ADR 0008 (friendship model), ADR 0016
+- Related: `src/friendship.rs` (`Scope`, `Scope::wrap`, `emit_constructor`),
+  `src/lib.rs` (`friends`), ADR 0008 (friendship model), ADR 0016
   (code-generation architecture)
 
 ## Context
@@ -84,10 +83,22 @@ make the two compose regardless of order without exposing internal plumbing.
 - `friendship` became the `friends` macro (commit e48d253 "do not expose
   contructor through friends", 5d21fb1).
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phase 4b)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phase 4b)
 
 - The `unsafe` capability and its `Unsafe` protocol trait are gone from
-  `friends` (L17, ADR 0040).
+  `friends` (ADR 0040).
+
+## Amendment 2026-11-29: `constructor` removed (implemented)
+
+- `#[typekin::constructor]` stayed `#[doc(hidden)]` and "experimental and
+  unfinished" with no consumer, so it is removed, with its paired
+  `#[typekin::friendship(...)]` parsing, its `relationship`, `maker` and
+  `friend` keys, `ConstructorName`, and `src/constructor.rs`.
+- `friends` keeps what it used from it: `scope`/`mod` (`Scope`, `ModuleCfg`) and
+  the generated `of`, which calls `Self::of_parts` and is now emitted by
+  `emit_constructor` in `src/friendship.rs`; its name is `FriendsName::Of`.
+  Every `friends` friend still gets `Make`. The Decision bullets above on
+  composing two attributes are history.
 
 ## Sources
 

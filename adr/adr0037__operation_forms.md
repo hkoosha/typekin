@@ -1,11 +1,12 @@
 # ADR 0037: Operation forms: regular and checked
 
-- Status: Accepted (implemented, `PLAN_1.md` Phases 2 and 4)
+- Status: Accepted (implemented, `master@23254e2:PLAN_1.md` Phases 2 and 4)
 - Date: 2026-11-28
-- Related: `PLAN_1.md` §3.3, §3.6, §5 (L5, L7, L9, L11-L13, L16, L34, L35,
-  L41-L43), §6 (R2, R4, R8, R9, R13), §7 (Q42); `PLAN_9.md` B2-B4;
-  `src/integral_compute.rs` (`Maker::compute`), `src/integral_cfg.rs`
-  (`translate`), `src/integral_friend.rs` (`make_rhs_traits`, `facet_rhs_impl`),
+- Related: `master@23254e2:PLAN_1.md` §3.3, §3.6, §5 (L5, L7, L9, L11-L13, L16,
+  L34, L35, L41-L43), §6 (R2, R4, R8, R9, R13), §7 (Q42);
+  `master@23254e2:PLAN_9.md` B2-B4; `src/integral_compute.rs`
+  (`Maker::compute`), `src/integral_cfg.rs` (`translate`),
+  `src/integral_friend.rs` (`make_rhs_traits`, `facet_rhs_impl`),
   `src/integral_impls.rs` (`make_op_impl`, `make_math_unary`, `make_range`,
   `step_direction`), `src/integral_items.rs` (operation helpers, `_eq`, `_cmp`),
   `src/zz_forward.rs` (`CORE_INT`), `src/zz_conv.rs` (`OperatorOutput`); ADR
@@ -19,9 +20,10 @@ but private helpers (`_add`, `_neg`, `_{op}_wrapping`, `_{op}_proven`) still sit
 between them for every slot except facet `{Op}Rhs` impls. Checked forms exist
 only as `core_int` forwards (`checked_add` on `Self`), off by default under most
 profiles. `Step` overrides the checked and overflowing methods but not
-`forward`/`backward`, so core's always-panicking default applies (`PLAN_9.md`
-B3, B4). The `fn_math_*` flags can remove a helper that an operator still calls
-(B2). `_eq` and `_cmp` are emitted and never called.
+`forward`/`backward`, so core's always-panicking default applies
+(`master@23254e2:PLAN_9.md` B3, B4). The `fn_math_*` flags can remove a helper
+that an operator still calls (B2). `_eq` and `_cmp` are emitted and never
+called.
 
 ## Decision
 
@@ -90,14 +92,15 @@ B3, B4). The `fn_math_*` flags can remove a helper that an operator still calls
   `sequential`'s and `strict`'s panic with typekin's message in every build.
   Below `anything` an overflowing step is a reported failure `Step` cannot
   return, so `with = range` is an error at `panic_at = nothing`. Fixes
-  `PLAN_9.md` B3 and B4.
+  `master@23254e2:PLAN_9.md` B3 and B4.
 
 - **No operation helpers (L16).** Each form carries its own body, shared per
   right-hand side through `{Op}Rhs`. The helpers only deduplicate: they have
   validated every call since the first commit (`ce1d57a`), so chaining them
   never deferred validation (ADR 0022 rejected "validate only the final value of
-  a chain"). The `fn_math_*` flags go with them (fixes `PLAN_9.md` B2), and so
-  do `_eq`, `_cmp` and `fn_op_eq`/`fn_op_cmp` (L35).
+  a chain"). The `fn_math_*` flags go with them (fixes
+  `master@23254e2:PLAN_9.md` B2), and so do `_eq`, `_cmp` and
+  `fn_op_eq`/`fn_op_cmp` (L35).
 
 - **Removal** keeps the existing convention: each named form is a
   `zz_lib::Forward`, removed with `without = fn_pow` or
@@ -127,8 +130,8 @@ B3, B4). The `fn_math_*` flags can remove a helper that an operator still calls
 - The defaults keep today's `a + b`: README, examples and `src/e2e` are
   unchanged by this ADR.
 - [INFERENCE] The unwrap of a computation that always gives `Ok` folds away at
-  opt-level ≥ 1; `PLAN_1.md` Phase 2's assembly tests check it.
-- Implementation: `PLAN_1.md` Phases 2 and 4.
+  opt-level ≥ 1; `master@23254e2:PLAN_1.md` Phase 2's assembly tests check it.
+- Implementation: `master@23254e2:PLAN_1.md` Phases 2 and 4.
 - Phase 2 (done): every binary operator with an operand dispatches through its
   `{Op}Rhs` trait (`make_rhs_traits`, `rhs_impl`, `rhs_operator_impl`,
   `rhs_assign_impl` in `src/integral_friend.rs`; `make_operator` in
@@ -182,6 +185,6 @@ B3, B4). The `fn_math_*` flags can remove a helper that an operator still calls
 
 ## Sources
 
-- `PLAN_1.md` (2026-11-08, reworked 2026-11-28); the user's answers of
-  2026-11-08 and 2026-11-28 (R1-R14, Q42, the spelling `checked_all`)
-- `PLAN_9.md` §1 (B2-B4)
+- `master@23254e2:PLAN_1.md` (2026-11-08, reworked 2026-11-28); the user's
+  answers of 2026-11-08 and 2026-11-28 (R1-R14, Q42, the spelling `checked_all`)
+- `master@23254e2:PLAN_9.md` §1 (B2-B4)

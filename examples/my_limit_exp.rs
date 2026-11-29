@@ -4,7 +4,9 @@
 #[doc(hidden)]
 mod __reply_payload_limit {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub(super) struct ReplyPayloadLimit(core::num::NonZeroUsize);
 
     #[allow(unused_imports)]
@@ -446,6 +448,23 @@ mod __reply_payload_limit {
         }
         #[allow(clippy::unnecessary_cast)]
         impl ReplyPayloadLimit {}
+        impl AsRef<usize> for ReplyPayloadLimit {
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[inline(always)]
+            fn as_ref(&self) -> &usize {
+                return {
+                    let non_zero: &core::num::NonZeroUsize = &self.0;
+                    let raw = unsafe {
+                        &*core::ptr::from_ref(non_zero).cast::<usize>()
+                    };
+                    debug_assert!(
+                        *raw == non_zero.get(),
+                        "typekin storage invariant violated",
+                    );
+                    raw
+                };
+            }
+        }
         impl core::str::FromStr for ReplyPayloadLimit {
             type Err = ();
             #[inline(always)]

@@ -140,7 +140,7 @@ like what they meant or prevented some of that analysis.
 - `git show 66ecab3:float-plan.md`: §2.7, §5.5, §5.7, §12, D10–D17.
 - Commit `13703fb` "domain syntax".
 - omp session 01a1a64c (2026-11-04): set-notation session, turns 1–7.
-- `66ecab3:float-plan.md`, `8d41b61:PLAN.md`, `ceaa744:PLAN_REFACTOR.md`,
+- `66ecab3:float-plan.md`, `master@8d41b61:PLAN.md`, `ceaa744:PLAN_REFACTOR.md`,
   `bfd34d0:crates/typekin/README.md`.
 - omp session 01a107be (2026-10-04): `+` removal, const-only bounds,
   sign+magnitude.

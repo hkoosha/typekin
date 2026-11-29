@@ -1416,8 +1416,28 @@ mod tests {
     }
 
     #[test]
-    fn non_zero_storage_has_no_as_ref() {
-        assert_not_impl!(NonZeroU32: AsRef<u32>);
+    fn non_zero_storage_lends_the_raw_value_by_as_ref() {
+        let raw = 7;
+        let value = NonZeroU32::try_make(raw).unwrap();
+
+        let borrowed: &u32 = value.as_ref();
+
+        assert_eq!(*borrowed, raw);
+    }
+
+    #[test]
+    fn wrapping_non_zero_storage_lends_the_raw_value_by_as_ref() {
+        let raw = 2;
+        let value = WrappingNonZero::try_make(raw).unwrap();
+
+        let borrowed: &u8 = value.as_ref();
+
+        assert_eq!(*borrowed, raw);
+    }
+
+    #[test]
+    fn denied_non_zero_storage_has_no_as_ref() {
+        assert_not_impl!(DeniedNonZeroU32: AsRef<u32>);
     }
 
     #[test]
@@ -3437,11 +3457,6 @@ mod output_types {
         assert_not_impl!(
             GenericProduce: core::ops::BitOrAssign<GenericProduce>
         );
-    }
-
-    #[test]
-    fn with_const_map_fn_makes_map_const_without_konst() {
-        assert_eq!(CONST_MAP_FN.raw(), 23);
     }
 
     #[test]

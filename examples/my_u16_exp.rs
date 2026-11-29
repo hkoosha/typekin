@@ -1,7 +1,9 @@
 #[doc(hidden)]
 mod __my_u16 {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub struct MyU16(u16);
 
     #[allow(unused_imports)]

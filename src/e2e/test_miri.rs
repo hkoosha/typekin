@@ -15,6 +15,7 @@ mod tests {
             &cases(&[
                 &MIRI_ENUM_STORAGE,
                 &MIRI_NON_ZERO_STORAGE,
+                &MIRI_NON_ZERO_BORROW,
                 &MIRI_PROVEN_OPERATIONS,
             ]),
         );

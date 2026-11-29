@@ -829,19 +829,13 @@ mod tests {
     }
 
     #[test]
-    fn signed_value_negates_without_nested_integral() {
-        let value = SignedWithoutNestedValue::Read;
-        let negated = -value;
-
-        assert_eq!(negated.bits(), -1, "{value:?}");
+    fn signed_value_lacks_neg_without_nested_integral() {
+        assert_not_impl!(SignedWithoutNestedValue: core::ops::Neg);
     }
 
     #[test]
-    fn signed_value_negates_with_empty_nested_integral() {
-        let value = SignedEmptyNestedValue::Read;
-        let negated = -value;
-
-        assert_eq!(negated.bits(), -1, "{value:?}");
+    fn signed_value_lacks_neg_with_empty_nested_integral() {
+        assert_not_impl!(SignedEmptyNestedValue: core::ops::Neg);
     }
 
     #[test]

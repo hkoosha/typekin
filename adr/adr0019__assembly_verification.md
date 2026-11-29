@@ -2,10 +2,9 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `typekin_testing/src/machinery/asm.rs`,
-  `typekin_testing/src/asm_case_*.rs`,
-  `typekin_testing/src/machinery/fixture.rs` (`fixture_cargo`),
-  `typekin_testing/Cargo.toml` (features), AGENTS.md (assembly rules),
+- Related: `src/e2e/machinery/asm.rs`, `src/e2e/asm_case_*.rs`,
+  `src/e2e/machinery/fixture.rs` (`fixture_cargo`), `src/e2e/mod.rs` (slow
+  modules gated on `feature = "default"`), AGENTS.md (assembly rules),
   PHILOSOPHY.md; ADR 0003, 0004, 0007, 0020
 
 ## Context
@@ -27,7 +26,7 @@ LLVM actually deliver it, at the opt-levels and on the targets consumers use.
 - **Origin.** Originally three crates from the user's prompts:
   `typekin_perf_types` (definitions), `typekin_perf_ok` (opt-level 3, must
   match) and `typekin_perf_must_fail` (unoptimized, "We expect the assembly to
-  differ"). Folded into `typekin_testing` in `a2c7f6c`.
+  differ"). Folded into one test crate in `a2c7f6c`, since moved to `src/e2e`.
 - **Batching:** one fixture crate per (target, opt-level), one module per case
   (`asm_case_*.rs`), built once per run under
   `target/typekin-fixtures/asm_<target>_o<level>`. Safe because the checked
@@ -48,7 +47,8 @@ LLVM actually deliver it, at the opt-levels and on the targets consumers use.
   (`0x?`) and relocations shown with `llvm-objdump --reloc` (i686 REL addends).
 - **AArch64 at opt-level z builds one crate per case** (`fn outlines()` in
   `asm.rs`), because of the machine outliner (below).
-- **Opt-level z** runs under `test_slow_z`, which today is part of `test_slow`.
+- **Opt-level z** runs with the other asm comparisons in the slow set (default
+  features).
 - **Fixture builds strip `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS` and
   `CARGO_BUILD_RUSTFLAGS`** (`fixture_cargo`). The justfile's
   `-Zmacro-backtrace` moved const-panic diagnostics into `core/panic.rs` and
@@ -60,8 +60,8 @@ LLVM actually deliver it, at the opt-levels and on the targets consumers use.
 - **Trusting compilation or `#[inline]`.** Neither shows the optimizer removed
   the wrapper.
 - **One `[[bin]]` crate per test in a fresh `/tmp` directory** (the former
-  "never batch" rule). `test_slow` 121.6 s → 18.2 s batched (warm 3.5 s);
-  `test_slow_cross` 204.9 s → 24.3 s (warm 4.8 s). The `/tmp` dirs had grown to
+  "never batch" rule). The slow suite 121.6 s → 18.2 s batched (warm 3.5 s);
+  cross targets 204.9 s → 24.3 s (warm 4.8 s). The `/tmp` dirs had grown to
   about 15 GB (197 × ~79 MB).
 - **`-Zmerge-functions=disabled`.** Forbidden by the user up front; AGENTS
   records only "merging is not disabled with compiler flags". [INFERENCE] Same
@@ -79,11 +79,10 @@ LLVM actually deliver it, at the opt-levels and on the targets consumers use.
   Reason for it: 36 probes differed batched vs per-case at aarch64 z (21
   outlined only when batched, 15 branching to differently numbered
   `OUTLINED_FUNCTION_*`); distinct IR can still produce identical machine code.
-- **Opt-level z on by default → opt-in → back in `test_slow`.** The user made z
+- **Opt-level z on by default → opt-in → back in the slow set.** The user made z
   opt-in: "-z is inherently at odds with promises of `type` vanishes … Even hand
   written code for plain numbers might be outlined too if pattern is repeated
-  enough." Later `test_slow` was changed to include `test_slow_z`; no reason
-  recorded.
+  enough." Later the slow set was changed to include z; no reason recorded.
 - **Dropping the `RUSTFLAGS` export from the justfile** instead of stripping it:
   not considered.
 
@@ -96,10 +95,10 @@ LLVM actually deliver it, at the opt-levels and on the targets consumers use.
 - The batched-vs-per-case equivalence check (269 probes, 4 targets, 6 levels)
   was a throwaway; nothing in the repo reproduces it. Changed cases were never
   compared with the pre-batching builds.
-- Proof of zero cost lives only in `test_slow`; see ADR 0020 for the fast-suite
-  gap.
+- Proof of zero cost lives only in the slow set (default features); see ADR 0020
+  for the fast-suite gap.
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented)
 
 - New comparisons: `enforcement` (`ENFORCEMENT`: `strict` prechecks, a proven
   `strict` operation equal to bare `wrapping_*`; ADR 0036), and `STORAGE`: enum

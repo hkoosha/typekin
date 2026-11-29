@@ -13,7 +13,6 @@ categories = ["data-structures"]
 
 [features]
 default = []
-nightly = []
 
 [dependencies]
 quote = "1"

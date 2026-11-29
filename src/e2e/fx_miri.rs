@@ -59,6 +59,36 @@ fn valid_values_round_trip() {
 "#,
 };
 
+/// `NonZero` storage, also inside `Wrapping`, lent by a pointer cast (U7).
+pub(crate) const MIRI_NON_ZERO_BORROW: Case = Case {
+    name: "non_zero_borrow",
+    source: r#"
+#[typekin::integral(domain = 1..)]
+pub struct Id(u64);
+
+#[typekin::integral(profile = wrapping {}, with = non_zero)]
+pub struct Turn(u16);
+
+#[test]
+fn a_borrow_reads_the_stored_value() {
+    for raw in [1, 2, u64::MAX] {
+        let id = Id::try_make(raw).unwrap();
+        let borrowed: &u64 = id.as_ref();
+        assert_eq!(*borrowed, raw);
+    }
+}
+
+#[test]
+fn a_borrow_through_wrapping_reads_the_stored_value() {
+    for raw in [1, 2, u16::MAX] {
+        let turn = Turn::try_make(raw).unwrap();
+        let borrowed: &u16 = turn.as_ref();
+        assert_eq!(*borrowed, raw);
+    }
+}
+"#,
+};
+
 /// Proven operations: `unchecked_*` (U3) and a division whose divisor is
 /// assumed (U4).
 pub(crate) const MIRI_PROVEN_OPERATIONS: Case = Case {

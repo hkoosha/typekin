@@ -83,12 +83,11 @@ choices look like simplifiable boilerplate; this records why they are not.
 - A bitflag value's `Display` is not interchangeable with its integer's; use
   `raw()` with integer formatting for that.
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phase 2)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phase 2)
 
-- `Step` overrides `forward` and `backward` through `Maker::compute` (R13, ADR
-  0037): `int` follows the primitive, `sequential` panics with typekin's
-  `Overflow` message (`PLAN_9.md` B3, B4). `with = range` is an error at
-  `panic_at = nothing`.
+- `Step` overrides `forward` and `backward` through `Maker::compute` (ADR 0037):
+  `int` follows the primitive, `sequential` panics with typekin's `Overflow`
+  message. `with = range` is an error at `panic_at = nothing`.
 - Operator impls forward to an `{Op}Rhs` impl per right-hand side for every
   wrapper, not only for facets (ADR 0037).
 

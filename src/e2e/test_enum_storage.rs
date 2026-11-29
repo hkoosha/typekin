@@ -42,6 +42,15 @@ mod layout {
     }
 
     #[test]
+    fn as_ref_beside_a_domain_without_zero_keeps_non_zero_storage() {
+        let raw = 5;
+        let lent = LentNonZero::try_make(raw).unwrap();
+
+        assert_eq!(*AsRef::<u8>::as_ref(&lent), raw);
+        assert_eq!(size_of::<Option<LentNonZero>>(), size_of::<u8>());
+    }
+
+    #[test]
     fn opting_in_raises_the_limit() {
         assert_eq!(size_of::<Option<Wide>>(), size_of::<u16>());
     }

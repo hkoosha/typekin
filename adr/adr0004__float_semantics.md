@@ -102,7 +102,7 @@ the `math` provider are out of scope.
   lack them.
 - Below O2 the `#[inline(always)]` layer alone changes instruction selection for
   checked conversions, so asm tests compare O1/Os/Oz against an inline-layer
-  control, O2/O3 against raw (`typekin_testing/src/asm_case_my_i32.rs`).
+  control, O2/O3 against raw (`src/e2e/asm_case_my_i32.rs`).
 - Integral↔float newtype friends fail with rustc's missing-`Into` error; the
   macro cannot see a friend's kind, so no targeted error.
 - README's "Checked conversions reject … NaN" applies to float→int, not to
@@ -112,14 +112,14 @@ the `math` provider are out of scope.
 - Open: fold `classify()`; doc line that forwarded consts are "of the wrapped
   primitive float, independent of `domain`".
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented)
 
 - Floats accept every `enforcement` value; rustc's float arithmetic never
-  panics, so `strict` acts as `invariant` (L23, ADR 0036).
+  panics, so `strict` acts as `invariant` (ADR 0036).
 - A NaN-free float rejects NaN in every build, even at `lax`; only the rest of
-  its domain is guarded, so `Eq`, `Ord` and `Hash` stay sound (L37).
-- Floats reject `unsafe_code` with a targeted diagnostic (Q27, ADR 0039); a
-  float form waits for a measured gain. Float output never contains generated
+  its domain is guarded, so `Eq`, `Ord` and `Hash` stay sound.
+- Floats reject `unsafe_code` with a targeted diagnostic (ADR 0039); a float
+  form waits for a measured gain. Float output never contains generated
   `unsafe`.
 
 ## Sources
@@ -128,6 +128,6 @@ the `math` provider are out of scope.
   D4, D6, D7), P4/P7 status
 - `6a9e880:prev.md` (Copilot session transcript, 2026-10-31); omp session
   01a1a328 (2026-11-03) (const forwarding, query folding)
-- `66ecab3:float-plan.md`, `8d41b61:PLAN.md`, `8d41b61:PHILOSOPHY.md`,
+- `66ecab3:float-plan.md`, `master@8d41b61:PLAN.md`, `8d41b61:PHILOSOPHY.md`,
   `bfd34d0:crates/typekin/README.md`
 - `8f83c7f:PHILOSOPHY.md`

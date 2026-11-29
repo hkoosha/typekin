@@ -98,6 +98,9 @@ pub(crate) enum Opaque {
     Pieces(usize),
     /// `enforcement = lax`: release builds hold values outside the domain.
     Lax,
+    /// A packed record: its validation (unclaimed bits, then each field's)
+    /// is a generated callback.
+    Packed,
 }
 
 impl Opaque {
@@ -134,6 +137,10 @@ impl Opaque {
                 "`{ty}` has `enforcement = lax`, so release builds can hold \
                 values outside its domain"
             ),
+            Self::Packed => format!(
+                "`{ty}` is a packed record, whose validation of unclaimed \
+                bits and fields is opaque to subdomain proofs"
+            ),
         };
     }
 
@@ -165,6 +172,9 @@ impl Opaque {
                 "`enforcement = lax` leaves the domain unchecked in release \
                 builds"
                     .to_string()
+            }
+            Self::Packed => {
+                "a packed record's validation is opaque".to_string()
             }
         };
     }

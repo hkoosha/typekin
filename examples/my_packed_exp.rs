@@ -7,14 +7,21 @@
 #[doc(hidden)]
 mod __page_id {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub struct PageId(__PageIdStorage);
 
     #[allow(unused_imports)]
     use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
-    #[derive(Copy, Clone, PartialEq, Eq)]
+    #[derive(
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+    )]
     #[repr(u8)]
     enum __PageIdStorage {
         V1 = 1,
@@ -3411,14 +3418,21 @@ pub use __page_id::page_id;
 #[doc(hidden)]
 mod __version {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub struct Version(__VersionStorage);
 
     #[allow(unused_imports)]
     use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
-    #[derive(Copy, Clone, PartialEq, Eq)]
+    #[derive(
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+    )]
     #[repr(u8)]
     enum __VersionStorage {
         V0 = 0,
@@ -6670,7 +6684,16 @@ pub use __version::version;
 
 #[doc(hidden)]
 mod __page_state {
-    #[derive(Clone, Eq, PartialEq, Ord, PartialOrd, Copy, Hash, Debug)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Ord,
+        ::core::cmp::PartialOrd,
+        ::core::marker::Copy,
+        ::core::hash::Hash,
+        ::core::fmt::Debug,
+    )]
     #[repr(u8)]
     pub enum PageState {
         Dirty = 0b01,
@@ -6678,7 +6701,9 @@ mod __page_state {
     }
     #[allow(unused_imports)]
     use super::*;
-    #[derive(Clone, PartialEq, Copy)]
+    #[derive(
+        ::core::clone::Clone, ::core::cmp::PartialEq, ::core::marker::Copy,
+    )]
     #[repr(transparent)]
     pub struct PageStateValue(u8);
 
@@ -9834,13 +9859,22 @@ pub use __page_state::PageStateValue;
 #[doc(hidden)]
 mod __page_header {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     pub struct PageHeader(core::num::NonZeroU32);
 
     #[allow(unused_imports)]
     use super::*;
     #[doc = " The field values of [`PageHeader`], for `make` and `fields`."]
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::fmt::Debug,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::hash::Hash,
+    )]
     pub struct PageHeaderValues {
         #[doc = " Page number; 0 is reserved."]
         pub id: PageId,
@@ -9880,35 +9914,25 @@ mod __page_header {
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
-                return if it != 0 && __typekin_packed_valid(it) {
-                    Ok(Self(match core::num::NonZeroU32::new(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("PageHeader: zero cannot be stored")
-                        }
-                    }))
+                if it != 0 && __typekin_packed_valid(it) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u32) -> Self {
-                return if it != 0 && __typekin_packed_valid(it) {
-                    Self(match core::num::NonZeroU32::new(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("PageHeader: zero cannot be stored")
-                        }
-                    })
+                if it != 0 && __typekin_packed_valid(it) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!(
-                        "PageHeader: value has unclaimed bits set or an invalid field"
-                    )
-                };
+                core::panic!(
+                    "PageHeader: value has unclaimed bits set or an invalid field"
+                )
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u32::BITS);
@@ -9918,7 +9942,7 @@ mod __page_header {
                 &'static [(u128, bool, u128, bool, u128)],
             )> = None;
             #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "`PageHeader`'s `valid = __typekin_packed_valid` is opaque to subdomain proofs";
+            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "`PageHeader` is a packed record, whose validation of unclaimed bits and fields is opaque to subdomain proofs";
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
@@ -9934,33 +9958,23 @@ mod __page_header {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u32) -> Option<Self> {
-                return if value != 0 && __typekin_packed_valid(value) {
-                    Some(Self(match core::num::NonZeroU32::new(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("PageHeader: zero cannot be stored")
-                        }
-                    }))
+                if value != 0 && __typekin_packed_valid(value) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u32) -> Option<Self> {
-                return if value != 0 && __typekin_packed_valid(value) {
-                    Some(Self(match core::num::NonZeroU32::new(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("PageHeader: zero cannot be stored")
-                        }
-                    }))
+                if value != 0 && __typekin_packed_valid(value) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
         }
         #[allow(clippy::unnecessary_cast)]

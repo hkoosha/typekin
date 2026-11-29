@@ -107,12 +107,11 @@ or generics through the API.
   in non-release builds.
 - No structured validation errors until a concrete error model is designed.
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phases 2 and 4)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phases 2 and 4)
 
 - Every operation that can fail has a checked form, merged with the `checked_*`
-  forwards (L42, ADR 0037).
-- No inherent method duplicates a trait impl (L11), except bitflag's set methods
-  (L34).
+  forwards (ADR 0037).
+- No inherent method duplicates a trait impl, except bitflag's set methods.
 - `unsafe` core methods are still never forwarded, even where typekin uses them
   internally under `unsafe_code = allow`, the default (ADR 0039).
 - The rejection of fallible operators here was already reversed below

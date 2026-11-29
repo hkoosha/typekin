@@ -1,7 +1,9 @@
 #[doc(hidden)]
 mod __position {
     #[repr(transparent)]
-    #[derive(Copy, Clone, PartialEq)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
     #[doc = " A position: differences are plain `f32`, and positions cannot be added."]
     pub struct Position(f32);
 

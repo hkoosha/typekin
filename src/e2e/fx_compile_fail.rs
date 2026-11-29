@@ -48,6 +48,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &PACKED_NON_ZERO_UNPROVEN,
             &PACKED_NON_CONST_FIELD,
             &PACKED_LAX_FIELD_NARROW,
+            &PACKED_PACKED_FIELD_NARROW,
         ]),
     );
 });
@@ -603,6 +604,26 @@ pub struct Level(u16);
 pub struct Record {
     #[bits(0..4)]
     pub level: Level,
+}
+"#,
+};
+
+/// A packed record's validation is generated: the reason names the record,
+/// not its internal callback.
+pub(crate) const PACKED_PACKED_FIELD_NARROW: Rejection = Rejection {
+    name: "packed_names_a_packed_field_narrower_than_its_repr",
+    expected: "cannot prove `Inner` fits bits 0..12 of `Outer`: `Inner` is a packed record, whose validation of unclaimed bits and fields is opaque to subdomain proofs",
+    source: r#"
+#[typekin::packed(repr = u16)]
+pub struct Inner {
+    #[bits(0..8)]
+    pub low: u8,
+}
+
+#[typekin::packed(repr = u16)]
+pub struct Outer {
+    #[bits(0..12)]
+    pub inner: Inner,
 }
 "#,
 };

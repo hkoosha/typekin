@@ -2,9 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-11-28
-- Related: `PLAN_ERROR_MSG.md`, `PLAN_1.md` L31 and L32, ADR 0019 (assembly
-  verification), ADR 0021 (text model), ADR 0026 (no backtraces in errors), ADR
-  0028 (`panic_at`), ADR 0033 (operation model)
+- Related: `arena/PLAN_ERROR_MSG.md`, `master@23254e2:PLAN_1.md` L31 and L32,
+  ADR 0019 (assembly verification), ADR 0021 (text model), ADR 0026 (no
+  backtraces in errors), ADR 0028 (`panic_at`), ADR 0033 (operation model)
 
 ## Context
 
@@ -126,18 +126,17 @@ in a crate with many wrappers did not say which one failed.
   `invalid value` before). It carries no value, like the panics.
 - Bitflag's enum `FromStr` keeps `()`: `error` configures the value type.
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented)
 
 - `strict`'s integer prechecks panic with the existing `Failure::Arithmetic` and
   `Failure::Overflow` rows, and the `lax` guard asserts with the literal of the
-  check it guards; no new message for integers (L32 superseded by this ADR; ADR
-  0036).
-- Text deviates from L32: `strict` text index prechecks (`try_insert`,
+  check it guards; no new message for integers (ADR 0036).
+- Text deviates from this: `strict` text index prechecks (`try_insert`,
   `try_insert_str`, `try_replace_range`, `try_truncate`, `try_remove`) panic
   with a new row, `Failure::TextIndex` ("`{Type}`: index outside the text or
   inside a character"), since no existing row describes an index (ADR 0021).
 
 ## Sources
 
-- omp session 2026-11-28 (`PLAN_ERROR_MSG.md`, its implementation and the
+- omp session 2026-11-28 (`arena/PLAN_ERROR_MSG.md`, its implementation and the
   measurements above)

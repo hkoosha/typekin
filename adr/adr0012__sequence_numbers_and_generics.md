@@ -91,17 +91,17 @@ with a specific algebra." Measured gaps at the time:
   says the TCP example shows "sequence arithmetic and stream separation, not a
   TCP transport."
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phase 3)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phase 3)
 
 - `sequential`'s and `counter`'s overflow check is a typekin check: at `lax` it
   runs in debug builds only where it panics, at `invariant` and `strict` always;
-  `counter`'s `saturating_next` is never guarded (ADR 0036, R1, R2).
+  `counter`'s `saturating_next` is never guarded (ADR 0036).
 
 ## Sources
 
 - `arena/TEXT.md` (Kawaguchi, Typenet)
-- `6a9e880:prev.md`, `PLAN_PACKED.md`, `PLAN_WITHIN.md`; arena git commits
-  (`git -C arena log`); omp sessions 01a178e8 (2026-10-26), 01a1737e
-  (2026-10-25)
-- omp sessions 01a1752b (2026-10-25), 01a16f65 (2026-10-24); arena `PLAN_2.md`
-  (deleted)
+- `6a9e880:prev.md`, `arena/fin/PLAN_PACKED.md`, `arena/fin/PLAN_WITHIN.md`;
+  arena git commits (`git -C arena log`); omp sessions 01a178e8 (2026-10-26),
+  01a1737e (2026-10-25)
+- omp sessions 01a1752b (2026-10-25), 01a16f65 (2026-10-24); a deleted arena
+  plan (`git -C arena log`)

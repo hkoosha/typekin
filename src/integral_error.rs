@@ -79,8 +79,19 @@ impl Maker {
     ) -> TokenStream {
         let el = &self.el;
         let derive = match self.num {
-            Num::Int(_) => quote! { Clone, Copy, Debug, PartialEq, Eq },
-            Num::Float(_) => quote! { Clone, Copy, Debug, PartialEq },
+            Num::Int(_) => quote! {
+                ::core::clone::Clone,
+                ::core::marker::Copy,
+                ::core::fmt::Debug,
+                ::core::cmp::PartialEq,
+                ::core::cmp::Eq
+            },
+            Num::Float(_) => quote! {
+                ::core::clone::Clone,
+                ::core::marker::Copy,
+                ::core::fmt::Debug,
+                ::core::cmp::PartialEq
+            },
         };
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::TryMake]));
         let doc = format!(

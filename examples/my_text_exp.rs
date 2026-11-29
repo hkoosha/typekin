@@ -1,7 +1,7 @@
 #[doc(hidden)]
 mod __my_tag {
     #[repr(transparent)]
-    #[derive(Clone)]
+    #[derive(::core::clone::Clone)]
     pub struct MyTag(String);
 
     #[allow(unused_imports)]
@@ -56,14 +56,18 @@ mod __my_tag {
                 self,
                 character: char,
             ) -> Result<Self, ()> {
-                return self.map(|value| value.push(character));
+                let mut value = self.0;
+                value.push(character);
+                return Self::try_make(value);
             }
             #[inline(always)]
             pub fn try_push_str(
                 self,
                 text: &str,
             ) -> Result<Self, ()> {
-                return self.map(|value| value.push_str(text));
+                let mut value = self.0;
+                value.push_str(text);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
@@ -72,7 +76,9 @@ mod __my_tag {
                 index: usize,
                 character: char,
             ) -> Result<Self, ()> {
-                return self.map(|value| value.insert(index, character));
+                let mut value = self.0;
+                value.insert(index, character);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
@@ -81,7 +87,9 @@ mod __my_tag {
                 index: usize,
                 text: &str,
             ) -> Result<Self, ()> {
-                return self.map(|value| value.insert_str(index, text));
+                let mut value = self.0;
+                value.insert_str(index, text);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
@@ -93,7 +101,9 @@ mod __my_tag {
             where
                 R: core::ops::RangeBounds<usize>,
             {
-                return self.map(|value| value.replace_range(range, text));
+                let mut value = self.0;
+                value.replace_range(range, text);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
@@ -101,23 +111,27 @@ mod __my_tag {
                 self,
                 length: usize,
             ) -> Result<Self, ()> {
-                return self.map(|value| value.truncate(length));
+                let mut value = self.0;
+                value.truncate(length);
+                return Self::try_make(value);
             }
             #[inline(always)]
             pub fn try_clear(self) -> Result<Self, ()> {
-                return self.map(|value| value.clear());
+                let mut value = self.0;
+                value.clear();
+                return Self::try_make(value);
             }
             #[inline(always)]
             pub fn try_retain<F>(
                 self,
-                mut predicate: F,
+                predicate: F,
             ) -> Result<Self, ()>
             where
                 F: FnMut(char) -> bool,
             {
-                return self.map(|value| {
-                    value.retain(|character| predicate(character))
-                });
+                let mut value = self.0;
+                value.retain(predicate);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]

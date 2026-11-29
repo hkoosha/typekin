@@ -199,4 +199,9 @@ mod packed {
     fn packed_rejects_a_lax_field_narrower_than_its_raw_type() {
         assert_rejected(&CHECKED, &PACKED_LAX_FIELD_NARROW);
     }
+
+    #[test]
+    fn packed_names_a_packed_field_narrower_than_its_repr() {
+        assert_rejected(&CHECKED, &PACKED_PACKED_FIELD_NARROW);
+    }
 }

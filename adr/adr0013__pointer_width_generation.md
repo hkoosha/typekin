@@ -4,10 +4,10 @@
 - Date: 2026-11-04
 - Related: `src/integral.rs` (`pointer_width_cfg`, `cast_targets`),
   `src/zz_values.rs` (`can_safe_cast_to`), `src/integral_items.rs`,
-  `src/integral_friend.rs`, `src/zz_domain_int.rs`, `../src/unit`,
-  `typekin_testing/src/fx_pointer_width_compile.rs`, `src/lib.rs`
-  cross-compilation docs, `PLAN_WITHIN.md`; ADR 0006 (domain), ADR 0011 (NonZero
-  storage), ADR 0022 (integral API)
+  `src/integral_friend.rs`, `src/zz_domain_int.rs`, `src/unit`,
+  `src/e2e/fx_pointer_width_compile.rs`, `src/lib.rs` cross-compilation docs,
+  `arena/fin/PLAN_WITHIN.md`; ADR 0006 (domain), ADR 0011 (NonZero storage), ADR
+  0022 (integral API)
 
 ## Context
 
@@ -49,7 +49,7 @@ conversions and wrong domain checks.
   `SAFE_I016_32` classed `i16 → u16` as safe, so `-1i16` converted to `65535`.
   The DEDUP cleanup first kept the tables deliberately ("correcting them changes
   the generated API and behavior"); they were later replaced by range inclusion.
-  `arena/DEDUP.md` §3 is out of date on this.
+  `arena/fin/DEDUP.md` §3 is out of date on this.
 
 ## Consequences
 
@@ -62,9 +62,10 @@ conversions and wrong domain checks.
   suite 461 passed (historical, not rerun).
 - Expansions are larger (up to three cfg'd copies); code that compiles on one
   target may not have the same conversion traits on another.
-- wasm32 fixtures need the `test_slow_wasm32` feature.
+- wasm32 fixtures need the wasm32 target and run in the slow set (default
+  features, `src/e2e/mod.rs`).
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phase 7)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phase 7)
 
 - Enum storage needs the same hull at every pointer width, or the wrapper keeps
   its other storage (ADR 0038).
@@ -73,5 +74,5 @@ conversions and wrong domain checks.
 
 - omp session 01a17f6a (2026-10-27); commit lead `abfef808` "fix corss
   compiling" [INFERENCE: association unconfirmed]
-- `arena/DEDUP.md` §3
+- `arena/fin/DEDUP.md` §3
 - omp session 01a17f3e (2026-10-27)

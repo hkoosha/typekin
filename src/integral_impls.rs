@@ -208,19 +208,25 @@ impl Maker {
         });
     }
 
-    /// `AsRef<raw>`, which `NonZero` storage lacks (`Cfg::settle`).
+    /// `AsRef<raw>`, which enum, narrow and safe `NonZero` storage lack
+    /// (`Cfg::settle`, `StoragePlan::extract_ref`).
     pub(crate) fn make_as_ref(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::AsRef) {
             return TokenStream::new();
         }
+        let Some(self_raw_ref) = self.storage.extract_ref(quote! { self.0 })
+        else {
+            return TokenStream::new();
+        };
 
         let el = &self.el;
-        let self_raw_ref = self.storage.extract_ref(quote! { self.0 });
+        let doc = self.storage.borrow_doc().map(|it| quote! { #[doc = #it] });
         let path = quote! { ::core::convert::AsRef<#el> };
         return self.impl_trait(
             false,
             path,
             quote! {
+                #doc
                 #[inline(always)]
                 fn as_ref(&self) -> &#el {
                     return #self_raw_ref;

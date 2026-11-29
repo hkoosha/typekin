@@ -85,10 +85,10 @@ protected the type's own field.
 - Embedded `tree` output stays beside the module, and the module sees it through
   `use super::*`.
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phase 4b)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phase 4b)
 
-- `blind_trust_visibility` is gone with blind trust (L17, ADR 0040); the rule
-  above on `_blind_trust` constructors no longer applies, since none exist.
+- `blind_trust_visibility` is gone with blind trust (ADR 0040); the rule above
+  on `_blind_trust` constructors no longer applies, since none exist.
 
 ## Sources
 
@@ -96,5 +96,5 @@ protected the type's own field.
   (`parent_path`), risk 19.
 - `prev.md` at `6a9e880`: the user's decision (D19).
 - Early `const _` sealing and `mod =`: omp session 01a0be5d (2026-09-20).
-- `66ecab3:float-plan.md`, `8d41b61:PLAN.md`, `ceaa744:PLAN_REFACTOR.md`,
+- `66ecab3:float-plan.md`, `master@8d41b61:PLAN.md`, `ceaa744:PLAN_REFACTOR.md`,
   `bfd34d0:crates/typekin/README.md`; `6a9e880:float-plan.md` §3.4 (D19), §12.

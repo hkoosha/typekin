@@ -1,11 +1,11 @@
 # ADR 0016: Code-generation architecture and conventions
 
-- Status: Accepted (implemented), except the prelude rule (see Consequences)
+- Status: Accepted (implemented)
 - Date: 2026-11-04 (updated 2026-11-09 by ADR 0033: data rows, `Named` tables,
   the order rule)
-- Related: `AGENTS.md` (Implementation conventions), `PLAN.md` (D1–D11, App. B,
-  G), `src/zz_flags.rs`, `src/zz_names.rs`, `src/zz_values.rs`,
-  `src/zz_friend.rs`, `PLAN_3.md`; ADR 0007, 0018, 0025, 0033
+- Related: `AGENTS.md` (Implementation conventions), `master@00b5970:PLAN.md`
+  (D1–D11, App. B, G), `src/zz_flags.rs`, `src/zz_names.rs`, `src/zz_values.rs`,
+  `src/zz_friend.rs`, `master@23254e2:PLAN_3.md`; ADR 0007, 0018, 0025, 0033
 
 ## Context
 
@@ -78,11 +78,11 @@ are organised. Several of them were tried the other way first.
 
 - **Typed code model ("lang" DSL).** `lang/{def,block,generate}.rs` and
   `value_ops.rs` (`Konst`, `Inline`, `Func`, `Trait`, `Where`, `BinOp`, `Merge`
-  fold), plus `Generator*`/`Impl*` objects in `arena/dumpster`. Added in
+  fold), plus `Generator*`/`Impl*` objects in arena git's `dumpster/`. Added in
   `455cb27`, deleted in `3468e9a` "cleanup". No reason recorded. [INFERENCE] It
   cost more than direct templates; it was half-commented-out from the start and
   has a copy-paste bug (`ImplPartialOrd` emits `PartialEq`). Copies remain in
-  `arena/`.
+  arena git (`block.rs`, `def.rs`, `value_ops.rs`).
 - **Full/manual macro split** (`ty_integral`, `ty_bitflag`, `ty_text` beside
   manual versions). Lost to default-on generation plus `without`. Flags compose
   with profiles, facets, konst and hiding; an all-or-nothing entry point does
@@ -102,8 +102,9 @@ are organised. Several of them were tried the other way first.
 - **Enums for every name.** User: "Don't go crazy though, for a single use case…
   maybe a global const is better than an enum which pollutes the namespace."
 - **Nested module directories** (`src/zz_domain/closure.rs`). Flattened, and a
-  rule was added so new ones need the user's permission. `PLAN_WITHIN.md`'s
-  `src/zz_domain/within.rs` became `zz_domain_within.rs`.
+  rule was added so new ones need the user's permission.
+  `arena/fin/PLAN_WITHIN.md`'s `src/zz_domain/within.rs` became
+  `zz_domain_within.rs`.
 - **Making `zz_profile` generic by injecting the integral grammar.** It would
   not have removed the coupling: `IntegralFlags` stays imported.
   **Renaming it `integral_profile.rs`:** non-`zz_` names are macro entry points,
@@ -121,9 +122,10 @@ are organised. Several of them were tried the other way first.
   because floats are already split that way."
 - **One configurable protocol emitter.** It "would create a mode matrix over
   observable expanded code. That is more fragile than the duplication it would
-  remove" (`arena/DEDUP.md`).
+  remove" (`arena/fin/DEDUP.md`).
 - **Shared serde skeleton (`zz_serde.rs`).** It failed its own acceptance test:
-  it saved 54 caller lines but cost at least 66 (PLAN.md D10). See ADR 0025.
+  it saved 54 caller lines but cost at least 66 (`master@00b5970:PLAN.md` D10).
+  See ADR 0025.
 - **Other sharing refused** to keep the output identical or readable: a central
   flag-check table (a closure per entry), an `#[inline(always)]` helper ("part
   of the visible item shape"), a cross-family fmt helper (four parameters for
@@ -137,11 +139,16 @@ are organised. Several of them were tried the other way first.
 
 ## Consequences
 
-- **Generated code should fully qualify prelude names**
-  (`::core::option::Option`, …) so it compiles when the caller shadows `core`,
-  `Option`, `Result`. This is not in force. A fix and `test_shadowed_prelude.rs`
-  exist only in `stash@{0..2}`, and HEAD `bitflag.rs` still emits bare
-  `Option`/`Result`/`Iterator` (`PLAN_3.md`). Other families are unaudited.
+- **Generated code fully qualifies prelude names** (`::core::option::Option`,
+  `::core::result::Result::Ok`, `::core::iter::Iterator`, the derive paths
+  `::core::clone::Clone`, …; text names `String` and `Vec` through its
+  configured `::std`/`::alloc` root) and macros (`::core::panic!`), so a caller
+  item shadowing a prelude name, a standard macro, or the `core`, `std`, and
+  `alloc` crates neither breaks nor changes the expansion.
+  `src/e2e/test_shadowed_prelude.rs` (fixture `fx_shadowed_prelude.rs`) declares
+  every family's items under such shadows, in the defining module and the
+  `hide_in` module that glob-imports it. Attribute names (`derive`,
+  `derive_const`, `inline`, …) stay bare.
 - **128-flag ceiling** per family from the `u128` bitset.
 - **Cost of the emitter rules:** duplication across the three protocol emitters
   and the two domain kinds is accepted. Changes are checked with `expandem`
@@ -154,17 +161,17 @@ are organised. Several of them were tried the other way first.
 - **No compat code:** breaking syntax changes ship with no migration
   diagnostics.
 
-## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phase 2)
+## Amendment 2026-11-28: `master@23254e2:PLAN_1.md` (implemented, Phase 2)
 
 - The operation-helper layer is gone: each form carries its own body, shared per
-  right-hand side through `{Op}Rhs` (L16, ADR 0037).
+  right-hand side through `{Op}Rhs` (ADR 0037).
 
 ## Sources
 
-- Commits `455cb27`, `3468e9a` (lang DSL); `arena/DEDUP.md` ("Deliberate
+- Commits `455cb27`, `3468e9a` (lang DSL); `arena/fin/DEDUP.md` ("Deliberate
   non-candidate", protocol emitters)
 - omp sessions 01a14f36, 01a14d66 (2026-10-18); 01a14f4f (2026-10-18)
-- `ceaa744:PLAN_REFACTOR.md` → `PLAN.md` (B.3–B.4, G.2, G.6, D10)
+- `ceaa744:PLAN_REFACTOR.md` → `master@00b5970:PLAN.md` (B.3–B.4, G.2, G.6, D10)
 - omp session 01a1a57b (2026-11-04)
 - omp session 01a1a37f (2026-11-03)
 - omp session 01a1a328 (2026-11-03)
@@ -173,4 +180,5 @@ are organised. Several of them were tried the other way first.
 - omp session 01a0f766 (2026-10-01; trailing impl block); omp session 01a173f8
   (2026-10-25; no migration)
 - Commits `2f0ccb7`, `7f20e09`
-- AGENTS.md lines 101, 302, 351–353, 381–433; PLAN_3.md (prelude shadowing)
+- AGENTS.md lines 101, 302, 351–353, 381–433; `master@23254e2:PLAN_3.md`
+  (prelude shadowing)
