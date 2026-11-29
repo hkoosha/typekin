@@ -893,7 +893,6 @@ mod __retry {
         }
         impl Make for Retry {
             #[inline(always)]
-            #[track_caller]
             fn try_make(self) -> Result<Retry, u8> {
                 let raw = <Self as Seal>::conv_retry(self);
                 return match Retry::_or_err(Some(raw)) {
@@ -904,7 +903,6 @@ mod __retry {
         }
         impl Retry {
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn try_of<T>(it: T) -> Result<Retry, u8>
             where
@@ -1016,7 +1014,6 @@ mod __retry {
                 return it as f64;
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -1025,19 +1022,13 @@ mod __retry {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                return if value <= 3 {
-                    Ok(Self(match __RetryStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Retry: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 3 {
+                    if let Some(value) = __RetryStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(value)
-                };
+                return Err(value);
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1119,7 +1110,6 @@ mod __retry {
                 });
             #[doc = r" The value after this one: `self + 1`, which never wraps."]
             #[inline(always)]
-            #[track_caller]
             pub const fn next(self) -> Result<Self, Option<u8>> {
                 let lhs = Self::raw(self);
                 let rhs: u8 = 1;
@@ -1130,7 +1120,6 @@ mod __retry {
             #[doc = r" at the type's maximum or before a value validation rejects."]
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn saturating_next(self) -> Self {
                 let lhs = self.0 as u8;
                 let rhs: u8 = 1;
@@ -1138,39 +1127,23 @@ mod __retry {
                 else {
                     return self;
                 };
-                return if it <= 3 {
-                    Self(match __RetryStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Retry: value outside the stored range"
-                            )
-                        }
-                    })
+                if it <= 3 {
+                    if let Some(value) = __RetryStorage::__typekin_store(it) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    self
-                };
+                return self;
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                return if it <= 3 {
-                    Ok(Self(match __RetryStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Retry: value outside the stored range"
-                            )
-                        }
-                    }))
+                if it <= 3 {
+                    if let Some(value) = __RetryStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn _or_err(
                 it: Option<u8>
             ) -> Result<Self, Option<u8>> {
@@ -1178,19 +1151,12 @@ mod __retry {
                 else {
                     return Err(None);
                 };
-                return if it <= 3 {
-                    Ok(Self(match __RetryStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Retry: value outside the stored range"
-                            )
-                        }
-                    }))
+                if it <= 3 {
+                    if let Some(value) = __RetryStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(Some(it))
-                };
+                return Err(Some(it));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);
@@ -1225,37 +1191,25 @@ mod __retry {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                return if value <= 3 {
-                    Some(Self(match __RetryStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Retry: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 3 {
+                    if let Some(value) = __RetryStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                return if value <= 3 {
-                    Some(Self(match __RetryStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Retry: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 3 {
+                    if let Some(value) = __RetryStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -1271,19 +1225,13 @@ mod __retry {
                         return Err(());
                     }
                 };
-                return if value <= 3 {
-                    Ok(Self(match __RetryStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Retry: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 3 {
+                    if let Some(value) = __RetryStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl Into<usize> for Retry {

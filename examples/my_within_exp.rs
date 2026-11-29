@@ -686,7 +686,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -1444,7 +1443,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -1492,7 +1490,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -1829,7 +1826,6 @@ mod __percent {
                 return it as f64;
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -1838,19 +1834,14 @@ mod __percent {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                return if value <= 100 {
-                    Ok(Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(value)
-                };
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
@@ -1863,19 +1854,14 @@ mod __percent {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                return if value <= 100 {
-                    Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    })
+                if value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Percent: map result not in ..=100")
-                };
+                core::panic!("Percent: map result not in ..=100")
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1948,39 +1934,24 @@ mod __percent {
                 return Ok(Self::raw(self) as f64);
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                return if it <= 100 {
-                    Ok(Self(match __PercentStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if it <= 100 {
+                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                return if it <= 100 {
-                    Self(match __PercentStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    })
+                if it <= 100 {
+                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Percent: value not in ..=100")
-                };
+                core::panic!("Percent: value not in ..=100")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -2029,55 +2000,40 @@ mod __percent {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                return if value <= 100 {
-                    Some(Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                return if value <= 100 {
-                    Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    })
+                if value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Percent: operation result not in ..=100")
-                };
+                core::panic!("Percent: operation result not in ..=100")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                return if value <= 100 {
-                    Some(Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -2105,19 +2061,14 @@ mod __percent {
                         return Err(());
                     }
                 };
-                return if value <= 100 {
-                    Ok(Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl Into<usize> for Percent {
@@ -7733,7 +7684,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -8491,7 +8441,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -8539,7 +8488,6 @@ mod __byte {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -8869,7 +8817,6 @@ mod __byte {
                 return it as f64;
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -8878,17 +8825,12 @@ mod __byte {
                 F: FnOnce(u16) -> u16,
             {
                 let value = function(Self::raw(self));
-                return if value <= 255 {
-                    Ok(Self(match __ByteStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("Byte: value outside the stored range")
-                        }
-                    }))
+                if value <= 255 {
+                    if let Some(value) = __ByteStorage::__typekin_store(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(value)
-                };
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
@@ -8901,17 +8843,12 @@ mod __byte {
                 F: FnOnce(u16) -> u16,
             {
                 let value = function(Self::raw(self));
-                return if value <= 255 {
-                    Self(match __ByteStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("Byte: value outside the stored range")
-                        }
-                    })
+                if value <= 255 {
+                    if let Some(value) = __ByteStorage::__typekin_store(value) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Byte: map result not in ..=255")
-                };
+                core::panic!("Byte: map result not in ..=255")
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -8987,35 +8924,24 @@ mod __byte {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return if it <= 255 {
-                    Ok(Self(match __ByteStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("Byte: value outside the stored range")
-                        }
-                    }))
+                if it <= 255 {
+                    if let Some(value) = __ByteStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u16) -> Self {
-                return if it <= 255 {
-                    Self(match __ByteStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("Byte: value outside the stored range")
-                        }
-                    })
+                if it <= 255 {
+                    if let Some(value) = __ByteStorage::__typekin_store(it) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Byte: value not in ..=255")
-                };
+                core::panic!("Byte: value not in ..=255")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -9149,49 +9075,34 @@ mod __byte {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u16) -> Option<Self> {
-                return if value <= 255 {
-                    Some(Self(match __ByteStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("Byte: value outside the stored range")
-                        }
-                    }))
+                if value <= 255 {
+                    if let Some(value) = __ByteStorage::__typekin_store(value) {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u16) -> Self {
-                return if value <= 255 {
-                    Self(match __ByteStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("Byte: value outside the stored range")
-                        }
-                    })
+                if value <= 255 {
+                    if let Some(value) = __ByteStorage::__typekin_store(value) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Byte: operation result not in ..=255")
-                };
+                core::panic!("Byte: operation result not in ..=255")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u16) -> Option<Self> {
-                return if value <= 255 {
-                    Some(Self(match __ByteStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("Byte: value outside the stored range")
-                        }
-                    }))
+                if value <= 255 {
+                    if let Some(value) = __ByteStorage::__typekin_store(value) {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -9240,17 +9151,12 @@ mod __byte {
                         return Err(());
                     }
                 };
-                return if value <= 255 {
-                    Ok(Self(match __ByteStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("Byte: value outside the stored range")
-                        }
-                    }))
+                if value <= 255 {
+                    if let Some(value) = __ByteStorage::__typekin_store(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl Into<usize> for Byte {

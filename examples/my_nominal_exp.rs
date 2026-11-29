@@ -445,39 +445,28 @@ mod __header_words {
                 return self.0 as u8;
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                return if it >= 5 && it <= 15 {
-                    Ok(Self(match __HeaderWordsStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "HeaderWords: value outside the stored range"
-                            )
-                        }
-                    }))
+                if it >= 5 && it <= 15 {
+                    if let Some(value) =
+                        __HeaderWordsStorage::__typekin_store(it)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                return if it >= 5 && it <= 15 {
-                    Self(match __HeaderWordsStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "HeaderWords: value outside the stored range"
-                            )
-                        }
-                    })
+                if it >= 5 && it <= 15 {
+                    if let Some(value) =
+                        __HeaderWordsStorage::__typekin_store(it)
+                    {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("HeaderWords: value not in 5..=15")
-                };
+                core::panic!("HeaderWords: value not in 5..=15")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -502,21 +491,14 @@ mod __header_words {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                return if value >= 5 && value <= 15 {
-                    Some(Self(
-                        match __HeaderWordsStorage::__typekin_store(value) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "HeaderWords: value outside the stored range"
-                                )
-                            }
-                        },
-                    ))
+                if value >= 5 && value <= 15 {
+                    if let Some(value) =
+                        __HeaderWordsStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]

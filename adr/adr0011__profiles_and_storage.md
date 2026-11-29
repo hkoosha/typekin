@@ -172,9 +172,9 @@ with facets without a second configuration system.
   cannot be upheld" with validation holes or wraparound.
 - **Circular profiles dropping their linear conversions** (`into_*`, `Into`,
   `try_into_*`), as they drop ordering (2026-11-29). A conversion yields the
-  value's representation (a sequence number's wire integer), not an order,
-  and `raw()` stays either way, so dropping them would remove convenience
-  without preventing linear use. The user saw no value in dropping them.
+  value's representation (a sequence number's wire integer), not an order, and
+  `raw()` stays either way, so dropping them would remove convenience without
+  preventing linear use. The user saw no value in dropping them.
 
 ## Consequences
 

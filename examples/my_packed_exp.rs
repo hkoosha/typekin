@@ -812,7 +812,6 @@ mod __page_id {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -825,7 +824,6 @@ mod __page_id {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -838,7 +836,6 @@ mod __page_id {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -1579,7 +1576,6 @@ mod __page_id {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -1627,7 +1623,6 @@ mod __page_id {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -1956,7 +1951,6 @@ mod __page_id {
                 return it as f64;
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -1965,19 +1959,13 @@ mod __page_id {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                return if value >= 1 {
-                    Ok(Self(match __PageIdStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "PageId: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = __PageIdStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(value)
-                };
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
@@ -1990,19 +1978,13 @@ mod __page_id {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                return if value >= 1 {
-                    Self(match __PageIdStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "PageId: value outside the stored range"
-                            )
-                        }
-                    })
+                if value >= 1 {
+                    if let Some(value) = __PageIdStorage::__typekin_store(value)
+                    {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("PageId: map result not in 1..")
-                };
+                core::panic!("PageId: map result not in 1..")
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2078,39 +2060,24 @@ mod __page_id {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                return if it >= 1 {
-                    Ok(Self(match __PageIdStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "PageId: value outside the stored range"
-                            )
-                        }
-                    }))
+                if it >= 1 {
+                    if let Some(value) = __PageIdStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                return if it >= 1 {
-                    Self(match __PageIdStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "PageId: value outside the stored range"
-                            )
-                        }
-                    })
+                if it >= 1 {
+                    if let Some(value) = __PageIdStorage::__typekin_store(it) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("PageId: value not in 1..")
-                };
+                core::panic!("PageId: value not in 1..")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -2159,55 +2126,37 @@ mod __page_id {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                return if value >= 1 {
-                    Some(Self(match __PageIdStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "PageId: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = __PageIdStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                return if value >= 1 {
-                    Self(match __PageIdStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "PageId: value outside the stored range"
-                            )
-                        }
-                    })
+                if value >= 1 {
+                    if let Some(value) = __PageIdStorage::__typekin_store(value)
+                    {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("PageId: operation result not in 1..")
-                };
+                core::panic!("PageId: operation result not in 1..")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                return if value >= 1 {
-                    Some(Self(match __PageIdStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "PageId: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = __PageIdStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -2235,19 +2184,13 @@ mod __page_id {
                         return Err(());
                     }
                 };
-                return if value >= 1 {
-                    Ok(Self(match __PageIdStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "PageId: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = __PageIdStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl Into<usize> for PageId {
@@ -4062,7 +4005,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -4820,7 +4762,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -4868,7 +4809,6 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -5205,7 +5145,6 @@ mod __version {
                 return it as f64;
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -5214,19 +5153,14 @@ mod __version {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                return if value < 64 {
-                    Ok(Self(match __VersionStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Version: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value < 64 {
+                    if let Some(value) =
+                        __VersionStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(value)
-                };
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
@@ -5239,19 +5173,14 @@ mod __version {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                return if value < 64 {
-                    Self(match __VersionStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Version: value outside the stored range"
-                            )
-                        }
-                    })
+                if value < 64 {
+                    if let Some(value) =
+                        __VersionStorage::__typekin_store(value)
+                    {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Version: map result not in ..64")
-                };
+                core::panic!("Version: map result not in ..64")
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -5324,39 +5253,24 @@ mod __version {
                 return Ok(Self::raw(self) as f64);
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                return if it < 64 {
-                    Ok(Self(match __VersionStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Version: value outside the stored range"
-                            )
-                        }
-                    }))
+                if it < 64 {
+                    if let Some(value) = __VersionStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                return if it < 64 {
-                    Self(match __VersionStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Version: value outside the stored range"
-                            )
-                        }
-                    })
+                if it < 64 {
+                    if let Some(value) = __VersionStorage::__typekin_store(it) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Version: value not in ..64")
-                };
+                core::panic!("Version: value not in ..64")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -5405,55 +5319,40 @@ mod __version {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                return if value < 64 {
-                    Some(Self(match __VersionStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Version: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value < 64 {
+                    if let Some(value) =
+                        __VersionStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                return if value < 64 {
-                    Self(match __VersionStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Version: value outside the stored range"
-                            )
-                        }
-                    })
+                if value < 64 {
+                    if let Some(value) =
+                        __VersionStorage::__typekin_store(value)
+                    {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Version: operation result not in ..64")
-                };
+                core::panic!("Version: operation result not in ..64")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                return if value < 64 {
-                    Some(Self(match __VersionStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Version: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value < 64 {
+                    if let Some(value) =
+                        __VersionStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -5481,19 +5380,14 @@ mod __version {
                         return Err(());
                     }
                 };
-                return if value < 64 {
-                    Ok(Self(match __VersionStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Version: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value < 64 {
+                    if let Some(value) =
+                        __VersionStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl Into<usize> for Version {
@@ -9912,7 +9806,6 @@ mod __page_header {
                 return self.0.get();
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
                 if it != 0 && __typekin_packed_valid(it) {
                     if let Some(value) = core::num::NonZeroU32::new(it) {

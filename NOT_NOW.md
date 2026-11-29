@@ -51,4 +51,3 @@ source with `within = [..]`.
 - When the source's domain fits inside the target's, the conversion compiles and
   the target's validation is absent (verified by an assembly or absence test).
 - A source domain that is too wide fails to compile with a counterexample.
-

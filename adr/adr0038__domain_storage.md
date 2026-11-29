@@ -145,20 +145,19 @@ domain (L10).
   which built every value with a `match`; the `deny` write's `match` roughly
   triples the default at the 4 096 limit.
 
-- **Out-of-hull writes join validation's rejection** (2026-11-29). As
-  `NonZero` storage under `deny` does (ADR 0039), validated construction
-  writes enum storage through `__typekin_store` inside the validated branch,
-  and its `None` takes validation's invalid branch
-  (`StoragePlan::refusable`, `Validation::construct_stored`): `try_make`
-  returns `Err` and loses `#[track_caller]`, `_or_panic` panics with the
-  validation's message. Paths without a check in every build keep the
-  `Failure::Unstorable` panic. Measured with rustc nightly, x86-64, probes
-  for `try_make`, `map`, `+` and `FromStr` on `(1..=200) & !mul(3)` (`u8`),
-  `10..=90` (`u32`) and `(1..=200) & !{7, 9}` (`i16`): identical at
-  opt-level 3 under the default `allow`; with `unsafe_code = deny` and
-  `with = enum_storage` (the `match` constructor) never longer, and shorter
-  at opt-level 1 (`try_make` on the `mul(3)` domain: 19 to 9 instructions)
-  and s. The assembly cases pass unchanged.
+- **Out-of-hull writes join validation's rejection** (2026-11-29). As `NonZero`
+  storage under `deny` does (ADR 0039), validated construction writes enum
+  storage through `__typekin_store` inside the validated branch, and its `None`
+  takes validation's invalid branch (`StoragePlan::refusable`,
+  `Validation::construct_stored`): `try_make` returns `Err` and loses
+  `#[track_caller]`, `_or_panic` panics with the validation's message. Paths
+  without a check in every build keep the `Failure::Unstorable` panic. Measured
+  with rustc nightly, x86-64, probes for `try_make`, `map`, `+` and `FromStr` on
+  `(1..=200) & !mul(3)` (`u8`), `10..=90` (`u32`) and `(1..=200) & !{7, 9}`
+  (`i16`): identical at opt-level 3 under the default `allow`; with
+  `unsafe_code = deny` and `with = enum_storage` (the `match` constructor) never
+  longer, and shorter at opt-level 1 (`try_make` on the `mul(3)` domain: 19 to 9
+  instructions) and s. The assembly cases pass unchanged.
 
 ## Rejected alternatives
 

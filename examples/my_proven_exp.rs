@@ -686,7 +686,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -1444,7 +1443,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -1492,7 +1490,6 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -1829,7 +1826,6 @@ mod __percent {
                 return it as f64;
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -1838,19 +1834,14 @@ mod __percent {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                return if value <= 100 {
-                    Ok(Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(value)
-                };
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
@@ -1863,19 +1854,14 @@ mod __percent {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                return if value <= 100 {
-                    Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    })
+                if value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Percent: map result not in ..=100")
-                };
+                core::panic!("Percent: map result not in ..=100")
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1948,39 +1934,24 @@ mod __percent {
                 return Ok(Self::raw(self) as f64);
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                return if it <= 100 {
-                    Ok(Self(match __PercentStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if it <= 100 {
+                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                return if it <= 100 {
-                    Self(match __PercentStorage::__typekin_store(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    })
+                if it <= 100 {
+                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Percent: value not in ..=100")
-                };
+                core::panic!("Percent: value not in ..=100")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -2029,55 +2000,40 @@ mod __percent {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                return if value <= 100 {
-                    Some(Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                return if value <= 100 {
-                    Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    })
+                if value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Percent: operation result not in ..=100")
-                };
+                core::panic!("Percent: operation result not in ..=100")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                return if value <= 100 {
-                    Some(Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -2105,19 +2061,14 @@ mod __percent {
                         return Err(());
                     }
                 };
-                return if value <= 100 {
-                    Ok(Self(match __PercentStorage::__typekin_store(value) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    }))
+                if value <= 100 {
+                    if let Some(value) =
+                        __PercentStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl Into<usize> for Percent {

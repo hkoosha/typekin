@@ -100,10 +100,10 @@ with a specific algebra." Measured gaps at the time:
 ## Sources
 
 - `arena/TEXT.md` (Kawaguchi, Typenet)
-- `6a9e880:prev.md`, `arena/fin/PLAN_PACKED.md`, `arena/fin/PLAN_WITHIN.md`;
-  omp sessions 01a178e8 (2026-10-26), 01a1737e (2026-10-25)
+- `6a9e880:prev.md`, `arena/fin/PLAN_PACKED.md`, `arena/fin/PLAN_WITHIN.md`; omp
+  sessions 01a178e8 (2026-10-26), 01a1737e (2026-10-25)
 - omp sessions 01a1752b (2026-10-25), 01a16f65 (2026-10-24); the generics plan
   "Phantom-backed generic integral types" (one `PhantomData` per parameter in
   declaration order, all parameter kinds, private value field), archived as
-  `arena/fin/PLAN_GENERICS.md` from `arena@d01798b:PLAN_2.md` (a commit of
-  the arena repository: `git -C arena show d01798b:PLAN_2.md`)
+  `arena/fin/PLAN_GENERICS.md` from `arena@d01798b:PLAN_2.md` (a commit of the
+  arena repository: `git -C arena show d01798b:PLAN_2.md`)

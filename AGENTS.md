@@ -348,9 +348,9 @@ constness, and runtime cost as API behavior.
   const) keep comparing with themselves as a `Rel` friend.
 - Text recognizes `Make` and `typekin` `Make` friends; it always compares with
   itself, so a `Rel` friend is an error, and so is a friend without
-  capabilities. Bitflag's root friend protocol controls
-  enum-left operations; its nested integral friends control value operations and
-  use integral capabilities, `Within` included.
+  capabilities. Bitflag's root friend protocol controls enum-left operations;
+  its nested integral friends control value operations and use integral
+  capabilities, `Within` included.
 - Float friends: `Math` implies `Make` only; `Bit` and `Within` are rejected.
   Primitive friends convert with `as`, so `Make` may round, while `Rel` and
   `Math` need a lossless source.
@@ -519,8 +519,8 @@ constness, and runtime cost as API behavior.
   whose type is not itself `#[must_use]` (`Result`, `impl Iterator`).
 - Use `::core` in generated code where possible, also for prelude names and
   `derive` (`zz_lib::derive_attr`), which callers can shadow
-  (`fx_shadowed_prelude.rs`). Text chooses `::std` by default and `::alloc`
-  with `std = false`; the latter must remain usable in a `no_std` consumer with
+  (`fx_shadowed_prelude.rs`). Text chooses `::std` by default and `::alloc` with
+  `std = false`; the latter must remain usable in a `no_std` consumer with
   `extern crate alloc` and an unqualified `String` in scope.
 - Avoid hidden allocation, copying, and dynamic dispatch. Text may allocate when
   its underlying `String` operation requires it; caller callbacks and Serde
