@@ -792,7 +792,7 @@ mod tests {
         );
         assert_de_tokens_error::<SerdeIntegral>(
             &[Token::U8(3)],
-            "SerdeIntegral: value rejected by is_even",
+            "SerdeIntegral: value rejected by is_even: 3",
         );
     }
 
@@ -1464,7 +1464,7 @@ mod tests {
         );
         assert_de_tokens_error::<NonZeroSerde>(
             &[Token::U8(0)],
-            "NonZeroSerde: value not in 1..",
+            "NonZeroSerde: value not in 1..: 0",
         );
         assert_eq!(format!("{}", NonZeroSerde::try_make(7).unwrap()), "7");
     }

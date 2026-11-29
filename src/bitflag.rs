@@ -208,7 +208,7 @@ fn lit_macro(
             declared,
             int.lit_name.as_ref(),
             int.lit_path.as_ref(),
-            maker.messages.around_value(Failure::Literal),
+            maker.messages.head(Failure::Literal),
         )?)),
         true => Ok(None),
         false => match int.lit_requested() {
@@ -338,6 +338,7 @@ impl Maker {
             &vl,
             cfg.int.verdict(),
             format!("{} names and hex bits", ty.unraw()),
+            &cfg.int.wide.wording,
         );
         let parse_error = cfg.int.wide.error.named().map(|_| {
             return Names::<IntegralName>::default()
@@ -1341,7 +1342,8 @@ impl Maker {
     }
 
     /// `SerdeFlagVisitor` (a flag by name) and `SerdeFlagValueVisitor` (a
-    /// value by names and hexadecimal bits).
+    /// value by names and hexadecimal bits). A rejection appends the text
+    /// it read.
     fn serde_visitors(
         &self,
         validation: &zz::Validation,
@@ -1350,7 +1352,10 @@ impl Maker {
         let vl = &self.vl;
         let body = self.flag_parse_body(
             validation,
-            |message| quote! { E::custom(#message) },
+            |message| {
+                let head = format!("{message}: ");
+                quote! { E::custom(::core::format_args!("{}{}", #head, source)) }
+            },
             self.vl_of_bits(quote! { #vl }),
         );
 
@@ -1375,7 +1380,10 @@ impl Maker {
                     E: ::serde::de::Error,
                 {
                     return #ty::from_name(value).ok_or_else(|| {
-                        E::custom("unknown flag name")
+                        E::custom(::core::format_args!(
+                            "unknown flag name: {}",
+                            value,
+                        ))
                     });
                 }
             }
@@ -1390,7 +1398,7 @@ impl Maker {
                     formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
                     return formatter.write_str(
-                        "a `|` separated string of flag names and hexadecimal bits",
+                        "a string of flag names and hexadecimal bits separated by |",
                     );
                 }
 
@@ -1462,7 +1470,10 @@ impl Maker {
                     }
                     return ::core::result::Result::Err(
                         <D::Error as ::serde::de::Error>::custom(
-                            "raw value is not a declared flag",
+                            ::core::format_args!(
+                                "raw value is not a declared flag: {}",
+                                bits,
+                            ),
                         ),
                     );
                 }
@@ -1481,11 +1492,13 @@ impl Maker {
         let el = &self.el;
         let serialize_as_name = repr.as_name(quote! { serializer });
         let deserialize_as_name = repr.as_name(quote! { deserializer });
-        let message = self.messages.panic(Failure::Value);
+        let head = self.messages.head(Failure::Value);
         let deserialized = validation.construct(
             zz::Check::Validate,
             zz::OnInvalid::Err(quote! {
-                <D::Error as ::serde::de::Error>::custom(#message)
+                <D::Error as ::serde::de::Error>::custom(
+                    ::core::format_args!("{}{}", #head, bits),
+                )
             }),
             self.vl_of_bits(quote! { Self }),
         );
@@ -2184,6 +2197,8 @@ pub(crate) struct Cfg {
     enforcement: Option<(Enforcement, Span)>,
     /// `unsafe_code = ...`, forwarded to the value type.
     unsafe_code: Option<(UnsafeCode, Span)>,
+    /// `noun = "..."` and `message = "..."`, forwarded to the value type.
+    wording: zz::Wording,
     settings: FlagSettings<BitFlag>,
     /// `value_name = "..."`: the value type's name, else the enum's.
     value_name: String,
@@ -2210,6 +2225,7 @@ impl Parse for Cfg {
             konst: Konst::default(),
             enforcement: None,
             unsafe_code: None,
+            wording: zz::Wording::default(),
             settings: FlagSettings::default(),
             value_name: String::new(),
             suffix: "Value".to_string(),
@@ -2235,6 +2251,7 @@ impl Parse for Cfg {
             konsts: this.settings.konsts().clone(),
             enforcement: this.enforcement,
             unsafe_code: this.unsafe_code,
+            wording: this.wording.clone(),
             ..Default::default()
         };
         this.int.wide.embed(&outer)?;
@@ -2327,6 +2344,9 @@ impl Cfg {
                 self.value_name = as_idn.to_string();
             }
             Key::HideIn => self.hide_in = rest.parse()?,
+            Key::Noun | Key::Message => {
+                return self.wording.parse_attr(attr, rest);
+            }
             _ => return Ok(false),
         };
 

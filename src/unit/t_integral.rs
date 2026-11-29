@@ -2538,3 +2538,113 @@ mod tests {
         assert_fails_at(&failure, input, "friendzone_friend_rel");
     }
 }
+
+#[cfg(test)]
+mod wording {
+    use crate::integral_cfg::Cfg;
+
+    /// The error of parsing `input`, which must fail at `at`.
+    fn error_at(
+        input: &str,
+        at: &str,
+    ) -> String {
+        let parsed = syn::parse_str::<Cfg>(input);
+        assert!(parsed.is_err(), "{input}");
+        let error = parsed.unwrap_err();
+        assert_eq!(
+            error.span().start().column,
+            input.find(at).unwrap(),
+            "{input}",
+        );
+        return error.to_string();
+    }
+
+    #[test]
+    fn noun_rejects_a_quote_at_the_key() {
+        let input = r#"domain = 1..=10, noun = "retry 'limit'""#;
+        let error = error_at(input, r#""retry"#);
+        assert_eq!(
+            error,
+            "failure messages never contain a quote or a backtick; remove '\\''",
+        );
+    }
+
+    #[test]
+    fn noun_rejects_a_double_quote_at_the_key() {
+        let input = r#"domain = 1..=10, noun = "retry \"limit\"""#;
+        let error = error_at(input, r#""retry"#);
+        assert_eq!(
+            error,
+            "failure messages never contain a quote or a backtick; remove '\"'",
+        );
+    }
+
+    #[test]
+    fn message_rejects_a_backtick_at_the_key() {
+        let input = r#"domain = 1..=10, message = "use `1..=10`""#;
+        let error = error_at(input, r#""use"#);
+        assert_eq!(
+            error,
+            "failure messages never contain a quote or a backtick; remove '`'",
+        );
+    }
+
+    #[test]
+    fn noun_rejects_an_empty_string() {
+        let input = r#"domain = 1..=10, noun = """#;
+        let error = error_at(input, r#""""#);
+        assert_eq!(error, "failure message words cannot be empty");
+    }
+
+    #[test]
+    fn message_rejects_a_blank_string() {
+        let input = r#"domain = 1..=10, message = "  ""#;
+        let error = error_at(input, r#""  ""#);
+        assert_eq!(error, "failure message words cannot be empty");
+    }
+
+    #[test]
+    fn noun_takes_a_string_literal() {
+        let input = "domain = 1..=10, noun = retry_limit";
+        let parsed = syn::parse_str::<Cfg>(input);
+        assert!(parsed.is_err(), "{input}");
+    }
+
+    #[test]
+    fn facet_rejects_the_noun_at_the_key() {
+        let input = r#"konst = none, facet = int { noun = "limit" }"#;
+        let error = error_at(input, "noun");
+        assert_eq!(
+            error,
+            "`noun` is wrapper-wide and cannot be configured inside a facet",
+        );
+    }
+
+    #[test]
+    fn facet_rejects_the_message_at_the_key() {
+        let input = r#"konst = none, facet = int { message = "bad" }"#;
+        let error = error_at(input, "message");
+        assert_eq!(
+            error,
+            "`message` is wrapper-wide and cannot be configured inside a facet",
+        );
+    }
+
+    #[test]
+    fn duplicated_noun_is_rejected() {
+        let input = r#"noun = "a", noun = "b""#;
+        let error = error_at(input, r#"noun = "b""#);
+        assert_eq!(error, "duplicated arg");
+    }
+
+    #[test]
+    fn rejects_a_reason_callback() {
+        let input = "valid = is_even -> Reason";
+        let error = error_at(input, "->");
+        assert_eq!(
+            error,
+            "only `text` callbacks name a reason (`check -> Reason`); \
+            integral `valid` callbacks return `bool`",
+        );
+    }
+}

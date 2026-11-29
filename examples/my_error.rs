@@ -1,5 +1,9 @@
 //! `error = Name`: generated error types instead of the raw value and `()`,
-//! each with a fixed message that names the type and its validation.
+//! each with a fixed message that names the type and its validation. The
+//! message is static; `Display` appends the rejected value, or a callback's
+//! reason, after `: `. `noun` words the messages for your users.
+
+use std::fmt;
 
 fn is_slug(value: &str) -> bool {
     return !value.is_empty()
@@ -8,8 +12,34 @@ fn is_slug(value: &str) -> bool {
             .all(|it| it.is_ascii_lowercase() || it == b'-');
 }
 
+/// Why `check_user_name` rejected a name.
+pub struct NameReason(char);
+
+impl fmt::Display for NameReason {
+    fn fmt(
+        &self,
+        formatter: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        return write!(formatter, "contains {}, which is not allowed", self.0);
+    }
+}
+
+fn check_user_name(value: &str) -> Result<(), NameReason> {
+    return match value.chars().find(|it| !it.is_ascii_alphanumeric()) {
+        Some(character) => Err(NameReason(character)),
+        None => Ok(()),
+    };
+}
+
 #[typekin::integral(domain = 200..=60000, error = IntervalMsError)]
 pub struct IntervalMs(u32);
+
+#[typekin::integral(
+    domain = 1..=10,
+    noun = "retry limit",
+    error = RetryLimitError,
+)]
+pub struct RetryLimit(u8);
 
 #[typekin::integral(
     konst = none,
@@ -22,6 +52,9 @@ pub struct Gauge(u32);
 #[typekin::text(valid = is_slug, error = SlugError)]
 pub struct Slug(String);
 
+#[typekin::text(valid = check_user_name -> NameReason, error = UsernameError)]
+pub struct Username(String);
+
 fn interval(raw: u32) -> Result<IntervalMs, Box<dyn std::error::Error>> {
     // Every generated error is a `core::error::Error`.
     return Ok(IntervalMs::try_make(raw)?);
@@ -32,9 +65,17 @@ fn main() {
     let rejected = IntervalMs::try_make(70000);
     assert_eq!(rejected.err(), Some(IntervalMsError::Invalid(70000)));
     assert_eq!(
-        IntervalMsError::Invalid(70000).to_string(),
-        "IntervalMs: value 70000 not in 200..=60000",
+        IntervalMsError::Invalid(70000).message(),
+        "IntervalMs: value not in 200..=60000",
     );
+    assert_eq!(
+        IntervalMsError::Invalid(70000).to_string(),
+        "IntervalMs: value not in 200..=60000: 70000",
+    );
+
+    // `noun` replaces `RetryLimit: value`.
+    let limit = RetryLimit::try_make(50).unwrap_err();
+    assert_eq!(limit.to_string(), "retry limit not in 1..=10: 50");
 
     // `FromStr` fails with a zero-sized error, as `()` does.
     let parsed = "soon".parse::<IntervalMs>();
@@ -53,6 +94,14 @@ fn main() {
     // Text errors are zero-sized too; the rejected candidate is dropped.
     let slug = Slug::try_from_str("kebab-case").unwrap();
     assert_eq!(slug.try_push('!').err(), Some(SlugError));
+
+    // A callback that names its reason: the error carries it.
+    let name = Username::try_from_str("ada§").unwrap_err();
+    assert_eq!(
+        name.to_string(),
+        "Username: value rejected by check_user_name: contains §, which is \
+         not allowed",
+    );
 
     let error = interval(10).unwrap_err();
     println!("{error}");

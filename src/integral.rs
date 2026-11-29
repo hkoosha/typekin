@@ -136,8 +136,7 @@ pub(crate) fn ekran(
             envelope.declared(),
             attr.lit_name.as_ref(),
             attr.lit_path.as_ref(),
-            attr.messages(&item.ident, raw)
-                .around_value(Failure::Literal),
+            attr.messages(&item.ident, raw).head(Failure::Literal),
         )?),
         false => None,
     };

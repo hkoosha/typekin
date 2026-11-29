@@ -174,7 +174,7 @@ mod outside_the_hull {
     fn deserialization_is_rejected() {
         assert_de_tokens_error::<Entry>(
             &[Token::U8(21)],
-            "Entry: value not in 10..=20 & !{15}",
+            "Entry: value not in 10..=20 & !{15}: 21",
         );
     }
 

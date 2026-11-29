@@ -818,3 +818,41 @@ mod typekin_friends {
         );
     }
 }
+
+#[cfg(test)]
+mod wording {
+    use crate::bitflag::Cfg;
+
+    #[test]
+    fn nested_integral_rejects_the_noun() {
+        let it = r#"integral = [noun = "access"]"#;
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "noun belongs on the bitflag root, not in integral = [..]",
+        );
+    }
+
+    #[test]
+    fn nested_integral_rejects_the_message() {
+        let it = r#"integral = [message = "bad access"]"#;
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "message belongs on the bitflag root, not in integral = [..]",
+        );
+    }
+
+    #[test]
+    fn root_rejects_a_quote_in_the_noun() {
+        let it = r#"noun = "user's access""#;
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "failure messages never contain a quote or a backtick; remove '\\''",
+        );
+    }
+}

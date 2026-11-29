@@ -667,7 +667,7 @@ pub(crate) enum Failure {
     /// `enforcement = strict`: a text index is out of bounds or inside a
     /// character, so the `String` operation would panic.
     TextIndex,
-    /// The literal macro's constant: the value goes between backticks.
+    /// The literal macro's constant, whose tokens follow the message.
     Literal,
     /// An operation has no result (`Name::Arithmetic`).
     Arithmetic,
@@ -729,8 +729,56 @@ impl Failure {
     }
 }
 
-/// The failure messages of one type, built once from its name and its
-/// validation's verdict: string literals, never formatted at run time.
+/// `noun = "..."` and `message = "..."`: the consumer's words for the static
+/// part of failure messages (ADR 0035). Both are literals checked at the
+/// key: not blank, and without a quote or a backtick.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Wording {
+    /// Replaces `{Type}: value` in the ingress message and `{Type}` in
+    /// every other one.
+    noun: Option<String>,
+    /// Replaces the ingress message's whole static part.
+    message: Option<String>,
+}
+
+impl Wording {
+    /// Parses the value of `noun` or `message`; `false` for any other key.
+    pub(crate) fn parse_attr(
+        &mut self,
+        key: Key,
+        input: ParseStream,
+    ) -> syn::Result<bool> {
+        match key {
+            Key::Noun => self.noun = Some(parse_words(input)?),
+            Key::Message => self.message = Some(parse_words(input)?),
+            _ => return Ok(false),
+        }
+        return Ok(true);
+    }
+}
+
+/// A `noun` or `message` literal: it is written into failure messages as
+/// it stands, so it holds no quote or backtick (ADR 0035) and some text.
+fn parse_words(input: ParseStream) -> syn::Result<String> {
+    let words: syn::LitStr = input.parse()?;
+    let value = words.value();
+    if value.trim().is_empty() {
+        return words.fail("failure message words cannot be empty");
+    }
+    if let Some(quote) = value.chars().find(|it| matches!(it, '\'' | '"' | '`'))
+    {
+        return words.fail(format!(
+            "failure messages never contain a quote or a backtick; remove \
+            {quote:?}"
+        ));
+    }
+    return Ok(value);
+}
+
+/// The failure messages of one type, built once from its name, its
+/// validation's verdict, and its `noun` and `message`: string literals,
+/// never formatted at run time. Context (the rejected value, a callback's
+/// reason) is only ever appended after `: ` by the code that has it.
 #[derive(Clone)]
 pub(crate) struct Messages {
     ty: String,
@@ -739,6 +787,7 @@ pub(crate) struct Messages {
     verdict: Option<String>,
     /// What `FromStr` reads: `a u32`, `Perm names and hex bits`.
     syntax: String,
+    wording: Wording,
 }
 
 impl Messages {
@@ -746,11 +795,13 @@ impl Messages {
         ty: &Ident,
         verdict: Option<String>,
         syntax: String,
+        wording: &Wording,
     ) -> Self {
         return Self {
             ty: syn::ext::IdentExt::unraw(ty).to_string(),
             verdict,
             syntax,
+            wording: wording.clone(),
         };
     }
 
@@ -772,44 +823,46 @@ impl Messages {
         return self.verdict.as_deref().unwrap_or("rejected");
     }
 
-    /// The literal a `failure` panics with (or an error's `message()`
-    /// returns): `IntervalMs: value not in 200..=60000`.
+    /// The literal a `failure` panics with, which is also the static part
+    /// of every other message of that kind (an error's `message()`, the
+    /// start of its `Display`, Serde's rejection, the literal macro's
+    /// error): `IntervalMs: value not in 200..=60000`. `message` replaces
+    /// the ingress (`Value`) literal, `noun` its `{Type}: value` and the
+    /// `{Type}` of every other literal.
     pub(crate) fn panic(
         &self,
         failure: Failure,
     ) -> String {
-        let ty = &self.ty;
+        let lead = self.wording.noun.as_deref().unwrap_or(&self.ty);
         let subject = failure.name();
-        if failure == Failure::Parse {
-            let syntax = &self.syntax;
-            return match &self.verdict {
-                Some(verdict) => {
-                    format!("{ty}: {subject} {syntax} or value {verdict}")
-                }
-                None => format!("{ty}: {subject} {syntax}"),
-            };
-        }
-        if !failure.has_verdict() {
-            return format!("{ty}: {subject}");
-        }
-        let (before, after) = self.around_value(failure);
-        return format!("{}{after}", before.trim_end());
-    }
-
-    /// The two literals around the rejected value: `Display` writes
-    /// `IntervalMs: value `, the value, then ` not in 200..=60000`; the
-    /// literal macro quotes its constant (`` IntervalMs: `70000` not
-    /// in … ``).
-    pub(crate) fn around_value(
-        &self,
-        failure: Failure,
-    ) -> (String, String) {
-        let ty = &self.ty;
         let verdict = self.verdict();
         return match failure {
-            Failure::Literal => (format!("{ty}: `"), format!("` {verdict}")),
-            _ => (format!("{ty}: {} ", failure.name()), format!(" {verdict}")),
+            Failure::Value => match (&self.wording.message, &self.wording.noun)
+            {
+                (Some(message), _) => message.clone(),
+                (None, Some(noun)) => format!("{noun} {verdict}"),
+                (None, None) => format!("{}: {subject} {verdict}", self.ty),
+            },
+            Failure::Parse => {
+                let syntax = &self.syntax;
+                match &self.verdict {
+                    Some(verdict) => {
+                        format!("{lead}: {subject} {syntax} or value {verdict}")
+                    }
+                    None => format!("{lead}: {subject} {syntax}"),
+                }
+            }
+            _ if !failure.has_verdict() => format!("{lead}: {subject}"),
+            _ => format!("{lead}: {subject} {verdict}"),
         };
+    }
+
+    /// The literal before appended context: `failure`'s message and `: `.
+    pub(crate) fn head(
+        &self,
+        failure: Failure,
+    ) -> String {
+        return format!("{}: ", self.panic(failure));
     }
 }
 
@@ -956,6 +1009,15 @@ impl Validation {
         return Self {
             domain,
             callbacks: callbacks.collect(),
+        };
+    }
+
+    /// A validation without a domain whose callbacks' conditions the
+    /// caller wrote, in order.
+    pub(crate) fn calls(calls: Vec<TokenStream>) -> Self {
+        return Self {
+            domain: None,
+            callbacks: calls,
         };
     }
 
@@ -1361,8 +1423,27 @@ impl ValidationCfg {
     }
 }
 
-pub(crate) fn parse_callbacks(input: ParseStream) -> syn::Result<Vec<Path>> {
-    return Ok(one_or_list::<Path>(input)?.collect());
+/// `valid = check` or `valid = [a, b]`: integral callbacks, each a
+/// `fn(Raw) -> bool`. A callback that names a reason (`check -> Reason`)
+/// is text's.
+fn parse_callbacks(input: ParseStream) -> syn::Result<Vec<Path>> {
+    return Ok(one_or_list::<BoolCallback>(input)?.map(|it| it.0).collect());
+}
+
+/// An integral `valid` callback.
+struct BoolCallback(Path);
+
+impl Parse for BoolCallback {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let path = input.parse()?;
+        if input.peek(Token![->]) {
+            return input.span().fail(
+                "only `text` callbacks name a reason (`check -> Reason`); \
+                integral `valid` callbacks return `bool`",
+            );
+        }
+        return Ok(Self(path));
+    }
 }
 
 /// Fails with `message` at the generic parameters, else at the `where`
@@ -1707,7 +1788,9 @@ pub(crate) enum Key {
     LitName,
     LitPath,
     Math,
+    Message,
     Mod,
+    Noun,
     PanicAt,
     Precedes,
     Produce,
@@ -1745,7 +1828,9 @@ impl Named for Key {
         (Self::LitName, "lit_name"),
         (Self::LitPath, "lit_path"),
         (Self::Math, "math"),
+        (Self::Message, "message"),
         (Self::Mod, "mod"),
+        (Self::Noun, "noun"),
         (Self::PanicAt, "panic_at"),
         (Self::Precedes, "precedes"),
         (Self::Produce, "produce"),
@@ -1857,6 +1942,26 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Site::Text,
         Key::UnsafeCode,
         "`text` does not support `unsafe_code`",
+    ),
+    (
+        Site::Facet,
+        Key::Noun,
+        "`noun` is wrapper-wide and cannot be configured inside a facet",
+    ),
+    (
+        Site::Facet,
+        Key::Message,
+        "`message` is wrapper-wide and cannot be configured inside a facet",
+    ),
+    (
+        Site::Nested,
+        Key::Noun,
+        "noun belongs on the bitflag root, not in integral = [..]",
+    ),
+    (
+        Site::Nested,
+        Key::Message,
+        "message belongs on the bitflag root, not in integral = [..]",
     ),
 ];
 

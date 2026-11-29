@@ -484,7 +484,7 @@ mod parsing_formatting_serde {
         assert_tokens(&value, &[Token::F64(0.5)]);
         assert_de_tokens_error::<SerdeUnit>(
             &[Token::F64(2.0)],
-            "SerdeUnit: value not in 0.0..=1.0",
+            "SerdeUnit: value not in 0.0..=1.0: 2",
         );
     }
 }

@@ -654,3 +654,50 @@ mod typekin_friends {
         );
     }
 }
+
+#[cfg(test)]
+mod reasons {
+    use crate::text::Cfg;
+
+    #[test]
+    fn reason_callbacks_name_the_same_reason_type() {
+        let input = "valid = [a -> Reason, b -> Other]";
+        let parsed = syn::parse_str::<Cfg>(input);
+        assert!(parsed.is_err(), "{input}");
+        let error = parsed.unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "every reason callback of a text type names the same reason \
+            type, which its error carries; the first names `Reason`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("Other").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn reason_callbacks_may_share_the_reason_type() {
+        let input = "valid = [a -> Reason, b, c -> Reason]";
+        let parsed = syn::parse_str::<Cfg>(input);
+        assert!(parsed.is_ok(), "{input}");
+    }
+
+    #[test]
+    fn message_rejects_a_backtick_at_the_key() {
+        let input = r#"valid = a, message = "not a `name`""#;
+        let parsed = syn::parse_str::<Cfg>(input);
+        assert!(parsed.is_err(), "{input}");
+        let error = parsed.unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "failure messages never contain a quote or a backtick; remove '`'",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find(r#""not"#).unwrap(),
+            "{input}",
+        );
+    }
+}

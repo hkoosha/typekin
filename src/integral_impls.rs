@@ -286,7 +286,7 @@ impl Maker {
     }
 
     /// `Serialize` as the raw value; `Deserialize` reads the raw value and
-    /// validates it, rejecting with the type's `Value` message.
+    /// validates it, rejecting with the type's `Value` message and the value.
     pub(crate) fn make_serde(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Serde) {
             return TokenStream::new();
@@ -297,13 +297,13 @@ impl Maker {
         let serializer = self.target.fresh_ident("S");
         let deserializer = self.target.fresh_ident("D");
         let de = self.target.fresh_lifetime("de");
-        let message = self.message(Failure::Value);
+        let head = self.ctx.messages.head(Failure::Value);
         let result = self.construction(
             quote! { value },
             Check::Validate,
             OnInvalid::Err(quote! {
                 <#deserializer::Error as ::serde::de::Error>::custom(
-                    #message,
+                    ::core::format_args!("{}{}", #head, value),
                 )
             }),
         );

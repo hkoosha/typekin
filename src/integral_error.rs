@@ -1,7 +1,7 @@
 //! The error types of `error = Name`: the enum of fallible results, whose
 //! payload is never wider than the raw type, and `{Type}ParseError`,
 //! `FromStr`'s zero-sized error. Their messages are the type's failure
-//! literals; only `Display` formats, and only the rejected value.
+//! literals; only `Display` formats, appending the rejected value.
 
 use proc_macro2::{
     Ident,
@@ -104,8 +104,7 @@ impl Maker {
         let mut displays = TokenStream::new();
         if self.ctx.cfg.validation.has_validation() {
             let message = self.message(Failure::Value);
-            let (before, after) =
-                self.ctx.messages.around_value(Failure::Value);
+            let head = self.ctx.messages.head(Failure::Value);
             variants.extend(quote! {
                 /// Validation rejected the raw value.
                 Invalid(#el),
@@ -113,9 +112,8 @@ impl Maker {
             messages.extend(quote! { Self::Invalid(_) => #message, });
             displays.extend(quote! {
                 Self::Invalid(value) => {
-                    formatter.write_str(#before)?;
-                    ::core::write!(formatter, "{}", value)?;
-                    formatter.write_str(#after)
+                    formatter.write_str(#head)?;
+                    ::core::write!(formatter, "{}", value)
                 }
             });
         }
