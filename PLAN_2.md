@@ -1,280 +1,494 @@
-# PLAN_x: loose ends, known bugs, and future work
+# PLAN_2: typekin features requested by a downstream consumer
 
-Merged from PLAN_x.md (§1), PLAN_9.md (§2, §4), and PLAN_x.md (§3) on
-2026-11-29; §5 holds what PLAN_x.md left when it was dropped the same day (all
-its phases implemented; its decisions live in ADRs 0003 and 0036-0040, the plan
-itself in git history).
+These requests come from a medium-sized application that uses typekin
+throughout: about 60 wrappers (`int`, `nominal`, `counter`, `limit`, `point`,
+`float`, `text`). Each item below is code the consumer writes by hand today
+because typekin does not generate it. The examples are generic stand-ins for
+that code.
 
-- §1: loose ends found while reconstructing design history (see `adr/`).
-- §2: bugs found while reworking PLAN_x.md against the 2026-11-28 tree.
-- §3: error messages with your own wording, an idea only.
-- §4: the second domain (`refine`), moved out of PLAN_x.md as future work (the
-  user's answer to Q44, 2026-11-28).
-- §5: what PLAN_x.md left: deferred storage and unsafe forms, its future work,
-  and its labels that the ADRs cite.
+Follow the repository's own rules (`AGENTS.md`, `PHILOSOPHY.md`, the ADRs). That
+means: validation on every ingress, generated diagnostics for unsupported
+combinations, e2e tests in `src/e2e`, examples with checked-in expansions, and a
+new ADR (or an amendment) for every design decision. The syntax shown here is a
+proposal. Where it clashes with an existing convention, the convention wins;
+record the deviation in the ADR.
 
-## 1. Loose ends
+Priority: the gaps (§1) come before the new profiles (§2). Within each section,
+items are listed in order of value. G2 (`Within` declared on the source side) is
+deferred to `NOT_NOW.md`.
 
-Each item says what is missing, not how to fix it.
+---
 
-- **Prelude shadowing in generated code.** Bitflag emits bare `Option`,
-  `Result`, and `Iterator` (`src/bitflag.rs`, e.g. `from_bits`,
-  `try_as_known_bits_only`, `iter*`), so a caller type with one of those names
-  breaks or changes the expansion. Other families are unaudited. A fix and a
-  `test_shadowed_prelude.rs` test exist only in `git stash list`
-  (`stash@{0..2}`, based on an old tree); never landed.
-- **Fast-suite proof coverage.** Three `t_proof` tests were deleted when tests
-  moved to `typekin_testing` (proven division, proven core-int method, unproven
-  add keeps validation). Only the `test_slow` assembly tests cover them now.
-- **Bitflag `Neg`.** Since P1.1 a signed bitflag value type gets `Neg` by
-  default; `PLAN.md` §7 says to reject `Neg` on bitflag values and ship both
-  together. Not done.
-- **`konst` default vs Cargo feature unification.** The `nightly` feature flips
-  the default `konst` for every crate in the build, which seems to contradict
-  PHILOSOPHY.md ("enabling an unrelated feature must not silently require a new
-  nightly gate"). Needs a decision (ADR 0015).
-- **Dangling decision labels.** Code comments cite `(D3)`, `(D12)`, `(D13)`,
-  `(D16)`, `(D17)` from plans that were never committed; point them at ADR 0004
-  (D3), ADR 0006 (D12, D13, D17) and ADR 0015 (D16).
-- **`#[typekin::constructor]`** is still `#[doc(hidden)]` "experimental and
-  unfinished"; finish or remove.
-- **`PLAN_WITHIN.md`** paths and checkboxes are stale (README section and
-  `my_within` exist).
-- **Stale notes.** `arena/DEDUP.md` §3 still says the lossless-cast tables were
-  kept (code now uses range inclusion per pointer width) and its file paths are
-  outdated.
-- **Test recipes.** `just test-all` is an alias of `test-slow`, so it runs
-  neither the cross-target nor the wasm32 features.
-- **AArch64 opt-level z per-case crates** (`outlines()` in
-  `typekin_testing/src/machinery/asm.rs`): kept when z was opt-in; z is now part
-  of `test_slow`. Confirm it is still wanted.
-- **`test_hide`** may no longer exercise a private type hidden by `hide_in`
-  after the fixture move (flagged, unverified).
-- **`with_const_map_fn`** survives beside `konst_map` only for compatibility
-  (kept when `konst = nightly` started covering `map`), against the
-  no-compatibility rule in AGENTS.md.
-- **`packed` opaque-source message.** When a packed record is a field in a
-  window narrower than its `repr`, or a `Within` source, the "cannot prove"
-  reason names the internal callback
-  (`` `Inner`'s `valid = __typekin_packed_valid` is opaque to subdomain proofs ``).
-- **Optimization: unchecked `NonZero` construction under `unsafe_code = deny`.**
-  Under the default `unsafe_code = allow`, validated construction builds
-  `NonZero` storage with `new_unchecked` after a debug-build zero test (ADR
-  0039, U2). Under `deny` it still goes through `NonZeroX::new(raw)` and panics
-  on zero (`StoragePlan::storage_expression`, `src/integral.rs`). LLVM drops
-  that check only where it can derive `raw != 0` from the inlined validation:
-  `Code64` in `src/e2e/asm_case_domain_int.rs` (pinned to `deny`;
-  `domain = (-5..12 | 87..) & !{10} & !mul(3)` on `i64`) keeps a `test`/`je` and
-  a panic block, so its exact comparison against a hand-written probe is not in
-  `DOMAIN_INT_OPERATIONS`. Option: route zero into the existing rejection
-  (`Err`, `_or_panic`) instead of a separate panic; measure with the
-  `asm_case_*` probes.
-- **Optimization: `AsRef<raw>` on `NonZero` storage.** Borrowing the primitive
-  out of `NonZero` (or `Wrapping<NonZero>`) takes an `unsafe` pointer cast, so
-  `Cfg::settle_as_ref` turns `AsRef<raw>` off for that storage and rejects an
-  explicit `with = as_ref_`; `Step::steps_between` borrows a copy instead
-  (`&start.0.get()`). `impl From<&NonZero<T>> for &T` (`more_from_nonzero`,
-  marked stable in nightly 1.101) can restore `AsRef` without `unsafe` once
-  `rust-version` reaches the release that ships it; under the default
-  `unsafe_code = allow` the cast would also be possible now. Enum and narrow
-  storage reject `AsRef<raw>` for the same reason.
-- swap max with 0, zero it fits on Option
+## 1. Gaps in existing profiles and features
 
-## 2. Known bugs
+### G1. `counter`: a `checked_next()` form
 
-Status (2026-11-29): B1-B4 fixed by PLAN_x.md Phases 2 and 3, B5 by its ADR pass
-(ADR 0003 now states both corrections), all removed from this section
-(regression tests: `src/unit/t_integral.rs`
-`operation_helper_flags_are_unknown`,
-`rejects_range_where_overflow_is_reported`; `src/e2e/test_integral.rs`
-`sequential_step_forward_panics_with_its_overflow_message` and
-`sequential_shift_past_u32_amounts_overflows`; the `step` assembly case, whose
-`main` runs without overflow checks). The rest is not implemented.
+**Today.** A counter has `next()` and `saturating_next()`. At
+`panic_at = anything`, `next()` panics at the end of the domain. Below that
+setting it returns `Result<Self, Option<Raw>>` (`Result<Self, Name>` with
+`error = Name`). ADR 0037 gives every operation that can fail a `checked_op()`
+form returning `Option<T>`, but `next()` has none, and `saturating_next()` does
+not say that it stopped.
 
-Fix each bug below if it is still present when this plan is worked. For each
-entry:
+**Consequence.** To get a non-panicking increment, consumers switch the whole
+wrapper to `panic_at = arithmetic` and add `error = Name`. That changes the
+signature of every other operation too. Some then wrap it again in a
+hand-written `fn checked_next(self) -> Result<Self, MyError>`.
 
-1. check whether the bug is still present: read the code it names, then
-   reproduce it once;
-2. if it is gone, make sure a regression test covers it (add one if not), and
-   delete the entry;
-3. otherwise fix the root cause, with a regression test that fails on the old
-   behavior (AGENTS.md).
+**Needed.**
 
-Code references are to the 2026-11-28 tree.
+- `checked_next(self) -> Option<Self>`, generated wherever `fn_next` is
+  generated (`counter`, and other linear profiles with `with = fn_next`). It
+  returns `None` past the primitive maximum or the domain, at every `panic_at`
+  and `enforcement` setting. It never panics.
+- It must be `const` exactly when `next()` is (`konst_value`).
+- It is a flag, `fn_checked_next`, beside `fn_next` and `fn_saturating_next`:
+  `counter`'s preset turns it on, any linear profile may enable it, circular
+  profiles deny it.
 
-### B6. Gaps in the `#[track_caller]` rule
+**Acceptance.** e2e tests cover:
 
-- **Symptom.** ADR 0033 records that text's `try_insert`, `try_insert_str`,
-  `try_replace_range` and `try_truncate` carry `#[track_caller]`, but their
-  `String` call sits in a closure, so a panic there (an invalid index or char
-  boundary) still reports a location inside generated code. Packed's
-  `__typekin_packed_valid` is not marked at all.
-- **Where.** The text forwards in `src/text.rs` (`edit_forwards`); the packed
-  validation callback in `src/packed.rs`; the rule is `zz_lib::FnAttrs`.
-- **Still present (2026-11-29).** Under text `enforcement = strict` the index is
-  tested before the closure and panics at the caller's location; at the default
-  `invariant` the `String` call still panics inside the closure.
-- **Fix.** Make the `String` call reach the caller's location (no closure
-  between the attributed function and the panicking call), and apply `FnAttrs`
-  to packed's callback.
-- **Test.** e2e: a panic hook captures `PanicHookInfo::location()` and shows the
-  test's own file for each of the four text methods.
+- `checked_next` at the domain end and at the primitive end;
+- a domain with a hole, where the next value is invalid;
+- `panic_at = anything` and `panic_at = nothing`;
+- `#[typekin::counter(domain = 1..)] struct Rev(u64);` without `panic_at`, where
+  `Rev::try_make(u64::MAX).unwrap().checked_next() == None`.
 
-### B7. Text accepts `_(Self) -> Rel` and generates nothing for it (unverified)
+### G3. Failure messages in the consumer's words, and the domain as data
 
-- **Symptom.** [INFERENCE] Text accepts a self-only `Rel` friend
-  (`src/zz_friend.rs`, `TEXT`), but its comparisons come from `make_comparison`
-  (`src/text.rs`) unconditionally, so the declaration changes nothing. AGENTS.md
-  requires a targeted diagnostic rather than silently accepted configuration.
-  The e2e test (`src/e2e/test_text.rs`) only checks that validation is
-  preserved.
-- **Still present (2026-11-29).** PLAN_x.md Phase 10 added text `enforcement`
-  and `typekin` `Make` friends, but left `Rel` as it was.
-- **Fix, once confirmed.** Either the comparisons depend on the declaration (as
-  integral's do on `Rel`), or the declaration is rejected.
-- **Test.** Per the fix: `assert_not_impl!` without the declaration, or a
-  `src/unit` diagnostic.
+This is the design of the idea `PLAN.md` §3 records. This consumer is the
+concrete case.
 
-### Also listed in §1
+**Today.** Panic messages are the literal `{Type}: {subject} {verdict}`, for
+example `Percent: value not in 0..=100`. The generated error's `Display` puts
+the rejected value in the middle (`Percent: value 150 not in 0..=100`, built by
+`zz_lib::Messages::around_value`), and the literal macro's error quotes it in
+backticks (``Percent: `150` not in 0..=100``). A text set's verdict quotes its
+members as written (`not in {"tcp", "udp"}`, a raw string stays raw). Serde
+rejects an invalid value with `serde::de::Error::custom` and the panic literal,
+without the value. No generated item exposes the domain as data.
 
-Some loose ends in §1 are bugs too: bare prelude names in bitflag's expansion
-(prelude shadowing) and packed's opaque-source message naming an internal
-callback. They stay there, with the rest of that list.
+**Consequences.**
 
-## 3. Future work: error messages with your own wording
+1. User-facing messages (CLI, config files) must say
+   `retry limit not in 1..=10: 50`, not `RetryLimit: value not in 1..=10`. To do
+   that, consumers restate each type's range in a `macro_rules!`. They then add
+   `const _: () = assert!(T::try_make(MIN).is_ok() && T::try_make(MAX + 1)...)`
+   to keep the copy in sync with the declared domain.
+2. Text wrappers with a `valid` callback cannot tell *why* a value was rejected
+   (see G4). Consumers therefore hand-write `Serialize` and `Deserialize` only
+   to improve the error message.
+3. A message cannot be matched by prefix or embedded in a quoted log or JSON
+   field without escaping: the value sits mid-sentence, and the wording may
+   contain quotes and backticks.
 
-Status (2026-11-28): idea only, nothing designed or implemented.
+**Message format (a rule for every message typekin generates).** Messages are
+not freely formatted. Each one is a static part, optionally followed by context
+appended at the end:
 
-### 3.1 Goal
+```text
+{static}
+{static}: {context}
+```
 
-- Error messages with your own wording: typekin's errors name the type and range
-  (Percent: value 500 not in 0..=100), but you can't supply your own noun or
-  message. Adding that would delete the pixels! macro in face.rs (it restates
-  each range and adds const assertions to keep them in sync) and FaceText's
-  hand-written serde impls.
+- The static part comes first, always. It is a literal fixed at expansion per
+  type and failure kind: exactly today's panic literal
+  (`{Type}: {subject} {verdict}`, or its noun form below), and exactly what the
+  error's `message()` returns.
+- Context is append-only: a colon, a space, and then the context, at the end.
+  Nothing is inserted before or inside the static part, so `Display` always
+  starts with `message()`, and a consumer can match a failure with
+  `starts_with`.
+- Context is data, not wording: the rejected value (its `Display`), and in G4
+  the callback's reason. Where more than one segment is appended, each segment
+  gets its own colon and space, in an order fixed per failure kind and recorded
+  in the ADR.
+- Good: `RetryLimit: value not in 1..=10: 50`. Bad:
+  `RetryLimit: value 50 not in 1..=10`,
+  `value 50 is out of accepted range 1..=10`.
+- The wording typekin writes never contains a quote (`'`, `"`) or a backtick.
+  This covers the static part, the verdict, the noun, the separators, and
+  anything else typekin spells. Appended context is the consumer's data, written
+  verbatim without quoting or escaping; it is always last, so it needs no
+  delimiter.
+- One exception: a text set's verdict quotes its members, because an unquoted
+  list is ambiguous (an empty member, or one containing a comma, `{` or `}`).
+  Each member is written in `str`'s `Debug` form: `"` delimiters, with `"`, `\`
+  and control characters escaped, so a raw string literal is written escaped,
+  not as declared: `Proto: value not in {"tcp", "udp"}`.
+- Scope: typekin's own code. That is panics and const-evaluation panics of
+  generated code (the literal macro's error included), the generated errors'
+  `message()` and `Display`, `{Type}ParseError`, and the message typekin passes
+  to `serde::de::Error::custom`. Expansion-time macro diagnostics are not
+  covered. Serde's own errors (``invalid type: string "x", expected u8``, from
+  the primitive's `Deserialize`) and what a format adds around typekin's message
+  (`at line 1 column 9`) are serde's and may contain backticks and quotes;
+  typekin writes no code to rewrite or avoid them. The rule binds every later
+  item too (G4, P1–P6).
+- Consequences for today's output:
+  - the error `Display` moves the value to the end
+    (`Percent: value not in 0..=100: 150`); `around_value` goes away;
+  - the literal macro drops the backticks and appends the literal's tokens:
+    `Percent: literal not in 0..=100: 150` (still a `concat!` of literals);
+  - a text set's verdict writes each member in `Debug` form instead of its
+    tokens as declared;
+  - typekin's Serde rejection appends the value like the error's `Display`.
 
-### 3.2 Open points
+**Needed.**
 
-- ADR 0035 makes every panic message a literal `{Type}: {subject} {verdict}`
-  that is never formatted and never carries the value, so today's message reads
-  `Percent: value not in 0..=100`, without `500`. The design has to say whether
-  your own wording stays a literal without the value, or whether it reopens ADR
-  0035.
-- `face.rs` and `FaceText` are not in this repository. Name the consumer crate
-  they come from, so that the design can check that it covers both uses: the
-  ranges `pixels!` restates, and the serde impls.
-- Serde still reports `"invalid value"` (ADR 0035 leaves its move to `Messages`
-  to a later plan). Your own wording reaching Serde's errors would cover that
-  too.
+- An optional per-wrapper `noun = "retry limit"` (or `message = "..."`, which
+  replaces the whole static part). In the ingress message it replaces
+  `{Type}: value` (`retry limit not in 1..=10`); elsewhere it replaces `{Type}`
+  (`retry limit: operation result not in 1..=10`). It applies to panic messages,
+  the generated error's `message()` and `Display`, and Serde errors. The string
+  is static: no placeholders, and a `'`, `"`, or backtick in it is an expansion
+  error at the key.
 
-## 4. Future work: the accepted domain (`refine`)
+- Amend ADR 0035's "never formatted, never carries the value": panic literals
+  stay as they are (static part only, never formatted, no value). The generated
+  *error type's* `Display` and typekin's Serde rejection append the rejected
+  value as context, following the format above. Record why the panic does not.
 
-Moved from PLAN_x.md (§3.8, L28, L30, Q38, ADR 0041) on 2026-11-28 (Q44). Its
-reason in PLAN_x.md was to let a consumer optimize before a signature changes at
-`total`. Under PLAN_x.md L44 and ADR 0028 no signature depends on a proof: at
-`panic_at = anything` every regular form returns `T`, and below it nothing is
-proven. Narrowing `domain` itself already gives the optimization. What a second
-domain would still add: validation and storage follow a narrower domain while
-what dependents see stays the wider one.
+- typekin's Serde rejection uses the same wording, noun included.
 
-### 4.1 Design (2026-11-08, adjusted 2026-11-28)
+- Publish the domain as items the consumer can use:
+  - `const MIN: Self` and `const MAX: Self` (the smallest and largest valid
+    values) on integral and float wrappers with a domain;
+  - `const DOMAIN: &'static str`, the domain as written. It obeys the same
+    no-quote rule (the integral and float domain grammar has no quotes).
 
-A type would have two domains: the API domain, written `domain`, and the
-accepted domain, written `refine`.
+  With these, a consumer can build its own messages without restating the range,
+  and the const assertions go away.
 
-| Domain          | Decides                                                                                                                                                                                                          |
-|-----------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| API domain      | what other types see: the published `Within` form and 8-bit table (Q38), the "Cannot fail validation" doc lines, what `prove = [...]` is checked against                                                        |
-| accepted domain | validation and optimization: every ingress (`try_make`, `of`, parsing, Serde, literal macros), result validation, which runtime checks proofs remove, enum storage's hull, `NonZero` inference, U1's assumptions |
+**Acceptance.**
 
-- **Subset rule.** `refine` must be a subset of `domain`, equal or proper.
-  Expansion checks it at every pointer width with the `Form` subset check
-  (`subset`, as `primitive_verdict` uses it, `src/integral_within.rs:320-360`)
-  and fails with a counterexample otherwise. Without `refine` the two are equal,
-  which is today's single `domain`.
-- **Callbacks.** `valid` callbacks belong to `domain`, where they block proofs
-  as today. A value must pass them in both domains.
-- **The catch, documented as the consumer's decision.** Values the API domain
-  admits but the accepted domain rejects are no longer accepted: `try_make`
-  returns `Err` for them, `of` panics, and deserializing them fails.
-- **Storage is layout.** `NonZero` inference (and enum storage) follow the
-  accepted domain, so narrowing it can change `size_of::<Option<W>>()`.
+- e2e tests show the custom wording in `try_make`'s error `Display`, in the
+  panic of `of`/`make`, and in a `serde_json` deserialization error.
+- e2e tests show that the error's `Display` is its `message()` followed by a
+  colon, a space, and the value, for an integral and a float wrapper (text's
+  error stays zero-sized and carries no value until G4).
+- e2e tests show that no generated message contains `'`, `"`, or a backtick
+  outside a text set's members: the literal macro's error, typekin's Serde
+  rejection, and a `{Type}ParseError`, each its own test.
+- An e2e test shows a text set's verdict with a member that holds a quote, a
+  comma, and a brace, written escaped in `Debug` form.
+- A unit test shows that a `noun` (or `message`) containing a quote or a
+  backtick is rejected at the key.
+- `MIN`, `MAX` and `DOMAIN` are tested for a single interval, a union, and a
+  domain with holes. `MIN` and `MAX` are the smallest and largest valid values,
+  which are always members of a resolved domain. Like `FIRST`, they cannot be
+  found at expansion when `valid` callbacks are present: omit them there and
+  require `without = ...` as `FIRST` does.
 
-Worked example: `struct Pct(u8)` with `domain = ..=100`, at
-`panic_at = anything`:
+### G4. Text `valid` callbacks that explain the rejection
 
-| `refine`        | `a \| b`                              | `a & b`                                            |
-|-----------------|---------------------------------------|----------------------------------------------------|
-| none (`..=100`) | `Pct`, validated: results reach `127` | `Pct`, `_proven`: at most `min(a, b)`              |
-| `..=63`         | `Pct`, `_proven`: closed over `..=63` | `Pct`, `_proven`                                   |
-| `1..=100`       | `Pct`, validated                      | `Pct`, validated: `1 & 2 = 0` is outside `1..=100` |
+**Today.** Text `valid` callbacks are `fn(&str) -> bool`. `try_from_str` returns
+`Result<Self, ()>`, or the generated error, which carries no reason.
 
-### 4.2 Open question
+**Consequence.** For "contains `§`, which is not allowed: use letters, digits
+and …", consumers keep a second function that finds the offending character.
+They call it again in a `map_err` and in hand-written Serde impls.
 
-- **Q38. Which domain other types see.** Options:
-  - the API domain (recommended). It is a sound over-approximation of every
-    value the type holds, and narrowing the accepted domain never changes what
-    dependents compile against;
-  - the accepted domain. Dependents prove more, but a source's narrowing or
-    widening changes their proofs.
+**Needed.** Also accept `valid = check` where `fn check(&str) -> Result<(), R>`
+and `R: Display`. The generated error (with `error = Name`) carries `R`. Its
+`Display` appends the reason as G3's context, after the static part:
+`Username: value rejected by check: contains §, which is not allowed`. The
+reason is the consumer's text, so G3's no-quote rule does not apply to it.
+typekin's Serde rejection appends the same reason. Panics keep the static part
+only (G3): `Username: value rejected by check`. Integral `valid` callbacks could
+take the same form, but text is the priority.
 
-### 4.3 Work, when taken up
+**Acceptance.** e2e tests: a `Result`-returning callback's reason is appended to
+the `try_make` error's `Display` and to the Serde error; the `of` panic message
+is the static part without the reason. `bool` callbacks keep working unchanged.
 
-1. Parse `refine` beside `domain` (`ValidationCfg::parse_attr`,
-   `src/zz_lib.rs:1211-1223`) and resolve both (`ValidationCfg::resolve`,
-   `:1044-1062`).
-2. Check at expansion that `refine` is a subset of `domain` at every pointer
-   width; fail with a counterexample otherwise, or with a targeted diagnostic
-   where the forms cannot decide it.
-3. Route validation, proofs and storage choice through the accepted domain, and
-   the published `Within` constants, doc lines and `prove` through the API
-   domain (per Q38).
-4. Tests: `src/unit` for the subset diagnostic, equal domains accepted, and
-   `valid` beside `refine`; e2e for the catch (a value in `domain` but not in
-   `refine` is rejected by `try_make`) and for a dependent's `Within` proof that
-   keeps compiling after a narrowing.
-5. Docs: the catch of narrowing, in `src/lib.rs` (README only if asked); an
-   example with its expansion.
-6. A new ADR for the two domains, and ADR 0006 (domain language) for `refine`
-   and its subset check.
-7. Later: const-callable `valid` callbacks in `refine`, if rustc can evaluate
-   them to prove the subset.
+---
 
-## 5. Left from PLAN_x.md
+## 2. Missing profiles
 
-PLAN_x.md (check levels, operation forms, removing checks) was implemented in
-full and dropped on 2026-11-29. These items were outside its phases or were
-deferred by its answers.
+### P1. Text profiles: declarative constraints
 
-### 5.1 Deferred forms
+**Today.** Text accepts either a literal `domain = {"a", "b"}` or opaque `valid`
+callbacks. Real-world text types mostly differ by length and allowed characters.
+Each one gets a hand-written callback:
 
-- **U6, pattern-type storage** (Q27: "U6 later"; ADR 0039). Storage whose type
-  carries the domain as a pattern type, so that rustc and LLVM know it at any
-  hull size where enum storage stops at 4 096 values. Only behind the crate's
-  `nightly` Cargo feature: pattern types are an incomplete internal rustc
-  feature. Needs `unsafe_code = allow`, a `debug_assert!` of its fact as U1-U5
-  have, and an assembly case against U1's `assert_unchecked`.
-- **Niche storage (ADR 0034, settling Q22).** Accepted, not implemented: an
-  opt-in storage (working name `with = niche_storage`) for a domain that
-  includes 0 and excludes some value at every pointer width; it maps one
-  excluded value onto 0 and stores the result in `NonZero*`, so that `Option<W>`
-  gets a niche. ADR 0011 and ADR 0038 reserve its place in the storage
-  precedence (enum, `NonZero`, niche, `Wrapping`); `StoragePlan` would gain it
-  as another `Base` arm. The §1 note "swap max with 0" is the same idea.
+| Shape seen in practice | Hand-written rule today |
+| --- | --- |
+| Display name | 3..=30 bytes, ASCII alphanumeric or ` `, `-`, `_` |
+| Protocol token | non-empty, ASCII alphanumeric or ``!#$%&'*+-.^_`|~`` |
+| Lower-case token | same as the protocol token, plus no ASCII upper-case |
+| Identifier from an external tool | 1..=128 printable ASCII, without `/` or `"` |
+| Free text from a device | at most 4096 bytes, no NUL |
+| Header-like value | no control characters except tab |
+| OS path or port name | non-empty, no NUL |
 
-### 5.2 Future work named by PLAN_x.md §13
+Because a callback is opaque, typekin cannot:
 
-- **Friends' domains below `panic_at = anything`.** How `of` could learn and
-  check the domain of a friend that is neither a typekin type nor a primitive,
-  so that such a friend keeps `of` below `panic_at = anything` too (today `of`
-  over such friends becomes `try_of`; `Within` friends keep `of`).
-- **Serde messages** and **`refine`**: §3.2 and §4.
+- name the offending character or the length in the error (compare G4);
+- prove that one text type fits inside another for `typekin` text friends.
+  Implication works only for literal domains, and a target with `valid`
+  callbacks is never implied.
 
-### 5.3 References to PLAN_x.md
+**Needed.** Declarative text constraints, usable together with each other and
+with `valid`:
 
-ADRs 0003-0040, PLAN_x.md and this file cite PLAN_x.md sections and its decision
-labels (L1-L44, R1-R14, Q10-Q44). With the file deleted they resolve only
-through git history. Decide whether that is enough, or whether each ADR should
-restate the labels it relies on (as ADR 0003 restates its evidence table) and
-drop the PLAN_x.md references.
+```rust
+#[typekin::text(len = 3..=30, chars = [ascii_alphanumeric, ' ', '-', '_'])]
+pub struct DisplayName(String);
+
+#[typekin::text(len = 1.., chars = [ascii_graphic], forbid = ['/', '"'])]
+pub struct ToolId(String);
+
+#[typekin::text(len = ..=4096, forbid = ['\0'])]
+pub struct DeviceText(String);
+
+#[typekin::text(forbid = [ascii_control], allow = ['\t'])]
+pub struct FieldValue(String);
+```
+
+- `len`: a byte-length range, using the integral range syntax.
+- `chars`: allowed characters, given as `char` literals and named classes. The
+  class names are the `char::is_ascii_*` method names, plus `ascii`.
+- `forbid`: characters or classes that are never allowed. `allow` lists
+  exceptions that win over `forbid`.
+- Optional `case = lower | upper` (no characters of the other case).
+- Validation is one pass over the bytes. It is ASCII-fast where every class
+  involved is ASCII.
+- The generated error says which constraint failed, in G3's format. The static
+  part names the constraint by its key and never lists its characters (they
+  would need quotes): `DisplayName: length not in 3..=30`,
+  `DisplayName: character not allowed by chars`,
+  `ToolId: character not allowed by forbid`. The context is the length found or
+  the first rejected character: `DisplayName: length not in 3..=30: 42`,
+  `ToolId: character not allowed by forbid: /`. The byte offset is a field of
+  the error, not part of the message. Serde uses the same text.
+- Text implication for `typekin` text friends: a source whose length range and
+  character set are subsets of the target's implies the target. That applies
+  when the target has no `valid` callback; otherwise only the declarative part
+  is implied.
+- Mutating methods (`try_insert`, `map`, …) revalidate as today.
+- Possibly provide named presets on top: `token` (the RFC 9110 token), `label`
+  (DNS label rules), `printable`. Decide in the ADR which presets, if any, are
+  worth having.
+
+**Acceptance.**
+
+- e2e tests for each constraint, the combined error messages, and Serde.
+- A `typekin` text friend between two declarative types skips validation (an
+  absence test). It still validates when the target is wider in length but
+  narrower in characters.
+- An example with its expansion.
+
+### P2. Parsed text: `parsed = T`
+
+**Today.** A frequent text type means "a string that parses as `T`", such as a
+socket address, a URL or a host. The validator is `|s| s.parse::<T>().is_ok()`.
+The consumer then writes
+`fn value(&self) -> T { self.parse().unwrap_or_else(|_| unreachable!()) }`,
+parsing a second time behind an `unreachable!`.
+
+**Needed.**
+
+```rust
+#[typekin::text(parsed = std::net::SocketAddr, valid = nonzero_port)]
+pub struct BindAddress(String);
+
+let address: SocketAddr = bind.parsed();   // infallible
+```
+
+- `parsed = T` with `T: FromStr`. Validation is `T::from_str(s).is_ok()`, and it
+  combines with `valid` and the P1 constraints. The `valid` callbacks may take
+  `&T` instead of `&str`: decide in the ADR.
+- `parsed(&self) -> T` is infallible. Choose between re-parsing (no layout
+  change, `T` needs no `Clone`) and storing `T` beside the `String` (layout
+  change, so it is not `repr(transparent)`). Re-parsing is the safe default. An
+  opt-in `with = store_parsed` is an option.
+- The `FromStr` error's `Display` is appended as G3's context:
+  `BindAddress: text not a SocketAddr: invalid socket address syntax`. Panics
+  keep the static part only (compare G4).
+
+**Acceptance.**
+
+- e2e tests: `parsed()` round trip, the `try_make` error's `Display` and the
+  Serde error ending in `T::Err`'s text, and the `of` panic without it.
+- A type whose `FromStr` is not deterministic is the consumer's problem.
+  Document that.
+
+### P3. `duration`: a bounded `Duration` counted in whole units
+
+**Today.** Typekin wraps primitives, `String` (`text`) and bit-packed structs
+(`packed`), not `Duration`. Configuration and protocol fields holding a
+`Duration` "as whole milliseconds in 1..=300_000" or "as whole seconds in
+1..=86_400" need a hand-written const-generic Serde helper:
+`Whole<UNIT, MIN, MAX>` with `from_count`, `count`, `parse`, `serialize`,
+`deserialize`, and `_option` variants. Every field uses it through
+`#[serde(with = "...")]`.
+
+**Needed.**
+
+```rust
+#[typekin::duration(
+    unit = millis,
+    domain = 1..=300_000,
+    with = [serde, from_str, display],
+)]
+pub struct Timeout(core::time::Duration);
+
+let t = Timeout::try_from_count(500)?;          // 500 ms
+let d: Duration = t.into();                     // also t.get()
+assert_eq!(t.count(), 500);
+Timeout::try_make(Duration::from_micros(1500)); // Err: not whole millis
+```
+
+- `unit = nanos | micros | millis | secs | mins | hours`. `domain` is written in
+  counts of that unit, using the integral domain language (ranges, holes,
+  unions).
+- Construction: `try_from_count(u64)`, `try_make(Duration)` (rejects durations
+  that are not whole multiples of the unit, never rounds), `of` for friends, and
+  literal macros as for integral.
+- Access: `count() -> u64`, `get() -> Duration`, and `From<Self> for Duration`.
+- Ordering, `Eq` and `Hash`. Comparison with `Duration` as an opt-in `Rel`.
+- Arithmetic: off by default. If enabled, follow the `sequential` profile
+  (checked, then validated), with `checked_*` forms (ADR 0037).
+- Serde writes the integer count and reads an integer count. Rejections follow
+  G3, with the unit in the static part and the value appended:
+  `Timeout: millis not in 1..=300000: 500000`, and
+  `Timeout: duration not a whole number of millis: 1.5ms` (the context is the
+  `Duration`'s `Debug` form, since it has no `Display`). The G3 noun replaces
+  `Timeout` as for integral.
+- `from_str` parses a plain decimal count. Whether to also accept a suffix
+  (`500ms`) is for the ADR.
+- Also emit a Serde "with" module, `Timeout::serde`, so a plain `Duration` field
+  (and `Option<Duration>`) can use the same format without changing the field's
+  type. Consumers migrate in steps.
+- `const` support as for integral (`konst`).
+
+**Acceptance.**
+
+- e2e tests: unit conversion at both ends of `u64` (no overflow in
+  `count * unit`), rejecting non-whole durations, Serde round trip and errors,
+  the `Option` Serde module, `no_std`.
+- An example with its expansion.
+
+### P4. `bytes`: fixed-width byte identifiers
+
+**Today.** Hardware and protocol identifiers are often `[u8; N]` written as `2N`
+hex digits (serial numbers, UIDs, MAC-like values). Integral wrappers cannot
+hold arrays, and `fmt_hex_lower` forwards to the primitive's `LowerHex`, so it
+is not fixed-width. Consumers hand-write `from_bytes`, `bytes`, a zero-padded
+hex `Display`, a `FromStr` (exact length; upper- or lower-case digits) and Serde
+through the string.
+
+**Needed.**
+
+```rust
+#[typekin::bytes(len = 12, fmt = hex_lower, with = [serde, from_str, display])]
+pub struct DeviceUid([u8; 12]);
+
+let uid = DeviceUid::from_bytes(raw);   // const
+assert_eq!(uid.to_string().len(), 24);
+let back: DeviceUid = "00A1…".parse()?; // accepts either case
+```
+
+- The field is `[u8; N]`.
+- `fmt = hex_lower | hex_upper` is the first version. Base32/64 later, if ever.
+- `from_bytes` and `bytes` are `const`. `Copy`, `Eq`, `Ord`, `Hash` and `Debug`
+  (the hex form).
+- `FromStr` and Serde reject a wrong length or a non-hex digit, following G3:
+  `DeviceUid: text not 24 hex digits: 23` (the length found appended) and
+  `DeviceUid: character not a hex digit: g` (the first offending character
+  appended).
+- Optional `valid` callback on `&[u8; N]` (for example, "not all zero"),
+  validated on every ingress.
+- No allocation in `Display` or `FromStr`.
+
+**Acceptance.** e2e tests: round trip, both cases accepted, length and digit
+errors, Serde, `no_std`, the `valid` callback.
+
+### P5. Rescaling between bounded types, and clamping constructors
+
+**Today.** Bounded integers often express the same quantity on different scales:
+0..=255 (a colour channel), 0..=100 (a percentage), a float fraction. Consumers
+write the conversions by hand: `((v * 100 + 127) / 255) as u8` followed by
+`try_make(..).expect("cannot fail")`, and
+`try_make(x.clamp(0.0, 100.0) as u8).ok()`. The arithmetic is easy to get wrong
+(intermediate overflow, rounding direction), and the `expect` is never proven.
+
+**Needed.**
+
+1. A rescale friend capability, proven at expansion like `Within`:
+
+   ```rust
+   #[typekin::int(domain = 0..=100, friend = _(Channel) -> Rescale)]
+   pub struct Percent(u8);
+   // Percent::rescale(channel): maps Channel's hull linearly onto Percent's hull,
+   // rounding half away from zero, computed in a wide enough intermediate type.
+   ```
+
+   - It needs a single-interval domain on both sides; anything else is an error.
+   - The rounding mode is configurable (`round = half_away | floor | ceil`),
+     with `half_away` as the default.
+   - The result needs no validation by construction (document it as "Cannot fail
+     validation").
+   - If G2 (deferred, `NOT_NOW.md`) lands, the declaration can also sit on the
+     source side across crates.
+
+2. Clamping constructors on integral and float wrappers whose domain is a single
+   interval:
+   - `make_clamped(raw) -> Self`;
+   - `from_f64_clamped(f64) -> Option<Self>` for integers. It rounds half away
+     from zero and returns `None` only for NaN.
+
+   Neither is generated for domains with holes, because clamping into a hole has
+   no single answer.
+
+**Acceptance.**
+
+- An exhaustive test for 8-bit-to-8-bit rescaling under every rounding mode,
+  checked against a reference written with `f64`/`i128`.
+- A `u64`-to-`u8` rescale: no intermediate overflow.
+- Clamping at both ends; NaN, ±∞.
+
+### P6. `version`: a format or protocol version
+
+**Today.** File formats and RPC protocols carry a version number. Consumers use
+`nominal` without a `domain` on purpose, so that deserializing an unknown
+version succeeds: a validated type fails inside the deserializer
+(`FormatVersion: value not in 1..=2`, without the version found), before the
+code can report its own "unsupported version N; this build reads 1..=2" or fall
+back. Each one adds a `CURRENT` constant and a hand-written support check.
+
+**Needed.**
+
+```rust
+#[typekin::version(supported = 1..=2, current = 2, with = [serde, display])]
+pub struct FormatVersion(u16);
+
+FormatVersion::CURRENT;                 // 2
+let v: FormatVersion = /* deserialized: any u16 */;
+// Err: FormatVersion: version not in 1..=2: 7
+v.require_supported()?;
+v.is_supported();
+```
+
+- Every raw value is constructible and deserializable. `supported` is a separate
+  domain (the integral domain language), not a validation domain.
+- `current` must lie in `supported`, checked at expansion.
+- `CURRENT`, `is_supported()`, and `require_supported() -> Result<Self, E>`,
+  where `E` is generated and carries the found value. Its `Display` follows G3:
+  the static part names the supported set, the found value is appended
+  (`FormatVersion: version not in 1..=2: 7`). Make `E` configurable with
+  `error = Name`.
+- `nominal` semantics, plus `Ord` (versions compare). No arithmetic.
+
+**Acceptance.** e2e tests: an unsupported value deserializes and is then
+rejected by `require_supported` with the expected message; `current` outside
+`supported` fails expansion; Serde round trip.
+
+---
+
+## 3. Out of scope
+
+- Runtime-dependent bounds, such as a value whose maximum depends on another
+  field selected at run time. Leave them to the consumer.
+- Anything about the consumer's own types beyond the shapes described here.
