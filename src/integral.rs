@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::{
     BTreeMap,
     BTreeSet,
@@ -39,7 +40,10 @@ use crate::integral_cfg::{
     Translation,
     translate,
 };
-use crate::integral_proof::ProofMemo;
+use crate::integral_proof::{
+    ProofMemo,
+    Proving,
+};
 use crate::integral_within::WithinProof;
 use crate::zz_conv::{
     OperatorOutput,
@@ -1525,6 +1529,8 @@ pub(crate) struct Maker {
     pub(crate) within: Vec<(Friend, WithinProof)>,
     /// The closure proofs already run.
     pub(crate) proofs: ProofMemo,
+    /// The domain proofs read now (`Maker::on_api`).
+    pub(crate) proving: Cell<Proving>,
 }
 
 impl Maker {
@@ -1553,6 +1559,7 @@ impl Maker {
             empty_friend_checks: TokenStream::new(),
             within: Vec::new(),
             proofs: ProofMemo::default(),
+            proving: Cell::default(),
         };
 
         // Built-in friendships may add capabilities to an explicit empty list.
@@ -1942,11 +1949,12 @@ impl Maker {
     }
 
     /// The least and the greatest value an integer wrapper can hold at each
-    /// width, from its domain: `None` where the value field is visible (any
-    /// raw value can be stored), under `enforcement = lax` (release builds
-    /// store values outside the domain), without a domain, or where the
-    /// domain has no form. `valid` callbacks only reject more, so the
-    /// domain's bounds hold beside them.
+    /// width, from its API domain: `None` where the value field is visible
+    /// (any raw value can be stored), under `enforcement = lax` (release
+    /// builds store values outside the domain), without a domain, or where
+    /// the domain has no form. `valid` callbacks only reject more, so the
+    /// domain's bounds hold beside them, and so does `refine` (ADR 0041):
+    /// the generated conversions are API and do not follow it.
     pub(crate) fn held(&self) -> [Option<(Int, Int)>; Width::COUNT] {
         return Width::ALL.map(|width| {
             if self.ctx.cfg.visible_value
@@ -1955,7 +1963,7 @@ impl Maker {
             {
                 return None;
             }
-            let domain = self.ctx.cfg.validation.resolved()?;
+            let domain = self.ctx.cfg.validation.api_resolved()?;
             let form = domain.values(width).ok()?;
             let lo = form.pieces.iter().map(|it| it.lo).min()?;
             let hi = form.pieces.iter().map(|it| it.hi).max()?;

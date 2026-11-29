@@ -1022,6 +1022,12 @@ impl Cfg {
                         `unsafe_code`",
                     );
                 }
+                if let Some(refine) = &self.validation.refine {
+                    return refine.span.fail(
+                        "`refine` requires an integer type; narrow the float \
+                        `domain` itself",
+                    );
+                }
                 if !self.profile.iter().all(Profile::accepts_float)
                     || !self.facets.iter().all(|facet| {
                         return facet

@@ -106,6 +106,11 @@ mod within {
     }
 
     #[test]
+    fn within_refutes_a_target_narrower_than_the_api_domain() {
+        assert_rejected(&CHECKED, &WITHIN_REFINED_SOURCE);
+    }
+
+    #[test]
     fn within_refutes_a_value_outside_the_raw_range() {
         assert_rejected(&CHECKED, &WITHIN_OUTSIDE_RAW_RANGE);
     }

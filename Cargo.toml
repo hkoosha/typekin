@@ -185,3 +185,9 @@ path = "examples/my_error.rs"
 [[example]]
 name = "my_error_exp"
 path = "examples/my_error_exp.rs"
+[[example]]
+name = "my_refine"
+path = "examples/my_refine.rs"
+[[example]]
+name = "my_refine_exp"
+path = "examples/my_refine_exp.rs"

@@ -29,6 +29,7 @@ use crate::zz_friend::Friend;
 use crate::zz_lib::{
     Konsts,
     Named as _,
+    ValidationCfg,
 };
 use crate::zz_profile_integral::{
     Arithmetic,
@@ -46,7 +47,21 @@ use crate::zz_values::{
 };
 
 /// The closure proofs a `Maker` already ran, each with its answer.
-pub(crate) type ProofMemo = RefCell<Vec<((ClosureOp, Rhs, Policy), bool)>>;
+pub(crate) type ProofMemo =
+    RefCell<Vec<((Proving, ClosureOp, Rhs, Policy), bool)>>;
+
+/// The domain closure proofs read (ADR 0041). Proofs that remove checks
+/// or choose `_proven` read the accepted domain; the "Cannot fail
+/// validation" doc lines and `prove` also ask the API domain, which
+/// `Maker::on_api` selects while it asks.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum Proving {
+    /// `refine`, else `domain`: what validation checks.
+    #[default]
+    Accepted,
+    /// `domain`: what other types see.
+    Api,
+}
 
 /// The intervals per width a domain may have for proofs by default
 /// (ADR 0003, Q11).
@@ -57,6 +72,27 @@ const DEFAULT_BUDGET: usize = 8;
 const MAX_BUDGET: usize = 16;
 
 impl Maker {
+    /// The validation proofs read: the accepted domain's, or the API
+    /// domain's while `on_api` asks.
+    pub(crate) fn proof_validation(&self) -> &ValidationCfg {
+        let validation = &self.ctx.cfg.validation;
+        return match self.proving.get() {
+            Proving::Accepted => validation,
+            Proving::Api => validation.api_view(),
+        };
+    }
+
+    /// `ask`, with every proof it runs reading the API domain.
+    pub(crate) fn on_api<T>(
+        &self,
+        ask: impl FnOnce() -> T,
+    ) -> T {
+        let before = self.proving.replace(Proving::Api);
+        let answer = ask();
+        self.proving.set(before);
+        return answer;
+    }
+
     /// A unary operator of a valid value is always valid: by a closure
     /// proof under the profile's arithmetic, and `-x` also by the domain's
     /// symmetry.
@@ -70,7 +106,7 @@ impl Maker {
             return false;
         };
         let structural =
-            operator.op == Op::Neg && self.ctx.cfg.validation.neg_closed();
+            operator.op == Op::Neg && self.proof_validation().neg_closed();
         return self.validated_closed(structural, op, policy);
     }
 
@@ -106,7 +142,7 @@ impl Maker {
     /// the domain's shape: one interval up to the type's maximum.
     pub(crate) fn next_proven(&self) -> bool {
         return self.proofs_available()
-            && self.ctx.cfg.validation.successor_closed();
+            && self.proof_validation().successor_closed();
     }
 
     /// Every result of `op` on valid operands is valid at every width, by a
@@ -123,12 +159,12 @@ impl Maker {
         {
             return false;
         }
-        let key = (op, rhs, policy);
+        let key = (self.proving.get(), op, rhs, policy);
         let known = self.proofs.borrow().iter().find(|it| it.0 == key).copied();
         if let Some((_, proven)) = known {
             return proven;
         }
-        let proven = self.ctx.cfg.validation.resolved().is_some_and(|it| {
+        let proven = self.proof_validation().resolved().is_some_and(|it| {
             return self.within_budget(it)
                 && it.closure(op, rhs, policy) == Closure::Proven;
         });
@@ -258,7 +294,7 @@ impl Maker {
                 return false;
             };
             let structural =
-                operator.op == Op::Neg && self.ctx.cfg.validation.neg_closed();
+                operator.op == Op::Neg && self.proof_validation().neg_closed();
             return self.validated_closed(structural, op, policy);
         }
         return self.proof_under(operator, policy).covers(slot);
@@ -294,20 +330,37 @@ impl Maker {
         return OperatorProof { full, same };
     }
 
-    /// The doc line of a generated item whose result cannot fail validation.
+    /// The doc line of a generated item whose result cannot fail
+    /// validation: `proven` over the accepted domain, and where `refine`
+    /// narrows `domain`, also over the API domain, which `api` asks (a
+    /// proof question `on_api` runs). The line promises what dependents
+    /// see, so it names the API domain and never follows `refine` alone.
     pub(crate) fn proof_doc(
         &self,
         proven: bool,
+        api: impl FnOnce() -> bool,
     ) -> TokenStream {
-        if !proven {
+        let validation = &self.ctx.cfg.validation;
+        if !proven || (validation.refined() && !self.on_api(api)) {
             return TokenStream::new();
         }
         let doc = format!(
             " Cannot fail validation: every result lies in the domain `{}` \
             at every pointer width (proven by typekin at expansion).",
-            self.ctx.cfg.validation.domain_text(),
+            validation.api_domain_text(),
         );
         return quote! { #[doc = #doc] };
+    }
+
+    /// `proof_doc` of an operator form `slot_proven` decides.
+    pub(crate) fn slot_proof_doc(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+    ) -> TokenStream {
+        return self.proof_doc(self.slot_proven(operator, slot), || {
+            return self.slot_proven(operator, slot);
+        });
     }
 
     /// `prove = [...]`: every listed operation must be proven closed, or
@@ -344,7 +397,8 @@ impl Maker {
             prove_expression(&self.target.ident, name, &target, &rhs_text);
         self.check_prove_prerequisites(item)?;
 
-        let validation = &self.ctx.cfg.validation;
+        // `prove` promises what dependents see: the API domain.
+        let validation = self.ctx.cfg.validation.api_view();
         if target.structural.is_some_and(|it| it.closed(validation)) {
             return Ok(());
         }
