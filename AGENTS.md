@@ -112,6 +112,13 @@ constness, and runtime cost as API behavior.
 
 ## Development rules
 
+- Never change git state. Agents may query git (`status`, `log`, `diff`, `show`,
+  `blame`, `ls-files`, …) but never run a command that changes the repository,
+  its index, refs, worktrees, stashes, remotes, or configuration: no `add`,
+  `commit`, `rm`, `mv`, `restore`, `checkout`, `switch`, `reset`, `stash`,
+  `merge`, `rebase`, `cherry-pick`, `branch`, `tag`, `worktree`, `config`,
+  `fetch`, `pull`, or `push`. Edit, create, and delete files in the working tree
+  with ordinary file operations, and leave staging and committing to the user.
 - Keep public documentation practical, concise, and code-first.
 - Preserve the optimized assembly comparison for changes that claim runtime
   erasure. The full `e2e` test set includes optimized comparisons and

@@ -2,7 +2,7 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-29
-- Related: `PLAN_1.md` §3.2; `src/zz_friend.rs` (`Friend::via`,
+- Related: `master@209290d:PLAN_1.md` §3.2; `src/zz_friend.rs` (`Friend::via`,
   `Friend::domain_source`, `parse_via`, `check_via`, `CapabilityPolicy::via`),
   `src/integral_within.rs` (`plan_within`, `within_conversion`, `within_doc`,
   `typekin_implied`, `check_typekin_targets`), `src/integral_friend.rs`

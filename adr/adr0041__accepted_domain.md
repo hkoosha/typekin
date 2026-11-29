@@ -2,9 +2,9 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-29
-- Related: `PLAN_1.md` §2 (Q38, answered: dependents see `domain`);
-  `src/zz_lib.rs` (`ValidationCfg`: `refine`, `api_view`, `api_*`, `resolve`),
-  `src/zz_domain_within.rs` (`check_refines`, `api_form`),
+- Related: `master@209290d:PLAN_1.md` §2 (Q38, answered: dependents see
+  `domain`); `src/zz_lib.rs` (`ValidationCfg`: `refine`, `api_view`, `api_*`,
+  `resolve`), `src/zz_domain_within.rs` (`check_refines`, `api_form`),
   `src/integral_within.rs` (`source_form`, `within_table`),
   `src/integral_proof.rs` (`Proving`, `on_api`, `proof_doc`, `prove`),
   `src/integral.rs` (`Maker::held`), `src/integral_cfg.rs` (float rejection),
@@ -121,8 +121,10 @@ dependent's proof then changes with it.
 - A wrong subset check would let `refine` admit values the published form omits,
   and a dependent's `_within` would then construct without validation from them:
   keep `check_refines` on the shared, differentially tested check.
-- `PLAN_1.md` §2.3 item 7 (const-callable callbacks in `refine`) stays open.
+- `master@209290d:PLAN_1.md` §2.3 item 7 (const-callable callbacks in `refine`)
+  stays open as `PLAN_2.md` L1.
 
 ## Sources
 
-- `PLAN_1.md` §2 (moved from `master@23254e2:PLAN_1.md` §3.8, L28, L30, Q38).
+- `master@209290d:PLAN_1.md` §2 (moved from `master@23254e2:PLAN_1.md` §3.8,
+  L28, L30, Q38).

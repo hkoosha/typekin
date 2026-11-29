@@ -347,7 +347,42 @@ rejected by `require_supported` with the expected message; `current` outside
 
 ---
 
-## 3. Out of scope
+## 3. Left from `PLAN_1.md`
+
+`master@0673f12:PLAN_1.md` (error messages, `refine`, niche and pattern-type
+storage, friends `via` a typekin type) was implemented on 2026-11-29 and
+dropped; these items remain.
+
+### L1. Const-callable `valid` callbacks in `refine`
+
+**Today.** `refine` (ADR 0041) is a domain expression only. Expansion checks
+that it lies in `domain` at every pointer width with the shared `Form` subset
+check (`zz_domain_within::check_refines`). `valid` callbacks belong to `domain`:
+every value must pass them, and they block proofs.
+
+**Needed.** Let a `valid` callback narrow the accepted domain (`refine`) when
+rustc can evaluate it. Typekin cannot see a callback's results at expansion, so
+the subset check would run as a constant rustc evaluates, as the `Within` table
+check already does for const-callable targets (ADR 0024). Decide in an ADR
+amendment (ADR 0041) what proves the subset beyond 8-bit tables, and what such a
+callback changes for storage, proofs, and the published `Within` constants
+(which follow `domain`, ADR 0041).
+
+**Acceptance.** A const callback in `refine` that narrows `domain` compiles; one
+that admits a value outside `domain` fails `cargo check` with a counterexample
+(a fixture-crate rejection case).
+
+### L2. Regenerate the expansions
+
+`examples/*_exp.rs` were not regenerated (AGENTS.md: only once development is
+done). Stale: `my_counter`, `my_error`, `my_flag`, `my_limit`, `my_lit`,
+`my_nominal`, `my_packed`, `my_panic_at`, `my_proven`, `my_refine`
+(placeholder), `my_sequence`, `my_storage` (placeholder), `my_text`, `my_unit`,
+`my_within`. Every item above that adds an example adds to this list.
+
+---
+
+## 4. Out of scope
 
 - Runtime-dependent bounds, such as a value whose maximum depends on another
   field selected at run time. Leave them to the consumer.
