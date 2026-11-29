@@ -263,6 +263,19 @@ mod tests {
     }
 
     #[test]
+    fn rejects_pattern_storage_in_nested_integral_configuration() {
+        let it = "integral = [domain = ..=3, with = pattern_storage]";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "bitflag value types derive `Clone` and `PartialEq`, which a \
+            pattern-type field does not support; remove `pattern_storage`",
+        );
+    }
+
+    #[test]
     fn rejects_neg_in_nested_integral_configuration() {
         let it = "integral = [with = math_neg]";
         let this = syn::parse_str::<Cfg>(it);

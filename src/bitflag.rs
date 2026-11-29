@@ -301,8 +301,9 @@ pub(crate) struct Maker {
     /// `{Value}ParseError`, the value type's `FromStr` error under `error =
     /// Name`.
     parse_error: Option<Ident>,
-    /// The value type's storage: the primitive, or enum storage where the
-    /// nested `integral = [with = enum_storage]` asks for it.
+    /// The value type's storage: the primitive, or enum or niche storage
+    /// where the nested `integral = [with = enum_storage]` or
+    /// `[with = niche_storage]` asks for it.
     storage: integral::StoragePlan,
 }
 
@@ -470,7 +471,11 @@ impl Maker {
         )?;
         let private = self.cfg.bit.has(BitFlag::MakeValue);
         let repr = crate::zz_values::Num::Int(self.repr);
+        let niche = self.cfg.int.settle_niche_storage(repr, private)?;
         let hull = self.cfg.int.settle_enum_storage(repr, private)?;
+        if let Some(codes) = niche {
+            self.storage = integral::StoragePlan::niche(self.repr, codes);
+        }
         if let Some(hull) = hull {
             let name = Names::<IntegralName>::default()
                 .resolve(self.vl.clone(), BTreeSet::new())
@@ -2389,8 +2394,8 @@ impl Cfg {
 }
 
 /// The nested `integral = [..]` configuration (also `[]` when absent): the
-/// default profile, resolved, without facets, `produce`, `non_zero`, `Neg`
-/// or a domain that excludes zero.
+/// default profile, resolved, without facets, `produce`, `non_zero`, narrow
+/// or pattern storage, `Neg` or a domain that excludes zero.
 fn parse_integral(content: ParseStream) -> syn::Result<integral_cfg::Cfg> {
     let mut int = integral_cfg::Cfg::parse_with_konst_unresolved(content)?;
     if int.facets_present() {
@@ -2429,6 +2434,13 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral_cfg::Cfg> {
         return span.fail(
             "bitflag value types keep the enum's representation; remove \
             `narrow_storage`",
+        );
+    }
+    if let Some((true, span)) = int.explicit_flag(IntegralFlag::PatternStorage)
+    {
+        return span.fail(
+            "bitflag value types derive `Clone` and `PartialEq`, which a \
+            pattern-type field does not support; remove `pattern_storage`",
         );
     }
     // Two's-complement negation means nothing for a set of flags; its

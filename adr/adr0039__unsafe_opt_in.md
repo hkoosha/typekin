@@ -173,6 +173,48 @@ setting became on by default (amendment below); "the opt-in" below means
   (`Maker::rejecting_write_panics`), so it no longer carries `#[track_caller]`
   (`zz_lib::FnAttrs`). Enum storage refuses the same way (ADR 0038).
 
+## Amendment 2026-11-29: U6, pattern-type storage
+
+- **Flag.** `with = pattern_storage` (`IntegralFlag::PatternStorage`, off by
+  default; `Cfg::settle_pattern_storage`, `Base::Pattern`). The field is
+  `::core::pat::pattern_type!(raw is lo..=hi)` over the domain's hull, which
+  must be the same at every pointer width and narrower than the raw type, as
+  for enum storage, but at any size. Only `#![feature(pattern_types)]` is
+  needed in the crate that declares the type (rustc 1.102.0-nightly
+  2026-11-28; `pattern_type_macro` no longer exists); typekin cannot enable
+  it, so the documentation names it.
+- **The form.** Writes `transmute` the raw value into the pattern type after
+  validation or a proof, with a debug-build test of the hull that panics with
+  `Failure::Unstorable` (as U2 tests zero); reads `transmute` back, which is
+  always sound. Both are valid in `const fn`. There is no `refusable` write:
+  validated construction validates, then stores. LLVM learns the range from
+  the type at every load and parameter, so reads assume nothing (no U1).
+- **Requirements.** `unsafe_code = allow` (an error naming it otherwise, and
+  naming `enforcement = lax` where lax is why), a private field, generated
+  field access, no `Wrapping` storage, no `AsRef<raw>`. An explicit
+  `with = pattern_storage` turns default enum storage off and is an error
+  beside an explicit `enum_storage`, `narrow_storage` or `niche_storage`. It
+  subsumes `NonZero` storage as enum storage does. Bitflag value types reject
+  it: their value type derives `Clone` and `PartialEq`.
+- **What a pattern type lacks** (rustc 1.102.0-nightly 2026-11-28): no
+  `PartialEq`, `Eq`, `Hash` or `Debug`, and `<pattern type as Clone>::clone` is
+  an internal compiler error at monomorphization ("failed to resolve instance"),
+  so a field-wise derived `Clone` breaks the build. Typekin therefore writes
+  `Copy` and `Clone` by hand on pattern storage (`Cfg::derives_copy_clone`, the
+  path generic wrappers take) and compares through the wrapper's own `Rel`
+  friend impls rather than a derived `PartialEq` (`Cfg::structural_eq`):
+  constants of such a type do not match as patterns.
+- **Assembly** (`STORAGE` case, `STORAGE_PATTERN_OPERATIONS`): an index
+  without a bounds check, a divisor without a zero test and a validation that
+  folds, each against hand-written code that states the hull with
+  `assert_unchecked` (U1): identical at opt-levels 2, 3, s and z, and shorter
+  at opt-level 1, where LLVM keeps the bounds check and the zero test the
+  assumption should remove, while the parameter's range removes them.
+- **Tests.** `src/e2e/test_pattern_storage.rs` (layout, `Option<Option<W>>`,
+  round trips at the hull's edges, a hole, a generic wrapper, a constant,
+  operators, `Clone`, equality, ordering, `Hash`), diagnostics in `t_integral`
+  and `t_bitflag`, Miri (`MIRI_PATTERN_STORAGE`, every `i8` value).
+
 ## Sources
 
 - `master@23254e2:PLAN_1.md` §4.5 probe (stable 1.99.1 and nightly 1.102,

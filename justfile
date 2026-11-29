@@ -74,7 +74,7 @@ z-new it file:
     >> justfile
 
 [parallel]
-all: u32-expand u16-expand non-expand sequence-expand tcp-expand plain-expand i128-expand flag-expand friend-expand friendship-expand friendships-expand text-expand u32-stable-const-expand f64-expand unit-expand f32-point-expand lit-expand proven-expand within-expand packed-expand nominal-expand counter-expand limit-expand error-expand
+all: u32-expand u16-expand non-expand sequence-expand tcp-expand plain-expand i128-expand flag-expand friend-expand friendship-expand friendships-expand text-expand u32-stable-const-expand f64-expand unit-expand f32-point-expand lit-expand proven-expand within-expand packed-expand nominal-expand counter-expand limit-expand error-expand refine-expand storage-expand
   @just fmt
 
 [group("example")]
@@ -206,3 +206,8 @@ error: error-expand fmt
 refine-expand: (z-expand 'my_refine')
 [group("example")]
 refine: refine-expand fmt
+
+[group("example")]
+storage-expand: (z-expand 'my_storage')
+[group("example")]
+storage: storage-expand fmt

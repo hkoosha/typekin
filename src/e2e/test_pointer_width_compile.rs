@@ -61,6 +61,11 @@ mod accepted {
     fn wasm32_usize_source_is_within_u32() {
         assert_compiles(&ACCEPTED_CHECKED, &WITHIN_USIZE_INTO_U32);
     }
+
+    #[test]
+    fn wasm32_usize_niche_storage_complements_at_32_bits() {
+        assert_compiles(&ACCEPTED_CHECKED, &USIZE_NICHE_ENCODING);
+    }
 }
 
 #[cfg(test)]

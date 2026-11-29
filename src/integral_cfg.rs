@@ -24,9 +24,11 @@ use syn::parse::{
 };
 use syn::spanned::Spanned as _;
 
+use crate::integral::Niche;
 use crate::integral_proof::ProveItem;
 use crate::zz_conv::Produce;
 use crate::zz_domain_float::MathProvider;
+use crate::zz_domain_int::ResolvedDomain;
 use crate::zz_flags::{
     Flag,
     FlagGrammar,
@@ -116,6 +118,64 @@ fn hull_values((lo, hi): (Int, Int)) -> Option<u128> {
         (Int::NonNegative(_), Int::Negative(_)) => None,
     };
     return span?.checked_add(1);
+}
+
+/// Niche storage's encoding of `subject` at `width` (ADR 0034): the
+/// excluded value moved onto 0 is unsigned `MAX` or signed `-1` (`!raw`),
+/// signed `MIN` (`raw ^ MIN`), else the value past the domain's hull, else
+/// the excluded value next to a piece of the domain's form nearest to 0
+/// (`raw.wrapping_sub(e)`); or what the domain lacks.
+fn niche_code(
+    domain: &ResolvedDomain,
+    subject: N,
+    width: Width,
+) -> Result<Niche, String> {
+    let (min, max) = subject.bounds_for_pointer_width(width);
+    let excluded = |it: &Int| !domain.contains(*it, width);
+    let minus_one = Int::Negative(1);
+    if !subject.is_signed() && excluded(&max) {
+        return Ok(Niche::Not);
+    }
+    if subject.is_signed() && excluded(&min) {
+        return Ok(Niche::Flip);
+    }
+    if subject.is_signed() && excluded(&minus_one) {
+        return Ok(Niche::Not);
+    }
+    let form = domain.values(width).map_err(|_| {
+        return "an excluded `MAX`, `MIN` or `-1`, or a domain typekin can \
+            list at every pointer width"
+            .to_string();
+    })?;
+    let lo = form.pieces.iter().map(|it| it.lo).min();
+    let hi = form.pieces.iter().map(|it| it.hi).max();
+    if let Some(past) = hi.filter(|it| *it < max).and_then(Int::successor) {
+        return Ok(Niche::Shift(past));
+    }
+    if let Some(below) = lo.filter(|it| min < *it).and_then(Int::predecessor) {
+        return Ok(Niche::Shift(below));
+    }
+    // Within a residue, a piece's neighbors are excluded where they exist;
+    // a residue without pieces holds the neighbors of the others' ends.
+    let modulus = Int::NonNegative(form.modulus);
+    let hole = form
+        .pieces
+        .iter()
+        .flat_map(|it| {
+            return [
+                it.lo.predecessor(),
+                it.hi.successor(),
+                it.lo.checked_sub(modulus),
+                it.hi.checked_add(modulus),
+            ];
+        })
+        .flatten()
+        .filter(|it| min <= *it && *it <= max && excluded(it))
+        .min_by_key(|it| (it.magnitude(), it.is_negative()));
+    return hole.map(Niche::Shift).ok_or_else(|| {
+        return "a domain that excludes a value at every pointer width"
+            .to_string();
+    });
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -566,8 +626,9 @@ impl Cfg {
     /// of the type match as patterns; the wrapper is then not its own
     /// `Rel` friend, whose impls would overlap the derive. Not where
     /// typekin cannot derive it: on a generic wrapper the derive would bound
-    /// the parameters, the user declares the item, or a const `==` meets
-    /// `Wrapping` storage, whose `PartialEq` is not const. Those compare with
+    /// the parameters, the user declares the item, a const `==` meets
+    /// `Wrapping` storage, whose `PartialEq` is not const, or the field is a
+    /// pattern type, which has no `PartialEq`. Those compare with
     /// themselves as a `Rel` friend.
     pub(crate) fn structural_eq(
         &self,
@@ -580,7 +641,20 @@ impl Cfg {
         return self.flags.has(IntegralFlag::PartialEq)
             && !generic
             && !self.user_declared
-            && !(konst_eq && self.wrapping_storage);
+            && !(konst_eq && self.wrapping_storage)
+            && !self.flags.has(IntegralFlag::PatternStorage);
+    }
+
+    /// Whether typekin derives `Copy` and `Clone` on the item rather than
+    /// writing them: not on a generic wrapper, where a derive would bound
+    /// the parameters, nor on pattern storage, whose derived `Clone` would
+    /// call the pattern type's `Clone`, which rustc 1.102 cannot
+    /// instantiate (an internal compiler error).
+    pub(crate) fn derives_copy_clone(
+        &self,
+        generic: bool,
+    ) -> bool {
+        return !generic && !self.flags.has(IntegralFlag::PatternStorage);
     }
 
     /// `#[derive(PartialEq)]` (`derive_const` where `==` is const) when
@@ -1298,11 +1372,7 @@ impl Cfg {
         else {
             return Ok(None);
         };
-        if let Some((true, _)) = self.explicit_flag(IntegralFlag::EnumStorage) {
-            return span.fail(
-                "narrow storage and enum storage are alternatives; choose one",
-            );
-        }
+        self.sole_storage(IntegralFlag::NarrowStorage, span)?;
         let hull =
             self.enum_hull(raw, private, u128::MAX).or_else(|reason| {
                 span.fail(format!("narrow storage needs {reason}"))
@@ -1341,6 +1411,138 @@ impl Cfg {
             );
         })?;
         return Ok(Some(narrow));
+    }
+
+    /// Fails at `span`, where `flag` asks for a storage, when another
+    /// storage of `STORAGE_FLAGS` is asked for too.
+    fn sole_storage(
+        &self,
+        flag: IntegralFlag,
+        span: Span,
+    ) -> syn::Result<()> {
+        let words = |it: IntegralFlag| it.name().replace('_', " ");
+        let other = IntegralFlag::STORAGE_FLAGS.iter().find(|&&it| {
+            return it != flag
+                && matches!(self.explicit_flag(it), Some((true, _)));
+        });
+        return match other {
+            Some(&other) => span.fail(format!(
+                "{} and {} are alternatives; choose one",
+                words(flag),
+                words(other),
+            )),
+            None => Ok(()),
+        };
+    }
+
+    /// The hull `with = pattern_storage` stores the value over, as
+    /// `pattern_type!(raw is lo..=hi)` (U6): it needs what enum storage
+    /// needs, at any hull size, and `unsafe_code = allow`. It is an
+    /// alternative to the other storages, turns default enum storage off
+    /// and `AsRef<raw>` off as they do.
+    pub(crate) fn settle_pattern_storage(
+        &mut self,
+        raw: Num,
+        private: bool,
+    ) -> syn::Result<Option<(Int, Int)>> {
+        let Some((true, span)) =
+            self.explicit_flag(IntegralFlag::PatternStorage)
+        else {
+            return Ok(None);
+        };
+        self.sole_storage(IntegralFlag::PatternStorage, span)?;
+        if !self.generates_unsafe(raw) {
+            let lax = match self.wide.enforcement() == Enforcement::Lax {
+                true => ", which `enforcement = lax` rules out",
+                false => "",
+            };
+            return span.fail(format!(
+                "pattern storage needs `unsafe_code = allow`{lax}"
+            ));
+        }
+        let hull =
+            self.enum_hull(raw, private, u128::MAX).or_else(|reason| {
+                span.fail(format!("pattern storage needs {reason}"))
+            })?;
+        self.flags.set(IntegralFlag::EnumStorage, false);
+        self.deny_flags(&[IntegralFlag::AsRef], |flag| {
+            let name = flag.name();
+            return format!(
+                "{name} cannot borrow the raw value of pattern storage; use \
+                `without = pattern_storage` to store the primitive"
+            );
+        })?;
+        return Ok(Some(hull));
+    }
+
+    /// How `with = niche_storage` encodes the value at each pointer width
+    /// (ADR 0034): in `NonZero`, with an excluded value moved onto 0. It
+    /// needs a domain that admits 0 (one that excludes it has `NonZero`
+    /// storage already) and excludes a value at every width, and the field
+    /// to itself as enum storage does. It is an alternative to the other
+    /// storages, turns default enum storage off and `AsRef<raw>` off as
+    /// they do.
+    pub(crate) fn settle_niche_storage(
+        &mut self,
+        raw: Num,
+        private: bool,
+    ) -> syn::Result<Option<[Niche; Width::COUNT]>> {
+        let Some((true, span)) = self.explicit_flag(IntegralFlag::NicheStorage)
+        else {
+            return Ok(None);
+        };
+        self.sole_storage(IntegralFlag::NicheStorage, span)?;
+        if self.requires_non_zero_storage() {
+            return span.fail(
+                "niche storage needs a domain that admits 0; this one \
+                excludes 0, so `NonZero` storage already gives `Option` its \
+                niche; remove `niche_storage`",
+            );
+        }
+        let codes = self.niche_codes(raw, private).or_else(|reason| {
+            span.fail(format!("niche storage needs {reason}"))
+        })?;
+        self.flags.set(IntegralFlag::EnumStorage, false);
+        self.deny_flags(&[IntegralFlag::AsRef], |flag| {
+            let name = flag.name();
+            return format!(
+                "{name} cannot borrow the raw value of niche storage; use \
+                `without = niche_storage` to store the primitive"
+            );
+        })?;
+        return Ok(Some(codes));
+    }
+
+    /// Niche storage's encoding at every pointer width, or what it lacks.
+    fn niche_codes(
+        &self,
+        raw: Num,
+        private: bool,
+    ) -> Result<[Niche; Width::COUNT], String> {
+        let Num::Int(int) = raw
+        else {
+            return Err("an integer type".to_string());
+        };
+        if !private {
+            return Err("a private value field".to_string());
+        }
+        if self.wrapping_storage {
+            return Err("a field outside `Wrapping` storage".to_string());
+        }
+        if self.get_raw.is_some() || !self.flags.has(IntegralFlag::FnOrPanic) {
+            return Err("generated field access only".to_string());
+        }
+        let excluding = "a domain that excludes a value at every pointer width";
+        let domain = self.validation.resolved().ok_or(excluding)?;
+        let zero = Int::NonNegative(0);
+        if Width::ALL.into_iter().any(|it| !domain.contains(zero, it)) {
+            return Err("a domain that admits 0 at every pointer width".into());
+        }
+        let mut codes = [Niche::Not; Width::COUNT];
+        for width in Width::ALL {
+            codes[width.index()] = niche_code(domain, int, width)?;
+        }
+        return Ok(codes);
     }
 
     /// The hull enum storage would cover, or what it lacks.
@@ -1929,6 +2131,8 @@ impl IntegralFlag {
         Self::Proven,
         Self::EnumStorage,
         Self::NarrowStorage,
+        Self::NicheStorage,
+        Self::PatternStorage,
         Self::WithinSource,
         Self::MathAnd,
         Self::MathOr,
@@ -1944,6 +2148,15 @@ impl IntegralFlag {
         Self::SelfBit,
         Self::SelfFriendMathBit,
         Self::FriendzoneFriendMathBit,
+    ];
+
+    /// The storages that replace the field's type, of which a wrapper takes
+    /// one.
+    pub(crate) const STORAGE_FLAGS: &'static [Self] = &[
+        Self::EnumStorage,
+        Self::NarrowStorage,
+        Self::NicheStorage,
+        Self::PatternStorage,
     ];
 
     /// Float-only flags: off for integers, and an error when enabled there.
@@ -2336,6 +2549,12 @@ pub(crate) enum IntegralFlag {
     /// Storage as the narrowest primitive of the raw type's signedness
     /// that holds the domain's hull: `size_of` changes, so only on request.
     NarrowStorage,
+    /// `NonZero` storage of the value with an excluded value moved onto 0
+    /// (ADR 0034): `Option` keeps the size, reads decode.
+    NicheStorage,
+    /// Storage as a pattern type over the domain's hull (U6): nightly
+    /// `pattern_types`, `unsafe_code = allow`.
+    PatternStorage,
     /// A checked form (`checked_*`) for every operation, also those that
     /// cannot fail.
     CheckedAll,
@@ -2435,6 +2654,8 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::Proven, "proven"),
         FlagRow::on(Self::EnumStorage, "enum_storage"),
         FlagRow::off(Self::NarrowStorage, "narrow_storage"),
+        FlagRow::off(Self::NicheStorage, "niche_storage"),
+        FlagRow::off(Self::PatternStorage, "pattern_storage"),
         FlagRow::off(Self::CheckedAll, "checked_all"),
         FlagRow::on(Self::WithinSource, "within_source"),
         FlagRow::off(Self::First, "first"),

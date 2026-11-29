@@ -1,6 +1,6 @@
 # ADR 0034: Niche storage for domains that exclude a value
 
-- Status: Accepted (not implemented)
+- Status: Implemented (2026-11-29, amendment below)
 - Date: 2026-11-08
 - Related: `master@23254e2:PLAN_1.md` §4.4 (storage that tells LLVM the domain;
   Q21-Q23; U6), `master@23254e2:PLAN_2.md` W10 (`StoragePlan` as the only
@@ -749,6 +749,57 @@ to `cmp edi, 2147483641`.
 
 - Niche storage's place in the storage precedence: enum (ADR 0038), then
   `NonZero`, then niche storage, then `Wrapping`; one storage type per wrapper.
+
+## Amendment 2026-11-29: implementation
+
+- **Flag.** `with = niche_storage` (`IntegralFlag::NicheStorage`, off by
+  default). `Cfg::settle_niche_storage` and `niche_codes`
+  (`src/integral_cfg.rs`) decide it; `Base::Niche` with one `Niche` code per
+  pointer width (`src/integral.rs`) emits it. Reads decode and writes encode in
+  `StoragePlan` alone (`niche_coded`, from `extract`, `storage_expression` and
+  `refusable`).
+- **Encoding, per pointer width** (`niche_code`): unsigned `MAX` excluded →
+  `Not` (`!raw`); signed `MIN` → `Flip` (`raw ^ MIN`); signed `-1` → `Not`;
+  otherwise `Shift(e)` (`raw.wrapping_sub(e)`, decoded by `wrapping_add`) with
+  `e` the value past the hull of the domain's form (above it, else below it),
+  else the excluded neighbor of a piece of the form (`lo - 1`, `hi + 1`,
+  `lo - modulus`, `hi + modulus`) nearest to zero. The rules are tested with the
+  exact `contains` probe, so the first three need no form. Where the codes
+  differ between widths (`usize` with `!{65_535, 4_294_967_295}`: `!raw` at 16
+  and 32 bits, `wrapping_sub(65_535)` at 64), each width's code is a
+  `#[cfg(target_pointer_width)]` statement (`zz_values::by_width`).
+- **Writes.** Under `unsafe_code = allow` validated writes are
+  `NonZero::new_unchecked` of the encoded value with a debug-build zero test
+  (U2); under `deny` they are `NonZero::new`, whose `None` joins validation's
+  invalid branch (`refusable`) as `NonZero` storage's does. Paths without a
+  check in every build panic with `Failure::Unstorable` ("value outside the
+  stored range"). Reads under `allow` assume the domain's hull on the decoded
+  value (U1), as for the other storages.
+- **Requirements and precedence** (diagnostics at the flag, `niche storage
+  needs …`): a domain that admits 0 at every pointer width (a domain without 0,
+  or `with = non_zero`, already has `NonZero` storage: an error), that excludes
+  a value at every width, a private field, generated field access (no `get_raw`,
+  no custom `_or_panic`), and no `Wrapping` storage. An explicit
+  `with = niche_storage` turns default enum storage off; beside an explicit
+  `enum_storage`, `narrow_storage` or `pattern_storage` it is an error
+  (`Cfg::sole_storage`). `enforcement = lax` keeps it: lax's guarded checks skip
+  validation in release builds, but the write's `NonZero::new` still refuses the
+  value that encodes to 0. An explicit `with = as_ref_` is an error.
+- **Bitflag value types** take it through `integral = [with = niche_storage]`.
+- **Tests.** `src/e2e/test_niche_storage.rs` (layout per encoding, the stored
+  bits per encoding via `transmute`, round trips at the domain's edges and at
+  the value moved onto 0, decoded operators, ordering, equality, `Hash`,
+  parsing, a generic, a `lax` and a bitflag wrapper); the 32-bit encoding as a
+  constant in `test_pointer_width_compile.rs`; diagnostics and the per-width
+  tokens in `t_integral`; Miri (`MIRI_NICHE_STORAGE`, every `u8`/`i8` value of
+  each encoding); the `STORAGE` assembly case compares a comparison and a
+  register-only chain of fallible constructions (the `accum` hazard) per
+  encoding against hand-written code on the encoded `NonZero`: identical at
+  opt-levels 1, 2, 3, s and z (rustc 1.102.0-nightly 2026-11-28, x86-64). The
+  hand-written chain must build a `Result` as `try_make` does; a direct `match`
+  on the condition compiles differently at opt-levels 1, s and z.
+- **Pattern types** are now available as `with = pattern_storage` (ADR 0039,
+  U6), nightly-only; niche storage stays the stable choice.
 
 ## Sources
 

@@ -11,6 +11,7 @@
 #![feature(const_trait_impl)]
 #![feature(derive_const)]
 #![feature(negative_impls)]
+#![feature(pattern_types)]
 #![feature(step_trait)]
 
 // `::alloc` for `text(std = false)` in a `std` crate
@@ -62,10 +63,12 @@ mod fx_lit;
 mod fx_marker_tree;
 mod fx_messages;
 mod fx_miri;
+mod fx_niche_storage;
 mod fx_no_std;
 mod fx_packed;
 mod fx_panic_at;
 mod fx_panic_location;
+mod fx_pattern_storage;
 mod fx_pointer_width_compile;
 mod fx_refine;
 mod fx_shadowed_prelude;
@@ -88,9 +91,11 @@ mod test_integral_neg;
 mod test_lit;
 mod test_marker_tree;
 mod test_messages;
+mod test_niche_storage;
 mod test_packed;
 mod test_panic_at;
 mod test_panic_location;
+mod test_pattern_storage;
 mod test_refine;
 mod test_shadowed_prelude;
 mod test_text;

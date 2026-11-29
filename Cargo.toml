@@ -191,3 +191,9 @@ path = "examples/my_refine.rs"
 [[example]]
 name = "my_refine_exp"
 path = "examples/my_refine_exp.rs"
+[[example]]
+name = "my_storage"
+path = "examples/my_storage.rs"
+[[example]]
+name = "my_storage_exp"
+path = "examples/my_storage_exp.rs"
