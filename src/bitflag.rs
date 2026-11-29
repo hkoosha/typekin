@@ -378,9 +378,13 @@ impl Maker {
                 || cfg.bit.has(BitFlag::Display),
             from_str: cfg.int.flags.has(IntegralFlag::FromStr),
         };
-        // Value types keep primitive storage unless the user opts in.
+        // Value types keep primitive storage, and publish no domain
+        // constants (their variants' constants share the namespace), unless
+        // the user opts in.
         let enum_storage =
             cfg.int.explicit_flag(IntegralFlag::EnumStorage).is_some();
+        let domain_consts =
+            cfg.int.explicit_flag(IntegralFlag::DomainConsts).is_some();
         let flags = &mut cfg.int.flags;
         for flag in [
             IntegralFlag::MathNot,
@@ -391,6 +395,9 @@ impl Maker {
         }
         if !enum_storage {
             flags.set(IntegralFlag::EnumStorage, false);
+        }
+        if !domain_consts {
+            flags.set(IntegralFlag::DomainConsts, false);
         }
         if cfg.serde.is_some() {
             flags.set(IntegralFlag::Serde, false);
@@ -427,6 +434,32 @@ impl Maker {
         );
     }
 
+    /// `with = domain_consts` names `MIN`, `MAX`, and `DOMAIN` beside the
+    /// constant of each variant: none may be a variant's name.
+    fn check_domain_consts(&self) -> syn::Result<()> {
+        if !self.cfg.int.flags.has(IntegralFlag::DomainConsts) {
+            return Ok(());
+        }
+        let names = Names::<IntegralName>::default()
+            .resolve(self.vl.clone(), BTreeSet::new());
+        for key in [
+            IntegralName::MinConst,
+            IntegralName::MaxConst,
+            IntegralName::DomainConst,
+        ] {
+            let name = names.get(key);
+            if let Some(variant) = self.items.iter().find(|it| **it == name) {
+                return variant.fail(format!(
+                    "`with = domain_consts` generates `{}::{name}`, the name \
+                    of this variant's constant; rename the variant or remove \
+                    `with = domain_consts`",
+                    self.vl,
+                ));
+            }
+        }
+        return Ok(());
+    }
+
     /// The value type, its error types, then the lint scope; and the error
     /// types' names, which `hide_in` re-exports.
     pub(crate) fn ekran(mut self) -> syn::Result<(TokenStream, Vec<Ident>)> {
@@ -454,6 +487,7 @@ impl Maker {
         {
             return self.ty.fail("bitflag integral domain must include zero");
         }
+        self.check_domain_consts()?;
         if let Some(error) = self.cfg.int.wide.error.named()
             && !self.cfg.bit.has(BitFlag::ImplValue)
         {

@@ -1026,15 +1026,17 @@ fn operand_value(
     };
 }
 
+/// Membership of `value`, a `subject` value widened to `f64` exactly.
 fn eval(
     node: &FNode,
     value: f64,
+    subject: F,
 ) -> bool {
     return match node {
         FNode::Const(it) => *it,
-        FNode::Or(items) => items.iter().any(|it| eval(it, value)),
-        FNode::And(items) => items.iter().all(|it| eval(it, value)),
-        FNode::Not(inner) => !eval(inner, value),
+        FNode::Or(items) => items.iter().any(|it| eval(it, value, subject)),
+        FNode::And(items) => items.iter().all(|it| eval(it, value, subject)),
+        FNode::Not(inner) => !eval(inner, value, subject),
         FNode::Interval { operand, lo, hi } => {
             let it = operand_value(operand, value);
             !it.is_nan()
@@ -1058,7 +1060,9 @@ fn eval(
             negated,
             ..
         } => (operand_value(operand, value) % divisor == 0.0) != *negated,
-        FNode::Predicate { function, .. } => predicate(*function, value),
+        FNode::Predicate { function, .. } => {
+            predicate(*function, Class::of(value, subject).witness())
+        }
     };
 }
 
@@ -1080,6 +1084,59 @@ fn predicate(
     };
 }
 
+/// The `subject` value next to `value` (a `subject` value widened to `f64`
+/// exactly), upward or downward, widened again.
+fn step(
+    value: f64,
+    subject: F,
+    up: bool,
+) -> f64 {
+    return match (subject, up) {
+        (F::F032, true) => f64::from((value as f32).next_up()),
+        (F::F032, false) => f64::from((value as f32).next_down()),
+        (F::F064, true) => value.next_up(),
+        (F::F064, false) => value.next_down(),
+    };
+}
+
+/// Adds the values where a test on the value itself may change its truth
+/// (interval ends, `!=` values) to `breakpoints`; or says why some test
+/// changes it elsewhere too.
+fn breakpoints_of(
+    node: &FNode,
+    breakpoints: &mut Vec<f64>,
+) -> Result<(), String> {
+    let on_value = |operand: &Operand| {
+        return match &operand.call {
+            None => Ok(()),
+            Some(call) => {
+                Err(format!("the domain uses `{}`", call.function.name()))
+            }
+        };
+    };
+    match node {
+        FNode::Const(_) | FNode::Predicate { .. } => {}
+        FNode::Or(items) | FNode::And(items) => {
+            for item in items {
+                breakpoints_of(item, breakpoints)?;
+            }
+        }
+        FNode::Not(inner) => breakpoints_of(inner, breakpoints)?,
+        FNode::Interval { operand, lo, hi } => {
+            on_value(operand)?;
+            breakpoints.extend(lo.iter().chain(hi).map(|it| it.value));
+        }
+        FNode::Ne { operand, value, .. } => {
+            on_value(operand)?;
+            breakpoints.push(*value);
+        }
+        FNode::Divisible { .. } => {
+            return Err("the domain uses `mul`".to_string());
+        }
+    }
+    return Ok(());
+}
+
 impl ResolvedFloatDomain {
     /// Membership of `value` (an exact `f32` value when the subject is
     /// `f32`).
@@ -1087,7 +1144,58 @@ impl ResolvedFloatDomain {
         &self,
         value: f64,
     ) -> bool {
-        return eval(&self.root, value);
+        return eval(&self.root, value, self.subject);
+    }
+
+    /// The least and the greatest member that is a number, `+0.0` rather
+    /// than `-0.0` where both pass; or why they are not found at
+    /// expansion. Between consecutive breakpoints (the interval ends and
+    /// `!=` values, both zeros, `MIN_POSITIVE`, `MAX`, and the infinities,
+    /// each with both signs) every test on the value itself is constant,
+    /// so each extreme is a breakpoint or the value next to one. Function
+    /// lenses and `mul` are not constant there.
+    pub(crate) fn extremes(&self) -> Result<(f64, f64), String> {
+        let (max, min_positive) = match self.subject {
+            F::F032 => (f64::from(f32::MAX), f64::from(f32::MIN_POSITIVE)),
+            F::F064 => (f64::MAX, f64::MIN_POSITIVE),
+        };
+        let mut breakpoints = vec![
+            0.0,
+            min_positive,
+            max,
+            f64::INFINITY,
+        ];
+        breakpoints_of(&self.root, &mut breakpoints)?;
+        let members = breakpoints
+            .iter()
+            .flat_map(|&it| {
+                [
+                    it,
+                    -it,
+                ]
+            })
+            .flat_map(|it| {
+                return [
+                    it,
+                    step(it, self.subject, true),
+                    step(it, self.subject, false),
+                ];
+            })
+            .filter(|it| self.contains(*it))
+            .collect::<Vec<_>>();
+        let least = members.iter().copied().min_by(f64::total_cmp);
+        let greatest = members.iter().copied().max_by(f64::total_cmp);
+        let (Some(least), Some(greatest)) = (least, greatest)
+        else {
+            return Err("the domain admits only NaN".to_string());
+        };
+        let positive_zero = |it: f64| {
+            return match it == 0.0 && self.contains(0.0) {
+                true => 0.0,
+                false => it,
+            };
+        };
+        return Ok((positive_zero(least), positive_zero(greatest)));
     }
 
     /// Some NaN passes.
@@ -1224,6 +1332,22 @@ impl Class {
         });
     }
 
+    /// The class of `value`, a `subject` value widened to `f64` exactly: an
+    /// `f32` subnormal is a normal `f64`.
+    fn of(
+        value: f64,
+        subject: F,
+    ) -> Self {
+        let category = match subject {
+            F::F032 => (value as f32).classify(),
+            F::F064 => value.classify(),
+        };
+        return Self {
+            negative: value.is_sign_negative(),
+            category,
+        };
+    }
+
     /// An `f64` of this class, answering every query as the class does.
     /// NaN (whatever its payload), the infinity, and the zero also behave
     /// alike in both widths and under every domain function, so they probe
@@ -1273,8 +1397,10 @@ impl Class {
         subject: F,
     ) -> Option<bool> {
         return match self.span(subject) {
-            None => Some(eval(node, self.witness())),
-            Some((first, last)) => self.span_verdict(node, first, last),
+            None => Some(eval(node, self.witness(), subject)),
+            Some((first, last)) => {
+                self.span_verdict(node, (first, last), subject)
+            }
         };
     }
 
@@ -1284,10 +1410,11 @@ impl Class {
     fn span_verdict(
         self,
         node: &FNode,
-        first: f64,
-        last: f64,
+        (first, last): (f64, f64),
+        subject: F,
     ) -> Option<bool> {
-        let verdict = |it: &FNode| self.span_verdict(it, first, last);
+        let verdict =
+            |it: &FNode| self.span_verdict(it, (first, last), subject);
         return match node {
             FNode::Const(it) => Some(*it),
             FNode::Or(items) => kleene(items.iter().map(verdict), true),
@@ -1304,7 +1431,9 @@ impl Class {
                     Some(false)
                 }
                 // Intervals are convex.
-                else if eval(node, first) && eval(node, last) {
+                else if eval(node, first, subject)
+                    && eval(node, last, subject)
+                {
                     Some(true)
                 }
                 else {

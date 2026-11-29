@@ -309,6 +309,18 @@ impl ValidationCfg {
         let form = self.form(subject, width)?;
         return Ok(form.pieces.iter().map(|it| it.lo).min());
     }
+
+    /// The greatest value this validation admits at `width`; `None` where
+    /// it admits none. A form's pieces end in members, so the greatest end
+    /// is.
+    pub(crate) fn highest(
+        &self,
+        subject: N,
+        width: Width,
+    ) -> Result<Option<Int>, Opaque> {
+        let form = self.form(subject, width)?;
+        return Ok(form.pieces.iter().map(|it| it.hi).max());
+    }
 }
 
 impl ResolvedDomain {

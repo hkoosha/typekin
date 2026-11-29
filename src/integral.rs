@@ -1982,6 +1982,7 @@ impl Maker {
         let core_int = self.make_core_int();
         let core_float = self.make_core_float();
         let forwards = self.make_forwards()?;
+        let domain_consts = self.make_domain_consts()?;
         let first = self.make_first()?;
         let items = [
             self.make_fn_conv_of(),
@@ -1992,6 +1993,7 @@ impl Maker {
             self.make_fn_conv_try_into_lossless(),
             self.make_fn_conv_try_into_lossy(),
             self.make_precedes(),
+            domain_consts,
             first,
             self.make_next(),
             self.make_saturating_next(),
