@@ -223,6 +223,31 @@ mod tests {
     }
 
     #[test]
+    #[should_panic(expected = "SequentialRangeValue: arithmetic overflow")]
+    fn sequential_step_forward_panics_with_its_overflow_message() {
+        let last = SequentialRangeValue::make(u8::MAX);
+
+        let _ = core::iter::Step::forward(last, 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "attempt to add with overflow")]
+    fn int_step_forward_follows_the_primitive_overflow_check() {
+        let last = RangeValue::make(u8::MAX);
+
+        let _ = core::iter::Step::forward(last, 1);
+    }
+
+    #[test]
+    fn wrapping_step_forward_wraps() {
+        let last = WrappingRangeValue::make(u8::MAX);
+
+        let next = core::iter::Step::forward(last, 1);
+
+        assert_eq!(next.raw(), 0, "{last:?}");
+    }
+
+    #[test]
     fn facets_preserve_constness_and_produce_from_the_raw_result() {
         assert_eq!(FACET_CONST_RESULT.raw(), 5);
         let storage: core::num::Wrapping<u8> =
@@ -580,55 +605,6 @@ mod tests {
         let product = lhs * rhs;
 
         assert_eq!(product.raw(), 144);
-    }
-
-    #[test]
-    fn blind_trust_const_construction_bypasses_callback_and_range_validation() {
-        assert_eq!(BLIND_TRUST_ODD_NUMBER.raw(), 3);
-        assert_eq!(BlindTrustEven::of(12u8).raw(), 12);
-        assert_eq!(BlindTrustEven::try_make(3), Err(3));
-        assert_eq!(BlindTrustEven::try_make(12), Err(12));
-    }
-
-    #[test]
-    fn blind_trust_construction_cannot_bypass_non_zero_storage() {
-        assert_panics(|| BlindTrustEven::of(0u8));
-    }
-
-    #[test]
-    fn blind_trust_construction_preserves_combined_storage_validity() {
-        assert_panics(|| WrappingBlindTrust::of(0u8));
-
-        let value = WrappingBlindTrust::of(7u8);
-        let storage: core::num::Wrapping<core::num::NonZeroU8> =
-            wrapping_blind_trust_storage(value);
-        assert_eq!(storage.0.get(), 7);
-    }
-
-    #[test]
-    fn blind_trust_const_friend_operations_still_validate() {
-        assert_panics(|| {
-            let _ = BlindTrustEven::try_make(4).unwrap() + 1u8;
-        });
-        assert_panics(|| {
-            let _ = BlindTrustEven::try_make(4).unwrap() | 1u8;
-        });
-    }
-
-    #[test]
-    fn with_blind_trust_constructs_without_validation() {
-        let raw = 200;
-        let value = blind_trust_on_request(raw);
-
-        assert_eq!(value.raw(), raw, "{raw}");
-        assert_eq!(BlindTrustOnRequest::try_make(raw), Err(raw), "{raw}");
-    }
-
-    #[test]
-    fn with_blind_trust_cannot_store_zero_in_non_zero_storage() {
-        let raw = 0;
-
-        assert_panics(move || blind_trust_on_request(raw));
     }
 
     #[test]
@@ -2166,22 +2142,6 @@ mod tests {
     }
 
     #[test]
-    fn same_type_construction_requires_explicit_target_trust_to_bypass_validation()
-     {
-        for raw in [
-            3,
-            12,
-        ] {
-            let untrusted_target = Number::of(BlindTrustSource(Box::new(raw)));
-            assert_panics(|| Number::of(untrusted_target));
-
-            let blind_trust_target = BlindTrustSelfNumber::of(raw);
-            assert_eq!(BlindTrustSelfNumber::of(blind_trust_target).raw(), raw);
-            assert_eq!(BlindTrustSelfNumber::try_make(raw), Err(raw));
-        }
-    }
-
-    #[test]
     fn untrusted_owned_friends_reject_odd_values() {
         let raw = 3;
         assert_panics(|| Number::of(DefaultSource(Box::new(raw))));
@@ -2202,69 +2162,7 @@ mod tests {
     }
 
     #[test]
-    fn blind_trust_owned_friend_bypasses_odd_value_construction() {
-        let raw = 3;
-        let source = BlindTrustSource(Box::new(raw));
-        assert_eq!(Number::of(source).raw(), raw);
-        assert_eq!(Number::try_make(raw), Err(raw));
-
-        assert_panics(|| {
-            let _ =
-                Number::try_make(4).unwrap() + BlindTrustSource(Box::new(1));
-        });
-        assert_panics(|| {
-            let _ =
-                Number::try_make(4).unwrap() | BlindTrustSource(Box::new(1));
-        });
-        assert_panics(|| {
-            let _ = Number::try_make(6).unwrap() + Number::try_make(6).unwrap();
-        });
-    }
-
-    #[test]
-    fn blind_trust_owned_friend_bypasses_out_of_range_construction() {
-        let raw = 12;
-        let source = BlindTrustSource(Box::new(raw));
-        assert_eq!(Number::of(source).raw(), raw);
-        assert_eq!(Number::try_make(raw), Err(raw));
-
-        assert_panics(|| {
-            let _ =
-                Number::try_make(4).unwrap() + BlindTrustSource(Box::new(1));
-        });
-        assert_panics(|| {
-            let _ =
-                Number::try_make(4).unwrap() | BlindTrustSource(Box::new(1));
-        });
-        assert_panics(|| {
-            let _ = Number::try_make(6).unwrap() + Number::try_make(6).unwrap();
-        });
-    }
-
-    #[test]
-    fn blind_trust_assignment_rejects_odd_rhs_without_mutating() {
-        let rhs = 1;
-        let mut number = Number::try_make(4).unwrap();
-        assert_panics(move || number += BlindTrustSource(Box::new(rhs)));
-        assert_eq!(number.raw(), 4);
-
-        assert_panics(move || number |= BlindTrustSource(Box::new(rhs)));
-        assert_eq!(number.raw(), 4);
-    }
-
-    #[test]
-    fn blind_trust_assignment_rejects_out_of_range_rhs_without_mutating() {
-        let rhs = 8;
-        let mut number = Number::try_make(4).unwrap();
-        assert_panics(move || number += BlindTrustSource(Box::new(rhs)));
-        assert_eq!(number.raw(), 4);
-
-        assert_panics(move || number |= BlindTrustSource(Box::new(rhs)));
-        assert_eq!(number.raw(), 4);
-    }
-
-    #[test]
-    fn blind_trust_op_friends_consume_sources_and_validate_results() {
+    fn op_friends_consume_sources_and_validate_results() {
         let math_source = MathOnlySource(Box::new(2));
         assert_eq!((Number::try_make(4).unwrap() + math_source).raw(), 6);
         let bit_source = BitOnlySource(Box::new(2));
@@ -2521,6 +2419,14 @@ mod pointer_width_64 {
 
         assert_eq!(upper_byte, 0x67, "{raw}");
         assert_eq!(highest_byte, 0x01, "{raw}");
+    }
+
+    #[test]
+    #[should_panic(expected = "ShiftedTicket: arithmetic overflow")]
+    fn sequential_shift_past_u32_amounts_overflows() {
+        let amount = (1usize << 32) + 1;
+
+        let _ = ShiftedTicket::make(1) << amount;
     }
 
     #[test]
@@ -3583,11 +3489,6 @@ mod output_types {
         assert_eq!(accepted.raw(), 7);
         assert_panics(move || CustomOrPanicWrapping::make(limit));
     }
-
-    #[test]
-    fn blind_trust_is_absent_without_flag_or_unsafe_friend() {
-        assert_no_associated_fn!(NonZeroU8, _blind_trust);
-    }
 }
 
 #[cfg(test)]
@@ -3694,77 +3595,40 @@ mod friends {
     }
 
     #[test]
-    fn qualified_friend_paths_construct_with_blind_trust() {
-        let odd = 3;
-        let value = QualifiedFriend::of(QualifiedSource(odd));
+    fn qualified_friend_paths_construct() {
+        let even = 4;
+        let value = QualifiedFriend::of(QualifiedSource(even));
 
-        assert_eq!(value.raw(), odd, "{odd}");
+        assert_eq!(value.raw(), even, "{even}");
+        assert_panics(|| QualifiedFriend::of(QualifiedSource(3)));
         assert_not_impl!(QualifiedFriend: core::ops::Add<QualifiedSource>);
     }
 
     #[test]
-    fn unsafe_friend_constructs_with_blind_trust() {
-        let odd = 3;
-        let value = UnsafeOnly::of(UnsafeSource(odd));
-
-        assert_eq!(value.raw(), odd, "{odd}");
-    }
-
-    #[test]
-    fn unsafe_friend_grants_no_math() {
-        assert_not_impl!(UnsafeOnly: core::ops::Add<UnsafeSource>);
-    }
-
-    #[test]
-    fn unsafe_friend_grants_no_bit() {
-        assert_not_impl!(UnsafeOnly: core::ops::BitOr<UnsafeSource>);
-    }
-
-    #[test]
-    fn bracketed_unsafe_friend_constructs_with_blind_trust() {
-        let odd = 3;
-        let value = BracketedUnsafeOnly::of(UnsafeSource(odd));
-
-        assert_eq!(value.raw(), odd, "{odd}");
-        assert_not_impl!(BracketedUnsafeOnly: core::ops::Add<UnsafeSource>);
-    }
-
-    #[test]
     fn capability_list_accepts_a_trailing_comma() {
-        let odd = 3;
-        let value = TrailingCommaCapabilities::of(UnsafeSource(odd));
+        let even = 4;
+        let value = TrailingCommaCapabilities::of(TrailingSource(even));
 
-        assert_eq!(value.raw(), odd, "{odd}");
+        assert_eq!(value.raw(), even, "{even}");
     }
 
     #[test]
-    fn bit_rel_and_unsafe_friend_combines_capabilities() {
-        let odd = 3;
-        let value = BitRelUnsafe::of(RelSource(odd));
-        let even = BitRelUnsafe::try_make(4).unwrap();
+    fn bit_and_rel_friend_combines_capabilities() {
+        let even = BitRel::of(RelSource(4));
 
-        assert_eq!(value.raw(), odd, "{odd}");
+        assert_eq!(even.raw(), 4);
         assert_eq!((even | RelSource(2)).raw(), 6);
         assert_panics(move || even | RelSource(1));
         assert!(even == RelSource(4));
-        assert_not_impl!(BitRelUnsafe: core::ops::Add<RelSource>);
-    }
-
-    #[test]
-    fn implicit_unsafe_friend_constructs_with_blind_trust() {
-        let odd = 3;
-        let value = ImplicitUnsafe::of(ImplicitSource(odd));
-
-        assert_eq!(value.raw(), odd, "{odd}");
-        assert_not_impl!(ImplicitUnsafe: core::ops::Add<ImplicitSource>);
+        assert_not_impl!(BitRel: core::ops::Add<RelSource>);
     }
 
     #[test]
     fn implicit_friend_source_accepts_a_trailing_comma() {
-        let odd = 3;
-        let value = ImplicitTrailingComma::of(ImplicitSource(odd));
+        let even = 4;
+        let value = ImplicitTrailingComma::of(ImplicitSource(even));
 
-        assert_eq!(value.raw(), odd, "{odd}");
+        assert_eq!(value.raw(), even, "{even}");
     }
 
     #[test]

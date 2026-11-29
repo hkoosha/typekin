@@ -10,6 +10,7 @@ use quote::{
 };
 use syn::{
     Path,
+    Visibility,
     parse_quote,
 };
 
@@ -24,7 +25,11 @@ use crate::integral_cfg::{
     IntegralName,
     Translation,
 };
-use crate::integral_compute::Body;
+use crate::integral_compute::{
+    Body,
+    OpRef,
+};
+use crate::integral_impls::SlotForm;
 use crate::zz_friend::{
     Capability,
     Construction,
@@ -39,6 +44,7 @@ use crate::zz_friend::{
 use crate::zz_lib::{
     FnAttrs,
     Konst,
+    Named as _,
     Output,
 };
 use crate::zz_profile_integral::{
@@ -60,6 +66,18 @@ use crate::zz_values::{
 
 /// Integral friend capabilities are validated: each has a protocol trait.
 const TRAITS: &str = "integral friend capabilities are validated";
+
+/// How the impls of one slot take its right-hand side.
+struct RhsSide {
+    /// The impl's generic parameters.
+    parameters: TokenStream,
+    /// The impl's where clause.
+    where_clause: TokenStream,
+    /// The right-hand type.
+    ty: TokenStream,
+    /// The raw operand of the right-hand side `rhs`.
+    raw: TokenStream,
+}
 
 /// The friend a built-in friendship is granted to.
 #[derive(Clone, Copy)]
@@ -449,126 +467,213 @@ impl Maker {
         return Ok(());
     }
 
-    /// The `{Op}Rhs` traits of the rows that facets dispatch, in `OPS`
-    /// order.
-    fn make_rhs_traits(&self) -> TokenStream {
+    /// The `{Op}Rhs` traits of the binary operators that have slots, in
+    /// `OPS` order: every right-hand side of such an operator dispatches
+    /// through one. Each is as visible as the items beside the annotated
+    /// one (`visibility`): the operator impls name its `Output`, and a
+    /// friend's blanket impl of a more visible trait would make that
+    /// `Output` part of a more visible interface than the operator's.
+    fn make_rhs_traits(
+        &self,
+        visibility: &Visibility,
+    ) -> TokenStream {
         let slots = &self.ctx.cfg.slots;
         return OPS
             .iter()
-            .filter(|operator| slots.of(operator.op).iter().any(Slot::is_facet))
-            .map(|operator| self.facet_rhs_trait_decl(operator))
+            .filter(|operator| {
+                return operator.kind.has_operand()
+                    && !slots.of(operator.op).is_empty();
+            })
+            .map(|operator| self.rhs_trait_decl(operator, visibility))
             .merged();
     }
 
-    /// The `{Op}Rhs` trait a facet operator dispatches through.
-    fn facet_rhs_trait(
+    /// The `{Op}Rhs` trait a binary operator dispatches through.
+    fn rhs_trait(
         &self,
         operator: Op,
     ) -> Ident {
         return self.ctx.names.get(IntegralName::RhsTrait(operator));
     }
 
-    fn facet_rhs_trait_decl(
+    /// Whether `operator`'s `{Op}Rhs` trait and impls are const: the
+    /// operator is, or one of its assignments, which forward to them.
+    pub(crate) fn rhs_konst(
         &self,
         operator: &OpSpec,
+    ) -> bool {
+        let cfg = &self.ctx.cfg;
+        let assigns = cfg.slots.of(operator.op).iter().any(|it| it.assign);
+        return cfg.konst_for(&operator.konsts())
+            || (assigns && cfg.konst_for(&operator.assign_konsts()));
+    }
+
+    /// The `{Op}Rhs` trait of `operator`, declared with `visibility`.
+    fn rhs_trait_decl(
+        &self,
+        operator: &OpSpec,
+        visibility: &Visibility,
     ) -> TokenStream {
         let target = self.target.ty();
         let generics = self.target.external_generics();
         let (parameters, _, where_clause) = generics.split_for_impl();
-        let trait_name = self.facet_rhs_trait(operator.op);
+        let trait_name = self.rhs_trait(operator.op);
         let method = format_ident!("{}", operator.method);
-        let is_konst = self.ctx.cfg.konst_for(&operator.konsts());
-        let konst = Konst::konst(is_konst);
+        let konst = Konst::konst(self.rhs_konst(operator));
+
+        let checked = self.has_checked_form(operator).then(|| {
+            let checked = format_ident!("{}", operator.checked.name());
+            return quote! {
+                type Value;
+
+                fn #checked(
+                    lhs: #target,
+                    rhs: Self,
+                ) -> ::core::option::Option<Self::Value>;
+            };
+        });
 
         return quote! {
             #[doc(hidden)]
             #[allow(private_interfaces)]
-            pub #konst trait #trait_name #parameters #where_clause {
+            #visibility #konst trait #trait_name #parameters #where_clause {
                 type Output;
 
                 fn #method(
                     lhs: #target,
                     rhs: Self,
                 ) -> Self::Output;
+
+                #checked
             }
         };
     }
 
-    /// The type a facet slot's right-hand side is: the friend's, else the
-    /// target.
-    fn facet_rhs_ty(
+    /// How the impls of `slot` take its right-hand side: their generics
+    /// (the target's, outside an impl of it, and a friend's `T`), the
+    /// right-hand type, and its raw operand. A friend's bounds are its
+    /// capability and the seal, `[const]` under `is_konst`.
+    fn rhs_side(
         &self,
         slot: &Slot,
-        target: &TokenStream,
-    ) -> TokenStream {
-        return match &slot.rhs {
-            RhsKind::Facet { ty: Some(ty), .. } => {
-                self.target.external_type(&parse_quote! { #ty })
-            }
-            _ => target.clone(),
-        };
-    }
-
-    /// A facet slot's `{Op}Rhs` impl, its operator's regular form: the raw
-    /// operands, `body`, then the construction `translation` asks for and
-    /// the slot's `Self` output, or the slot's `produce` callback on the raw
-    /// result. `panics`: the form can panic.
-    pub(crate) fn facet_rhs_impl(
-        &self,
-        operator: &OpSpec,
-        slot: &Slot,
-        translation: Translation,
-        body: &Body,
-        panics: bool,
-    ) -> TokenStream {
+        is_konst: bool,
+    ) -> RhsSide {
         let target = self.target.ty();
-        let generics = self.target.external_generics();
-        let (parameters, arguments, where_clause) = generics.split_for_impl();
-        let trait_name = self.facet_rhs_trait(operator.op);
-        let method = format_ident!("{}", operator.method);
-        let rhs_ty = self.facet_rhs_ty(slot, &target);
         let get_raw = self.target.qualify_path(&self.ctx.get_raw);
-        let rhs = match &slot.rhs {
+        let (parameters, where_clause) = self.target.external_header(&[], &[]);
+        let same = RhsSide {
+            parameters,
+            where_clause,
+            ty: target.clone(),
+            raw: quote! { #get_raw(rhs) },
+        };
+        return match &slot.rhs {
+            RhsKind::Same | RhsKind::Facet { ty: None, .. } => same,
             RhsKind::Facet {
                 ty: Some(ty),
                 conversion,
-            } => self.friend_conversion_expression(
-                ty,
-                conversion.as_ref(),
-                quote! { rhs },
-            ),
-            _ => quote! { #get_raw(rhs) },
+            } => RhsSide {
+                ty: self.target.external_type(&parse_quote! { #ty }),
+                raw: self.friend_conversion_expression(
+                    ty,
+                    conversion.as_ref(),
+                    quote! { rhs },
+                ),
+                ..same
+            },
+            RhsKind::Friend(capability) => {
+                let rhs_ty = &self.ctx.rhs_ty;
+                let friend = self.ctx.friends.bound(*capability);
+                let seal = Konst::bound(
+                    is_konst,
+                    self.ctx.friends.seal_with_arguments(),
+                );
+                let (parameters, where_clause) = self.target.external_header(
+                    &[parse_quote! { #rhs_ty }],
+                    &[parse_quote! { #rhs_ty: #friend + #seal }],
+                );
+                let conversion = self.ctx.friends.conversion_path();
+                RhsSide {
+                    parameters,
+                    where_clause,
+                    ty: quote! { #rhs_ty },
+                    raw: quote! { #conversion(rhs) },
+                }
+            }
+            RhsKind::Amount | RhsKind::Unary => {
+                unreachable!("only binary operators with operands dispatch")
+            }
         };
+    }
+
+    /// Whether `slot`'s `{Op}Rhs` impl can panic: its `form` can, or it
+    /// validates where nothing can fail but it has no `_proven` to skip
+    /// validation through. Only `Self` can be built directly, and the impl
+    /// is not one of the target.
+    pub(crate) fn rhs_panics(
+        &self,
+        slot: &Slot,
+        body: &Body,
+        form: &SlotForm,
+    ) -> bool {
+        let unproven = slot.produce.is_self()
+            && self.constructor(body.fails, form.translation).is_none();
+        return form.panics || (unproven && self.validation_panics());
+    }
+
+    /// `slot`'s `{Op}Rhs` impl, its operator's regular form: the raw
+    /// operands, `body`, then the construction `form` asks for and the
+    /// slot's `Self` output, or the slot's `produce` callback on the raw
+    /// result.
+    pub(crate) fn rhs_impl(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+        body: &Body,
+        form: &SlotForm,
+    ) -> TokenStream {
+        let translation = form.translation;
+        let is_konst = self.rhs_konst(operator);
+        let side = self.rhs_side(slot, is_konst);
+        let target = self.target.ty();
+        let generics = self.target.external_generics();
+        let (_, arguments, _) = generics.split_for_impl();
+        let trait_name = self.rhs_trait(operator.op);
+        let method = format_ident!("{}", operator.method);
+        let get_raw = self.target.qualify_path(&self.ctx.get_raw);
         let doc = self.proof_doc(self.slot_proven(operator, slot));
         let output = self.output_of(slot, true, body.fails, translation);
         let output_ty = output.ty();
         let operation = &body.tokens;
-        let konst = Konst::konst(self.ctx.cfg.konst_for(&operator.konsts()));
-        let (result, panics) = match slot.produce.is_self() {
+        let konst = Konst::konst(is_konst);
+        let result = match slot.produce.is_self() {
             true => {
-                // Only `Self` can be built directly: a result that cannot
-                // fail but has no `_proven` to skip validation through is
-                // validated, which can panic like any validation.
-                let constructor = self.constructor(body.fails, translation);
-                let panics = panics
-                    || (constructor.is_none() && self.validation_panics());
-                let constructor =
-                    constructor.unwrap_or_else(|| self.ctx.fp_or_panic.clone());
+                let constructor = self
+                    .constructor(body.fails, translation)
+                    .unwrap_or_else(|| self.ctx.fp_or_panic.clone());
                 let constructor = self.target.qualify_path(&constructor);
-                let result = quote! {
+                quote! {
                     let value = #constructor(value);
                     return value;
-                };
-                (result, panics)
+                }
             }
             false => {
                 let produced =
                     output.produce(quote! { value }, &self.no_result());
-                (quote! { return #produced; }, panics)
+                quote! { return #produced; }
             }
         };
         let FnAttrs { track_caller, .. } =
-            FnAttrs::of(panics, Output::Unmarked);
+            FnAttrs::of(self.rhs_panics(slot, body, form), Output::Unmarked);
+        let checked = self.has_checked_form(operator).then(|| {
+            return self.rhs_checked_method(operator, slot, &side);
+        });
+        let RhsSide {
+            parameters,
+            where_clause,
+            ty: rhs_ty,
+            raw: rhs,
+        } = side;
 
         return quote! {
             #konst impl #parameters #trait_name #arguments for #rhs_ty
@@ -587,27 +692,109 @@ impl Maker {
                     let value = #operation;
                     #result
                 }
+
+                #checked
             }
         };
     }
 
-    /// `core::ops::{Op}<T> for Target` forwarding to `T`'s `{Op}Rhs` impl,
-    /// for a row that facets dispatch (one whose `slots` are facet slots).
-    /// `panics`: an impl it forwards to can panic.
-    pub(crate) fn facet_operator_impl(
+    /// `slot`'s `{Op}Rhs` method of the operator's checked form: the raw
+    /// operands, `operator` checked first, then the result validated into
+    /// an `Option` of the operator's value, or handed to the slot's
+    /// `produce` callback.
+    fn rhs_checked_method(
         &self,
         operator: &OpSpec,
-        slots: &[Slot],
+        slot: &Slot,
+        side: &RhsSide,
+    ) -> TokenStream {
+        let body = self.compute(OpRef::Checked {
+            spec: operator,
+            slot,
+            konst: self.rhs_konst(operator),
+        });
+        let target = self.target.ty();
+        let checked = format_ident!("{}", operator.checked.name());
+        let get_raw = self.target.qualify_path(&self.ctx.get_raw);
+        let value_ty =
+            self.output_of(slot, true, false, Translation::Pass).ty();
+        let doc = self
+            .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
+        let result = self.checked_result(slot, &body, true);
+        let FnAttrs { track_caller, .. } =
+            FnAttrs::of(self.storage.write_panics(), Output::Unmarked);
+        let RhsSide {
+            ty: rhs_ty,
+            raw: rhs,
+            ..
+        } = side;
+        return quote! {
+            type Value = #value_ty;
+
+            #doc
+            #[inline(always)]
+            #track_caller
+            fn #checked(
+                lhs: #target,
+                rhs: #rhs_ty,
+            ) -> ::core::option::Option<Self::Value> {
+                let lhs = #get_raw(lhs);
+                let rhs = #rhs;
+                #result
+            }
+        };
+    }
+
+    /// An operator's checked form on the target, named `name`, for every
+    /// right-hand side its `{Op}Rhs` trait takes: `const` exactly when the
+    /// operator is.
+    pub(crate) fn rhs_checked_form(
+        &self,
+        operator: &OpSpec,
+        name: &Ident,
+    ) -> TokenStream {
+        let generics = self.target.external_generics();
+        let (_, arguments, _) = generics.split_for_impl();
+        let trait_name = self.rhs_trait(operator.op);
+        let checked = format_ident!("{}", operator.checked.name());
+        let rhs = self.target.fresh_ident("T");
+        let is_konst = self.ctx.cfg.konst_for(&operator.konsts());
+        let konst = Konst::konst(is_konst);
+        let bound = Konst::bound(is_konst, quote! { #trait_name #arguments });
+        let FnAttrs {
+            must_use,
+            track_caller,
+        } = FnAttrs::of(self.storage.write_panics(), Output::Value);
+        return quote! {
+            #must_use
+            #[inline(always)]
+            #track_caller
+            #[allow(private_bounds)]
+            pub #konst fn #name<#rhs>(
+                self,
+                rhs: #rhs,
+            ) -> ::core::option::Option<
+                <#rhs as #trait_name #arguments>::Value
+            >
+            where
+                #rhs: #bound,
+            {
+                return <#rhs as #trait_name #arguments>::#checked(self, rhs);
+            }
+        };
+    }
+
+    /// `core::ops::{Op}<T> for Target` forwarding to `T`'s `{Op}Rhs` impl.
+    /// `panics`: an impl it forwards to can panic.
+    pub(crate) fn rhs_operator_impl(
+        &self,
+        operator: &OpSpec,
         panics: bool,
     ) -> TokenStream {
-        if !slots.iter().any(Slot::is_facet) {
-            return TokenStream::new();
-        }
-
         let target = self.target.ty();
         let generics = self.target.external_generics();
         let (_, arguments, _) = generics.split_for_impl();
-        let trait_name = self.facet_rhs_trait(operator.op);
+        let trait_name = self.rhs_trait(operator.op);
         let method = format_ident!("{}", operator.method);
         let operation = format_ident!("{}", operator.trait_name);
         let rhs = self.target.fresh_ident("T");
@@ -640,10 +827,10 @@ impl Maker {
         };
     }
 
-    /// `core::ops::{Op}Assign<Rhs> for Target` of a facet slot whose output
-    /// is `Self`, forwarding to the slot's `{Op}Rhs` impl. `panics`: that
-    /// impl can panic.
-    pub(crate) fn facet_assign_impl(
+    /// `core::ops::{Op}Assign<Rhs> for Target` of a slot whose output is
+    /// `Self`, forwarding to the slot's `{Op}Rhs` impl. `panics`: that impl
+    /// can panic.
+    pub(crate) fn rhs_assign_impl(
         &self,
         operator: &OpSpec,
         slot: &Slot,
@@ -651,15 +838,20 @@ impl Maker {
     ) -> TokenStream {
         let target = self.target.ty();
         let generics = self.target.external_generics();
-        let (parameters, arguments, where_clause) = generics.split_for_impl();
-        let trait_name = self.facet_rhs_trait(operator.op);
+        let (_, arguments, _) = generics.split_for_impl();
+        let trait_name = self.rhs_trait(operator.op);
         let method = format_ident!("{}", operator.method);
         let assign_trait = format_ident!("{}Assign", operator.trait_name);
         let assign_method = format_ident!("{}_assign", operator.method);
-        let rhs_ty = self.facet_rhs_ty(slot, &target);
         let doc = self.proof_doc(self.slot_proven(operator, slot));
         let is_konst = self.ctx.cfg.konst_for(&operator.assign_konsts());
         let konst = Konst::konst(is_konst);
+        let RhsSide {
+            parameters,
+            where_clause,
+            ty: rhs_ty,
+            ..
+        } = self.rhs_side(slot, is_konst);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(panics, Output::Unmarked);
 
@@ -683,7 +875,10 @@ impl Maker {
         };
     }
 
-    pub(crate) fn ekran_friendship(&self) -> TokenStream {
+    pub(crate) fn ekran_friendship(
+        &self,
+        visibility: &Visibility,
+    ) -> TokenStream {
         let el = &self.el;
         let get_raw = &self.ctx.get_raw;
         let target_conversion =
@@ -714,7 +909,7 @@ impl Maker {
             konst: self.ctx.cfg.konst_friendship(),
         });
 
-        let rhs_traits = self.make_rhs_traits();
+        let rhs_traits = self.make_rhs_traits(visibility);
 
         return quote! {
             #protocol
@@ -724,12 +919,10 @@ impl Maker {
     }
 
     /// The capability traits the protocol declares, in declaration order;
-    /// `Unsafe` only when a friend is blind-trusted, since only that friend's
-    /// impl names it, and `Within` only for a `Within` friend.
+    /// `Within` only for a `Within` friend.
     fn protocol_capabilities(&self) -> Vec<ProtocolCapability> {
         let flags = &self.ctx.cfg.flags;
         let friends = &self.ctx.cfg.friends;
-        let blind_trust = any_friend_has(friends, Capability::Unsafe);
         let within = flags.has(IntegralFlag::FriendzoneFriendMake)
             && any_friend_has(friends, Capability::Within);
         return [
@@ -749,7 +942,6 @@ impl Maker {
                 flags.has(IntegralFlag::FriendzoneFriendRel),
                 Capability::Rel,
             ),
-            (blind_trust, Capability::Unsafe),
             (within, Capability::Within),
         ]
         .into_iter()
@@ -837,6 +1029,7 @@ impl Maker {
         };
 
         let friend_ty = friend.ty.path();
+        let (doc, make_with, try_make_with) = self.friend_constructors(friend);
         return Some(ProtocolFriend {
             ty: syn::parse2(
                 self.target.external_type(&parse_quote! { #friend_ty }),
@@ -846,22 +1039,56 @@ impl Maker {
             conversion,
             seal_cfg,
             capability_cfgs,
-            within: within.then(|| self.within_doc(friend)),
+            doc,
+            make_with,
+            try_make_with,
             make_panics: self.make_panics(friend),
         });
     }
 
+    /// The `make` doc and the constructors `make` and `try_make` call in
+    /// place of `_or_panic` and `_or_err`: a `Within` friend's `make` calls
+    /// `_within`, a `typekin` friend's both call its own.
+    fn friend_constructors(
+        &self,
+        friend: &Friend,
+    ) -> (
+        Option<TokenStream>,
+        Option<TokenStream>,
+        Option<TokenStream>,
+    ) {
+        let constructor = |name: Ident| {
+            return self.target.qualify_path(&parse_quote! { Self::#name });
+        };
+        if friend.has(Capability::Within) {
+            let within = self.ctx.names.get(IntegralName::WithinFn);
+            return (
+                Some(self.within_doc(friend)),
+                Some(constructor(within)),
+                None,
+            );
+        }
+        return match self.typekin_index(friend) {
+            Some(index) => {
+                let own = constructor(
+                    self.ctx.names.get(IntegralName::TypekinFn(index)),
+                );
+                (Some(self.typekin_doc(friend)), Some(own.clone()), Some(own))
+            }
+            None => (None, None, None),
+        };
+    }
+
     /// Whether `friend`'s `make` (or `try_make`) can panic, by the
     /// constructor it calls. `_or_err`, where construction reports failure,
-    /// and the constructors of a `Within` or `unsafe` friend only write the
-    /// storage; every other friend goes through `_or_panic`.
+    /// and the constructor of a `Within` friend only write the storage;
+    /// every other friend goes through `_or_panic`.
     fn make_panics(
         &self,
         friend: &Friend,
     ) -> bool {
-        let writes = self.fixed_form().is_none()
-            || friend.has(Capability::Within)
-            || friend.has(Capability::Unsafe);
+        let writes =
+            self.fixed_form().is_none() || friend.has(Capability::Within);
         return match writes {
             true => self.storage.write_panics(),
             false => self.validation_panics(),
@@ -879,16 +1106,9 @@ impl Maker {
         });
     }
 
-    /// The target's constructors the `Make`, `Unsafe`, and `Within` impls
-    /// call.
+    /// The target's constructors the `Make` and `Within` impls call.
     fn protocol_construction(&self) -> Construction {
         let or_panic = self.target.qualify_path(&self.ctx.fp_or_panic);
-        let blind_trust = self.ctx.names.get(IntegralName::BlindTrust);
-        let blind_trust = self
-            .target
-            .qualify_path(&parse_quote! { Self::#blind_trust });
-        let within = self.ctx.names.get(IntegralName::WithinFn);
-        let within = self.target.qualify_path(&parse_quote! { Self::#within });
         // `make` returns the target itself: where an invalid value may not
         // panic, `Make` has `try_make` instead, validating through
         // `_or_err`.
@@ -898,9 +1118,7 @@ impl Maker {
         });
         let error = self.ctx.error.as_ref().map(|it| quote! { #it });
         return Construction {
-            blind_trust,
             or_panic,
-            within,
             or_err,
             error,
         };

@@ -130,7 +130,7 @@ mod tests {
     fn rejects_unknown_attribute_after_custom_friend() {
         let it = "
             relation = u8,
-            friend = Foo(Source) -> [Inspect, unsafe],
+            friend = Foo(Source) -> [Inspect],
             unknown = true
         ";
         assert!(syn::parse_str::<Cfg>(it).is_err(), "{it}");
@@ -306,5 +306,23 @@ mod tests {
         ";
         let this = syn::parse_str::<MakeCfg>(it);
         assert!(this.is_err(), "{it}");
+    }
+}
+
+#[cfg(test)]
+mod typekin_friends {
+    use crate::friendship::Cfg;
+
+    #[test]
+    fn typekin_friend_is_rejected() {
+        let it = "relation = u8, friend = typekin _(Source) -> Inspect";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "`typekin` friends need an integer or text target",
+            "{it}",
+        );
     }
 }

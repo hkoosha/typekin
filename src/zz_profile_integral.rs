@@ -597,14 +597,6 @@ pub(crate) struct Slot {
     pub(crate) assign: bool,
 }
 
-impl Slot {
-    /// Whether the slot dispatches through its operator's `{Op}Rhs` trait
-    /// rather than through the operator's helper.
-    pub(crate) fn is_facet(&self) -> bool {
-        return matches!(self.rhs, RhsKind::Facet { .. });
-    }
-}
-
 impl Debug for Slot {
     fn fmt(
         &self,
@@ -650,9 +642,9 @@ impl Slots {
         };
     }
 
-    /// Whether facets dispatch the operators that take a value, each slot
-    /// through its `{Op}Rhs` impl. Otherwise, and for shifts and unary
-    /// operators always, an impl calls its operator's helper.
+    /// Whether facets build the slots of the operators that take a value.
+    /// Otherwise the root does, as it always does for shifts and unary
+    /// operators.
     pub(crate) fn by_facets(&self) -> bool {
         return self.by_facets;
     }

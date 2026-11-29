@@ -42,10 +42,13 @@ use crate::zz_friend::{
 };
 use crate::zz_lib::{
     Check,
+    Failure,
+    FnAttrs,
     Konst,
     Konsts,
     Named as _,
     OnInvalid,
+    Output,
 };
 use crate::zz_runner::MkErr;
 use crate::zz_values::{
@@ -120,6 +123,9 @@ impl Maker {
         let why = per_width_const(&why, &quote! { &'static str }, why_values);
         let table_value = self.within_table();
         let raw_fn = self.within_raw_fn();
+        let read_fn = self.within_read_fn();
+        let lax = names.get(IntegralName::WithinLax);
+        let is_lax = self.lax() && self.ctx.cfg.validation.has_validation();
 
         return quote! {
             #[doc(hidden)]
@@ -129,7 +135,10 @@ impl Maker {
             #[doc(hidden)]
             pub const #table: ::core::option::Option<[bool; 256]> =
                 #table_value;
+            #[doc(hidden)]
+            pub const #lax: bool = #is_lax;
             #raw_fn
+            #read_fn
         };
     }
 
@@ -153,8 +162,43 @@ impl Maker {
         });
     }
 
+    /// The wrapper built from a raw value a packed record stored, `None`
+    /// where validation rejects it. Under `enforcement = lax` it validates
+    /// only with debug assertions, as the record's reads promise: release
+    /// builds return what was stored. `const` like `try_make`.
+    fn within_read_fn(&self) -> TokenStream {
+        let cfg = &self.ctx.cfg;
+        let el = &self.el;
+        let name = self.ctx.names.get(IntegralName::WithinReadFn);
+        let check = match self.lax() {
+            true => self.lax_check(&quote! { value }),
+            false => Check::Validate,
+        };
+        let body = self.construction(quote! { value }, check, OnInvalid::None);
+        let konst = Konst::konst(
+            !cfg.validation.has_validation()
+                || cfg.konst_for(&[Konsts::TryMake]),
+        );
+        let FnAttrs {
+            must_use,
+            track_caller,
+        } = FnAttrs::of(self.storage.write_panics(), Output::Value);
+        return quote! {
+            #[doc(hidden)]
+            #must_use
+            #[inline(always)]
+            #track_caller
+            pub #konst fn #name(
+                value: #el,
+            ) -> ::core::option::Option<Self> {
+                #body
+            }
+        };
+    }
+
     /// The values the wrapper can hold at `width`: every raw value when its
-    /// value field is visible, else what validation admits.
+    /// value field is visible, else what validation admits; none under
+    /// `enforcement = lax`, whose release builds hold values outside it.
     fn source_form(
         &self,
         width: Width,
@@ -163,11 +207,15 @@ impl Maker {
         if self.ctx.cfg.visible_value {
             return Ok(Form::full(repr, width));
         }
+        if self.lax() && self.ctx.cfg.validation.has_validation() {
+            return Err(Opaque::Lax);
+        }
         return self.ctx.cfg.validation.form(repr, width);
     }
 
     /// An 8-bit wrapper's validation at every raw value, when it is
     /// const-callable: entry `i` holds raw `i` (`u8`) or `i - 128` (`i8`).
+    /// None under `enforcement = lax`, as for `source_form`.
     fn within_table(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         let decode = match self.repr() {
@@ -178,7 +226,7 @@ impl Maker {
         if cfg.visible_value || !cfg.validation.has_validation() {
             return quote! { ::core::option::Option::Some([true; 256]) };
         }
-        if !self.validation_konst() {
+        if self.lax() || !self.validation_konst() {
             return quote! { ::core::option::Option::None };
         }
         let el = &self.el;
@@ -483,29 +531,35 @@ impl Maker {
     }
 
     /// The shared check and message helpers, then the constants that force
-    /// a non-generic target's proofs during `cargo check`.
+    /// a non-generic target's proofs, and its `typekin` friends' implied
+    /// checks, during `cargo check`.
     pub(crate) fn ekran_within(&self) -> TokenStream {
-        let indexes = self
+        let names = &self.ctx.names;
+        let proofs = self
             .within
             .iter()
             .filter_map(|(_, proof)| match proof {
-                WithinProof::Compiled { index, .. } => Some(*index),
+                WithinProof::Compiled { index, .. } => {
+                    Some(names.get(IntegralName::WithinProof(*index)))
+                }
                 WithinProof::Expanded => None,
             })
             .collect::<Vec<_>>();
-        if indexes.is_empty() {
+        let implied = self
+            .typekin_friends()
+            .map(|(index, _)| names.get(IntegralName::TypekinImplied(index)))
+            .collect::<Vec<_>>();
+        if proofs.is_empty() && implied.is_empty() {
             return TokenStream::new();
         }
 
         let check = emit_check();
         let forced = (!self.target.has_generics()).then(|| {
             let target = self.target.ty();
-            let proofs = indexes.iter().map(|index| {
-                let proof =
-                    self.ctx.names.get(IntegralName::WithinProof(*index));
-                return quote! { const _: () = <#target>::#proof; };
-            });
-            quote! { #(#proofs)* }
+            quote! {
+                #(const _: () = <#target>::#proofs;)*
+                #(const _: &[bool] = <#target>::#implied;)*
+            }
         });
         let messages = emit_messages();
         return quote! {
@@ -671,6 +725,321 @@ impl Maker {
                 }
             }
         };
+    }
+}
+
+impl Maker {
+    // -------------------------------------------------------------------------
+    // `typekin` friends
+
+    /// The `typekin` friends, numbered in friend order.
+    pub(crate) fn typekin_friends(
+        &self
+    ) -> impl Iterator<Item = (usize, &Friend)> {
+        return self
+            .ctx
+            .cfg
+            .friends
+            .iter()
+            .filter(|it| it.typekin.is_some())
+            .enumerate();
+    }
+
+    /// `friend`'s number among the `typekin` friends, if it is one.
+    pub(crate) fn typekin_index(
+        &self,
+        friend: &Friend,
+    ) -> Option<usize> {
+        return self
+            .typekin_friends()
+            .find(|(_, it)| *it == friend)
+            .map(|(index, _)| index);
+    }
+
+    /// A type always admits its own values: the target as its own
+    /// `typekin` friend fails at the marker.
+    pub(crate) fn check_typekin_targets(&self) -> syn::Result<()> {
+        for (_, friend) in self.typekin_friends() {
+            if self.target.is_target(friend.ty.path()) {
+                let marker = friend.typekin.as_ref().expect("a typekin friend");
+                return marker.fail(
+                    "a type always admits its own values; remove `typekin`",
+                );
+            }
+        }
+        return Ok(());
+    }
+
+    /// Per `typekin` friend: which checks its domain implies, and the
+    /// constructor its `make` calls.
+    pub(crate) fn make_typekin_friends(&self) -> TokenStream {
+        return self
+            .typekin_friends()
+            .map(|(index, friend)| {
+                let implied = self.typekin_implied(index, friend);
+                let constructor = self.typekin_constructor(index);
+                return quote! {
+                    #implied
+                    #constructor
+                };
+            })
+            .collect();
+    }
+
+    /// The doc line on a `typekin` friend's `make`.
+    pub(crate) fn typekin_doc(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        let doc = format!(
+            " Skips each check of `{}` that the domain of `{}` implies \
+            (decided by rustc at compile time).",
+            self.target.ident.unraw(),
+            spelled(friend),
+        );
+        return quote! { #[doc = #doc] };
+    }
+
+    /// The constructor a `typekin` friend's `make` calls in place of
+    /// `_or_panic` (or `_try_make`'s `_or_err`, where construction reports
+    /// failure): the type's validation, each check the friend's domain
+    /// implies skipped.
+    fn typekin_constructor(
+        &self,
+        index: usize,
+    ) -> TokenStream {
+        let el = &self.el;
+        let names = &self.ctx.names;
+        let name = names.get(IntegralName::TypekinFn(index));
+        let implied = names.get(IntegralName::TypekinImplied(index));
+        let konst = Konst::konst(self.ctx.cfg.helper_konst());
+        let validation = self
+            .ctx
+            .cfg
+            .validation
+            .emit_skipping(&quote! { it }, |i| quote! { Self::#implied[#i] });
+        let Some(failure) = &self.ctx.failure
+        else {
+            let body = self.construction_by(
+                validation,
+                quote! { it },
+                Check::Validate,
+                OnInvalid::Panic(self.message(Failure::Value)),
+            );
+            let FnAttrs {
+                must_use,
+                track_caller,
+            } = FnAttrs::of(self.validation_panics(), Output::Value);
+            return quote! {
+                #[doc(hidden)]
+                #must_use
+                #[inline(always)]
+                #track_caller
+                pub(self) #konst fn #name(it: #el) -> Self {
+                    #body
+                }
+            };
+        };
+        let none = self.no_result();
+        let invalid = match &self.ctx.error {
+            Some(error) => quote! { #error::Invalid(it) },
+            None => quote! { ::core::option::Option::Some(it) },
+        };
+        let body = self.construction_by(
+            validation,
+            quote! { it },
+            Check::Validate,
+            OnInvalid::Err(invalid),
+        );
+        let track_caller = self.track_write();
+        return quote! {
+            #[doc(hidden)]
+            #[inline(always)]
+            #track_caller
+            pub(self) #konst fn #name(
+                it: ::core::option::Option<#el>,
+            ) -> ::core::result::Result<Self, #failure> {
+                let ::core::option::Option::Some(it) = it
+                else {
+                    return ::core::result::Result::Err(#none);
+                };
+                #body
+            }
+        };
+    }
+
+    /// `__TYPEKIN_IMPLIED_{index}`: per check of the type's validation
+    /// (callbacks first, then the domain's conjuncts), whether every value
+    /// `friend` holds passes it, so that its `make` skips it. A `lax`
+    /// source holds unchecked values and fails to compile here.
+    fn typekin_implied(
+        &self,
+        index: usize,
+        friend: &Friend,
+    ) -> TokenStream {
+        let name = self.ctx.names.get(IntegralName::TypekinImplied(index));
+        let path = friend.ty.path();
+        let lax = self.ctx.names.get(IntegralName::WithinLax);
+        let message = format!(
+            "`{}` uses `enforcement = lax` and publishes no domain; remove \
+            `typekin`",
+            spelled(friend)
+        );
+        let values = Width::ALL.map(|width| {
+            let tiers = self.typekin_tiers(path, width);
+            return quote! {
+                &{
+                    if <#path>::#lax {
+                        ::core::panic!(#message);
+                    }
+                    #tiers
+                }
+            };
+        });
+        let items = by_width(values).into_iter().map(|(cfg, value)| {
+            return quote! {
+                #cfg
+                #[doc(hidden)]
+                const #name: &'static [bool] = #value;
+            };
+        });
+        return quote! { #(#items)* };
+    }
+
+    /// The implied checks at `width`, as an array: exact from an 8-bit
+    /// source's table where the checks are const-callable, else from the
+    /// source's form against each domain conjunct's.
+    fn typekin_tiers(
+        &self,
+        path: &syn::Path,
+        width: Width,
+    ) -> TokenStream {
+        let names = &self.ctx.names;
+        let table = names.get(IntegralName::WithinTable);
+        let form = names.get(IntegralName::WithinForm);
+        let raw = names.get(IntegralName::WithinRaw);
+        let validation = &self.ctx.cfg.validation;
+        let callbacks = validation.callbacks.len();
+        let conjuncts = validation
+            .resolved()
+            .map(|it| it.emit_conjuncts(width, &quote! { value }))
+            .unwrap_or_default();
+        let count = callbacks + conjuncts.len();
+        let callback_checks = validation
+            .callbacks
+            .iter()
+            .enumerate()
+            .filter(|_| self.validation_konst());
+        let table_checks = callback_checks
+            .map(|(i, it)| (i, quote! { #it(value) }))
+            .chain(
+                conjuncts
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, it)| (callbacks + i, it)),
+            )
+            .collect::<Vec<_>>();
+        let table_tier =
+            self.typekin_table_tier(&table_checks, count, path, &raw);
+        let form_tier = self.typekin_form_tier(callbacks, width);
+        return quote! {
+            let mut implied = [false; #count];
+            match <#path>::#table {
+                ::core::option::Option::Some(table) => { #table_tier }
+                ::core::option::Option::None => {
+                    match <#path>::#form {
+                        ::core::option::Option::Some(source) => {
+                            #form_tier
+                        }
+                        ::core::option::Option::None => {}
+                    }
+                }
+            }
+            implied
+        };
+    }
+
+    /// Each check `checks` lists (its index, its condition on `value`) is
+    /// implied when every value the table admits fits the raw type and
+    /// passes it.
+    fn typekin_table_tier(
+        &self,
+        checks: &[(usize, TokenStream)],
+        count: usize,
+        path: &syn::Path,
+        raw: &proc_macro2::Ident,
+    ) -> TokenStream {
+        let el = &self.el;
+        let (min, max) = self.target_bounds(Width::W16);
+        let clamp = |it: Int| it.to_i128().clamp(-128, 255) as i16;
+        let lo = Literal::i16_unsuffixed(clamp(min));
+        let hi = Literal::i16_unsuffixed(clamp(max));
+        let start = checks.iter().map(|(index, _)| {
+            return quote! { implied[#index] = true; };
+        });
+        let tests = checks.iter().map(|(index, check)| {
+            return quote! {
+                if !(#check) {
+                    implied[#index] = false;
+                }
+            };
+        });
+        return quote! {
+            #(#start)*
+            let signed: bool = <#path>::#raw.0;
+            let mut index = 0usize;
+            while index < 256 {
+                if table[index] {
+                    let raw: i16 = if signed {
+                        index as i16 - 128
+                    }
+                    else {
+                        index as i16
+                    };
+                    if raw < #lo || raw > #hi {
+                        implied = [false; #count];
+                        break;
+                    }
+                    let value = raw as #el;
+                    #(#tests)*
+                }
+                index += 1;
+            }
+        };
+    }
+
+    /// Each domain conjunct at `width` (after `callbacks` callbacks) is
+    /// implied when the source's form lies in the conjunct's; callbacks have
+    /// no form and stay checked.
+    fn typekin_form_tier(
+        &self,
+        callbacks: usize,
+        width: Width,
+    ) -> TokenStream {
+        let el = &self.el;
+        let min = match self.repr().is_signed() {
+            true => quote! { (true, (#el::MIN as i128).unsigned_abs()) },
+            false => quote! { (false, 0u128) },
+        };
+        let max = quote! { (false, #el::MAX as u128) };
+        let forms = self
+            .ctx
+            .cfg
+            .validation
+            .resolved()
+            .map(|it| it.conjunct_values(width))
+            .unwrap_or_default();
+        let checks = forms.into_iter().enumerate().filter_map(|(i, form)| {
+            let target = form.ok()?.tokens();
+            let index = callbacks + i;
+            return Some(quote! {
+                implied[#index] = ::core::matches!(
+                    __typekin_within_subset(source, #target, #min, #max),
+                    __TypekinWithin::Proven
+                );
+            });
+        });
+        return quote! { #(#checks)* };
     }
 }
 

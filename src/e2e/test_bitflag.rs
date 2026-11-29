@@ -19,7 +19,6 @@ mod tests {
         accepts_copy_clone,
         accepts_debug,
         accepts_hash,
-        assert_no_associated_fn,
         assert_not_impl,
         assert_panics,
         unsafe_assert_panics,
@@ -728,71 +727,7 @@ mod tests {
     }
 
     #[test]
-    fn blind_trust_value_friend_bypasses_invalid_value_construction() {
-        let raw = 3;
-        let source = BlindTrustBits(raw);
-        assert_eq!(FlagsValue::of(source).raw(), raw);
-        assert_eq!(FlagsValue::try_make(raw), Err(raw));
-        assert_panics(|| Flags::from_bits_retain(raw));
-
-        let rhs = 1;
-        assert_panics(|| {
-            let _ = FlagsValue::try_make(2).unwrap() | BlindTrustBits(rhs);
-        });
-        assert_panics(|| {
-            let _ = Flags::Read | BlindTrustBits(rhs);
-        });
-
-        assert_panics(|| {
-            let _ =
-                Flags::Read.into_value() | FlagsValue::of(BlindTrustBits(8));
-        });
-    }
-
-    #[test]
-    fn blind_trust_value_friend_bypasses_unknown_bits_construction() {
-        let raw = 8;
-        let source = BlindTrustBits(raw);
-        assert_eq!(FlagsValue::of(source).raw(), raw);
-        assert_eq!(FlagsValue::try_make(raw), Err(raw));
-        assert_panics(|| Flags::from_bits_retain(raw));
-
-        let rhs = 1;
-        assert_panics(|| {
-            let _ = FlagsValue::try_make(2).unwrap() | BlindTrustBits(rhs);
-        });
-        assert_panics(|| {
-            let _ = Flags::Read | BlindTrustBits(rhs);
-        });
-
-        assert_panics(|| {
-            let _ =
-                Flags::Read.into_value() | FlagsValue::of(BlindTrustBits(8));
-        });
-    }
-
-    #[test]
-    fn blind_trust_assignment_rejects_invalid_rhs_without_mutating() {
-        let rhs = 1;
-        let mut flags = FlagsValue::try_make(2).unwrap();
-        unsafe_assert_panics(|| {
-            flags |= BlindTrustBits(rhs);
-        });
-        assert_eq!(flags.raw(), 2);
-    }
-
-    #[test]
-    fn blind_trust_assignment_rejects_unknown_rhs_without_mutating() {
-        let rhs = 8;
-        let mut flags = FlagsValue::try_make(2).unwrap();
-        unsafe_assert_panics(|| {
-            flags |= BlindTrustBits(rhs);
-        });
-        assert_eq!(flags.raw(), 2);
-    }
-
-    #[test]
-    fn blind_trust_bit_and_math_friends_still_validate_results() {
+    fn bit_and_math_friends_validate_results() {
         let root_source = BitOnlyBits(4);
         assert_eq!((Flags::Read | root_source).raw(), 6);
         let value_source = BitOnlyBits(4);
@@ -920,25 +855,6 @@ mod tests {
     }
 
     #[test]
-    fn value_unsafe_friend_constructs_without_validation() {
-        let raw = 0b1000;
-        let source = ValueUnsafeBits(raw);
-        let value = ValueUnsafeFlagValue::of(source);
-        let made = ValueUnsafeFlagValue::try_make(raw);
-
-        assert_eq!(value.raw(), raw, "{raw:#x}");
-        assert_eq!(made, Err(raw), "{raw:#x}");
-    }
-
-    #[test]
-    fn value_unsafe_friend_grants_no_operations() {
-        assert_not_impl!(
-            ValueUnsafeFlagValue: core::ops::BitOr<ValueUnsafeBits>
-        );
-        assert_not_impl!(ValueUnsafeFlagValue: core::ops::Add<ValueUnsafeBits>);
-    }
-
-    #[test]
     fn empty_friend_lists_keep_only_the_automatic_value_friend() {
         let rhs = 0b10u8;
         let combined = FriendlessFlagValue::Read | rhs;
@@ -966,17 +882,6 @@ mod tests {
         assert_panics(|| read | MathBitBits(odd));
         assert_panics(|| read + MathBitBits(odd));
         assert_panics(|| MathBitFlagValue::of(MathBitBits(odd)));
-    }
-
-    #[test]
-    fn unhidden_nested_blind_trust_stays_in_the_defining_module() {
-        let raw = 0b100;
-        let value = unhidden_blind_trust(raw);
-        let made = UnhiddenBlindTrustFlagValue::try_make(raw);
-
-        assert_eq!(value.raw(), raw, "{raw:#b}");
-        assert_eq!(made, Err(raw), "{raw:#b}");
-        assert_no_associated_fn!(UnhiddenBlindTrustFlagValue, _blind_trust);
     }
 }
 

@@ -21,16 +21,22 @@ mod tests {
     }
 
     #[test]
-    fn rejects_enforcement_at_the_key() {
-        let input = "enforcement = strict";
+    fn rejects_unknown_enforcement() {
+        let input = "enforcement = loose";
+        let parsed = syn::parse_str::<Cfg>(input);
+        assert!(parsed.is_err(), "{input}");
+    }
+
+    #[test]
+    fn rejects_unsafe_code_at_the_key() {
+        let input = "unsafe_code = deny";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
-        assert_eq!(error.to_string(), "`text` does not support `enforcement`");
-        assert_eq!(error.span().start().line, 1, "{input}");
+        assert_eq!(error.to_string(), "`text` does not support `unsafe_code`");
         assert_eq!(
             error.span().start().column,
-            input.find("enforcement").unwrap(),
+            input.find("unsafe_code").unwrap(),
             "{input}",
         );
     }
@@ -152,8 +158,8 @@ mod tests {
     #[test]
     fn rejects_multiple_single_implicit_friends() {
         let input = "
-            friend = _(Source) -> unsafe,
-            _(Other) -> unsafe
+            friend = _(Source) -> Rel,
+            _(Other) -> Rel
         ";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
@@ -208,7 +214,7 @@ mod tests {
     #[test]
     fn rejects_unknown_attribute_after_implicit_friend() {
         let input = "
-            friend = _(Source) -> [unsafe],
+            friend = _(Source) -> [Rel],
             unknown = true
         ";
         let this = syn::parse_str::<Cfg>(input);
@@ -218,7 +224,7 @@ mod tests {
     #[test]
     fn rejects_duplicate_friends_after_implicit_friend() {
         let input = "
-            friend = _(Source) -> unsafe,
+            friend = _(Source) -> Rel,
             friend = []
         ";
         let this = syn::parse_str::<Cfg>(input);
@@ -537,7 +543,8 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_make_friends_for_source() {
-        let input = "friend = [first(Source) -> [Make], second(Source) -> [Make, unsafe]]";
+        let input =
+            "friend = [first(Source) -> [Make], second(Source) -> Make]";
         let parsed = syn::parse_str::<Cfg>(input);
         assert!(parsed.is_err(), "{input}");
         let error = parsed.unwrap_err();
@@ -551,20 +558,65 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unsafe_friend_without_conversion() {
-        let input = "konst = none, friend = [_(Source) -> unsafe]";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
+    fn rejects_untyped_make_friend() {
+        let input = "friend = [_ -> Make]";
+        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
+    }
+}
+
+#[cfg(test)]
+mod typekin_friends {
+    use crate::text::{
+        Cfg,
+        ekran,
+    };
+
+    /// The error of expanding `Name(String)` under `input`.
+    fn expansion_error(input: &str) -> String {
+        let config = syn::parse_str::<Cfg>(input);
+        assert!(config.is_ok(), "{input}");
+        let item = syn::parse_str::<syn::ItemStruct>("struct Name(String);");
+        let expansion = ekran(config.unwrap(), item.unwrap());
+        assert!(expansion.is_err(), "{input}");
+        return expansion.unwrap_err().to_string();
+    }
+
+    #[test]
+    fn explicit_conversion_is_rejected() {
+        let input = "friend = typekin conv(Source) -> Make";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+
         assert_eq!(
-            error.to_string(),
-            "text Make friend requires `conversion(Type) -> Make`",
-            "{input}"
+            this.unwrap_err().to_string(),
+            "a `typekin` friend converts through the source's raw value; \
+            write `_(Source)`",
+            "{input}",
         );
     }
 
     #[test]
-    fn rejects_untyped_make_friend() {
-        let input = "friend = [_ -> Make]";
-        assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
+    fn friend_without_make_is_rejected() {
+        let input = "friend = typekin _(Self) -> Rel";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "`typekin` changes how `Make` constructs; give the friend \
+            `Make`, `Math` or `Bit`",
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn self_friend_is_rejected() {
+        let input = "domain = {\"a\"}, friend = typekin _(Name) -> Make";
+        let error = expansion_error(input);
+
+        assert_eq!(
+            error,
+            "a type always admits its own values; remove `typekin`",
+        );
     }
 }

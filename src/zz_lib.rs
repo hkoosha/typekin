@@ -625,6 +625,22 @@ pub(crate) fn unwrap_or_panic(
     };
 }
 
+/// `expr`'s `Some` value; `None` panics with `message`.
+pub(crate) fn fail_on_none(
+    expr: TokenStream,
+    message: &str,
+) -> TokenStream {
+    let panic = panic_with(message);
+    return quote! {
+        match #expr {
+            ::core::option::Option::Some(value) => value,
+            ::core::option::Option::None => {
+                #panic
+            }
+        }
+    };
+}
+
 /// What failed: the subject of a generated message, `{Type}: {subject}
 /// {verdict}`. One message per type and kind (D1); `#[track_caller]`
 /// already names the operation's line.
@@ -643,10 +659,15 @@ pub(crate) enum Failure {
     Overflow,
     /// `NonZero` storage was handed zero.
     Zero,
+    /// Enum storage was handed a value outside its hull.
+    Unstorable,
     /// Validation rejected the result of text `+`.
     TextAdd,
     /// Validation rejected an untrusted text friend's value.
     TextFriend,
+    /// `enforcement = strict`: a text index is out of bounds or inside a
+    /// character, so the `String` operation would panic.
+    TextIndex,
     /// The literal macro's constant: the value goes between backticks.
     Literal,
     /// An operation has no result (`Name::Arithmetic`).
@@ -664,8 +685,13 @@ impl Named for Failure {
         (Self::Default, "default value"),
         (Self::Overflow, "arithmetic overflow"),
         (Self::Zero, "zero cannot be stored"),
+        (Self::Unstorable, "value outside the stored range"),
         (Self::TextAdd, "text addition result"),
         (Self::TextFriend, "friend value"),
+        (
+            Self::TextIndex,
+            "index outside the text or inside a character",
+        ),
         (Self::Literal, "literal"),
         (
             Self::Arithmetic,
@@ -693,7 +719,14 @@ impl Failure {
     /// Whether the message ends in the type's verdict: not for failures
     /// that are not validation's.
     fn has_verdict(self) -> bool {
-        return !matches!(self, Self::Overflow | Self::Zero | Self::Arithmetic);
+        return !matches!(
+            self,
+            Self::Overflow
+                | Self::Zero
+                | Self::Unstorable
+                | Self::Arithmetic
+                | Self::TextIndex
+        );
     }
 }
 
@@ -874,9 +907,14 @@ pub(crate) fn unit_error(
 }
 
 /// When a constructor evaluates its validation.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum Check {
     Validate,
+    /// Only with `debug_assertions` (`enforcement = lax` on a path whose
+    /// failure panics): release builds construct unchecked, except for
+    /// `always`, a test of an invalid value that runs in every build (a
+    /// NaN-free float's NaN).
+    Guarded(Option<TokenStream>),
     /// In a `debug_assert!` with this message: a proof shows the value
     /// valid, so release builds construct unchecked.
     DebugOnly(&'static str),
@@ -919,14 +957,15 @@ impl Validation {
     /// return `constructed` (built from it), else fail as `on_invalid`
     /// says. Without anything to check there is no invalid branch, whose
     /// error might name a variant the configuration leaves out (D2e).
-    /// `Check::DebugOnly` only asserts, and only when there is something to
-    /// check.
+    /// `Check::Guarded` and `Check::DebugOnly` check only in debug builds,
+    /// and only when there is something to check.
     pub(crate) fn construct(
         &self,
         check: Check,
         on_invalid: OnInvalid,
         constructed: TokenStream,
     ) -> TokenStream {
+        let diverges = matches!(on_invalid, OnInvalid::Panic(_));
         let (valid, invalid) = match on_invalid {
             OnInvalid::Err(error) => (
                 quote! { ::core::result::Result::Ok(#constructed) },
@@ -950,6 +989,31 @@ impl Validation {
                     #invalid
                 };
             },
+            Check::Guarded(always) => {
+                let fail = match diverges {
+                    true => invalid,
+                    false => quote! { return #invalid; },
+                };
+                let always = always.map(|test| {
+                    return quote! {
+                        if #test {
+                            #fail
+                        }
+                    };
+                });
+                let guarded = checked.then(|| {
+                    return quote! {
+                        if ::core::cfg!(debug_assertions) && !(#self) {
+                            #fail
+                        }
+                    };
+                });
+                quote! {
+                    #always
+                    #guarded
+                    return #valid;
+                }
+            }
             Check::DebugOnly(message) => {
                 let assertion = checked.then(|| {
                     return quote! {
@@ -1037,6 +1101,29 @@ impl ValidationCfg {
             "validation is emitted after the domain is resolved"
         );
         return Validation::new(domain, &self.callbacks, value);
+    }
+
+    /// `emit`, where `implied(index)` says whether a `typekin` friend's
+    /// domain implies a check: callback `index` first, then the domain's
+    /// conjunct `index` after the callbacks. Each check becomes
+    /// `(implied || check)`; the order of evaluation stays `emit`'s.
+    pub(crate) fn emit_skipping(
+        &self,
+        value: &TokenStream,
+        implied: impl Fn(usize) -> TokenStream,
+    ) -> Validation {
+        let first = self.callbacks.len();
+        let domain = self
+            .resolved()
+            .map(|it| it.emit_skipping(value, |index| implied(first + index)));
+        let callbacks = self.callbacks.iter().enumerate().map(|(i, it)| {
+            let skip = implied(i);
+            return quote! { (#skip || #it(#value)) };
+        });
+        return Validation {
+            domain,
+            callbacks: callbacks.collect(),
+        };
     }
 
     /// Types the domain (and `non_zero`) for the value type. Called where the
@@ -1427,6 +1514,9 @@ pub(crate) enum Form {
     Regular,
     /// `try_{name}`: the method's effect, validated into a `Result`.
     Try,
+    /// `checked_{name}`: the operation checked first and validated into an
+    /// `Option`, for a method core has no checked form of.
+    Checked,
 }
 
 impl Form {
@@ -1436,6 +1526,7 @@ impl Form {
         return match self {
             Self::Regular => "",
             Self::Try => "try_",
+            Self::Checked => "checked_",
         };
     }
 }
@@ -1465,14 +1556,14 @@ impl Forward {
         };
     }
 
-    /// The `try_` form of `name`. `emit` receives the function's
-    /// identifier (`try_{name}`) from `names`.
-    pub(crate) fn new_try<K: NameKey + From<(Form, FnName)>>(
+    /// The `form` of `name`. `emit` receives the function's identifier
+    /// (`try_{name}`, `checked_{name}`) from `names`.
+    pub(crate) fn new_in<K: NameKey + From<(Form, FnName)>>(
+        form: Form,
         name: FnName,
         names: &ResolvedNames<K>,
         emit: impl FnOnce(&Ident) -> TokenStream,
     ) -> Self {
-        let form = Form::Try;
         let tokens = emit(&names.get(K::from((form, name))));
         return Self { form, name, tokens };
     }
@@ -1614,6 +1705,7 @@ pub(crate) enum Key {
     Std,
     Suffix,
     Tree,
+    UnsafeCode,
     Valid,
     Value,
     ValueName,
@@ -1653,6 +1745,7 @@ impl Named for Key {
         (Self::Std, "std"),
         (Self::Suffix, "suffix"),
         (Self::Tree, "tree"),
+        (Self::UnsafeCode, "unsafe_code"),
         (Self::Valid, "valid"),
         (Self::Value, "value"),
         (Self::ValueName, "value_name"),
@@ -1738,9 +1831,19 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         "`enforcement` is wrapper-wide and cannot be configured inside a facet",
     ),
     (
+        Site::Facet,
+        Key::UnsafeCode,
+        "`unsafe_code` is wrapper-wide and cannot be configured inside a facet",
+    ),
+    (
+        Site::Nested,
+        Key::UnsafeCode,
+        "unsafe_code belongs on the bitflag root, not in integral = [..]",
+    ),
+    (
         Site::Text,
-        Key::Enforcement,
-        "`text` does not support `enforcement`",
+        Key::UnsafeCode,
+        "`text` does not support `unsafe_code`",
     ),
 ];
 

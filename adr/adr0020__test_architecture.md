@@ -96,10 +96,11 @@ failures did not say what broke.
 - `test_hide` may no longer cover a private type hidden by `hide_in` [INFERENCE,
   unverified].
 
-## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phase 8)
 
-- Miri runs over the `unsafe_code` opt-in modules as their own feature-gated
-  module set; a missing Miri fails the run (ADR 0039, `PLAN_1.md` Phase 8).
+- Miri runs over the generated `unsafe` forms (`unsafe_code = allow`, the
+  default) as their own feature-gated module set (`src/e2e/test_miri.rs`); a
+  missing Miri fails the run (ADR 0039).
 
 ## Sources
 

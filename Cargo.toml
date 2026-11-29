@@ -115,12 +115,6 @@ path = "examples/my_u32_stable_const.rs"
 name = "my_u32_stable_const_exp"
 path = "examples/my_u32_stable_const_exp.rs"
 [[example]]
-name = "my_blind_trust"
-path = "examples/my_blind_trust.rs"
-[[example]]
-name = "my_blind_trust_exp"
-path = "examples/my_blind_trust_exp.rs"
-[[example]]
 name = "my_f64"
 path = "examples/my_f64.rs"
 [[example]]

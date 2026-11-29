@@ -101,16 +101,18 @@ ordinary result represented by its associated `Error` type. It is the correct
 choice when callers are expected to handle invalid input.
 
 Friendship has no fallible result. A friend conversion consumes its source.
-Construction through an untrusted friend validates the converted relation. If
-validation rejects it, the operation panics because the declared infallible
-contract was violated. A blind-trust (`unsafe`) friend may bypass that
-construction check and carries the stronger obligation to produce a valid
-relation.
+Construction through a friend validates the converted relation. If validation
+rejects it, the operation panics because the declared infallible contract was
+violated. A friend marked `typekin` is a typekin type with a published domain:
+construction skips only the checks that domain already implies and validates the
+rest. Nothing is trusted on the friend author's word; the domain is trusted
+because typekin generated it, and only user `unsafe` code can break it.
 
 Expected rejection therefore does not belong in friendship. The caller should
-implement `TryFrom` and use `TryInto`; Typekin does not generate a parallel
-`try_of` friendship API. A friendship panic signals a broken programming
-contract, not a routine parse or validation outcome.
+implement `TryFrom` and use `TryInto`. `try_of` exists only below
+`panic_at = anything`, where validation failures surface as `Result`. A
+friendship panic signals a broken programming contract, not a routine parse or
+validation outcome.
 
 ## Validation Belongs on Every Generated Ingress
 
@@ -119,7 +121,7 @@ can create a wrapper must either:
 
 - run all configured validators;
 - be statically incapable of creating an invalid value; or
-- be an explicit blind-trust friendship edge.
+- skip exactly the checks a published typekin domain already implies.
 
 This includes arithmetic and bitwise results, text mutation, standard
 conversions, parsing, and deserialization.
@@ -290,10 +292,16 @@ select a clearly documented contract and accept its consequences.
 Examples include:
 
 - `with = [serde]` accepts a direct dependency on caller-visible Serde paths;
-- blind-trust friendship accepts responsibility for proving converted values
-  valid;
+- `enforcement = lax` accepts that release builds skip validation on panicking
+  paths, so a value can lie outside its domain;
 - operation flags select which generated behavior becomes part of the public
   API.
+
+The same honesty applies to the one opt-out: generated `unsafe` code is on by
+default for integers, because it rests only on validations that have run and on
+proofs, and it lets LLVM see the domain. Its cost is that a value built outside
+its domain by user `unsafe` code becomes undefined behavior rather than an
+invalid value. `unsafe_code = deny` restores fully safe generated code.
 
 Unsupported combinations should fail during macro expansion with a diagnostic at
 the relevant configuration span. They must not be ignored or silently

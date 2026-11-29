@@ -18,6 +18,11 @@ mod tests {
     fn const_parameter_types_keep_their_generic_scope() {
         assert_compiles(&DEPENDENT, &CONST_PARAMETER_TYPES);
     }
+
+    #[test]
+    fn forbidden_unsafe_code_compiles() {
+        assert_compiles(&LITERAL, &FORBIDDEN_UNSAFE_CONSUMER);
+    }
 }
 
 #[cfg(test)]

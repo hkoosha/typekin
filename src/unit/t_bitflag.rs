@@ -151,18 +151,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_root_unsafe_capability_at_its_span() {
-        let it = "friend = convert(Source) -> unsafe";
-        assert_root_capability_rejected(it, "unsafe");
-    }
-
-    #[test]
-    fn rejects_root_unsafe_capability_beside_bit_at_its_span() {
-        let it = "friend = convert(Source) -> [Bit, unsafe]";
-        assert_root_capability_rejected(it, "unsafe");
-    }
-
-    #[test]
     fn rejects_invalid_cap_in_integral() {
         let it = "
             integral = [friend = _(Source) -> Inspector]
@@ -210,6 +198,44 @@ mod tests {
         ";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
+    }
+
+    #[test]
+    fn rejects_unsafe_code_in_nested_integral_configuration() {
+        let it = "integral = [unsafe_code = deny]";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "unsafe_code belongs on the bitflag root, not in integral = [..]",
+        );
+    }
+
+    #[test]
+    fn rejects_allowed_unsafe_code_beside_lax() {
+        let it = "enforcement = lax, unsafe_code = allow";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "unsafe_code = allow rests on checks that run in every build; \
+            enforcement = lax runs them only with debug assertions",
+        );
+    }
+
+    #[test]
+    fn rejects_narrow_storage_in_nested_integral_configuration() {
+        let it = "integral = [domain = ..=3, with = narrow_storage]";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "bitflag value types keep the enum's representation; remove \
+            `narrow_storage`",
+        );
     }
 
     #[test]
@@ -582,6 +608,18 @@ mod tests {
     }
 
     #[test]
+    fn value_type_of_the_whole_type_never_takes_enum_storage() {
+        let input = "konst = none, integral = [with = enum_storage]";
+        let source = "#[repr(u8)] enum Perm { Read = 1, Write = 2 }";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "enum storage needs a domain with one hull at every pointer width",
+        );
+    }
+
+    #[test]
     fn rejects_incompatible_konst() {
         let input = "konst = none, with = konst_value, integral = [without = konst_value]";
         let parsed = syn::parse_str::<Cfg>(input);
@@ -754,5 +792,24 @@ mod tests {
         );
         assert!(!iterator.contains("# [must_use]"), "{source}: {iterator}");
         assert!(option.contains("# [must_use]"), "{source}: {option}");
+    }
+}
+
+#[cfg(test)]
+mod typekin_friends {
+    use crate::bitflag::Cfg;
+
+    #[test]
+    fn root_typekin_friend_is_rejected() {
+        let it = "friend = typekin _(Source) -> Bit";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "bitflag root friends do not construct; declare a `typekin` \
+            friend in `integral = [friend = ...]`",
+            "{it}",
+        );
     }
 }

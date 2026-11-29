@@ -288,7 +288,8 @@ mod __my_tag {
             #[inline(always)]
             #[track_caller]
             fn make_text(self) -> MyTag {
-                return match MyTag::try_make(into_my_tag(self)) {
+                let value = into_my_tag(self);
+                return match MyTag::try_make(value) {
                     Ok(value) => value,
                     Err(_) => {
                         core::panic!(
@@ -309,6 +310,20 @@ mod __my_tag {
             {
                 return TextMake::make_text(value);
             }
+        }
+        impl MyTag {
+            #[doc(hidden)]
+            pub const __TYPEKIN_TEXT_V1_VALUES: Option<
+                &'static [&'static str],
+            > = Some(&[
+                "draft",
+                "published",
+                "published-new",
+                "archive",
+                "-",
+            ]);
+            #[doc(hidden)]
+            pub const __TYPEKIN_TEXT_V1_LAX: bool = false;
         }
     };
 }

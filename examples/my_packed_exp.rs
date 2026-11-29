@@ -8,10 +8,281 @@
 mod __page_id {
     #[repr(transparent)]
     #[derive(Copy, Clone, PartialEq)]
-    pub struct PageId(core::num::NonZeroU8);
+    pub struct PageId(__PageIdStorage);
 
     #[allow(unused_imports)]
     use super::*;
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    #[derive(Copy, Clone, PartialEq, Eq)]
+    #[repr(u8)]
+    enum __PageIdStorage {
+        V1 = 1,
+        V2 = 2,
+        V3 = 3,
+        V4 = 4,
+        V5 = 5,
+        V6 = 6,
+        V7 = 7,
+        V8 = 8,
+        V9 = 9,
+        V10 = 10,
+        V11 = 11,
+        V12 = 12,
+        V13 = 13,
+        V14 = 14,
+        V15 = 15,
+        V16 = 16,
+        V17 = 17,
+        V18 = 18,
+        V19 = 19,
+        V20 = 20,
+        V21 = 21,
+        V22 = 22,
+        V23 = 23,
+        V24 = 24,
+        V25 = 25,
+        V26 = 26,
+        V27 = 27,
+        V28 = 28,
+        V29 = 29,
+        V30 = 30,
+        V31 = 31,
+        V32 = 32,
+        V33 = 33,
+        V34 = 34,
+        V35 = 35,
+        V36 = 36,
+        V37 = 37,
+        V38 = 38,
+        V39 = 39,
+        V40 = 40,
+        V41 = 41,
+        V42 = 42,
+        V43 = 43,
+        V44 = 44,
+        V45 = 45,
+        V46 = 46,
+        V47 = 47,
+        V48 = 48,
+        V49 = 49,
+        V50 = 50,
+        V51 = 51,
+        V52 = 52,
+        V53 = 53,
+        V54 = 54,
+        V55 = 55,
+        V56 = 56,
+        V57 = 57,
+        V58 = 58,
+        V59 = 59,
+        V60 = 60,
+        V61 = 61,
+        V62 = 62,
+        V63 = 63,
+        V64 = 64,
+        V65 = 65,
+        V66 = 66,
+        V67 = 67,
+        V68 = 68,
+        V69 = 69,
+        V70 = 70,
+        V71 = 71,
+        V72 = 72,
+        V73 = 73,
+        V74 = 74,
+        V75 = 75,
+        V76 = 76,
+        V77 = 77,
+        V78 = 78,
+        V79 = 79,
+        V80 = 80,
+        V81 = 81,
+        V82 = 82,
+        V83 = 83,
+        V84 = 84,
+        V85 = 85,
+        V86 = 86,
+        V87 = 87,
+        V88 = 88,
+        V89 = 89,
+        V90 = 90,
+        V91 = 91,
+        V92 = 92,
+        V93 = 93,
+        V94 = 94,
+        V95 = 95,
+        V96 = 96,
+        V97 = 97,
+        V98 = 98,
+        V99 = 99,
+        V100 = 100,
+        V101 = 101,
+        V102 = 102,
+        V103 = 103,
+        V104 = 104,
+        V105 = 105,
+        V106 = 106,
+        V107 = 107,
+        V108 = 108,
+        V109 = 109,
+        V110 = 110,
+        V111 = 111,
+        V112 = 112,
+        V113 = 113,
+        V114 = 114,
+        V115 = 115,
+        V116 = 116,
+        V117 = 117,
+        V118 = 118,
+        V119 = 119,
+        V120 = 120,
+        V121 = 121,
+        V122 = 122,
+        V123 = 123,
+        V124 = 124,
+        V125 = 125,
+        V126 = 126,
+        V127 = 127,
+        V128 = 128,
+        V129 = 129,
+        V130 = 130,
+        V131 = 131,
+        V132 = 132,
+        V133 = 133,
+        V134 = 134,
+        V135 = 135,
+        V136 = 136,
+        V137 = 137,
+        V138 = 138,
+        V139 = 139,
+        V140 = 140,
+        V141 = 141,
+        V142 = 142,
+        V143 = 143,
+        V144 = 144,
+        V145 = 145,
+        V146 = 146,
+        V147 = 147,
+        V148 = 148,
+        V149 = 149,
+        V150 = 150,
+        V151 = 151,
+        V152 = 152,
+        V153 = 153,
+        V154 = 154,
+        V155 = 155,
+        V156 = 156,
+        V157 = 157,
+        V158 = 158,
+        V159 = 159,
+        V160 = 160,
+        V161 = 161,
+        V162 = 162,
+        V163 = 163,
+        V164 = 164,
+        V165 = 165,
+        V166 = 166,
+        V167 = 167,
+        V168 = 168,
+        V169 = 169,
+        V170 = 170,
+        V171 = 171,
+        V172 = 172,
+        V173 = 173,
+        V174 = 174,
+        V175 = 175,
+        V176 = 176,
+        V177 = 177,
+        V178 = 178,
+        V179 = 179,
+        V180 = 180,
+        V181 = 181,
+        V182 = 182,
+        V183 = 183,
+        V184 = 184,
+        V185 = 185,
+        V186 = 186,
+        V187 = 187,
+        V188 = 188,
+        V189 = 189,
+        V190 = 190,
+        V191 = 191,
+        V192 = 192,
+        V193 = 193,
+        V194 = 194,
+        V195 = 195,
+        V196 = 196,
+        V197 = 197,
+        V198 = 198,
+        V199 = 199,
+        V200 = 200,
+        V201 = 201,
+        V202 = 202,
+        V203 = 203,
+        V204 = 204,
+        V205 = 205,
+        V206 = 206,
+        V207 = 207,
+        V208 = 208,
+        V209 = 209,
+        V210 = 210,
+        V211 = 211,
+        V212 = 212,
+        V213 = 213,
+        V214 = 214,
+        V215 = 215,
+        V216 = 216,
+        V217 = 217,
+        V218 = 218,
+        V219 = 219,
+        V220 = 220,
+        V221 = 221,
+        V222 = 222,
+        V223 = 223,
+        V224 = 224,
+        V225 = 225,
+        V226 = 226,
+        V227 = 227,
+        V228 = 228,
+        V229 = 229,
+        V230 = 230,
+        V231 = 231,
+        V232 = 232,
+        V233 = 233,
+        V234 = 234,
+        V235 = 235,
+        V236 = 236,
+        V237 = 237,
+        V238 = 238,
+        V239 = 239,
+        V240 = 240,
+        V241 = 241,
+        V242 = 242,
+        V243 = 243,
+        V244 = 244,
+        V245 = 245,
+        V246 = 246,
+        V247 = 247,
+        V248 = 248,
+        V249 = 249,
+        V250 = 250,
+        V251 = 251,
+        V252 = 252,
+        V253 = 253,
+        V254 = 254,
+        V255 = 255,
+    }
+    impl __PageIdStorage {
+        #[inline(always)]
+        #[allow(unused_comparisons)]
+        const fn __typekin_store(raw: u8) -> Option<Self> {
+            if 1 <= raw && raw <= 255 {
+                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
+            }
+            return None;
+        }
+    }
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __typekin_page_id_31064660153b11b4 {
@@ -105,6 +376,126 @@ mod __page_id {
         impl Bit for u8 {}
         impl Math for u8 {}
         impl Rel for u8 {}
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait AddRhs {
+            type Output;
+            fn add(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_add(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait SubRhs {
+            type Output;
+            fn sub(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_sub(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait MulRhs {
+            type Output;
+            fn mul(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_mul(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait DivRhs {
+            type Output;
+            fn div(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_div(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait RemRhs {
+            type Output;
+            fn rem(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_rem(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait BitAndRhs {
+            type Output;
+            fn bitand(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_bitand(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait BitOrRhs {
+            type Output;
+            fn bitor(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_bitor(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait BitXorRhs {
+            type Output;
+            fn bitxor(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_bitxor(
+                lhs: PageId,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
         impl PageId {
             #[doc = r" The number of bits in the wrapped primitive integer."]
             pub const BITS: u32 = u8::BITS;
@@ -258,11 +649,35 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_rotate_left(
+                self,
+                n: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).rotate_left(n)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn rotate_right(
                 self,
                 n: u32,
             ) -> Self {
                 return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_rotate_right(
+                self,
+                n: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).rotate_right(n)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -273,8 +688,26 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_swap_bytes(self) -> Option<Self> {
+                return match Some(Self::raw(self).swap_bytes()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn reverse_bits(self) -> Self {
                 return Self::_result_or_panic(Self::raw(self).reverse_bits());
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_reverse_bits(self) -> Option<Self> {
+                return match Some(Self::raw(self).reverse_bits()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -287,10 +720,28 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_isolate_highest_one(self) -> Option<Self> {
+                return match Some(Self::raw(self).isolate_highest_one()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn isolate_lowest_one(self) -> Self {
                 return Self::_result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
+                return match Some(Self::raw(self).isolate_lowest_one()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -301,8 +752,26 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_to_be(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_be()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn to_le(self) -> Self {
                 return Self::_result_or_panic(Self::raw(self).to_le());
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_to_le(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_le()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -334,78 +803,6 @@ mod __page_id {
             pub const fn from_le_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
                 return Self::_result_or_panic(u8::from_le_bytes(bytes));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_add(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_add(Self::raw(rhs)) {
-                    Some(value) => Self::_make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_sub(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_sub(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_neg(self) -> Option<Self> {
-                return match Self::raw(self).checked_neg() {
-                    Some(value) => Self::_make_proven(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_mul(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_mul(Self::raw(rhs)) {
-                    Some(value) => Self::_make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_div(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_div(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_rem(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_rem(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -435,30 +832,6 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_shr(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -478,6 +851,19 @@ mod __page_id {
             ) -> Self {
                 return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -492,6 +878,18 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shl(rhs)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn unbounded_shr(
                 self,
                 rhs: u32,
@@ -499,6 +897,18 @@ mod __page_id {
                 return Self::_result_or_panic(
                     Self::raw(self).unbounded_shr(rhs),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
@@ -512,6 +922,21 @@ mod __page_id {
                     Self::raw(self).saturating_add(Self::raw(rhs)),
                 );
             }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_saturating_add(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(
+                    Self::raw(self).saturating_add(Self::raw(rhs)),
+                ) {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -522,6 +947,20 @@ mod __page_id {
                 return Self::_result_or_panic(
                     Self::raw(self).saturating_sub(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_saturating_sub(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(
+                    Self::raw(self).saturating_sub(Self::raw(rhs)),
+                ) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
@@ -534,6 +973,21 @@ mod __page_id {
                 return Self::_proven(
                     Self::raw(self).saturating_mul(Self::raw(rhs)),
                 );
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_saturating_mul(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(
+                    Self::raw(self).saturating_mul(Self::raw(rhs)),
+                ) {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -549,6 +1003,23 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_saturating_div(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).saturating_div(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn saturating_pow(
                 self,
                 exp: u32,
@@ -556,6 +1027,18 @@ mod __page_id {
                 return Self::_result_or_panic(
                     Self::raw(self).saturating_pow(exp),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_saturating_pow(
+                self,
+                exp: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).saturating_pow(exp)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -571,6 +1054,19 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_wrapping_add(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_add(Self::raw(rhs)))
+                {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn wrapping_sub(
                 self,
                 rhs: Self,
@@ -582,8 +1078,30 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_wrapping_sub(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_sub(Self::raw(rhs)))
+                {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn wrapping_neg(self) -> Self {
                 return Self::_result_or_panic(Self::raw(self).wrapping_neg());
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_neg(self) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_neg()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -599,6 +1117,19 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_wrapping_mul(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_mul(Self::raw(rhs)))
+                {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn wrapping_div(
                 self,
                 rhs: Self,
@@ -606,6 +1137,23 @@ mod __page_id {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_div(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_div(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_div(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -621,6 +1169,23 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_wrapping_rem(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_rem(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn wrapping_div_euclid(
                 self,
                 rhs: Self,
@@ -628,6 +1193,23 @@ mod __page_id {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_div_euclid(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_div_euclid(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -643,6 +1225,23 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_wrapping_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_rem_euclid(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn wrapping_shl(
                 self,
                 rhs: u32,
@@ -650,6 +1249,18 @@ mod __page_id {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_shl(rhs),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_shl(rhs)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -665,6 +1276,18 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_wrapping_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_shr(rhs)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn wrapping_pow(
                 self,
                 exp: u32,
@@ -672,6 +1295,18 @@ mod __page_id {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_pow(exp),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_pow(
+                self,
+                exp: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_pow(exp)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -958,6 +1593,23 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_div_ceil(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn next_multiple_of(
                 self,
                 rhs: Self,
@@ -1038,6 +1690,156 @@ mod __page_id {
                     Self::_result_or_panic(high),
                 );
             }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_add<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
+            where
+                T: AddRhs,
+            {
+                return <T as AddRhs>::checked_add(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_sub<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
+            where
+                T: SubRhs,
+            {
+                return <T as SubRhs>::checked_sub(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_mul<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
+            where
+                T: MulRhs,
+            {
+                return <T as MulRhs>::checked_mul(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_div<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
+            where
+                T: DivRhs,
+            {
+                return <T as DivRhs>::checked_div(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_rem<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
+            where
+                T: RemRhs,
+            {
+                return <T as RemRhs>::checked_rem(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_bitand<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as BitAndRhs>::Value>
+            where
+                T: BitAndRhs,
+            {
+                return <T as BitAndRhs>::checked_bitand(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_bitor<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as BitOrRhs>::Value>
+            where
+                T: BitOrRhs,
+            {
+                return <T as BitOrRhs>::checked_bitor(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_bitxor<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as BitXorRhs>::Value>
+            where
+                T: BitXorRhs,
+            {
+                return <T as BitXorRhs>::checked_bitxor(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_shl(
+                self,
+                rhs: usize,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match if rhs > u32::MAX as usize {
+                    None
+                }
+                else {
+                    lhs.checked_shl(rhs as u32)
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_shr(
+                self,
+                rhs: usize,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match if rhs > u32::MAX as usize {
+                    None
+                }
+                else {
+                    lhs.checked_shr(rhs as u32)
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_not(self) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match Some(!lhs) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
         }
         impl PageId {
             #[must_use]
@@ -1053,7 +1855,7 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0.get();
+                return self.0 as u8;
             }
             #[must_use]
             #[inline(always)]
@@ -1157,10 +1959,12 @@ mod __page_id {
             {
                 let value = function(Self::raw(self));
                 return if value >= 1 {
-                    Ok(Self(match core::num::NonZeroU8::new(value) {
+                    Ok(Self(match __PageIdStorage::__typekin_store(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!("PageId: zero cannot be stored")
+                            core::panic!(
+                                "PageId: value outside the stored range"
+                            )
                         }
                     }))
                 }
@@ -1178,11 +1982,19 @@ mod __page_id {
             where
                 F: FnOnce(u8) -> u8,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!("PageId: map result not in 1..")
-                    }
+                let value = function(Self::raw(self));
+                return if value >= 1 {
+                    Self(match __PageIdStorage::__typekin_store(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "PageId: value outside the stored range"
+                            )
+                        }
+                    })
+                }
+                else {
+                    core::panic!("PageId: map result not in 1..")
                 };
             }
             #[inline(always)]
@@ -1258,152 +2070,16 @@ mod __page_id {
                 let s = t as u8;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _add(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs + rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _sub(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs - rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _mul(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs * rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _div(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs / rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _rem(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs % rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _bitand(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs & rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _bitor(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs | rhs;
-                return Self::_proven(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _bitxor(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs ^ rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _shl(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs << rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _shr(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs >> rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _not(&self) -> Self {
-                let lhs = Self::raw(*self);
-                let it = !lhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u8,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: u8,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
-            }
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 return if it >= 1 {
-                    Ok(Self(match core::num::NonZeroU8::new(it) {
+                    Ok(Self(match __PageIdStorage::__typekin_store(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!("PageId: zero cannot be stored")
+                            core::panic!(
+                                "PageId: value outside the stored range"
+                            )
                         }
                     }))
                 }
@@ -1416,10 +2092,12 @@ mod __page_id {
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
                 return if it >= 1 {
-                    Self(match core::num::NonZeroU8::new(it) {
+                    Self(match __PageIdStorage::__typekin_store(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!("PageId: zero cannot be stored")
+                            core::panic!(
+                                "PageId: value outside the stored range"
+                            )
                         }
                     })
                 }
@@ -1434,10 +2112,10 @@ mod __page_id {
             #[track_caller]
             pub(self) const fn _proven(it: u8) -> Self {
                 debug_assert!((it >= (1)), "typekin closure proof violated",);
-                return Self(match core::num::NonZeroU8::new(it) {
+                return Self(match __PageIdStorage::__typekin_store(it) {
                     Some(value) => value,
                     None => {
-                        core::panic!("PageId: zero cannot be stored")
+                        core::panic!("PageId: value outside the stored range")
                     }
                 });
             }
@@ -1462,20 +2140,43 @@ mod __page_id {
                 Some(table)
             };
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> u8 {
-                return self.0.get();
+                return self.0 as u8;
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
+                return if value >= 1 {
+                    Some(Self(match __PageIdStorage::__typekin_store(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "PageId: value outside the stored range"
+                            )
+                        }
+                    }))
+                }
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
                 return if value >= 1 {
-                    Self(match core::num::NonZeroU8::new(value) {
+                    Self(match __PageIdStorage::__typekin_store(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!("PageId: zero cannot be stored")
+                            core::panic!(
+                                "PageId: value outside the stored range"
+                            )
                         }
                     })
                 }
@@ -1488,10 +2189,12 @@ mod __page_id {
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
                 return if value >= 1 {
-                    Some(Self(match core::num::NonZeroU8::new(value) {
+                    Some(Self(match __PageIdStorage::__typekin_store(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!("PageId: zero cannot be stored")
+                            core::panic!(
+                                "PageId: value outside the stored range"
+                            )
                         }
                     }))
                 }
@@ -1526,10 +2229,12 @@ mod __page_id {
                     }
                 };
                 return if value >= 1 {
-                    Ok(Self(match core::num::NonZeroU8::new(value) {
+                    Ok(Self(match __PageIdStorage::__typekin_store(value) {
                         Some(value) => value,
                         None => {
-                            core::panic!("PageId: zero cannot be stored")
+                            core::panic!(
+                                "PageId: value outside the stored range"
+                            )
                         }
                     }))
                 }
@@ -1628,7 +2333,7 @@ mod __page_id {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("PageId").field(&self.0.get()).finish();
+                return f.debug_tuple("PageId").field(&(self.0 as u8)).finish();
             }
         }
         impl core::hash::Hash for PageId {
@@ -1639,7 +2344,7 @@ mod __page_id {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0.get(), state);
+                return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
         impl Eq for PageId {}
@@ -1652,40 +2357,92 @@ mod __page_id {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        impl core::ops::Add for PageId {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._add(rhs.0.get());
-            }
-        }
-        impl core::ops::AddAssign for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._add(rhs.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Add<T> for PageId
         where
-            T: Math + Seal,
+            T: AddRhs,
         {
-            type Output = Self;
+            type Output = <T as AddRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_id(rhs);
-                return self._add(it);
+                return <T as AddRhs>::add(self, rhs);
+            }
+        }
+        impl AddRhs for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                let value = lhs + rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_add(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => PageId::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::AddAssign<PageId> for PageId {
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as AddRhs>::add(*self, rhs);
+            }
+        }
+        impl<T> AddRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                lhs: PageId,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                let value = lhs + rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_add(
+                lhs: PageId,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => PageId::_make_proven(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::AddAssign<T> for PageId
@@ -1698,44 +2455,93 @@ mod __page_id {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_id(rhs);
-                *self = self._add(it);
+                *self = <T as AddRhs>::add(*self, rhs);
             }
         }
-        impl core::ops::Sub for PageId {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._sub(rhs.0.get());
-            }
-        }
-        impl core::ops::SubAssign for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._sub(rhs.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Sub<T> for PageId
         where
-            T: Math + Seal,
+            T: SubRhs,
         {
-            type Output = Self;
+            type Output = <T as SubRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_id(rhs);
-                return self._sub(it);
+                return <T as SubRhs>::sub(self, rhs);
+            }
+        }
+        impl SubRhs for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                let value = lhs - rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_sub(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => PageId::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::SubAssign<PageId> for PageId {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as SubRhs>::sub(*self, rhs);
+            }
+        }
+        impl<T> SubRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                lhs: PageId,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                let value = lhs - rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_sub(
+                lhs: PageId,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => PageId::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::SubAssign<T> for PageId
@@ -1748,44 +2554,94 @@ mod __page_id {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_id(rhs);
-                *self = self._sub(it);
+                *self = <T as SubRhs>::sub(*self, rhs);
             }
         }
-        impl core::ops::Mul for PageId {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._mul(rhs.0.get());
-            }
-        }
-        impl core::ops::MulAssign for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._mul(rhs.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Mul<T> for PageId
         where
-            T: Math + Seal,
+            T: MulRhs,
         {
-            type Output = Self;
+            type Output = <T as MulRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_id(rhs);
-                return self._mul(it);
+                return <T as MulRhs>::mul(self, rhs);
+            }
+        }
+        impl MulRhs for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                let value = lhs * rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_mul(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => PageId::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::MulAssign<PageId> for PageId {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as MulRhs>::mul(*self, rhs);
+            }
+        }
+        impl<T> MulRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                lhs: PageId,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                let value = lhs * rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_mul(
+                lhs: PageId,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => PageId::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::MulAssign<T> for PageId
@@ -1798,44 +2654,93 @@ mod __page_id {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_id(rhs);
-                *self = self._mul(it);
+                *self = <T as MulRhs>::mul(*self, rhs);
             }
         }
-        impl core::ops::Div for PageId {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._div(rhs.0.get());
-            }
-        }
-        impl core::ops::DivAssign for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._div(rhs.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Div<T> for PageId
         where
-            T: Math + Seal,
+            T: DivRhs,
         {
-            type Output = Self;
+            type Output = <T as DivRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_id(rhs);
-                return self._div(it);
+                return <T as DivRhs>::div(self, rhs);
+            }
+        }
+        impl DivRhs for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                let value = lhs / rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_div(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => PageId::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::DivAssign<PageId> for PageId {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as DivRhs>::div(*self, rhs);
+            }
+        }
+        impl<T> DivRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: PageId,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                let value = lhs / rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_div(
+                lhs: PageId,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => PageId::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::DivAssign<T> for PageId
@@ -1848,44 +2753,93 @@ mod __page_id {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_id(rhs);
-                *self = self._div(it);
+                *self = <T as DivRhs>::div(*self, rhs);
             }
         }
-        impl core::ops::Rem for PageId {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._rem(rhs.0.get());
-            }
-        }
-        impl core::ops::RemAssign for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._rem(rhs.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Rem<T> for PageId
         where
-            T: Math + Seal,
+            T: RemRhs,
         {
-            type Output = Self;
+            type Output = <T as RemRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_id(rhs);
-                return self._rem(it);
+                return <T as RemRhs>::rem(self, rhs);
+            }
+        }
+        impl RemRhs for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                let value = lhs % rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_rem(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => PageId::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::RemAssign<PageId> for PageId {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as RemRhs>::rem(*self, rhs);
+            }
+        }
+        impl<T> RemRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: PageId,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                let value = lhs % rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_rem(
+                lhs: PageId,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => PageId::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::RemAssign<T> for PageId
@@ -1898,44 +2852,93 @@ mod __page_id {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_id(rhs);
-                *self = self._rem(it);
+                *self = <T as RemRhs>::rem(*self, rhs);
             }
         }
-        impl core::ops::BitAnd for PageId {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitand(rhs.0.get());
-            }
-        }
-        impl core::ops::BitAndAssign for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn bitand_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitand(rhs.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitAnd<T> for PageId
         where
-            T: Bit + Seal,
+            T: BitAndRhs,
         {
-            type Output = Self;
+            type Output = <T as BitAndRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_id(rhs);
-                return self._bitand(it);
+                return <T as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        impl BitAndRhs for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                let value = lhs & rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitand(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => PageId::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::BitAndAssign<PageId> for PageId {
+            #[inline(always)]
+            #[track_caller]
+            fn bitand_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as BitAndRhs>::bitand(*self, rhs);
+            }
+        }
+        impl<T> BitAndRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                lhs: PageId,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                let value = lhs & rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitand(
+                lhs: PageId,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => PageId::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::BitAndAssign<T> for PageId
@@ -1948,47 +2951,98 @@ mod __page_id {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_id(rhs);
-                *self = self._bitand(it);
+                *self = <T as BitAndRhs>::bitand(*self, rhs);
             }
         }
-        impl core::ops::BitOr for PageId {
-            type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitor(rhs.0.get());
-            }
-        }
-        impl core::ops::BitOrAssign for PageId {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitor_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitor(rhs.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitOr<T> for PageId
         where
-            T: Bit + Seal,
+            T: BitOrRhs,
         {
-            type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            type Output = <T as BitOrRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_id(rhs);
-                return self._bitor(it);
+                return <T as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        impl BitOrRhs for PageId {
+            type Output = PageId;
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                let value = lhs | rhs;
+                let value = PageId::_proven(value);
+                return value;
+            }
+            type Value = PageId;
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitor(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => PageId::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::BitOrAssign<PageId> for PageId {
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitor_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as BitOrRhs>::bitor(*self, rhs);
+            }
+        }
+        impl<T> BitOrRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = PageId;
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                lhs: PageId,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                let value = lhs | rhs;
+                let value = PageId::_proven(value);
+                return value;
+            }
+            type Value = PageId;
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitor(
+                lhs: PageId,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => PageId::_make_proven(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::BitOrAssign<T> for PageId
@@ -2002,44 +3056,93 @@ mod __page_id {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_id(rhs);
-                *self = self._bitor(it);
+                *self = <T as BitOrRhs>::bitor(*self, rhs);
             }
         }
-        impl core::ops::BitXor for PageId {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitxor(rhs.0.get());
-            }
-        }
-        impl core::ops::BitXorAssign for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitxor(rhs.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitXor<T> for PageId
         where
-            T: Bit + Seal,
+            T: BitXorRhs,
         {
-            type Output = Self;
+            type Output = <T as BitXorRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_id(rhs);
-                return self._bitxor(it);
+                return <T as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        impl BitXorRhs for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                let value = lhs ^ rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitxor(
+                lhs: PageId,
+                rhs: PageId,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = PageId::raw(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => PageId::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::BitXorAssign<PageId> for PageId {
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as BitXorRhs>::bitxor(*self, rhs);
+            }
+        }
+        impl<T> BitXorRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                lhs: PageId,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                let value = lhs ^ rhs;
+                let value = PageId::_or_panic(value);
+                return value;
+            }
+            type Value = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitxor(
+                lhs: PageId,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageId::raw(lhs);
+                let rhs = Seal::conv_page_id(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => PageId::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::BitXorAssign<T> for PageId
@@ -2052,8 +3155,7 @@ mod __page_id {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_id(rhs);
-                *self = self._bitxor(it);
+                *self = <T as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for PageId {
@@ -2064,7 +3166,9 @@ mod __page_id {
                 self,
                 rhs: usize,
             ) -> Self::Output {
-                return self._shl(rhs);
+                let lhs = Self::raw(self);
+                let value = lhs << rhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShlAssign<usize> for PageId {
@@ -2072,9 +3176,11 @@ mod __page_id {
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                that: usize,
+                rhs: usize,
             ) {
-                *self = self._shl(that);
+                let lhs = Self::raw(*self);
+                let value = lhs << rhs;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::ops::Shr<usize> for PageId {
@@ -2085,7 +3191,9 @@ mod __page_id {
                 self,
                 rhs: usize,
             ) -> Self::Output {
-                return self._shr(rhs);
+                let lhs = Self::raw(self);
+                let value = lhs >> rhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShrAssign<usize> for PageId {
@@ -2093,9 +3201,11 @@ mod __page_id {
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                that: usize,
+                rhs: usize,
             ) {
-                *self = self._shr(that);
+                let lhs = Self::raw(*self);
+                let value = lhs >> rhs;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::ops::Not for PageId {
@@ -2103,7 +3213,9 @@ mod __page_id {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                return self._not();
+                let lhs = Self::raw(self);
+                let value = !lhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::fmt::Binary for PageId {
@@ -2300,10 +3412,90 @@ pub use __page_id::page_id;
 mod __version {
     #[repr(transparent)]
     #[derive(Copy, Clone, PartialEq)]
-    pub struct Version(u8);
+    pub struct Version(__VersionStorage);
 
     #[allow(unused_imports)]
     use super::*;
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    #[derive(Copy, Clone, PartialEq, Eq)]
+    #[repr(u8)]
+    enum __VersionStorage {
+        V0 = 0,
+        V1 = 1,
+        V2 = 2,
+        V3 = 3,
+        V4 = 4,
+        V5 = 5,
+        V6 = 6,
+        V7 = 7,
+        V8 = 8,
+        V9 = 9,
+        V10 = 10,
+        V11 = 11,
+        V12 = 12,
+        V13 = 13,
+        V14 = 14,
+        V15 = 15,
+        V16 = 16,
+        V17 = 17,
+        V18 = 18,
+        V19 = 19,
+        V20 = 20,
+        V21 = 21,
+        V22 = 22,
+        V23 = 23,
+        V24 = 24,
+        V25 = 25,
+        V26 = 26,
+        V27 = 27,
+        V28 = 28,
+        V29 = 29,
+        V30 = 30,
+        V31 = 31,
+        V32 = 32,
+        V33 = 33,
+        V34 = 34,
+        V35 = 35,
+        V36 = 36,
+        V37 = 37,
+        V38 = 38,
+        V39 = 39,
+        V40 = 40,
+        V41 = 41,
+        V42 = 42,
+        V43 = 43,
+        V44 = 44,
+        V45 = 45,
+        V46 = 46,
+        V47 = 47,
+        V48 = 48,
+        V49 = 49,
+        V50 = 50,
+        V51 = 51,
+        V52 = 52,
+        V53 = 53,
+        V54 = 54,
+        V55 = 55,
+        V56 = 56,
+        V57 = 57,
+        V58 = 58,
+        V59 = 59,
+        V60 = 60,
+        V61 = 61,
+        V62 = 62,
+        V63 = 63,
+    }
+    impl __VersionStorage {
+        #[inline(always)]
+        #[allow(unused_comparisons)]
+        const fn __typekin_store(raw: u8) -> Option<Self> {
+            if 0 <= raw && raw <= 63 {
+                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
+            }
+            return None;
+        }
+    }
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __typekin_version_aaf8c3070a588f18 {
@@ -2397,6 +3589,126 @@ mod __version {
         impl Bit for u8 {}
         impl Math for u8 {}
         impl Rel for u8 {}
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait AddRhs {
+            type Output;
+            fn add(
+                lhs: Version,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_add(
+                lhs: Version,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait SubRhs {
+            type Output;
+            fn sub(
+                lhs: Version,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_sub(
+                lhs: Version,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait MulRhs {
+            type Output;
+            fn mul(
+                lhs: Version,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_mul(
+                lhs: Version,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait DivRhs {
+            type Output;
+            fn div(
+                lhs: Version,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_div(
+                lhs: Version,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait RemRhs {
+            type Output;
+            fn rem(
+                lhs: Version,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_rem(
+                lhs: Version,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait BitAndRhs {
+            type Output;
+            fn bitand(
+                lhs: Version,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_bitand(
+                lhs: Version,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait BitOrRhs {
+            type Output;
+            fn bitor(
+                lhs: Version,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_bitor(
+                lhs: Version,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait BitXorRhs {
+            type Output;
+            fn bitxor(
+                lhs: Version,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_bitxor(
+                lhs: Version,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
         impl Version {
             #[doc = r" The number of bits in the wrapped primitive integer."]
             pub const BITS: u32 = u8::BITS;
@@ -2552,11 +3864,35 @@ mod __version {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_rotate_left(
+                self,
+                n: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).rotate_left(n)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn rotate_right(
                 self,
                 n: u32,
             ) -> Self {
                 return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_rotate_right(
+                self,
+                n: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).rotate_right(n)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2567,8 +3903,26 @@ mod __version {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_swap_bytes(self) -> Option<Self> {
+                return match Some(Self::raw(self).swap_bytes()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn reverse_bits(self) -> Self {
                 return Self::_result_or_panic(Self::raw(self).reverse_bits());
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_reverse_bits(self) -> Option<Self> {
+                return match Some(Self::raw(self).reverse_bits()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2581,10 +3935,28 @@ mod __version {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_isolate_highest_one(self) -> Option<Self> {
+                return match Some(Self::raw(self).isolate_highest_one()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn isolate_lowest_one(self) -> Self {
                 return Self::_result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
+                return match Some(Self::raw(self).isolate_lowest_one()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2595,8 +3967,26 @@ mod __version {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_to_be(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_be()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn to_le(self) -> Self {
                 return Self::_result_or_panic(Self::raw(self).to_le());
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_to_le(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_le()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2628,76 +4018,10 @@ mod __version {
             pub const fn from_le_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
                 return Self::_result_or_panic(u8::from_le_bytes(bytes));
             }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_add(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_add(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
-            pub const fn checked_sub(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_sub(Self::raw(rhs)) {
-                    Some(value) => Self::_make_proven(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_neg(self) -> Option<Self> {
-                return match Self::raw(self).checked_neg() {
-                    Some(value) => Self::_make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_mul(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_mul(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_div(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_div(Self::raw(rhs)) {
-                    Some(value) => Self::_make_proven(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_rem(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_rem(Self::raw(rhs)) {
-                    Some(value) => Self::_make_proven(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[must_use]
-            #[inline(always)]
+            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -2711,6 +4035,7 @@ mod __version {
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -2723,29 +4048,7 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
-            pub const fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_shr(rhs) {
-                    Some(value) => Self::_make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
+            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -2758,11 +4061,25 @@ mod __version {
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn midpoint(
                 self,
                 rhs: Self,
             ) -> Self {
                 return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2775,14 +4092,40 @@ mod __version {
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shl(rhs)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn unbounded_shr(
                 self,
                 rhs: u32,
             ) -> Self {
                 return Self::_proven(Self::raw(self).unbounded_shr(rhs));
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2795,9 +4138,24 @@ mod __version {
                     Self::raw(self).saturating_add(Self::raw(rhs)),
                 );
             }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_saturating_add(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(
+                    Self::raw(self).saturating_add(Self::raw(rhs)),
+                ) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn saturating_sub(
                 self,
                 rhs: Self,
@@ -2805,6 +4163,21 @@ mod __version {
                 return Self::_proven(
                     Self::raw(self).saturating_sub(Self::raw(rhs)),
                 );
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_saturating_sub(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(
+                    Self::raw(self).saturating_sub(Self::raw(rhs)),
+                ) {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2817,6 +4190,20 @@ mod __version {
                     Self::raw(self).saturating_mul(Self::raw(rhs)),
                 );
             }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_saturating_mul(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(
+                    Self::raw(self).saturating_mul(Self::raw(rhs)),
+                ) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
@@ -2828,6 +4215,24 @@ mod __version {
                 return Self::_proven(
                     Self::raw(self).saturating_div(Self::raw(rhs)),
                 );
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_saturating_div(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).saturating_div(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2843,6 +4248,18 @@ mod __version {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_saturating_pow(
+                self,
+                exp: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).saturating_pow(exp)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn wrapping_add(
                 self,
                 rhs: Self,
@@ -2850,6 +4267,19 @@ mod __version {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_add(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_add(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_add(Self::raw(rhs)))
+                {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2865,8 +4295,30 @@ mod __version {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_wrapping_sub(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_sub(Self::raw(rhs)))
+                {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn wrapping_neg(self) -> Self {
                 return Self::_result_or_panic(Self::raw(self).wrapping_neg());
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_neg(self) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_neg()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2878,6 +4330,19 @@ mod __version {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_mul(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_mul(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_mul(Self::raw(rhs)))
+                {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
@@ -2895,6 +4360,24 @@ mod __version {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_wrapping_div(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_div(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn wrapping_rem(
                 self,
                 rhs: Self,
@@ -2902,6 +4385,24 @@ mod __version {
                 return Self::_proven(
                     Self::raw(self).wrapping_rem(Self::raw(rhs)),
                 );
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_rem(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_rem(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
             }
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
@@ -2919,6 +4420,24 @@ mod __version {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_wrapping_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_div_euclid(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn wrapping_rem_euclid(
                 self,
                 rhs: Self,
@@ -2926,6 +4445,24 @@ mod __version {
                 return Self::_proven(
                     Self::raw(self).wrapping_rem_euclid(Self::raw(rhs)),
                 );
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_rem_euclid(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2938,14 +4475,40 @@ mod __version {
                     Self::raw(self).wrapping_shl(rhs),
                 );
             }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_shl(rhs)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn wrapping_shr(
                 self,
                 rhs: u32,
             ) -> Self {
                 return Self::_proven(Self::raw(self).wrapping_shr(rhs));
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_shr(rhs)) {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2957,6 +4520,18 @@ mod __version {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_pow(exp),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_wrapping_pow(
+                self,
+                exp: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_pow(exp)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -3185,6 +4760,7 @@ mod __version {
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn overflowing_shr(
                 self,
                 rhs: u32,
@@ -3230,6 +4806,7 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -3250,6 +4827,23 @@ mod __version {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn checked_div_ceil(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn next_multiple_of(
                 self,
                 rhs: Self,
@@ -3260,6 +4854,7 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -3329,6 +4924,157 @@ mod __version {
                     Self::_result_or_panic(high),
                 );
             }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_add<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
+            where
+                T: AddRhs,
+            {
+                return <T as AddRhs>::checked_add(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_sub<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
+            where
+                T: SubRhs,
+            {
+                return <T as SubRhs>::checked_sub(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_mul<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
+            where
+                T: MulRhs,
+            {
+                return <T as MulRhs>::checked_mul(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_div<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
+            where
+                T: DivRhs,
+            {
+                return <T as DivRhs>::checked_div(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_rem<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
+            where
+                T: RemRhs,
+            {
+                return <T as RemRhs>::checked_rem(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_bitand<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as BitAndRhs>::Value>
+            where
+                T: BitAndRhs,
+            {
+                return <T as BitAndRhs>::checked_bitand(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_bitor<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as BitOrRhs>::Value>
+            where
+                T: BitOrRhs,
+            {
+                return <T as BitOrRhs>::checked_bitor(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_bitxor<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as BitXorRhs>::Value>
+            where
+                T: BitXorRhs,
+            {
+                return <T as BitXorRhs>::checked_bitxor(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_shl(
+                self,
+                rhs: usize,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match if rhs > u32::MAX as usize {
+                    None
+                }
+                else {
+                    lhs.checked_shl(rhs as u32)
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_shr(
+                self,
+                rhs: usize,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match if rhs > u32::MAX as usize {
+                    None
+                }
+                else {
+                    lhs.checked_shr(rhs as u32)
+                } {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_not(self) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match Some(!lhs) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
         }
         impl Version {
             #[must_use]
@@ -3344,7 +5090,7 @@ mod __version {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0;
+                return self.0 as u8;
             }
             #[must_use]
             #[inline(always)]
@@ -3445,6 +5191,7 @@ mod __version {
                 return it as f64;
             }
             #[inline(always)]
+            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -3454,7 +5201,14 @@ mod __version {
             {
                 let value = function(Self::raw(self));
                 return if value < 64 {
-                    Ok(Self(value))
+                    Ok(Self(match __VersionStorage::__typekin_store(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Version: value outside the stored range"
+                            )
+                        }
+                    }))
                 }
                 else {
                     Err(value)
@@ -3470,11 +5224,19 @@ mod __version {
             where
                 F: FnOnce(u8) -> u8,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!("Version: map result not in ..64")
-                    }
+                let value = function(Self::raw(self));
+                return if value < 64 {
+                    Self(match __VersionStorage::__typekin_store(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Version: value outside the stored range"
+                            )
+                        }
+                    })
+                }
+                else {
+                    core::panic!("Version: map result not in ..64")
                 };
             }
             #[inline(always)]
@@ -3547,173 +5309,36 @@ mod __version {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
-            #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _add(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs + rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _sub(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs - rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _mul(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs * rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _div(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs / rhs;
-                return Self::_proven(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _rem(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs % rhs;
-                return Self::_proven(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) fn _bitand(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs & rhs;
-                return Self::_proven(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _bitor(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs | rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) fn _bitor_proven(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs | rhs;
-                return Self::_proven(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _bitxor(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs ^ rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) fn _bitxor_proven(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs ^ rhs;
-                return Self::_proven(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _shl(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs << rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _shr(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs >> rhs;
-                return Self::_proven(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _not(&self) -> Self {
-                let lhs = Self::raw(*self);
-                let it = !lhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u8,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: u8,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
-            }
-            #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                return if it < 64 { Ok(Self(it)) } else { Err(it) };
+                return if it < 64 {
+                    Ok(Self(match __VersionStorage::__typekin_store(it) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Version: value outside the stored range"
+                            )
+                        }
+                    }))
+                }
+                else {
+                    Err(it)
+                };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
                 return if it < 64 {
-                    Self(it)
+                    Self(match __VersionStorage::__typekin_store(it) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Version: value outside the stored range"
+                            )
+                        }
+                    })
                 }
                 else {
                     core::panic!("Version: value not in ..64")
@@ -3723,9 +5348,15 @@ mod __version {
             #[doc = r" shows valid; debug builds still check it."]
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub(self) const fn _proven(it: u8) -> Self {
                 debug_assert!((it < (64)), "typekin closure proof violated",);
-                return Self(it);
+                return Self(match __VersionStorage::__typekin_store(it) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Version: value outside the stored range")
+                    }
+                });
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);
@@ -3748,17 +5379,45 @@ mod __version {
                 Some(table)
             };
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> u8 {
-                return self.0;
+                return self.0 as u8;
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
+                return if value < 64 {
+                    Some(Self(match __VersionStorage::__typekin_store(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Version: value outside the stored range"
+                            )
+                        }
+                    }))
+                }
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
                 return if value < 64 {
-                    Self(value)
+                    Self(match __VersionStorage::__typekin_store(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Version: value outside the stored range"
+                            )
+                        }
+                    })
                 }
                 else {
                     core::panic!("Version: operation result not in ..64")
@@ -3766,11 +5425,25 @@ mod __version {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                return if value < 64 { Some(Self(value)) } else { None };
+                return if value < 64 {
+                    Some(Self(match __VersionStorage::__typekin_store(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Version: value outside the stored range"
+                            )
+                        }
+                    }))
+                }
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub(self) const fn _make_proven(value: u8) -> Option<Self> {
                 return Some(Self::_proven(value));
             }
@@ -3783,15 +5456,10 @@ mod __version {
                 return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
             }
         }
-        impl AsRef<u8> for Version {
-            #[inline(always)]
-            fn as_ref(&self) -> &u8 {
-                return &self.0;
-            }
-        }
         impl core::str::FromStr for Version {
             type Err = ();
             #[inline(always)]
+            #[track_caller]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let value = match <u8 as core::str::FromStr>::from_str(source) {
                     Ok(value) => value,
@@ -3799,7 +5467,19 @@ mod __version {
                         return Err(());
                     }
                 };
-                return if value < 64 { Ok(Self(value)) } else { Err(()) };
+                return if value < 64 {
+                    Ok(Self(match __VersionStorage::__typekin_store(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Version: value outside the stored range"
+                            )
+                        }
+                    }))
+                }
+                else {
+                    Err(())
+                };
             }
         }
         impl Into<usize> for Version {
@@ -3891,7 +5571,10 @@ mod __version {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("Version").field(&self.0).finish();
+                return f
+                    .debug_tuple("Version")
+                    .field(&(self.0 as u8))
+                    .finish();
             }
         }
         impl core::hash::Hash for Version {
@@ -3902,7 +5585,7 @@ mod __version {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0, state);
+                return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
         impl Eq for Version {}
@@ -3915,40 +5598,90 @@ mod __version {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        impl core::ops::Add for Version {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._add(rhs.0);
-            }
-        }
-        impl core::ops::AddAssign for Version {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._add(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Add<T> for Version
         where
-            T: Math + Seal,
+            T: AddRhs,
         {
-            type Output = Self;
+            type Output = <T as AddRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_version(rhs);
-                return self._add(it);
+                return <T as AddRhs>::add(self, rhs);
+            }
+        }
+        impl AddRhs for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                lhs: Version,
+                rhs: Version,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                let value = lhs + rhs;
+                let value = Version::_or_panic(value);
+                return value;
+            }
+            type Value = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_add(
+                lhs: Version,
+                rhs: Version,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => Version::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::AddAssign<Version> for Version {
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: Version,
+            ) {
+                *self = <Version as AddRhs>::add(*self, rhs);
+            }
+        }
+        impl<T> AddRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                lhs: Version,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                let value = lhs + rhs;
+                let value = Version::_or_panic(value);
+                return value;
+            }
+            type Value = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_add(
+                lhs: Version,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => Version::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::AddAssign<T> for Version
@@ -3961,44 +5694,95 @@ mod __version {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_version(rhs);
-                *self = self._add(it);
+                *self = <T as AddRhs>::add(*self, rhs);
             }
         }
-        impl core::ops::Sub for Version {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._sub(rhs.0);
-            }
-        }
-        impl core::ops::SubAssign for Version {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._sub(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Sub<T> for Version
         where
-            T: Math + Seal,
+            T: SubRhs,
         {
-            type Output = Self;
+            type Output = <T as SubRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_version(rhs);
-                return self._sub(it);
+                return <T as SubRhs>::sub(self, rhs);
+            }
+        }
+        impl SubRhs for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                lhs: Version,
+                rhs: Version,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                let value = lhs - rhs;
+                let value = Version::_or_panic(value);
+                return value;
+            }
+            type Value = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_sub(
+                lhs: Version,
+                rhs: Version,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => Version::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::SubAssign<Version> for Version {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: Version,
+            ) {
+                *self = <Version as SubRhs>::sub(*self, rhs);
+            }
+        }
+        impl<T> SubRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                lhs: Version,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                let value = lhs - rhs;
+                let value = Version::_or_panic(value);
+                return value;
+            }
+            type Value = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_sub(
+                lhs: Version,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => Version::_make_proven(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::SubAssign<T> for Version
@@ -4011,44 +5795,93 @@ mod __version {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_version(rhs);
-                *self = self._sub(it);
+                *self = <T as SubRhs>::sub(*self, rhs);
             }
         }
-        impl core::ops::Mul for Version {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._mul(rhs.0);
-            }
-        }
-        impl core::ops::MulAssign for Version {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._mul(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Mul<T> for Version
         where
-            T: Math + Seal,
+            T: MulRhs,
         {
-            type Output = Self;
+            type Output = <T as MulRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_version(rhs);
-                return self._mul(it);
+                return <T as MulRhs>::mul(self, rhs);
+            }
+        }
+        impl MulRhs for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                lhs: Version,
+                rhs: Version,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                let value = lhs * rhs;
+                let value = Version::_or_panic(value);
+                return value;
+            }
+            type Value = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_mul(
+                lhs: Version,
+                rhs: Version,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => Version::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::MulAssign<Version> for Version {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: Version,
+            ) {
+                *self = <Version as MulRhs>::mul(*self, rhs);
+            }
+        }
+        impl<T> MulRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                lhs: Version,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                let value = lhs * rhs;
+                let value = Version::_or_panic(value);
+                return value;
+            }
+            type Value = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_mul(
+                lhs: Version,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => Version::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::MulAssign<T> for Version
@@ -4061,47 +5894,98 @@ mod __version {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_version(rhs);
-                *self = self._mul(it);
+                *self = <T as MulRhs>::mul(*self, rhs);
             }
         }
-        impl core::ops::Div for Version {
-            type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._div(rhs.0);
-            }
-        }
-        impl core::ops::DivAssign for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._div(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Div<T> for Version
         where
-            T: Math + Seal,
+            T: DivRhs,
         {
-            type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            type Output = <T as DivRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_version(rhs);
-                return self._div(it);
+                return <T as DivRhs>::div(self, rhs);
+            }
+        }
+        impl DivRhs for Version {
+            type Output = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: Version,
+                rhs: Version,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                let value = lhs / rhs;
+                let value = Version::_proven(value);
+                return value;
+            }
+            type Value = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_div(
+                lhs: Version,
+                rhs: Version,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => Version::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::DivAssign<Version> for Version {
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: Version,
+            ) {
+                *self = <Version as DivRhs>::div(*self, rhs);
+            }
+        }
+        impl<T> DivRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: Version,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                let value = lhs / rhs;
+                let value = Version::_proven(value);
+                return value;
+            }
+            type Value = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_div(
+                lhs: Version,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => Version::_make_proven(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::DivAssign<T> for Version
@@ -4115,47 +5999,98 @@ mod __version {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_version(rhs);
-                *self = self._div(it);
+                *self = <T as DivRhs>::div(*self, rhs);
             }
         }
-        impl core::ops::Rem for Version {
-            type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._rem(rhs.0);
-            }
-        }
-        impl core::ops::RemAssign for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._rem(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Rem<T> for Version
         where
-            T: Math + Seal,
+            T: RemRhs,
         {
-            type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            type Output = <T as RemRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_version(rhs);
-                return self._rem(it);
+                return <T as RemRhs>::rem(self, rhs);
+            }
+        }
+        impl RemRhs for Version {
+            type Output = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: Version,
+                rhs: Version,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                let value = lhs % rhs;
+                let value = Version::_proven(value);
+                return value;
+            }
+            type Value = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_rem(
+                lhs: Version,
+                rhs: Version,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => Version::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::RemAssign<Version> for Version {
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: Version,
+            ) {
+                *self = <Version as RemRhs>::rem(*self, rhs);
+            }
+        }
+        impl<T> RemRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: Version,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                let value = lhs % rhs;
+                let value = Version::_proven(value);
+                return value;
+            }
+            type Value = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_rem(
+                lhs: Version,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => Version::_make_proven(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::RemAssign<T> for Version
@@ -4169,44 +6104,98 @@ mod __version {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_version(rhs);
-                *self = self._rem(it);
+                *self = <T as RemRhs>::rem(*self, rhs);
             }
         }
-        impl core::ops::BitAnd for Version {
-            type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitand(rhs.0);
-            }
-        }
-        impl core::ops::BitAndAssign for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitand(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitAnd<T> for Version
         where
-            T: Bit + Seal,
+            T: BitAndRhs,
         {
-            type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            type Output = <T as BitAndRhs>::Output;
             #[inline(always)]
+            #[track_caller]
             fn bitand(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_version(rhs);
-                return self._bitand(it);
+                return <T as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        impl BitAndRhs for Version {
+            type Output = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                lhs: Version,
+                rhs: Version,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                let value = lhs & rhs;
+                let value = Version::_proven(value);
+                return value;
+            }
+            type Value = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitand(
+                lhs: Version,
+                rhs: Version,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => Version::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::BitAndAssign<Version> for Version {
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitand_assign(
+                &mut self,
+                rhs: Version,
+            ) {
+                *self = <Version as BitAndRhs>::bitand(*self, rhs);
+            }
+        }
+        impl<T> BitAndRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                lhs: Version,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                let value = lhs & rhs;
+                let value = Version::_proven(value);
+                return value;
+            }
+            type Value = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitand(
+                lhs: Version,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => Version::_make_proven(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::BitAndAssign<T> for Version
@@ -4215,48 +6204,101 @@ mod __version {
         {
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
+            #[track_caller]
             fn bitand_assign(
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_version(rhs);
-                *self = self._bitand(it);
+                *self = <T as BitAndRhs>::bitand(*self, rhs);
             }
         }
-        impl core::ops::BitOr for Version {
-            type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitor_proven(rhs.0);
-            }
-        }
-        impl core::ops::BitOrAssign for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitor_proven(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitOr<T> for Version
         where
-            T: Bit + Seal,
+            T: BitOrRhs,
         {
-            type Output = Self;
+            type Output = <T as BitOrRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_version(rhs);
-                return self._bitor(it);
+                return <T as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        impl BitOrRhs for Version {
+            type Output = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                lhs: Version,
+                rhs: Version,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                let value = lhs | rhs;
+                let value = Version::_proven(value);
+                return value;
+            }
+            type Value = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitor(
+                lhs: Version,
+                rhs: Version,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => Version::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::BitOrAssign<Version> for Version {
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitor_assign(
+                &mut self,
+                rhs: Version,
+            ) {
+                *self = <Version as BitOrRhs>::bitor(*self, rhs);
+            }
+        }
+        impl<T> BitOrRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                lhs: Version,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                let value = lhs | rhs;
+                let value = Version::_or_panic(value);
+                return value;
+            }
+            type Value = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitor(
+                lhs: Version,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => Version::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::BitOrAssign<T> for Version
@@ -4269,44 +6311,96 @@ mod __version {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_version(rhs);
-                *self = self._bitor(it);
+                *self = <T as BitOrRhs>::bitor(*self, rhs);
             }
         }
-        impl core::ops::BitXor for Version {
-            type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitxor_proven(rhs.0);
-            }
-        }
-        impl core::ops::BitXorAssign for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitxor_proven(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitXor<T> for Version
         where
-            T: Bit + Seal,
+            T: BitXorRhs,
         {
-            type Output = Self;
+            type Output = <T as BitXorRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_version(rhs);
-                return self._bitxor(it);
+                return <T as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        impl BitXorRhs for Version {
+            type Output = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                lhs: Version,
+                rhs: Version,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                let value = lhs ^ rhs;
+                let value = Version::_proven(value);
+                return value;
+            }
+            type Value = Version;
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitxor(
+                lhs: Version,
+                rhs: Version,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Version::raw(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => Version::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::BitXorAssign<Version> for Version {
+            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor_assign(
+                &mut self,
+                rhs: Version,
+            ) {
+                *self = <Version as BitXorRhs>::bitxor(*self, rhs);
+            }
+        }
+        impl<T> BitXorRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                lhs: Version,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                let value = lhs ^ rhs;
+                let value = Version::_or_panic(value);
+                return value;
+            }
+            type Value = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitxor(
+                lhs: Version,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = Version::raw(lhs);
+                let rhs = Seal::conv_version(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => Version::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::BitXorAssign<T> for Version
@@ -4319,8 +6413,7 @@ mod __version {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_version(rhs);
-                *self = self._bitxor(it);
+                *self = <T as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for Version {
@@ -4331,7 +6424,9 @@ mod __version {
                 self,
                 rhs: usize,
             ) -> Self::Output {
-                return self._shl(rhs);
+                let lhs = Self::raw(self);
+                let value = lhs << rhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShlAssign<usize> for Version {
@@ -4339,9 +6434,11 @@ mod __version {
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                that: usize,
+                rhs: usize,
             ) {
-                *self = self._shl(that);
+                let lhs = Self::raw(*self);
+                let value = lhs << rhs;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::ops::Shr<usize> for Version {
@@ -4353,7 +6450,9 @@ mod __version {
                 self,
                 rhs: usize,
             ) -> Self::Output {
-                return self._shr(rhs);
+                let lhs = Self::raw(self);
+                let value = lhs >> rhs;
+                return Self::_proven(value);
             }
         }
         impl core::ops::ShrAssign<usize> for Version {
@@ -4362,9 +6461,11 @@ mod __version {
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                that: usize,
+                rhs: usize,
             ) {
-                *self = self._shr(that);
+                let lhs = Self::raw(*self);
+                let value = lhs >> rhs;
+                *self = Self::_proven(value);
             }
         }
         impl core::ops::Not for Version {
@@ -4372,7 +6473,9 @@ mod __version {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                return self._not();
+                let lhs = Self::raw(self);
+                let value = !lhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::fmt::Binary for Version {
@@ -4642,6 +6745,108 @@ mod __page_state {
         }
         impl Math for u8 {}
         impl Rel for u8 {}
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait AddRhs {
+            type Output;
+            fn add(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_add(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait SubRhs {
+            type Output;
+            fn sub(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_sub(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait MulRhs {
+            type Output;
+            fn mul(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_mul(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait DivRhs {
+            type Output;
+            fn div(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_div(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait RemRhs {
+            type Output;
+            fn rem(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_rem(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait BitAndRhs {
+            type Output;
+            fn bitand(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Self::Output;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait BitOrRhs {
+            type Output;
+            fn bitor(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Self::Output;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait BitXorRhs {
+            type Output;
+            fn bitxor(
+                lhs: PageStateValue,
+                rhs: Self,
+            ) -> Self::Output;
+        }
         impl PageStateValue {
             #[doc = r" The number of bits in the wrapped primitive integer."]
             pub const BITS: u32 = u8::BITS;
@@ -4859,69 +7064,6 @@ mod __page_state {
             }
             #[must_use]
             #[inline(always)]
-            pub const fn checked_add(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_add(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_sub(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_sub(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_neg(self) -> Option<Self> {
-                return match Self::raw(self).checked_neg() {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_mul(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_mul(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_div(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_div(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_rem(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_rem(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -4940,28 +7082,6 @@ mod __page_state {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_shr(rhs) {
                     Some(value) => Self::_make(value),
                     None => None,
                 };
@@ -5050,6 +7170,22 @@ mod __page_state {
             }
             #[must_use]
             #[inline(always)]
+            pub const fn checked_saturating_div(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).saturating_div(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             pub const fn saturating_pow(
                 self,
                 exp: u32,
@@ -5106,6 +7242,22 @@ mod __page_state {
             }
             #[must_use]
             #[inline(always)]
+            pub const fn checked_wrapping_div(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_div(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             #[track_caller]
             pub const fn wrapping_rem(
                 self,
@@ -5114,6 +7266,22 @@ mod __page_state {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_rem(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_wrapping_rem(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_rem(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -5128,6 +7296,22 @@ mod __page_state {
             }
             #[must_use]
             #[inline(always)]
+            pub const fn checked_wrapping_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_div_euclid(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             #[track_caller]
             pub const fn wrapping_rem_euclid(
                 self,
@@ -5136,6 +7320,22 @@ mod __page_state {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_rem_euclid(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_wrapping_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_rem_euclid(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -5440,6 +7640,22 @@ mod __page_state {
             }
             #[must_use]
             #[inline(always)]
+            pub const fn checked_div_ceil(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             #[track_caller]
             pub const fn next_multiple_of(
                 self,
@@ -5515,6 +7731,100 @@ mod __page_state {
                     Self::_result_or_panic(low),
                     Self::_result_or_panic(high),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_add<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
+            where
+                T: AddRhs,
+            {
+                return <T as AddRhs>::checked_add(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_sub<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
+            where
+                T: SubRhs,
+            {
+                return <T as SubRhs>::checked_sub(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_mul<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
+            where
+                T: MulRhs,
+            {
+                return <T as MulRhs>::checked_mul(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_div<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
+            where
+                T: DivRhs,
+            {
+                return <T as DivRhs>::checked_div(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_rem<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
+            where
+                T: RemRhs,
+            {
+                return <T as RemRhs>::checked_rem(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_shl(
+                self,
+                rhs: usize,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match if rhs > u32::MAX as usize {
+                    None
+                }
+                else {
+                    lhs.checked_shl(rhs as u32)
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_shr(
+                self,
+                rhs: usize,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match if rhs > u32::MAX as usize {
+                    None
+                }
+                else {
+                    lhs.checked_shr(rhs as u32)
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
         }
         impl PageStateValue {
@@ -5648,12 +7958,8 @@ mod __page_state {
             where
                 F: FnOnce(u8) -> u8,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!("PageStateValue: map result rejected")
-                    }
-                };
+                let value = function(Self::raw(self));
+                return Self(value);
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -5728,133 +8034,6 @@ mod __page_state {
                 let s = t as u8;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _add(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs + rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _sub(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs - rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _mul(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs * rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _div(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs / rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _rem(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs % rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _bitand(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs & rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _bitor(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs | rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _bitxor(
-                &self,
-                rhs: u8,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs ^ rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _shl(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs << rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _shr(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs >> rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u8,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: u8,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
-            }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 return Ok(Self::_or_panic(it));
@@ -5877,10 +8056,18 @@ mod __page_state {
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> =
                 Some([true; 256]);
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> u8 {
                 return self.0;
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
+                return Some(Self(value));
             }
             #[must_use]
             #[inline(always)]
@@ -6021,40 +8208,88 @@ mod __page_state {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        impl core::ops::Add for PageStateValue {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._add(rhs.0);
-            }
-        }
-        impl core::ops::AddAssign for PageStateValue {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._add(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Add<T> for PageStateValue
         where
-            T: Math + Seal,
+            T: AddRhs,
         {
-            type Output = Self;
+            type Output = <T as AddRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_state_value(rhs);
-                return self._add(it);
+                return <T as AddRhs>::add(self, rhs);
+            }
+        }
+        impl AddRhs for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                let value = lhs + rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+            type Value = PageStateValue;
+            #[inline(always)]
+            fn checked_add(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Option<Self::Value> {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => PageStateValue::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::AddAssign<PageStateValue> for PageStateValue {
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: PageStateValue,
+            ) {
+                *self = <PageStateValue as AddRhs>::add(*self, rhs);
+            }
+        }
+        impl<T> AddRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                let value = lhs + rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+            type Value = PageStateValue;
+            #[inline(always)]
+            fn checked_add(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => PageStateValue::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::AddAssign<T> for PageStateValue
@@ -6067,44 +8302,91 @@ mod __page_state {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_state_value(rhs);
-                *self = self._add(it);
+                *self = <T as AddRhs>::add(*self, rhs);
             }
         }
-        impl core::ops::Sub for PageStateValue {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._sub(rhs.0);
-            }
-        }
-        impl core::ops::SubAssign for PageStateValue {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._sub(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Sub<T> for PageStateValue
         where
-            T: Math + Seal,
+            T: SubRhs,
         {
-            type Output = Self;
+            type Output = <T as SubRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_state_value(rhs);
-                return self._sub(it);
+                return <T as SubRhs>::sub(self, rhs);
+            }
+        }
+        impl SubRhs for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                let value = lhs - rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+            type Value = PageStateValue;
+            #[inline(always)]
+            fn checked_sub(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Option<Self::Value> {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => PageStateValue::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::SubAssign<PageStateValue> for PageStateValue {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: PageStateValue,
+            ) {
+                *self = <PageStateValue as SubRhs>::sub(*self, rhs);
+            }
+        }
+        impl<T> SubRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                let value = lhs - rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+            type Value = PageStateValue;
+            #[inline(always)]
+            fn checked_sub(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => PageStateValue::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::SubAssign<T> for PageStateValue
@@ -6117,44 +8399,91 @@ mod __page_state {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_state_value(rhs);
-                *self = self._sub(it);
+                *self = <T as SubRhs>::sub(*self, rhs);
             }
         }
-        impl core::ops::Mul for PageStateValue {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._mul(rhs.0);
-            }
-        }
-        impl core::ops::MulAssign for PageStateValue {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._mul(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Mul<T> for PageStateValue
         where
-            T: Math + Seal,
+            T: MulRhs,
         {
-            type Output = Self;
+            type Output = <T as MulRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_state_value(rhs);
-                return self._mul(it);
+                return <T as MulRhs>::mul(self, rhs);
+            }
+        }
+        impl MulRhs for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                let value = lhs * rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+            type Value = PageStateValue;
+            #[inline(always)]
+            fn checked_mul(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Option<Self::Value> {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => PageStateValue::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::MulAssign<PageStateValue> for PageStateValue {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: PageStateValue,
+            ) {
+                *self = <PageStateValue as MulRhs>::mul(*self, rhs);
+            }
+        }
+        impl<T> MulRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                let value = lhs * rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+            type Value = PageStateValue;
+            #[inline(always)]
+            fn checked_mul(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => PageStateValue::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::MulAssign<T> for PageStateValue
@@ -6167,44 +8496,91 @@ mod __page_state {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_state_value(rhs);
-                *self = self._mul(it);
+                *self = <T as MulRhs>::mul(*self, rhs);
             }
         }
-        impl core::ops::Div for PageStateValue {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._div(rhs.0);
-            }
-        }
-        impl core::ops::DivAssign for PageStateValue {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._div(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Div<T> for PageStateValue
         where
-            T: Math + Seal,
+            T: DivRhs,
         {
-            type Output = Self;
+            type Output = <T as DivRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_state_value(rhs);
-                return self._div(it);
+                return <T as DivRhs>::div(self, rhs);
+            }
+        }
+        impl DivRhs for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                let value = lhs / rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+            type Value = PageStateValue;
+            #[inline(always)]
+            fn checked_div(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Option<Self::Value> {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => PageStateValue::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::DivAssign<PageStateValue> for PageStateValue {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: PageStateValue,
+            ) {
+                *self = <PageStateValue as DivRhs>::div(*self, rhs);
+            }
+        }
+        impl<T> DivRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                let value = lhs / rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+            type Value = PageStateValue;
+            #[inline(always)]
+            fn checked_div(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => PageStateValue::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::DivAssign<T> for PageStateValue
@@ -6217,44 +8593,91 @@ mod __page_state {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_state_value(rhs);
-                *self = self._div(it);
+                *self = <T as DivRhs>::div(*self, rhs);
             }
         }
-        impl core::ops::Rem for PageStateValue {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._rem(rhs.0);
-            }
-        }
-        impl core::ops::RemAssign for PageStateValue {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._rem(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Rem<T> for PageStateValue
         where
-            T: Math + Seal,
+            T: RemRhs,
         {
-            type Output = Self;
+            type Output = <T as RemRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_state_value(rhs);
-                return self._rem(it);
+                return <T as RemRhs>::rem(self, rhs);
+            }
+        }
+        impl RemRhs for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                let value = lhs % rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+            type Value = PageStateValue;
+            #[inline(always)]
+            fn checked_rem(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Option<Self::Value> {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => PageStateValue::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::RemAssign<PageStateValue> for PageStateValue {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: PageStateValue,
+            ) {
+                *self = <PageStateValue as RemRhs>::rem(*self, rhs);
+            }
+        }
+        impl<T> RemRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                let value = lhs % rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+            type Value = PageStateValue;
+            #[inline(always)]
+            fn checked_rem(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => PageStateValue::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::RemAssign<T> for PageStateValue
@@ -6267,41 +8690,61 @@ mod __page_state {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_state_value(rhs);
-                *self = self._rem(it);
+                *self = <T as RemRhs>::rem(*self, rhs);
             }
         }
-        impl core::ops::BitAnd for PageStateValue {
-            type Output = Self;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitand(rhs.0);
-            }
-        }
-        impl core::ops::BitAndAssign for PageStateValue {
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitand(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitAnd<T> for PageStateValue
         where
-            T: Bit + Seal,
+            T: BitAndRhs,
         {
-            type Output = Self;
+            type Output = <T as BitAndRhs>::Output;
             #[inline(always)]
             fn bitand(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_state_value(rhs);
-                return self._bitand(it);
+                return <T as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        impl BitAndRhs for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            fn bitand(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                let value = lhs & rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+        }
+        impl core::ops::BitAndAssign<PageStateValue> for PageStateValue {
+            #[inline(always)]
+            fn bitand_assign(
+                &mut self,
+                rhs: PageStateValue,
+            ) {
+                *self = <PageStateValue as BitAndRhs>::bitand(*self, rhs);
+            }
+        }
+        impl<T> BitAndRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = PageStateValue;
+            #[inline(always)]
+            fn bitand(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                let value = lhs & rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
             }
         }
         impl<T> core::ops::BitAndAssign<T> for PageStateValue
@@ -6313,41 +8756,61 @@ mod __page_state {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_state_value(rhs);
-                *self = self._bitand(it);
+                *self = <T as BitAndRhs>::bitand(*self, rhs);
             }
         }
-        impl core::ops::BitOr for PageStateValue {
-            type Output = Self;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitor(rhs.0);
-            }
-        }
-        impl core::ops::BitOrAssign for PageStateValue {
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitor(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitOr<T> for PageStateValue
         where
-            T: Bit + Seal,
+            T: BitOrRhs,
         {
-            type Output = Self;
+            type Output = <T as BitOrRhs>::Output;
             #[inline(always)]
             fn bitor(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_state_value(rhs);
-                return self._bitor(it);
+                return <T as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        impl BitOrRhs for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            fn bitor(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                let value = lhs | rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+        }
+        impl core::ops::BitOrAssign<PageStateValue> for PageStateValue {
+            #[inline(always)]
+            fn bitor_assign(
+                &mut self,
+                rhs: PageStateValue,
+            ) {
+                *self = <PageStateValue as BitOrRhs>::bitor(*self, rhs);
+            }
+        }
+        impl<T> BitOrRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = PageStateValue;
+            #[inline(always)]
+            fn bitor(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                let value = lhs | rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
             }
         }
         impl<T> core::ops::BitOrAssign<T> for PageStateValue
@@ -6359,41 +8822,61 @@ mod __page_state {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_state_value(rhs);
-                *self = self._bitor(it);
+                *self = <T as BitOrRhs>::bitor(*self, rhs);
             }
         }
-        impl core::ops::BitXor for PageStateValue {
-            type Output = Self;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitxor(rhs.0);
-            }
-        }
-        impl core::ops::BitXorAssign for PageStateValue {
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitxor(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitXor<T> for PageStateValue
         where
-            T: Bit + Seal,
+            T: BitXorRhs,
         {
-            type Output = Self;
+            type Output = <T as BitXorRhs>::Output;
             #[inline(always)]
             fn bitxor(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_page_state_value(rhs);
-                return self._bitxor(it);
+                return <T as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        impl BitXorRhs for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            fn bitxor(
+                lhs: PageStateValue,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = PageStateValue::raw(rhs);
+                let value = lhs ^ rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
+            }
+        }
+        impl core::ops::BitXorAssign<PageStateValue> for PageStateValue {
+            #[inline(always)]
+            fn bitxor_assign(
+                &mut self,
+                rhs: PageStateValue,
+            ) {
+                *self = <PageStateValue as BitXorRhs>::bitxor(*self, rhs);
+            }
+        }
+        impl<T> BitXorRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = PageStateValue;
+            #[inline(always)]
+            fn bitxor(
+                lhs: PageStateValue,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = PageStateValue::raw(lhs);
+                let rhs = Seal::conv_page_state_value(rhs);
+                let value = lhs ^ rhs;
+                let value = PageStateValue::_or_panic(value);
+                return value;
             }
         }
         impl<T> core::ops::BitXorAssign<T> for PageStateValue
@@ -6405,8 +8888,7 @@ mod __page_state {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_page_state_value(rhs);
-                *self = self._bitxor(it);
+                *self = <T as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for PageStateValue {
@@ -6417,7 +8899,9 @@ mod __page_state {
                 self,
                 rhs: usize,
             ) -> Self::Output {
-                return self._shl(rhs);
+                let lhs = Self::raw(self);
+                let value = lhs << rhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShlAssign<usize> for PageStateValue {
@@ -6425,9 +8909,11 @@ mod __page_state {
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                that: usize,
+                rhs: usize,
             ) {
-                *self = self._shl(that);
+                let lhs = Self::raw(*self);
+                let value = lhs << rhs;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::ops::Shr<usize> for PageStateValue {
@@ -6438,7 +8924,9 @@ mod __page_state {
                 self,
                 rhs: usize,
             ) -> Self::Output {
-                return self._shr(rhs);
+                let lhs = Self::raw(self);
+                let value = lhs >> rhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShrAssign<usize> for PageStateValue {
@@ -6446,9 +8934,11 @@ mod __page_state {
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                that: usize,
+                rhs: usize,
             ) {
-                *self = self._shr(that);
+                let lhs = Self::raw(*self);
+                let value = lhs >> rhs;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::fmt::Binary for PageStateValue {
@@ -7432,10 +9922,45 @@ mod __page_header {
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> u32 {
                 return self.0.get();
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __typekin_within_v1_read(value: u32) -> Option<Self> {
+                return if value != 0 && __typekin_packed_valid(value) {
+                    Some(Self(match core::num::NonZeroU32::new(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!("PageHeader: zero cannot be stored")
+                        }
+                    }))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn _make(value: u32) -> Option<Self> {
+                return if value != 0 && __typekin_packed_valid(value) {
+                    Some(Self(match core::num::NonZeroU32::new(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!("PageHeader: zero cannot be stored")
+                        }
+                    }))
+                }
+                else {
+                    None
+                };
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -7564,7 +10089,7 @@ mod __page_header {
             #[track_caller]
             pub const fn id(self) -> PageId {
                 let raw: u32 = self.0.get();
-                return match <PageId>::try_make(
+                return match <PageId>::__typekin_within_v1_read(
                     if <PageId>::__TYPEKIN_WITHIN_V1_RAW.0 {
                         (((raw >> 24 & 0xff) << 24) as i32 >> 24) as _
                     }
@@ -7572,8 +10097,8 @@ mod __page_header {
                         (raw >> 24 & 0xff) as _
                     },
                 ) {
-                    Ok(value) => value,
-                    Err(_) => {
+                    Some(value) => value,
+                    None => {
                         core::panic!("typekin packed field invariant violated")
                     }
                 };
@@ -7611,7 +10136,7 @@ mod __page_header {
             #[track_caller]
             pub const fn state(self) -> PageStateValue {
                 let raw: u32 = self.0.get();
-                return match <PageStateValue>::try_make(
+                return match <PageStateValue>::__typekin_within_v1_read(
                     if <PageStateValue>::__TYPEKIN_WITHIN_V1_RAW.0 {
                         (((raw >> 16 & 0xff) << 24) as i32 >> 24) as _
                     }
@@ -7619,8 +10144,8 @@ mod __page_header {
                         (raw >> 16 & 0xff) as _
                     },
                 ) {
-                    Ok(value) => value,
-                    Err(_) => {
+                    Some(value) => value,
+                    None => {
                         core::panic!("typekin packed field invariant violated")
                     }
                 };
@@ -7659,7 +10184,7 @@ mod __page_header {
             #[track_caller]
             pub const fn version(self) -> Version {
                 let raw: u32 = self.0.get();
-                return match <Version>::try_make(
+                return match <Version>::__typekin_within_v1_read(
                     if <Version>::__TYPEKIN_WITHIN_V1_RAW.0 {
                         (((raw >> 10 & 0x3f) << 26) as i32 >> 26) as _
                     }
@@ -7667,8 +10192,8 @@ mod __page_header {
                         (raw >> 10 & 0x3f) as _
                     },
                 ) {
-                    Ok(value) => value,
-                    Err(_) => {
+                    Some(value) => value,
+                    None => {
                         core::panic!("typekin packed field invariant violated")
                     }
                 };

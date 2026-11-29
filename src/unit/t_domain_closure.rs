@@ -80,8 +80,22 @@ mod tests {
     }
 
     #[test]
-    fn ne_atom_is_ineligible() {
-        let source = "..=100 & !{10}";
+    fn ne_atom_is_eligible() {
+        let source = "100.. & !{150}";
+        let closure = closure(
+            source,
+            N::U008,
+            ClosureOp::Add,
+            Rhs::SameDomain,
+            Policy::Saturating,
+        );
+
+        assert_eq!(closure, Closure::Proven, "{source}");
+    }
+
+    #[test]
+    fn ne_atom_leaves_a_hole_results_can_hit() {
+        let source = "..=100 & !{50}";
         let closure = closure(
             source,
             N::U008,
@@ -90,11 +104,21 @@ mod tests {
             Policy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Ineligible(String::from("!{10}")),
-            "{source}"
+        assert!(
+            matches!(
+                closure,
+                Closure::Refuted { result, .. } if result == int(50)
+            ),
+            "{source}: {closure:?}"
         );
+    }
+
+    #[test]
+    fn holes_count_as_intervals() {
+        let source = "..=100 & !{10} & !{20}";
+        let domain = resolved(source, N::U008);
+
+        assert_eq!(domain.interval_count(), Some(3), "{source}");
     }
 
     #[test]
@@ -134,8 +158,36 @@ mod tests {
     }
 
     #[test]
-    fn predicate_is_ineligible() {
-        let source = "is_power_of_two";
+    fn predicate_is_eligible() {
+        let source = "is_positive";
+        let closure = closure(
+            source,
+            N::I032,
+            ClosureOp::Mul,
+            Rhs::SameDomain,
+            Policy::Checked,
+        );
+
+        assert_eq!(closure, Closure::Proven, "{source}");
+    }
+
+    #[test]
+    fn lens_is_eligible() {
+        let source = "abs in ..=1000";
+        let closure = closure(
+            source,
+            N::I032,
+            ClosureOp::Div,
+            Rhs::SameDomain,
+            Policy::Checked,
+        );
+
+        assert_eq!(closure, Closure::Proven, "{source}");
+    }
+
+    #[test]
+    fn lens_without_a_shape_is_ineligible() {
+        let source = "count_ones in {1}";
         let closure = closure(
             source,
             N::U032,
@@ -146,25 +198,7 @@ mod tests {
 
         assert_eq!(
             closure,
-            Closure::Ineligible(String::from("is_power_of_two")),
-            "{source}"
-        );
-    }
-
-    #[test]
-    fn lens_is_ineligible() {
-        let source = "abs in ..=1000";
-        let closure = closure(
-            source,
-            N::I032,
-            ClosureOp::Div,
-            Rhs::SameDomain,
-            Policy::Checked,
-        );
-
-        assert_eq!(
-            closure,
-            Closure::Ineligible(String::from("unsigned_abs in ..=1000")),
+            Closure::Ineligible(String::from("count_ones in {1}")),
             "{source}"
         );
     }
@@ -188,41 +222,36 @@ mod tests {
     }
 
     #[test]
-    fn negated_group_is_ineligible() {
+    fn negated_group_is_eligible() {
         let source = "!(3..6)";
         let closure = closure(
             source,
             N::U032,
-            ClosureOp::Div,
-            Rhs::SameDomain,
+            ClosureOp::Shr,
+            Rhs::Shift,
             Policy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Ineligible(String::from("!(3..6)")),
-            "{source}"
+        assert!(
+            matches!(closure, Closure::Refuted { .. }),
+            "{source}: {closure:?}"
         );
     }
 
     #[test]
-    fn non_zero_storage_requirement_is_ineligible() {
+    fn non_zero_storage_requirement_is_eligible() {
         let source = "..=100";
         let domain = syn::parse_str::<Domain>(source);
         assert!(domain.is_ok(), "{source}");
         let resolved = domain.unwrap().resolve(N::U008, true);
         assert!(resolved.is_ok(), "{source}");
         let closure = resolved.unwrap().closure(
-            ClosureOp::Div,
+            ClosureOp::Midpoint,
             Rhs::SameDomain,
             Policy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Ineligible(String::from("!{0}")),
-            "{source}"
-        );
+        assert_eq!(closure, Closure::Proven, "{source}");
     }
 
     // -------------------------------------------------------------------------
@@ -915,6 +944,8 @@ mod tests {
         /// Endpoints combined into every `lo..=hi` domain.
         const ENDPOINTS: &[&str];
         const UNIONS: &[&str];
+        /// Holes and lenses whose exact form is a union of intervals.
+        const SHAPED: &[&str];
 
         fn all() -> Vec<Self>;
         fn int(self) -> Int;
@@ -949,6 +980,17 @@ mod tests {
             "1..=3 | 100..=200",
             "0..=0 | 8..=8 | 255..=255",
             "..=15 | 240..",
+        ];
+        const SHAPED: &[&str] = &[
+            "..=100 & !{50}",
+            "!{0}",
+            "!{7, 128}",
+            "!(10..20)",
+            "is_power_of_two",
+            "abs_diff(100) in ..=20",
+            "div_euclid(10) in 2..=5",
+            "isqrt !in {7}",
+            "leading_zeros in 2..=4",
         ];
 
         fn all() -> Vec<Self> {
@@ -994,6 +1036,16 @@ mod tests {
             "..=-127 | 0..=0 | 127..",
             "-128..=-120 | -8..=7",
         ];
+        const SHAPED: &[&str] = &[
+            "-100..=100 & !{0}",
+            "!{-128, 0}",
+            "!(-10..10)",
+            "abs in 3..=10",
+            "abs !in {5}",
+            "is_positive",
+            "abs_diff(-100) in 50..",
+            "div_euclid(10) in -5..=5",
+        ];
 
         fn all() -> Vec<Self> {
             return (Self::MIN..=Self::MAX).collect();
@@ -1032,6 +1084,10 @@ mod tests {
         const UNIONS: &[&str] = &[
             "..=1 | 340282366920938463463374607431768211454..",
             "..=255 | 18446744073709551616..=170141183460469231731687303715884105727",
+        ];
+        const SHAPED: &[&str] = &[
+            "..=18446744073709551616 & !{255}",
+            "leading_zeros in 1..=3",
         ];
 
         fn all() -> Vec<Self> {
@@ -1082,6 +1138,10 @@ mod tests {
         const UNIONS: &[&str] = &[
             "..=-18446744073709551616 | 18446744073709551616..",
             "-1..=1 | 170141183460469231731687303715884105727..",
+        ];
+        const SHAPED: &[&str] = &[
+            "abs in ..=18446744073709551616",
+            "!{0}",
         ];
 
         fn all() -> Vec<Self> {
@@ -1136,7 +1196,8 @@ mod tests {
         }
     }
 
-    /// Every `lo..=hi` over the endpoints except the full range, and unions.
+    /// Every `lo..=hi` over the endpoints except the full range, unions, and
+    /// shaped domains.
     fn cases<T: Prim>() -> Vec<Case> {
         let endpoints = T::ENDPOINTS;
         let mut sources = Vec::new();
@@ -1149,6 +1210,7 @@ mod tests {
             }
         }
         sources.extend(T::UNIONS.iter().map(|it| it.to_string()));
+        sources.extend(T::SHAPED.iter().map(|it| it.to_string()));
 
         return sources
             .into_iter()
@@ -1238,6 +1300,11 @@ mod tests {
                 Closure::Unknown { .. } => {}
                 Closure::Ineligible(atom) => {
                     panic!("{source}: ineligible at {atom}")
+                }
+                Closure::Unevidenced => {
+                    panic!(
+                        "{source}: {op:?} {policy:?} {rhs:?} has no evidence"
+                    )
                 }
             }
         }

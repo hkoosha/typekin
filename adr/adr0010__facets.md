@@ -115,12 +115,12 @@ and output conversion.
 - Facet and global paths share `Arithmetic::make_operator_expr` with an
   `ArithmeticOp` enum (the user rejected `operation: &str`: "It must be enum").
 
-## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+## Amendment 2026-11-28: `PLAN_1.md` (implemented)
 
 - Every wrapper dispatches through `{Op}Rhs`, facets or not, and each impl also
   holds `checked_op`'s body (ADR 0037).
-- `enforcement` and `unsafe_code` are wrapper-wide; facets reject them (R3,
-  ADR 0036, ADR 0039).
+- `enforcement` and `unsafe_code` are wrapper-wide; facets reject them (R3, ADR
+  0036, ADR 0039).
 
 ## Sources
 

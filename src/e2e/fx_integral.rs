@@ -93,6 +93,13 @@ pub(crate) struct FullyGenerated(u8);
 #[typekin::integral(konst = none, with = range)]
 pub(crate) struct RangeValue(u8);
 
+#[typekin::sequential(konst = none, with = range)]
+pub(crate) struct SequentialRangeValue(u8);
+
+/// `sequential` with its shifts back on.
+#[typekin::sequential(konst = none, with = [math_shl, math_shr])]
+pub(crate) struct ShiftedTicket(u8);
+
 #[typekin::integral(konst = nightly)]
 pub(crate) struct FullyGeneratedConst(u8);
 
@@ -252,7 +259,7 @@ pub(crate) struct NonZeroSerde(u8);
 #[typekin::integral(
     konst = none,
     domain = 1..=10,
-    without = non_zero,
+    without = [non_zero, enum_storage],
 )]
 pub(crate) struct PrimitivePositive(u8);
 
@@ -314,43 +321,6 @@ pub(crate) struct CustomRaw(u16);
 #[typekin::integral(konst = nightly)]
 pub(crate) struct Wide(u128);
 
-#[typekin::integral(
-    konst = nightly,
-    friend = self(u8) -> [Math, unsafe],
-    valid = is_even,
-    domain = 2..=10,
-)]
-pub(crate) struct BlindTrustEven(u8);
-
-pub(crate) const BLIND_TRUST_ODD_NUMBER: BlindTrustEven =
-    BlindTrustEven::of(3u8);
-
-#[typekin::integral(
-    hide_in = none,
-    konst = none,
-    domain = 1..,
-    profile = wrapping {},
-    friend = self(u8) -> unsafe,
-)]
-pub(crate) struct WrappingBlindTrust(u8);
-
-pub(crate) const fn wrapping_blind_trust_storage(
-    value: WrappingBlindTrust
-) -> core::num::Wrapping<core::num::NonZeroU8> {
-    return value.0;
-}
-
-#[typekin::integral(
-    konst = none,
-    domain = 1..=100,
-    with = with_blind_trust,
-)]
-pub(crate) struct BlindTrustOnRequest(u8);
-
-pub(crate) fn blind_trust_on_request(raw: u8) -> BlindTrustOnRequest {
-    return BlindTrustOnRequest::_blind_trust(raw);
-}
-
 /// Deliberately not `const`: `konst = none` must leave every validating path
 /// non-const, so this validator compiles.
 pub(crate) fn is_odd_runtime(raw: u8) -> bool {
@@ -364,7 +334,6 @@ pub(crate) struct OddAtRuntime(u8);
 
 pub(crate) struct DefaultSource(pub(crate) Box<u8>);
 pub(crate) struct CheckedSource(pub(crate) Box<u8>);
-pub(crate) struct BlindTrustSource(pub(crate) Box<u8>);
 pub(crate) struct MathOnlySource(pub(crate) Box<u8>);
 pub(crate) struct BitOnlySource(pub(crate) Box<u8>);
 
@@ -373,10 +342,6 @@ pub(crate) fn default_raw(source: DefaultSource) -> u8 {
 }
 
 pub(crate) fn checked_raw(source: CheckedSource) -> u8 {
-    *source.0
-}
-
-pub(crate) fn blind_trust_raw(source: BlindTrustSource) -> u8 {
     *source.0
 }
 
@@ -392,25 +357,14 @@ pub(crate) fn bit_only_raw(source: BitOnlySource) -> u8 {
     friend = [
         default_raw(DefaultSource) -> Make,
         checked_raw(CheckedSource) -> [Make],
-        blind_trust_raw(BlindTrustSource) -> [Math, unsafe],
         math_only_raw(MathOnlySource),
-        bit_only_raw(BitOnlySource) -> [Bit, unsafe],
+        bit_only_raw(BitOnlySource) -> Bit,
         self(u8) -> Rel,
     ],
     valid = is_even,
     domain = 2..=10,
 )]
 pub(crate) struct Number(u8);
-
-#[typekin::integral(
-    friend = [
-        self(BlindTrustSelfNumber) -> unsafe,
-        self(u8) -> unsafe,
-    ],
-    valid = is_even,
-    domain = 2..=10,
-)]
-pub(crate) struct BlindTrustSelfNumber(u8);
 
 // ==============================================================================
 
@@ -1539,34 +1493,20 @@ pub fn qualified_raw(source: QualifiedSource) -> u8 {
     konst = none,
     friend = crate::fx_integral::qualified_raw(
         crate::fx_integral::QualifiedSource
-    ) -> [Make, unsafe],
+    ) -> Make,
     valid = is_even,
 )]
 pub(crate) struct QualifiedFriend(u8);
 
-pub(crate) struct UnsafeSource(pub(crate) u8);
+pub(crate) struct TrailingSource(pub(crate) u8);
 
-pub(crate) fn unsafe_raw(source: UnsafeSource) -> u8 {
+pub(crate) fn trailing_raw(source: TrailingSource) -> u8 {
     return source.0;
 }
 
 #[typekin::integral(
     konst = none,
-    friend = unsafe_raw(UnsafeSource) -> unsafe,
-    valid = is_even,
-)]
-pub(crate) struct UnsafeOnly(u8);
-
-#[typekin::integral(
-    konst = none,
-    friend = unsafe_raw(UnsafeSource) -> [unsafe],
-    valid = is_even,
-)]
-pub(crate) struct BracketedUnsafeOnly(u8);
-
-#[typekin::integral(
-    konst = none,
-    friend = unsafe_raw(UnsafeSource) -> [Make, unsafe,],
+    friend = trailing_raw(TrailingSource) -> [Make,],
     valid = is_even,
 )]
 pub(crate) struct TrailingCommaCapabilities(u8);
@@ -1580,10 +1520,10 @@ pub(crate) fn rel_raw(source: RelSource) -> u8 {
 
 #[typekin::integral(
     konst = none,
-    friend = rel_raw(RelSource) -> [Bit, Rel, unsafe],
+    friend = rel_raw(RelSource) -> [Make, Bit, Rel],
     valid = is_even,
 )]
-pub(crate) struct BitRelUnsafe(u8);
+pub(crate) struct BitRel(u8);
 
 pub(crate) struct ImplicitSource(pub(crate) u8);
 
@@ -1595,14 +1535,7 @@ impl From<ImplicitSource> for u8 {
 
 #[typekin::integral(
     konst = none,
-    friend = _(ImplicitSource) -> unsafe,
-    valid = is_even,
-)]
-pub(crate) struct ImplicitUnsafe(u8);
-
-#[typekin::integral(
-    konst = none,
-    friend = _(ImplicitSource,) -> [Make, unsafe],
+    friend = _(ImplicitSource,) -> [Make,],
     valid = is_even,
 )]
 pub(crate) struct ImplicitTrailingComma(u8);
@@ -1684,13 +1617,21 @@ pub(crate) struct UnionWithZero(i32);
 #[typekin::integral(konst = none, domain = i32::MIN..0)]
 pub(crate) struct FromSignedMinimum(i32);
 
-#[typekin::integral(konst = none, domain = u32::MIN..=u32::MIN)]
+#[typekin::integral(
+    konst = none,
+    domain = u32::MIN..=u32::MIN,
+    without = enum_storage,
+)]
 pub(crate) struct UnsignedMinimumOnly(u32);
 
-#[typekin::integral(konst = none, domain = -5..=5)]
+#[typekin::integral(konst = none, domain = -5..=5, without = enum_storage)]
 pub(crate) struct PointerAroundZero(isize);
 
-#[typekin::integral(konst = none, domain = usize::MIN..=usize::MIN)]
+#[typekin::integral(
+    konst = none,
+    domain = usize::MIN..=usize::MIN,
+    without = enum_storage,
+)]
 pub(crate) struct PointerMinimumOnly(usize);
 
 pub(crate) const fn opaque(_: u32) -> bool {

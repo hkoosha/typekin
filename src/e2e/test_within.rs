@@ -129,3 +129,113 @@ mod constness {
         assert_eq!(BYTE.raw(), 42);
     }
 }
+
+#[cfg(test)]
+mod typekin_friends {
+    use super::*;
+
+    fn small(raw: u8) -> Small {
+        return Small::try_make(raw).unwrap();
+    }
+
+    #[test]
+    fn friend_value_constructs() {
+        let two = small(2);
+
+        let sparse = Sparse::of(two);
+
+        assert_eq!(sparse.raw(), 2, "{two:?}");
+    }
+
+    #[test]
+    #[should_panic(expected = "Sparse: value not in 1..10 & !{3}")]
+    fn check_the_friend_does_not_imply_runs() {
+        let three = small(3);
+
+        let _ = Sparse::of(three);
+    }
+
+    #[test]
+    fn check_the_friend_implies_is_skipped() {
+        let outside = small_outside(200);
+
+        let sparse = Sparse::of(outside);
+
+        assert_eq!(sparse.raw(), 200, "{outside:?}");
+    }
+
+    #[test]
+    #[should_panic(expected = "SparseChecked: value not in 1..10 & !{3}")]
+    fn friend_without_the_marker_checks_everything() {
+        let outside = small_outside(200);
+
+        let _ = SparseChecked::of(outside);
+    }
+
+    #[test]
+    fn bit_friend_constructs() {
+        let two = small(2);
+
+        let hundred = Hundred::of(two);
+
+        assert_eq!(hundred.raw(), 2, "{two:?}");
+    }
+
+    #[test]
+    fn bit_implies_make() {
+        let raw = 7u8;
+
+        let built = BitBuilt::of(raw);
+
+        assert_eq!(built.raw(), 7, "{raw}");
+    }
+
+    #[test]
+    #[should_panic(expected = "BitBuilt: value not in ..=100")]
+    fn make_through_bit_validates() {
+        let raw = 200u8;
+
+        let _ = BitBuilt::of(raw);
+    }
+}
+
+/// `typekin` text friends trust the source's published literal domain.
+#[cfg(test)]
+mod typekin_text_friends {
+    use super::*;
+
+    #[test]
+    fn implied_source_constructs_its_value() {
+        let color = Color::try_make(String::from("green")).unwrap();
+
+        let paint = Paint::of(color);
+
+        assert_eq!(paint.as_str(), "green");
+    }
+
+    #[test]
+    fn implied_source_skips_validation() {
+        let outside = color_outside("purple");
+
+        let paint = Paint::of(outside);
+
+        assert_eq!(paint.as_str(), "purple");
+    }
+
+    #[test]
+    fn source_outside_the_domain_still_validates() {
+        let shade = Shade::try_make(String::from("red")).unwrap();
+
+        let pigment = Pigment::of(shade);
+
+        assert_eq!(pigment.as_str(), "red");
+    }
+
+    #[test]
+    #[should_panic(expected = "Pigment: friend value not in")]
+    fn source_outside_the_domain_panics_on_an_invalid_value() {
+        let shade = Shade::try_make(String::from("black")).unwrap();
+
+        let _ = Pigment::of(shade);
+    }
+}

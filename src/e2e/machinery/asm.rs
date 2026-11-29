@@ -98,8 +98,23 @@ pub const ERROR: AsmCase = AsmCase {
     source: include_str!("../asm_case_error.rs"),
 };
 
+pub const STEP: AsmCase = AsmCase {
+    name: "step",
+    source: include_str!("../asm_case_step.rs"),
+};
+
+pub const ENFORCEMENT: AsmCase = AsmCase {
+    name: "enforcement",
+    source: include_str!("../asm_case_enforcement.rs"),
+};
+
+pub const STORAGE: AsmCase = AsmCase {
+    name: "storage",
+    source: include_str!("../asm_case_storage.rs"),
+};
+
 /// Every case; each build holds all of them.
-const CASES: [&AsmCase; 12] = [
+const CASES: [&AsmCase; 15] = [
     &MY_U32,
     &MY_U64_CONST,
     &MY_SEQUENCE,
@@ -112,8 +127,12 @@ const CASES: [&AsmCase; 12] = [
     &WITHIN,
     &PACKED,
     &ERROR,
+    &STEP,
+    &ENFORCEMENT,
+    &STORAGE,
 ];
-/// Crate attributes; `my_u64_const` needs the const-trait features.
+/// Crate attributes; `my_u64_const` needs the const-trait features, `step`
+/// the `Step` trait.
 const HEADER: &str = "
 #![feature(const_clone)]
 #![feature(const_cmp)]
@@ -122,6 +141,7 @@ const HEADER: &str = "
 #![feature(const_ops)]
 #![feature(const_trait_impl)]
 #![feature(derive_const)]
+#![feature(step_trait)]
 ";
 
 /// The case of every probe.

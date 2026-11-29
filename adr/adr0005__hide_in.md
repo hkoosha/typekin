@@ -44,8 +44,8 @@ protected the type's own field.
 - While hidden, these are targeted errors: `get_raw = path`, and a user-written
   `_or_panic` (`without = fn_or_panic`). Both need field access, and both errors
   name `hide_in = none` as the fix.
-- `_blind_trust` is `pub(super)` when hidden: the one explicit way in for the
-  defining module.
+- `_blind_trust` was `pub(super)` when hidden: the one explicit way in for the
+  defining module. Removed with blind trust (2026-11-28 amendment).
 
 ## Rejected alternatives
 
@@ -85,10 +85,10 @@ protected the type's own field.
 - Embedded `tree` output stays beside the module, and the module sees it through
   `use super::*`.
 
-## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phase 4b)
 
-- `blind_trust_visibility` goes with blind trust (L17, ADR 0040); the rules
-  above for `_blind_trust` constructors stop applying once it lands.
+- `blind_trust_visibility` is gone with blind trust (L17, ADR 0040); the rule
+  above on `_blind_trust` constructors no longer applies, since none exist.
 
 ## Sources
 

@@ -74,7 +74,7 @@ z-new it file:
     >> justfile
 
 [parallel]
-all: u32-expand u16-expand non-expand sequence-expand tcp-expand plain-expand i128-expand flag-expand friend-expand friendship-expand friendships-expand text-expand u32-stable-const-expand blind-trust-expand f64-expand unit-expand f32-point-expand lit-expand proven-expand within-expand packed-expand nominal-expand counter-expand limit-expand error-expand
+all: u32-expand u16-expand non-expand sequence-expand tcp-expand plain-expand i128-expand flag-expand friend-expand friendship-expand friendships-expand text-expand u32-stable-const-expand f64-expand unit-expand f32-point-expand lit-expand proven-expand within-expand packed-expand nominal-expand counter-expand limit-expand error-expand
   @just fmt
 
 [group("example")]
@@ -141,11 +141,6 @@ text: text-expand fmt
 u32-stable-const-expand: (z-expand 'my_u32_stable_const')
 [group("example")]
 u32-stable-const: u32-stable-const-expand fmt
-
-[group("example")]
-blind-trust-expand: (z-expand 'my_blind_trust')
-[group("example")]
-blind-trust: blind-trust-expand fmt
 
 [group("example")]
 f64-expand: (z-expand 'my_f64')

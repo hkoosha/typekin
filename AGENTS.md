@@ -95,10 +95,10 @@ constness, and runtime cost as API behavior.
   `src/e2e/mod.rs`) and the default home for tests; it uses typekin as a
   downstream crate does. It contains downstream behavior, allocation,
   compile-time absence, fixture-crate (compile-fail, `no_std`, cross-crate,
-  32-bit), and assembly tests in `test_*.rs`, their fixtures in the matching
-  `fx_*.rs`, the assembly fixture crate's `asm_case_*.rs` modules, and the
-  shared helpers in `src/e2e/machinery/` (`asserts.rs`, `absent.rs`, `alloc.rs`,
-  `fixture.rs`, `asm.rs`, …).
+  32-bit, Miri), and assembly tests in `test_*.rs`, their fixtures in the
+  matching `fx_*.rs`, the assembly fixture crate's `asm_case_*.rs` modules, and
+  the shared helpers in `src/e2e/machinery/` (`asserts.rs`, `absent.rs`,
+  `alloc.rs`, `fixture.rs`, `asm.rs`, …).
 - `examples/`: small source examples and checked-in `_exp.rs` expansions. Do not
   edit `_exp.rs` files directly; regenerate one with its `just <name>-expand`
   target (`expandem --fix`), then run `cargo +nightly fmt`, because the
@@ -169,23 +169,30 @@ constness, and runtime cost as API behavior.
   `bitflag::Maker::ekran`), folds out-of-range constants per pointer width, and
   normalizes without ever adding a comparison. Domains admitting every value or
   none are errors. NonZero storage is inferred only from an exact zero probe, so
-  validated construction never reaches the zero panic of the safe
-  `NonZeroX::new` it uses; keep the probe and the emitter on the same resolved
-  tree.
+  validated construction never reaches the zero test of `NonZeroX::new` (or the
+  debug-build zero test before `new_unchecked`); keep the probe and the emitter
+  on the same resolved tree.
 - Closure proofs (`zz_domain_closure`) decide at expansion time that an
   operation on valid operands always yields a valid result, at every pointer
-  width. Only integer domains that are unions of plain intervals, without
-  `valid` callbacks, qualify. The `proven` flag enables them: on by default for
-  `u8`/`i8`, opt-in (`with = proven`) for wider integers, and implied by
-  `prove = [...]` (beside `without = proven` it is an error); `Neg`/`abs`'s
-  structural proofs don't depend on it. Proven results construct through
-  `_proven`, which skips validation in release builds, so a wrong proof stores
-  an invalid value (or panics on zero in `NonZero` storage): keep proofs sound
+  width. Only integer domains whose values are a union of intervals at every
+  width, without `valid` callbacks, qualify: plain intervals, or holes and
+  lenses whose exact form has modulus 1 (ADR 0003 E15; periodic atoms such as
+  `mul` stay ineligible). Every proof step needs written evidence (an
+  unevidenced step is `Closure::Unevidenced`, not proven). The `proven` flag is
+  on by default for every integer; a domain qualifies when it has at most 8
+  intervals at every width (`DEFAULT_BUDGET`), or 16 (`MAX_BUDGET`) with an
+  explicit `with = proven` or `prove = [...]`. `prove = [...]` lists operations
+  that must be proven: expansion fails with a counterexample when one is not
+  (beside `without = proven` it is an error). `Neg`/`abs`'s structural proofs
+  don't depend on the flag. Proven results construct through `_proven`, which
+  skips validation in release builds, and a proof also removes checks the domain
+  makes impossible (`check_free`: `sequential` overflow tests, division by zero
+  when the domain excludes zero), so a wrong proof stores an invalid value, or
+  reaches undefined behavior under `unsafe_code = allow`: keep proofs sound
   over-approximations, keep the exhaustive `u8`/`i8` soundness tests, and keep
-  `_proven`'s `debug_assert!`. A proof for same-type operands only adds a
-  `_{helper}_proven` sibling for the same-type impls. Proven items carry a
-  generated "Cannot fail validation" doc line; `prove = [...]` fails expansion
-  with a counterexample when a listed operation is not proven.
+  `_proven`'s `debug_assert!`. A proof for same-type operands applies only to
+  the same-type impls. Proven items carry a generated "Cannot fail validation"
+  doc line.
 - `Within` friends (`_(Source) -> Within`, `zz_domain_within`) construct without
   validation once a proof shows every source value in the target's domain. Every
   integral wrapper, bitflag value types included, publishes hidden versioned
@@ -216,7 +223,7 @@ constness, and runtime cost as API behavior.
   through `::core`). Ranges, rosters, and multiples reject NaN; complement is
   taken within the type, so `!{0.5}` admits NaN. A domain that rejects NaN
   (decided at parse time, type-independently) makes the type NaN-free: only
-  then, and only with a private value field, are `Eq`, `Ord`, `Hash`, and `_cmp`
+  then, and only with a private value field, are `Eq`, `Ord`, and `Hash`
   generated; explicitly requesting them otherwise is an error. `Hash` hashes
   `to_bits()` and adds `+ 0.0` only when the domain admits both zeros. Float
   divisors must be exact decimals. With a private value field, a `core_float`
@@ -275,13 +282,17 @@ constness, and runtime cost as API behavior.
   `hide_in = none` restores the unhidden expansion exactly. Fn-local
   declarations cannot see fn-local items from the module; that is rustc's error,
   not a typekin diagnostic.
-- For integral and text, including a bitflag's integral value, `unsafe` implies
-  `Make` and bypasses only that friend's construction validation, through the
-  generated `_blind_trust` constructor (also emitted by `with_blind_trust`). It
-  grants no `Math`, `Bit`, or `Rel` and does not bypass later result validation.
-  The friend author must guarantee validity; standalone `friends` has no
-  generated validator to bypass. Even blind-trust construction cannot store zero
-  in `NonZero` storage.
+- Integral `typekin` friends (`friend = typekin _(Source) -> Make`, also with
+  `Math` or `Bit`) take a typekin integral source: `Make` skips each conjunct of
+  the target's validation that the source's published domain implies (hidden
+  per-conjunct `__TYPEKIN_IMPLIED_{n}` constants) and validates the rest. Text
+  `typekin` friends (`-> Make` only, `Source` a typekin text type) convert
+  through `Source::into_inner` and skip validation when every literal of the
+  source's domain (`__TYPEKIN_TEXT_V1_VALUES`) lies in the target's literal
+  domain (`__TYPEKIN_TEXT_IMPLIED_{n}`, evaluated by `cargo check`); a target
+  with `valid` callbacks is never implied. A `lax` source fails to compile. A
+  source holding an invalid value (built by the user's own `unsafe`) is trusted
+  and can break the target's invariant.
 - Serde is opt-in with `with = serde` or a bitflag `serde_with_*` mode;
   consuming crates supply `serde` directly. Deserialization is an ingress and
   must revalidate. Bitflag's auto, name, and value modes are mutually exclusive;
@@ -313,13 +324,13 @@ constness, and runtime cost as API behavior.
 - Friend conversions consume the friend and return the relation by value. Do not
   restore blanket forwarding through `&T` or `&mut T`. Friendship is an
   infallible contract; use Rust's `TryFrom`/`TryInto` for expected rejection.
-- Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, `unsafe`, and
-  `Within`. `Math` implies `Make` and `Bit`, while `Rel` enables comparisons
-  with `Copy` friends. `Within` implies `Make` and changes how `Make`
-  constructs; it has a protocol trait only below `panic_at = anything`, where it
-  keeps `of`. It converts through the source's raw value, so an explicit
-  conversion or `unsafe` beside it is an error. Facet friends accept only `Math`
-  and `Bit`, without expanding `Math`.
+- Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, and `Within`,
+  and the `typekin` marker. `Math` implies `Make` and `Bit`, `Bit` implies
+  `Make`, and `Rel` enables comparisons with `Copy` friends. `Within` implies
+  `Make` and changes how `Make` constructs; it has a protocol trait only below
+  `panic_at = anything`, where it keeps `of`. It converts through the source's
+  raw value, so an explicit conversion beside it is an error. Facet friends
+  accept only `Math` and `Bit`, without expanding `Math`.
 - When the wrapper's own primitive holds `Rel` (`self_friend_rel`, or a declared
   friend), the primitive also compares on the left: typekin emits
   `PartialEq<W> for P` and `PartialOrd<W> for P` beside the friend impls, under
@@ -334,9 +345,10 @@ constness, and runtime cost as API behavior.
   derive would bound the parameters), a bitflag value type the user declares,
   and `Wrapping` storage under a const `==` (`Wrapping`'s `PartialEq` is not
   const) keep comparing with themselves as a `Rel` friend.
-- Text recognizes `Make`, `unsafe`, and self-only `Rel`. Bitflag's root friend
-  protocol controls enum-left operations; its nested integral friends control
-  value operations and use integral capabilities, `Within` included.
+- Text recognizes `Make`, self-only `Rel`, and `typekin` `Make` friends.
+  Bitflag's root friend protocol controls enum-left operations; its nested
+  integral friends control value operations and use integral capabilities,
+  `Within` included.
 - Float friends: `Math` implies `Make` only; `Bit` and `Within` are rejected.
   Primitive friends convert with `as`, so `Make` may round, while `Rel` and
   `Math` need a lossless source.
@@ -378,14 +390,13 @@ constness, and runtime cost as API behavior.
   while its owner (facet or root) has the `assign_*` flag on; never a blanket
   impl. An explicit `assign_*` needs a `Self` output and an owned slot of its
   operator, and a const assignment needs a const operator.
-- `produce = callback(_) -> Type` calls the callback once on the operation's
-  raw result (`fn(Raw) -> Type`), computed with the slot's arithmetic but
-  never validated as `Self`: a point's difference is not a position, so only
-  the target validates. Below `panic_at = anything` it fails only where there
-  is no result. `produce = P`, the wrapper's own primitive, outputs that raw
-  result without a callback (a different primitive is an error); no profile
-  defaults to it. A non-`Self` output disables incompatible assignment
-  operators.
+- `produce = callback(_) -> Type` calls the callback once on the operation's raw
+  result (`fn(Raw) -> Type`), computed with the slot's arithmetic but never
+  validated as `Self`: a point's difference is not a position, so only the
+  target validates. Below `panic_at = anything` it fails only where there is no
+  result. `produce = P`, the wrapper's own primitive, outputs that raw result
+  without a callback (a different primitive is an error); no profile defaults to
+  it. A non-`Self` output disables incompatible assignment operators.
 - `panic_at = anything | arithmetic | overflow | nothing` (wrapper-wide; not in
   bitflag's `integral = [..]`) names what generated code may still panic on.
   Below `anything`: operators output `Result<T, Option<Raw>>` (`error = Name`:
@@ -399,19 +410,38 @@ constness, and runtime cost as API behavior.
   `ilog*` where division is checked), and `Sum`/`Product` are impls on the
   `Result`. A `Within` friend's `make` cannot fail, so `of` stays for them: the
   protocol then declares a `Within` trait whose `make` builds through `_within`,
-  while `Make` has `try_make`. `unsafe` friends, `with_blind_trust`, explicit
-  assignments, `proven`/`prove`, and `float_math` are errors.
+  while `Make` has `try_make`. Explicit assignments, `proven`/`prove`, and
+  `float_math` are errors.
+- `enforcement = lax | invariant | strict` (wrapper-wide, default `invariant`;
+  integral, float, text; the bitflag root forwards it, packed accepts it as a
+  no-op) says who checks a failure that panics. `invariant`: rustc's checks
+  follow the build, typekin's validation always runs. `lax`: typekin's checks
+  that panic run only with debug assertions, so a release build can hold an
+  invalid value; a `lax` type publishes no `Within` form or text domain, and
+  below `panic_at = anything` it is an error. `strict`: typekin prechecks every
+  failure rustc's own checks would catch (overflow, division, text indices), in
+  every build, with its own messages. Failures `panic_at` reports as `Err` are
+  always checked.
 - An integral domain excluding zero selects `NonZero` storage; `wrapping` can
-  select `Wrapping` storage. Rewritten storage requires a private field and
+  select `Wrapping` storage. A private validated integral whose domain hull has
+  at most 256 values at every pointer width and is narrower than the raw type is
+  stored as a generated `__{Type}Storage` enum (same `size_of`; rustc knows the
+  range): on by default under `unsafe_code = allow`, off by default under `deny`
+  and `lax`, opt-in with `with = enum_storage`, off with
+  `without = enum_storage`, opt-in only on bitflag value types. An explicit
+  `with = as_ref_` keeps primitive storage, and is an error beside an explicit
+  `with = enum_storage`. `with = narrow_storage` (opt-in, changes `size_of`)
+  stores the narrowest primitive of the same signedness holding the hull; it is
+  rejected on bitflag values. Rewritten storage requires a private field and
   `raw()` still exposes the primitive; `NonZero` storage has no `AsRef<raw>`
   (requesting it is an error). `without = non_zero` suppresses the storage
   choice, not the declared domain's validation.
 - Floats accept only the `int` and `point` profiles (root and facets) and reject
-  integer-only flags (`bit_access`, `core_int`, `core_ascii`, bitwise
-  operators, binary/octal/hex formatting, `range`, `non_zero`, `proven`).
-  `point` dispatches on its field's type. Float-only flags (`core_float`,
-  `float_math`, `math_neg`, `sum`, `product`, and the key `math`) are rejected
-  on integers; `fmt_exp_lower`/`fmt_exp_upper` are opt-in for integers.
+  integer-only flags (`bit_access`, `core_int`, `core_ascii`, bitwise operators,
+  binary/octal/hex formatting, `range`, `non_zero`, `proven`). `point`
+  dispatches on its field's type. Float-only flags (`core_float`, `float_math`,
+  `math_neg`, `sum`, `product`, and the key `math`) are rejected on integers;
+  `fmt_exp_lower`/`fmt_exp_upper` are opt-in for integers.
 - Float-to-integer `try_into_*` use the `as` round trip alone when the target's
   `MAX` is exact in the float and add `r < 2^bits` otherwise (per pointer width
   for `usize`/`isize`); `as` alone would saturate or round. Integer-to-float
@@ -419,18 +449,17 @@ constness, and runtime cost as API behavior.
   with the round trip plus `t < 2^bits`, because `MAX` can round up and saturate
   back. Bounds are emitted as exact decimal literals (`f32::INFINITY` for
   `2^128`).
-- Lossless conversions (`into_*`, `Into`, the lossless `try_into_*`) are
-  decided per pointer width against every value the wrapper can hold: the raw
-  type's range, or with a private value field the bounds of the domain's
-  `Within` form (`Maker::held`). A visible field or a domain without a form
-  keeps the raw type's conversions.
+- Lossless conversions (`into_*`, `Into`, the lossless `try_into_*`) are decided
+  per pointer width against every value the wrapper can hold: the raw type's
+  range, or with a private value field the bounds of the domain's `Within` form
+  (`Maker::held`). A visible field or a domain without a form keeps the raw
+  type's conversions.
 - `with = core_ascii` (opt-in, `u8` only; an error elsewhere) forwards `u8`'s
-  stable ASCII methods from the `CORE_ASCII` rows; the case conversions return
-  a validated `Self`.
-- Signed integers and floats get `Neg` (`math_neg`, `fn_math_neg`) by default
-  except under `point`; integer `Neg` follows the profile's arithmetic
-  (primitive, wrapping, or checked). Unsigned integers drop it, and requesting
-  it is an error.
+  stable ASCII methods from the `CORE_ASCII` rows; the case conversions return a
+  validated `Self`.
+- Signed integers and floats get `Neg` (`math_neg`) by default except under
+  `point`; integer `Neg` follows the profile's arithmetic (primitive, wrapping,
+  or checked). Unsigned integers drop it, and requesting it is an error.
 - `Neg` and `abs` skip validation only when the resolved domain proves the
   result valid: symmetric atoms for `Neg`, and additionally non-negative
   intervals and positive predicates for `abs`, with no callbacks and the
@@ -455,9 +484,20 @@ constness, and runtime cost as API behavior.
   imposing extra marker bounds on generated `Copy` or `Clone`.
 - Preserve transparent representation by default and honor `without = repr`.
   Generated wrappers must add no runtime state.
-- Generated code calls no `unsafe` code: `NonZero` storage is built with
-  `NonZeroX::new` and read with `get()`, never `new_unchecked` or a pointer
-  cast. `unsafe` appears only as the blind-trust friend capability.
+- `unsafe_code = allow | deny` (wrapper-wide) decides whether generated code
+  uses `unsafe` where no safe form gives the same code: U1 `assert_unchecked` of
+  the hull on reads of private fields, U2 `NonZero::new_unchecked` after
+  validation, U3 `unchecked_add/sub/mul` for proven operations, U4
+  `assert_unchecked` before proven `/`/`%`, U5 enum storage built by a range
+  test and `transmute`. Each form keeps a `debug_assert!` of its assumption.
+  `allow` is the default, except under `enforcement = lax` (default `deny`;
+  explicit `allow` is an error) and for floats, which reject the key, as do
+  facets, text, and bitflag's nested `integral = [..]`; the bitflag root
+  forwards it and packed accepts it as a no-op. `deny` restores fully safe
+  output (`NonZeroX::new`/`get()`, no unchecked arithmetic). rustc does not lint
+  `unsafe` from external proc macros, so `#![forbid(unsafe_code)]` consumers
+  still compile. An unsound proof or a wrong storage hull is undefined behavior
+  under `allow`; keep the Miri tests passing.
 - Continue using `#[inline(always)]` on small generated forwarding and
   conversion paths where the existing generators do. `#[track_caller]` and
   `#[must_use]` follow one rule (`zz_lib::FnAttrs`), never a per-function
@@ -495,16 +535,16 @@ constness, and runtime cost as API behavior.
   with validation or circular profiles. Individual const overrides can also
   require nightly feature gates.
 - Typekin never drops `const` because of what validation calls: only `konst` and
-  `konst_*` decide, and rustc reports a non-const call. The validating helpers
-  (`_or_panic`, `_add`-style helpers) are `const` iff a const item consumes them
-  (any non-stable const flag, or bitflag's named values); unvalidated helpers
-  stay `const`, and so do unvalidated `make` and `try_make`, which call
-  `_or_panic` directly rather than through the `Make` friend. Keep stable use
-  independent of nightly-only const support.
+  `konst_*` decide, and rustc reports a non-const call. The validating helper
+  `_or_panic` is `const` iff a const item consumes it (any non-stable const
+  flag, or bitflag's named values); unvalidated helpers stay `const`, and so do
+  unvalidated `make` and `try_make`, which call `_or_panic` directly rather than
+  through the `Make` friend. Keep stable use independent of nightly-only const
+  support.
 - Names state what happens: `_or_panic` panics, `_make` returns `Option`,
-  `try_make` returns `Result`; "checked"/"unchecked" are not used for typekin
-  validation. Paths that skip validation carry a warning word (`blind_trust`,
-  never `trusted`).
+  `try_make` returns `Result`. `checked_op` (`checked_add`, …) is the fallible
+  form of every operation, as in core, and validates its result. Paths that skip
+  validation carry a warning word (`_proven`, `_within`), never `trusted`.
 
 ## Implementation conventions
 
@@ -532,10 +572,11 @@ constness, and runtime cost as API behavior.
   capability to `Math` and also accepts `self(PrimitiveType)`; bitflag's root
   defaults to no capabilities. A bare `_` is not a friend declaration.
 - Typed `_` uses implicit conversion in integral and bitflag protocols. Text
-  accepts `_(Self) -> Rel` but requires a callback for `Make` or `unsafe`;
-  standalone `friends` requires an explicit conversion when expanded.
-  Constructor friend selectors accept one type or a list of types. Do not
-  restore the obsolete `conv`/`cap` argument grammar.
+  accepts `_(Self) -> Rel` but requires a callback for `Make` (`typekin` friends
+  convert through `into_inner` instead); standalone `friends` requires an
+  explicit conversion when expanded. Constructor friend selectors accept one
+  type or a list of types. Do not restore the obsolete `conv`/`cap` argument
+  grammar.
 - `facet` accepts one declaration or a bracketed list; profile and facet bodies
   are optional when empty. Standalone `tree` uses a safe, empty, non-generic,
   non-auto root trait without supertraits as a seal. Embedded
@@ -780,7 +821,9 @@ inside its own case module, and every error there must match it. Fixture crates
 and their target directories live in `target/typekin-fixtures/`; they use
 offline Cargo and require cached dependencies, and some use stable. The 32-bit
 pointer-width fixtures require the nightly `wasm32-unknown-unknown` target; they
-fail rather than skip when the target is missing. Assembly cases
+fail rather than skip when the target is missing. The Miri fixture
+(`src/e2e/test_miri.rs`, `fixture::miri`) runs `cargo miri test --release` over
+the `unsafe` forms and requires the nightly `miri` component. Assembly cases
 (`asm_case_*.rs`) are the modules of one fixture crate per target and opt-level
 (AArch64 at opt-level z: one per case), built once per test run; each test
 compares its own case's probes symbol by symbol. Host checks run that crate and
@@ -816,8 +859,9 @@ requiring nightly for its Cargo commands.
 - Documentation should be practical, concise, and code-first. Do not write
   advertising copy.
 - Explain catches and deliberate omissions, especially panic-on-invalid
-  operations, blind-trust (`unsafe`) friends, const toolchain requirements, and
-  unavailable mutable text APIs.
+  operations, `enforcement = lax` release behavior, the `unsafe_code` default
+  and what `deny` restores, `typekin` friends' trust in their source, const
+  toolchain requirements, and unavailable mutable text APIs.
 - Keep configuration examples explicit and compilable.
 - Public generated-API changes require coordinated updates to implementation,
   parser and consumer tests, and source examples and expansions as applicable.

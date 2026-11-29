@@ -159,7 +159,7 @@ mod __seq_point {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait AddRhs<D: Direction> {
+        pub(super) trait AddRhs<D: Direction> {
             type Output;
             fn add(
                 lhs: SeqPoint<D>,
@@ -168,7 +168,7 @@ mod __seq_point {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait SubRhs<D: Direction> {
+        pub(super) trait SubRhs<D: Direction> {
             type Output;
             fn sub(
                 lhs: SeqPoint<D>,
@@ -279,11 +279,10 @@ mod __seq_point {
             where
                 F: FnOnce(u32) -> u32,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!("SeqPoint: map result rejected")
-                    }
+                let value = function(Self::raw(self));
+                return {
+                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
                 };
             }
             #[cfg(any(
@@ -416,26 +415,6 @@ mod __seq_point {
                 let half = (1 as u32) << u32::BITS - 1;
                 return difference != 0 && difference < half;
             }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u32,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: u32,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
-            }
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
                 return Ok(Self::_or_panic(it));
@@ -460,10 +439,29 @@ mod __seq_point {
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> u32 {
                 return self.0;
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_within_v1_read(value: u32) -> Option<Self> {
+                return Some({
+                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
+                });
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn _make(value: u32) -> Option<Self> {
+                return Some({
+                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
+                });
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -911,6 +909,24 @@ mod __seq_offset {
                 return <SeqOffset<D>>::_or_panic(raw);
             }
         }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait AddRhs<D: Direction> {
+            type Output;
+            fn add(
+                lhs: SeqOffset<D>,
+                rhs: Self,
+            ) -> Self::Output;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait SubRhs<D: Direction> {
+            type Output;
+            fn sub(
+                lhs: SeqOffset<D>,
+                rhs: Self,
+            ) -> Self::Output;
+        }
         impl<D: Direction> SeqOffset<D> {
             #[must_use]
             #[inline(always)]
@@ -993,11 +1009,10 @@ mod __seq_offset {
             where
                 F: FnOnce(i32) -> i32,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!("SeqOffset: map result rejected")
-                    }
+                let value = function(Self::raw(self));
+                return {
+                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
                 };
             }
             #[cfg(any(
@@ -1114,53 +1129,6 @@ mod __seq_offset {
                     Err(())
                 };
             }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _add(
-                &self,
-                rhs: i32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_add(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _sub(
-                &self,
-                rhs: i32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_sub(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _neg(&self) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_neg();
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: i32,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: i32,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
-            }
             #[inline(always)]
             pub const fn try_make(it: i32) -> Result<Self, i32> {
                 return Ok(Self::_or_panic(it));
@@ -1188,10 +1156,29 @@ mod __seq_offset {
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> i32 {
                 return self.0;
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_within_v1_read(value: i32) -> Option<Self> {
+                return Some({
+                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
+                });
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn _make(value: i32) -> Option<Self> {
+                return Some({
+                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
+                });
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -1341,18 +1328,35 @@ mod __seq_offset {
             }
         }
         impl<D: Direction> Eq for SeqOffset<D> {}
+        #[allow(private_bounds)]
         impl<D: Direction, T> core::ops::Add<T> for SeqOffset<D>
         where
-            T: Math<D> + Seal<D>,
+            T: AddRhs<D>,
         {
-            type Output = Self;
+            type Output = <T as AddRhs<D>>::Output;
             #[inline(always)]
             fn add(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = <T as Seal<D>>::conv_seq_offset(rhs);
-                return self._add(it);
+                return <T as AddRhs<D>>::add(self, rhs);
+            }
+        }
+        impl<D: Direction, T> AddRhs<D> for T
+        where
+            T: Math<D> + Seal<D>,
+        {
+            type Output = SeqOffset<D>;
+            #[inline(always)]
+            fn add(
+                lhs: SeqOffset<D>,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = <SeqOffset<D>>::raw(lhs);
+                let rhs = <T as Seal<D>>::conv_seq_offset(rhs);
+                let value = lhs.wrapping_add(rhs);
+                let value = <SeqOffset<D>>::_or_panic(value);
+                return value;
             }
         }
         impl<D: Direction, T> core::ops::AddAssign<T> for SeqOffset<D>
@@ -1364,22 +1368,38 @@ mod __seq_offset {
                 &mut self,
                 rhs: T,
             ) {
-                let it = <T as Seal<D>>::conv_seq_offset(rhs);
-                *self = self._add(it);
+                *self = <T as AddRhs<D>>::add(*self, rhs);
             }
         }
+        #[allow(private_bounds)]
         impl<D: Direction, T> core::ops::Sub<T> for SeqOffset<D>
         where
-            T: Math<D> + Seal<D>,
+            T: SubRhs<D>,
         {
-            type Output = Self;
+            type Output = <T as SubRhs<D>>::Output;
             #[inline(always)]
             fn sub(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = <T as Seal<D>>::conv_seq_offset(rhs);
-                return self._sub(it);
+                return <T as SubRhs<D>>::sub(self, rhs);
+            }
+        }
+        impl<D: Direction, T> SubRhs<D> for T
+        where
+            T: Math<D> + Seal<D>,
+        {
+            type Output = SeqOffset<D>;
+            #[inline(always)]
+            fn sub(
+                lhs: SeqOffset<D>,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = <SeqOffset<D>>::raw(lhs);
+                let rhs = <T as Seal<D>>::conv_seq_offset(rhs);
+                let value = lhs.wrapping_sub(rhs);
+                let value = <SeqOffset<D>>::_or_panic(value);
+                return value;
             }
         }
         impl<D: Direction, T> core::ops::SubAssign<T> for SeqOffset<D>
@@ -1391,15 +1411,16 @@ mod __seq_offset {
                 &mut self,
                 rhs: T,
             ) {
-                let it = <T as Seal<D>>::conv_seq_offset(rhs);
-                *self = self._sub(it);
+                *self = <T as SubRhs<D>>::sub(*self, rhs);
             }
         }
         impl<D: Direction> core::ops::Neg for SeqOffset<D> {
             type Output = Self;
             #[inline(always)]
             fn neg(self) -> Self::Output {
-                return self._neg();
+                let lhs = Self::raw(self);
+                let value = lhs.wrapping_neg();
+                return Self::_or_panic(value);
             }
         }
         impl<D: Direction> core::fmt::Binary for SeqOffset<D> {
@@ -1558,6 +1579,90 @@ mod __wrapping_counter {
                 let raw = <Self as Seal>::conv_wrapping_counter(self);
                 return WrappingCounter::_or_panic(raw);
             }
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait AddRhs {
+            type Output;
+            fn add(
+                lhs: WrappingCounter,
+                rhs: Self,
+            ) -> Self::Output;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait SubRhs {
+            type Output;
+            fn sub(
+                lhs: WrappingCounter,
+                rhs: Self,
+            ) -> Self::Output;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait MulRhs {
+            type Output;
+            fn mul(
+                lhs: WrappingCounter,
+                rhs: Self,
+            ) -> Self::Output;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait DivRhs {
+            type Output;
+            fn div(
+                lhs: WrappingCounter,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_div(
+                lhs: WrappingCounter,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait RemRhs {
+            type Output;
+            fn rem(
+                lhs: WrappingCounter,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_rem(
+                lhs: WrappingCounter,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait BitAndRhs {
+            type Output;
+            fn bitand(
+                lhs: WrappingCounter,
+                rhs: Self,
+            ) -> Self::Output;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait BitOrRhs {
+            type Output;
+            fn bitor(
+                lhs: WrappingCounter,
+                rhs: Self,
+            ) -> Self::Output;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait BitXorRhs {
+            type Output;
+            fn bitxor(
+                lhs: WrappingCounter,
+                rhs: Self,
+            ) -> Self::Output;
         }
         impl WrappingCounter {
             #[doc = r" The number of bits in the wrapped primitive integer."]
@@ -1776,69 +1881,6 @@ mod __wrapping_counter {
             }
             #[must_use]
             #[inline(always)]
-            pub fn checked_add(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_add(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_sub(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_sub(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_neg(self) -> Option<Self> {
-                return match Self::raw(self).checked_neg() {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_mul(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_mul(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_div(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_div(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_rem(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_rem(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
             pub fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -1857,28 +1899,6 @@ mod __wrapping_counter {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_shr(rhs) {
                     Some(value) => Self::_make(value),
                     None => None,
                 };
@@ -1967,6 +1987,22 @@ mod __wrapping_counter {
             }
             #[must_use]
             #[inline(always)]
+            pub fn checked_saturating_div(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).saturating_div(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             pub fn saturating_pow(
                 self,
                 exp: u32,
@@ -2023,6 +2059,22 @@ mod __wrapping_counter {
             }
             #[must_use]
             #[inline(always)]
+            pub fn checked_wrapping_div(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_div(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             #[track_caller]
             pub fn wrapping_rem(
                 self,
@@ -2031,6 +2083,22 @@ mod __wrapping_counter {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_rem(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_wrapping_rem(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_rem(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2045,6 +2113,22 @@ mod __wrapping_counter {
             }
             #[must_use]
             #[inline(always)]
+            pub fn checked_wrapping_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_div_euclid(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             #[track_caller]
             pub fn wrapping_rem_euclid(
                 self,
@@ -2053,6 +2137,22 @@ mod __wrapping_counter {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_rem_euclid(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_wrapping_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_rem_euclid(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2357,6 +2457,22 @@ mod __wrapping_counter {
             }
             #[must_use]
             #[inline(always)]
+            pub fn checked_div_ceil(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             #[track_caller]
             pub fn next_multiple_of(
                 self,
@@ -2432,6 +2548,30 @@ mod __wrapping_counter {
                     Self::_result_or_panic(low),
                     Self::_result_or_panic(high),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_div<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
+            where
+                T: DivRhs,
+            {
+                return <T as DivRhs>::checked_div(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_rem<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
+            where
+                T: RemRhs,
+            {
+                return <T as RemRhs>::checked_rem(self, rhs);
             }
         }
         impl WrappingCounter {
@@ -2535,12 +2675,8 @@ mod __wrapping_counter {
             where
                 F: FnOnce(u32) -> u32,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!("WrappingCounter: map result rejected")
-                    }
-                };
+                let value = function(Self::raw(self));
+                return Self(core::num::Wrapping(value));
             }
             #[cfg(any(
                 target_pointer_width = "32",
@@ -2660,212 +2796,6 @@ mod __wrapping_counter {
                     Err(())
                 };
             }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _add(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_add(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) fn _add_wrapping(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it =
-                    (core::num::Wrapping(lhs) + core::num::Wrapping(rhs)).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _sub(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_sub(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) fn _sub_wrapping(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it =
-                    (core::num::Wrapping(lhs) - core::num::Wrapping(rhs)).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _mul(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_mul(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) fn _mul_wrapping(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it =
-                    (core::num::Wrapping(lhs) * core::num::Wrapping(rhs)).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _div(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_div(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _div_wrapping(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it =
-                    (core::num::Wrapping(lhs) / core::num::Wrapping(rhs)).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _rem(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_rem(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _rem_wrapping(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it =
-                    (core::num::Wrapping(lhs) % core::num::Wrapping(rhs)).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _bitand(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs & rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _bitor(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs | rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _bitxor(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs ^ rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _shl(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_shl(rhs as u32);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) fn _shl_wrapping(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = (core::num::Wrapping(lhs) << rhs).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _shr(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_shr(rhs as u32);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) fn _shr_wrapping(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = (core::num::Wrapping(lhs) >> rhs).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _not(&self) -> Self {
-                let lhs = Self::raw(*self);
-                let it = !lhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u32,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: u32,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
-            }
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
                 return Ok(Self::_or_panic(it));
@@ -2887,10 +2817,18 @@ mod __wrapping_counter {
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> u32 {
                 return self.0.0;
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_within_v1_read(value: u32) -> Option<Self> {
+                return Some(Self(core::num::Wrapping(value)));
             }
             #[must_use]
             #[inline(always)]
@@ -2899,7 +2837,7 @@ mod __wrapping_counter {
             }
             #[must_use]
             #[inline(always)]
-            pub(self) fn _make(value: u32) -> Option<Self> {
+            pub(self) const fn _make(value: u32) -> Option<Self> {
                 return Some(Self(core::num::Wrapping(value)));
             }
         }
@@ -3112,37 +3050,60 @@ mod __wrapping_counter {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        impl core::ops::Add for WrappingCounter {
-            type Output = Self;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._add_wrapping(rhs.0.0);
-            }
-        }
-        impl core::ops::AddAssign for WrappingCounter {
-            #[inline(always)]
-            fn add_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._add_wrapping(rhs.0.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Add<T> for WrappingCounter
         where
-            T: Math + Seal,
+            T: AddRhs,
         {
-            type Output = Self;
+            type Output = <T as AddRhs>::Output;
             #[inline(always)]
             fn add(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_wrapping_counter(rhs);
-                return self._add_wrapping(it);
+                return <T as AddRhs>::add(self, rhs);
+            }
+        }
+        impl AddRhs for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn add(
+                lhs: WrappingCounter,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = WrappingCounter::raw(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) + core::num::Wrapping(rhs)).0;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
+            }
+        }
+        impl core::ops::AddAssign<WrappingCounter> for WrappingCounter {
+            #[inline(always)]
+            fn add_assign(
+                &mut self,
+                rhs: WrappingCounter,
+            ) {
+                *self = <WrappingCounter as AddRhs>::add(*self, rhs);
+            }
+        }
+        impl<T> AddRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn add(
+                lhs: WrappingCounter,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = Seal::conv_wrapping_counter(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) + core::num::Wrapping(rhs)).0;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
             }
         }
         impl<T> core::ops::AddAssign<T> for WrappingCounter
@@ -3154,41 +3115,63 @@ mod __wrapping_counter {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_wrapping_counter(rhs);
-                *self = self._add_wrapping(it);
+                *self = <T as AddRhs>::add(*self, rhs);
             }
         }
-        impl core::ops::Sub for WrappingCounter {
-            type Output = Self;
-            #[inline(always)]
-            fn sub(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._sub_wrapping(rhs.0.0);
-            }
-        }
-        impl core::ops::SubAssign for WrappingCounter {
-            #[inline(always)]
-            fn sub_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._sub_wrapping(rhs.0.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Sub<T> for WrappingCounter
         where
-            T: Math + Seal,
+            T: SubRhs,
         {
-            type Output = Self;
+            type Output = <T as SubRhs>::Output;
             #[inline(always)]
             fn sub(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_wrapping_counter(rhs);
-                return self._sub_wrapping(it);
+                return <T as SubRhs>::sub(self, rhs);
+            }
+        }
+        impl SubRhs for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn sub(
+                lhs: WrappingCounter,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = WrappingCounter::raw(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) - core::num::Wrapping(rhs)).0;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
+            }
+        }
+        impl core::ops::SubAssign<WrappingCounter> for WrappingCounter {
+            #[inline(always)]
+            fn sub_assign(
+                &mut self,
+                rhs: WrappingCounter,
+            ) {
+                *self = <WrappingCounter as SubRhs>::sub(*self, rhs);
+            }
+        }
+        impl<T> SubRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn sub(
+                lhs: WrappingCounter,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = Seal::conv_wrapping_counter(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) - core::num::Wrapping(rhs)).0;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
             }
         }
         impl<T> core::ops::SubAssign<T> for WrappingCounter
@@ -3200,41 +3183,63 @@ mod __wrapping_counter {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_wrapping_counter(rhs);
-                *self = self._sub_wrapping(it);
+                *self = <T as SubRhs>::sub(*self, rhs);
             }
         }
-        impl core::ops::Mul for WrappingCounter {
-            type Output = Self;
-            #[inline(always)]
-            fn mul(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._mul_wrapping(rhs.0.0);
-            }
-        }
-        impl core::ops::MulAssign for WrappingCounter {
-            #[inline(always)]
-            fn mul_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._mul_wrapping(rhs.0.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Mul<T> for WrappingCounter
         where
-            T: Math + Seal,
+            T: MulRhs,
         {
-            type Output = Self;
+            type Output = <T as MulRhs>::Output;
             #[inline(always)]
             fn mul(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_wrapping_counter(rhs);
-                return self._mul_wrapping(it);
+                return <T as MulRhs>::mul(self, rhs);
+            }
+        }
+        impl MulRhs for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn mul(
+                lhs: WrappingCounter,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = WrappingCounter::raw(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) * core::num::Wrapping(rhs)).0;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
+            }
+        }
+        impl core::ops::MulAssign<WrappingCounter> for WrappingCounter {
+            #[inline(always)]
+            fn mul_assign(
+                &mut self,
+                rhs: WrappingCounter,
+            ) {
+                *self = <WrappingCounter as MulRhs>::mul(*self, rhs);
+            }
+        }
+        impl<T> MulRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn mul(
+                lhs: WrappingCounter,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = Seal::conv_wrapping_counter(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) * core::num::Wrapping(rhs)).0;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
             }
         }
         impl<T> core::ops::MulAssign<T> for WrappingCounter
@@ -3246,44 +3251,107 @@ mod __wrapping_counter {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_wrapping_counter(rhs);
-                *self = self._mul_wrapping(it);
+                *self = <T as MulRhs>::mul(*self, rhs);
             }
         }
-        impl core::ops::Div for WrappingCounter {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._div_wrapping(rhs.0.0);
-            }
-        }
-        impl core::ops::DivAssign for WrappingCounter {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._div_wrapping(rhs.0.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Div<T> for WrappingCounter
         where
-            T: Math + Seal,
+            T: DivRhs,
         {
-            type Output = Self;
+            type Output = <T as DivRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_wrapping_counter(rhs);
-                return self._div_wrapping(it);
+                return <T as DivRhs>::div(self, rhs);
+            }
+        }
+        impl DivRhs for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: WrappingCounter,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = WrappingCounter::raw(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) / core::num::Wrapping(rhs)).0;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
+            }
+            type Value = WrappingCounter;
+            #[inline(always)]
+            fn checked_div(
+                lhs: WrappingCounter,
+                rhs: WrappingCounter,
+            ) -> Option<Self::Value> {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = WrappingCounter::raw(rhs);
+                return match if rhs == 0 {
+                    None
+                }
+                else {
+                    Some(
+                        (core::num::Wrapping(lhs) / core::num::Wrapping(rhs)).0,
+                    )
+                } {
+                    Some(value) => WrappingCounter::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::DivAssign<WrappingCounter> for WrappingCounter {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: WrappingCounter,
+            ) {
+                *self = <WrappingCounter as DivRhs>::div(*self, rhs);
+            }
+        }
+        impl<T> DivRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: WrappingCounter,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = Seal::conv_wrapping_counter(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) / core::num::Wrapping(rhs)).0;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
+            }
+            type Value = WrappingCounter;
+            #[inline(always)]
+            fn checked_div(
+                lhs: WrappingCounter,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = Seal::conv_wrapping_counter(rhs);
+                return match if rhs == 0 {
+                    None
+                }
+                else {
+                    Some(
+                        (core::num::Wrapping(lhs) / core::num::Wrapping(rhs)).0,
+                    )
+                } {
+                    Some(value) => WrappingCounter::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::DivAssign<T> for WrappingCounter
@@ -3296,44 +3364,107 @@ mod __wrapping_counter {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_wrapping_counter(rhs);
-                *self = self._div_wrapping(it);
+                *self = <T as DivRhs>::div(*self, rhs);
             }
         }
-        impl core::ops::Rem for WrappingCounter {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._rem_wrapping(rhs.0.0);
-            }
-        }
-        impl core::ops::RemAssign for WrappingCounter {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._rem_wrapping(rhs.0.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Rem<T> for WrappingCounter
         where
-            T: Math + Seal,
+            T: RemRhs,
         {
-            type Output = Self;
+            type Output = <T as RemRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_wrapping_counter(rhs);
-                return self._rem_wrapping(it);
+                return <T as RemRhs>::rem(self, rhs);
+            }
+        }
+        impl RemRhs for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: WrappingCounter,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = WrappingCounter::raw(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) % core::num::Wrapping(rhs)).0;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
+            }
+            type Value = WrappingCounter;
+            #[inline(always)]
+            fn checked_rem(
+                lhs: WrappingCounter,
+                rhs: WrappingCounter,
+            ) -> Option<Self::Value> {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = WrappingCounter::raw(rhs);
+                return match if rhs == 0 {
+                    None
+                }
+                else {
+                    Some(
+                        (core::num::Wrapping(lhs) % core::num::Wrapping(rhs)).0,
+                    )
+                } {
+                    Some(value) => WrappingCounter::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::RemAssign<WrappingCounter> for WrappingCounter {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: WrappingCounter,
+            ) {
+                *self = <WrappingCounter as RemRhs>::rem(*self, rhs);
+            }
+        }
+        impl<T> RemRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: WrappingCounter,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = Seal::conv_wrapping_counter(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) % core::num::Wrapping(rhs)).0;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
+            }
+            type Value = WrappingCounter;
+            #[inline(always)]
+            fn checked_rem(
+                lhs: WrappingCounter,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = Seal::conv_wrapping_counter(rhs);
+                return match if rhs == 0 {
+                    None
+                }
+                else {
+                    Some(
+                        (core::num::Wrapping(lhs) % core::num::Wrapping(rhs)).0,
+                    )
+                } {
+                    Some(value) => WrappingCounter::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::RemAssign<T> for WrappingCounter
@@ -3346,41 +3477,61 @@ mod __wrapping_counter {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_wrapping_counter(rhs);
-                *self = self._rem_wrapping(it);
+                *self = <T as RemRhs>::rem(*self, rhs);
             }
         }
-        impl core::ops::BitAnd for WrappingCounter {
-            type Output = Self;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitand(rhs.0.0);
-            }
-        }
-        impl core::ops::BitAndAssign for WrappingCounter {
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitand(rhs.0.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitAnd<T> for WrappingCounter
         where
-            T: Bit + Seal,
+            T: BitAndRhs,
         {
-            type Output = Self;
+            type Output = <T as BitAndRhs>::Output;
             #[inline(always)]
             fn bitand(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_wrapping_counter(rhs);
-                return self._bitand(it);
+                return <T as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        impl BitAndRhs for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn bitand(
+                lhs: WrappingCounter,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = WrappingCounter::raw(rhs);
+                let value = lhs & rhs;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
+            }
+        }
+        impl core::ops::BitAndAssign<WrappingCounter> for WrappingCounter {
+            #[inline(always)]
+            fn bitand_assign(
+                &mut self,
+                rhs: WrappingCounter,
+            ) {
+                *self = <WrappingCounter as BitAndRhs>::bitand(*self, rhs);
+            }
+        }
+        impl<T> BitAndRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn bitand(
+                lhs: WrappingCounter,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = Seal::conv_wrapping_counter(rhs);
+                let value = lhs & rhs;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
             }
         }
         impl<T> core::ops::BitAndAssign<T> for WrappingCounter
@@ -3392,41 +3543,61 @@ mod __wrapping_counter {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_wrapping_counter(rhs);
-                *self = self._bitand(it);
+                *self = <T as BitAndRhs>::bitand(*self, rhs);
             }
         }
-        impl core::ops::BitOr for WrappingCounter {
-            type Output = Self;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitor(rhs.0.0);
-            }
-        }
-        impl core::ops::BitOrAssign for WrappingCounter {
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitor(rhs.0.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitOr<T> for WrappingCounter
         where
-            T: Bit + Seal,
+            T: BitOrRhs,
         {
-            type Output = Self;
+            type Output = <T as BitOrRhs>::Output;
             #[inline(always)]
             fn bitor(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_wrapping_counter(rhs);
-                return self._bitor(it);
+                return <T as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        impl BitOrRhs for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn bitor(
+                lhs: WrappingCounter,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = WrappingCounter::raw(rhs);
+                let value = lhs | rhs;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
+            }
+        }
+        impl core::ops::BitOrAssign<WrappingCounter> for WrappingCounter {
+            #[inline(always)]
+            fn bitor_assign(
+                &mut self,
+                rhs: WrappingCounter,
+            ) {
+                *self = <WrappingCounter as BitOrRhs>::bitor(*self, rhs);
+            }
+        }
+        impl<T> BitOrRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn bitor(
+                lhs: WrappingCounter,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = Seal::conv_wrapping_counter(rhs);
+                let value = lhs | rhs;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
             }
         }
         impl<T> core::ops::BitOrAssign<T> for WrappingCounter
@@ -3438,41 +3609,61 @@ mod __wrapping_counter {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_wrapping_counter(rhs);
-                *self = self._bitor(it);
+                *self = <T as BitOrRhs>::bitor(*self, rhs);
             }
         }
-        impl core::ops::BitXor for WrappingCounter {
-            type Output = Self;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitxor(rhs.0.0);
-            }
-        }
-        impl core::ops::BitXorAssign for WrappingCounter {
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitxor(rhs.0.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitXor<T> for WrappingCounter
         where
-            T: Bit + Seal,
+            T: BitXorRhs,
         {
-            type Output = Self;
+            type Output = <T as BitXorRhs>::Output;
             #[inline(always)]
             fn bitxor(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_wrapping_counter(rhs);
-                return self._bitxor(it);
+                return <T as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        impl BitXorRhs for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn bitxor(
+                lhs: WrappingCounter,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = WrappingCounter::raw(rhs);
+                let value = lhs ^ rhs;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
+            }
+        }
+        impl core::ops::BitXorAssign<WrappingCounter> for WrappingCounter {
+            #[inline(always)]
+            fn bitxor_assign(
+                &mut self,
+                rhs: WrappingCounter,
+            ) {
+                *self = <WrappingCounter as BitXorRhs>::bitxor(*self, rhs);
+            }
+        }
+        impl<T> BitXorRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn bitxor(
+                lhs: WrappingCounter,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = WrappingCounter::raw(lhs);
+                let rhs = Seal::conv_wrapping_counter(rhs);
+                let value = lhs ^ rhs;
+                let value = WrappingCounter::_or_panic(value);
+                return value;
             }
         }
         impl<T> core::ops::BitXorAssign<T> for WrappingCounter
@@ -3484,8 +3675,7 @@ mod __wrapping_counter {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_wrapping_counter(rhs);
-                *self = self._bitxor(it);
+                *self = <T as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for WrappingCounter {
@@ -3495,16 +3685,20 @@ mod __wrapping_counter {
                 self,
                 rhs: usize,
             ) -> Self::Output {
-                return self._shl_wrapping(rhs);
+                let lhs = Self::raw(self);
+                let value = (core::num::Wrapping(lhs) << rhs).0;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShlAssign<usize> for WrappingCounter {
             #[inline(always)]
             fn shl_assign(
                 &mut self,
-                that: usize,
+                rhs: usize,
             ) {
-                *self = self._shl_wrapping(that);
+                let lhs = Self::raw(*self);
+                let value = (core::num::Wrapping(lhs) << rhs).0;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::ops::Shr<usize> for WrappingCounter {
@@ -3514,23 +3708,29 @@ mod __wrapping_counter {
                 self,
                 rhs: usize,
             ) -> Self::Output {
-                return self._shr_wrapping(rhs);
+                let lhs = Self::raw(self);
+                let value = (core::num::Wrapping(lhs) >> rhs).0;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShrAssign<usize> for WrappingCounter {
             #[inline(always)]
             fn shr_assign(
                 &mut self,
-                that: usize,
+                rhs: usize,
             ) {
-                *self = self._shr_wrapping(that);
+                let lhs = Self::raw(*self);
+                let value = (core::num::Wrapping(lhs) >> rhs).0;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::ops::Not for WrappingCounter {
             type Output = Self;
             #[inline(always)]
             fn not(self) -> Self::Output {
-                return self._not();
+                let lhs = Self::raw(self);
+                let value = !lhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::fmt::Binary for WrappingCounter {
@@ -3772,6 +3972,126 @@ mod __non_zero_serial {
         impl Bit for u32 {}
         impl Math for u32 {}
         impl Rel for u32 {}
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait AddRhs {
+            type Output;
+            fn add(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_add(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait SubRhs {
+            type Output;
+            fn sub(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_sub(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait MulRhs {
+            type Output;
+            fn mul(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_mul(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait DivRhs {
+            type Output;
+            fn div(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_div(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait RemRhs {
+            type Output;
+            fn rem(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_rem(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait BitAndRhs {
+            type Output;
+            fn bitand(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_bitand(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait BitOrRhs {
+            type Output;
+            fn bitor(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_bitor(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait BitXorRhs {
+            type Output;
+            fn bitxor(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_bitxor(
+                lhs: NonZeroSerial,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
         impl NonZeroSerial {
             #[doc = r" The number of bits in the wrapped primitive integer."]
             pub const BITS: u32 = u32::BITS;
@@ -3837,11 +4157,12 @@ mod __non_zero_serial {
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn isqrt(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).isqrt());
+                return Self::_proven(Self::raw(self).isqrt());
             }
             #[must_use]
             #[inline(always)]
@@ -3924,11 +4245,35 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_rotate_left(
+                self,
+                n: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).rotate_left(n)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn rotate_right(
                 self,
                 n: u32,
             ) -> Self {
                 return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_rotate_right(
+                self,
+                n: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).rotate_right(n)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -3939,8 +4284,26 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_swap_bytes(self) -> Option<Self> {
+                return match Some(Self::raw(self).swap_bytes()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn reverse_bits(self) -> Self {
                 return Self::_result_or_panic(Self::raw(self).reverse_bits());
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_reverse_bits(self) -> Option<Self> {
+                return match Some(Self::raw(self).reverse_bits()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -3953,10 +4316,28 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_isolate_highest_one(self) -> Option<Self> {
+                return match Some(Self::raw(self).isolate_highest_one()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn isolate_lowest_one(self) -> Self {
                 return Self::_result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_isolate_lowest_one(self) -> Option<Self> {
+                return match Some(Self::raw(self).isolate_lowest_one()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -3967,8 +4348,26 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_to_be(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_be()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn to_le(self) -> Self {
                 return Self::_result_or_panic(Self::raw(self).to_le());
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_to_le(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_le()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -4003,75 +4402,6 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn checked_add(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_add(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_sub(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_sub(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_neg(self) -> Option<Self> {
-                return match Self::raw(self).checked_neg() {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_mul(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_mul(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_div(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_rem(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_rem(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
             pub fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -4098,30 +4428,6 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_shr(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
             pub fn checked_pow(
                 self,
                 exp: u32,
@@ -4131,6 +4437,7 @@ mod __non_zero_serial {
                     None => None,
                 };
             }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4138,9 +4445,20 @@ mod __non_zero_serial {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).midpoint(Self::raw(rhs)),
-                );
+                return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -4156,6 +4474,18 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shl(rhs)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn unbounded_shr(
                 self,
                 rhs: u32,
@@ -4167,13 +4497,41 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn saturating_add(
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return Self::_proven(
                     Self::raw(self).saturating_add(Self::raw(rhs)),
                 );
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_saturating_add(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(
+                    Self::raw(self).saturating_add(Self::raw(rhs)),
+                ) {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -4189,13 +4547,43 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_saturating_sub(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(
+                    Self::raw(self).saturating_sub(Self::raw(rhs)),
+                ) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn saturating_mul(
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return Self::_proven(
                     Self::raw(self).saturating_mul(Self::raw(rhs)),
                 );
+            }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_saturating_mul(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(
+                    Self::raw(self).saturating_mul(Self::raw(rhs)),
+                ) {
+                    Some(value) => Self::_make_proven(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -4211,6 +4599,23 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_saturating_div(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).saturating_div(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn saturating_pow(
                 self,
                 exp: u32,
@@ -4218,6 +4623,18 @@ mod __non_zero_serial {
                 return Self::_result_or_panic(
                     Self::raw(self).saturating_pow(exp),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_saturating_pow(
+                self,
+                exp: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).saturating_pow(exp)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -4233,6 +4650,19 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_wrapping_add(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_add(Self::raw(rhs)))
+                {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn wrapping_sub(
                 self,
                 rhs: Self,
@@ -4244,8 +4674,30 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_wrapping_sub(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_sub(Self::raw(rhs)))
+                {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn wrapping_neg(self) -> Self {
                 return Self::_result_or_panic(Self::raw(self).wrapping_neg());
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_wrapping_neg(self) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_neg()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -4261,6 +4713,19 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_wrapping_mul(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_mul(Self::raw(rhs)))
+                {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn wrapping_div(
                 self,
                 rhs: Self,
@@ -4268,6 +4733,23 @@ mod __non_zero_serial {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_div(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_wrapping_div(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_div(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -4283,6 +4765,23 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_wrapping_rem(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_rem(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn wrapping_div_euclid(
                 self,
                 rhs: Self,
@@ -4290,6 +4789,23 @@ mod __non_zero_serial {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_div_euclid(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_wrapping_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_div_euclid(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -4305,6 +4821,23 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_wrapping_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_rem_euclid(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn wrapping_shl(
                 self,
                 rhs: u32,
@@ -4312,6 +4845,18 @@ mod __non_zero_serial {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_shl(rhs),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_wrapping_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_shl(rhs)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -4327,6 +4872,18 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_wrapping_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_shr(rhs)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn wrapping_pow(
                 self,
                 exp: u32,
@@ -4338,12 +4895,25 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_wrapping_pow(
+                self,
+                exp: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).wrapping_pow(exp)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn pow(
                 self,
                 exp: u32,
             ) -> Self {
                 return Self::_result_or_panic(Self::raw(self).pow(exp));
             }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4351,7 +4921,7 @@ mod __non_zero_serial {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return Self::_proven(
                     Self::raw(self).strict_add(Self::raw(rhs)),
                 );
             }
@@ -4366,12 +4936,14 @@ mod __non_zero_serial {
                     Self::raw(self).strict_sub(Self::raw(rhs)),
                 );
             }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn strict_neg(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).strict_neg());
+                return Self::_proven(Self::raw(self).strict_neg());
             }
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4379,7 +4951,7 @@ mod __non_zero_serial {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return Self::_proven(
                     Self::raw(self).strict_mul(Self::raw(rhs)),
                 );
             }
@@ -4617,6 +5189,23 @@ mod __non_zero_serial {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub fn checked_div_ceil(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub fn next_multiple_of(
                 self,
                 rhs: Self,
@@ -4696,6 +5285,146 @@ mod __non_zero_serial {
                     Self::_result_or_panic(low),
                     Self::_result_or_panic(high),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_add<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
+            where
+                T: AddRhs,
+            {
+                return <T as AddRhs>::checked_add(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_sub<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
+            where
+                T: SubRhs,
+            {
+                return <T as SubRhs>::checked_sub(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_mul<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
+            where
+                T: MulRhs,
+            {
+                return <T as MulRhs>::checked_mul(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_div<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
+            where
+                T: DivRhs,
+            {
+                return <T as DivRhs>::checked_div(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_rem<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
+            where
+                T: RemRhs,
+            {
+                return <T as RemRhs>::checked_rem(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_bitand<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as BitAndRhs>::Value>
+            where
+                T: BitAndRhs,
+            {
+                return <T as BitAndRhs>::checked_bitand(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_bitor<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as BitOrRhs>::Value>
+            where
+                T: BitOrRhs,
+            {
+                return <T as BitOrRhs>::checked_bitor(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn checked_bitxor<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as BitXorRhs>::Value>
+            where
+                T: BitXorRhs,
+            {
+                return <T as BitXorRhs>::checked_bitxor(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_shl(
+                self,
+                rhs: usize,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match Some((core::num::Wrapping(lhs) << rhs).0) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_shr(
+                self,
+                rhs: usize,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match Some((core::num::Wrapping(lhs) >> rhs).0) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn checked_not(self) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match Some(!lhs) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
         }
         impl NonZeroSerial {
@@ -4786,16 +5515,13 @@ mod __non_zero_serial {
             {
                 let value = function(Self::raw(self));
                 return if value >= 1 {
-                    Ok(Self(core::num::Wrapping(
-                        match core::num::NonZeroU32::new(value) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "NonZeroSerial: zero cannot be stored"
-                                )
-                            }
-                        },
-                    )))
+                    Ok(Self(core::num::Wrapping({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("NonZeroSerial: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    })))
                 }
                 else {
                     Err(value)
@@ -4811,11 +5537,18 @@ mod __non_zero_serial {
             where
                 F: FnOnce(u32) -> u32,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!("NonZeroSerial: map result not in 1..")
-                    }
+                let value = function(Self::raw(self));
+                return if value >= 1 {
+                    Self(core::num::Wrapping({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("NonZeroSerial: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    core::panic!("NonZeroSerial: map result not in 1..")
                 };
             }
             #[cfg(any(
@@ -4936,240 +5669,17 @@ mod __non_zero_serial {
                     Err(())
                 };
             }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _add(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_add(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _add_wrapping(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it =
-                    (core::num::Wrapping(lhs) + core::num::Wrapping(rhs)).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _sub(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_sub(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _sub_wrapping(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it =
-                    (core::num::Wrapping(lhs) - core::num::Wrapping(rhs)).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _mul(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_mul(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _mul_wrapping(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it =
-                    (core::num::Wrapping(lhs) * core::num::Wrapping(rhs)).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _div(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_div(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _div_wrapping(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it =
-                    (core::num::Wrapping(lhs) / core::num::Wrapping(rhs)).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _rem(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_rem(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _rem_wrapping(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it =
-                    (core::num::Wrapping(lhs) % core::num::Wrapping(rhs)).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _bitand(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs & rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _bitor(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs | rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _bitxor(
-                &self,
-                rhs: u32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs ^ rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _shl(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_shl(rhs as u32);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _shl_wrapping(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = (core::num::Wrapping(lhs) << rhs).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _shr(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_shr(rhs as u32);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _shr_wrapping(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = (core::num::Wrapping(lhs) >> rhs).0;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _not(&self) -> Self {
-                let lhs = Self::raw(*self);
-                let it = !lhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u32,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: u32,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
-            }
             #[inline(always)]
             #[track_caller]
             pub fn try_make(it: u32) -> Result<Self, u32> {
                 return if it >= 1 {
-                    Ok(Self(core::num::Wrapping(
-                        match core::num::NonZeroU32::new(it) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "NonZeroSerial: zero cannot be stored"
-                                )
-                            }
-                        },
-                    )))
+                    Ok(Self(core::num::Wrapping({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("NonZeroSerial: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    })))
                 }
                 else {
                     Err(it)
@@ -5180,13 +5690,12 @@ mod __non_zero_serial {
             #[track_caller]
             pub(self) fn _or_panic(it: u32) -> Self {
                 return if it >= 1 {
-                    Self(core::num::Wrapping(match core::num::NonZeroU32::new(
-                        it,
-                    ) {
-                        Some(value) => value,
-                        None => {
+                    Self(core::num::Wrapping({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!("NonZeroSerial: zero cannot be stored")
                         }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
                     }))
                 }
                 else {
@@ -5200,14 +5709,13 @@ mod __non_zero_serial {
             #[track_caller]
             pub(self) const fn _proven(it: u32) -> Self {
                 debug_assert!((it >= (1)), "typekin closure proof violated",);
-                return Self(core::num::Wrapping(
-                    match core::num::NonZeroU32::new(it) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                    },
-                ));
+                return Self(core::num::Wrapping({
+                    let value = it;
+                    if cfg!(debug_assertions) && value == 0 {
+                        core::panic!("NonZeroSerial: zero cannot be stored")
+                    }
+                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                }));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u32::BITS);
@@ -5221,23 +5729,42 @@ mod __non_zero_serial {
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> u32 {
                 return self.0.0.get();
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn __typekin_within_v1_read(value: u32) -> Option<Self> {
+                return if value >= 1 {
+                    Some(Self(core::num::Wrapping({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("NonZeroSerial: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    })))
+                }
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _result_or_panic(value: u32) -> Self {
                 return if value >= 1 {
-                    Self(core::num::Wrapping(match core::num::NonZeroU32::new(
-                        value,
-                    ) {
-                        Some(value) => value,
-                        None => {
+                    Self(core::num::Wrapping({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!("NonZeroSerial: zero cannot be stored")
                         }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
                     }))
                 }
                 else {
@@ -5249,16 +5776,13 @@ mod __non_zero_serial {
             #[track_caller]
             pub(self) fn _make(value: u32) -> Option<Self> {
                 return if value >= 1 {
-                    Some(Self(core::num::Wrapping(
-                        match core::num::NonZeroU32::new(value) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "NonZeroSerial: zero cannot be stored"
-                                )
-                            }
-                        },
-                    )))
+                    Some(Self(core::num::Wrapping({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("NonZeroSerial: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    })))
                 }
                 else {
                     None
@@ -5333,16 +5857,13 @@ mod __non_zero_serial {
                     }
                 };
                 return if value >= 1 {
-                    Ok(Self(core::num::Wrapping(
-                        match core::num::NonZeroU32::new(value) {
-                            Some(value) => value,
-                            None => {
-                                core::panic!(
-                                    "NonZeroSerial: zero cannot be stored"
-                                )
-                            }
-                        },
-                    )))
+                    Ok(Self(core::num::Wrapping({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("NonZeroSerial: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    })))
                 }
                 else {
                     Err(())
@@ -5489,40 +6010,96 @@ mod __non_zero_serial {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        impl core::ops::Add for NonZeroSerial {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._add_wrapping(rhs.0.0.get());
-            }
-        }
-        impl core::ops::AddAssign for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._add_wrapping(rhs.0.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Add<T> for NonZeroSerial
         where
-            T: Math + Seal,
+            T: AddRhs,
         {
-            type Output = Self;
+            type Output = <T as AddRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_non_zero_serial(rhs);
-                return self._add_wrapping(it);
+                return <T as AddRhs>::add(self, rhs);
+            }
+        }
+        impl AddRhs for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) + core::num::Wrapping(rhs)).0;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_add(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                return match Some(
+                    (core::num::Wrapping(lhs) + core::num::Wrapping(rhs)).0,
+                ) {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::AddAssign<NonZeroSerial> for NonZeroSerial {
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: NonZeroSerial,
+            ) {
+                *self = <NonZeroSerial as AddRhs>::add(*self, rhs);
+            }
+        }
+        impl<T> AddRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) + core::num::Wrapping(rhs)).0;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_add(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                return match Some(
+                    (core::num::Wrapping(lhs) + core::num::Wrapping(rhs)).0,
+                ) {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::AddAssign<T> for NonZeroSerial
@@ -5535,44 +6112,99 @@ mod __non_zero_serial {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_non_zero_serial(rhs);
-                *self = self._add_wrapping(it);
+                *self = <T as AddRhs>::add(*self, rhs);
             }
         }
-        impl core::ops::Sub for NonZeroSerial {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._sub_wrapping(rhs.0.0.get());
-            }
-        }
-        impl core::ops::SubAssign for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._sub_wrapping(rhs.0.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Sub<T> for NonZeroSerial
         where
-            T: Math + Seal,
+            T: SubRhs,
         {
-            type Output = Self;
+            type Output = <T as SubRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_non_zero_serial(rhs);
-                return self._sub_wrapping(it);
+                return <T as SubRhs>::sub(self, rhs);
+            }
+        }
+        impl SubRhs for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) - core::num::Wrapping(rhs)).0;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_sub(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                return match Some(
+                    (core::num::Wrapping(lhs) - core::num::Wrapping(rhs)).0,
+                ) {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::SubAssign<NonZeroSerial> for NonZeroSerial {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: NonZeroSerial,
+            ) {
+                *self = <NonZeroSerial as SubRhs>::sub(*self, rhs);
+            }
+        }
+        impl<T> SubRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) - core::num::Wrapping(rhs)).0;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_sub(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                return match Some(
+                    (core::num::Wrapping(lhs) - core::num::Wrapping(rhs)).0,
+                ) {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::SubAssign<T> for NonZeroSerial
@@ -5585,44 +6217,99 @@ mod __non_zero_serial {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_non_zero_serial(rhs);
-                *self = self._sub_wrapping(it);
+                *self = <T as SubRhs>::sub(*self, rhs);
             }
         }
-        impl core::ops::Mul for NonZeroSerial {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._mul_wrapping(rhs.0.0.get());
-            }
-        }
-        impl core::ops::MulAssign for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._mul_wrapping(rhs.0.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Mul<T> for NonZeroSerial
         where
-            T: Math + Seal,
+            T: MulRhs,
         {
-            type Output = Self;
+            type Output = <T as MulRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_non_zero_serial(rhs);
-                return self._mul_wrapping(it);
+                return <T as MulRhs>::mul(self, rhs);
+            }
+        }
+        impl MulRhs for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) * core::num::Wrapping(rhs)).0;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_mul(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                return match Some(
+                    (core::num::Wrapping(lhs) * core::num::Wrapping(rhs)).0,
+                ) {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::MulAssign<NonZeroSerial> for NonZeroSerial {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: NonZeroSerial,
+            ) {
+                *self = <NonZeroSerial as MulRhs>::mul(*self, rhs);
+            }
+        }
+        impl<T> MulRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) * core::num::Wrapping(rhs)).0;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_mul(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                return match Some(
+                    (core::num::Wrapping(lhs) * core::num::Wrapping(rhs)).0,
+                ) {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::MulAssign<T> for NonZeroSerial
@@ -5635,44 +6322,109 @@ mod __non_zero_serial {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_non_zero_serial(rhs);
-                *self = self._mul_wrapping(it);
+                *self = <T as MulRhs>::mul(*self, rhs);
             }
         }
-        impl core::ops::Div for NonZeroSerial {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._div_wrapping(rhs.0.0.get());
-            }
-        }
-        impl core::ops::DivAssign for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._div_wrapping(rhs.0.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Div<T> for NonZeroSerial
         where
-            T: Math + Seal,
+            T: DivRhs,
         {
-            type Output = Self;
+            type Output = <T as DivRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_non_zero_serial(rhs);
-                return self._div_wrapping(it);
+                return <T as DivRhs>::div(self, rhs);
+            }
+        }
+        impl DivRhs for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) / core::num::Wrapping(rhs)).0;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_div(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                return match if rhs == 0 {
+                    None
+                }
+                else {
+                    Some(
+                        (core::num::Wrapping(lhs) / core::num::Wrapping(rhs)).0,
+                    )
+                } {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::DivAssign<NonZeroSerial> for NonZeroSerial {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: NonZeroSerial,
+            ) {
+                *self = <NonZeroSerial as DivRhs>::div(*self, rhs);
+            }
+        }
+        impl<T> DivRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) / core::num::Wrapping(rhs)).0;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_div(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                return match if rhs == 0 {
+                    None
+                }
+                else {
+                    Some(
+                        (core::num::Wrapping(lhs) / core::num::Wrapping(rhs)).0,
+                    )
+                } {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::DivAssign<T> for NonZeroSerial
@@ -5685,44 +6437,109 @@ mod __non_zero_serial {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_non_zero_serial(rhs);
-                *self = self._div_wrapping(it);
+                *self = <T as DivRhs>::div(*self, rhs);
             }
         }
-        impl core::ops::Rem for NonZeroSerial {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._rem_wrapping(rhs.0.0.get());
-            }
-        }
-        impl core::ops::RemAssign for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._rem_wrapping(rhs.0.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Rem<T> for NonZeroSerial
         where
-            T: Math + Seal,
+            T: RemRhs,
         {
-            type Output = Self;
+            type Output = <T as RemRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_non_zero_serial(rhs);
-                return self._rem_wrapping(it);
+                return <T as RemRhs>::rem(self, rhs);
+            }
+        }
+        impl RemRhs for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) % core::num::Wrapping(rhs)).0;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_rem(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                return match if rhs == 0 {
+                    None
+                }
+                else {
+                    Some(
+                        (core::num::Wrapping(lhs) % core::num::Wrapping(rhs)).0,
+                    )
+                } {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::RemAssign<NonZeroSerial> for NonZeroSerial {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: NonZeroSerial,
+            ) {
+                *self = <NonZeroSerial as RemRhs>::rem(*self, rhs);
+            }
+        }
+        impl<T> RemRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                let value =
+                    (core::num::Wrapping(lhs) % core::num::Wrapping(rhs)).0;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_rem(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                return match if rhs == 0 {
+                    None
+                }
+                else {
+                    Some(
+                        (core::num::Wrapping(lhs) % core::num::Wrapping(rhs)).0,
+                    )
+                } {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::RemAssign<T> for NonZeroSerial
@@ -5735,44 +6552,93 @@ mod __non_zero_serial {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_non_zero_serial(rhs);
-                *self = self._rem_wrapping(it);
+                *self = <T as RemRhs>::rem(*self, rhs);
             }
         }
-        impl core::ops::BitAnd for NonZeroSerial {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitand(rhs.0.0.get());
-            }
-        }
-        impl core::ops::BitAndAssign for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn bitand_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitand(rhs.0.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitAnd<T> for NonZeroSerial
         where
-            T: Bit + Seal,
+            T: BitAndRhs,
         {
-            type Output = Self;
+            type Output = <T as BitAndRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_non_zero_serial(rhs);
-                return self._bitand(it);
+                return <T as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        impl BitAndRhs for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                let value = lhs & rhs;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitand(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::BitAndAssign<NonZeroSerial> for NonZeroSerial {
+            #[inline(always)]
+            #[track_caller]
+            fn bitand_assign(
+                &mut self,
+                rhs: NonZeroSerial,
+            ) {
+                *self = <NonZeroSerial as BitAndRhs>::bitand(*self, rhs);
+            }
+        }
+        impl<T> BitAndRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                let value = lhs & rhs;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitand(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::BitAndAssign<T> for NonZeroSerial
@@ -5785,94 +6651,198 @@ mod __non_zero_serial {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_non_zero_serial(rhs);
-                *self = self._bitand(it);
+                *self = <T as BitAndRhs>::bitand(*self, rhs);
             }
         }
-        impl core::ops::BitOr for NonZeroSerial {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitor(rhs.0.0.get());
-            }
-        }
-        impl core::ops::BitOrAssign for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn bitor_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitor(rhs.0.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitOr<T> for NonZeroSerial
         where
-            T: Bit + Seal,
+            T: BitOrRhs,
         {
-            type Output = Self;
+            type Output = <T as BitOrRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_non_zero_serial(rhs);
-                return self._bitor(it);
+                return <T as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        impl BitOrRhs for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                let value = lhs | rhs;
+                let value = NonZeroSerial::_proven(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitor(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => NonZeroSerial::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::BitOrAssign<NonZeroSerial> for NonZeroSerial {
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitor_assign(
+                &mut self,
+                rhs: NonZeroSerial,
+            ) {
+                *self = <NonZeroSerial as BitOrRhs>::bitor(*self, rhs);
+            }
+        }
+        impl<T> BitOrRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = NonZeroSerial;
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                let value = lhs | rhs;
+                let value = NonZeroSerial::_proven(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitor(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => NonZeroSerial::_make_proven(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::BitOrAssign<T> for NonZeroSerial
         where
             T: Bit + Seal,
         {
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_non_zero_serial(rhs);
-                *self = self._bitor(it);
+                *self = <T as BitOrRhs>::bitor(*self, rhs);
             }
         }
-        impl core::ops::BitXor for NonZeroSerial {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitxor(rhs.0.0.get());
-            }
-        }
-        impl core::ops::BitXorAssign for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitxor(rhs.0.0.get());
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitXor<T> for NonZeroSerial
         where
-            T: Bit + Seal,
+            T: BitXorRhs,
         {
-            type Output = Self;
+            type Output = <T as BitXorRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_non_zero_serial(rhs);
-                return self._bitxor(it);
+                return <T as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        impl BitXorRhs for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                let value = lhs ^ rhs;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitxor(
+                lhs: NonZeroSerial,
+                rhs: NonZeroSerial,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = NonZeroSerial::raw(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::BitXorAssign<NonZeroSerial> for NonZeroSerial {
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor_assign(
+                &mut self,
+                rhs: NonZeroSerial,
+            ) {
+                *self = <NonZeroSerial as BitXorRhs>::bitxor(*self, rhs);
+            }
+        }
+        impl<T> BitXorRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                let value = lhs ^ rhs;
+                let value = NonZeroSerial::_or_panic(value);
+                return value;
+            }
+            type Value = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn checked_bitxor(
+                lhs: NonZeroSerial,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = NonZeroSerial::raw(lhs);
+                let rhs = Seal::conv_non_zero_serial(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => NonZeroSerial::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::BitXorAssign<T> for NonZeroSerial
@@ -5885,8 +6855,7 @@ mod __non_zero_serial {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_non_zero_serial(rhs);
-                *self = self._bitxor(it);
+                *self = <T as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for NonZeroSerial {
@@ -5897,7 +6866,9 @@ mod __non_zero_serial {
                 self,
                 rhs: usize,
             ) -> Self::Output {
-                return self._shl_wrapping(rhs);
+                let lhs = Self::raw(self);
+                let value = (core::num::Wrapping(lhs) << rhs).0;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShlAssign<usize> for NonZeroSerial {
@@ -5905,9 +6876,11 @@ mod __non_zero_serial {
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                that: usize,
+                rhs: usize,
             ) {
-                *self = self._shl_wrapping(that);
+                let lhs = Self::raw(*self);
+                let value = (core::num::Wrapping(lhs) << rhs).0;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::ops::Shr<usize> for NonZeroSerial {
@@ -5918,7 +6891,9 @@ mod __non_zero_serial {
                 self,
                 rhs: usize,
             ) -> Self::Output {
-                return self._shr_wrapping(rhs);
+                let lhs = Self::raw(self);
+                let value = (core::num::Wrapping(lhs) >> rhs).0;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShrAssign<usize> for NonZeroSerial {
@@ -5926,9 +6901,11 @@ mod __non_zero_serial {
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                that: usize,
+                rhs: usize,
             ) {
-                *self = self._shr_wrapping(that);
+                let lhs = Self::raw(*self);
+                let value = (core::num::Wrapping(lhs) >> rhs).0;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::ops::Not for NonZeroSerial {
@@ -5936,7 +6913,9 @@ mod __non_zero_serial {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                return self._not();
+                let lhs = Self::raw(self);
+                let value = !lhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::fmt::Binary for NonZeroSerial {

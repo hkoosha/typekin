@@ -863,14 +863,6 @@ mod tests {
         assert!(error.contains("hash requires a NaN-free"), "{error}");
     }
 
-    #[test]
-    fn fn_op_cmp_on_nan_able_type_is_rejected() {
-        let input = "with = fn_op_cmp";
-        let error = config_error(input);
-
-        assert!(error.contains("fn_op_cmp requires a NaN-free"), "{error}");
-    }
-
     // -------------------------------------------------------------------------
     // Integer-only configuration
 
@@ -967,14 +959,6 @@ mod tests {
         let error = config_error(input);
 
         assert!(error.contains("assign_xor requires an integer"), "{error}");
-    }
-
-    #[test]
-    fn fn_math_not_is_rejected() {
-        let input = "with = fn_math_not";
-        let error = config_error(input);
-
-        assert!(error.contains("fn_math_not requires an integer"), "{error}");
     }
 
     #[test]
@@ -1323,6 +1307,17 @@ mod tests {
             error,
             "`Default` builds 0.0, which the domain does not admit; admit \
             0.0 or remove `Default`",
+        );
+    }
+
+    #[test]
+    fn rejects_unsafe_code() {
+        let input = "unsafe_code = deny";
+        let error = config_error(input);
+
+        assert_eq!(
+            error,
+            "float types generate no `unsafe` code; remove `unsafe_code`",
         );
     }
 }

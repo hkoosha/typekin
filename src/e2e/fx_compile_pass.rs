@@ -46,9 +46,26 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
             &PUBLIC_LITERAL,
             &WITHIN_OTHER_CRATE_SOURCE,
             &WITHIN_GENERIC_UNINSTANTIATED,
+            &FORBIDDEN_UNSAFE_CONSUMER,
         ]),
     );
 });
+
+/// rustc does not lint `unsafe` blocks an external proc macro generates:
+/// a consumer that forbids `unsafe` code still compiles under the default
+/// `unsafe_code = allow` (ADR 0039, Q28).
+pub(crate) const FORBIDDEN_UNSAFE_CONSUMER: Case = Case {
+    name: "forbidden_unsafe_code_compiles",
+    source: r#"
+#![forbid(unsafe_code)]
+
+#[typekin::integral(domain = 1..=100)]
+pub struct Level(u8);
+
+#[typekin::integral(domain = ..=100_000)]
+pub struct Reading(u32);
+"#,
+};
 
 pub(crate) const WITHIN_OTHER_CRATE_SOURCE: Case = Case {
     name: "within_accepts_a_source_from_another_crate",

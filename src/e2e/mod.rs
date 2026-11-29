@@ -24,6 +24,7 @@ pub mod machinery;
 
 mod asm_case_compile_time;
 mod asm_case_domain_int;
+mod asm_case_enforcement;
 mod asm_case_error;
 mod asm_case_my_f32;
 mod asm_case_my_f64;
@@ -33,13 +34,18 @@ mod asm_case_my_u32;
 mod asm_case_my_u64_const;
 mod asm_case_my_unit;
 mod asm_case_packed;
+mod asm_case_step;
+mod asm_case_storage;
 mod asm_case_within;
 
 mod fx_bitflag;
+mod fx_checked;
 mod fx_compile_fail;
 mod fx_compile_pass;
 mod fx_cross_asm;
 mod fx_domain;
+mod fx_enforcement;
+mod fx_enum_storage;
 mod fx_error;
 mod fx_float;
 mod fx_friendship;
@@ -50,6 +56,7 @@ mod fx_integral_neg;
 mod fx_lit;
 mod fx_marker_tree;
 mod fx_messages;
+mod fx_miri;
 mod fx_no_std;
 mod fx_packed;
 mod fx_panic_at;
@@ -59,7 +66,10 @@ mod fx_text;
 mod fx_within;
 
 mod test_bitflag;
+mod test_checked;
 mod test_domain;
+mod test_enforcement;
+mod test_enum_storage;
 mod test_error;
 mod test_float;
 mod test_friendship;
@@ -87,16 +97,22 @@ mod test_cross_asm;
 #[cfg(feature = "default")]
 mod test_domain_asm;
 #[cfg(feature = "default")]
+mod test_enforcement_asm;
+#[cfg(feature = "default")]
 mod test_error_asm;
 #[cfg(feature = "default")]
 mod test_float_asm;
 #[cfg(feature = "default")]
 mod test_integral_asm;
 #[cfg(feature = "default")]
+mod test_miri;
+#[cfg(feature = "default")]
 mod test_no_std;
 #[cfg(feature = "default")]
 mod test_packed_asm;
 #[cfg(feature = "default")]
 mod test_pointer_width_compile;
+#[cfg(feature = "default")]
+mod test_storage_asm;
 #[cfg(feature = "default")]
 mod test_within_asm;

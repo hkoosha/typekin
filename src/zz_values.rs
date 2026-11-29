@@ -838,6 +838,9 @@ pub(crate) struct OpSpec {
     pub(crate) closure: Option<ClosureOp>,
     /// `+`: the operator token, also shown by `prove` diagnostics.
     pub(crate) symbol: &'static str,
+    /// The name of the operator's checked form, `checked_add`: core's
+    /// where core has one.
+    pub(crate) checked: FnName,
 }
 
 impl OpSpec {
@@ -880,6 +883,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         konst_assign: Some(Konsts::AddAssign),
         closure: Some(ClosureOp::Add),
         symbol: "+",
+        checked: FnName::CheckedAdd,
     },
     OpSpec {
         op: Op::Sub,
@@ -891,6 +895,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         konst_assign: Some(Konsts::SubAssign),
         closure: Some(ClosureOp::Sub),
         symbol: "-",
+        checked: FnName::CheckedSub,
     },
     OpSpec {
         op: Op::Mul,
@@ -902,6 +907,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         konst_assign: Some(Konsts::MulAssign),
         closure: Some(ClosureOp::Mul),
         symbol: "*",
+        checked: FnName::CheckedMul,
     },
     OpSpec {
         op: Op::Div,
@@ -913,6 +919,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         konst_assign: Some(Konsts::DivAssign),
         closure: Some(ClosureOp::Div),
         symbol: "/",
+        checked: FnName::CheckedDiv,
     },
     OpSpec {
         op: Op::Rem,
@@ -924,6 +931,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         konst_assign: Some(Konsts::RemAssign),
         closure: Some(ClosureOp::Rem),
         symbol: "%",
+        checked: FnName::CheckedRem,
     },
     OpSpec {
         op: Op::BitAnd,
@@ -935,6 +943,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         konst_assign: Some(Konsts::AndAssign),
         closure: Some(ClosureOp::BitAnd),
         symbol: "&",
+        checked: FnName::CheckedBitAnd,
     },
     OpSpec {
         op: Op::BitOr,
@@ -946,6 +955,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         konst_assign: Some(Konsts::OrAssign),
         closure: Some(ClosureOp::BitOr),
         symbol: "|",
+        checked: FnName::CheckedBitOr,
     },
     OpSpec {
         op: Op::BitXor,
@@ -957,6 +967,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         konst_assign: Some(Konsts::XorAssign),
         closure: Some(ClosureOp::BitXor),
         symbol: "^",
+        checked: FnName::CheckedBitXor,
     },
     OpSpec {
         op: Op::Shl,
@@ -968,6 +979,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         konst_assign: Some(Konsts::ShlAssign),
         closure: None,
         symbol: "<<",
+        checked: FnName::CheckedShl,
     },
     OpSpec {
         op: Op::Shr,
@@ -979,6 +991,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         konst_assign: Some(Konsts::ShrAssign),
         closure: Some(ClosureOp::Shr),
         symbol: ">>",
+        checked: FnName::CheckedShr,
     },
     OpSpec {
         op: Op::Neg,
@@ -990,6 +1003,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         konst_assign: None,
         closure: Some(ClosureOp::Neg),
         symbol: "-",
+        checked: FnName::CheckedNeg,
     },
     OpSpec {
         op: Op::Not,
@@ -1001,6 +1015,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         konst_assign: None,
         closure: Some(ClosureOp::Not),
         symbol: "!",
+        checked: FnName::CheckedNot,
     },
 ];
 
@@ -1044,6 +1059,9 @@ pub(crate) enum FnName {
     Ceil,
     CheckedAbs,
     CheckedAdd,
+    CheckedBitAnd,
+    CheckedBitOr,
+    CheckedBitXor,
     CheckedDiv,
     CheckedDivEuclid,
     CheckedIlog,
@@ -1054,6 +1072,7 @@ pub(crate) enum FnName {
     CheckedNeg,
     CheckedNextMultipleOf,
     CheckedNextPowerOfTwo,
+    CheckedNot,
     CheckedPow,
     CheckedRem,
     CheckedRemEuclid,
@@ -1248,6 +1267,9 @@ impl Named for FnName {
         (Self::Ceil, "ceil"),
         (Self::CheckedAbs, "checked_abs"),
         (Self::CheckedAdd, "checked_add"),
+        (Self::CheckedBitAnd, "checked_bitand"),
+        (Self::CheckedBitOr, "checked_bitor"),
+        (Self::CheckedBitXor, "checked_bitxor"),
         (Self::CheckedDiv, "checked_div"),
         (Self::CheckedDivEuclid, "checked_div_euclid"),
         (Self::CheckedIlog, "checked_ilog"),
@@ -1258,6 +1280,7 @@ impl Named for FnName {
         (Self::CheckedNeg, "checked_neg"),
         (Self::CheckedNextMultipleOf, "checked_next_multiple_of"),
         (Self::CheckedNextPowerOfTwo, "checked_next_power_of_two"),
+        (Self::CheckedNot, "checked_not"),
         (Self::CheckedPow, "checked_pow"),
         (Self::CheckedRem, "checked_rem"),
         (Self::CheckedRemEuclid, "checked_rem_euclid"),

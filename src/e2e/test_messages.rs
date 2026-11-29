@@ -44,13 +44,6 @@ mod failure_kinds {
     }
 
     #[test]
-    #[should_panic(expected = "Percent: zero cannot be stored")]
-    fn non_zero_storage_names_the_zero() {
-        let raw = 0;
-        let _ = percent_blind_trust(raw);
-    }
-
-    #[test]
     #[should_panic(expected = "Name: text addition result rejected by is_name")]
     fn text_addition_names_the_addition_result() {
         let name = Name::try_from_str("ada").unwrap();

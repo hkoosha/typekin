@@ -86,15 +86,19 @@ mod tests {
     }
 
     #[test]
-    fn same_type_only_proof_adds_a_proven_sibling() {
+    fn same_type_only_proof_skips_validation_for_the_same_type() {
         let input = "with = proven, domain = 1..=1023 | 49_152..=65_535";
         let expansion = proven_expansion_of(input, N::U016);
-        let same = helper_body(&expansion, "_bitor_proven");
+        let same = impl_body(&expansion, "BitOrRhs for Percent");
+        let friend = impl_body(&expansion, "BitOrRhs for T");
 
-        assert!(same.contains("Self :: _proven (it)"), "{input}: {same}");
         assert!(
-            expansion.contains("self . _bitor_proven ("),
-            "{input}: {expansion}"
+            same.contains("Percent :: _proven (value)"),
+            "{input}: {same}"
+        );
+        assert!(
+            friend.contains("Percent :: _or_panic (value)"),
+            "{input}: {friend}"
         );
     }
 
@@ -113,13 +117,16 @@ mod tests {
         );
     }
 
+    /// The checked form's constructor of a proven result.
+    const MAKE_PROVEN: &str = "Percent :: _make_proven (value)";
+
     #[test]
     fn proven_checked_method_skips_validation() {
         let input = "domain = ..=100";
         let expansion = proven_expansion_of(input, N::U008);
-        let body = helper_body(&expansion, "checked_rem");
+        let body = impl_body(&expansion, "RemRhs for Percent");
 
-        assert!(body.contains("Self :: _make_proven ("), "{input}: {body}");
+        assert!(body.contains(MAKE_PROVEN), "{input}: {body}");
     }
 
     #[test]
@@ -135,52 +142,203 @@ mod tests {
     }
 
     #[test]
-    fn wider_integers_skip_proofs_by_default() {
+    fn wider_integers_prove_by_default() {
         let input = "domain = ..=100";
         let expansion = proven_expansion_of(input, N::U016);
-        let body = helper_body(&expansion, "checked_rem");
+        let body = impl_body(&expansion, "RemRhs for Percent");
 
-        assert!(!body.contains("Self :: _make_proven ("), "{input}: {body}");
-        assert!(
-            !expansion.contains("Cannot fail validation"),
-            "{input}: {expansion}"
-        );
+        assert!(body.contains(MAKE_PROVEN), "{input}: {body}");
     }
 
     #[test]
-    fn wider_integers_opt_into_proofs() {
-        let input = "with = proven, domain = ..=100";
-        let expansion = proven_expansion_of(input, N::U016);
-        let body = helper_body(&expansion, "checked_rem");
+    fn lens_domain_proves_a_wide_type() {
+        let input = "domain = abs in ..=1000";
+        let expansion = proven_expansion_of(input, N::I032);
+        let body = impl_body(&expansion, "RemRhs for Percent");
 
-        assert!(body.contains("Self :: _make_proven ("), "{input}: {body}");
+        assert!(body.contains(MAKE_PROVEN), "{input}: {body}");
+    }
+
+    /// A domain of eight intervals, the default budget.
+    const EIGHT_INTERVALS: &str = "1..=2 | 4..=5 | 7..=8 | 10..=11 | 13..=14 \
+        | 16..=17 | 19..=20 | 22..=23";
+
+    /// A domain of nine intervals, one past the default budget.
+    const NINE_INTERVALS: &str = "1..=2 | 4..=5 | 7..=8 | 10..=11 | 13..=14 \
+        | 16..=17 | 19..=20 | 22..=23 | 25..=26";
+
+    /// The `{Op}Rhs` method of the operator impl `header` names, without
+    /// its checked form.
+    fn regular_form<'a>(
+        expansion: &'a str,
+        header: &str,
+    ) -> &'a str {
+        let body = impl_body(expansion, header);
+        let end = body.find("type Value").unwrap_or(body.len());
+        return &body[..end];
+    }
+
+    /// The `strict` same-type addition of `domain` under `unsafe_code =
+    /// deny`: `wrapping_add` where a proof shows it cannot overflow,
+    /// `checked_add` otherwise.
+    fn strict_add(
+        flags: &str,
+        domain: &str,
+    ) -> String {
+        let input = format!(
+            "enforcement = strict, unsafe_code = deny, {flags} domain = \
+            {domain}"
+        );
+        let expansion = proven_expansion_of(&input, N::U016);
+        return regular_form(&expansion, "AddRhs for Percent").to_string();
+    }
+
+    #[test]
+    fn default_budget_covers_eight_intervals() {
+        let body = strict_add("", EIGHT_INTERVALS);
+
+        assert!(body.contains("wrapping_add"), "{body}");
+        assert!(!body.contains("checked_add"), "{body}");
+    }
+
+    #[test]
+    fn default_budget_skips_nine_intervals() {
+        let body = strict_add("", NINE_INTERVALS);
+
+        assert!(body.contains("checked_add"), "{body}");
+    }
+
+    #[test]
+    fn opting_in_raises_the_budget() {
+        let body = strict_add("with = proven,", NINE_INTERVALS);
+
+        assert!(body.contains("wrapping_add"), "{body}");
+        assert!(!body.contains("checked_add"), "{body}");
+    }
+
+    #[test]
+    fn opting_out_keeps_the_check() {
+        let body = strict_add("without = proven,", EIGHT_INTERVALS);
+
+        assert!(body.contains("checked_add"), "{body}");
+    }
+
+    #[test]
+    fn strict_neg_without_min_wraps() {
+        let input = "enforcement = strict, domain = -100..=100";
+        let expansion = proven_expansion_of(input, N::I032);
+        let body = impl_body(&expansion, ":: core :: ops :: Neg for Percent");
+
+        assert!(body.contains("wrapping_neg"), "{input}: {body}");
+        assert!(!body.contains("checked_neg"), "{input}: {body}");
+    }
+
+    #[test]
+    fn strict_division_by_a_nonzero_domain_tests_nothing() {
+        let input = "enforcement = strict, unsafe_code = deny, domain = \
+            1..=1000";
+        let expansion = proven_expansion_of(input, N::U032);
+        let body = regular_form(&expansion, "DivRhs for Percent");
+
+        assert!(body.contains("wrapping_div"), "{input}: {body}");
+        assert!(!body.contains("rhs == 0"), "{input}: {body}");
+    }
+
+    #[test]
+    fn proven_addition_is_unchecked_when_unsafe_is_allowed() {
+        let input = "enforcement = strict, domain = ..=1000";
+        let expansion = proven_expansion_of(input, N::U016);
+        let body = regular_form(&expansion, "AddRhs for Percent");
+
+        assert!(
+            body.contains("unsafe { lhs . unchecked_add (rhs) }"),
+            "{body}"
+        );
+        assert!(body.contains(":: core :: debug_assert !"), "{body}");
+    }
+
+    #[test]
+    fn proven_division_assumes_its_divisor_when_unsafe_is_allowed() {
+        let input = "enforcement = strict, domain = 1..=1000";
+        let expansion = proven_expansion_of(input, N::U032);
+        let body = regular_form(&expansion, "DivRhs for Percent");
+
+        assert!(
+            body.contains(":: core :: hint :: assert_unchecked"),
+            "{body}"
+        );
+        assert!(body.contains("lhs / rhs"), "{body}");
+    }
+
+    #[test]
+    fn sequential_division_by_a_domain_with_zero_tests_only_zero() {
+        let input = "profile = sequential, with = math_div, domain = 0..=1000";
+        let expansion = proven_expansion_of(input, N::I032);
+        let body = regular_form(&expansion, "DivRhs for Percent");
+
+        assert!(body.contains("rhs == 0"), "{input}: {body}");
+        assert!(body.contains("wrapping_div"), "{input}: {body}");
+        assert!(!body.contains("checked_div"), "{input}: {body}");
+    }
+
+    #[test]
+    fn signed_division_with_min_keeps_its_check() {
+        let input = "enforcement = strict, domain = ..=0";
+        let expansion = proven_expansion_of(input, N::I032);
+        let body = regular_form(&expansion, "DivRhs for Percent");
+
+        assert!(body.contains("checked_div"), "{input}: {body}");
+    }
+
+    #[test]
+    fn strict_ilog2_of_a_positive_domain_calls_the_function() {
+        let input = "enforcement = strict, with = core_int, domain = 1..";
+        let expansion = proven_expansion_of(input, N::U032);
+        let body = helper_body(&expansion, "ilog2");
+
+        assert!(!body.contains("checked_ilog2"), "{input}: {body}");
+    }
+
+    #[test]
+    fn strict_ilog2_of_a_domain_with_zero_tests_first() {
+        let input = "enforcement = strict, with = core_int, domain = ..=1000";
+        let expansion = proven_expansion_of(input, N::U032);
+        let body = helper_body(&expansion, "ilog2");
+
+        assert!(body.contains("checked_ilog2"), "{input}: {body}");
     }
 
     #[test]
     fn eight_bit_integers_opt_out_of_proofs() {
         let input = "without = proven, domain = ..=100";
         let expansion = proven_expansion_of(input, N::U008);
-        let body = helper_body(&expansion, "checked_rem");
+        let body = impl_body(&expansion, "RemRhs for Percent");
 
-        assert!(!body.contains("Self :: _make_proven ("), "{input}: {body}");
+        assert!(!body.contains(MAKE_PROVEN), "{input}: {body}");
     }
 
     #[test]
     fn structural_neg_proof_ignores_the_proven_flag() {
         let input = "domain = -100..=100";
         let expansion = proven_expansion_of(input, N::I016);
-        let body = helper_body(&expansion, "_neg");
+        let body = impl_body(&expansion, ":: core :: ops :: Neg for Percent");
 
-        assert!(body.contains("Self :: _proven ("), "{input}: {body}");
+        assert!(body.contains("Self :: _proven (value)"), "{input}: {body}");
     }
 
     #[test]
-    fn prove_implies_proofs_on_wider_integers() {
-        let input = "domain = ..=100, prove = math_rem";
-        let expansion = proven_expansion_of(input, N::U016);
-        let body = helper_body(&expansion, "checked_rem");
+    fn prove_raises_the_budget() {
+        let symmetric = "-11..=-10 | -8..=-7 | -5..=-4 | -2..=-2 | 0..=0 \
+            | 2..=2 | 4..=5 | 7..=8 | 10..=11";
+        let input = format!(
+            "enforcement = strict, unsafe_code = deny, domain = {symmetric}, \
+            prove = math_neg"
+        );
+        let expansion = proven_expansion_of(&input, N::I016);
+        let body = regular_form(&expansion, "AddRhs for Percent");
 
-        assert!(body.contains("Self :: _make_proven ("), "{input}: {body}");
+        assert!(body.contains("wrapping_add"), "{input}: {body}");
+        assert!(!body.contains("checked_add"), "{input}: {body}");
     }
 
     #[test]
@@ -259,15 +417,28 @@ mod tests {
     }
 
     #[test]
-    fn prove_rejects_an_opaque_domain() {
+    fn prove_reports_a_counterexample_in_a_hole() {
         let input = "domain = ..=100 & !{50}, prove = math_div";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "`prove` needs an interval domain; `!{50}` is opaque to closure \
-            proofs"
+            "`Percent / Percent` is not closed: 100 / 2 = 50 is outside \
+            `..=100 & !{50}`"
+        );
+    }
+
+    #[test]
+    fn prove_rejects_an_opaque_domain() {
+        let input = "domain = ..=100 & !mul(3), prove = math_div";
+        let expansion = expansion_of(input, N::U008);
+        assert!(expansion.is_err(), "{input}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "`prove` needs an interval domain; `!mul(3)` is opaque to \
+            closure proofs"
         );
     }
 

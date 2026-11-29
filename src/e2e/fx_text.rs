@@ -27,15 +27,8 @@ pub(crate) fn tracked_text(value: &str) -> (OwnedText, AllocationWatch) {
 }
 
 pub(crate) struct EmptySetSource(pub(crate) String);
-pub(crate) struct BlindTrustEmptySetSource(pub(crate) String);
 
 pub(crate) fn empty_set_text(source: EmptySetSource) -> String {
-    source.0
-}
-
-pub(crate) fn blind_trust_empty_set_text(
-    source: BlindTrustEmptySetSource
-) -> String {
     source.0
 }
 
@@ -43,17 +36,9 @@ pub(crate) fn blind_trust_empty_set_text(
     domain = {},
     friend = [
         empty_set_text(EmptySetSource) -> Make,
-        blind_trust_empty_set_text(BlindTrustEmptySetSource) -> [Make, unsafe],
     ],
 )]
 pub(crate) struct EmptySetText(String);
-
-#[typekin::text(domain = {"draft"}, with = with_blind_trust)]
-pub(crate) struct BlindTrustTag(String);
-
-pub(crate) fn blind_trust_tag(value: String) -> BlindTrustTag {
-    BlindTrustTag::_blind_trust(value)
-}
 
 pub(crate) struct DropProbe(pub(crate) Rc<Cell<usize>>);
 
@@ -83,15 +68,8 @@ pub(crate) fn is_not_reserved(value: &str) -> bool {
 }
 
 pub(crate) struct SlugSource(pub(crate) String);
-pub(crate) struct BlindTrustSlugSource(pub(crate) String);
 
 impl SlugSource {
-    pub(crate) fn into_string(self) -> String {
-        return self.0;
-    }
-}
-
-impl BlindTrustSlugSource {
     pub(crate) fn into_string(self) -> String {
         return self.0;
     }
@@ -101,7 +79,6 @@ impl BlindTrustSlugSource {
     domain = {"draft", "published"},
     friend = [
         SlugSource::into_string(SlugSource) -> Make,
-        BlindTrustSlugSource::into_string(BlindTrustSlugSource) -> unsafe,
     ],
 )]
 pub(crate) struct Slug(String);
@@ -238,18 +215,13 @@ pub(crate) struct SerdeText(String);
 
 #[typekin::text(
     valid = is_slug,
-    friend = Self::into_inner(Self) -> [Rel, unsafe],
+    friend = Self::into_inner(Self) -> Rel,
 )]
 pub(crate) struct RelatedText(String);
 
 pub(crate) struct CheckedSource(pub(crate) String);
-pub(crate) struct BlindTrustSource(pub(crate) String);
 
 pub(crate) fn checked_text(source: CheckedSource) -> String {
-    source.0
-}
-
-pub(crate) fn blind_trust_text(source: BlindTrustSource) -> String {
     source.0
 }
 
@@ -257,7 +229,6 @@ pub(crate) fn blind_trust_text(source: BlindTrustSource) -> String {
     domain = {},
     friend = [
         checked_text(CheckedSource) -> Make,
-        blind_trust_text(BlindTrustSource) -> [unsafe],
     ],
 )]
 pub(crate) struct EmptyDomain(String);
@@ -292,7 +263,7 @@ pub(crate) fn self_make_text(text: SelfMakeText) -> String {
 
 #[typekin::text(
     valid = is_slug,
-    friend = [self_make_text(Self,) -> [Rel, unsafe]],
+    friend = [self_make_text(Self,) -> [Make, Rel]],
 )]
 pub(crate) struct SelfMakeText(String);
 

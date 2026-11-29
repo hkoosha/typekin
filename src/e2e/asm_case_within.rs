@@ -1,18 +1,32 @@
 //! Proven `Within` friends (`raw_*` is the bare cast, `wrapped_*` typekin's
-//! `of`). Optimized pairs must be identical; `WITHIN_CONTROL_OPERATIONS`
-//! pairs the same cast with a validated friend of the same types, which
-//! must still differ.
+//! `of`), and a `typekin` friend whose domain implies every check.
+//! Optimized pairs must be identical; `WITHIN_CONTROL_OPERATIONS` pairs the
+//! same casts with friends that validate a source LLVM knows nothing of,
+//! which must still differ.
 
 use std::num::NonZeroU16;
 
 #[typekin::integral(domain = ..=100)]
 pub struct Percent(u8);
 
+/// `Percent` in safe code: a read assumes nothing (`unsafe_code = deny`),
+/// so that validating friends of it keep their checks.
+#[typekin::integral(domain = ..=100, unsafe_code = deny)]
+pub struct SafePercent(u8);
+
 #[typekin::integral(domain = ..=100, friend = _(Percent) -> Within)]
 pub struct Score(u16);
 
-#[typekin::integral(domain = ..=100, friend = _(Percent) -> Make)]
+#[typekin::integral(domain = ..=100, friend = _(SafePercent) -> Make)]
 pub struct Validated(u16);
+
+/// A `typekin` friend whose domain implies every check: no test is left.
+#[typekin::integral(domain = ..=200, friend = typekin _(Percent) -> Make)]
+pub struct Implied(u32);
+
+/// The same domain from a friend without the marker: the check stays.
+#[typekin::integral(domain = ..=200, friend = _(SafePercent) -> Make)]
+pub struct Unmarked(u32);
 
 /// `NonZero` storage on both sides.
 #[typekin::integral(domain = 1..=1023 | 49_152..)]
@@ -49,8 +63,26 @@ pub extern "C" fn wrapped_within_score(percent: Percent) -> Score {
 
 #[unsafe(no_mangle)]
 #[inline(never)]
-pub extern "C" fn wrapped_within_validated(percent: Percent) -> Validated {
+pub extern "C" fn wrapped_within_validated(percent: SafePercent) -> Validated {
     return Validated::of(percent);
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_typekin_implied(percent: u8) -> u32 {
+    return percent as u32;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_typekin_implied(percent: Percent) -> Implied {
+    return Implied::of(percent);
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_typekin_unmarked(percent: SafePercent) -> Unmarked {
+    return Unmarked::of(percent);
 }
 
 #[unsafe(no_mangle)]
@@ -98,12 +130,26 @@ pub fn main() {
         std::hint::black_box(raw_within_score);
     let score: extern "C" fn(Percent) -> Score =
         std::hint::black_box(wrapped_within_score);
-    let validated: extern "C" fn(Percent) -> Validated =
+    let validated: extern "C" fn(SafePercent) -> Validated =
         std::hint::black_box(wrapped_within_validated);
     for raw in 0..=100u8 {
         let percent = Percent::try_make(raw).unwrap();
+        let safe = SafePercent::try_make(raw).unwrap();
         assert_eq!(raw_score(raw), score(percent).raw());
-        assert_eq!(raw_score(raw), validated(percent).raw());
+        assert_eq!(raw_score(raw), validated(safe).raw());
+    }
+
+    let raw_implied: extern "C" fn(u8) -> u32 =
+        std::hint::black_box(raw_typekin_implied);
+    let implied: extern "C" fn(Percent) -> Implied =
+        std::hint::black_box(wrapped_typekin_implied);
+    let unmarked: extern "C" fn(SafePercent) -> Unmarked =
+        std::hint::black_box(wrapped_typekin_unmarked);
+    for raw in 0..=100u8 {
+        let percent = Percent::try_make(raw).unwrap();
+        let safe = SafePercent::try_make(raw).unwrap();
+        assert_eq!(raw_implied(raw), implied(percent).raw());
+        assert_eq!(raw_implied(raw), unmarked(safe).raw());
     }
 
     let raw_positive: extern "C" fn(NonZeroU16) -> NonZeroU16 =

@@ -1,0 +1,110 @@
+use crate::*;
+
+/// Enum storage over the hull `10..=20`, where `15` is a hole.
+#[typekin::integral(domain = 10..=20 & !{15})]
+pub(crate) struct Hulled(u8);
+
+/// `Hulled` on primitive storage.
+#[typekin::integral(
+    domain = 10..=20 & !{15},
+    without = [enum_storage, non_zero],
+)]
+pub(crate) struct Unhulled(u8);
+
+/// A signed hull around zero.
+#[typekin::integral(domain = -3..=3)]
+pub(crate) struct Around(i16);
+
+/// A generic wrapper on enum storage.
+#[typekin::integral(domain = 1..=100)]
+pub(crate) struct Tagged<T>(u32);
+
+/// A visible field keeps the default storage primitive.
+#[typekin::integral(domain = ..=100, hide_in = none)]
+pub(crate) struct Visible(pub(crate) u8);
+
+/// An explicit `with = as_ref_` keeps the default storage primitive.
+#[typekin::integral(domain = ..=100, with = as_ref_)]
+pub(crate) struct Lent(u8);
+
+/// `with = enum_storage` raises the limit to 4096 values.
+#[typekin::integral(domain = ..=1000, with = enum_storage)]
+pub(crate) struct Wide(u16);
+
+/// Past the default limit of 256 values, the primitive.
+#[typekin::integral(domain = ..=1000)]
+pub(crate) struct Thousand(u16);
+
+/// A friend source on primitive storage without `unsafe` code, so that a
+/// test can build a value outside the target's hull without UB.
+#[typekin::integral(
+    domain = 1..4,
+    without = non_zero,
+    unsafe_code = deny,
+)]
+pub(crate) struct Loose(u8);
+
+/// The friend's domain implies `1..10`, which validation then skips; the
+/// storage still rejects what lies outside the hull.
+#[typekin::integral(domain = 1..10 & !{3}, friend = typekin _(Loose) -> Make)]
+pub(crate) struct Guarded(u8);
+
+/// A `Loose` value outside its domain, as `unsafe` code may build one.
+pub(crate) fn loose_outside(raw: u8) -> Loose {
+    // SAFETY: `Loose` is a transparent `u8` on primitive storage; the value
+    // breaks only its domain, which the test probes.
+    return unsafe { ::core::mem::transmute::<u8, Loose>(raw) };
+}
+
+/// `Hulled` with every ingress path: a primitive friend, a `Within`
+/// friend, and Serde.
+#[typekin::integral(
+    domain = 10..=20 & !{15},
+    friend = [_(u8) -> Make, _(Narrow) -> Within],
+    with = serde,
+)]
+pub(crate) struct Entry(u8);
+
+/// A `Within` source of `Entry`, on primitive storage without `unsafe`
+/// code, so that a test can build a value outside `Entry`'s hull.
+#[typekin::integral(
+    domain = 11..=13,
+    without = non_zero,
+    unsafe_code = deny,
+)]
+pub(crate) struct Narrow(u8);
+
+/// A `Narrow` value outside its domain, as `unsafe` code may build one.
+pub(crate) fn narrow_outside(raw: u8) -> Narrow {
+    // SAFETY: `Narrow` is a transparent `u8` on primitive storage; the
+    // value breaks only its domain, which the test probes.
+    return unsafe { ::core::mem::transmute::<u8, Narrow>(raw) };
+}
+
+/// A bitflag value type keeps primitive storage without the opt-in.
+#[typekin::bitflag(integral = [domain = ..=3])]
+#[repr(u8)]
+pub(crate) enum Pair {
+    Left = 0b01,
+    Right = 0b10,
+}
+
+/// A bitflag value type on enum storage, by the opt-in.
+#[typekin::bitflag(integral = [domain = ..=3, with = enum_storage])]
+#[repr(u8)]
+pub(crate) enum Duo {
+    First = 0b01,
+    Second = 0b10,
+}
+
+/// Narrow storage: a `u32` domain held in a `u16`.
+#[typekin::integral(domain = ..=60_000, with = narrow_storage)]
+pub(crate) struct Meters(u32);
+
+/// Narrow storage of a signed domain, in safe code.
+#[typekin::integral(
+    domain = -100..=100,
+    with = narrow_storage,
+    unsafe_code = deny,
+)]
+pub(crate) struct Offset(i64);

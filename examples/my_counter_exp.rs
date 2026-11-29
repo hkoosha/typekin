@@ -106,7 +106,14 @@ mod __control_revision {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u64 {
-                return self.0.get();
+                return {
+                    let raw = self.0.get();
+                    #[allow(unused_comparisons)]
+                    let held = 1 <= raw && raw <= 18446744073709551615;
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
             }
             #[cfg(target_pointer_width = "64")]
             #[must_use]
@@ -148,13 +155,14 @@ mod __control_revision {
             {
                 let value = function(Self::raw(self));
                 return if value >= 1 {
-                    Ok(Self(match core::num::NonZeroU64::new(value) {
-                        Some(value) => value,
-                        None => {
+                    Ok(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!(
                                 "ControlRevision: zero cannot be stored"
                             )
                         }
+                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
                     }))
                 }
                 else {
@@ -171,11 +179,20 @@ mod __control_revision {
             where
                 F: FnOnce(u64) -> u64,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!("ControlRevision: map result not in 1..")
-                    }
+                let value = function(Self::raw(self));
+                return if value >= 1 {
+                    Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ControlRevision: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
+                    })
+                }
+                else {
+                    core::panic!("ControlRevision: map result not in 1..")
                 };
             }
             #[cfg(target_pointer_width = "64")]
@@ -300,11 +317,12 @@ mod __control_revision {
                 };
             }
             #[doc = r" The lowest valid value."]
-            pub const FIRST: Self = Self(match core::num::NonZeroU64::new(1) {
-                Some(value) => value,
-                None => {
+            pub const FIRST: Self = Self({
+                let value = 1;
+                if cfg!(debug_assertions) && value == 0 {
                     core::panic!("ControlRevision: zero cannot be stored")
                 }
+                unsafe { core::num::NonZeroU64::new_unchecked(value) }
             });
             #[doc = r" The value after this one: `self + 1`, which never wraps."]
             #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
@@ -317,7 +335,7 @@ mod __control_revision {
                 let it = match lhs.checked_add(rhs) {
                     Some(value) => value,
                     None => {
-                        core::panic!("ControlRevision: arithmetic overflow");
+                        core::panic!("ControlRevision: arithmetic overflow")
                     }
                 };
                 return Self::_proven(it);
@@ -329,7 +347,14 @@ mod __control_revision {
             #[inline(always)]
             #[track_caller]
             pub const fn saturating_next(self) -> Self {
-                let lhs = self.0.get();
+                let lhs = {
+                    let raw = self.0.get();
+                    #[allow(unused_comparisons)]
+                    let held = 1 <= raw && raw <= 18446744073709551615;
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
                 let rhs: u64 = 1;
                 let Some(it) = lhs.checked_add(rhs)
                 else {
@@ -337,37 +362,18 @@ mod __control_revision {
                 };
                 return Self::_proven(it);
             }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u64,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: u64,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
-            }
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u64) -> Result<Self, u64> {
                 return if it >= 1 {
-                    Ok(Self(match core::num::NonZeroU64::new(it) {
-                        Some(value) => value,
-                        None => {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!(
                                 "ControlRevision: zero cannot be stored"
                             )
                         }
+                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
                     }))
                 }
                 else {
@@ -379,13 +385,14 @@ mod __control_revision {
             #[track_caller]
             pub(self) const fn _or_panic(it: u64) -> Self {
                 return if it >= 1 {
-                    Self(match core::num::NonZeroU64::new(it) {
-                        Some(value) => value,
-                        None => {
+                    Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!(
                                 "ControlRevision: zero cannot be stored"
                             )
                         }
+                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
                     })
                 }
                 else {
@@ -399,11 +406,12 @@ mod __control_revision {
             #[track_caller]
             pub(self) const fn _proven(it: u64) -> Self {
                 debug_assert!((it >= (1)), "typekin closure proof violated",);
-                return Self(match core::num::NonZeroU64::new(it) {
-                    Some(value) => value,
-                    None => {
+                return Self({
+                    let value = it;
+                    if cfg!(debug_assertions) && value == 0 {
                         core::panic!("ControlRevision: zero cannot be stored")
                     }
+                    unsafe { core::num::NonZeroU64::new_unchecked(value) }
                 });
             }
             #[doc(hidden)]
@@ -421,10 +429,64 @@ mod __control_revision {
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> u64 {
-                return self.0.get();
+                return {
+                    let raw = self.0.get();
+                    #[allow(unused_comparisons)]
+                    let held = 1 <= raw && raw <= 18446744073709551615;
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __typekin_within_v1_read(value: u64) -> Option<Self> {
+                return if value >= 1 {
+                    Some(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ControlRevision: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn _make(value: u64) -> Option<Self> {
+                return if value >= 1 {
+                    Some(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ControlRevision: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn _make_proven(value: u64) -> Option<Self> {
+                return Some(Self::_proven(value));
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -442,13 +504,14 @@ mod __control_revision {
                     }
                 };
                 return if value >= 1 {
-                    Ok(Self(match core::num::NonZeroU64::new(value) {
-                        Some(value) => value,
-                        None => {
+                    Ok(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!(
                                 "ControlRevision: zero cannot be stored"
                             )
                         }
+                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
                     }))
                 }
                 else {
@@ -566,7 +629,17 @@ mod __control_revision {
             ) -> core::fmt::Result {
                 return f
                     .debug_tuple("ControlRevision")
-                    .field(&self.0.get())
+                    .field(&{
+                        let raw = self.0.get();
+                        #[allow(unused_comparisons)]
+                        let held = 1 <= raw && raw <= 18446744073709551615;
+                        debug_assert!(
+                            held,
+                            "typekin storage invariant violated"
+                        );
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
+                    })
                     .finish();
             }
         }
@@ -578,7 +651,20 @@ mod __control_revision {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0.get(), state);
+                return core::hash::Hash::hash(
+                    &{
+                        let raw = self.0.get();
+                        #[allow(unused_comparisons)]
+                        let held = 1 <= raw && raw <= 18446744073709551615;
+                        debug_assert!(
+                            held,
+                            "typekin storage invariant violated"
+                        );
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
+                    },
+                    state,
+                );
             }
         }
         impl Eq for ControlRevision {}
@@ -681,10 +767,30 @@ use __control_revision::control_revision;
 mod __retry {
     #[repr(transparent)]
     #[derive(Copy, Clone, PartialEq)]
-    pub(super) struct Retry(u8);
+    pub(super) struct Retry(__RetryStorage);
 
     #[allow(unused_imports)]
     use super::*;
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    #[derive(Copy, Clone, PartialEq, Eq)]
+    #[repr(u8)]
+    enum __RetryStorage {
+        V0 = 0,
+        V1 = 1,
+        V2 = 2,
+        V3 = 3,
+    }
+    impl __RetryStorage {
+        #[inline(always)]
+        #[allow(unused_comparisons)]
+        const fn __typekin_store(raw: u8) -> Option<Self> {
+            if 0 <= raw && raw <= 3 {
+                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
+            }
+            return None;
+        }
+    }
     #[doc = " Builds a [`Retry`] from a constant checked at compile time: an invalid value is a compile error."]
     #[doc = ""]
     #[doc = " `retry!(value)` uses a `const` item, checked by `cargo check`; `retry!(const value)` uses an inline `const` block."]
@@ -761,6 +867,7 @@ mod __retry {
         }
         impl Make for Retry {
             #[inline(always)]
+            #[track_caller]
             fn try_make(self) -> Result<Retry, u8> {
                 let raw = <Self as Seal>::conv_retry(self);
                 return match Retry::_or_err(Some(raw)) {
@@ -771,6 +878,7 @@ mod __retry {
         }
         impl Retry {
             #[inline(always)]
+            #[track_caller]
             #[allow(private_bounds)]
             pub fn try_of<T>(it: T) -> Result<Retry, u8>
             where
@@ -781,7 +889,7 @@ mod __retry {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0;
+                return self.0 as u8;
             }
             #[must_use]
             #[inline(always)]
@@ -882,6 +990,7 @@ mod __retry {
                 return it as f64;
             }
             #[inline(always)]
+            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -891,7 +1000,14 @@ mod __retry {
             {
                 let value = function(Self::raw(self));
                 return if value <= 3 {
-                    Ok(Self(value))
+                    Ok(Self(match __RetryStorage::__typekin_store(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Retry: value outside the stored range"
+                            )
+                        }
+                    }))
                 }
                 else {
                     Err(value)
@@ -968,9 +1084,16 @@ mod __retry {
                 return Ok(Self::raw(self) as f64);
             }
             #[doc = r" The lowest valid value."]
-            pub const FIRST: Self = Self(u8::MIN);
+            pub const FIRST: Self =
+                Self(match __RetryStorage::__typekin_store(u8::MIN) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Retry: value outside the stored range")
+                    }
+                });
             #[doc = r" The value after this one: `self + 1`, which never wraps."]
             #[inline(always)]
+            #[track_caller]
             pub const fn next(self) -> Result<Self, Option<u8>> {
                 let lhs = Self::raw(self);
                 let rhs: u8 = 1;
@@ -981,40 +1104,47 @@ mod __retry {
             #[doc = r" at the type's maximum or before a value validation rejects."]
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn saturating_next(self) -> Self {
-                let lhs = self.0;
+                let lhs = self.0 as u8;
                 let rhs: u8 = 1;
                 let Some(it) = lhs.checked_add(rhs)
                 else {
                     return self;
                 };
-                return if it <= 3 { Self(it) } else { self };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u8,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: u8,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
+                return if it <= 3 {
+                    Self(match __RetryStorage::__typekin_store(it) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Retry: value outside the stored range"
+                            )
+                        }
+                    })
+                }
+                else {
+                    self
+                };
             }
             #[inline(always)]
+            #[track_caller]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                return if it <= 3 { Ok(Self(it)) } else { Err(it) };
+                return if it <= 3 {
+                    Ok(Self(match __RetryStorage::__typekin_store(it) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Retry: value outside the stored range"
+                            )
+                        }
+                    }))
+                }
+                else {
+                    Err(it)
+                };
             }
             #[inline(always)]
+            #[track_caller]
             pub(self) const fn _or_err(
                 it: Option<u8>
             ) -> Result<Self, Option<u8>> {
@@ -1022,7 +1152,19 @@ mod __retry {
                 else {
                     return Err(None);
                 };
-                return if it <= 3 { Ok(Self(it)) } else { Err(Some(it)) };
+                return if it <= 3 {
+                    Ok(Self(match __RetryStorage::__typekin_store(it) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Retry: value outside the stored range"
+                            )
+                        }
+                    }))
+                }
+                else {
+                    Err(Some(it))
+                };
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);
@@ -1045,23 +1187,57 @@ mod __retry {
                 Some(table)
             };
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> u8 {
-                return self.0;
+                return self.0 as u8;
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
+                return if value <= 3 {
+                    Some(Self(match __RetryStorage::__typekin_store(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Retry: value outside the stored range"
+                            )
+                        }
+                    }))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn _make(value: u8) -> Option<Self> {
+                return if value <= 3 {
+                    Some(Self(match __RetryStorage::__typekin_store(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Retry: value outside the stored range"
+                            )
+                        }
+                    }))
+                }
+                else {
+                    None
+                };
             }
         }
         #[allow(clippy::unnecessary_cast)]
         impl Retry {}
-        impl AsRef<u8> for Retry {
-            #[inline(always)]
-            fn as_ref(&self) -> &u8 {
-                return &self.0;
-            }
-        }
         impl core::str::FromStr for Retry {
             type Err = ();
             #[inline(always)]
+            #[track_caller]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let value = match <u8 as core::str::FromStr>::from_str(source) {
                     Ok(value) => value,
@@ -1069,7 +1245,19 @@ mod __retry {
                         return Err(());
                     }
                 };
-                return if value <= 3 { Ok(Self(value)) } else { Err(()) };
+                return if value <= 3 {
+                    Ok(Self(match __RetryStorage::__typekin_store(value) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "Retry: value outside the stored range"
+                            )
+                        }
+                    }))
+                }
+                else {
+                    Err(())
+                };
             }
         }
         impl Into<usize> for Retry {
@@ -1161,7 +1349,7 @@ mod __retry {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("Retry").field(&self.0).finish();
+                return f.debug_tuple("Retry").field(&(self.0 as u8)).finish();
             }
         }
         impl core::hash::Hash for Retry {
@@ -1172,7 +1360,7 @@ mod __retry {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0, state);
+                return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
         impl Eq for Retry {}

@@ -317,6 +317,30 @@ mod tests {
     }
 
     #[test]
+    fn prove_accepts_a_lens_domain() {
+        let low = Spread::try_make(-1000);
+        let seven = Spread::try_make(7);
+        assert!(low.is_ok() && seven.is_ok());
+        let low = low.unwrap();
+        let seven = seven.unwrap();
+
+        assert_eq!((low / seven).raw(), -142, "{low:?} / {seven:?}");
+        assert_eq!((low % seven).raw(), -6, "{low:?} % {seven:?}");
+    }
+
+    #[test]
+    fn prove_accepts_a_domain_with_a_hole() {
+        let hundred = HoledPercent::try_make(100);
+        let below = HoledPercent::try_make(49);
+        assert!(hundred.is_ok() && below.is_ok());
+        let hundred = hundred.unwrap();
+        let below = below.unwrap();
+
+        assert_eq!(hundred.isqrt().raw(), 10, "{hundred:?}");
+        assert_eq!(below.isqrt().raw(), 7, "{below:?}");
+    }
+
+    #[test]
     fn callback_validates_an_otherwise_proven_division() {
         let four = EvenPercent::try_make(4);
         let six = EvenPercent::try_make(6);

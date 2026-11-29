@@ -222,7 +222,6 @@ pub(crate) enum NestedBeforeDisabledRoot {
 
 pub(crate) struct DefaultBits(pub(crate) u8);
 pub(crate) struct CheckedBits(pub(crate) u8);
-pub(crate) struct BlindTrustBits(pub(crate) u8);
 pub(crate) struct BitOnlyBits(pub(crate) u8);
 pub(crate) struct MathOnlyBits(pub(crate) u8);
 
@@ -231,10 +230,6 @@ pub(crate) const fn default_bits(source: DefaultBits) -> u8 {
 }
 
 pub(crate) const fn checked_bits(source: CheckedBits) -> u8 {
-    source.0
-}
-
-pub(crate) const fn blind_trust_bits(source: BlindTrustBits) -> u8 {
     source.0
 }
 
@@ -261,16 +256,14 @@ pub(crate) enum EvenDefault {
 #[repr(u8)]
 #[typekin::bitflag(
     friend = [
-        blind_trust_bits(BlindTrustBits) -> Bit,
         bit_only_bits(BitOnlyBits) -> Bit,
     ],
     integral = [
         friend = [
             default_bits(DefaultBits) -> Make,
             checked_bits(CheckedBits) -> [Make],
-            blind_trust_bits(BlindTrustBits) -> [Bit, unsafe],
-            bit_only_bits(BitOnlyBits) -> [Bit, unsafe],
-            math_only_bits(MathOnlyBits) -> [Math, unsafe],
+            bit_only_bits(BitOnlyBits) -> Bit,
+            math_only_bits(MathOnlyBits) -> Math,
         ],
         valid = is_even,
         domain = 0..=6,
@@ -365,27 +358,10 @@ pub(crate) enum UnitErrorFlag {
 
 // =============================================================================
 
-pub(crate) struct ValueUnsafeBits(pub(crate) u8);
 pub(crate) struct MathBitBits(pub(crate) u8);
-
-pub(crate) const fn value_unsafe_bits(source: ValueUnsafeBits) -> u8 {
-    return source.0;
-}
 
 pub(crate) const fn math_bit_bits(source: MathBitBits) -> u8 {
     return source.0;
-}
-
-#[repr(u8)]
-#[typekin::bitflag(
-    integral = [
-        friend = value_unsafe_bits(ValueUnsafeBits) -> unsafe,
-        domain = 0..=3,
-    ],
-)]
-pub(crate) enum ValueUnsafeFlag {
-    Read = 1,
-    Write = 2,
 }
 
 #[repr(u8)]
@@ -470,24 +446,4 @@ pub(crate) enum UnsignedWithoutNested {
 pub(crate) enum UnsignedEmptyNested {
     Read = 1,
     Write = 2,
-}
-
-// =============================================================================
-
-#[repr(u8)]
-#[typekin::bitflag(
-    hide_in = none,
-    integral = [with = with_blind_trust, domain = 0..=3],
-)]
-pub(crate) enum UnhiddenBlindTrustFlag {
-    Read = 1,
-    Write = 2,
-}
-
-/// Builds an `UnhiddenBlindTrustFlagValue` without validation, through the
-/// `_blind_trust` constructor reachable only in this module.
-pub(crate) const fn unhidden_blind_trust(
-    raw: u8
-) -> UnhiddenBlindTrustFlagValue {
-    return UnhiddenBlindTrustFlagValue::_blind_trust(raw);
 }

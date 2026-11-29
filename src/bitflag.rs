@@ -31,6 +31,7 @@ use crate::integral_cfg::{
     Enforcement,
     IntegralFlag,
     IntegralName,
+    UnsafeCode,
 };
 use crate::zz_flags::{
     Flag,
@@ -295,6 +296,9 @@ pub(crate) struct Maker {
     /// `{Value}ParseError`, the value type's `FromStr` error under `error =
     /// Name`.
     parse_error: Option<Ident>,
+    /// The value type's storage: the primitive, or enum storage where the
+    /// nested `integral = [with = enum_storage]` asks for it.
+    storage: integral::StoragePlan,
 }
 
 impl Maker {
@@ -344,6 +348,7 @@ impl Maker {
             value_text,
             messages,
             parse_error,
+            storage: integral::StoragePlan::primitive(repr),
             vl,
             el: format_ident!("{}", repr.name()),
             repr,
@@ -368,6 +373,9 @@ impl Maker {
                 || cfg.bit.has(BitFlag::Display),
             from_str: cfg.int.flags.has(IntegralFlag::FromStr),
         };
+        // Value types keep primitive storage unless the user opts in.
+        let enum_storage =
+            cfg.int.explicit_flag(IntegralFlag::EnumStorage).is_some();
         let flags = &mut cfg.int.flags;
         for flag in [
             IntegralFlag::MathNot,
@@ -375,6 +383,9 @@ impl Maker {
             IntegralFlag::FromStr,
         ] {
             flags.set(flag, false);
+        }
+        if !enum_storage {
+            flags.set(IntegralFlag::EnumStorage, false);
         }
         if cfg.serde.is_some() {
             flags.set(IntegralFlag::Serde, false);
@@ -418,6 +429,19 @@ impl Maker {
             crate::zz_values::Num::Int(self.repr),
             crate::zz_domain_float::MathProvider::Core,
         )?;
+        let private = self.cfg.bit.has(BitFlag::MakeValue);
+        let repr = crate::zz_values::Num::Int(self.repr);
+        let hull = self.cfg.int.settle_enum_storage(repr, private)?;
+        if let Some(hull) = hull {
+            let name = Names::<IntegralName>::default()
+                .resolve(self.vl.clone(), BTreeSet::new())
+                .get(IntegralName::StorageEnum);
+            self.storage =
+                integral::StoragePlan::enumerated(self.repr, hull, name);
+        }
+        if self.cfg.int.generates_unsafe(repr) {
+            self.storage = self.storage.clone().unchecked(None);
+        }
         // The parse-time check covers domains that exclude zero regardless of
         // the type; this one covers the rest (`count_zeros == 8`).
         if self.cfg.int.validation.domain_excludes_zero()
@@ -506,11 +530,10 @@ impl Maker {
 
     // ---------------------------------
 
-    /// The value type, when bitflag declares it; its structural
-    /// `PartialEq` comes with the integral impls.
+    /// The value type, when bitflag declares it, and its storage enum; its
+    /// structural `PartialEq` comes with the integral impls.
     fn ekran_vl(&self) -> TokenStream {
         let ty_value = &self.vl;
-        let el = &self.el;
         let derive_clone = self.cfg.int.wide.konst.derive(quote! { Clone });
         let derive_eq = self
             .cfg
@@ -519,6 +542,13 @@ impl Maker {
             .then(|| self.cfg.int.derive_partial_eq(false))
             .flatten();
         let repr = repr_transparent(self.cfg.bit.has(BitFlag::Repr));
+        let field = self.storage.field_type();
+        let storage_enum = self.storage.declaration(
+            &derive_clone,
+            derive_eq
+                .as_ref()
+                .unwrap_or(&quote! { #[derive(PartialEq)] }),
+        );
 
         return match self.cfg.bit.has(BitFlag::MakeValue) {
             true => quote! {
@@ -526,7 +556,9 @@ impl Maker {
                 #derive_eq
                 #[derive(Copy)]
                 #repr
-                pub struct #ty_value(#el);
+                pub struct #ty_value(#field);
+
+                #storage_enum
             },
             false => TokenStream::new(),
         };
@@ -574,9 +606,9 @@ impl Maker {
             .collect();
     }
 
-    /// The value type's storage: the primitive itself.
+    /// The value type's storage.
     fn vl_storage(&self) -> integral::StoragePlan {
-        return integral::StoragePlan::primitive(self.repr);
+        return self.storage.clone();
     }
 
     /// `constructor`, a path of the value type, applied to the validated
@@ -585,9 +617,10 @@ impl Maker {
         &self,
         constructor: TokenStream,
     ) -> TokenStream {
-        let zero = self.messages.panic(Failure::Zero);
-        let storage =
-            self.vl_storage().storage_expression(quote! { bits }, &zero);
+        let unstorable = self.messages.panic(self.storage.unstorable());
+        let storage = self
+            .storage
+            .storage_expression(quote! { bits }, &unstorable);
         return quote! { #constructor(#storage) };
     }
 
@@ -2036,7 +2069,9 @@ impl Maker {
             conversion: Some(conversion),
             seal_cfg: TokenStream::new(),
             capability_cfgs: Default::default(),
-            within: None,
+            doc: None,
+            make_with: None,
+            try_make_with: None,
             make_panics: false,
         };
     }
@@ -2108,6 +2143,8 @@ pub(crate) struct Cfg {
     konst: Konst,
     /// `enforcement = ...`, forwarded to the value type.
     enforcement: Option<(Enforcement, Span)>,
+    /// `unsafe_code = ...`, forwarded to the value type.
+    unsafe_code: Option<(UnsafeCode, Span)>,
     settings: FlagSettings<BitFlag>,
     /// `value_name = "..."`: the value type's name, else the enum's.
     value_name: String,
@@ -2133,6 +2170,7 @@ impl Parse for Cfg {
             repr: None,
             konst: Konst::default(),
             enforcement: None,
+            unsafe_code: None,
             settings: FlagSettings::default(),
             value_name: String::new(),
             suffix: "Value".to_string(),
@@ -2157,9 +2195,11 @@ impl Parse for Cfg {
             konst: this.konst,
             konsts: this.settings.konsts().clone(),
             enforcement: this.enforcement,
+            unsafe_code: this.unsafe_code,
             ..Default::default()
         };
         this.int.wide.embed(&outer)?;
+        outer.validate()?;
         // Named values are `const` items built through `_or_panic`.
         this.int.const_validation_required = true;
         // The nested integral emits into the root's module, hidden or not.
@@ -2209,6 +2249,10 @@ impl Cfg {
             Key::Enforcement => {
                 let span = rest.span();
                 self.enforcement = Some((zz::parse_choice(rest)?, span));
+            }
+            Key::UnsafeCode => {
+                let span = rest.span();
+                self.unsafe_code = Some((zz::parse_choice(rest)?, span));
             }
             Key::Repr => {
                 let repr: Ident = rest.parse()?;
@@ -2287,6 +2331,12 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral_cfg::Cfg> {
         return content
             .span()
             .fail("bitflag integral configuration cannot use nonzero storage");
+    }
+    if let Some((true, span)) = int.explicit_flag(IntegralFlag::NarrowStorage) {
+        return span.fail(
+            "bitflag value types keep the enum's representation; remove \
+            `narrow_storage`",
+        );
     }
     return Ok(int);
 }

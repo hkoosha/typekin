@@ -101,13 +101,37 @@ fail has to decide what happens to the value.
 - Operators like `Add<&str>` panic via `map` (see ADR 0022 for the
   panic-vs-`Result` rule).
 
-## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phases 4b and 10)
 
-- Blind trust goes from text (`with_blind_trust`, `_blind_trust`, the `unsafe`
-  friend) without a replacement (L17, ADR 0040).
-- Text rejects `enforcement` until `PLAN_1.md` Phase 10 defines its meanings
-  (L23, ADR 0036). That phase also adds text friends with a typekin text
-  domain.
+- Blind trust is gone from text (`with_blind_trust`, `_blind_trust`, the
+  `unsafe` friend) (L17, ADR 0040); text `typekin` friends (below) take its
+  place where the source's domain is known.
+- Text accepts `enforcement` (L23, ADR 0036); its meanings are in the 2026-11-29
+  amendment. Text still has no `unsafe_code` key.
+
+## Amendment 2026-11-29: `enforcement` and `typekin` friends (`PLAN_1.md` Phase 10)
+
+- **`lax`**: panicking ingress (text `+`, friend `of` construction,
+  `with = default_or_panic`) validates only with debug assertions, so a release
+  build can hold a value outside the domain. A `lax` text publishes no domain.
+  Fallible paths (`try_*`, `FromStr`, Serde) validate in every build.
+- **`invariant`** (default): as before; every path validates.
+- **`strict`**: `try_insert`, `try_insert_str`, `try_replace_range`,
+  `try_truncate` and `try_remove` test their index first and panic with
+  `{Type}: index outside the text or inside a character`, a new
+  `Failure::TextIndex` row, instead of `String`'s own message. This deviates
+  from L32 and ADR 0035, which reuse existing rows for `strict` prechecks: no
+  existing row describes an index.
+- **`typekin` friends**: `friend = typekin _(Source) -> Make`, where `Source` is
+  a typekin text type, converts through `Source::into_inner`. Every text type
+  publishes hidden `__TYPEKIN_TEXT_V1_VALUES` (its literal domain; `None`
+  without one, with `valid` callbacks, or under `lax`) and
+  `__TYPEKIN_TEXT_V1_LAX`. The target's hidden `__TYPEKIN_TEXT_IMPLIED_{n}`,
+  evaluated by `cargo check`, is true when every source literal lies in the
+  target's literal domain; construction then skips validation, otherwise it
+  validates and panics as before. A target with `valid` callbacks is never
+  implied. Errors: a `lax` source (fails to compile), `Self`, an explicit
+  conversion, a friend without `Make`.
 
 ## Sources
 

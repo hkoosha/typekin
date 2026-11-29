@@ -42,13 +42,19 @@ use crate::zz_runner::{
     MkErr,
     ToCollection,
 };
-use crate::zz_values::OpKind;
+use crate::zz_values::{
+    Num,
+    OpKind,
+};
 
 #[derive(Clone)]
 pub(crate) struct Friend {
     pub(crate) ty: PathIdentity,
     pub(crate) capabilities: BTreeSet<Ident>,
     pub(crate) conv: Option<Path>,
+    /// `typekin`, written before the declaration: the friend is a typekin
+    /// type whose published domain lets `Make` skip what it implies.
+    pub(crate) typekin: Option<Ident>,
 }
 
 impl Parse for Friend {
@@ -66,7 +72,6 @@ pub(crate) enum Capability {
     Bit,
     Rel,
     Cmp,
-    Unsafe,
     /// `Make` without validation, after rustc has proven at compile time
     /// that every source value lies in the target's domain.
     Within,
@@ -79,7 +84,6 @@ impl Named for Capability {
         (Self::Bit, "Bit"),
         (Self::Rel, "Rel"),
         (Self::Cmp, "Cmp"),
-        (Self::Unsafe, "Unsafe"),
         (Self::Within, "Within"),
     ];
 
@@ -114,19 +118,6 @@ impl Capability {
         return format_ident!("Flag{}", self.name());
     }
 
-    /// What `self` grants wherever it is written: `unsafe` implies `Make`.
-    pub(crate) fn implies(self) -> &'static [Self] {
-        return match self {
-            Self::Unsafe => &[Self::Make],
-            Self::Make
-            | Self::Math
-            | Self::Bit
-            | Self::Rel
-            | Self::Cmp
-            | Self::Within => &[],
-        };
-    }
-
     /// `Math` and `Bit`, the capabilities that grant operators.
     pub(crate) fn is_operator(self) -> bool {
         return matches!(self, Self::Math | Self::Bit);
@@ -139,7 +130,6 @@ pub(crate) struct CapabilityPolicy {
     pub(crate) accepts: &'static [Capability],
     /// Granted to a friend declared without `-> ...`.
     pub(crate) defaults: &'static [Capability],
-    /// Site-specific; universal implications live in `Capability::implies`.
     pub(crate) implies: &'static [(Capability, &'static [Capability])],
     /// Checked after `implies`, over the whole list, row by row per friend.
     pub(crate) rejects: &'static [(Capability, &'static str)],
@@ -147,6 +137,9 @@ pub(crate) struct CapabilityPolicy {
     pub(crate) self_only: &'static [(Capability, &'static str)],
     /// A name outside `accepts`.
     pub(crate) unknown: &'static str,
+    /// Why the site rejects the `typekin` marker; `None` where it
+    /// accepts it.
+    pub(crate) typekin: Option<&'static str>,
 }
 
 /// The capabilities an integral friend can name.
@@ -155,12 +148,12 @@ const INTEGRAL_ACCEPTS: &[Capability] = &[
     Capability::Math,
     Capability::Bit,
     Capability::Rel,
-    Capability::Unsafe,
     Capability::Within,
 ];
 
-/// Integral root friends: `Math` implies `Make` and `Bit`, and `Within`
-/// constructs, so it implies `Make`.
+/// Integral root friends: `Math` implies `Make` and `Bit`; `Bit` implies
+/// `Make`, since `0 | friend` already builds the friend's value; and
+/// `Within` constructs, so it implies `Make`. `Make` validates either way.
 pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
     accepts: INTEGRAL_ACCEPTS,
     defaults: &[Capability::Math],
@@ -172,11 +165,13 @@ pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
                 Capability::Bit,
             ],
         ),
+        (Capability::Bit, &[Capability::Make]),
         (Capability::Within, &[Capability::Make]),
     ],
     rejects: &[],
     self_only: &[],
     unknown: "unknown capability",
+    typekin: None,
 };
 
 /// Float root friends: floats have no bitwise operations, so `Math`
@@ -197,6 +192,7 @@ pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
     ],
     self_only: &[],
     unknown: "unknown capability",
+    typekin: Some("`typekin` friends need an integer or text target"),
 };
 
 /// Facet friends select `Math` and `Bit` operations independently; the
@@ -208,13 +204,17 @@ pub(crate) const FACET: CapabilityPolicy = CapabilityPolicy {
     rejects: &[],
     self_only: &[],
     unknown: "unknown capability",
+    typekin: Some(
+        "facet friends select operators; `typekin` changes how `Make` \
+        constructs, so declare it on the root friend",
+    ),
 };
 
-/// Text friends: `Make` (with a conversion), `unsafe`, and `Rel` on `Self`.
+/// Text friends: `Make` (with a conversion, or `typekin` from a text
+/// source) and `Rel` on `Self`.
 pub(crate) const TEXT: CapabilityPolicy = CapabilityPolicy {
     accepts: &[
         Capability::Make,
-        Capability::Unsafe,
         Capability::Rel,
     ],
     defaults: &[],
@@ -222,27 +222,25 @@ pub(crate) const TEXT: CapabilityPolicy = CapabilityPolicy {
     rejects: &[],
     self_only: &[(Capability::Rel, "text `Rel` is only available for Self")],
     unknown: "unknown text capability",
+    typekin: None,
 };
 
 const BITFLAG_ROOT_VALUE: &str = "bitflag root friends only support `Bit`; \
     declare value capabilities in `integral = [friend = ...]`";
 
 /// Bitflag root friends bound the enum's bit operators only: every other
-/// capability would be accepted without generating anything. `unsafe`
-/// is reported first, because the `Make` it implies has no span of its own.
+/// capability would be accepted without generating anything.
 pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
     accepts: &[
         Capability::Make,
         Capability::Math,
         Capability::Bit,
         Capability::Cmp,
-        Capability::Unsafe,
         Capability::Within,
     ],
     defaults: &[],
     implies: &[],
     rejects: &[
-        (Capability::Unsafe, BITFLAG_ROOT_VALUE),
         (
             Capability::Within,
             "`Within` belongs in the nested `integral = [...]` friend list",
@@ -253,6 +251,10 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
     ],
     self_only: &[],
     unknown: "unknown capability",
+    typekin: Some(
+        "bitflag root friends do not construct; declare a `typekin` friend \
+        in `integral = [friend = ...]`",
+    ),
 };
 
 /// The facet slot capabilities and the kind of operators each one opens,
@@ -326,7 +328,8 @@ impl CapabilityPolicy {
         return Ok(());
     }
 
-    /// `accepts` and `self_only` for one friend, in capability-name order.
+    /// `accepts`, `self_only` and the `typekin` marker for one friend, in
+    /// capability-name order.
     pub(crate) fn check(
         &self,
         friend: &Friend,
@@ -346,7 +349,7 @@ impl CapabilityPolicy {
             }
         }
 
-        return Ok(());
+        return self.check_typekin(friend);
     }
 
     fn check_accepts(
@@ -361,7 +364,18 @@ impl CapabilityPolicy {
             }
         }
 
-        return Ok(());
+        return self.check_typekin(friend);
+    }
+
+    /// The `typekin` marker, where the site rejects it.
+    fn check_typekin(
+        &self,
+        friend: &Friend,
+    ) -> syn::Result<()> {
+        return match (&friend.typekin, self.typekin) {
+            (Some(marker), Some(message)) => marker.fail(message),
+            _ => Ok(()),
+        };
     }
 }
 
@@ -369,12 +383,11 @@ struct CapabilityName(Ident);
 
 impl Parse for CapabilityName {
     fn parse(input: ParseStream) -> syn::Result<Self> {
+        // `unsafe` is a keyword; read it as a name so it is reported as an
+        // unknown capability.
         if input.peek(Token![unsafe]) {
             let keyword = input.parse::<Token![unsafe]>()?;
-            return Ok(Self(Ident::new(
-                Capability::Unsafe.name(),
-                keyword.span,
-            )));
+            return Ok(Self(Ident::new("unsafe", keyword.span)));
         }
 
         return input.parse::<Ident>().map(Self);
@@ -419,6 +432,7 @@ impl Friend {
         input: ParseStream,
         defaults: &[Capability],
     ) -> syn::Result<Self> {
+        let typekin = parse_typekin_marker(input)?;
         let implicit = input.peek(Token![_]);
         let conv = if implicit {
             input.parse::<Token![_]>()?;
@@ -450,27 +464,39 @@ impl Friend {
             }
         };
 
-        let mut capabilities = if input.peek(Token![->]) {
+        let capabilities = if input.peek(Token![->]) {
             let _ = input.parse::<Token![->]>()?;
             parse_capabilities(input)?
         }
         else {
             defaults.iter().map(|it| it.ident()).collect()
         };
-        let implied = capabilities
-            .iter()
-            .filter_map(Capability::of)
-            .flat_map(|it| it.implies())
-            .map(|it| it.ident())
-            .collect::<Vec<_>>();
-        capabilities.extend(implied);
 
         return Ok(Self {
             conv: conv.filter(|conv| !conv.is_ident("self")),
             capabilities,
             ty: PathIdentity::new(ty),
+            typekin,
         });
     }
+}
+
+/// The marker word before a friend declaration.
+const TYPEKIN_MARKER: &str = "typekin";
+
+/// `typekin` before a declaration (`typekin _(Percent) -> Math`): the word
+/// followed by the declaration, not a path that starts with it
+/// (`typekin::conv(Source)`).
+fn parse_typekin_marker(input: ParseStream) -> syn::Result<Option<Ident>> {
+    let fork = input.fork();
+    let is_marker = fork.parse::<Ident>().is_ok_and(|it| it == TYPEKIN_MARKER)
+        && !fork.peek(Token![::])
+        && !fork.peek(syn::token::Paren)
+        && !fork.is_empty();
+    return match is_marker {
+        true => input.parse::<Ident>().map(Some),
+        false => Ok(None),
+    };
 }
 
 /// Takes `key`'s friend out of `friends` (else `key` itself), edits it, and
@@ -493,14 +519,13 @@ pub(crate) fn any_friend_has(
     return friends.iter().any(|friend| friend.has(capability));
 }
 
-/// `Within` friends convert through the source's raw value and need no
-/// trust: an explicit conversion or `unsafe` beside `Within` is an error.
+/// `Within` friends convert through the source's raw value: an explicit
+/// conversion beside `Within` is an error.
 pub(crate) fn check_within(friends: &BTreeSet<Friend>) -> syn::Result<()> {
     for friend in friends {
-        let Some(within) = friend.capability(Capability::Within)
-        else {
+        if !friend.has(Capability::Within) {
             continue;
-        };
+        }
         if let Some(conversion) = &friend.conv {
             let source = friend.ty.path().to_token_stream().to_string();
             return conversion.fail(format!(
@@ -509,9 +534,50 @@ pub(crate) fn check_within(friends: &BTreeSet<Friend>) -> syn::Result<()> {
                 source.replace(' ', "")
             ));
         }
-        if friend.has(Capability::Unsafe) {
-            return within
-                .fail("`Within` proves what `unsafe` trusts; use one");
+    }
+    return Ok(());
+}
+
+/// `typekin` friends of an integer target: a typekin wrapper whose
+/// published domain `Make` reads. A primitive's domain is its whole type,
+/// a conversion other than the source's raw value says nothing about the
+/// result, `Within` already reads the domain, and without `Make` there is
+/// nothing to construct.
+pub(crate) fn check_typekin(friends: &BTreeSet<Friend>) -> syn::Result<()> {
+    for friend in friends {
+        let Some(marker) = &friend.typekin
+        else {
+            continue;
+        };
+        let path = friend.ty.path();
+        if path
+            .get_ident()
+            .and_then(|it| Num::of(it.to_string()))
+            .is_some()
+        {
+            return marker.fail(
+                "a primitive friend's domain is its whole type; remove \
+                `typekin`",
+            );
+        }
+        if let Some(conversion) = &friend.conv {
+            let source = path.to_token_stream().to_string();
+            return conversion.fail(format!(
+                "a `typekin` friend converts through the source's raw value; \
+                write `_({})`",
+                source.replace(' ', "")
+            ));
+        }
+        if friend.has(Capability::Within) {
+            return marker.fail(
+                "`Within` already reads the friend's domain; remove `typekin`",
+            );
+        }
+        if !friend.has(Capability::Make) {
+            return marker.fail(
+                "`typekin` changes how `Make` constructs; give the friend \
+                `Make`, `Math` or `Bit`",
+            );
         }
     }
     return Ok(());
@@ -552,6 +618,7 @@ impl From<&Path> for Friend {
             ty: PathIdentity::new(it.clone()),
             conv: None,
             capabilities: BTreeSet::new(),
+            typekin: None,
         };
     }
 }
@@ -585,21 +652,23 @@ pub(crate) struct ProtocolFriend {
     pub(crate) conversion: Option<TokenStream>,
     pub(crate) seal_cfg: TokenStream,
     pub(crate) capability_cfgs: BTreeMap<Capability, TokenStream>,
-    /// A `Within` friend's `make` doc: it constructs through the proven
-    /// constructor.
-    pub(crate) within: Option<TokenStream>,
+    /// The `make` doc of a friend that does not construct through
+    /// `_or_panic`: a `Within` or a `typekin` friend.
+    pub(crate) doc: Option<TokenStream>,
+    /// The constructor `make` calls in place of `_or_panic`: `_within` for
+    /// a `Within` friend, its own for a `typekin` friend.
+    pub(crate) make_with: Option<TokenStream>,
+    /// The constructor `try_make` calls in place of `_or_err`: a `typekin`
+    /// friend's own.
+    pub(crate) try_make_with: Option<TokenStream>,
     /// Whether the friend's `make` (or `try_make`) can panic: the
     /// constructor it calls can.
     pub(crate) make_panics: bool,
 }
 
 pub(crate) struct Construction {
-    /// Path of the target's constructor that skips validation.
-    pub(crate) blind_trust: TokenStream,
     /// Path of the target's validating, panicking constructor.
     pub(crate) or_panic: TokenStream,
-    /// Path of the target's constructor for proven `Within` sources.
-    pub(crate) within: TokenStream,
     /// Path of the target's `_or_err` when construction reports failure:
     /// `Make` then has `try_make(self) -> Result<Target, Relation>`, the
     /// relation being the rejected value, instead of `make`.
@@ -731,18 +800,6 @@ fn emit_seal_declaration(
     });
 }
 
-/// The three `#[doc]` lines on the unsafe capability.
-fn blind_trust_doc() -> TokenStream {
-    return quote! {
-        #[doc = "# Safety"]
-        #[doc = ""]
-        #[doc = "Implementing this trait asserts that values \
-                        produced by the sealed conversion satisfy every \
-                        invariant required by the target type."]
-    };
-}
-
-/// `unsafe` marks the blind-trust capability.
 fn emit_capability_declaration(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -757,9 +814,6 @@ fn emit_capability_declaration(
     } = header;
     let name = &capability.name;
     let seal = &protocol.seal;
-    let blind_trust = capability.capability == Capability::Unsafe;
-    let unsafe_ = blind_trust.then(|| quote! { unsafe });
-    let safety = blind_trust.then(blind_trust_doc);
     let method = protocol.constructs(capability.capability).then(|| {
         let target = &protocol.target;
         let relation = &protocol.relation;
@@ -777,8 +831,7 @@ fn emit_capability_declaration(
     });
 
     return quote! {
-        #safety
-        #konst #unsafe_ trait #name #parameters:
+        #konst trait #name #parameters:
             #bonst #seal #arguments
         #where_clause {
             #method
@@ -818,10 +871,9 @@ fn emit_seal_impl(
 }
 
 /// One capability impl of `friend`; `make` constructs through the proven
-/// constructor for a `Within` friend, the blind-trust one when the friend
-/// also holds `Unsafe`, and the validating one otherwise. Where `Make`
-/// reports failure, its `try_make` validates every friend and returns the
-/// rejected raw value, and only the `Within` trait keeps `make`.
+/// constructor for a `Within` friend and the validating one otherwise.
+/// Where `Make` reports failure, its `try_make` validates every friend and
+/// returns the rejected raw value, and only the `Within` trait keeps `make`.
 fn emit_friend_capability(
     protocol: &Protocol,
     header: &ProtocolHeader,
@@ -838,7 +890,6 @@ fn emit_friend_capability(
     } = header;
     let ty = &friend.ty;
     let capability_cfg = friend.capability_cfgs.get(&capability);
-    let unsafe_ = (capability == Capability::Unsafe).then(|| quote! { unsafe });
     let method = protocol
         .construction
         .as_ref()
@@ -858,6 +909,9 @@ fn emit_friend_capability(
                 .filter(|_| protocol.reports_failure(capability))
             {
                 let relation = &protocol.relation;
+                let or_err = friend.try_make_with.as_ref().unwrap_or(or_err);
+                let doc =
+                    friend.try_make_with.as_ref().and(friend.doc.as_ref());
                 let checked = quote! {
                     #or_err(::core::option::Option::Some(raw))
                 };
@@ -878,6 +932,7 @@ fn emit_friend_capability(
                     ),
                 };
                 return quote! {
+                    #doc
                     #[inline(always)]
                     #track_caller
                     fn try_make(
@@ -889,16 +944,9 @@ fn emit_friend_capability(
                 };
             }
 
-            let blind_trust = friend
-                .capabilities
-                .values()
-                .any(|it| *it == Capability::Unsafe);
-            let constructor = match (&friend.within, blind_trust) {
-                (Some(_), _) => &construction.within,
-                (None, true) => &construction.blind_trust,
-                (None, false) => &construction.or_panic,
-            };
-            let doc = &friend.within;
+            let constructor =
+                friend.make_with.as_ref().unwrap_or(&construction.or_panic);
+            let doc = &friend.doc;
             return quote! {
                 #doc
                 #[inline(always)]
@@ -912,7 +960,7 @@ fn emit_friend_capability(
 
     return quote! {
         #capability_cfg
-        #konst #unsafe_ impl #parameters #name #arguments for #ty
+        #konst impl #parameters #name #arguments for #ty
         #where_clause {
             #method
         }

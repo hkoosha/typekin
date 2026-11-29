@@ -1414,25 +1414,78 @@ impl ResolvedDomain {
         &self,
         value: &TokenStream,
     ) -> TokenStream {
-        let emitted =
-            by_width(self.per_width.clone().map(|it| emit(&it, value)));
-        if let [(_, condition)] = &emitted[..] {
-            return condition.clone();
-        }
+        return per_width_condition(
+            self.per_width.clone().map(|it| emit(&it, value)),
+        );
+    }
 
-        let variants = emitted.into_iter().map(|(cfg, condition)| {
-            return quote! {
-                #cfg
-                let __typekin_domain_valid = #condition;
-            };
-        });
-        return quote! {
-            {
-                #(#variants)*
-                __typekin_domain_valid
-            }
+    /// The top-level conjuncts of the domain at `width`: the operands of a
+    /// top-level `&&`, else the whole condition.
+    pub(crate) fn conjuncts(
+        &self,
+        width: Width,
+    ) -> Vec<RNode> {
+        return match &self.per_width[width.index()] {
+            RNode::And(items) => items.clone(),
+            node => vec![node.clone()],
         };
     }
+
+    /// Each of `conjuncts(width)` as a condition over `value`.
+    pub(crate) fn emit_conjuncts(
+        &self,
+        width: Width,
+        value: &TokenStream,
+    ) -> Vec<TokenStream> {
+        return self
+            .conjuncts(width)
+            .iter()
+            .map(|it| emit_operand(it, value))
+            .collect();
+    }
+
+    /// `emit`, with the `index`th conjunct at each width written
+    /// `(implied(index) || conjunct)`: a check a `typekin` friend's domain
+    /// implies, which rustc folds away.
+    pub(crate) fn emit_skipping(
+        &self,
+        value: &TokenStream,
+        implied: impl Fn(usize) -> TokenStream,
+    ) -> TokenStream {
+        let conditions =
+            Width::ALL.map(|width| {
+                let items = self.conjuncts(width).into_iter().enumerate().map(
+                    |(i, it)| {
+                        let skip = implied(i);
+                        let check = emit_operand(&it, value);
+                        return quote! { (#skip || #check) };
+                    },
+                );
+                return quote! { #(#items)&&* };
+            });
+        return per_width_condition(conditions);
+    }
+}
+
+/// One condition, or a per-width `cfg` block when they differ.
+fn per_width_condition(conditions: [TokenStream; Width::COUNT]) -> TokenStream {
+    let emitted = by_width(conditions);
+    if let [(_, condition)] = &emitted[..] {
+        return condition.clone();
+    }
+
+    let variants = emitted.into_iter().map(|(cfg, condition)| {
+        return quote! {
+            #cfg
+            let __typekin_domain_valid = #condition;
+        };
+    });
+    return quote! {
+        {
+            #(#variants)*
+            __typekin_domain_valid
+        }
+    };
 }
 
 fn symmetric(node: &RNode) -> bool {

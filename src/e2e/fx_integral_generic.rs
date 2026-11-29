@@ -89,10 +89,6 @@ pub(crate) fn wrapped_storage<T>(value: Wrapped<T>) -> core::num::Wrapping<u8> {
 pub(crate) struct ReprFree<T: ?Sized>(u64);
 
 pub(crate) struct CheckedFriend<T>(pub(crate) u32, pub(crate) PhantomData<T>);
-pub(crate) struct BlindTrustFriend<T>(
-    pub(crate) u32,
-    pub(crate) PhantomData<T>,
-);
 
 pub(crate) const fn is_even(value: u32) -> bool {
     return value % 2 == 0;
@@ -105,7 +101,6 @@ pub(crate) const fn is_even(value: u32) -> bool {
     profile = wrapping {},
     friend = [
         Self::checked_raw(CheckedFriend<T>) -> Make,
-        Self::blind_trust_raw(BlindTrustFriend<T>) -> [Make, unsafe],
         self(u32) -> [Math, Rel],
     ],
     with = [serde, math_xor],
@@ -120,10 +115,6 @@ pub(crate) fn checked_storage<T>(
 
 impl<T> Checked<T> {
     const fn checked_raw(friend: CheckedFriend<T>) -> u32 {
-        return friend.0;
-    }
-
-    const fn blind_trust_raw(friend: BlindTrustFriend<T>) -> u32 {
         return friend.0;
     }
 }

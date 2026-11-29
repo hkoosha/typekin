@@ -114,6 +114,10 @@ impl Parse for Declared {
             false => input.fork().parse::<Path>().ok(),
         };
         let friend = input.parse::<Friend>()?;
+        if let Some(marker) = &friend.typekin {
+            return marker
+                .fail("`typekin` friends need an integer or text target");
+        }
         let conversions = conversion
             .map(|conversion| {
                 return friend
@@ -472,13 +476,9 @@ fn emit_friendship(
 
     let capability_declarations =
         cfg.capabilities().into_iter().map(|capability| {
-            let unsafe_ = (Capability::of(&capability)
-                == Some(Capability::Unsafe))
-            .then(|| quote! { unsafe });
-
             return quote! {
                 #[allow(unused, dead_code)]
-                #trait_visibility #unsafe_ trait #capability: #seal {
+                #trait_visibility trait #capability: #seal {
                     fn #conversion(self) -> #value;
                 }
             };
@@ -512,13 +512,11 @@ fn emit_friend(
     let value = &types.value;
 
     let capability_impls = friend.capabilities.iter().map(|capability| {
-        let unsafe_ = (Capability::of(capability) == Some(Capability::Unsafe))
-            .then(|| quote! { unsafe });
         let callback =
             outer_path(cfg.conversion(friend, capability), types.in_module);
 
         return quote! {
-            #unsafe_ impl #capability for #ty {
+            impl #capability for #ty {
                 #[inline(always)]
                 fn #conversion(self) -> #value {
                     return #callback(self);

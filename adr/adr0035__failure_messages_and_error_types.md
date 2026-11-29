@@ -126,11 +126,16 @@ in a crate with many wrappers did not say which one failed.
   `invalid value` before). It carries no value, like the panics.
 - Bitflag's enum `FromStr` keeps `()`: `error` configures the value type.
 
-## Amendment 2026-11-28: `PLAN_1.md` (planned)
+## Amendment 2026-11-28: `PLAN_1.md` (implemented)
 
-- `strict`'s prechecks panic with the existing `Failure::Arithmetic` and
+- `strict`'s integer prechecks panic with the existing `Failure::Arithmetic` and
   `Failure::Overflow` rows, and the `lax` guard asserts with the literal of the
-  check it guards; no new message (L32 superseded by this ADR; ADR 0036).
+  check it guards; no new message for integers (L32 superseded by this ADR; ADR
+  0036).
+- Text deviates from L32: `strict` text index prechecks (`try_insert`,
+  `try_insert_str`, `try_replace_range`, `try_truncate`, `try_remove`) panic
+  with a new row, `Failure::TextIndex` ("`{Type}`: index outside the text or
+  inside a character"), since no existing row describes an index (ADR 0021).
 
 ## Sources
 

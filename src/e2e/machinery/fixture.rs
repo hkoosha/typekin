@@ -7,7 +7,8 @@
 //! Compile-pass and rejection cases never share a crate: rustc may skip
 //! later checks (such as constant evaluation) once it has reported errors.
 //! [`compile`] runs `cargo build` instead, for errors only monomorphization
-//! reports, such as constants evaluated in generic code.
+//! reports, such as constants evaluated in generic code, and [`miri`] runs
+//! the cases' tests under Miri, which reports undefined behavior.
 //!
 //! Each fixture keeps its crate and target directory under the testing
 //! crate's `target/`, so dependencies build once and later runs only
@@ -197,7 +198,7 @@ pub fn check(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
 ) -> Checked {
-    return run(fixture, cases, "check");
+    return run(fixture, cases, &["check"]);
 }
 
 /// Builds one crate holding every case of `fixture`: unlike [`check`], this
@@ -206,14 +207,35 @@ pub fn compile(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
 ) -> Checked {
-    return run(fixture, cases, "build");
+    return run(fixture, cases, &["build"]);
+}
+
+/// Runs the tests of every case of `fixture` under Miri (nightly), in a
+/// release build: no `debug_assert!` stands before what Miri checks.
+pub fn miri(
+    fixture: &Fixture,
+    cases: &[(&'static str, &'static str)],
+) -> Checked {
+    assert!(
+        fixture.toolchain == Toolchain::Nightly,
+        "Miri runs on nightly"
+    );
+    return run(
+        fixture,
+        cases,
+        &[
+            "miri",
+            "test",
+            "--release",
+        ],
+    );
 }
 
 /// Runs `cargo <subcommand>` on one crate holding every case of `fixture`.
 fn run(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
-    subcommand: &str,
+    subcommand: &[&str],
 ) -> Checked {
     let mut source = String::from(fixture.header);
     if !source.ends_with('\n') {
@@ -239,8 +261,8 @@ fn run(
             Toolchain::Stable => "+stable",
             Toolchain::Nightly => "+nightly",
         })
+        .args(subcommand)
         .args([
-            subcommand,
             "--offline",
             "--quiet",
             "--message-format=short",
@@ -324,6 +346,16 @@ pub fn assert_rejected(
         case.name,
         case.expected,
         unexpected,
+        checked.report()
+    );
+}
+
+/// Miri reported undefined behavior while running the fixture's tests.
+pub fn assert_undefined(checked: &Checked) {
+    assert!(!checked.success, "fixture passed; {}", checked.report());
+    assert!(
+        checked.stderr.contains("Undefined Behavior"),
+        "fixture failed for another reason than undefined behavior; {}",
         checked.report()
     );
 }

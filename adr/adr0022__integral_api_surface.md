@@ -22,22 +22,22 @@ or generics through the API.
 - **`unsafe` core methods are never forwarded** ("Do not replicate or implement
   'unsafe' stuff from core"); a compile-fail test asserts `unchecked_add` is
   absent.
-- **ASCII forwards are opt-in** (`IntegralFlag::CoreAscii`, `with =
-  core_ascii`, 2026-11-28): `u8`'s stable `is_ascii*` queries,
-  `eq_ignore_ascii_case`, `to_ascii_uppercase`/`to_ascii_lowercase`
-  (validated, like every `Self` result) and `escape_ascii`, from the
-  `CORE_ASCII` rows. Off by default because most `u8` wrappers are not
-  characters; on another type the flag is an error. `make_ascii_*` (`&mut
-  self`) is not forwarded: `x = x.to_ascii_uppercase()` validates.
-- **Lossless conversions read the domain** (2026-11-28): a primitive target
-  gets `into_*`, `Into` and the lossless `try_into_*` at each pointer width
-  where it holds every value the wrapper can hold, the raw type's or, with a
-  private value field, the domain's bounds (`Maker::held`, from the domain's
-  `Within` form; callbacks only reject more). `domain = 0..=9` on `u128`
-  converts into `u8`, `i8` and `f32`. A visible field, or a domain without a
-  form, keeps the raw type's conversions. Since `Into<u8>` makes core's
-  blanket `TryInto<u8>` apply, profiles without fallible conversions
-  (`limit`) still have it for those targets.
+- **ASCII forwards are opt-in** (`IntegralFlag::CoreAscii`, `with = core_ascii`,
+  2026-11-28): `u8`'s stable `is_ascii*` queries, `eq_ignore_ascii_case`,
+  `to_ascii_uppercase`/`to_ascii_lowercase` (validated, like every `Self`
+  result) and `escape_ascii`, from the `CORE_ASCII` rows. Off by default because
+  most `u8` wrappers are not characters; on another type the flag is an error.
+  `make_ascii_*` (`&mut self`) is not forwarded: `x = x.to_ascii_uppercase()`
+  validates.
+- **Lossless conversions read the domain** (2026-11-28): a primitive target gets
+  `into_*`, `Into` and the lossless `try_into_*` at each pointer width where it
+  holds every value the wrapper can hold, the raw type's or, with a private
+  value field, the domain's bounds (`Maker::held`, from the domain's `Within`
+  form; callbacks only reject more). `domain = 0..=9` on `u128` converts into
+  `u8`, `i8` and `f32`. A visible field, or a domain without a form, keeps the
+  raw type's conversions. Since `Into<u8>` makes core's blanket `TryInto<u8>`
+  apply, profiles without fallible conversions (`limit`) still have it for those
+  targets.
 - **`FromStr`** (`IntegralFlag::FromStr`, `Err = ()`): parses the primitive and
   applies the validation condition directly, not via `try_make`, because
   `try_make` can be disabled. [INFERENCE] `try_make` could therefore be removed
@@ -107,14 +107,14 @@ or generics through the API.
   in non-release builds.
 - No structured validation errors until a concrete error model is designed.
 
-## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phases 2 and 4)
 
-- Every operation that can fail gets a checked form, merged with the
-  `checked_*` forwards (L42, ADR 0037).
-- No inherent method duplicates a trait impl (L11), except bitflag's set
-  methods (L34).
-- `unsafe` core methods are still never forwarded, even where typekin uses
-  them internally under the `unsafe_code` opt-in (ADR 0039).
+- Every operation that can fail has a checked form, merged with the `checked_*`
+  forwards (L42, ADR 0037).
+- No inherent method duplicates a trait impl (L11), except bitflag's set methods
+  (L34).
+- `unsafe` core methods are still never forwarded, even where typekin uses them
+  internally under `unsafe_code = allow`, the default (ADR 0039).
 - The rejection of fallible operators here was already reversed below
   `panic_at = anything` by ADR 0028.
 

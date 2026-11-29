@@ -91,14 +91,6 @@ mod diagnostics {
     }
 
     #[test]
-    fn unsafe_beside_within_is_rejected() {
-        let config = "friend = _(Percent) -> [Within, unsafe]";
-        let error = error(config, "pub struct Byte(u16);");
-
-        assert_eq!(error, "`Within` proves what `unsafe` trusts; use one");
-    }
-
-    #[test]
     fn self_friend_is_rejected() {
         let config = "friend = _(Self) -> Within";
         let error = error(config, "pub struct Byte(u16);");
@@ -301,8 +293,9 @@ mod tokens {
     }
 
     #[test]
-    fn proven_constructor_checks_in_debug_without_unsafe() {
-        let config = "domain = 1.., friend = _(Port) -> Within";
+    fn proven_constructor_checks_in_debug_without_unsafe_when_denied() {
+        let config = "domain = 1.., unsafe_code = deny, friend = _(Port) -> \
+            Within";
         let expansion = expanded(config, "pub struct Positive(u16);");
         let body = body_from(&expansion, "fn _within (raw : u16) -> Self");
 
@@ -434,5 +427,102 @@ mod tokens {
             !expansion.contains("__typekin_within_v1_raw"),
             "{config}: {expansion}"
         );
+    }
+}
+
+/// One test per `typekin` friend diagnostic.
+#[cfg(test)]
+mod typekin_diagnostics {
+    use super::expand::{
+        error,
+        expansion,
+        float_error,
+    };
+
+    const SOURCE: &str = "pub struct Byte(u16);";
+
+    #[test]
+    fn primitive_friend_is_rejected() {
+        let config = "friend = typekin _(u8) -> Make";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "a primitive friend's domain is its whole type; remove `typekin`"
+        );
+    }
+
+    #[test]
+    fn explicit_conversion_is_rejected() {
+        let config = "friend = typekin small(Small) -> Make";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "a `typekin` friend converts through the source's raw value; \
+            write `_(Small)`"
+        );
+    }
+
+    #[test]
+    fn within_friend_is_rejected() {
+        let config = "friend = typekin _(Small) -> Within";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "`Within` already reads the friend's domain; remove `typekin`"
+        );
+    }
+
+    #[test]
+    fn friend_without_make_is_rejected() {
+        let config = "friend = typekin _(Small) -> Rel";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "`typekin` changes how `Make` constructs; give the friend \
+            `Make`, `Math` or `Bit`"
+        );
+    }
+
+    #[test]
+    fn self_friend_is_rejected() {
+        let config = "friend = typekin _(Self) -> Make";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "a type always admits its own values; remove `typekin`"
+        );
+    }
+
+    #[test]
+    fn float_friend_is_rejected() {
+        let config = "friend = typekin _(Small) -> Make";
+        let error = float_error(config);
+
+        assert_eq!(error, "`typekin` friends need an integer or text target");
+    }
+
+    #[test]
+    fn facet_friend_is_rejected() {
+        let config = "facet = int { friend = typekin _(Small) -> Math }";
+        let error = error(config, SOURCE);
+
+        assert_eq!(
+            error,
+            "facet friends select operators; `typekin` changes how `Make` \
+            constructs, so declare it on the root friend"
+        );
+    }
+
+    #[test]
+    fn conversion_path_named_typekin_is_no_marker() {
+        let config = "friend = typekin::small(Small) -> Make";
+        let expansion = expansion(config, SOURCE);
+
+        assert!(expansion.is_ok(), "{config}: {:?}", expansion.err());
     }
 }

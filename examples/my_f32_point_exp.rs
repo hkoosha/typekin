@@ -134,6 +134,15 @@ mod __position {
                 return Position::_or_panic(raw);
             }
         }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait SubRhs {
+            type Output;
+            fn sub(
+                lhs: Position,
+                rhs: Self,
+            ) -> Self::Output;
+        }
         impl Position {
             #[must_use]
             #[inline(always)]
@@ -188,12 +197,8 @@ mod __position {
             where
                 F: FnOnce(f32) -> f32,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!("Position: map result rejected")
-                    }
-                };
+                let value = function(Self::raw(self));
+                return Self(value);
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -375,16 +380,6 @@ mod __position {
                     Err(())
                 };
             }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: f32,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
             #[inline(always)]
             pub const fn try_make(it: f32) -> Result<Self, f32> {
                 return Ok(Self::_or_panic(it));
@@ -393,6 +388,11 @@ mod __position {
             #[inline(always)]
             pub(self) const fn _or_panic(it: f32) -> Self {
                 return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn _make(value: f32) -> Option<Self> {
+                return Some(Self(value));
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -521,32 +521,47 @@ mod __position {
                 return f.debug_tuple("Position").field(&self.0).finish();
             }
         }
-        impl core::ops::Sub for Position {
-            type Output = f32;
+        #[allow(private_bounds)]
+        impl<T> core::ops::Sub<T> for Position
+        where
+            T: SubRhs,
+        {
+            type Output = <T as SubRhs>::Output;
             #[inline(always)]
             fn sub(
                 self,
-                rhs: Self,
+                rhs: T,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let rhs = rhs.0;
-                return lhs - rhs;
+                return <T as SubRhs>::sub(self, rhs);
             }
         }
-        impl<T> core::ops::Sub<T> for Position
+        impl SubRhs for Position {
+            type Output = f32;
+            #[inline(always)]
+            fn sub(
+                lhs: Position,
+                rhs: Position,
+            ) -> Self::Output {
+                let lhs = Position::raw(lhs);
+                let rhs = Position::raw(rhs);
+                let value = lhs - rhs;
+                return value;
+            }
+        }
+        impl<T> SubRhs for T
         where
             T: Math + Seal,
         {
             type Output = f32;
             #[inline(always)]
             fn sub(
-                self,
+                lhs: Position,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_position(rhs);
-                let lhs = Self::raw(self);
-                let rhs = it;
-                return lhs - rhs;
+                let lhs = Position::raw(lhs);
+                let rhs = Seal::conv_position(rhs);
+                let value = lhs - rhs;
+                return value;
             }
         }
         impl PartialOrd for Position {

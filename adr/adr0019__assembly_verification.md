@@ -99,13 +99,13 @@ LLVM actually deliver it, at the opt-levels and on the targets consumers use.
 - Proof of zero cost lives only in `test_slow`; see ADR 0020 for the fast-suite
   gap.
 
-## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+## Amendment 2026-11-28: `PLAN_1.md` (implemented)
 
-- New comparisons: `enforcement` (`strict` prechecks, a proven `strict`
-  operation equal to bare `wrapping_*`; ADR 0036), enum storage with a
-  `without = enum_storage` negative control (ADR 0038), and each `unsafe`
-  form against hand-written `unsafe`, never larger than the safe output (ADR
-  0039).
+- New comparisons: `enforcement` (`ENFORCEMENT`: `strict` prechecks, a proven
+  `strict` operation equal to bare `wrapping_*`; ADR 0036), and `STORAGE`: enum
+  storage with a `without = enum_storage` negative control (ADR 0038), and the
+  `unsafe` forms against hand-written `unsafe`, never larger than the safe
+  output, with `unsafe_code = deny` controls that keep their checks (ADR 0039).
 
 ## Sources
 

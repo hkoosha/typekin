@@ -327,8 +327,8 @@ xychart-beta
   the `i64` flip loop LLVM materializes the niche-encoded `Option` result (0
   meaning `None`) and tests it again instead of reusing the validation's
   comparison, with branches on the dependency chain. Plain storage carries a
-  separate flag. The operators' `Result` outputs below `panic_at = anything`
-  use the same niche, so implementation must cover this in the assembly tests.
+  separate flag. The operators' `Result` outputs below `panic_at = anything` use
+  the same niche, so implementation must cover this in the assembly tests.
 - **The pattern type has the gains without the costs**: `sum_vals` 0.99-1.12,
   `count_lt` 1.00-1.03, `sort` 0.98-1.00, `chase` 0.98-1.15, `accum` 0.99.
 
@@ -744,11 +744,10 @@ to `cmp edi, 2147483641`.
 - Bitflag value types, enum storage and pattern types interact only through the
   precedence above.
 
-## Amendment 2026-11-28: `PLAN_1.md` (planned)
+## Amendment 2026-11-28: `PLAN_1.md` (precedence implemented; niche storage not)
 
-- Niche storage's place in the storage precedence: enum (ADR 0038, pending
-  Q21), then `NonZero`, then niche storage, then `Wrapping`; one storage type
-  per wrapper.
+- Niche storage's place in the storage precedence: enum (ADR 0038), then
+  `NonZero`, then niche storage, then `Wrapping`; one storage type per wrapper.
 
 ## Sources
 

@@ -41,6 +41,8 @@ type pair and carries no permissions.
     there.
   - Bitflag root accepts only `Bit` (ADR 0009). Text accepts `Make`, `unsafe`
     and self-only `Rel`.
+- (The `unsafe` capability below, and `unsafe` in the lists above, were removed
+  with blind trust; see the 2026-11-28 amendment.)
 - **`unsafe` implies `Make` only.** It skips that friend's construction
   validation and grants no `Math`, `Bit` or `Rel`. (Naming is out of scope
   here.)
@@ -156,13 +158,14 @@ type pair and carries no permissions.
   01a0fb72: "I want this: `inspector_text(InspectorSource) -> [Inspect, Trust]`,
   as if defining an fn."
 
-## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phases 2 and 4b)
 
 - Friend right-hand sides go through `{Op}Rhs` for every wrapper (ADR 0037).
-- The `unsafe` capability (blind trust) goes, replaced by friends with a
+- The `unsafe` capability (blind trust) is gone, replaced by friends with a
   typekin domain, `friend = typekin _(T) -> …`, whose construction is
   domain-aware validated `Make` (L17-L19, ADR 0040). Text in this ADR on
-  `Unsafe` describes today's tree until then.
+  `unsafe`/`Unsafe` is history. Text friends gain the same marker
+  (`friend = typekin _(Source) -> Make`, ADR 0021).
 - Root `Bit` implies `Make`, validated like any `Make` (L20, Q30); the other
   implications are confirmed as they are (ADR 0040's table).
 

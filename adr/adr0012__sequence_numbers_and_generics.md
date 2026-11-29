@@ -91,11 +91,11 @@ with a specific algebra." Measured gaps at the time:
   says the TCP example shows "sequence arithmetic and stream separation, not a
   TCP transport."
 
-## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phase 3)
 
-- `sequential`'s and `counter`'s overflow check is a typekin check: at `lax`
-  it runs in debug builds only where it panics, at `invariant` and `strict`
-  always; `counter`'s `saturating_next` is never guarded (ADR 0036, R1, R2).
+- `sequential`'s and `counter`'s overflow check is a typekin check: at `lax` it
+  runs in debug builds only where it panics, at `invariant` and `strict` always;
+  `counter`'s `saturating_next` is never guarded (ADR 0036, R1, R2).
 
 ## Sources
 

@@ -103,16 +103,6 @@ mod __port {
             pub const fn raw(self) -> u16 {
                 return self.0;
             }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u16,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
             #[inline(always)]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
                 return Ok(Self::_or_panic(it));
@@ -121,6 +111,11 @@ mod __port {
             #[inline(always)]
             pub(self) const fn _or_panic(it: u16) -> Self {
                 return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn _make(value: u16) -> Option<Self> {
+                return Some(Self(value));
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -262,16 +257,6 @@ mod __echo_id {
             pub const fn raw(self) -> u16 {
                 return self.0;
             }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u16,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
             #[inline(always)]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
                 return Ok(Self::_or_panic(it));
@@ -280,6 +265,11 @@ mod __echo_id {
             #[inline(always)]
             pub(self) const fn _or_panic(it: u16) -> Self {
                 return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn _make(value: u16) -> Option<Self> {
+                return Some(Self(value));
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -314,10 +304,37 @@ mod __header_words {
     #[repr(transparent)]
     #[derive(Copy, Clone, PartialEq)]
     #[doc = " An IPv4 IHL or TCP data offset: a header length in 32-bit words."]
-    pub(super) struct HeaderWords(core::num::NonZeroU8);
+    pub(super) struct HeaderWords(__HeaderWordsStorage);
 
     #[allow(unused_imports)]
     use super::*;
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    #[derive(Copy, Clone, PartialEq, Eq)]
+    #[repr(u8)]
+    enum __HeaderWordsStorage {
+        V5 = 5,
+        V6 = 6,
+        V7 = 7,
+        V8 = 8,
+        V9 = 9,
+        V10 = 10,
+        V11 = 11,
+        V12 = 12,
+        V13 = 13,
+        V14 = 14,
+        V15 = 15,
+    }
+    impl __HeaderWordsStorage {
+        #[inline(always)]
+        #[allow(unused_comparisons)]
+        const fn __typekin_store(raw: u8) -> Option<Self> {
+            if 5 <= raw && raw <= 15 {
+                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
+            }
+            return None;
+        }
+    }
     #[doc = " Builds a [`HeaderWords`] from a constant checked at compile time: an invalid value is a compile error."]
     #[doc = ""]
     #[doc = " `header_words!(value)` uses a `const` item, checked by `cargo check`; `header_words!(const value)` uses an inline `const` block."]
@@ -414,26 +431,18 @@ mod __header_words {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
-                return self.0.get();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u8,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
+                return self.0 as u8;
             }
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 return if it >= 5 && it <= 15 {
-                    Ok(Self(match core::num::NonZeroU8::new(it) {
+                    Ok(Self(match __HeaderWordsStorage::__typekin_store(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!("HeaderWords: zero cannot be stored")
+                            core::panic!(
+                                "HeaderWords: value outside the stored range"
+                            )
                         }
                     }))
                 }
@@ -446,10 +455,12 @@ mod __header_words {
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
                 return if it >= 5 && it <= 15 {
-                    Self(match core::num::NonZeroU8::new(it) {
+                    Self(match __HeaderWordsStorage::__typekin_store(it) {
                         Some(value) => value,
                         None => {
-                            core::panic!("HeaderWords: zero cannot be stored")
+                            core::panic!(
+                                "HeaderWords: value outside the stored range"
+                            )
                         }
                     })
                 }
@@ -467,12 +478,40 @@ mod __header_words {
                     ((it >= (5)) && (it <= (15))),
                     "typekin closure proof violated",
                 );
-                return Self(match core::num::NonZeroU8::new(it) {
+                return Self(match __HeaderWordsStorage::__typekin_store(it) {
                     Some(value) => value,
                     None => {
-                        core::panic!("HeaderWords: zero cannot be stored")
+                        core::panic!(
+                            "HeaderWords: value outside the stored range"
+                        )
                     }
                 });
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn _make(value: u8) -> Option<Self> {
+                return if value >= 5 && value <= 15 {
+                    Some(Self(
+                        match __HeaderWordsStorage::__typekin_store(value) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "HeaderWords: value outside the stored range"
+                                )
+                            }
+                        },
+                    ))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
+                return Some(Self::_proven(value));
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -484,7 +523,7 @@ mod __header_words {
             ) -> core::fmt::Result {
                 return f
                     .debug_tuple("HeaderWords")
-                    .field(&self.0.get())
+                    .field(&(self.0 as u8))
                     .finish();
             }
         }
@@ -496,7 +535,7 @@ mod __header_words {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0.get(), state);
+                return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
         impl Eq for HeaderWords {}

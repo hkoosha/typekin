@@ -131,6 +131,26 @@ mod within {
     }
 
     #[test]
+    fn within_rejects_a_lax_source() {
+        assert_rejected(&CHECKED, &WITHIN_LAX_SOURCE);
+    }
+
+    #[test]
+    fn typekin_friend_needs_the_source_constants() {
+        assert_rejected(&CHECKED, &TYPEKIN_FRIEND_UNPUBLISHED);
+    }
+
+    #[test]
+    fn typekin_friend_rejects_a_lax_source() {
+        assert_rejected(&CHECKED, &TYPEKIN_FRIEND_LAX_SOURCE);
+    }
+
+    #[test]
+    fn typekin_text_friend_rejects_a_lax_source() {
+        assert_rejected(&CHECKED, &TYPEKIN_TEXT_FRIEND_LAX_SOURCE);
+    }
+
+    #[test]
     fn within_refutes_a_source_from_another_crate() {
         assert_rejected(&CHECKED, &WITHIN_OTHER_CRATE);
     }
@@ -173,5 +193,10 @@ mod packed {
     #[test]
     fn packed_rejects_a_non_const_field_under_stable_konst() {
         assert_rejected(&CHECKED, &PACKED_NON_CONST_FIELD);
+    }
+
+    #[test]
+    fn packed_rejects_a_lax_field_narrower_than_its_raw_type() {
+        assert_rejected(&CHECKED, &PACKED_LAX_FIELD_NARROW);
     }
 }

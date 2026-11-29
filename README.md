@@ -221,22 +221,23 @@ once and intermediate primitive values are not validated. Primitive overflow and
 closure panics retain their normal Rust behavior. Use `without = [map]` to omit
 both methods.
 
-Operations that cannot leave the domain skip the check. For an integral `domain`
-made only of ranges and listed values (no `!{…}` holes, `mul`, functions, or
-`valid` callbacks), typekin decides at expansion, per operation and
-right-hand-side type and at every pointer width, whether every result is valid.
-Proven operations compile to the bare primitive operation and document "Cannot
-fail validation"; the rest keep their check. The `proven` flag runs this
-analysis: it is on by default for `u8` and `i8`, and wider integers opt in with
-`with = [proven]` (`without = [proven]` turns it off for 8-bit types). `prove`
-makes this a contract, implies `proven`, and fails expansion with a
+Operations that cannot leave the domain skip the check. For every integer,
+typekin decides at expansion, per operation and right-hand-side type and at
+every pointer width, whether every result is valid. A proof needs written
+evidence for the operation and runs when each domain has at most 8 intervals at
+every width; `with = [proven]` raises that to 16 and `without = [proven]` turns
+proofs off. `valid` callbacks are opaque to it. Proven operations compile
+without validation and document "Cannot fail validation"; a proof also drops the
+overflow or division-by-zero test the domain rules out. The rest keep their
+check. Below `panic_at = anything` and under `enforcement = lax` nothing is
+proven. `prove` lists operations that must be proven and fails expansion with a
 counterexample:
 
 ```rust
 #[typekin::integral(domain = ..=100, prove = [math_div, math_rem, midpoint])]
 pub struct Percent(u8);
 
-#[typekin::integral(with = [proven], domain = 1..=1023 | 49_152..=65_535)]
+#[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
 pub struct Port(u16);
 ```
 
@@ -246,8 +247,73 @@ error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 ```
 
 `Port | Port` is proven here, but `Port | u16` is not, so it keeps its check.
-Without `with = [proven]`, both validate. The runnable
-[proofs example](examples/my_proven.rs) uses both types.
+The runnable [proofs example](examples/my_proven.rs) uses both types.
+
+### Who checks: `enforcement` and `panic_at`
+
+Two wrapper-wide keys decide what happens on failure. `panic_at` decides which
+failures surface as `Result` instead of a panic; a function never changes its
+signature, so below `anything` a form that would have to panic is omitted:
+
+| `panic_at`   | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS |
+|--------------|------------|-----------------------|-------------------|------------------------|
+| `anything`   | panics     | panics                | panics            | panics                 |
+| `arithmetic` | `Err`      | `Err`                 | panics            | panics                 |
+| `overflow`   | `Err`      | `Err`                 | `Err`             | panics                 |
+| `nothing`    | `Err`      | `Err`                 | `Err`             | `Err`                  |
+
+`enforcement = lax | invariant | strict` (default `invariant`) decides who
+checks a failure that panics, and when:
+
+| Failure that panics                      | `lax`                        | `invariant`                  | `strict`                   |
+|------------------------------------------|------------------------------|------------------------------|----------------------------|
+| validation, `sequential` overflow        | typekin, debug builds only   | typekin, every build         | typekin, every build       |
+| `/ 0`, `MIN / -1` (class A, §2.1)        | rustc, every build           | rustc, every build           | typekin first, every build |
+| overflow, shift ≥ BITS (class B, §2.1)   | rustc, per `overflow-checks` | rustc, per `overflow-checks` | typekin first, every build |
+
+Class A panics in every build; class B only with `overflow-checks`, which
+release builds turn off, so `invariant` arithmetic wraps there. `strict` tests
+every precondition first, in every build, and panics with typekin's message
+(`Ticket: arithmetic overflow`). `lax` is the release-build catch: validation on
+panicking paths compiles away, so a value can lie outside its domain. A `lax`
+type publishes no domain (it cannot be a `Within` or `typekin` friend source)
+and gets neither enum storage nor `unsafe` code. A failure reported as `Err` is
+always checked, so `lax` below `panic_at = anything` is an error.
+
+```rust
+#[typekin::integral(domain = ..=100, enforcement = strict)]
+pub struct Percent(u8);
+
+fn main() {
+    let ninety = Percent::try_make(90).unwrap();
+    // The fallible form of every operation, typed as in `core`:
+    assert_eq!(ninety.checked_add(ninety), None);
+    assert_eq!(ninety.checked_add(5u8).map(Percent::raw), Some(95));
+    // The regular form panics, in every build, on overflow or validation:
+    assert_eq!((ninety + 5u8).raw(), 95);
+}
+```
+
+Every operation that can fail has a `checked_op` form returning `Option<T>`,
+where `T` is the operation's output (`Self`, or the `produce` target), and
+`None` for overflow, division by zero, and an invalid result alike.
+`with = checked_all` adds checked forms for the operations that cannot fail.
+Beside it there is one regular form: the trait impl (`a + b`, `-a`, `a += b`; no
+inherent `add()`) or, without a trait, the named method (`pow()`).
+
+### Generated `unsafe` code
+
+Integral wrappers default to `unsafe_code = allow`: where a validation has run
+or a proof holds, generated code tells LLVM the domain with `unsafe`
+(`assert_unchecked` on reads, `NonZero::new_unchecked`, `unchecked_add` for
+proven operations, `transmute` into enum storage). Each fact is
+`debug_assert!`ed first. The catch: a value outside its domain, which only your
+own `unsafe` code (`transmute`, FFI, `bytemuck`) can build, is undefined
+behavior at its first read or construction instead of an invalid but defined
+value. `unsafe_code = deny` restores fully safe generated code. `lax` defaults
+to `deny` and rejects `allow`; floats, facets, and text reject the key; packed
+records accept it and change nothing. rustc does not lint `unsafe` from an
+external proc macro, so a `#![forbid(unsafe_code)]` crate still compiles.
 
 ## Friendship
 
@@ -260,19 +326,38 @@ friends are declared explicitly. Conversions consume their inputs. Text equality
 and ordering remain same-type operations; integral comparisons against another
 type require a `Rel` friend.
 
-### Blind-trust friend construction
+### Friends with a typekin domain
 
-Friends without `unsafe` are untrusted. Integral and text `of` validate their
-converted values and panic if invalid. `unsafe` implies `Make` and skips only
-that friend-construction validation, through the generated `_blind_trust`
-constructor: the friend author must prove the converted value is already valid.
-`with = with_blind_trust` emits `_blind_trust` without an `unsafe` friend, for
-code in the defining module that has already established validity.
+Integral and text `of` validate a friend's converted value and panic if it is
+invalid. Marking the friend as a typekin type,
+`friend = typekin _(Source) -> Make`, lets construction skip each check of the
+target's validation that the source's published domain already implies, and
+validate the rest; partial overlap is fine. rustc decides per check at compile
+time. `Math` and `Bit` imply `Make` and take the marker too.
 
-`unsafe` does not imply `Math`, `Bit`, or `Rel`. Validating constructors and
-math/bitwise operation results still validate, including operations with a
-blind-trust friend as the right-hand operand. Text `unsafe` friends require an
-explicit conversion returning `String`, just like explicit `Make` friends.
+```rust
+#[typekin::integral(domain = 1..=10)]
+pub struct Small(u8);
+
+// `1..=100` is implied by `Small`; `!{50}` folds away too.
+#[typekin::integral(
+    domain = 1..=100 & !{50},
+    friend = typekin _(Small) -> Make,
+)]
+pub struct Score(u8);
+
+fn main() {
+    assert_eq!(Score::of(Small::try_make(7).unwrap()).raw(), 7);
+}
+```
+
+The source's domain is trusted: a source value that user `unsafe` code built
+outside it is not checked again, and under `unsafe_code = allow` it is undefined
+behavior. Primitive sources, `lax` sources, and sources built with
+`without = within_source` are errors. For text, `typekin _(Source) -> Make`
+converts through `Source::into_inner` and skips validation when every literal of
+the source's `domain` is in the target's; a target with `valid` callbacks always
+validates.
 
 Standalone `friends` generates `Self::of` for the relationship and every
 declared friend; targets provide `fn of_parts(relation) -> Self`, and `scope`
@@ -304,10 +389,11 @@ pub struct Byte(u16);
 Sources are integral wrappers, bitflag value types, packed records, or primitive
 integers. Wrappers publish hidden constants for the proof unless
 `without = within_source`. `Within` converts through the raw value, so it takes
-no explicit conversion and cannot be combined with `unsafe`. `valid` callbacks
-are opaque to the proof except for 8-bit sources, whose validation table rustc
-checks against the target's own validation. Generic targets prove where they are
-instantiated, so `cargo build`, not `cargo check`, reports their failures.
+no explicit conversion. It is the `typekin` marker plus the requirement that
+nothing is left to check. `valid` callbacks are opaque to the proof except for
+8-bit sources, whose validation table rustc checks against the target's own
+validation. Generic targets prove where they are instantiated, so `cargo build`,
+not `cargo check`, reports their failures.
 
 ## Hiding (`hide_in`)
 
@@ -462,6 +548,17 @@ When the domain excludes zero, the generated private field uses the matching
 constraint and selects that storage even when no `domain` is declared.
 `without = [non_zero]` opts out of `NonZero*` storage only: it leaves the
 declared domain and its validation unchanged.
+
+A private validated field whose domain hull holds at most 256 values at every
+pointer width, narrower than the raw type, is stored as a generated
+`__{Type}Storage` enum by default, so rustc knows the range; `size_of` is
+unchanged. `without = enum_storage` turns it off. Under `unsafe_code = deny` or
+`enforcement = lax` it is off unless `with = enum_storage` asks for it (then up
+to 4096 values), and an explicit `with = as_ref_` keeps the primitive. Bitflag
+value types take it only on request. `with = narrow_storage` instead stores the
+narrowest primitive of the same signedness that holds the hull, which changes
+`size_of`; bitflag values reject it. `raw()` always returns the declared
+primitive.
 
 ```rust
 #[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
@@ -672,10 +769,8 @@ with `wrapping` uses `Wrapping<NonZeroP>` while `raw()` and all public
 conversion, parsing, and serialization APIs continue to use `P`.
 
 Physical storage rewriting requires a private tuple field. A configured
-`get_raw` accessor must still return `P`. Blind-trust friends may bypass
-semantic validation but cannot construct zero in `NonZero*` storage. A custom
-`_or_panic` constructor (`without = fn_or_panic`) is therefore unavailable when
-nonzero storage is selected.
+`get_raw` accessor must still return `P`. A custom `_or_panic` constructor
+(`without = fn_or_panic`) is unavailable when nonzero storage is selected.
 
 `profile` accepts one profile or an ordered list. Resolution starts from the
 default integral profile, then applies each profile's defaults and body in list
@@ -796,12 +891,13 @@ impl Example {
 }
 ```
 
-Capabilities are explicit: `Make` gates `of`, `Bit` gates bitwise operations,
-and `Math` enables construction, arithmetic, and bitwise operations. `Rel`
-enables `==`, `!=`, `<`, `<=`, `>`, and `>=` against `Copy` friends. `Within`
-grants `Make` without validation once proven (see "Proven friendship"). Integral
-friends with no `->` capability clause default to `Math`; write `-> []` to grant
-no capabilities.
+Capabilities are explicit: `Make` gates `of`, `Bit` gates bitwise operations and
+implies `Make`, and `Math` enables construction, arithmetic, and bitwise
+operations. Every implied `Make` validates the friend's value unless the friend
+is marked `typekin`. `Rel` enables `==`, `!=`, `<`, `<=`, `>`, and `>=` against
+`Copy` friends. `Within` grants `Make` without validation once proven (see
+"Proven friendship"). Integral friends with no `->` capability clause default to
+`Math`; write `-> []` to grant no capabilities.
 
 ### Embedded marker trees
 
@@ -879,7 +975,8 @@ The catches:
 - There are no bitwise operations, `non_zero` storage, `Step`, or circular,
   delta, sequential, and wrapping profiles. `Math` friends grant arithmetic and
   `Make` only. Primitive `Make` friends convert with `as` and may round; `Rel`
-  and `Math` friends must convert exactly.
+  and `Math` friends must convert exactly. `typekin` friends and `unsafe_code`
+  are rejected; generated float code is always safe.
 - `Neg` and `abs` skip validation when the domain makes the result valid by
   construction (`-1.0..=1.0` for `Neg`; also `0.0..` for `abs`). Signed integers
   get `Neg` the same way; unsigned integers have none.
@@ -897,6 +994,15 @@ generated paths use `::std::{string::String, vec::Vec}`. Set `std = false` to
 use the corresponding `::alloc` paths. Text needs the allocator crate in scope
 when not using std. Unlike other types, `Display` is generated by default for
 `text`; use `without = [display]` to opt out.
+
+Text takes `enforcement`. Under `lax`, panicking ingress (text `+`, friend `of`,
+`with = default_or_panic`) validates only with debug assertions, so a release
+build can hold a value outside the domain. Under `strict`, `try_insert`,
+`try_insert_str`, `try_replace_range`, `try_truncate`, and `try_remove` test
+their index first and panic with
+`Tag: index outside the text or inside a character` instead of `String`'s
+message. Text has no `unsafe_code` key; `typekin` text friends are described
+under [Friendship](#friends-with-a-typekin-domain).
 
 ```rust
 extern crate alloc;
@@ -1065,7 +1171,8 @@ field docs and visibility carry over to the accessors.
   (de)serializes it. `without = debug`, `eq`, `hash`, and `values_struct` remove
   those items.
 - There are no operators or conversions besides `raw`. Integral keys such as
-  `domain`, `valid`, `friend`, and `profile` are rejected.
+  `domain`, `valid`, `friend`, and `profile` are rejected; `enforcement` and
+  `unsafe_code` are accepted and change nothing.
 - Under the default `konst = stable`, the accessors are `const`, so each wrapper
   field type needs a const `try_make`; a field declared with `konst = none`
   needs `konst = none` on the record too.
@@ -1095,13 +1202,14 @@ lists in [integral](src/integral_cfg.rs), [bitflag](src/bitflag.rs),
 `konst = stable`. Set `konst = none` to disable optional const flags, or
 `konst = nightly` to enable const trait implementations and nightly-only integer
 operations. For integral, float, and bitflag, `stable` makes checked
-construction, raw value access, and core integer and float methods const. For
-packed records, it also makes `make`, `fields`, the getters, and the setters
-const. For text, it enables const read-only accessors; `nightly` additionally
-enables supported owned construction and conversion. Enabling Typekin's
-`nightly` Cargo feature changes the default to `konst = nightly`, and
-`with`/`without` accept individual `konst_*` flags (except on `packed`, which
-takes `konst` only).
+construction, raw value access, and core integer and float methods const. A
+`checked_op` form is `const` exactly when its operator is, so it needs
+`konst = nightly`. For packed records, it also makes `make`, `fields`, the
+getters, and the setters const. For text, it enables const read-only accessors;
+`nightly` additionally enables supported owned construction and conversion.
+Enabling Typekin's `nightly` Cargo feature changes the default to
+`konst = nightly`, and `with`/`without` accept individual `konst_*` flags
+(except on `packed`, which takes `konst` only).
 
 Full integral const generation requires `konst = nightly`. Until the relevant
 const features stabilize, it remains nightly-only. These gates are sufficient

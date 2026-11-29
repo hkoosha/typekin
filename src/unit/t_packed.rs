@@ -250,7 +250,8 @@ mod configuration {
     }
 }
 
-/// `enforcement` is accepted and leaves the expansion alone.
+/// `enforcement` and `unsafe_code` are accepted and leave the expansion
+/// alone.
 #[cfg(test)]
 mod enforcement {
     use super::expand::{
@@ -275,6 +276,18 @@ mod enforcement {
     #[test]
     fn strict_leaves_the_expansion_unchanged() {
         let it = "repr = u32, enforcement = strict";
+        assert_eq!(expanded(it, RECORD), expanded(CONFIG, RECORD), "{it}");
+    }
+
+    #[test]
+    fn allowed_unsafe_code_leaves_the_expansion_unchanged() {
+        let it = "repr = u32, unsafe_code = allow";
+        assert_eq!(expanded(it, RECORD), expanded(CONFIG, RECORD), "{it}");
+    }
+
+    #[test]
+    fn denied_unsafe_code_leaves_the_expansion_unchanged() {
+        let it = "repr = u32, unsafe_code = deny";
         assert_eq!(expanded(it, RECORD), expanded(CONFIG, RECORD), "{it}");
     }
 }

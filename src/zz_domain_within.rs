@@ -96,6 +96,8 @@ pub(crate) enum Opaque {
     Evaluations(u128),
     /// Pieces after merging, above `MAX_PIECES`.
     Pieces(usize),
+    /// `enforcement = lax`: release builds hold values outside the domain.
+    Lax,
 }
 
 impl Opaque {
@@ -128,6 +130,10 @@ impl Opaque {
                 "`{ty}`'s domain has {pieces} pieces, above the subdomain \
                 proof limit of {MAX_PIECES}"
             ),
+            Self::Lax => format!(
+                "`{ty}` has `enforcement = lax`, so release builds can hold \
+                values outside its domain"
+            ),
         };
     }
 
@@ -155,6 +161,11 @@ impl Opaque {
                 "the domain has {pieces} pieces, above the limit of \
                 {MAX_PIECES}"
             ),
+            Self::Lax => {
+                "`enforcement = lax` leaves the domain unchecked in release \
+                builds"
+                    .to_string()
+            }
         };
     }
 }
@@ -303,10 +314,43 @@ impl ResolvedDomain {
         return sample(node, width, (&starts, max), modulus);
     }
 
+    /// Each top-level conjunct's values at `width` as a form, in
+    /// `conjuncts` order: a `typekin` friend skips each one its own form
+    /// lies in.
+    pub(crate) fn conjunct_values(
+        &self,
+        width: Width,
+    ) -> Vec<Result<Form, Opaque>> {
+        return self
+            .conjuncts(width)
+            .iter()
+            .map(|it| self.node_values(it, width))
+            .collect();
+    }
+
+    /// The values `node`, at `width`, admits.
+    fn node_values(
+        &self,
+        node: &RNode,
+        width: Width,
+    ) -> Result<Form, Opaque> {
+        let (starts, modulus) = self.node_segments(node, width)?;
+        let max = self.subject.at(width).max;
+        return sample(node, width, (&starts, max), modulus);
+    }
+
     /// The segment starts at `width`, from the type's minimum, and the
     /// modulus every leaf repeats with inside a segment.
     pub(crate) fn segments(
         &self,
+        width: Width,
+    ) -> Result<(Vec<Int>, u128), Opaque> {
+        return self.node_segments(&self.per_width[width.index()], width);
+    }
+
+    fn node_segments(
+        &self,
+        node: &RNode,
         width: Width,
     ) -> Result<(Vec<Int>, u128), Opaque> {
         let ty = self.subject.at(width);
@@ -316,7 +360,7 @@ impl ResolvedDomain {
             ty,
             width,
         };
-        shape.visit(&self.per_width[width.index()])?;
+        shape.visit(node)?;
         let mut starts = vec![ty.min];
         starts.extend(
             shape

@@ -103,21 +103,6 @@ mod tests {
     }
 
     #[test]
-    fn blind_trust_constructor_consumes_friend_and_still_calls_of_relation() {
-        let source = OwnedTitle(String::from("owned title"));
-        let document = construct_blind_trust_title(source);
-        assert_eq!(blind_trust_title(&document), "OWNED TITLE");
-        let relation = String::from("owned relation");
-        assert_eq!(
-            blind_trust_title(&BlindTrustDocument::of(relation)),
-            "OWNED RELATION"
-        );
-        assert_panics(|| {
-            construct_blind_trust_title(OwnedTitle(String::new()))
-        });
-    }
-
-    #[test]
     fn wildcard_capability_bounds_preserve_owned_qualified_conversion() {
         let drops = std::rc::Rc::new(std::cell::Cell::new(0));
         let source = InspectorSource {

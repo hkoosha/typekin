@@ -555,14 +555,24 @@ pub const WITHIN_OPERATIONS: &[Operation] = &[
         "raw_within_reported",
         "wrapped_within_reported",
     ),
+    Operation::new(
+        "typekin friend implied",
+        "raw_typekin_implied",
+        "wrapped_typekin_implied",
+    ),
 ];
 
-/// A validated friend of the same pair: the check stays.
+/// Validated friends of the same pairs: the checks stay.
 pub const WITHIN_CONTROL_OPERATIONS: &[Operation] = &[
     Operation::new(
         "validated score",
         "raw_within_score",
         "wrapped_within_validated",
+    ),
+    Operation::new(
+        "unmarked typekin friend",
+        "raw_typekin_implied",
+        "wrapped_typekin_unmarked",
     ),
 ];
 
@@ -606,4 +616,133 @@ pub const ERROR_OPERATIONS: &[Operation] = &[
         "wrapped_error_from_str",
     ),
     Operation::new("error add", "raw_error_add", "wrapped_error_add"),
+];
+
+pub const STEP_OPERATIONS: &[Operation] = &[
+    Operation::new("step forward", "raw_step_forward", "wrapped_step_forward"),
+    Operation::new(
+        "step backward",
+        "raw_step_backward",
+        "wrapped_step_backward",
+    ),
+];
+
+pub const ENFORCEMENT_OPERATIONS: &[Operation] = &[
+    Operation::new("strict add", "raw_strict_add", "wrapped_strict_add"),
+    Operation::new("strict div", "raw_strict_div", "wrapped_strict_div"),
+    Operation::new(
+        "strict wrapping rem",
+        "raw_strict_wrapping_rem",
+        "wrapped_strict_wrapping_rem",
+    ),
+    Operation::new("lax mul", "raw_lax_mul", "wrapped_lax_mul"),
+    Operation::new(
+        "lax sequential sub",
+        "raw_lax_sequential_sub",
+        "wrapped_lax_sequential_sub",
+    ),
+    Operation::new(
+        "lax NaN-free float add",
+        "raw_lax_float_add",
+        "wrapped_lax_float_add",
+    ),
+    Operation::new(
+        "strict neg proven",
+        "raw_strict_proven_neg",
+        "wrapped_strict_proven_neg",
+    ),
+    Operation::new(
+        "strict NonZero div",
+        "raw_strict_non_zero_div",
+        "wrapped_strict_non_zero_div",
+    ),
+];
+
+/// Enum storage and the `unsafe` forms: typekin's default equals
+/// hand-written code that states the domain to LLVM.
+pub const STORAGE_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "enum storage index",
+        "raw_storage_index",
+        "wrapped_storage_index",
+    ),
+    Operation::new(
+        "enum storage divisor",
+        "raw_storage_divisor",
+        "wrapped_storage_divisor",
+    ),
+    Operation::new(
+        "enum storage validation",
+        "raw_storage_halve",
+        "wrapped_storage_halve",
+    ),
+    Operation::new(
+        "assumed hull index",
+        "raw_assumed_index",
+        "wrapped_assumed_index",
+    ),
+];
+
+/// The same code under `unsafe_code = deny`: the checks stay.
+pub const STORAGE_CONTROL_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "safe index",
+        "raw_storage_index",
+        "wrapped_storage_index_safe",
+    ),
+    Operation::new(
+        "safe divisor",
+        "raw_storage_divisor",
+        "wrapped_storage_divisor_safe",
+    ),
+    Operation::new(
+        "safe validation",
+        "raw_storage_halve",
+        "wrapped_storage_halve_safe",
+    ),
+    Operation::new(
+        "safe hull index",
+        "raw_assumed_index",
+        "wrapped_assumed_index_safe",
+    ),
+];
+
+/// Typekin's default against the same code under `unsafe_code = deny`:
+/// the `unsafe` forms are never longer than the safe output.
+pub const STORAGE_DEFAULT_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "default index",
+        "wrapped_storage_index_safe",
+        "wrapped_storage_index",
+    ),
+    Operation::new(
+        "default divisor",
+        "wrapped_storage_divisor_safe",
+        "wrapped_storage_divisor",
+    ),
+    Operation::new(
+        "default validation",
+        "wrapped_storage_halve_safe",
+        "wrapped_storage_halve",
+    ),
+    Operation::new(
+        "default hull index",
+        "wrapped_assumed_index_safe",
+        "wrapped_assumed_index",
+    ),
+    Operation::new(
+        "default NonZero construction",
+        "wrapped_storage_count_safe",
+        "wrapped_storage_count",
+    ),
+    Operation::new(
+        "default proven sum",
+        "wrapped_storage_sum_safe",
+        "wrapped_storage_sum",
+    ),
+    Operation::new(
+        "default proven quotient",
+        "wrapped_storage_quotient_safe",
+        "wrapped_storage_quotient",
+    ),
 ];

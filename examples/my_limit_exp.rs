@@ -113,7 +113,14 @@ mod __reply_payload_limit {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> usize {
-                return self.0.get();
+                return {
+                    let raw = self.0.get();
+                    #[allow(unused_comparisons)]
+                    let held = 1 <= raw && raw <= 65535;
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -215,13 +222,14 @@ mod __reply_payload_limit {
                     let __typekin_domain_valid = value >= 1 && value <= 65535;
                     __typekin_domain_valid
                 } {
-                    Ok(Self(match core::num::NonZeroUsize::new(value) {
-                        Some(value) => value,
-                        None => {
+                    Ok(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!(
                                 "ReplyPayloadLimit: zero cannot be stored"
                             )
                         }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
                     }))
                 }
                 else {
@@ -238,34 +246,31 @@ mod __reply_payload_limit {
             where
                 F: FnOnce(usize) -> usize,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!(
-                            "ReplyPayloadLimit: map result not in 1..=65535"
-                        )
-                    }
+                let value = function(Self::raw(self));
+                return if {
+                    #[cfg(target_pointer_width = "16")]
+                    let __typekin_domain_valid = value >= 1;
+                    #[cfg(target_pointer_width = "32")]
+                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    #[cfg(target_pointer_width = "64")]
+                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    __typekin_domain_valid
+                } {
+                    Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ReplyPayloadLimit: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
+                    })
+                }
+                else {
+                    core::panic!(
+                        "ReplyPayloadLimit: map result not in 1..=65535"
+                    )
                 };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: usize,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: usize,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
             }
             #[inline(always)]
             #[track_caller]
@@ -279,13 +284,14 @@ mod __reply_payload_limit {
                     let __typekin_domain_valid = it >= 1 && it <= 65535;
                     __typekin_domain_valid
                 } {
-                    Ok(Self(match core::num::NonZeroUsize::new(it) {
-                        Some(value) => value,
-                        None => {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!(
                                 "ReplyPayloadLimit: zero cannot be stored"
                             )
                         }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
                     }))
                 }
                 else {
@@ -305,13 +311,14 @@ mod __reply_payload_limit {
                     let __typekin_domain_valid = it >= 1 && it <= 65535;
                     __typekin_domain_valid
                 } {
-                    Self(match core::num::NonZeroUsize::new(it) {
-                        Some(value) => value,
-                        None => {
+                    Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!(
                                 "ReplyPayloadLimit: zero cannot be stored"
                             )
                         }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
                     })
                 }
                 else {
@@ -338,11 +345,12 @@ mod __reply_payload_limit {
                     },
                     "typekin closure proof violated",
                 );
-                return Self(match core::num::NonZeroUsize::new(it) {
-                    Some(value) => value,
-                    None => {
+                return Self({
+                    let value = it;
+                    if cfg!(debug_assertions) && value == 0 {
                         core::panic!("ReplyPayloadLimit: zero cannot be stored")
                     }
+                    unsafe { core::num::NonZeroUsize::new_unchecked(value) }
                 });
             }
             #[doc(hidden)]
@@ -358,10 +366,82 @@ mod __reply_payload_limit {
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> usize {
-                return self.0.get();
+                return {
+                    let raw = self.0.get();
+                    #[allow(unused_comparisons)]
+                    let held = 1 <= raw && raw <= 65535;
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn __typekin_within_v1_read(
+                value: usize
+            ) -> Option<Self> {
+                return if {
+                    #[cfg(target_pointer_width = "16")]
+                    let __typekin_domain_valid = value >= 1;
+                    #[cfg(target_pointer_width = "32")]
+                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    #[cfg(target_pointer_width = "64")]
+                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    __typekin_domain_valid
+                } {
+                    Some(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ReplyPayloadLimit: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn _make(value: usize) -> Option<Self> {
+                return if {
+                    #[cfg(target_pointer_width = "16")]
+                    let __typekin_domain_valid = value >= 1;
+                    #[cfg(target_pointer_width = "32")]
+                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    #[cfg(target_pointer_width = "64")]
+                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    __typekin_domain_valid
+                } {
+                    Some(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ReplyPayloadLimit: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn _make_proven(value: usize) -> Option<Self> {
+                return Some(Self::_proven(value));
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -387,13 +467,14 @@ mod __reply_payload_limit {
                     let __typekin_domain_valid = value >= 1 && value <= 65535;
                     __typekin_domain_valid
                 } {
-                    Ok(Self(match core::num::NonZeroUsize::new(value) {
-                        Some(value) => value,
-                        None => {
+                    Ok(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!(
                                 "ReplyPayloadLimit: zero cannot be stored"
                             )
                         }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
                     }))
                 }
                 else {
@@ -475,7 +556,17 @@ mod __reply_payload_limit {
             ) -> core::fmt::Result {
                 return f
                     .debug_tuple("ReplyPayloadLimit")
-                    .field(&self.0.get())
+                    .field(&{
+                        let raw = self.0.get();
+                        #[allow(unused_comparisons)]
+                        let held = 1 <= raw && raw <= 65535;
+                        debug_assert!(
+                            held,
+                            "typekin storage invariant violated"
+                        );
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
+                    })
                     .finish();
             }
         }
@@ -487,7 +578,20 @@ mod __reply_payload_limit {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0.get(), state);
+                return core::hash::Hash::hash(
+                    &{
+                        let raw = self.0.get();
+                        #[allow(unused_comparisons)]
+                        let held = 1 <= raw && raw <= 65535;
+                        debug_assert!(
+                            held,
+                            "typekin storage invariant violated"
+                        );
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
+                    },
+                    state,
+                );
             }
         }
         impl Eq for ReplyPayloadLimit {}

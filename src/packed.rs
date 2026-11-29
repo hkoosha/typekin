@@ -53,6 +53,7 @@ use crate::integral_cfg::{
     IntegralFlags,
     IntegralName,
     NonZeroPolicy,
+    UnsafeCode,
 };
 use crate::zz_domain_within::{
     emit_check,
@@ -620,6 +621,7 @@ impl Maker {
         let mut taken = INTEGRAL_FNS.map(str::to_string).to_vec();
         taken.push(self.integral.get(IntegralName::OrPanic).to_string());
         taken.push(self.integral.get(IntegralName::WithinRawFn).to_string());
+        taken.push(self.integral.get(IntegralName::WithinReadFn).to_string());
         if self.cfg.flags.has(PackedFlag::ValuesStruct) {
             taken.push(self.names.get(PackedName::MakeFn).to_string());
             taken.push(self.names.get(PackedName::FieldsFn).to_string());
@@ -720,7 +722,7 @@ impl Maker {
     }
 
     /// A wrapper field's raw value from its bits of `raw`, as its
-    /// `try_make` takes it: sign-extended when its raw type is signed.
+    /// constructors take it: sign-extended when its raw type is signed.
     fn wrapper_raw(
         &self,
         field: &Field,
@@ -912,7 +914,8 @@ impl Maker {
 
     /// `#[track_caller]` for a function that reads `fields`: a wrapper
     /// field's getter re-checks its bits through the field type's
-    /// `try_make` and panics on an `Err`.
+    /// `__typekin_within_v1_read` (validation, guarded where the field type
+    /// is `enforcement = lax`) and panics on `None`.
     fn track_read<'a>(
         fields: impl IntoIterator<Item = &'a Field>
     ) -> Option<TokenStream> {
@@ -987,8 +990,9 @@ impl Maker {
             Shape::Primitive(_) => quote! { return (raw >> #lo) as #ty; },
             Shape::Wrapper => {
                 let value = self.wrapper_raw(field, &raw);
-                let value = crate::zz_lib::unwrap_or_panic(
-                    quote! { <#ty>::try_make(#value) },
+                let read = self.integral.get(IntegralName::WithinReadFn);
+                let value = crate::zz_lib::fail_on_none(
+                    quote! { <#ty>::#read(#value) },
                     "typekin packed field invariant violated",
                 );
                 quote! { return #value; }
@@ -1408,6 +1412,11 @@ impl Cfg {
             // Accepted and ignored: a record has no operations to check.
             Key::Enforcement => {
                 let _: Enforcement = parse_choice(rest)?;
+            }
+            // Accepted and ignored: a record's generated code has no
+            // `unsafe` form.
+            Key::UnsafeCode => {
+                let _: UnsafeCode = parse_choice(rest)?;
             }
             Key::With | Key::Without => {
                 reject_integral_flags(rest)?;

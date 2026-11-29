@@ -2,15 +2,17 @@
 //! valid, decided per pointer width with interval arithmetic over the
 //! resolved domain.
 //!
-//! A domain is eligible when, at every width, it is a union of intervals on
-//! the value itself. Each operand interval is split at zero, every pair of
-//! sub-intervals gets a sound result hull (exact corners where the operation
-//! is monotone on the pair), the arithmetic policy maps the hull into the
-//! type, and the operation is proven when every hull lies in one domain
-//! interval. A wrong proof lets release builds store an invalid value, so
-//! every rule must stay a sound over-approximation; anything else is "not
-//! proven". When the proof fails, concrete operands near interval endpoints
-//! are evaluated exactly to find a counterexample.
+//! A domain is eligible when, at every width, its values are a union of
+//! intervals: written as intervals on the value itself, or with holes and
+//! lenses whose exact form (`ResolvedDomain::values`) has modulus 1. Each
+//! operand interval is split at zero, every pair of sub-intervals gets a
+//! sound result hull (exact corners where the operation is monotone on the
+//! pair), the arithmetic policy maps the hull into the type, and the
+//! operation is proven when every hull lies in one domain interval. A wrong
+//! proof lets release builds store an invalid value, so every rule must
+//! stay a sound over-approximation; anything else is "not proven". When the
+//! proof fails, concrete operands near interval endpoints are evaluated
+//! exactly to find a counterexample.
 
 use proc_macro2::TokenStream;
 
@@ -89,10 +91,11 @@ pub(crate) enum Rhs {
 pub(crate) enum Closure {
     /// Every result of a valid operand is valid, at every pointer width.
     Proven,
-    /// The domain is not a union of plain intervals on the value; holds the
-    /// first opaque atom rendered approximately as written (e.g. `!{10}`,
-    /// `mul(3)`, `!mul(3)`, `unsigned_abs in ..=1000`, `is_power_of_two`,
-    /// `!(...)`).
+    /// The domain's values are not a union of intervals that typekin can
+    /// derive (plain intervals, or a form of modulus 1); holds the first
+    /// atom that is not a plain interval, rendered approximately as written
+    /// (e.g. `mul(3)`, `!mul(3)`, `rem_euclid(16) in {3}`, `count_ones in
+    /// {1}`).
     Ineligible(String),
     /// A concrete counterexample: operands in range, result outside the
     /// domain. `all_widths`: the same operands give the same invalid result
@@ -106,6 +109,112 @@ pub(crate) enum Closure {
     },
     /// No proof and no counterexample found: results may reach `lo..=hi`.
     Unknown { lo: Int, hi: Int, width: Width },
+    /// The combination of operation, policy and right-hand side has no
+    /// written evidence (`EVIDENCE`), so it is never proven.
+    Unevidenced,
+}
+
+/// One row of written evidence: the combinations of an operation, the
+/// policies and the right-hand sides its lemmas cover (ADR 0003, "written
+/// evidence").
+struct Evidence {
+    ops: &'static [ClosureOp],
+    policies: &'static [Policy],
+    rhs: &'static [Rhs],
+}
+
+/// The combinations with written evidence. Only these may be proven. Each
+/// lemma holds under every policy (E8 maps a hull through each), so a row
+/// lists the operations it covers and their right-hand sides.
+const EVIDENCE: &[Evidence] = {
+    use ClosureOp::*;
+    use Policy::*;
+    use Rhs::*;
+    const EVERY: &[Policy] = &[
+        Checked,
+        Wrapping,
+        Saturating,
+    ];
+    &[
+        // E1-E3, E8.
+        Evidence {
+            ops: &[
+                Add,
+                Sub,
+                Mul,
+                Div,
+                DivEuclid,
+                Midpoint,
+            ],
+            policies: EVERY,
+            rhs: &[
+                SameDomain,
+                Full,
+            ],
+        },
+        // E1, E2, E4, E8.
+        Evidence {
+            ops: &[
+                Rem,
+                RemEuclid,
+            ],
+            policies: EVERY,
+            rhs: &[
+                SameDomain,
+                Full,
+            ],
+        },
+        // E1, E2, E5, E8.
+        Evidence {
+            ops: &[
+                BitAnd,
+                BitOr,
+                BitXor,
+            ],
+            policies: EVERY,
+            rhs: &[
+                SameDomain,
+                Full,
+            ],
+        },
+        // E1, E2, E6, E8: E6 bounds any set of amounts.
+        Evidence {
+            ops: &[
+                Shr,
+                UnboundedShr,
+            ],
+            policies: EVERY,
+            rhs: &[
+                Shift,
+                SameDomain,
+                Full,
+            ],
+        },
+        // E1, E2, E7, E8.
+        Evidence {
+            ops: &[
+                Neg,
+                Not,
+                Abs,
+                Isqrt,
+            ],
+            policies: EVERY,
+            rhs: &[Unary],
+        },
+    ]
+};
+
+/// Whether written evidence covers `op` under `policy` with `rhs`.
+fn evidenced(
+    op: ClosureOp,
+    policy: Policy,
+    rhs: Rhs,
+) -> bool {
+    return EVIDENCE.iter().any(|it| {
+        return it.ops.contains(&op)
+            && it.policies.contains(&policy)
+            && it.rhs.contains(&rhs);
+    });
 }
 
 impl ClosureOp {
@@ -310,7 +419,7 @@ pub(crate) fn eval(
 
 impl ResolvedDomain {
     /// Every result of `op` on valid operands is valid at every width, a
-    /// counterexample, or neither.
+    /// counterexample, or neither; never proven without written evidence.
     pub(crate) fn closure(
         &self,
         op: ClosureOp,
@@ -323,6 +432,9 @@ impl ResolvedDomain {
             Rhs::SameDomain | Rhs::Full => {
                 assert!(!op.is_unary(), "{op:?} is unary");
             }
+        }
+        if !evidenced(op, policy, rhs) {
+            return Closure::Unevidenced;
         }
 
         let mut domains = Vec::with_capacity(Width::COUNT);
@@ -369,15 +481,105 @@ impl ResolvedDomain {
         });
     }
 
-    /// The domain at `width` as intervals on the value, or the first atom
-    /// that is not one.
+    /// The domain's values at `width` as intervals: its plain intervals on
+    /// the value, else its exact form where that has modulus 1 (E15), else
+    /// the first atom that is not a plain interval. Holes and lenses count
+    /// the intervals they leave against the budget.
     fn intervals(
         &self,
         width: Width,
     ) -> Result<IntervalSet, String> {
         let ty = self.subject.at(width);
-        return intervals(&self.per_width[width.index()], ty)
-            .map(IntervalSet::new);
+        let atom = match intervals(&self.per_width[width.index()], ty) {
+            Ok(it) => return Ok(IntervalSet::new(it)),
+            Err(atom) => atom,
+        };
+        // A period above 1 is never read as intervals; skip its sampling.
+        if !self.segments(width).is_ok_and(|(_, modulus)| modulus == 1) {
+            return Err(atom);
+        }
+        return match self.values(width) {
+            Ok(form) if form.modulus == 1 => Ok(IntervalSet::new(
+                form.pieces.iter().map(|it| (it.lo, it.hi)).collect(),
+            )),
+            _ => Err(atom),
+        };
+    }
+
+    /// At every width, the domain is a union of intervals that `holds`
+    /// accepts with the width's type.
+    fn every_width(
+        &self,
+        holds: impl Fn(IntTy, &IntervalSet) -> bool,
+    ) -> bool {
+        return Width::ALL.into_iter().all(|width| {
+            let ty = self.subject.at(width);
+            return self.intervals(width).is_ok_and(|it| holds(ty, &it));
+        });
+    }
+
+    /// The most intervals the domain has at any width; `None` where they
+    /// are not a union of intervals.
+    pub(crate) fn interval_count(&self) -> Option<usize> {
+        let mut most = 0;
+        for width in Width::ALL {
+            most = most.max(self.intervals(width).ok()?.len());
+        }
+        return Some(most);
+    }
+
+    /// Every exact result of `op` on valid operands (`rhs`) lies in the
+    /// type at every width (E13): `op` cannot overflow, so its wrapping form
+    /// computes it exactly. A zero divisor yields nothing here; the caller
+    /// excludes it.
+    pub(crate) fn fits(
+        &self,
+        op: ClosureOp,
+        rhs: Rhs,
+    ) -> bool {
+        return self.every_width(|ty, domain| {
+            let right = match rhs {
+                Rhs::SameDomain => domain.clone(),
+                Rhs::Full => IntervalSet::new(vec![(ty.min, ty.max)]),
+                Rhs::Shift | Rhs::Unary => IntervalSet::new(Vec::new()),
+            };
+            let inside = |hull: Option<(Ext, Ext)>| {
+                return hull.is_none_or(|(lo, hi)| {
+                    return Ext::Exact(ty.min) <= lo
+                        && hi <= Ext::Exact(ty.max);
+                });
+            };
+            let right = operand_parts(op, &right);
+            return split(domain).into_iter().all(|a| match op.is_unary() {
+                true => inside(unary(op, ty, a)),
+                false => right.iter().all(|b| inside(binary(op, ty, a, *b))),
+            });
+        });
+    }
+
+    /// The domain rejects, at every width, the value `value` gives for that
+    /// width's type (0, `MIN`, -1), by exact membership (E14).
+    pub(crate) fn excludes_in(
+        &self,
+        value: impl Fn(IntTy) -> Int,
+    ) -> bool {
+        return Width::ALL.into_iter().all(|width| {
+            return !self.contains(value(self.subject.at(width)), width);
+        });
+    }
+
+    /// Every value of the domain lies in `lo(ty)..=hi(ty)` at every width
+    /// (E14).
+    pub(crate) fn within(
+        &self,
+        lo: impl Fn(IntTy) -> Int,
+        hi: impl Fn(IntTy) -> Int,
+    ) -> bool {
+        return self.every_width(|ty, domain| {
+            return domain
+                .iter()
+                .all(|(dl, dh)| lo(ty) <= *dl && *dh <= hi(ty));
+        });
     }
 }
 
@@ -593,17 +795,7 @@ impl Analysis {
             return Some(result);
         }
 
-        let rhs = match self.op.divides() {
-            true => split(rhs)
-                .into_iter()
-                .filter_map(|(lo, hi)| match lo == Int::NonNegative(0) {
-                    false => Some((lo, hi)),
-                    true => (hi != Int::NonNegative(0))
-                        .then_some((Int::NonNegative(1), hi)),
-                })
-                .collect::<Vec<_>>(),
-            false => split(rhs),
-        };
+        let rhs = operand_parts(self.op, rhs);
         for a in &lhs {
             if self.op.is_unary() {
                 self.settle(ty, unary(self.op, ty, *a), &mut result)?;
@@ -845,6 +1037,25 @@ fn split(intervals: &IntervalSet) -> Vec<(Int, Int)> {
         }
     }
     return result;
+}
+
+/// The right-hand operand's sign-split parts; a divisor's without zero,
+/// which yields nothing (E3).
+fn operand_parts(
+    op: ClosureOp,
+    rhs: &IntervalSet,
+) -> Vec<(Int, Int)> {
+    return match op.divides() {
+        true => split(rhs)
+            .into_iter()
+            .filter_map(|(lo, hi)| match lo == Int::NonNegative(0) {
+                false => Some((lo, hi)),
+                true => (hi != Int::NonNegative(0))
+                    .then_some((Int::NonNegative(1), hi)),
+            })
+            .collect(),
+        false => split(rhs),
+    };
 }
 
 /// Exact results at the corners of a sign-split pair.

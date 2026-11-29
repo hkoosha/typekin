@@ -17,8 +17,8 @@ dependencies and every ingress must keep the invariant.
 - No Typekin Cargo feature and no Serde dependency: the consuming crate adds
   `serde` itself and puts any `cfg` gating on the macro call.
 - Deserialization is a construction boundary: it runs every configured
-  validator, and a rejection is `Error::custom` with the type's `Value`
-  message (ADR 0035). Serialization exposes the existing value.
+  validator, and a rejection is `Error::custom` with the type's `Value` message
+  (ADR 0035). Serialization exposes the existing value.
 - Integral and float serialize as the raw number; text as a string.
 - Bitflag: `serde_with_auto` (default: names for human-readable formats, raw
   bits otherwise, like `bitflags`), `serde_with_name`, `serde_with_value`;

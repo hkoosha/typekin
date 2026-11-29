@@ -6,6 +6,7 @@ use std::fmt::Debug;
 
 use proc_macro2::{
     Ident,
+    Literal,
     Span,
     TokenStream,
 };
@@ -31,6 +32,7 @@ use syn::{
 
 use crate::integral_cfg::{
     Cfg,
+    Enforcement,
     IntegralFlag,
     IntegralName,
     Kind,
@@ -56,8 +58,10 @@ use crate::zz_lib::{
     Konst,
     Messages,
     NUMERIC_LINTS,
+    Named as _,
     OnInvalid,
     Output,
+    Validation,
     lint_scope,
     repr_transparent,
     take_derive,
@@ -66,17 +70,12 @@ use crate::zz_names::{
     Names,
     ResolvedNames,
 };
-use crate::zz_profile_integral::{
-    RhsKind,
-    Slot,
-};
+use crate::zz_profile_integral::Slot;
 use crate::zz_runner::MkErr;
 use crate::zz_values::{
     Int,
     N,
     Num,
-    OpKind,
-    OpSpec,
     Width,
     by_width_grouped,
 };
@@ -107,12 +106,14 @@ pub(crate) fn ekran(
     let (raw, el) = value_type(attr.kind, field)?;
     let field_visibility = field.vis.clone();
     attr.settle(raw, target.has_generics())?;
-    let storage = StoragePlan::new(
-        raw,
-        attr.requires_non_zero_storage(),
-        attr.requires_wrapping_storage(),
-    );
+    let storage = storage_plan(&mut attr, &target, raw, &field_visibility)?;
     value_privacy(&mut attr, &target, &storage, &field_visibility)?;
+    let storage_enum = storage.declaration(
+        &attr.wide.konst.derive(quote! { Clone }),
+        &attr
+            .derive_partial_eq(false)
+            .unwrap_or_else(|| quote! { #[derive(PartialEq)] }),
+    );
 
     let mut envelope = Envelope::new(&attr.hide_in, &item, &item.vis);
     if envelope.is_hidden() {
@@ -154,6 +155,8 @@ pub(crate) fn ekran(
 
     let implementation = quote::quote! {
         #const_markers
+
+        #storage_enum
 
         #errors
 
@@ -247,6 +250,57 @@ fn value_type(
     return Ok((raw, el));
 }
 
+/// The storage of the value: enum storage where `Cfg::settle_enum_storage`
+/// chooses it, else `NonZero` or the primitive, inside `Wrapping` or not.
+/// Under `unsafe_code = allow` its writes skip the safe test and its reads
+/// assume the domain's hull (`Cfg::assumed_hull`).
+fn storage_plan(
+    cfg: &mut Cfg,
+    target: &IntegralTarget,
+    raw: Num,
+    field_visibility: &Visibility,
+) -> syn::Result<StoragePlan> {
+    let private = is_private(field_visibility);
+    let narrow = cfg.settle_narrow_storage(raw, private)?;
+    let hull = match narrow {
+        Some(_) => None,
+        None => cfg.settle_enum_storage(raw, private)?,
+    };
+    let plan = match (narrow, hull) {
+        (Some(narrow), _) => StoragePlan::narrow(raw, narrow),
+        (None, Some(hull)) => {
+            let names = Names::<IntegralName>::default()
+                .resolve(target.ident.clone(), target.occupied_names.clone());
+            let name = names.get(IntegralName::StorageEnum);
+            StoragePlan::enumerated(raw, hull, name)
+        }
+        (None, None) => StoragePlan::new(
+            raw,
+            cfg.requires_non_zero_storage(),
+            cfg.requires_wrapping_storage(),
+        ),
+    };
+    if !cfg.generates_unsafe(raw) {
+        return Ok(plan);
+    }
+    let assumed = match plan.base {
+        Base::Enum { .. } => None,
+        Base::Plain | Base::NonZero | Base::Narrow(_) => {
+            cfg.assumed_hull(raw, private)
+        }
+    };
+    return Ok(plan.unchecked(assumed));
+}
+
+/// A field visible only in its own module.
+fn is_private(visibility: &Visibility) -> bool {
+    return match visibility {
+        Visibility::Inherited => true,
+        Visibility::Restricted(visibility) => visibility.path.is_ident("self"),
+        Visibility::Public(_) => false,
+    };
+}
+
 /// Rejects a visible value field where generics, storage rewriting or float
 /// totality need it private; records the visibility on `cfg`.
 fn value_privacy(
@@ -255,11 +309,7 @@ fn value_privacy(
     storage: &StoragePlan,
     field_visibility: &Visibility,
 ) -> syn::Result<()> {
-    let private = match field_visibility {
-        Visibility::Inherited => true,
-        Visibility::Restricted(visibility) => visibility.path.is_ident("self"),
-        Visibility::Public(_) => false,
-    };
+    let private = is_private(field_visibility);
     if target.has_generics() && !private {
         return field_visibility
             .fail("generic integral types require a private value field");
@@ -316,6 +366,36 @@ fn rewrite_value_field(
             ::core::marker::PhantomData<#phantom_type>
         });
     }
+}
+
+/// `value` as an unsuffixed literal, negated where negative.
+fn int_literal(value: Int) -> TokenStream {
+    let magnitude = Literal::u128_unsuffixed(value.magnitude());
+    return match value.is_negative() {
+        true => quote! { -#magnitude },
+        false => quote! { #magnitude },
+    };
+}
+
+/// Every value of `lo..=hi`, in order.
+fn hull_members(
+    lo: Int,
+    hi: Int,
+) -> Vec<Int> {
+    return match (lo, hi) {
+        (Int::NonNegative(lo), Int::NonNegative(hi)) => {
+            (lo..=hi).map(Int::NonNegative).collect()
+        }
+        (Int::Negative(lo), Int::NonNegative(hi)) => (1..=lo)
+            .rev()
+            .map(Int::Negative)
+            .chain((0..=hi).map(Int::NonNegative))
+            .collect(),
+        (Int::Negative(lo), Int::Negative(hi)) => {
+            (hi..=lo).rev().map(Int::Negative).collect()
+        }
+        (Int::NonNegative(_), Int::Negative(_)) => Vec::new(),
+    };
 }
 
 /// `Copy` and `Clone` impls of a generic target, which cannot derive them.
@@ -537,28 +617,25 @@ impl IntegralTarget {
         extra_parameters: &[GenericParam],
         extra_predicates: &[syn::WherePredicate],
     ) -> (TokenStream, TokenStream) {
-        let mut generics = self.generics.clone();
-        for parameter in extra_parameters {
-            if matches!(parameter, GenericParam::Lifetime(_)) {
-                let index = generics
-                    .params
-                    .iter()
-                    .take_while(|it| matches!(it, GenericParam::Lifetime(_)))
-                    .count();
-                generics.params.insert(index, parameter.clone());
-            }
-            else {
-                generics.params.push(parameter.clone());
-            }
-        }
-        if !extra_predicates.is_empty() {
-            generics
-                .make_where_clause()
-                .predicates
-                .extend(extra_predicates.iter().cloned());
-        }
-        let (parameters, _, where_clause) = generics.split_for_impl();
-        return (quote! { #parameters }, quote! { #where_clause });
+        return header_of(
+            self.generics.clone(),
+            extra_parameters,
+            extra_predicates,
+        );
+    }
+
+    /// `impl_header` outside an impl of the target, where `Self` is
+    /// another type: over `external_generics`.
+    pub(crate) fn external_header(
+        &self,
+        extra_parameters: &[GenericParam],
+        extra_predicates: &[syn::WherePredicate],
+    ) -> (TokenStream, TokenStream) {
+        return header_of(
+            self.external_generics(),
+            extra_parameters,
+            extra_predicates,
+        );
     }
 
     pub(crate) fn external_generics(&self) -> Generics {
@@ -661,9 +738,9 @@ impl IntegralTarget {
         return self.fresh_ident("__TYPEKIN_LAYOUT_ASSERT");
     }
 
-    /// `Self` built from `raw`, which validation accepted, a proof showed
-    /// valid, or the caller vouches for (`_blind_trust`). `NonZero` storage
-    /// still rejects zero with a panic, with the literal `zero`.
+    /// `Self` built from `raw`, which validation accepted or a proof showed
+    /// valid. `NonZero` storage still rejects zero with a panic, with the
+    /// literal `zero`.
     pub(crate) fn construct(
         &self,
         storage: &StoragePlan,
@@ -700,6 +777,37 @@ impl IntegralTarget {
             Self(#storage, #(#markers),*)
         }};
     }
+}
+
+/// `generics` extended with `extra_parameters` (lifetimes join the
+/// lifetimes, the rest go last) and `extra_predicates`, as an impl's
+/// parameters and where clause.
+fn header_of(
+    mut generics: Generics,
+    extra_parameters: &[GenericParam],
+    extra_predicates: &[syn::WherePredicate],
+) -> (TokenStream, TokenStream) {
+    for parameter in extra_parameters {
+        if matches!(parameter, GenericParam::Lifetime(_)) {
+            let index = generics
+                .params
+                .iter()
+                .take_while(|it| matches!(it, GenericParam::Lifetime(_)))
+                .count();
+            generics.params.insert(index, parameter.clone());
+        }
+        else {
+            generics.params.push(parameter.clone());
+        }
+    }
+    if !extra_predicates.is_empty() {
+        generics
+            .make_where_clause()
+            .predicates
+            .extend(extra_predicates.iter().cloned());
+    }
+    let (parameters, _, where_clause) = generics.split_for_impl();
+    return (quote! { #parameters }, quote! { #where_clause });
 }
 
 struct TargetSelf(TokenStream);
@@ -758,21 +866,33 @@ impl syn::visit_mut::VisitMut for TargetSelf {
 }
 
 /// What holds the raw value, inside `Wrapping` or not.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Base {
     /// The raw type itself.
     Plain,
     /// `::core::num::NonZero*`: zero cannot be stored.
     NonZero,
+    /// The enum `name`, `#[repr(raw)]`, with one variant per value of
+    /// `lo..=hi`: rustc and LLVM know the hull, and nothing outside it can
+    /// be stored (ADR 0038).
+    Enum { lo: Int, hi: Int, name: Ident },
+    /// The narrower primitive `ty` of the raw type's signedness, which
+    /// holds the hull (`with = narrow_storage`): `size_of` shrinks.
+    Narrow(N),
 }
 
 /// How a wrapper stores its raw value. Every read of the field goes through
 /// `extract`, every write through `storage_expression`.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct StoragePlan {
     pub(crate) raw: Num,
     pub(crate) base: Base,
     pub(crate) wrapping: bool,
+    /// `unsafe_code = allow` (ADR 0039): writes that validation or a proof
+    /// already checked skip the storage's safe test (U2, U5).
+    unchecked: bool,
+    /// The hull every stored value lies in, which reads assume (U1).
+    assumed: Option<(Int, Int)>,
 }
 
 impl StoragePlan {
@@ -792,6 +912,51 @@ impl StoragePlan {
                 false => Base::Plain,
             },
             wrapping,
+            unchecked: false,
+            assumed: None,
+        };
+    }
+
+    /// Enum storage over `lo..=hi`, in the enum `name`.
+    pub(crate) fn enumerated(
+        raw: impl Into<Num>,
+        (lo, hi): (Int, Int),
+        name: Ident,
+    ) -> Self {
+        return Self {
+            raw: raw.into(),
+            base: Base::Enum { lo, hi, name },
+            wrapping: false,
+            unchecked: false,
+            assumed: None,
+        };
+    }
+
+    /// Narrow storage: the raw value in the primitive `narrow`.
+    pub(crate) fn narrow(
+        raw: impl Into<Num>,
+        narrow: N,
+    ) -> Self {
+        return Self {
+            raw: raw.into(),
+            base: Base::Narrow(narrow),
+            wrapping: false,
+            unchecked: false,
+            assumed: None,
+        };
+    }
+
+    /// This storage under `unsafe_code = allow`: writes skip the safe test
+    /// (behind a debug-build check), and reads assume `assumed`, the hull
+    /// every valid value lies in.
+    pub(crate) fn unchecked(
+        self,
+        assumed: Option<(Int, Int)>,
+    ) -> Self {
+        return Self {
+            unchecked: true,
+            assumed,
+            ..self
         };
     }
 
@@ -800,9 +965,26 @@ impl StoragePlan {
     }
 
     /// Whether writing a raw value to the storage can panic: `NonZero`
-    /// tests it for zero, also after validation or a proof ruled zero out.
+    /// tests it for zero, enum and narrow storage for their range, also
+    /// after validation or a proof ruled the value out.
     pub(crate) fn write_panics(&self) -> bool {
-        return self.base == Base::NonZero;
+        return self.base != Base::Plain;
+    }
+
+    /// What a write the storage cannot hold panics with.
+    pub(crate) fn unstorable(&self) -> Failure {
+        return match self.base {
+            Base::Enum { .. } | Base::Narrow(_) => Failure::Unstorable,
+            Base::Plain | Base::NonZero => Failure::Zero,
+        };
+    }
+
+    /// The primitive the field holds: the raw type, or narrow storage's.
+    fn held(&self) -> Ident {
+        return match self.base {
+            Base::Narrow(narrow) => format_ident!("{}", narrow.name()),
+            _ => format_ident!("{}", self.raw.name()),
+        };
     }
 
     fn non_zero_name(&self) -> &'static str {
@@ -815,10 +997,15 @@ impl StoragePlan {
 
     pub(crate) fn field_type(&self) -> TokenStream {
         let raw = format_ident!("{}", self.raw.name());
-        let storage = match self.base {
+        let storage = match &self.base {
             Base::NonZero => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
                 quote! { ::core::num::#non_zero }
+            }
+            Base::Enum { name, .. } => quote! { #name },
+            Base::Narrow(narrow) => {
+                let narrow = format_ident!("{}", narrow.name());
+                quote! { #narrow }
             }
             Base::Plain => quote! { #raw },
         };
@@ -832,23 +1019,65 @@ impl StoragePlan {
     }
 
     /// The storage holding `raw`. `NonZero` storage checks for zero with the
-    /// safe constructor and panics on it with the literal `zero`, whether or
-    /// not validation already rejected zero: typekin calls no `unsafe` code.
+    /// safe constructor, enum storage for its hull with the enum's
+    /// constructor, narrow storage that the value survives the narrowing,
+    /// each panicking with the literal `unstorable`, whether or not
+    /// validation already ruled the value out. Under `unsafe_code = allow`,
+    /// `NonZero` storage is built with `new_unchecked` (U2) and narrow
+    /// storage casts, each testing only in debug builds; enum storage keeps
+    /// its hull test.
     pub(crate) fn storage_expression(
         &self,
         raw: TokenStream,
-        zero: &str,
+        unstorable: &str,
     ) -> TokenStream {
-        let storage = match self.base {
-            Base::NonZero => {
+        let panic = crate::zz_lib::panic_with(unstorable);
+        let checked = |stored: TokenStream| {
+            return quote! {
+                match #stored {
+                    ::core::option::Option::Some(value) => value,
+                    ::core::option::Option::None => {
+                        #panic
+                    }
+                }
+            };
+        };
+        let storage = match &self.base {
+            Base::NonZero if self.unchecked => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
-                let panic = crate::zz_lib::panic_with(zero);
                 quote! {
-                    match ::core::num::#non_zero::new(#raw) {
-                        ::core::option::Option::Some(value) => value,
-                        ::core::option::Option::None => {
+                    {
+                        let value = #raw;
+                        if ::core::cfg!(debug_assertions) && value == 0 {
                             #panic
                         }
+                        // SAFETY: validation or a proof (ADR 0003) ruled
+                        // zero out; debug builds test it above.
+                        unsafe { ::core::num::#non_zero::new_unchecked(value) }
+                    }
+                }
+            }
+            Base::NonZero => {
+                let non_zero = format_ident!("{}", self.non_zero_name());
+                checked(quote! { ::core::num::#non_zero::new(#raw) })
+            }
+            Base::Enum { name, .. } => {
+                checked(quote! { #name::__typekin_store(#raw) })
+            }
+            Base::Narrow(narrow) => {
+                let narrow = format_ident!("{}", narrow.name());
+                let raw_ty = format_ident!("{}", self.raw.name());
+                let guard = match self.unchecked {
+                    true => quote! { ::core::cfg!(debug_assertions) && },
+                    false => TokenStream::new(),
+                };
+                quote! {
+                    {
+                        let value = #raw;
+                        if #guard (value as #narrow) as #raw_ty != value {
+                            #panic
+                        }
+                        value as #narrow
                     }
                 }
             }
@@ -867,6 +1096,32 @@ impl StoragePlan {
         &self,
         storage: TokenStream,
     ) -> TokenStream {
+        let raw = self.extract_plain(storage);
+        let Some((lo, hi)) = self.assumed.filter(|_| self.unchecked)
+        else {
+            return raw;
+        };
+        let lo = int_literal(lo);
+        let hi = int_literal(hi);
+        return quote! {
+            {
+                let raw = #raw;
+                #[allow(unused_comparisons)]
+                let held = #lo <= raw && raw <= #hi;
+                ::core::debug_assert!(held, "typekin storage invariant violated");
+                // SAFETY: every write held a valid value, which lies in the
+                // hull (U1); debug builds test it above.
+                unsafe { ::core::hint::assert_unchecked(held) };
+                raw
+            }
+        };
+    }
+
+    /// The raw value in `storage`, without assumptions.
+    fn extract_plain(
+        &self,
+        storage: TokenStream,
+    ) -> TokenStream {
         let storage = if self.wrapping {
             quote! { (#storage).0 }
         }
@@ -874,31 +1129,109 @@ impl StoragePlan {
             storage
         };
 
+        let raw = format_ident!("{}", self.raw.name());
         return match self.base {
             Base::NonZero => quote! { (#storage).get() },
+            Base::Enum { .. } | Base::Narrow(_) => {
+                quote! { ((#storage) as #raw) }
+            }
             Base::Plain => storage,
         };
     }
 
-    /// A borrow of the raw value in `storage`. `NonZero` cannot lend one
-    /// without `unsafe`, so `Cfg::settle` turns `AsRef` off for it.
+    /// A borrow of the raw value in `storage`. Only the raw type itself can
+    /// lend one without `unsafe`, so `Cfg::settle` turns `AsRef` off for the
+    /// others.
     pub(crate) fn extract_ref(
         &self,
         storage: TokenStream,
     ) -> TokenStream {
         assert!(
-            self.base != Base::NonZero,
-            "NonZero storage cannot lend its raw value"
+            self.base == Base::Plain,
+            "only primitive storage can lend the raw value"
         );
-        let raw = self.extract(storage);
+        let raw = self.extract_plain(storage);
         return quote! { &#raw };
+    }
+
+    /// The enum of enum storage, declared beside the item: one variant per
+    /// value of the hull, `#[repr(raw)]`, and its `const` constructor, which
+    /// tests the hull and builds the variant with a `match`, or under
+    /// `unsafe_code = allow` with `transmute` (U5), which LLVM folds where
+    /// the `match` became a jump table. It derives `Copy`, `clone` and
+    /// `partial_eq` (the wrapper's own derives, const where those are) and
+    /// `Eq`: the wrapper's traits go through `raw()`.
+    pub(crate) fn declaration(
+        &self,
+        clone: &TokenStream,
+        partial_eq: &TokenStream,
+    ) -> TokenStream {
+        let Base::Enum { lo, hi, name } = &self.base
+        else {
+            return TokenStream::new();
+        };
+        let raw = format_ident!("{}", self.raw.name());
+        let members = hull_members(*lo, *hi);
+        let variants = members
+            .iter()
+            .map(|it| match it {
+                Int::NonNegative(magnitude) => format_ident!("V{magnitude}"),
+                Int::Negative(magnitude) => format_ident!("M{magnitude}"),
+            })
+            .collect::<Vec<_>>();
+        let values = members.iter().map(|it| int_literal(*it));
+        let values = values.collect::<Vec<_>>();
+        let lo = int_literal(*lo);
+        let hi = int_literal(*hi);
+        let store = match self.unchecked {
+            true => quote! {
+                if #lo <= raw && raw <= #hi {
+                    // SAFETY: every value of the hull is the discriminant
+                    // of a variant.
+                    return ::core::option::Option::Some(unsafe {
+                        ::core::mem::transmute::<#raw, Self>(raw)
+                    });
+                }
+                return ::core::option::Option::None;
+            },
+            false => quote! {
+                return match raw {
+                    #(#values => ::core::option::Option::Some(Self::#variants),)*
+                    _ => ::core::option::Option::None,
+                };
+            },
+        };
+        // Built by `transmute`, the variants are never named.
+        let dead_code = self.unchecked.then(|| quote! { #[allow(dead_code)] });
+        return quote! {
+            #[doc(hidden)]
+            #dead_code
+            #[derive(Copy)]
+            #clone
+            #partial_eq
+            #[derive(Eq)]
+            #[repr(#raw)]
+            enum #name {
+                #(#variants = #values,)*
+            }
+
+            impl #name {
+                #[inline(always)]
+                #[allow(unused_comparisons)]
+                const fn __typekin_store(
+                    raw: #raw,
+                ) -> ::core::option::Option<Self> {
+                    #store
+                }
+            }
+        };
     }
 
     pub(crate) fn layout_assertions(
         &self,
         target: TokenStream,
     ) -> TokenStream {
-        let raw = format_ident!("{}", self.raw.name());
+        let raw = self.held();
         return quote! {
             if !(::core::mem::size_of::<#target>()
                 == ::core::mem::size_of::<#raw>())
@@ -926,7 +1259,6 @@ pub(crate) struct FriendTraits {
     math: Ident,
     bit: Ident,
     rel: Ident,
-    unsafe_: Ident,
     within: Ident,
     conversion: Ident,
     arguments: TokenStream,
@@ -952,7 +1284,6 @@ impl FriendTraits {
             math: names.get(IntegralName::MathTrait),
             bit: names.get(IntegralName::BitTrait),
             rel: names.get(IntegralName::RelTrait),
-            unsafe_: names.get(IntegralName::UnsafeTrait),
             within: names.get(IntegralName::WithinTrait),
             seal,
             conversion,
@@ -994,7 +1325,6 @@ impl FriendTraits {
             Capability::Math => Some(&self.math),
             Capability::Bit => Some(&self.bit),
             Capability::Rel => Some(&self.rel),
-            Capability::Unsafe => Some(&self.unsafe_),
             Capability::Within => Some(&self.within),
             Capability::Cmp => None,
         };
@@ -1023,7 +1353,6 @@ pub(crate) struct Ctx {
     pub(crate) arguments: TokenStream,
     pub(crate) rhs_ty: Ident,
     pub(crate) validation: TokenStream,
-    pub(crate) rhs_raw: TokenStream,
     pub(crate) self_raw: TokenStream,
     pub(crate) get_raw: Path,
     pub(crate) fp_or_panic: Path,
@@ -1073,7 +1402,6 @@ impl Ctx {
         );
         let validation =
             cfg.validation.emit(&quote! { value }).to_token_stream();
-        let rhs_raw = storage.extract(quote! { rhs.0 });
         let self_raw = storage.extract(quote! { self.0 });
         let failure = match translate(true, cfg.wide.panic_at, false) {
             Some(Translation::Pass) => Some(match &error {
@@ -1094,7 +1422,6 @@ impl Ctx {
             arguments,
             rhs_ty,
             validation,
-            rhs_raw,
             self_raw,
             get_raw,
             fp_or_panic,
@@ -1151,6 +1478,7 @@ impl Maker {
         this.empty_friend_checks = this.make_empty_friend_checks();
         this.fix_friendship()?;
         this.within = this.plan_within()?;
+        this.check_typekin_targets()?;
 
         return Ok(this);
     }
@@ -1345,7 +1673,7 @@ impl Maker {
             &self.storage,
             raw,
             self.ctx.cfg.flags.has(IntegralFlag::Assertions),
-            &self.ctx.messages.panic(Failure::Zero),
+            &self.ctx.messages.panic(self.storage.unstorable()),
         );
     }
 
@@ -1390,18 +1718,62 @@ impl Maker {
 
     /// The statements ending a constructor's body: the raw value named
     /// `raw` checked as `check` says, then `Self` built from it, else
-    /// `on_invalid`.
+    /// `on_invalid`. Under `enforcement = lax`, validation whose failure
+    /// panics runs in debug builds only (`lax_check`).
     pub(crate) fn construction(
         &self,
         raw: TokenStream,
         check: Check,
         on_invalid: OnInvalid,
     ) -> TokenStream {
-        return self.ctx.cfg.validation.emit(&raw).construct(
+        let validation = self.ctx.cfg.validation.emit(&raw);
+        return self.construction_by(validation, raw, check, on_invalid);
+    }
+
+    /// `construction`, checking `validation` in place of the type's own:
+    /// a `typekin` friend's, which skips what its domain implies.
+    pub(crate) fn construction_by(
+        &self,
+        validation: Validation,
+        raw: TokenStream,
+        check: Check,
+        on_invalid: OnInvalid,
+    ) -> TokenStream {
+        let check = match (check, &on_invalid) {
+            (Check::Validate, OnInvalid::Panic(_)) if self.lax() => {
+                self.lax_check(&raw)
+            }
+            (check, _) => check,
+        };
+        return validation.construct(
             check,
             on_invalid,
             self.construct_self(raw),
         );
+    }
+
+    /// Whether `enforcement = lax` guards this wrapper's checks.
+    pub(crate) fn lax(&self) -> bool {
+        return self.ctx.cfg.wide.enforcement() == Enforcement::Lax;
+    }
+
+    /// Whether `enforcement = strict` checks rustc's preconditions first:
+    /// on integers only, since rustc's float arithmetic never panics.
+    pub(crate) fn strict(&self) -> bool {
+        return self.ctx.cfg.wide.enforcement() == Enforcement::Strict
+            && matches!(self.num, Num::Int(_));
+    }
+
+    /// The `lax` guard of the raw value `raw`: validation in debug builds
+    /// only, but a NaN-free float rejects NaN in every build, since `Eq`,
+    /// `Ord` and `Hash` rest on it.
+    pub(crate) fn lax_check(
+        &self,
+        raw: &TokenStream,
+    ) -> Check {
+        let nan_free = matches!(self.num, Num::Float(_))
+            && !self.ctx.cfg.validation.admits_nan();
+        return Check::Guarded(nan_free.then(|| quote! { (#raw).is_nan() }));
     }
 
     /// The integer value type, for integer-only emitters (their flags are
@@ -1456,12 +1828,16 @@ impl Maker {
 
     /// The least and the greatest value an integer wrapper can hold at each
     /// width, from its domain: `None` where the value field is visible (any
-    /// raw value can be stored), without a domain, or where the domain has
-    /// no form. `valid` callbacks only reject more, so the domain's bounds
-    /// hold beside them.
+    /// raw value can be stored), under `enforcement = lax` (release builds
+    /// store values outside the domain), without a domain, or where the
+    /// domain has no form. `valid` callbacks only reject more, so the
+    /// domain's bounds hold beside them.
     pub(crate) fn held(&self) -> [Option<(Int, Int)>; Width::COUNT] {
         return Width::ALL.map(|width| {
-            if self.ctx.cfg.visible_value || self.num.int().is_none() {
+            if self.ctx.cfg.visible_value
+                || self.lax()
+                || self.num.int().is_none()
+            {
                 return None;
             }
             let domain = self.ctx.cfg.validation.resolved()?;
@@ -1470,40 +1846,6 @@ impl Maker {
             let hi = form.pieces.iter().map(|it| it.hi).max()?;
             return Some((lo, hi));
         });
-    }
-
-    /// The validating helper `slot`'s impls of a binary operator call:
-    /// `_add`, `_bitor`, `_shr`. A non-const impl calls the `_wrapping`
-    /// twin where there is one, and the wrapper's own right-hand side the
-    /// `_proven` sibling when only same-type operands are proven.
-    pub(crate) fn helper_name(
-        &self,
-        operator: &OpSpec,
-        slot: &Slot,
-        is_konst: bool,
-    ) -> Ident {
-        let wrapping = !is_konst && self.has_wrapping_helper(operator, slot);
-        let proof = self.operator_proof(operator, slot.arithmetic);
-        let same_only =
-            matches!(slot.rhs, RhsKind::Same) && proof.same && !proof.full;
-        return format_ident!(
-            "_{}{}{}",
-            operator.method,
-            if wrapping { "_wrapping" } else { "" },
-            if same_only { "_proven" } else { "" },
-        );
-    }
-
-    /// Whether `operator`'s helper has a non-const `_wrapping` twin for
-    /// `slot`: the arithmetic and shifts of `Wrapping`, whose own operators
-    /// are not const.
-    pub(crate) fn has_wrapping_helper(
-        &self,
-        operator: &OpSpec,
-        slot: &Slot,
-    ) -> bool {
-        return operator.kind != OpKind::Bitwise
-            && slot.arithmetic != slot.arithmetic.konst();
     }
 
     /// The checks and constants that are neither a trait nor an impl of
@@ -1534,19 +1876,16 @@ impl Maker {
             self.make_map(),
             self.make_fn_conv_try_into_lossless(),
             self.make_fn_conv_try_into_lossy(),
-            self.make_fn_math_helpers(),
             self.make_precedes(),
             first,
             self.make_next(),
             self.make_saturating_next(),
-            self.make_fn_op_eq(),
-            self.make_fn_op_cmp(),
             self.make_fn_make_try(),
             self.make_or_panic(),
             self.make_or_err(),
             self.make_proven(),
-            self.make_blind_trust(),
             self.make_within(),
+            self.make_typekin_friends(),
             self.make_within_proofs(),
             self.make_within_source(),
             self.forward_items(),
@@ -1609,17 +1948,20 @@ impl Maker {
         return Ok(Expansion {
             errors: self.ekran_errors(visibility),
             error_names: self.error_names(),
-            scoped: self.ekran()?,
+            scoped: self.ekran(visibility)?,
         });
     }
 
     /// Everything generated after the annotated item but its error types,
     /// by section: declarations, protocol traits, inherent items, trait
-    /// impls.
-    fn ekran(&self) -> syn::Result<TokenStream> {
+    /// impls. `visibility` is that of items beside the annotated one.
+    fn ekran(
+        &self,
+        visibility: &Visibility,
+    ) -> syn::Result<TokenStream> {
         self.check_prove()?;
         let declarations = self.ekran_declarations();
-        let protocol = self.ekran_friendship();
+        let protocol = self.ekran_friendship(visibility);
         let items = self.ekran_items()?;
         let impls = self.ekran_impls();
 

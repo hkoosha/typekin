@@ -36,6 +36,10 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_OPAQUE_SOURCE,
             &WITHIN_OVER_BUDGET,
             &WITHIN_UNPUBLISHED_SOURCE,
+            &WITHIN_LAX_SOURCE,
+            &TYPEKIN_FRIEND_UNPUBLISHED,
+            &TYPEKIN_FRIEND_LAX_SOURCE,
+            &TYPEKIN_TEXT_FRIEND_LAX_SOURCE,
             &WITHIN_OTHER_CRATE,
             &WITHIN_POINTER_WIDTH,
             &WITHIN_OF_UNDER_PANIC_AT,
@@ -43,6 +47,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &PACKED_SIGNED_FIELD_TOO_WIDE,
             &PACKED_NON_ZERO_UNPROVEN,
             &PACKED_NON_CONST_FIELD,
+            &PACKED_LAX_FIELD_NARROW,
         ]),
     );
 });
@@ -379,6 +384,65 @@ pub struct Byte(u16);
 "#,
 };
 
+/// A `lax` source publishes no form: release builds hold values outside
+/// its domain.
+pub(crate) const WITHIN_LAX_SOURCE: Rejection = Rejection {
+    name: "within_rejects_a_lax_source",
+    expected: "cannot prove `Loose` within `Tight`: `Loose` has `enforcement = lax`, so release builds can hold values outside its domain",
+    source: r#"
+#[typekin::integral(domain = ..=100, enforcement = lax)]
+pub struct Loose(u16);
+
+#[typekin::integral(domain = ..=1000, friend = _(Loose) -> Within)]
+pub struct Tight(u16);
+"#,
+};
+
+/// A `typekin` friend that is no typekin type has no published domain.
+pub(crate) const TYPEKIN_FRIEND_UNPUBLISHED: Rejection = Rejection {
+    name: "typekin_friend_needs_the_source_constants",
+    expected: "named `__TYPEKIN_WITHIN_V1_",
+    source: r#"
+pub struct Plain(u8);
+
+impl From<Plain> for u16 {
+    fn from(it: Plain) -> u16 {
+        return u16::from(it.0);
+    }
+}
+
+#[typekin::integral(domain = ..=255, friend = typekin _(Plain) -> Make)]
+pub struct Byte(u16);
+"#,
+};
+
+/// A `lax` source holds unchecked values in release builds: its domain
+/// says nothing.
+pub(crate) const TYPEKIN_FRIEND_LAX_SOURCE: Rejection = Rejection {
+    name: "typekin_friend_rejects_a_lax_source",
+    expected: "`Loose` uses `enforcement = lax` and publishes no domain; remove `typekin`",
+    source: r#"
+#[typekin::integral(domain = 1..4, enforcement = lax)]
+pub struct Loose(u8);
+
+#[typekin::integral(domain = ..=100, friend = typekin _(Loose) -> Make)]
+pub struct Tight(u16);
+"#,
+};
+
+/// The text form: a `lax` text source publishes no literal domain.
+pub(crate) const TYPEKIN_TEXT_FRIEND_LAX_SOURCE: Rejection = Rejection {
+    name: "typekin_text_friend_rejects_a_lax_source",
+    expected: "`Draft` uses `enforcement = lax` and publishes no domain; remove `typekin`",
+    source: r#"
+#[typekin::text(domain = {"a", "b"}, enforcement = lax)]
+pub struct Draft(String);
+
+#[typekin::text(domain = {"a", "b", "c"}, friend = typekin _(Draft) -> Make)]
+pub struct Final(String);
+"#,
+};
+
 pub(crate) const WITHIN_OTHER_CRATE: Rejection = Rejection {
     name: "within_refutes_a_source_from_another_crate",
     expected: "`literal_provider::net::Port` is not within `Small`: 1001 is outside the domain of `Small`",
@@ -523,6 +587,22 @@ pub struct Id(u8);
 pub struct Record {
     #[bits(0..8)]
     pub id: Id,
+}
+"#,
+};
+
+/// A `lax` field publishes no form: only its whole raw width holds it.
+pub(crate) const PACKED_LAX_FIELD_NARROW: Rejection = Rejection {
+    name: "packed_rejects_a_lax_field_narrower_than_its_raw_type",
+    expected: "cannot prove `Level` fits bits 0..4 of `Record`: `Level` has `enforcement = lax`, so release builds can hold values outside its domain",
+    source: r#"
+#[typekin::integral(domain = ..=9, enforcement = lax)]
+pub struct Level(u16);
+
+#[typekin::packed(repr = u16)]
+pub struct Record {
+    #[bits(0..4)]
+    pub level: Level,
 }
 "#,
 };

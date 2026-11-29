@@ -6,6 +6,10 @@ use quote::{
     format_ident,
     quote,
 };
+use syn::{
+    Path,
+    parse_quote,
+};
 
 use crate::integral::Maker;
 use crate::integral_cfg::{
@@ -24,10 +28,12 @@ use crate::zz_forward::{
     CORE_ASCII,
     CORE_FLOAT,
     CORE_INT,
+    CheckedForm,
     CoreFwd,
     FLOAT_MATH,
     FwdKonst,
     Gate,
+    Panics,
     Plain,
     Recv,
     Ret,
@@ -39,6 +45,7 @@ use crate::zz_lib::{
     Check,
     Failure,
     FnAttrs,
+    Form,
     Forward,
     Konst,
     Konsts,
@@ -121,6 +128,17 @@ impl Maker {
                 return self.core_fwd_form(row, body.fails).is_some();
             })
             && !self.ctx.cfg.removals.removes(name);
+    }
+
+    /// Whether the primitive has `function`: always, unless a `CORE_INT`
+    /// row of that name does not apply to this wrapper (`checked_isqrt` is
+    /// signed only).
+    pub(crate) fn has_primitive(
+        &self,
+        function: FnName,
+    ) -> bool {
+        return CoreFwd::of(CORE_INT, function)
+            .is_none_or(|row| self.core_fwd_exists(row.when));
     }
 
     /// The row's sign and gate hold for this wrapper.
@@ -315,9 +333,20 @@ impl Maker {
         row: &CoreFwd,
         flag: IntegralFlag,
     ) -> TokenStream {
+        return self.core_fwd_call_of(row, flag, row.name);
+    }
+
+    /// `core_fwd_call` of the primitive function `function`, with the
+    /// row's receiver and arguments: the row's own, or its checked twin.
+    pub(crate) fn core_fwd_call_of(
+        &self,
+        row: &CoreFwd,
+        flag: IntegralFlag,
+        function: FnName,
+    ) -> TokenStream {
         let el = &self.el;
         let get_raw = &self.ctx.get_raw;
-        let name = format_ident!("{}", row.name.name());
+        let name = format_ident!("{}", function.name());
         let passed = row.args.iter().map(|it| self.core_fwd_passed(*it));
         if flag == IntegralFlag::FloatMath {
             match self.ctx.cfg.math {
@@ -361,13 +390,13 @@ impl Maker {
     /// The constructor of an `Option` result: `_make`, whose `None`
     /// reports an invalid value. A result that cannot fail skips validation
     /// through `_make_proven` where the type has `_proven`.
-    fn option_constructor(
+    pub(crate) fn option_constructor(
         &self,
         fails: bool,
-    ) -> TokenStream {
+    ) -> Path {
         return match !fails && self.proofs_available() {
-            true => quote! { Self::_make_proven },
-            false => quote! { Self::_make },
+            true => parse_quote! { Self::_make_proven },
+            false => parse_quote! { Self::_make },
         };
     }
 
@@ -453,7 +482,8 @@ impl Maker {
     }
 
     /// The forwarded `core` functions that `without = fn_{name}` keeps, in
-    /// table order: each row that applies to this wrapper and has a form.
+    /// table order: each row that applies to this wrapper and has a form,
+    /// with its generated checked form; then the operators' checked forms.
     pub(crate) fn make_forwards(&self) -> syn::Result<TokenStream> {
         let mut forwards = Vec::new();
         for (flag, rows) in FORWARDS {
@@ -461,20 +491,34 @@ impl Maker {
                 continue;
             }
             let rows = rows.iter().filter(|it| self.core_fwd_exists(it.when));
-            forwards.extend(rows.filter_map(|it| {
+            for it in rows {
                 let body = self.compute(OpRef::Forward { row: it, flag });
-                let translation = self.core_fwd_form(it, body.fails)?;
-                return Some(Forward::new(it.name, &self.ctx.names, |name| {
-                    return self.core_fwd_tokens(
-                        it,
-                        flag,
-                        name,
-                        translation,
-                        &body,
-                    );
-                }));
-            }));
+                if let Some(translation) = self.core_fwd_form(it, body.fails) {
+                    forwards.push(Forward::new(
+                        it.name,
+                        &self.ctx.names,
+                        |name| {
+                            return self.core_fwd_tokens(
+                                it,
+                                flag,
+                                name,
+                                translation,
+                                &body,
+                            );
+                        },
+                    ));
+                }
+                if self.has_checked_forward(it) {
+                    forwards.push(Forward::new_in(
+                        Form::Checked,
+                        it.name,
+                        &self.ctx.names,
+                        |name| self.checked_fwd_tokens(it, flag, name),
+                    ));
+                }
+            }
         }
+        forwards.extend(self.operator_checked_forms());
         let kept = self.ctx.cfg.removals.keep(forwards)?;
         if kept.is_empty() {
             return Ok(kept);
@@ -488,6 +532,72 @@ impl Maker {
                 #kept
             }
         });
+    }
+
+    /// Whether `row` gets a generated `checked_{name}`: where its form can
+    /// fail before proofs (an invalid result, or a panicking primitive
+    /// function), or `checked_all` asks for one.
+    fn has_checked_forward(
+        &self,
+        row: &CoreFwd,
+    ) -> bool {
+        let can_fail = self.ctx.cfg.validation.has_validation()
+            || row.panics != Panics::Never;
+        return row.checked == CheckedForm::Generated
+            && (can_fail || self.ctx.cfg.flags.has(IntegralFlag::CheckedAll));
+    }
+
+    /// The generated `checked_{name}` of a forward, named `name`: the
+    /// call, `None` where the primitive function would panic, validated
+    /// into an `Option`. Its parameters and constness are the forward's.
+    fn checked_fwd_tokens(
+        &self,
+        row: &CoreFwd,
+        flag: IntegralFlag,
+        name: &Ident,
+    ) -> TokenStream {
+        let body = self.compute(OpRef::CheckedForward { row, flag });
+        let receiver = match row.recv {
+            Recv::Value => quote! { self },
+            Recv::Ref => quote! { &self },
+            Recv::Assoc => unreachable!("a constructor has no checked form"),
+        };
+        let declared = row.args.iter().map(|it| self.core_fwd_parameter(*it));
+        let konst = match row.konst {
+            FwdKonst::Always => Some(quote! { const }),
+            FwdKonst::Setting => self.core_konst(),
+            FwdKonst::Never => None,
+        };
+        let FnAttrs {
+            must_use,
+            track_caller,
+        } = FnAttrs::of(self.storage.write_panics(), Output::Value);
+        let doc = self.proof_doc(
+            row.proof.is_some()
+                && self.ctx.cfg.validation.has_validation()
+                && !body.fails,
+        );
+        let constructor = self.option_constructor(body.fails);
+        let value = &body.tokens;
+        return quote! {
+            #doc
+            #must_use
+            #[inline(always)]
+            #track_caller
+            pub #konst fn #name(
+                #receiver,
+                #(#declared),*
+            ) -> ::core::option::Option<Self> {
+                return match #value {
+                    ::core::option::Option::Some(value) => {
+                        #constructor(value)
+                    }
+                    ::core::option::Option::None => {
+                        ::core::option::Option::None
+                    }
+                };
+            }
+        };
     }
 
     /// `_result_or_panic` validates an operation's raw result for the
@@ -529,14 +639,15 @@ impl Maker {
         };
     }
 
-    /// `_make` is `_result_or_panic`'s `Option` form for the `checked_*`
-    /// integer forwards; `_make_proven` builds a proven result.
+    /// `_make` validates a raw value into an `Option`, for the checked
+    /// forms; `_make_proven` builds a proven result. `_make` is `const`
+    /// where the forwards are, or where a const item consumes the helpers
+    /// (`helper_konst`).
     fn make_option_helpers(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::CoreInt) {
-            return TokenStream::new();
-        }
         let el = &self.el;
-        let konst = self.core_konst();
+        let konst = Konst::konst(
+            self.core_konst().is_some() || self.ctx.cfg.helper_konst(),
+        );
         let body = self.construction(
             quote! { value },
             Check::Validate,

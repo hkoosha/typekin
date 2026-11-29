@@ -21,7 +21,6 @@ mod tests {
         Arithmetic,
         ProfileKind,
         RhsKind,
-        Slot,
     };
     use crate::zz_values::{
         Int,
@@ -106,6 +105,38 @@ mod tests {
         let expansion = ekran(Box::new(config), item.unwrap());
         assert!(expansion.is_err(), "{input}: {source}");
         return expansion.unwrap_err().to_string();
+    }
+
+    #[test]
+    fn rejects_allowed_unsafe_code_beside_lax() {
+        let input = "enforcement = lax, unsafe_code = allow";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "unsafe_code = allow rests on checks that run in every build; \
+            enforcement = lax runs them only with debug assertions",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("allow").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_unsafe_code_in_a_facet() {
+        let input = "facet = int { unsafe_code = deny }";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+
+        assert_eq!(
+            this.unwrap_err().to_string(),
+            "`unsafe_code` is wrapper-wide and cannot be configured inside a \
+            facet",
+        );
     }
 
     #[test]
@@ -324,6 +355,99 @@ mod tests {
     }
 
     #[test]
+    fn enum_storage_rejects_as_ref() {
+        let input = "domain = ..=100, with = [as_ref_, enum_storage]";
+        let source = "struct Percent(u8);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "as_ref_ cannot borrow the raw value of enum storage; use \
+            `without = enum_storage` to store the primitive",
+        );
+    }
+
+    #[test]
+    fn requested_enum_storage_needs_a_domain() {
+        let input = "with = enum_storage";
+        let source = "struct Percent(u8);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "enum storage needs a domain with one hull at every pointer width",
+        );
+    }
+
+    #[test]
+    fn requested_enum_storage_needs_a_private_field() {
+        let input = "domain = ..=100, with = enum_storage";
+        let source = "struct Percent(pub u8);";
+        let error = item_error(input, source);
+
+        assert_eq!(error, "enum storage needs a private value field");
+    }
+
+    #[test]
+    fn requested_enum_storage_needs_a_small_hull() {
+        let input = "domain = ..=5000, with = enum_storage";
+        let source = "struct Large(u16);";
+        let error = item_error(input, source);
+
+        assert_eq!(error, "enum storage needs a hull of at most 4096 values");
+    }
+
+    #[test]
+    fn narrow_storage_needs_a_narrower_primitive() {
+        let input = "domain = ..=60_000, with = narrow_storage";
+        let source = "struct Meters(u16);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "narrow storage needs a hull that fits a narrower primitive",
+        );
+    }
+
+    #[test]
+    fn narrow_storage_needs_a_domain() {
+        let input = "with = narrow_storage";
+        let source = "struct Meters(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "narrow storage needs a domain with one hull at every pointer \
+            width",
+        );
+    }
+
+    #[test]
+    fn narrow_and_enum_storage_are_alternatives() {
+        let input = "domain = ..=100, with = [narrow_storage, enum_storage]";
+        let source = "struct Percent(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "narrow storage and enum storage are alternatives; choose one",
+        );
+    }
+
+    #[test]
+    fn narrow_storage_rejects_as_ref() {
+        let input = "domain = ..=100, with = [narrow_storage, as_ref_]";
+        let source = "struct Percent(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "as_ref_ cannot borrow the raw value of narrow storage; use \
+            `without = narrow_storage` to store the primitive",
+        );
+    }
+
+    #[test]
     fn wrapping_storage_requires_a_private_field() {
         let input = "profile = wrapping {}";
         let source = "struct Code(pub u8);";
@@ -349,8 +473,8 @@ mod tests {
     }
 
     #[test]
-    fn non_zero_storage_calls_no_unsafe_code() {
-        let input = "domain = 1.., with = with_blind_trust";
+    fn non_zero_storage_calls_no_unsafe_code_when_denied() {
+        let input = "domain = 1.., unsafe_code = deny";
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source);
 
@@ -389,7 +513,6 @@ mod tests {
             !expansion.contains("const fn _or_panic"),
             "{input}: {expansion}"
         );
-        assert!(!expansion.contains("const fn _add"), "{input}: {expansion}");
     }
 
     #[test]
@@ -401,7 +524,6 @@ mod tests {
             expansion.contains("const fn _or_panic"),
             "{input}: {expansion}"
         );
-        assert!(expansion.contains("const fn _add"), "{input}: {expansion}");
     }
 
     #[test]
@@ -413,53 +535,6 @@ mod tests {
             expansion.contains("const fn _or_panic"),
             "{input}: {expansion}"
         );
-        assert!(expansion.contains("const fn _add"), "{input}: {expansion}");
-    }
-
-    #[test]
-    fn disabled_operator_emits_no_helper() {
-        let input = "without = [math_mul, assign_mul]";
-        let expansion = expansion_of(input);
-
-        assert!(!expansion.contains("fn _mul ("), "{input}: {expansion}");
-        assert!(expansion.contains("fn _add ("), "{input}: {expansion}");
-    }
-
-    #[test]
-    fn assignment_alone_keeps_its_helper() {
-        let input = "without = math_mul";
-        let expansion = expansion_of(input);
-
-        assert!(expansion.contains("fn _mul ("), "{input}: {expansion}");
-    }
-
-    #[test]
-    fn facet_dispatch_emits_no_binary_helpers() {
-        let input = "facet = []";
-        let expansion = expansion_of(input);
-
-        assert!(!expansion.contains("fn _add ("), "{input}: {expansion}");
-        assert!(!expansion.contains("fn _bitxor ("), "{input}: {expansion}");
-        assert!(expansion.contains("fn _shl ("), "{input}: {expansion}");
-    }
-
-    #[test]
-    fn disabled_unary_operator_emits_no_helper() {
-        let input = "without = math_not";
-        let expansion = expansion_of(input);
-
-        assert!(!expansion.contains("fn _not ("), "{input}: {expansion}");
-    }
-
-    #[test]
-    fn restricted_profile_emits_only_its_operator_helpers() {
-        let input = "profile = circular";
-        let expansion = expansion_of(input);
-
-        assert!(expansion.contains("fn _sub ("), "{input}: {expansion}");
-        assert!(!expansion.contains("fn _mul ("), "{input}: {expansion}");
-        assert!(!expansion.contains("fn _shl ("), "{input}: {expansion}");
-        assert!(!expansion.contains("fn _bitand ("), "{input}: {expansion}");
     }
 
     #[test]
@@ -468,27 +543,6 @@ mod tests {
         let expansion = expansion_of(input);
 
         assert!(!expansion.contains("unsafe trait"), "{input}: {expansion}");
-    }
-
-    #[test]
-    fn unsafe_friend_stays_unsafe_beside_a_generic_named_unsafe() {
-        let input = "friend = source_bits(Source) -> unsafe";
-        let source = "struct Point<Unsafe>(u32);";
-        let config = parse_test_config(input);
-        let item = syn::parse_str::<syn::ItemStruct>(source);
-        assert!(item.is_ok(), "{source}");
-        let expansion = ekran(Box::new(config), item.unwrap());
-        assert!(expansion.is_ok(), "{input}: {source}");
-        let expansion = expansion.unwrap().to_string();
-
-        assert!(
-            expansion.contains("unsafe trait __TypekinUnsafe"),
-            "{input}: {source}: {expansion}"
-        );
-        assert!(
-            expansion.contains("unsafe impl < Unsafe > __TypekinUnsafe"),
-            "{input}: {source}: {expansion}"
-        );
     }
 
     #[test]
@@ -967,20 +1021,25 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_arithmetic_uses_wrapper_ops_with_a_const_fallback() {
-        let input = "profile = wrapping";
+    fn wrapping_arithmetic_uses_wrapper_ops_at_runtime() {
+        let input = "konst = none, profile = wrapping";
         let expansion = expansion_of(input);
-        let helper = |name: &str| {
-            let rest = expansion.split(name).nth(1).unwrap_or_default();
-            return rest.split(" fn ").next().unwrap_or_default().to_owned();
-        };
-        let runtime = helper("fn _add_wrapping (");
-        let konst = helper("fn _add (");
 
         assert!(
-            runtime.contains("Wrapping (lhs) + :: core :: num :: Wrapping")
+            expansion.contains("Wrapping (lhs) + :: core :: num :: Wrapping"),
+            "{input}: {expansion}"
         );
-        assert!(konst.contains("lhs . wrapping_add (rhs)"));
+    }
+
+    #[test]
+    fn const_wrapping_arithmetic_uses_wrapping_methods() {
+        let input = "konst = nightly, profile = wrapping";
+        let expansion = expansion_of(input);
+
+        assert!(
+            expansion.contains("lhs . wrapping_add (rhs)"),
+            "{input}: {expansion}"
+        );
     }
 
     #[test]
@@ -1023,7 +1082,9 @@ mod tests {
 
         assert!(!config.facets_present());
         assert!(config.facets.is_empty());
-        assert!(!config.slots.of(Op::Add).iter().any(Slot::is_facet));
+        assert!(!config.slots.of(Op::Add).iter().any(|slot| {
+            return matches!(slot.rhs, RhsKind::Facet { .. });
+        }));
     }
 
     #[test]
@@ -1320,35 +1381,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unsafe_friends_when_operations_report_failure() {
-        let input = "
-            konst = none,
-            panic_at = arithmetic,
-            friend = convert(Source) -> unsafe,
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`unsafe` friends construct without validation, which panic_at = arithmetic rules out",
-        );
-    }
-
-    #[test]
-    fn rejects_blind_trust_when_operations_report_failure() {
-        let input =
-            "konst = none, panic_at = overflow, with = with_blind_trust";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "with_blind_trust constructs without validation, which panic_at = overflow rules out",
-        );
-    }
-
-    #[test]
     fn rejects_facet_assignment_when_operations_report_failure() {
         let input = "
             konst = none,
@@ -1367,6 +1399,14 @@ mod tests {
             error.to_string(),
             "assign_add cannot report failure; panic_at = nothing removes assignment operators",
         );
+    }
+
+    #[test]
+    fn strict_beside_panic_at_nothing_expands_as_invariant() {
+        let strict = "konst = none, panic_at = nothing, enforcement = strict";
+        let invariant = "konst = none, panic_at = nothing";
+
+        assert_eq!(expansion_of(strict), expansion_of(invariant), "{strict}");
     }
 
     #[test]
@@ -1636,6 +1676,57 @@ mod tests {
             error.to_string(),
             "range is incompatible with circular profiles",
         );
+    }
+
+    #[test]
+    fn rejects_range_where_overflow_is_reported() {
+        let input = "panic_at = nothing, with = range";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "range cannot report failure; panic_at = nothing reports \
+            overflow, which `Step::forward` cannot return",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("range").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_range_for_sequential_below_anything() {
+        let input = "profile = sequential, panic_at = arithmetic, with = range";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "range cannot report failure; panic_at = arithmetic reports \
+            overflow, which `Step::forward` cannot return",
+        );
+    }
+
+    #[test]
+    fn operation_helper_flags_are_unknown() {
+        let input = "without = fn_math_add";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+
+        assert_eq!(this.unwrap_err().to_string(), "unknown flag", "{input}");
+    }
+
+    #[test]
+    fn comparison_helper_flags_are_unknown() {
+        let input = "without = fn_op_eq";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+
+        assert_eq!(this.unwrap_err().to_string(), "unknown flag", "{input}");
     }
 
     #[test]
@@ -2101,7 +2192,7 @@ mod tests {
 
     #[test]
     fn rejects_capability_list_without_comma() {
-        let input = "convert(Source) -> [Make unsafe]";
+        let input = "convert(Source) -> [Make Math]";
         assert!(
             syn::parse_str::<crate::zz_friend::Friend>(input).is_err(),
             "{input}"
@@ -2110,7 +2201,7 @@ mod tests {
 
     #[test]
     fn rejects_capability_list_with_extra_comma() {
-        let input = "convert(Source) -> [Make,, unsafe]";
+        let input = "convert(Source) -> [Make,, Math]";
         assert!(
             syn::parse_str::<crate::zz_friend::Friend>(input).is_err(),
             "{input}"
@@ -2137,7 +2228,7 @@ mod tests {
 
     #[test]
     fn rejects_comma_separated_capabilities() {
-        let input = "convert(Source) -> Make, unsafe";
+        let input = "convert(Source) -> Make, Math";
         assert!(
             syn::parse_str::<crate::zz_friend::Friend>(input).is_err(),
             "{input}"
@@ -2172,7 +2263,7 @@ mod tests {
         let input = "konst = none, domain = 2..";
         let expansion = expansion_of(input);
         let forward = head_of(&expansion, "count_ones");
-        let helper = head_of(&expansion, "_add");
+        let helper = head_of(&expansion, "_or_panic");
         let result = head_of(&expansion, "try_make");
 
         assert!(forward.contains("# [must_use]"), "{input}: {forward}");
@@ -2184,8 +2275,8 @@ mod tests {
     fn track_caller_follows_what_a_body_can_do() {
         let input = "konst = none";
         let expansion = expansion_of(input);
-        let overflowing = head_of(&expansion, "_add");
-        let bitwise = head_of(&expansion, "_bitand");
+        let overflowing = head_of(&expansion, "shl");
+        let bitwise = head_of(&expansion, "not");
         let unvalidated = head_of(&expansion, "_result_or_panic");
 
         assert!(

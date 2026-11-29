@@ -1,7 +1,4 @@
-use proc_macro2::{
-    Ident,
-    TokenStream,
-};
+use proc_macro2::TokenStream;
 use quote::{
     format_ident,
     quote,
@@ -18,6 +15,7 @@ use crate::integral_cfg::{
 use crate::integral_compute::{
     Body,
     OpRef,
+    arithmetic_panics,
 };
 use crate::zz_friend::{
     Capability,
@@ -28,64 +26,39 @@ use crate::zz_lib::{
     Check,
     Failure,
     FnAttrs,
+    Forward,
     Konst,
     Konsts,
     OnInvalid,
     Output,
 };
-use crate::zz_profile_integral::{
-    RhsKind,
-    Slot,
+use crate::zz_profile_integral::Slot;
+use crate::zz_runner::{
+    Merged,
+    ToCollection,
 };
-use crate::zz_runner::Merged;
 use crate::zz_values::{
     Num,
     OPS,
+    OpKind,
     OpSpec,
 };
 
-/// A binary operator impl by value (`type Output`) or as an assignment.
+/// One form a slot gets: the operator by value (`type Output`) or its
+/// assignment.
 #[derive(Clone, Copy)]
-enum OpForm {
-    Value,
-    Assign,
-}
-
-/// One form a slot gets.
-#[derive(Clone, Copy)]
-struct SlotForm {
-    form: OpForm,
+pub(crate) struct SlotForm {
     /// What the form does with a failing body.
-    translation: Translation,
+    pub(crate) translation: Translation,
     /// Whether the form can panic: its body does, or its translation.
-    panics: bool,
+    pub(crate) panics: bool,
 }
 
-/// What one binary operator impl calls and how it is marked.
-struct OpImpl {
-    /// `Add`, `AddAssign`, `Shr`, `BitXorAssign`, …
-    trait_name: Ident,
-    /// `add`, `add_assign`, …
-    method: Ident,
-    /// `konst_for` the operator's flags in its form.
-    is_konst: bool,
-    /// The resolved helper: `_add`, `_add_wrapping`, `_bitor_proven`, …
-    helper: Ident,
-    /// The proof doc, or empty.
-    doc: TokenStream,
-}
-
-/// How a binary operator impl that calls a helper takes its right-hand
-/// side.
-struct OpRhs {
-    /// The parameter's type.
-    ty: TokenStream,
-    /// The statement that binds a converted operand, or empty.
-    prelude: TokenStream,
-    /// The operand the helper takes.
-    operand: TokenStream,
-    /// The trait's `<Rhs>`; empty for the wrapper itself.
-    generic: TokenStream,
+/// The forms a slot can get: the operator, whose output is free, and the
+/// assignment, where the slot has one and its fixed output allows it.
+struct SlotForms {
+    value: SlotForm,
+    assign: Option<SlotForm>,
 }
 
 /// The integral `core::fmt` traits, in output order.
@@ -168,25 +141,33 @@ impl Maker {
         );
     }
 
-    /// `Step`'s checked and overflowing methods in `direction` (`forward`
-    /// or `backward`), each a step by a count. `Step` fixes their outputs:
-    /// `None` where a step could fail and may not panic.
+    /// `Step`'s methods in `direction` (`forward` or `backward`), each a
+    /// step by a count: the checked and overflowing ones, then the one that
+    /// overflows as the profile's arithmetic does. `Step` fixes their
+    /// outputs: `None` where a step could fail and may not panic.
     fn step_direction(
         &self,
         direction: &str,
     ) -> Option<TokenStream> {
+        let panic_at = self.ctx.cfg.wide.panic_at;
+        let plain = format_ident!("{}", direction);
         let checked = format_ident!("{}_checked", direction);
         let overflowing = format_ident!("{}_overflowing", direction);
         let stepped = self.compute(OpRef::Step(&checked));
         let wrapped = self.compute(OpRef::Step(&overflowing));
-        let translation =
-            translate(stepped.fails, self.ctx.cfg.wide.panic_at, true)?;
+        let fixed = self.compute(OpRef::StepOrPanic(&plain));
+        let translation = translate(stepped.fails, panic_at, true)?;
+        let fixed_translation = translate(fixed.fails, panic_at, true)?;
         let constructed =
             self.constructed(stepped.fails, translation, quote! { value });
-        let panics = self.form_panics(stepped.panics, translation);
-        let FnAttrs { track_caller, .. } =
-            FnAttrs::of(panics, Output::Unmarked);
-        let (stepped, wrapped) = (stepped.tokens, wrapped.tokens);
+        let fixed_constructed =
+            self.constructed(fixed.fails, fixed_translation, quote! { value });
+        let track = |panics| FnAttrs::of(panics, Output::Unmarked).track_caller;
+        let track_caller = track(self.form_panics(stepped.panics, translation));
+        let fixed_track_caller =
+            track(self.form_panics(fixed.panics, fixed_translation));
+        let (stepped, wrapped, fixed) =
+            (stepped.tokens, wrapped.tokens, fixed.tokens);
 
         return Some(quote! {
             #[inline(always)]
@@ -213,6 +194,16 @@ impl Maker {
             ) -> (Self, bool) {
                 let (value, overflowed) = #wrapped;
                 return (#constructed, overflowed);
+            }
+
+            #[inline(always)]
+            #fixed_track_caller
+            fn #plain(
+                start: Self,
+                count: usize,
+            ) -> Self {
+                let value = #fixed;
+                return #fixed_constructed;
             }
         });
     }
@@ -615,317 +606,364 @@ impl Maker {
             .merged();
     }
 
-    /// One operator's impls: for each slot, the operator and then its
-    /// assignment. A row that facets dispatch starts with the `core::ops`
-    /// impl forwarding to its `{Op}Rhs` trait, which can panic when a slot
-    /// it dispatches to can.
+    /// Whether `operator` has a checked form (`checked_add`): the operator
+    /// is generated, and one of its right-hand sides can fail before
+    /// proofs, or `checked_all` asks for one. `without = fn_checked_*`
+    /// removes it in `make_forwards`.
+    pub(crate) fn has_checked_form(
+        &self,
+        operator: &OpSpec,
+    ) -> bool {
+        let all = self.ctx.cfg.flags.has(IntegralFlag::CheckedAll);
+        return self.ctx.cfg.slots.of(operator.op).iter().any(|slot| {
+            return slot.regular && (all || self.can_fail(operator, slot));
+        });
+    }
+
+    /// Whether `operator` can fail for `slot` before proofs: its `Self`
+    /// result may be invalid, or its computation may panic (overflow,
+    /// division, the shift amount), which bit operators and floats never
+    /// do.
+    fn can_fail(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+    ) -> bool {
+        let plain =
+            operator.family == Konsts::Bit || matches!(self.num, Num::Float(_));
+        return (self.ctx.cfg.validation.has_validation()
+            && slot.produce.is_self())
+            || (!plain && arithmetic_panics(slot.arithmetic, operator));
+    }
+
+    /// The operators' checked forms, in `OPS` order: a binary operator's
+    /// dispatches through its `{Op}Rhs` trait, a shift's by a raw amount
+    /// and a unary operator's compute themselves.
+    pub(crate) fn operator_checked_forms(&self) -> Vec<Forward> {
+        return OPS
+            .iter()
+            .filter(|it| self.has_checked_form(it))
+            .map(|operator| {
+                return Forward::new(
+                    operator.checked,
+                    &self.ctx.names,
+                    |name| {
+                        if operator.kind.has_operand() {
+                            return self.rhs_checked_form(operator, name);
+                        }
+                        let slot = self
+                            .ctx
+                            .cfg
+                            .slots
+                            .of(operator.op)
+                            .iter()
+                            .find(|it| it.regular)
+                            .expect("a checked form has its operator");
+                        return self.inline_checked_form(operator, slot, name);
+                    },
+                );
+            })
+            .collect();
+    }
+
+    /// The checked form, named `name`, of a unary operator or a shift by a
+    /// raw `usize` amount: the operator checked first, then its result
+    /// validated into an `Option`. `const` exactly when the operator is.
+    fn inline_checked_form(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+        name: &proc_macro2::Ident,
+    ) -> TokenStream {
+        let is_konst = self.ctx.cfg.konst_for(&operator.konsts());
+        let body = self.compute(OpRef::Checked {
+            spec: operator,
+            slot,
+            konst: is_konst,
+        });
+        let value_ty =
+            self.output_of(slot, false, false, Translation::Pass).ty();
+        let get_raw = &self.ctx.get_raw;
+        let result = self.checked_result(slot, &body, false);
+        let parameter =
+            (operator.kind == OpKind::Shift).then(|| quote! { rhs: usize, });
+        let konst = Konst::konst(is_konst);
+        let doc = self
+            .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
+        let FnAttrs {
+            must_use,
+            track_caller,
+        } = FnAttrs::of(self.storage.write_panics(), Output::Value);
+        return quote! {
+            #doc
+            #must_use
+            #[inline(always)]
+            #track_caller
+            pub #konst fn #name(
+                self,
+                #parameter
+            ) -> ::core::option::Option<#value_ty> {
+                let lhs = #get_raw(self);
+                #result
+            }
+        };
+    }
+
+    /// The end of a checked form's body: its computation's `Option` of the
+    /// raw result validated into an `Option` of the form's value (`_make`,
+    /// or `_make_proven` where proven), or handed to the slot's `produce`
+    /// callback. `external`: named outside an impl of the target.
+    pub(crate) fn checked_result(
+        &self,
+        slot: &Slot,
+        body: &Body,
+        external: bool,
+    ) -> TokenStream {
+        let value = &body.tokens;
+        let produced = match slot.produce.is_self() {
+            true => {
+                let constructor = self.option_constructor(body.fails);
+                let constructor = match external {
+                    true => self.target.qualify_path(&constructor),
+                    false => quote! { #constructor },
+                };
+                quote! { #constructor(value) }
+            }
+            false => {
+                let output =
+                    self.output_of(slot, external, false, Translation::Pass);
+                let produced =
+                    output.produce(quote! { value }, &self.no_result());
+                quote! { ::core::option::Option::Some(#produced) }
+            }
+        };
+        return quote! {
+            return match #value {
+                ::core::option::Option::Some(value) => #produced,
+                ::core::option::Option::None => ::core::option::Option::None,
+            };
+        };
+    }
+
+    /// One operator's impls. A binary operator with an operand dispatches
+    /// every right-hand side through its `{Op}Rhs` trait: the `core::ops`
+    /// impl forwarding to it, which can panic when a slot it dispatches to
+    /// can, then for each slot its `{Op}Rhs` impl, which holds the body,
+    /// and its assignment, which forwards to that impl. A shift by a raw
+    /// amount and a unary operator carry the body in their own impls.
     fn make_operator(
         &self,
         operator: &OpSpec,
     ) -> TokenStream {
         let slots = self.ctx.cfg.slots.of(operator.op);
-        let konst = self.ctx.cfg.konst_for(&operator.konsts());
-        let computed = slots.iter().map(|slot| {
-            let body = self.compute(OpRef::Operator {
-                spec: operator,
-                slot,
-                konst,
+        if !operator.kind.has_operand() {
+            return slots
+                .iter()
+                .map(|slot| self.make_inline_operator(operator, slot))
+                .merged();
+        }
+        let konst = self.rhs_konst(operator);
+        let computed = slots
+            .iter()
+            .map(|slot| {
+                let body = self.compute(OpRef::Operator {
+                    spec: operator,
+                    slot,
+                    konst,
+                });
+                let forms = self.slot_forms(slot, &body);
+                return (slot, body, forms);
+            })
+            .vec();
+        let mut regular =
+            computed.iter().filter(|(slot, ..)| slot.regular).peekable();
+        let mut stream = TokenStream::new();
+        if regular.peek().is_some() {
+            let panics = regular.any(|(slot, body, forms)| {
+                return self.rhs_panics(slot, body, &forms.value);
             });
-            let forms = self.slot_forms(slot, &body);
-            return (slot, body, forms);
-        });
-        let computed = computed.collect::<Vec<_>>();
-        let dispatch_panics = computed.iter().any(|(_, _, forms)| {
-            return forms.iter().flatten().any(|it| it.panics);
-        });
-        let mut stream =
-            self.facet_operator_impl(operator, slots, dispatch_panics);
+            stream.extend(self.rhs_operator_impl(operator, panics));
+        }
         for (slot, body, forms) in &computed {
-            for form in forms.iter().flatten() {
-                stream.extend(self.make_form(operator, slot, form, body));
+            stream.extend(self.rhs_impl(operator, slot, body, &forms.value));
+            if let Some(assign) = &forms.assign {
+                stream.extend(self.rhs_assign_impl(
+                    operator,
+                    slot,
+                    self.rhs_panics(slot, body, assign),
+                ));
             }
         }
         return stream;
     }
 
-    /// The forms `slot` gets, in form order, each with what it does with
-    /// `body` failing and whether it can panic: the operator, whose
-    /// `Output` is free, then the assignment, whose output is fixed. A slot
-    /// that produces from the raw result builds no `Self`, so only its
-    /// computation can panic.
+    /// The forms `slot` can get, each with what it does with `body` failing
+    /// and whether it can panic: the operator, whose `Output` is free and
+    /// which `slot.regular` says whether to generate, then the assignment,
+    /// whose output is fixed. A slot that produces from the raw result
+    /// builds no `Self`, so only its computation can panic.
     fn slot_forms(
         &self,
         slot: &Slot,
         body: &Body,
-    ) -> [Option<SlotForm>; 2] {
+    ) -> SlotForms {
         let panic_at = self.ctx.cfg.wide.panic_at;
-        let form = |on: bool, form: OpForm, fixed_output: bool| {
+        let form = |fixed_output: bool| {
             let translation = translate(body.fails, panic_at, fixed_output)?;
             let panics = match slot.produce.is_self() {
                 true => self.form_panics(body.panics, translation),
                 false => body.panics,
             };
-            return on.then_some(SlotForm {
-                form,
+            return Some(SlotForm {
                 translation,
                 panics,
             });
         };
-        return [
-            form(slot.regular, OpForm::Value, false),
-            form(slot.assign, OpForm::Assign, true),
-        ];
+        return SlotForms {
+            value: form(false).expect("an operator's output is free"),
+            assign: form(true).filter(|_| slot.assign),
+        };
     }
 
-    /// One form of `operator` for `slot`. A facet slot's `{Op}Rhs` impl
-    /// holds the body and its assignment forwards to that impl; every other
-    /// impl calls the operator's helper, which holds the body.
-    fn make_form(
+    /// A unary operator's impl, or a shift's by a raw amount and its
+    /// assignment, each computing the body itself with its own constness.
+    fn make_inline_operator(
         &self,
         operator: &OpSpec,
         slot: &Slot,
-        form: &SlotForm,
-        body: &Body,
     ) -> TokenStream {
-        return match (&slot.rhs, form.form) {
-            (RhsKind::Facet { .. }, OpForm::Value) => self.facet_rhs_impl(
+        let cfg = &self.ctx.cfg;
+        let compute = |konst| {
+            return self.compute(OpRef::Operator {
+                spec: operator,
+                slot,
+                konst,
+            });
+        };
+        let is_konst = cfg.konst_for(&operator.konsts());
+        let body = compute(is_konst);
+        let forms = self.slot_forms(slot, &body);
+        let mut stream = TokenStream::new();
+        if slot.regular {
+            stream.extend(self.inline_value_impl(
                 operator,
                 slot,
-                form.translation,
-                body,
-                form.panics,
-            ),
-            (RhsKind::Facet { .. }, OpForm::Assign) => {
-                self.facet_assign_impl(operator, slot, form.panics)
-            }
-            (RhsKind::Unary, _) => {
-                self.make_math_unary(operator, slot, form, body)
-            }
-            (RhsKind::Same | RhsKind::Friend(_) | RhsKind::Amount, _) => {
-                self.make_op_impl(operator, slot, form, body)
-            }
-        };
+                &forms.value,
+                &body,
+                is_konst,
+            ));
+        }
+        if let Some(assign) = &forms.assign {
+            let is_konst = cfg.konst_for(&operator.assign_konsts());
+            stream.extend(self.inline_assign_impl(
+                operator,
+                slot,
+                assign,
+                &compute(is_konst),
+                is_konst,
+            ));
+        }
+        return stream;
     }
 
-    /// `operator`'s impl in `form` for `slot`. Its `konst_*` flags are the
-    /// operator's, with an assignment's as `[XAssign, op, Assign, family]`;
-    /// the helper and the doc follow the slot's proof. A shift's helper
-    /// takes any amount, so its doc reflects the full proof.
-    fn binary_op(
-        &self,
-        operator: &OpSpec,
-        slot: &Slot,
-        form: OpForm,
-    ) -> OpImpl {
-        let (trait_name, method, is_konst) = match form {
-            OpForm::Value => (
-                format_ident!("{}", operator.trait_name),
-                format_ident!("{}", operator.method),
-                self.ctx.cfg.konst_for(&operator.konsts()),
-            ),
-            OpForm::Assign => (
-                format_ident!("{}Assign", operator.trait_name),
-                format_ident!("{}_assign", operator.method),
-                self.ctx.cfg.konst_for(&operator.assign_konsts()),
-            ),
-        };
-        return OpImpl {
-            trait_name,
-            method,
-            is_konst,
-            helper: self.helper_name(operator, slot, is_konst),
-            doc: self.proof_doc(self.slot_proven(operator, slot)),
-        };
-    }
-
-    /// How the impls of `slot` take the right-hand side named `param`:
-    /// `Trait for Ty` and `rhs: Self` for the wrapper itself; `Trait<T> for
-    /// Ty` for a friend, bound as `it` first; `Trait<usize> for Ty` for a
-    /// shift. `None` for a facet slot, which computes in its `{Op}Rhs`
-    /// impl, and for a unary operator.
-    fn op_rhs(
-        &self,
-        slot: &Slot,
-        param: &Ident,
-    ) -> Option<OpRhs> {
-        return match &slot.rhs {
-            RhsKind::Same => Some(OpRhs {
-                ty: quote! { Self },
-                prelude: TokenStream::new(),
-                operand: self.ctx.rhs_raw.clone(),
-                generic: TokenStream::new(),
-            }),
-            RhsKind::Friend(_) => {
-                let rhs_ty = &self.ctx.rhs_ty;
-                let conversion = self.ctx.friends.conversion_path();
-                Some(OpRhs {
-                    ty: quote! { #rhs_ty },
-                    prelude: quote! { let it = #conversion(rhs); },
-                    operand: quote! { it },
-                    generic: quote! { <#rhs_ty> },
-                })
-            }
-            RhsKind::Amount => Some(OpRhs {
-                ty: quote! { usize },
-                prelude: TokenStream::new(),
-                operand: quote! { #param },
-                generic: quote! { <usize> },
-            }),
-            RhsKind::Facet { .. } | RhsKind::Unary => None,
-        };
-    }
-
-    /// One binary operator impl that calls the operator's helper, or that
-    /// computes `body` itself and hands the raw result to its `produce`
-    /// callback: `type Output` (value form), the doc, then the method. A
-    /// shift's parameter is `rhs` (value) or `that` (assignment).
-    fn make_op_impl(
+    /// A unary operator, or a shift by a raw `usize` amount: the raw
+    /// operands, `body`, then the construction `form` asks for, or the
+    /// slot's `produce` callback on the raw result.
+    fn inline_value_impl(
         &self,
         operator: &OpSpec,
         slot: &Slot,
         form: &SlotForm,
         body: &Body,
-    ) -> TokenStream {
-        let SlotForm {
-            form,
-            translation,
-            panics,
-        } = *form;
-        let FnAttrs { track_caller, .. } =
-            FnAttrs::of(panics, Output::Unmarked);
-        let param = match (&slot.rhs, form) {
-            (RhsKind::Amount, OpForm::Assign) => format_ident!("that"),
-            _ => format_ident!("rhs"),
-        };
-        let Some(rhs) = self.op_rhs(slot, &param)
-        else {
-            return TokenStream::new();
-        };
-        let it = self.binary_op(operator, slot, form);
-        let (method, helper, doc) = (&it.method, &it.helper, &it.doc);
-        let (param_ty, prelude, operand) =
-            (&rhs.ty, &rhs.prelude, &rhs.operand);
-        let call = quote! { self.#helper(#operand) };
-
-        let body = match form {
-            OpForm::Value => {
-                let output =
-                    self.output_of(slot, false, body.fails, translation);
-                let output_ty = output.ty();
-                let result = match slot.produce.is_self() {
-                    true => quote! { return #call; },
-                    false => {
-                        // A shift's amount is already named `rhs`.
-                        let bind = (!matches!(slot.rhs, RhsKind::Amount))
-                            .then(|| quote! { let rhs = #operand; });
-                        let get_raw = &self.ctx.get_raw;
-                        let produced = output
-                            .produce(body.tokens.clone(), &self.no_result());
-                        quote! {
-                            let lhs = #get_raw(self);
-                            #bind
-                            return #produced;
-                        }
-                    }
-                };
-                quote! {
-                    type Output = #output_ty;
-
-                    #doc
-                    #[inline(always)]
-                    #track_caller
-                    fn #method(
-                        self,
-                        #param: #param_ty,
-                    ) -> Self::Output {
-                        #prelude
-                        #result
-                    }
-                }
-            }
-            OpForm::Assign => quote! {
-                #doc
-                #[inline(always)]
-                #track_caller
-                fn #method(
-                    &mut self,
-                    #param: #param_ty,
-                ) {
-                    #prelude
-                    *self = #call;
-                }
-            },
-        };
-        return self.impl_op(&it, slot, &rhs, body);
-    }
-
-    /// `body` as one binary operator impl; a friend right-hand side adds
-    /// its capability's bound and the seal bound.
-    fn impl_op(
-        &self,
-        it: &OpImpl,
-        slot: &Slot,
-        rhs: &OpRhs,
-        body: TokenStream,
-    ) -> TokenStream {
-        let trait_name = &it.trait_name;
-        let generic = &rhs.generic;
-        let path = quote! { ::core::ops::#trait_name #generic };
-        let RhsKind::Friend(capability) = slot.rhs
-        else {
-            return self.impl_trait(it.is_konst, path, body);
-        };
-        let friend = self.ctx.friends.bound(capability);
-        let seal = self.seal_bound(it.is_konst);
-        return self.impl_rhs_trait(
-            it.is_konst,
-            quote! { #friend + #seal },
-            path,
-            body,
-        );
-    }
-
-    /// A unary operator trait forwarding to its validating `_{method}`
-    /// helper, or computing `body` for its `produce` callback.
-    fn make_math_unary(
-        &self,
-        operator: &OpSpec,
-        slot: &Slot,
-        form: &SlotForm,
-        body: &Body,
+        is_konst: bool,
     ) -> TokenStream {
         let output = self.output_of(slot, false, body.fails, form.translation);
-        let is_konst = self.ctx.cfg.konst_for(&operator.konsts());
         let output_ty = output.ty();
         let trait_name = format_ident!("{}", operator.trait_name);
         let method = format_ident!("{}", operator.method);
-        let helper = format_ident!("_{}", method);
+        let get_raw = &self.ctx.get_raw;
+        let tokens = &body.tokens;
         let result = match slot.produce.is_self() {
-            true => quote! { return self.#helper(); },
-            false => {
-                let get_raw = &self.ctx.get_raw;
-                let produced =
-                    output.produce(body.tokens.clone(), &self.no_result());
+            true => {
+                let constructed = self.constructed(
+                    body.fails,
+                    form.translation,
+                    quote! { value },
+                );
                 quote! {
-                    let lhs = #get_raw(self);
-                    return #produced;
+                    let value = #tokens;
+                    return #constructed;
                 }
             }
+            false => {
+                let produced =
+                    output.produce(tokens.clone(), &self.no_result());
+                quote! { return #produced; }
+            }
+        };
+        let (path, parameter) = match operator.kind == OpKind::Shift {
+            true => (
+                quote! { ::core::ops::#trait_name<usize> },
+                quote! { rhs: usize, },
+            ),
+            false => (quote! { ::core::ops::#trait_name }, TokenStream::new()),
         };
         let doc = self.proof_doc(self.slot_proven(operator, slot));
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(form.panics, Output::Unmarked);
         return self.impl_trait(
             is_konst,
-            quote! { ::core::ops::#trait_name },
+            path,
             quote! {
                 type Output = #output_ty;
 
                 #doc
                 #[inline(always)]
                 #track_caller
-                fn #method(self) -> Self::Output {
+                fn #method(
+                    self,
+                    #parameter
+                ) -> Self::Output {
+                    let lhs = #get_raw(self);
                     #result
+                }
+            },
+        );
+    }
+
+    /// A shift's assignment by a raw `usize` amount: the raw operands,
+    /// `body`, then the construction `form` asks for.
+    fn inline_assign_impl(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+        form: &SlotForm,
+        body: &Body,
+        is_konst: bool,
+    ) -> TokenStream {
+        let trait_name = format_ident!("{}Assign", operator.trait_name);
+        let method = format_ident!("{}_assign", operator.method);
+        let get_raw = &self.ctx.get_raw;
+        let tokens = &body.tokens;
+        let constructed =
+            self.constructed(body.fails, form.translation, quote! { value });
+        let doc = self.proof_doc(self.slot_proven(operator, slot));
+        let FnAttrs { track_caller, .. } =
+            FnAttrs::of(form.panics, Output::Unmarked);
+        return self.impl_trait(
+            is_konst,
+            quote! { ::core::ops::#trait_name<usize> },
+            quote! {
+                #doc
+                #[inline(always)]
+                #track_caller
+                fn #method(
+                    &mut self,
+                    rhs: usize,
+                ) {
+                    let lhs = #get_raw(*self);
+                    let value = #tokens;
+                    *self = #constructed;
                 }
             },
         );

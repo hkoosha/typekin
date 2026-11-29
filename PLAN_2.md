@@ -1,154 +1,280 @@
-# PLAN_2: one operation model for code generation (what is left)
+# PLAN_x: loose ends, known bugs, and future work
 
-Status (2026-11-28): applied on 2026-11-09, before PLAN_1.md. ADR 0033 records
-what landed: the five stages, the row tables, decisions D0.1-D0.8, the rules,
-and what stays unabstracted on purpose. This file keeps only the parts that have
-no subject until PLAN_1.md is implemented, each under its original label (ADR
-0033 and ADR 0034 cite them), plus the future work of D0.7.
+Merged from PLAN_x.md (§1), PLAN_9.md (§2, §4), and PLAN_x.md (§3) on
+2026-11-29; §5 holds what PLAN_x.md left when it was dropped the same day (all
+its phases implemented; its decisions live in ADRs 0003 and 0036-0040, the plan
+itself in git history).
 
-This plan (then `PLAN_0.md`) was written against an earlier draft of PLAN_1.md
-(`checks_level`, `panic`, `pedantic`, `try_` forms). The items below use
-PLAN_1.md's current names: `enforcement = lax | invariant | strict` beside
-`panic_at` (L44: `enforcement` decides who checks and when, `panic_at` which
-failures become `Result`), and checked forms named as in core, `checked_op()`
-(L42).
+- §1: loose ends found while reconstructing design history (see `adr/`).
+- §2: bugs found while reworking PLAN_x.md against the 2026-11-28 tree.
+- §3: error messages with your own wording, an idea only.
+- §4: the second domain (`refine`), moved out of PLAN_x.md as future work (the
+  user's answer to Q44, 2026-11-28).
+- §5: what PLAN_x.md left: deferred storage and unsafe forms, its future work,
+  and its labels that the ADRs cite.
 
-## 1. Left for PLAN_1.md
+## 1. Loose ends
 
-Each part already has its owner in the source. It lands inside the PLAN_1.md
-phase that gives it a subject, under ADR 0033's rules: a concept is a row, an
-enum with one name table, or one emitter, and no level, proof, or storage branch
-lives outside its owner.
+Each item says what is missing, not how to fix it.
 
-### W1-W3. Names and wrapper-wide keys
+- **Prelude shadowing in generated code.** Bitflag emits bare `Option`,
+  `Result`, and `Iterator` (`src/bitflag.rs`, e.g. `from_bits`,
+  `try_as_known_bits_only`, `iter*`), so a caller type with one of those names
+  breaks or changes the expansion. Other families are unaudited. A fix and a
+  `test_shadowed_prelude.rs` test exist only in `git stash list`
+  (`stash@{0..2}`, based on an old tree); never landed.
+- **Fast-suite proof coverage.** Three `t_proof` tests were deleted when tests
+  moved to `typekin_testing` (proven division, proven core-int method, unproven
+  add keeps validation). Only the `test_slow` assembly tests cover them now.
+- **Bitflag `Neg`.** Since P1.1 a signed bitflag value type gets `Neg` by
+  default; `PLAN.md` §7 says to reject `Neg` on bitflag values and ship both
+  together. Not done.
+- **`konst` default vs Cargo feature unification.** The `nightly` feature flips
+  the default `konst` for every crate in the build, which seems to contradict
+  PHILOSOPHY.md ("enabling an unrelated feature must not silently require a new
+  nightly gate"). Needs a decision (ADR 0015).
+- **Dangling decision labels.** Code comments cite `(D3)`, `(D12)`, `(D13)`,
+  `(D16)`, `(D17)` from plans that were never committed; point them at ADR 0004
+  (D3), ADR 0006 (D12, D13, D17) and ADR 0015 (D16).
+- **`#[typekin::constructor]`** is still `#[doc(hidden)]` "experimental and
+  unfinished"; finish or remove.
+- **`PLAN_WITHIN.md`** paths and checkboxes are stale (README section and
+  `my_within` exist).
+- **Stale notes.** `arena/DEDUP.md` §3 still says the lossless-cast tables were
+  kept (code now uses range inclusion per pointer width) and its file paths are
+  outdated.
+- **Test recipes.** `just test-all` is an alias of `test-slow`, so it runs
+  neither the cross-target nor the wasm32 features.
+- **AArch64 opt-level z per-case crates** (`outlines()` in
+  `typekin_testing/src/machinery/asm.rs`): kept when z was opt-in; z is now part
+  of `test_slow`. Confirm it is still wanted.
+- **`test_hide`** may no longer exercise a private type hidden by `hide_in`
+  after the fixture move (flagged, unverified).
+- **`with_const_map_fn`** survives beside `konst_map` only for compatibility
+  (kept when `konst = nightly` started covering `map`), against the
+  no-compatibility rule in AGENTS.md.
+- **`packed` opaque-source message.** When a packed record is a field in a
+  window narrower than its `repr`, or a `Within` source, the "cannot prove"
+  reason names the internal callback
+  (`` `Inner`'s `valid = __typekin_packed_valid` is opaque to subdomain proofs ``).
+- **Optimization: unchecked `NonZero` construction under `unsafe_code = deny`.**
+  Under the default `unsafe_code = allow`, validated construction builds
+  `NonZero` storage with `new_unchecked` after a debug-build zero test (ADR
+  0039, U2). Under `deny` it still goes through `NonZeroX::new(raw)` and panics
+  on zero (`StoragePlan::storage_expression`, `src/integral.rs`). LLVM drops
+  that check only where it can derive `raw != 0` from the inlined validation:
+  `Code64` in `src/e2e/asm_case_domain_int.rs` (pinned to `deny`;
+  `domain = (-5..12 | 87..) & !{10} & !mul(3)` on `i64`) keeps a `test`/`je` and
+  a panic block, so its exact comparison against a hand-written probe is not in
+  `DOMAIN_INT_OPERATIONS`. Option: route zero into the existing rejection
+  (`Err`, `_or_panic`) instead of a separate panic; measure with the
+  `asm_case_*` probes.
+- **Optimization: `AsRef<raw>` on `NonZero` storage.** Borrowing the primitive
+  out of `NonZero` (or `Wrapping<NonZero>`) takes an `unsafe` pointer cast, so
+  `Cfg::settle_as_ref` turns `AsRef<raw>` off for that storage and rejects an
+  explicit `with = as_ref_`; `Step::steps_between` borrows a copy instead
+  (`&start.0.get()`). `impl From<&NonZero<T>> for &T` (`more_from_nonzero`,
+  marked stable in nightly 1.101) can restore `AsRef` without `unsafe` once
+  `rust-version` reaches the release that ships it; under the default
+  `unsafe_code = allow` the cast would also be possible now. Enum and narrow
+  storage reject `AsRef<raw>` for the same reason.
+- swap max with 0, zero it fits on Option
 
-- The `enforcement` and `unsafe_code` value enums are `Named` rows, parsed with
-  `parse_choice`.
-- `WrapperWide` gains both keys: a `Key` row, a field, and a `parse_attr` arm
-  each. `embed` forwards `enforcement` to bitflag's nested value type (L23).
-- `rejection` rows, reported at the key: the nested value type rejects its own
-  `enforcement` (L23); facets reject both keys (R3); text rejects `enforcement`
-  until PLAN_1.md's Phase 10. Packed accepts both as no-ops (L23).
-- `WrapperWide::validate()` holds the rules across keys: `lax` beside
-  `panic_at` below `anything` is an error (R12); `lax` with
-  `unsafe_code = allow` is an error (R11); floats reject `unsafe_code` (Q27); on
-  floats, `strict` acts as `invariant` (L23).
+## 2. Known bugs
 
-### W4. Profile table
+Status (2026-11-29): B1-B4 fixed by PLAN_x.md Phases 2 and 3, B5 by its ADR pass
+(ADR 0003 now states both corrections), all removed from this section
+(regression tests: `src/unit/t_integral.rs`
+`operation_helper_flags_are_unknown`,
+`rejects_range_where_overflow_is_reported`; `src/e2e/test_integral.rs`
+`sequential_step_forward_panics_with_its_overflow_message` and
+`sequential_shift_past_u32_amounts_overflows`; the `step` assembly case, whose
+`main` runs without overflow checks). The rest is not implemented.
 
-- The proof policy per profile and `enforcement` value (R7) is a function of
-  the `ProfileSpec` row and the value.
+Fix each bug below if it is still present when this plan is worked. For each
+entry:
 
-### W5, W7. Operation rows
+1. check whether the bug is still present: read the code it names, then
+   reproduce it once;
+2. if it is gone, make sure a regression test covers it (add one if not), and
+   delete the entry;
+3. otherwise fix the root cause, with a regression test that fails on the old
+   behavior (AGENTS.md).
 
-- `OpSpec` gains the columns PLAN_1.md adds per operator: its check-first form
-  (§3.4).
-- `CoreFwd::panics` (today `Never | Arithmetic`) becomes PLAN_1.md §3.4 as data:
-  `Never | Twin(FnName) | RhsNonZero | AmountBelowBits(..)`, with the failure
-  class `panic_at` reports it under.
-- `CoreFwd` gains a `forms` column: the regular form, the checked form, or both
-  (L43, `checked_all`).
+Code references are to the 2026-11-28 tree.
 
-### W6. Slots
+### B6. Gaps in the `#[track_caller]` rule
 
-- Wrappers without facets dispatch through `{Op}Rhs` too, built from the slot
-  list that already describes both paths (PLAN_1.md Phase 2). The helper layer
-  and the second generated operator shape go with it (L16). `Neg`, `Not` and
-  raw shift amounts keep their own impl, with the body inline.
-- No `_op` helper under another name: `AddAssign<T>` forwards to the `{Op}Rhs`
-  impl.
+- **Symptom.** ADR 0033 records that text's `try_insert`, `try_insert_str`,
+  `try_replace_range` and `try_truncate` carry `#[track_caller]`, but their
+  `String` call sits in a closure, so a panic there (an invalid index or char
+  boundary) still reports a location inside generated code. Packed's
+  `__typekin_packed_valid` is not marked at all.
+- **Where.** The text forwards in `src/text.rs` (`edit_forwards`); the packed
+  validation callback in `src/packed.rs`; the rule is `zz_lib::FnAttrs`.
+- **Still present (2026-11-29).** Under text `enforcement = strict` the index is
+  tested before the closure and panics at the caller's location; at the default
+  `invariant` the `String` call still panics inside the closure.
+- **Fix.** Make the `String` call reach the caller's location (no closure
+  between the attributed function and the panicking call), and apply `FnAttrs`
+  to packed's callback.
+- **Test.** e2e: a panic hook captures `PanicHookInfo::location()` and shows the
+  test's own file for each of the four text methods.
 
-### W8. `compute()`
+### B7. Text accepts `_(Self) -> Rel` and generates nothing for it (unverified)
 
-- `Maker::compute` gains the `lax` guard on `sequential`'s overflow check, the
-  `strict` prechecks for every failure class that still panics at the wrapper's
-  `panic_at` (read from the `OpSpec` and `CoreFwd` columns and `OpKind`; the
-  reported classes already go through `checked()`), `Step::forward` and
-  `backward` (R13), the proven forms of PLAN_1.md §4.1, and U3/U4.
-- Check that every form reaches it (operators, `Neg`, `Not`, shifts, `Step`,
-  `core_int` and float forwards, bitflag's enum forwarding), and that no level
-  or proof branch lives anywhere else.
+- **Symptom.** [INFERENCE] Text accepts a self-only `Rel` friend
+  (`src/zz_friend.rs`, `TEXT`), but its comparisons come from `make_comparison`
+  (`src/text.rs`) unconditionally, so the declaration changes nothing. AGENTS.md
+  requires a targeted diagnostic rather than silently accepted configuration.
+  The e2e test (`src/e2e/test_text.rs`) only checks that validation is
+  preserved.
+- **Still present (2026-11-29).** PLAN_x.md Phase 10 added text `enforcement`
+  and `typekin` `Make` friends, but left `Rel` as it was.
+- **Fix, once confirmed.** Either the comparisons depend on the declaration (as
+  integral's do on `Rel`), or the declaration is rejected.
+- **Test.** Per the fix: `assert_not_impl!` without the declaration, or a
+  `src/unit` diagnostic.
 
-### W9. `translate()`
+### Also listed in §1
 
-- `integral_cfg::translate(fails, panic_at, fixed_output)` stays as it is:
-  `enforcement` does not enter it (L44). It already applies R8 to assignments;
-  `Step`'s `forward` and `backward` join it (R13).
+Some loose ends in §1 are bugs too: bare prelude names in bitflag's expansion
+(prelude shadowing) and packed's opaque-source message naming an internal
+callback. They stay there, with the rest of that list.
 
-### W10. Construction and storage
+## 3. Future work: error messages with your own wording
 
-- The `lax` guard is a `Check` passed to `Maker::construction`, like the
-  proofs' `Check::DebugOnly`.
-- A friend with a typekin domain passes the conjuncts its domain implies; each
-  is emitted as `IMPLIED || check(raw)` (Q31).
-- `Base::Enum` for enum storage: writes (`storage_expression`) carry the hull
-  test, U2 and U5; reads (`extract`) carry U1, which asserts only the facts of
-  pure conjuncts. ADR 0034's niche storage is another `Base` arm.
+Status (2026-11-28): idea only, nothing designed or implemented.
 
-### W11. Removal keys
+### 3.1 Goal
 
-- Removals stay keyed by `(Form, FnName)`. W11 assumed `try_` forms, keyed
-  `(Try, name)`. Under L42, decide whether the operators' checked forms
-  (`checked_bitor`, `checked_not`, …) are a `Form` of the operation or plain
-  `FnName`s. Either way, no name is listed twice. Today's `checked_*` forwards
-  keep their names.
+- Error messages with your own wording: typekin's errors name the type and range
+  (Percent: value 500 not in 0..=100), but you can't supply your own noun or
+  message. Adding that would delete the pixels! macro in face.rs (it restates
+  each range and adds const assertions to keep them in sync) and FaceText's
+  hand-written serde impls.
 
-### W12. Value sets
+### 3.2 Open points
 
-- `ResolvedDomain::hull(width)` and `same_hull()`, for enum storage (the same
-  hull at every width, PLAN_1.md §4.4), U1's facts, and the §4.1 obligations.
-- `IntervalSet` stays out of `zz_domain_within_const.rs`, which is emitted
-  verbatim.
+- ADR 0035 makes every panic message a literal `{Type}: {subject} {verdict}`
+  that is never formatted and never carries the value, so today's message reads
+  `Percent: value not in 0..=100`, without `500`. The design has to say whether
+  your own wording stays a literal without the value, or whether it reopens ADR
+  0035.
+- `face.rs` and `FaceText` are not in this repository. Name the consumer crate
+  they come from, so that the design can check that it covers both uses: the
+  ranges `pixels!` restates, and the serde impls.
+- Serde still reports `"invalid value"` (ADR 0035 leaves its move to `Messages`
+  to a later plan). Your own wording reaching Serde's errors would cover that
+  too.
 
-### D0.5. Bitflag value-type storage
+## 4. Future work: the accepted domain (`refine`)
 
-Bitflag already constructs through `StoragePlan`, and its value types keep
-primitive storage. Once enum storage exists:
+Moved from PLAN_x.md (§3.8, L28, L30, Q38, ADR 0041) on 2026-11-28 (Q44). Its
+reason in PLAN_x.md was to let a consumer optimize before a signature changes at
+`total`. Under PLAN_x.md L44 and ADR 0028 no signature depends on a proof: at
+`panic_at = anything` every regular form returns `T`, and below it nothing is
+proven. Narrowing `domain` itself already gives the optimization. What a second
+domain would still add: validation and storage follow a narrower domain while
+what dependents see stays the wider one.
 
-- it needs `with = enum_storage` in the nested `integral = [..]`, which then
-  accepts the flag; the same holds for ADR 0034's niche storage;
-- tests: a value type with a small restricted domain keeps primitive storage by
-  default (`Option<Value>` is larger than `Value`) and gets the niche with the
-  flag; a value type whose domain is the whole type never gets enum storage;
-- ADR 0009 records it.
+### 4.1 Design (2026-11-08, adjusted 2026-11-28)
 
-## 2. Future work: wider closure eligibility (D0.7)
+A type would have two domains: the API domain, written `domain`, and the
+accepted domain, written `refine`.
 
-Today a closure proof is attempted only when the domain normalizes to plain
-intervals on the value (`intervals()`, `src/zz_domain_closure.rs:374-386`).
-`..=10 & !{5}` and shapes with lens atoms are "ineligible", although their exact
-value set is still a union of intervals.
+| Domain          | Decides                                                                                                                                                                                                          |
+|-----------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| API domain      | what other types see: the published `Within` form and 8-bit table (Q38), the "Cannot fail validation" doc lines, what `prove = [...]` is checked against                                                        |
+| accepted domain | validation and optimization: every ingress (`try_make`, `of`, parsing, Serde, literal macros), result validation, which runtime checks proofs remove, enum storage's hull, `NonZero` inference, U1's assumptions |
 
-**Change.** Feed closure the exact per-width set from
-`ResolvedDomain::values(width)` wherever its `Form` has modulus 1.
+- **Subset rule.** `refine` must be a subset of `domain`, equal or proper.
+  Expansion checks it at every pointer width with the `Form` subset check
+  (`subset`, as `primitive_verdict` uses it, `src/integral_within.rs:320-360`)
+  and fails with a counterexample otherwise. Without `refine` the two are equal,
+  which is today's single `domain`.
+- **Callbacks.** `valid` callbacks belong to `domain`, where they block proofs
+  as today. A value must pass them in both domains.
+- **The catch, documented as the consumer's decision.** Values the API domain
+  admits but the accepted domain rejects are no longer accepted: `try_make`
+  returns `Err` for them, `of` panics, and deserializing them fails.
+- **Storage is layout.** `NonZero` inference (and enum storage) follow the
+  accepted domain, so narrowing it can change `size_of::<Option<W>>()`.
 
-**Prerequisite:** formal evidence (PLAN_1.md's Phase 5) for the conversion from
-`Form` to intervals, as for the hull rules. Without it, these sets stay "not
-proven".
+Worked example: `struct Pct(u8)` with `domain = ..=100`, at
+`panic_at = anything`:
 
-**What changes:**
+| `refine`        | `a \| b`                              | `a & b`                                            |
+|-----------------|---------------------------------------|----------------------------------------------------|
+| none (`..=100`) | `Pct`, validated: results reach `127` | `Pct`, `_proven`: at most `min(a, b)`              |
+| `..=63`         | `Pct`, `_proven`: closed over `..=63` | `Pct`, `_proven`                                   |
+| `1..=100`       | `Pct`, validated                      | `Pct`, validated: `1 & 2 = 0` is outside `1..=100` |
 
-- **Generated code.** More operators construct through `_proven` (no validation
-  in release builds; the `debug_assert!` stays) and carry the "Cannot fail
-  validation" doc line. Values, layout and ABI do not change.
-- **`prove = [...]`.** Lists that fail today ("not eligible") may succeed, and
-  the `prove` diagnostics change.
-- **API.** No signature depends on a proof (PLAN_1.md L29, L44), so the API
-  changes only through `prove` lists that now succeed.
-- **Cost.** `Form` is computed per width under `MAX_EVALUATIONS`, and holes add
-  intervals to PLAN_1.md's §4.3 budget.
+### 4.2 Open question
 
-**Work:**
+- **Q38. Which domain other types see.** Options:
+  - the API domain (recommended). It is a sound over-approximation of every
+    value the type holds, and narrowing the accepted domain never changes what
+    dependents compile against;
+  - the accepted domain. Dependents prove more, but a source's narrowing or
+    widening changes their proofs.
 
-1. `ResolvedDomain::closure` takes its intervals from `values(width)` when
-   `intervals()` finds the domain ineligible.
-2. Count the extra intervals against the §4.3 budget.
-3. Tests:
-    - `src/unit`: extend the exhaustive 8-bit soundness sweeps
-      (`src/unit/t_domain_closure.rs`) to `Ne` atoms and lens atoms whose `Form`
-      has modulus 1;
-    - `src/unit`: expansion tokens for a wide type whose domain becomes
-      eligible;
-    - e2e: a `prove = [...]` list that fails today now expands, and an operation
-      that is still not closed keeps failing with its counterexample.
-4. Update ADR 0003.
+### 4.3 Work, when taken up
+
+1. Parse `refine` beside `domain` (`ValidationCfg::parse_attr`,
+   `src/zz_lib.rs:1211-1223`) and resolve both (`ValidationCfg::resolve`,
+   `:1044-1062`).
+2. Check at expansion that `refine` is a subset of `domain` at every pointer
+   width; fail with a counterexample otherwise, or with a targeted diagnostic
+   where the forms cannot decide it.
+3. Route validation, proofs and storage choice through the accepted domain, and
+   the published `Within` constants, doc lines and `prove` through the API
+   domain (per Q38).
+4. Tests: `src/unit` for the subset diagnostic, equal domains accepted, and
+   `valid` beside `refine`; e2e for the catch (a value in `domain` but not in
+   `refine` is rejected by `try_make`) and for a dependent's `Within` proof that
+   keeps compiling after a narrowing.
+5. Docs: the catch of narrowing, in `src/lib.rs` (README only if asked); an
+   example with its expansion.
+6. A new ADR for the two domains, and ADR 0006 (domain language) for `refine`
+   and its subset check.
+7. Later: const-callable `valid` callbacks in `refine`, if rustc can evaluate
+   them to prove the subset.
+
+## 5. Left from PLAN_x.md
+
+PLAN_x.md (check levels, operation forms, removing checks) was implemented in
+full and dropped on 2026-11-29. These items were outside its phases or were
+deferred by its answers.
+
+### 5.1 Deferred forms
+
+- **U6, pattern-type storage** (Q27: "U6 later"; ADR 0039). Storage whose type
+  carries the domain as a pattern type, so that rustc and LLVM know it at any
+  hull size where enum storage stops at 4 096 values. Only behind the crate's
+  `nightly` Cargo feature: pattern types are an incomplete internal rustc
+  feature. Needs `unsafe_code = allow`, a `debug_assert!` of its fact as U1-U5
+  have, and an assembly case against U1's `assert_unchecked`.
+- **Niche storage (ADR 0034, settling Q22).** Accepted, not implemented: an
+  opt-in storage (working name `with = niche_storage`) for a domain that
+  includes 0 and excludes some value at every pointer width; it maps one
+  excluded value onto 0 and stores the result in `NonZero*`, so that `Option<W>`
+  gets a niche. ADR 0011 and ADR 0038 reserve its place in the storage
+  precedence (enum, `NonZero`, niche, `Wrapping`); `StoragePlan` would gain it
+  as another `Base` arm. The §1 note "swap max with 0" is the same idea.
+
+### 5.2 Future work named by PLAN_x.md §13
+
+- **Friends' domains below `panic_at = anything`.** How `of` could learn and
+  check the domain of a friend that is neither a typekin type nor a primitive,
+  so that such a friend keeps `of` below `panic_at = anything` too (today `of`
+  over such friends becomes `try_of`; `Within` friends keep `of`).
+- **Serde messages** and **`refine`**: §3.2 and §4.
+
+### 5.3 References to PLAN_x.md
+
+ADRs 0003-0040, PLAN_x.md and this file cite PLAN_x.md sections and its decision
+labels (L1-L44, R1-R14, Q10-Q44). With the file deleted they resolve only
+through git history. Decide whether that is enough, or whether each ADR should
+restate the labels it relies on (as ADR 0003 restates its evidence table) and
+drop the PLAN_x.md references.

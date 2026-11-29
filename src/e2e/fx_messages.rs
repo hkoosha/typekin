@@ -35,14 +35,6 @@ pub(crate) struct EvenUpTo50(u8);
 #[typekin::sequential]
 pub(crate) struct Ticket(u8);
 
-/// `NonZero` storage, reachable with zero only without validation.
-#[typekin::integral(domain = 1..=100, with = with_blind_trust)]
-pub(crate) struct Percent(u8);
-
-pub(crate) fn percent_blind_trust(raw: u8) -> Percent {
-    return Percent::_blind_trust(raw);
-}
-
 /// A default that validation rejects.
 #[typekin::integral(valid = is_odd, with = default_or_panic)]
 pub(crate) struct Odd(u8);

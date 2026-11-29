@@ -314,19 +314,6 @@ mod tests {
         assert_panics(|| {
             let _ = Slug::of(SlugSource(invalid.into()));
         });
-
-        let blind_trust = Slug::of(BlindTrustSlugSource(invalid.into()));
-        assert_eq!(blind_trust.as_str(), invalid);
-    }
-
-    #[test]
-    fn with_blind_trust_text_constructs_without_validation() {
-        let raw = "published";
-        let tag = blind_trust_tag(String::from(raw));
-        let checked = BlindTrustTag::try_from_str(raw);
-
-        assert_eq!(tag.as_str(), raw);
-        assert!(checked.is_err(), "{raw}");
     }
 
     #[test]
@@ -720,7 +707,7 @@ mod tests {
     }
 
     #[test]
-    fn blind_trust_self_relation_preserves_checked_validation() {
+    fn self_relation_preserves_checked_validation() {
         let earlier = RelatedText::try_from_str("draft").unwrap();
         let later = RelatedText::try_from_str("published").unwrap();
         assert!(earlier < later);
@@ -785,39 +772,6 @@ mod tests {
         let value = "é🦀";
         let checked = CheckedSource(String::from(value));
         assert_panics(|| EmptyDomain::of(checked));
-        let blind_trust = BlindTrustSource(String::from(value));
-        assert_eq!(EmptyDomain::of(blind_trust).into_inner(), value);
-    }
-
-    #[test]
-    fn blind_trust_empty_domain_values_revalidate_maps_and_mutators() {
-        type Mutation = fn(EmptyDomain) -> bool;
-        let mutations: [(&str, Mutation); 11] = [
-            ("map no-op", |text| text.map(|_| {}).is_err()),
-            ("push", |text| text.try_push('a').is_err()),
-            ("push_str no-op", |text| text.try_push_str("").is_err()),
-            ("insert", |text| text.try_insert(0, 'a').is_err()),
-            ("insert_str no-op", |text| {
-                text.try_insert_str(0, "").is_err()
-            }),
-            ("replace_range no-op", |text| {
-                text.try_replace_range(0..0, "").is_err()
-            }),
-            ("truncate no-op", |text| {
-                text.try_truncate(usize::MAX).is_err()
-            }),
-            ("clear", |text| text.try_clear().is_err()),
-            ("retain no-op", |text| text.try_retain(|_| true).is_err()),
-            ("remove", |text| text.try_remove(0).is_err()),
-            ("pop", |text| text.try_pop().is_err()),
-        ];
-        for (name, mutate) in mutations {
-            let text = EmptyDomain::of(BlindTrustSource(String::from("é🦀")));
-            assert!(mutate(text), "{name} must reject an empty-domain value");
-        }
-
-        let text = EmptyDomain::of(BlindTrustSource(String::from("é🦀")));
-        assert_panics(|| text + "");
     }
 
     #[test]
@@ -871,7 +825,7 @@ mod tests {
     }
 
     #[test]
-    fn blind_trust_self_friend_constructs_from_self() {
+    fn self_make_friend_constructs_from_self() {
         let value = "draft";
         let this = SelfMakeText::try_from_str(value);
         assert!(this.is_ok(), "{value}");
@@ -1099,24 +1053,6 @@ mod test_mutation_drop {
             raw.push_str(value);
             let watch = AllocationWatch::watch(raw.as_ptr());
             assert!(construct(raw), "{name} must reject {value:?}");
-            watch.assert_released();
-        }
-    }
-
-    #[test]
-    fn empty_membership_releases_blind_trust_buffers_after_rejected_noops() {
-        type Mutation = fn(EmptySetText) -> bool;
-        let mutations: [Mutation; 2] = [
-            |text| text.map(|_| {}).is_err(),
-            |text| text.try_push_str("").is_err(),
-        ];
-        for mutate in mutations {
-            let mut raw = String::with_capacity(64);
-            raw.push_str("é🦀");
-            let watch = AllocationWatch::watch(raw.as_ptr());
-            let text = EmptySetText::of(BlindTrustEmptySetSource(raw));
-            assert_eq!(watch.deallocations(), 0);
-            assert!(mutate(text));
             watch.assert_released();
         }
     }

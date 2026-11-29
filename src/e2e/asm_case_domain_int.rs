@@ -3,27 +3,40 @@
 //! builds it: the safe constructor, panicking on zero), `written_*` the
 //! condition exactly as written, `wrapped_*` typekin's `try_make`. Optimized
 //! `raw_*` and `wrapped_*` must be identical, and `wrapped_*` never longer
-//! than `written_*`.
+//! than `written_*`. The code stays safe (`unsafe_code = deny`), on
+//! primitive or `NonZero` storage, as the probes are written.
 
-#[typekin::integral(domain = (1..12 | 87..) & !{10} & !mul(3))]
+#[typekin::integral(
+    domain = (1..12 | 87..) & !{10} & !mul(3),
+    unsafe_code = deny,
+)]
 pub struct Code(u32);
 
-#[typekin::integral(domain = (-5..12 | 87..) & !{10} & !mul(3))]
+#[typekin::integral(
+    domain = (-5..12 | 87..) & !{10} & !mul(3),
+    unsafe_code = deny,
+)]
 pub struct Code64(i64);
 
-#[typekin::integral(domain = mul(2) | 100..=200)]
+#[typekin::integral(domain = mul(2) | 100..=200, unsafe_code = deny)]
 pub struct EvenOrBand(u8);
 
-#[typekin::integral(domain = (abs in ..=1000) & !mul(7))]
+#[typekin::integral(
+    domain = (abs in ..=1000) & !mul(7),
+    unsafe_code = deny,
+)]
 pub struct Bounded(i32);
 
-#[typekin::integral(domain = (count_ones in {1}) | (rem_euclid(16) in {3}))]
+#[typekin::integral(
+    domain = (count_ones in {1}) | (rem_euclid(16) in {3}),
+    unsafe_code = deny,
+)]
 pub struct Bits(u32);
 
-#[typekin::integral(domain = 8..10 | 2..=4)]
+#[typekin::integral(domain = 8..10 | 2..=4, unsafe_code = deny)]
 pub struct Unsorted(u32);
 
-#[typekin::integral(domain = 1..5 | 3..10)]
+#[typekin::integral(domain = 1..5 | 3..10, unsafe_code = deny)]
 pub struct Overlapping(u32);
 
 #[unsafe(no_mangle)]

@@ -20,10 +20,7 @@ use crate::integral_cfg::{
     Translation,
     translate,
 };
-use crate::integral_compute::{
-    Body,
-    OpRef,
-};
+use crate::integral_compute::OpRef;
 use crate::zz_domain_within::Opaque;
 use crate::zz_friend::{
     Capability,
@@ -39,11 +36,6 @@ use crate::zz_lib::{
     Named as _,
     OnInvalid,
     Output,
-    unwrap_or_panic,
-};
-use crate::zz_profile_integral::{
-    RhsKind,
-    Slot,
 };
 use crate::zz_runner::{
     Merged,
@@ -54,9 +46,6 @@ use crate::zz_values::{
     Int,
     N,
     Num,
-    OPS,
-    OpKind,
-    OpSpec,
     Width,
     by_width_grouped,
 };
@@ -78,46 +67,6 @@ enum Lowest {
 }
 
 impl Maker {
-    /// `pub(self) #konst fn #name(&self, [rhs: #rhs,])`: binds the raw
-    /// `lhs`, computes `body` from it (and `rhs`) and constructs the
-    /// result. A helper's output is free: where a failure may not panic it
-    /// is `_or_err`'s `Result`.
-    fn validating_helper(
-        &self,
-        konst: &Option<TokenStream>,
-        name: &Ident,
-        rhs: Option<&TokenStream>,
-        body: &Body,
-    ) -> TokenStream {
-        let panic_at = self.ctx.cfg.wide.panic_at;
-        let Some(translation) = translate(body.fails, panic_at, false)
-        else {
-            return TokenStream::new();
-        };
-        let get_raw = &self.ctx.get_raw;
-        let rhs = rhs.map(|rhs| quote! { rhs: #rhs, });
-        let (output, returned) = self.self_output(body.fails, translation);
-        let FnAttrs {
-            must_use,
-            track_caller,
-        } = FnAttrs::of(self.form_panics(body.panics, translation), returned);
-        let expression = &body.tokens;
-        let result = self.constructed(body.fails, translation, quote! { it });
-        return quote! {
-            #must_use
-            #[inline(always)]
-            #track_caller
-            pub(self) #konst fn #name(
-                &self,
-                #rhs
-            ) -> #output {
-                let lhs = #get_raw(*self);
-                let it = #expression;
-                return #result;
-            }
-        };
-    }
-
     /// A form's `Self` output: in a `Result` with `_or_err`'s error when
     /// its body `fails` and `translation` passes the failure on.
     fn self_output(
@@ -132,89 +81,6 @@ impl Maker {
             ),
             None => (quote! { Self }, Output::Value),
         };
-    }
-
-    /// The validating `_{method}` helper of a binary operator: the body of
-    /// every impl of `slot`'s row. A shift takes its amount as `usize`. The
-    /// arithmetic of `Wrapping` adds the non-const `_wrapping` twin, and a
-    /// proof for same-type operands only adds the `_proven` sibling of the
-    /// wrapper's own right-hand side.
-    fn make_fn_math_binary(
-        &self,
-        operator: &OpSpec,
-        slot: &Slot,
-    ) -> TokenStream {
-        let el = &self.el;
-        let rhs_type = match operator.kind == OpKind::Shift {
-            true => quote! { usize },
-            false => quote! { #el },
-        };
-        let same = Slot {
-            rhs: RhsKind::Same,
-            ..slot.clone()
-        };
-        let mut stream = TokenStream::new();
-        for konst in [
-            true,
-            false,
-        ] {
-            if !konst && !self.has_wrapping_helper(operator, slot) {
-                continue;
-            }
-            let row = |slot| OpRef::Operator {
-                spec: operator,
-                slot,
-                konst,
-            };
-            let helper_konst =
-                Konst::konst(konst && self.ctx.cfg.helper_konst());
-            let name = self.helper_name(operator, slot, konst);
-            stream.extend(self.validating_helper(
-                &helper_konst,
-                &name,
-                Some(&rhs_type),
-                &self.compute(row(slot)),
-            ));
-            let sibling = self.helper_name(operator, &same, konst);
-            if sibling != name {
-                stream.extend(self.validating_helper(
-                    &helper_konst,
-                    &sibling,
-                    Some(&rhs_type),
-                    &self.compute(row(&same)),
-                ));
-            }
-        }
-        return stream;
-    }
-
-    /// The validating helpers that the operator and assignment impls call,
-    /// in `OPS` order: those of each row with its `fn_math_*` flag on whose
-    /// slots call a helper. Any raw value reaches a helper, so its body is
-    /// that of the row's last slot (a friend's, or a shift's amount). A
-    /// slot that produces from the raw result computes in its impl and has
-    /// no assignment, so its row has no helper.
-    pub(crate) fn make_fn_math_helpers(&self) -> TokenStream {
-        let cfg = &self.ctx.cfg;
-        return OPS
-            .iter()
-            .filter_map(|operator| {
-                let slot = cfg.slots.of(operator.op).last()?;
-                let helper = IntegralFlag::of_op(operator.op).helper;
-                if slot.is_facet()
-                    || !slot.produce.is_self()
-                    || !cfg.flags.has(helper)
-                {
-                    return None;
-                }
-                return Some(match operator.kind {
-                    OpKind::Arith | OpKind::Bitwise | OpKind::Shift => {
-                        self.make_fn_math_binary(operator, slot)
-                    }
-                    OpKind::Unary => self.make_fn_math_unary(operator, slot),
-                });
-            })
-            .merged();
     }
 
     pub(crate) fn ekran_bit_access_items(&self) -> TokenStream {
@@ -500,9 +366,10 @@ impl Maker {
         );
         let rejection = self.rejection();
         let map = self.fixed_form().map(|_| {
-            let mapped = unwrap_or_panic(
-                quote! { self.try_map(function) },
-                &self.message(Failure::Map),
+            let mapped = self.construction(
+                quote! { value },
+                Check::Validate,
+                OnInvalid::Panic(self.message(Failure::Map)),
             );
             let FnAttrs {
                 must_use,
@@ -519,7 +386,8 @@ impl Maker {
                 where
                     #callback: #bound,
                 {
-                    return #mapped;
+                    let value = function(#get_raw(self));
+                    #mapped
                 }
             }
         });
@@ -784,28 +652,6 @@ impl Maker {
             .collect();
     }
 
-    /// The validating `_neg` or `_not` helper, which only its operator impl
-    /// calls. A result that cannot fail runs no validation, so its helper
-    /// is `const` whatever the configuration.
-    fn make_fn_math_unary(
-        &self,
-        operator: &OpSpec,
-        slot: &Slot,
-    ) -> TokenStream {
-        let body = self.compute(OpRef::Operator {
-            spec: operator,
-            slot,
-            konst: true,
-        });
-        let konst = Konst::konst(!body.fails || self.ctx.cfg.helper_konst());
-        return self.validating_helper(
-            &konst,
-            &format_ident!("_{}", operator.method),
-            None,
-            &body,
-        );
-    }
-
     pub(crate) fn make_precedes(&self) -> TokenStream {
         if !self.ctx.cfg.profile.emits_precedes() {
             return TokenStream::new();
@@ -992,66 +838,6 @@ impl Maker {
         };
     }
 
-    pub(crate) fn make_fn_op_eq(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::FnOpEq) {
-            return TokenStream::new();
-        }
-
-        let el = &self.el;
-        let get_raw = &self.ctx.get_raw;
-        return quote! {
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: #el,
-            ) -> bool {
-                let lhs = #get_raw(self);
-                return lhs == rhs;
-            }
-        };
-    }
-
-    pub(crate) fn make_fn_op_cmp(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::FnOpCmp) {
-            return TokenStream::new();
-        }
-
-        let el = &self.el;
-        let get_raw = &self.ctx.get_raw;
-        return match self.num {
-            Num::Int(_) => quote! {
-                #[must_use]
-                #[inline(always)]
-                #[doc(hidden)]
-                pub(self) fn _cmp(
-                    self,
-                    rhs: #el,
-                ) -> ::core::cmp::Ordering {
-                    let lhs = #get_raw(self);
-                    return ::core::cmp::PartialOrd::partial_cmp(&lhs, &rhs)
-                        .unwrap();
-                }
-            },
-            Num::Float(_) => {
-                let compared = Self::float_cmp();
-                quote! {
-                    #[must_use]
-                    #[inline(always)]
-                    #[doc(hidden)]
-                    pub(self) const fn _cmp(
-                        self,
-                        rhs: #el,
-                    ) -> ::core::cmp::Ordering {
-                        let lhs = #get_raw(self);
-                        #compared
-                    }
-                }
-            }
-        };
-    }
-
     /// Total order of two non-NaN floats `lhs` and `rhs` (`-0.0 == +0.0`).
     pub(crate) fn float_cmp() -> TokenStream {
         return quote! {
@@ -1215,37 +1001,6 @@ impl Maker {
             #track_caller
             pub(self) const fn _proven(it: #el) -> Self {
                 #body
-            }
-        };
-    }
-
-    /// The unvalidated constructor (`_blind_trust`), for `with_blind_trust`
-    /// or an `unsafe` friend.
-    pub(crate) fn make_blind_trust(&self) -> TokenStream {
-        let with_blind_trust =
-            self.ctx.cfg.flags.has(IntegralFlag::WithBlindTrust);
-        if !with_blind_trust && !self.has_friend_with(Capability::Unsafe) {
-            return TokenStream::new();
-        }
-
-        let el = &self.el;
-        let blind_trust = self.ctx.names.get(IntegralName::BlindTrust);
-        let constructed = self.construct_self(quote! { raw });
-        let visibility = crate::zz_hide::blind_trust_visibility(
-            &self.ctx.cfg.hide_in,
-            with_blind_trust,
-        );
-        let track_caller = self.track_write();
-        return quote! {
-            /// Builds the wrapper **without validation**; the caller
-            /// vouches for `raw`. Zero still cannot enter `NonZero`
-            /// storage.
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            #track_caller
-            #visibility const fn #blind_trust(raw: #el) -> Self {
-                return #constructed;
             }
         };
     }

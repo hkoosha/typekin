@@ -72,7 +72,8 @@ The user wanted wrappers whose generated code does not panic.
 
 - Assignment operators cannot report failure and are omitted; an explicit
   `assign_*` is an error. `unsafe` friends and `with_blind_trust` construct
-  without validation and are errors.
+  without validation and are errors (both removed since; see the 2026-11-28
+  amendment).
 
 - Bitflag's nested `integral = [..]` rejects `panic_at`.
 
@@ -99,12 +100,11 @@ The user wanted wrappers whose generated code does not panic.
   instead of `Option<Raw>`: `Invalid(raw)` for `Some(raw)`, `Arithmetic` for
   `None`, in the same size; the branches are unchanged.
 
-## Amendment 2026-11-28: `enforcement` beside `panic_at` (planned)
+## Amendment 2026-11-28: `enforcement` beside `panic_at` (implemented)
 
 `PLAN_1.md` L44 (ADR 0036) keeps this key as is and adds a second one:
 `enforcement = lax | invariant | strict` decides who checks a failure that
-panics, and when; `panic_at` still decides which failures become `Err`. R12 is
-implemented (`WrapperWide::validate`); the rest is not yet:
+panics, and when; `panic_at` still decides which failures become `Err`:
 
 - A failure reported as `Err` is always checked by typekin, in every build,
   whatever `enforcement` says (R2).
@@ -115,8 +115,8 @@ implemented (`WrapperWide::validate`); the rest is not yet:
   still panic.
 - `with = range` is an error at `nothing`, since `Step::forward`/`backward`
   cannot return a reported overflow (R13, `PLAN_9.md` B3).
-- The `unsafe` friend and `with_blind_trust` named in Decision go entirely
-  (L17, ADR 0040), so their rejection here goes with them.
+- The `unsafe` friend and `with_blind_trust` named in Decision are gone (L17,
+  ADR 0040), and their rejection here with them.
 - `PLAN_1.md`'s 2026-11-08 value `total` is `panic_at = nothing`.
 
 ## Sources

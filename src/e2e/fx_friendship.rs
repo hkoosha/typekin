@@ -223,46 +223,6 @@ impl ConstDocument {
 
 // ==============================================================================
 
-#[typekin::friends(
-    relation = String,
-    mod = pub blind_trust_title_protocol,
-    friend = title_conversions::owned_title(OwnedTitle,) -> unsafe,
-)]
-pub struct BlindTrustDocument {
-    title: String,
-}
-
-pub struct OwnedTitle(pub(crate) String);
-
-pub(crate) mod title_conversions {
-    pub(crate) fn owned_title(source: super::OwnedTitle) -> String {
-        source.0
-    }
-}
-
-impl BlindTrustDocument {
-    pub fn of_parts(title: String) -> Self {
-        assert!(!title.is_empty(), "a document must have a title");
-        Self {
-            title: title.to_uppercase(),
-        }
-    }
-}
-
-pub(crate) fn blind_trust_title(document: &BlindTrustDocument) -> &str {
-    return &document.title;
-}
-
-#[allow(private_bounds)]
-pub(crate) fn construct_blind_trust_title<T>(source: T) -> BlindTrustDocument
-where
-    T: blind_trust_title_protocol::Make + blind_trust_title_protocol::Unsafe,
-{
-    BlindTrustDocument::of(source)
-}
-
-// ==============================================================================
-
 pub mod inspector_conversions {
     pub fn inspector_text(source: super::InspectorSource) -> String {
         let super::InspectorSource {
@@ -278,7 +238,7 @@ pub mod inspector_conversions {
     mod = pub inspector_protocol,
     extra_caps = [ReservedScalar, ReservedFirst, ReservedSecond],
     friend = [
-        inspector_conversions::inspector_text(InspectorSource) -> [Inspect, unsafe],
+        inspector_conversions::inspector_text(InspectorSource) -> Inspect,
     ],
 )]
 pub struct Inspectable;
@@ -331,7 +291,6 @@ impl inspector_protocol::ReservedSecond for InspectorSource {
 pub(crate) fn inspect<T>(source: T) -> String
 where
     T: inspector_protocol::Inspect
-        + inspector_protocol::Unsafe
         + inspector_protocol::ReservedScalar
         + inspector_protocol::ReservedFirst
         + inspector_protocol::ReservedSecond,

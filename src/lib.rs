@@ -89,6 +89,8 @@ mod unit;
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `hide_in = MODULE | none`
 /// - `panic_at = anything | arithmetic | overflow | nothing`
+/// - `enforcement = lax | invariant | strict`
+/// - `unsafe_code = allow | deny`
 /// - `prove = OP | [OP, ...]`: operations that must be proven closed over the
 ///   domain, each an operator flag (`math_add`, `math_add(Rhs)`) or a
 ///   `core_int` method (`abs`)
@@ -130,8 +132,55 @@ mod unit;
 /// returning a validated `Self` (`checked_*` and reads remain). `of` stays
 /// for `Within` friends, whose values are proven valid at compile time, and
 /// still constructs without a runtime check. `Sum` and `Product` collect
-/// into the operators' `Result`. `unsafe` friends, `with_blind_trust`, and
-/// `default_or_panic` are errors.
+/// into the operators' `Result`. `default_or_panic` is an error, and so is
+/// `with = range` at `panic_at = nothing`.
+///
+/// | `panic_at`   | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS |
+/// |--------------|------------|-----------------------|-------------------|------------------------|
+/// | `anything`   | panics     | panics                | panics            | panics                 |
+/// | `arithmetic` | `Err`      | `Err`                 | panics            | panics                 |
+/// | `overflow`   | `Err`      | `Err`                 | `Err`             | panics                 |
+/// | `nothing`    | `Err`      | `Err`                 | `Err`             | `Err`                  |
+///
+/// `enforcement` decides who checks a failure that panics, and when:
+///
+/// | Failure that panics                      | `lax`                        | `invariant`                  | `strict`                   |
+/// |------------------------------------------|------------------------------|------------------------------|----------------------------|
+/// | validation, `sequential` overflow        | typekin, debug builds only   | typekin, every build         | typekin, every build       |
+/// | `/ 0`, `MIN / -1` (class A, §2.1)        | rustc, every build           | rustc, every build           | typekin first, every build |
+/// | overflow, shift ≥ BITS (class B, §2.1)   | rustc, per `overflow-checks` | rustc, per `overflow-checks` | typekin first, every build |
+///
+/// Class A panics in every build; class B only with `overflow-checks`, which
+/// release builds turn off. `invariant` is the default. `strict` tests every
+/// precondition before the operation and panics with typekin's message
+/// (`Ticket: arithmetic overflow`) instead of rustc's, so release builds do
+/// not wrap. `lax` is the catch: in release builds its panicking paths do
+/// not validate, so a value can lie outside its domain; a `lax` type
+/// publishes no domain (it cannot be a `Within` or `typekin` friend source)
+/// and gets neither enum storage nor `unsafe` code. A failure reported as
+/// `Err` is always checked by typekin, in every build, so `lax` below
+/// `panic_at = anything` is an error and `strict` there expands as
+/// `invariant` does.
+///
+/// Every operation that can fail has a checked form, named and typed as in
+/// `core`: `checked_add(rhs)` returns `Option<T>`, where `T` is the
+/// operation's output (`Self`, or the target of `produce`), and `None` for
+/// overflow, division by zero, and a result that fails validation alike.
+/// It takes every right-hand side its operator takes. `with = checked_all`
+/// adds a checked form to the operations that cannot fail too. Beside it
+/// there is one regular form: the trait impl where a trait exists (`a + b`,
+/// `-a`, `a += b`; there is no inherent `add()`), otherwise the named
+/// method (`pow()`, `ilog2()`), which keeps its own value type.
+///
+/// ```
+/// #[typekin::integral(domain = ..=100, enforcement = strict)]
+/// struct Percent(u8);
+///
+/// let ninety = Percent::try_make(90).unwrap();
+/// assert_eq!(ninety.checked_add(ninety), None);
+/// assert_eq!(ninety.checked_add(5u8).map(Percent::raw), Some(95));
+/// assert_eq!((ninety + 5u8).raw(), 95);
+/// ```
 ///
 /// Panics name the type, what failed, and the validation as written, as
 /// literals fixed at expansion: `IntervalMs: value not in 200..=60000`,
@@ -166,7 +215,8 @@ mod unit;
 /// `to_ascii_uppercase` and `to_ascii_lowercase`.
 ///
 /// `FLAG` is an integral generation, operation, friendship, storage, or
-/// `konst_*` flag. `Math` expands to `Make` and `Bit` for integral friends.
+/// `konst_*` flag. `Math` expands to `Make` and `Bit` for integral friends,
+/// and `Bit` implies `Make`; that `Make` validates the friend's value.
 /// Where the wrapper compares with its primitive (`self_friend_rel`, on by
 /// default, or a `Rel` friend declared for the primitive), the primitive also
 /// compares with the wrapper: `len > limit` as well as `limit < len`.
@@ -182,7 +232,7 @@ mod unit;
 /// a bitflag value type, or a primitive integer) lies in the domain; a
 /// failed proof is a compile error naming a counterexample. `Within` implies
 /// `Make`, converts through the source's raw value, and takes no explicit
-/// conversion or `unsafe`. Sources publish what the proof reads unless
+/// conversion. Sources publish what the proof reads unless
 /// `without = within_source`; generic targets prove where they are
 /// instantiated, so `cargo build` reports their failures.
 ///
@@ -197,6 +247,66 @@ mod unit;
 ///     assert_eq!(Byte::of(Percent::try_make(42).unwrap()).raw(), 42);
 /// }
 /// ```
+///
+/// The `typekin` marker, `friend = typekin _(Source) -> Make`, declares
+/// that `Source` is a typekin wrapper with a published domain. Construction
+/// from it validates only what that domain does not already imply: each
+/// conjunct of the target's validation is skipped where rustc proves the
+/// source's domain implies it, so partial overlap is fine. `Within` is the
+/// case where nothing is left. The source's domain is trusted: a source
+/// value that user `unsafe` code built outside its domain is not checked
+/// again (and is undefined behavior under `unsafe_code = allow`).
+/// Primitive and `lax` sources are errors.
+///
+/// ```
+/// #[typekin::integral(domain = 1..=10)]
+/// struct Small(u8);
+///
+/// #[typekin::integral(
+///     domain = 1..=100 & !{50},
+///     friend = typekin _(Small) -> Make,
+/// )]
+/// struct Score(u8);
+///
+/// fn main() {
+///     assert_eq!(Score::of(Small::try_make(7).unwrap()).raw(), 7);
+/// }
+/// ```
+///
+/// Proofs: for every integer, typekin decides at expansion, per operation,
+/// right-hand side, and pointer width, whether the domain makes a check
+/// impossible to fail, and drops it: validation of a closed result, and
+/// the overflow or division-by-zero test the domain rules out. A proof
+/// needs written evidence for the operation and runs when each domain has
+/// at most 8 intervals at every width; `with = proven` raises that to 16,
+/// `without = proven` turns proofs off. `prove = [..]` lists operations
+/// that must be proven and fails expansion with a counterexample otherwise.
+/// Below `panic_at = anything` and under `lax` nothing is proven.
+///
+/// Storage: the private field is `NonZero` when the domain excludes zero
+/// (`with = non_zero` adds that constraint, `without = non_zero` keeps the
+/// primitive), and `Wrapping` under the `wrapping` profile. A private
+/// validated field whose domain hull holds at most 256 values at every
+/// pointer width, narrower than the raw type, is stored as a generated
+/// `__{Type}Storage` enum by default, so rustc knows the range; `size_of`
+/// is unchanged. `without = enum_storage` turns it off; under
+/// `unsafe_code = deny` or `lax` it is off unless `with = enum_storage`
+/// asks for it (up to 4096 values). An explicit `with = as_ref_` keeps the
+/// primitive. `with = narrow_storage` instead stores the narrowest primitive
+/// of the same signedness that holds the hull, which changes `size_of`.
+/// `raw()` always returns the declared primitive.
+///
+/// `unsafe_code = allow` is the default for integers: generated code uses
+/// `unsafe` where it rests on a validation that has run or a proof, telling
+/// LLVM the domain (`assert_unchecked` on reads, `NonZero::new_unchecked`,
+/// `unchecked_add` for proven operations, `transmute` into enum storage).
+/// Each such fact is `debug_assert!`ed first. The catch: a value outside
+/// its domain, which only user `unsafe` code (`transmute`, FFI) can build,
+/// is undefined behavior at its first read or construction, not merely an
+/// invalid value. `unsafe_code = deny` restores fully safe output. `lax`
+/// defaults to `deny`, and `allow` beside it is an error; floats, facets,
+/// and text reject the key. rustc does not lint `unsafe` from an external
+/// proc macro, so `#![forbid(unsafe_code)]` crates still compile.
 ///
 /// `without = fn_NAME` removes one generated function that forwards to
 /// `core` (`fn_count_ones`, `fn_checked_add`), so the caller can define their
@@ -320,13 +430,14 @@ pub fn integral(
 /// - `domain` uses float constants (`0.0..=1.0 & !{0.5} & is_finite`).
 ///   Ranges, rosters, and multiples reject NaN; their complements (`!{0.5}`)
 ///   admit it. A domain that rejects NaN makes the type NaN-free: it then gets
-///   `Eq`, `Ord`, `Hash`, and `_cmp` when its value field is private. Other
+///   `Eq`, `Ord`, and `Hash` when its value field is private. Other
 ///   types have none of them, and asking for them is an error.
 /// - `math = core | std | nightly` selects where `floor`, `sqrt`, … come from
 ///   in domains and the `float_math` API: `std` uses inherent methods,
 ///   `nightly` uses `core::fNN::math` (no_std, `#![feature(core_float_math)]`).
-/// - `Math` friends grant `Make` and arithmetic only; `Bit` and `Within`
-///   friends are rejected.
+/// - `Math` friends grant `Make` and arithmetic only; `Bit`, `Within`, and
+///   `typekin` friends are rejected, and so is `unsafe_code`: float code has
+///   no `unsafe` form.
 /// - Floats add `Neg`, `LowerExp`/`UpperExp`, `Sum`/`Product` (one validation
 ///   per call), `core_float` methods, and exact float-to-integer `try_into_*`.
 /// - `without = fn_NAME` removes one `core_float` or `float_math` function
@@ -656,6 +767,8 @@ pub fn tree(
 /// - `integral = [INTEGRAL_CONFIGURATION]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `hide_in = MODULE | none` (root only; hides the enum and value type)
+/// - `enforcement = lax | invariant | strict` and `unsafe_code = allow | deny`
+///   (root only; forwarded to the value type)
 ///
 /// `SPEC` uses the friend conversion grammar. The bracketed `integral`
 /// configuration accepts default-profile integral validation, friend, flag, and
@@ -713,6 +826,9 @@ pub fn bitflag(
 /// ingress (`try_make`, deserialization) checks every field and the unclaimed
 /// bits. `with = non_zero` selects `NonZero` storage once rustc proves that
 /// some field excludes zero.
+///
+/// `enforcement` and `unsafe_code` are accepted and change nothing: a record
+/// has no operations to check, and its generated code has no `unsafe` form.
 #[proc_macro_attribute]
 pub fn packed(
     attr: proc_macro::TokenStream,
@@ -751,16 +867,32 @@ pub fn packed(
 /// - `valid = PATH | [PATH, ...]` or `domain = {"literal", ...}`
 /// - `error = () | Name`
 /// - `friend = SPEC | [SPEC, ...]`
+/// - `enforcement = lax | invariant | strict`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `hide_in = MODULE | none`
 ///
-/// `valid` and `domain` are mutually exclusive. Text friends accept `Make`,
-/// `unsafe`, and self-only `Rel`; `Make` needs a conversion callback. Set
+/// `valid` and `domain` are mutually exclusive. Text friends accept `Make`
+/// and self-only `Rel`; `Make` needs a conversion callback. Set
 /// `std = false` for an `alloc`-backed generated API. `error = Name`
 /// generates the zero-sized `Name`, with a message naming the type and its
 /// validation, in place of `()` in every fallible result; the rejected
 /// candidate is still dropped.
+///
+/// `enforcement = lax` validates panicking ingress (text `+`, friend `of`,
+/// `with = default_or_panic`) only with debug assertions, so in release a
+/// value can lie outside its domain; a `lax` text publishes no domain.
+/// `strict` tests the index of `try_insert`, `try_insert_str`,
+/// `try_replace_range`, `try_truncate`, and `try_remove` first and panics
+/// with `{Type}: index outside the text or inside a character` instead of
+/// `String`'s message. Text has no `unsafe_code` key.
+///
+/// `friend = typekin _(Source) -> Make`, where `Source` is a typekin text
+/// type, converts through `Source::into_inner` and skips validation when
+/// every literal of the source's `domain` is in the target's; otherwise it
+/// validates. A target with `valid` callbacks always validates. A `lax`
+/// source, `Self`, an explicit conversion, and a friend without `Make` are
+/// errors.
 ///
 /// `without = fn_NAME` removes one generated function that forwards to
 /// `String` (`fn_len`, `fn_try_push`); naming a function the type does not

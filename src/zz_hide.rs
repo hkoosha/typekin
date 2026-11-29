@@ -309,19 +309,6 @@ pub(crate) fn inner_visibility(declared: &Visibility) -> Visibility {
     return parse_quote! { pub(in #path) };
 }
 
-/// `_blind_trust` stays private to the type's module, except that a hidden
-/// type which asked for it (`with_blind_trust`) exposes it to the defining
-/// module: the one explicitly named way in that skips validation.
-pub(crate) fn blind_trust_visibility(
-    hide_in: &HideIn,
-    requested: bool,
-) -> TokenStream {
-    return match requested && *hide_in != HideIn::Off {
-        true => quote! { pub(super) },
-        false => quote! { pub(self) },
-    };
-}
-
 /// An annotated item `hide_in` can move: its name picks the default module and
 /// its declared visibility goes on the re-export.
 pub(crate) trait Hideable: Parse + ToTokens {

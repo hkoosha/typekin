@@ -41,6 +41,7 @@ use crate::zz_friend::{
     FLOAT,
     Friend,
     INTEGRAL,
+    check_typekin,
     check_within,
     upsert_friend,
 };
@@ -76,6 +77,7 @@ use crate::zz_runner::{
 };
 use crate::zz_values::{
     FnName,
+    Int,
     N,
     Num,
     OPS,
@@ -92,8 +94,28 @@ use crate::{
 /// The `with`/`without` grammar of an integral configuration level.
 pub(crate) const GRAMMAR: FlagGrammar = FlagGrammar {
     konsts: Some(KonstFamily::Integral),
-    removals: &[Form::Regular],
+    removals: &[
+        Form::Regular,
+        Form::Checked,
+    ],
 };
+
+/// The most values enum storage covers by default (ADR 0038, Q21).
+const ENUM_STORAGE_DEFAULT: u128 = 256;
+
+/// The most values enum storage covers with `with = enum_storage`.
+const ENUM_STORAGE_MAX: u128 = 4096;
+
+/// How many values `lo..=hi` holds, where that fits `u128`.
+fn hull_values((lo, hi): (Int, Int)) -> Option<u128> {
+    let span = match (lo, hi) {
+        (Int::NonNegative(lo), Int::NonNegative(hi)) => hi.checked_sub(lo),
+        (Int::Negative(lo), Int::NonNegative(hi)) => lo.checked_add(hi),
+        (Int::Negative(lo), Int::Negative(hi)) => lo.checked_sub(hi),
+        (Int::NonNegative(_), Int::Negative(_)) => None,
+    };
+    return span?.checked_add(1);
+}
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum NonZeroPolicy {
@@ -209,6 +231,36 @@ const _: () = {
     }
 };
 
+/// `unsafe_code = allow | deny`: whether generated code may use `unsafe`
+/// where it buys an optimization no safe form gives (ADR 0039). `allow` is
+/// the default, except under `enforcement = lax` and for floats.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum UnsafeCode {
+    Allow,
+    Deny,
+}
+
+impl Named for UnsafeCode {
+    const TABLE: &'static [(Self, &'static str)] = &[
+        (Self::Allow, "allow"),
+        (Self::Deny, "deny"),
+    ];
+
+    fn index(self) -> usize {
+        return self as usize;
+    }
+}
+
+// Every row of `TABLE` is at its variant's index.
+const _: () = {
+    let table = UnsafeCode::TABLE;
+    let mut index = 0;
+    while index < table.len() {
+        assert!(table[index].0 as usize == index);
+        index += 1;
+    }
+};
+
 /// What a form does with a body that may fail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Translation {
@@ -242,7 +294,8 @@ pub(crate) fn translate(
 }
 
 /// The settings that hold for a whole wrapper: `konst`, the resolved
-/// `konst_*` settings, `panic_at`, `enforcement`, and `error`.
+/// `konst_*` settings, `panic_at`, `enforcement`, `error`, and
+/// `unsafe_code`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
@@ -254,6 +307,9 @@ pub(crate) struct WrapperWide {
     pub(crate) enforcement: Option<(Enforcement, Span)>,
     /// `error = ...`: the error type of fallible results.
     pub(crate) error: zz::ErrorChoice,
+    /// `unsafe_code = ...` with the span of its value; `None` is the
+    /// default (`unsafe_code()`).
+    pub(crate) unsafe_code: Option<(UnsafeCode, Span)>,
 }
 
 impl WrapperWide {
@@ -271,16 +327,31 @@ impl WrapperWide {
                 self.enforcement = Some((zz::parse_choice(rest)?, span));
             }
             Key::Error => self.error = zz::parse_error(rest)?,
+            Key::UnsafeCode => {
+                let span = rest.span();
+                self.unsafe_code = Some((zz::parse_choice(rest)?, span));
+            }
             _ => return Ok(false),
         }
 
         return Ok(true);
     }
 
+    /// Whether generated code may use `unsafe`: as written, else `allow`,
+    /// except under `enforcement = lax`, whose checks do not run in every
+    /// build.
+    pub(crate) fn unsafe_code(&self) -> UnsafeCode {
+        return match (self.unsafe_code, self.enforcement()) {
+            (Some((it, _)), _) => it,
+            (None, Enforcement::Lax) => UnsafeCode::Deny,
+            (None, _) => UnsafeCode::Allow,
+        };
+    }
+
     /// What the settings rule out together: `lax` guards only checks that
-    /// panic, and below `panic_at = anything` every validation is reported
-    /// instead.
-    fn validate(&self) -> syn::Result<()> {
+    /// panic, below `panic_at = anything` every validation is reported
+    /// instead, and `unsafe_code = allow` needs checks in every build.
+    pub(crate) fn validate(&self) -> syn::Result<()> {
         if let Some((Enforcement::Lax, span)) = self.enforcement
             && self.panic_at.fallible()
         {
@@ -291,14 +362,29 @@ impl WrapperWide {
                 self.panic_at.name(),
             ));
         }
+        if let Some((UnsafeCode::Allow, span)) = self.unsafe_code
+            && self.enforcement() == Enforcement::Lax
+        {
+            return span.fail(
+                "unsafe_code = allow rests on checks that run in every build; \
+                enforcement = lax runs them only with debug assertions",
+            );
+        }
         return Ok(());
     }
 
-    /// Takes the constness and `enforcement` of the `outer` family this
-    /// wrapper is nested in: each `konst_*` flag takes the outer value, and
-    /// a disagreeing nested explicit setting fails at its span. `panic_at`
-    /// stays: no outer family has one; so does `error`. Call after
-    /// `Cfg::resolve`, which clears the konst flags.
+    /// The `enforcement` level, `invariant` by default.
+    pub(crate) fn enforcement(&self) -> Enforcement {
+        return self
+            .enforcement
+            .map_or(Enforcement::Invariant, |(it, _)| it);
+    }
+
+    /// Takes the constness, `enforcement` and `unsafe_code` of the `outer`
+    /// family this wrapper is nested in: each `konst_*` flag takes the
+    /// outer value, and a disagreeing nested explicit setting fails at its
+    /// span. `panic_at` stays: no outer family has one; so does `error`.
+    /// Call after `Cfg::resolve`, which clears the konst flags.
     pub(crate) fn embed(
         &mut self,
         outer: &Self,
@@ -318,6 +404,7 @@ impl WrapperWide {
         }
         self.konst = outer.konst;
         self.enforcement = outer.enforcement;
+        self.unsafe_code = outer.unsafe_code;
         return Ok(());
     }
 }
@@ -922,6 +1009,12 @@ impl Cfg {
                 }
             }
             Kind::Float => {
+                if let Some((_, span)) = self.wide.unsafe_code {
+                    return span.fail(
+                        "float types generate no `unsafe` code; remove \
+                        `unsafe_code`",
+                    );
+                }
                 if !self.profile.iter().all(Profile::accepts_float)
                     || !self.facets.iter().all(|facet| {
                         return facet
@@ -1087,9 +1180,189 @@ impl Cfg {
         });
     }
 
-    /// Closure proofs (`proven`) are on by default for 8-bit integers only;
-    /// wider integers opt in with `with = proven`, which `prove = [..]`
-    /// implies.
+    /// The hull `lo..=hi` enum storage covers, or `None` for another
+    /// storage. Enum storage is the default where the domain's hull is the
+    /// same at every pointer width, narrower than the raw type, and holds
+    /// at most `ENUM_STORAGE_DEFAULT` values (`with = enum_storage`:
+    /// `ENUM_STORAGE_MAX`). It needs the field to itself: a private field,
+    /// no `Wrapping` storage, no hand-written field access. `AsRef<raw>`
+    /// then defaults off, and asking for it is an error; an explicit
+    /// `with = as_ref_` keeps the default storage primitive instead. Under
+    /// `unsafe_code = deny` it is off by default: the safe construction's
+    /// `match` can compile to a table. So it is under `enforcement = lax`,
+    /// whose release builds keep values outside the domain, which the
+    /// storage could not hold.
+    pub(crate) fn settle_enum_storage(
+        &mut self,
+        raw: Num,
+        private: bool,
+    ) -> syn::Result<Option<(Int, Int)>> {
+        let explicit = self.explicit_flag(IntegralFlag::EnumStorage);
+        if !self.flags.has(IntegralFlag::EnumStorage) {
+            return Ok(None);
+        }
+        let as_ref = self.explicit_flag(IntegralFlag::AsRef);
+        let deny = self.wide.unsafe_code() == UnsafeCode::Deny;
+        let lax = self.wide.enforcement() == Enforcement::Lax;
+        if explicit.is_none() && (deny || lax || as_ref.is_some_and(|it| it.0))
+        {
+            return Ok(None);
+        }
+        let limit = match explicit {
+            Some(_) => ENUM_STORAGE_MAX,
+            None => ENUM_STORAGE_DEFAULT,
+        };
+        let hull = match self.enum_hull(raw, private, limit) {
+            Ok(hull) => hull,
+            Err(reason) => {
+                return match explicit {
+                    Some((_, span)) => {
+                        span.fail(format!("enum storage needs {reason}"))
+                    }
+                    None => Ok(None),
+                };
+            }
+        };
+        self.deny_flags(&[IntegralFlag::AsRef], |flag| {
+            let name = flag.name();
+            return format!(
+                "{name} cannot borrow the raw value of enum storage; use \
+                `without = enum_storage` to store the primitive"
+            );
+        })?;
+        return Ok(Some(hull));
+    }
+
+    /// Whether generated code uses `unsafe` (ADR 0039): integers under
+    /// `unsafe_code = allow`.
+    pub(crate) fn generates_unsafe(
+        &self,
+        raw: Num,
+    ) -> bool {
+        return matches!(raw, Num::Int(_))
+            && self.wide.unsafe_code() == UnsafeCode::Allow;
+    }
+
+    /// The hull reads may assume (U1): the domain's, where enum storage
+    /// could cover it at any size and it is narrower than the raw type.
+    pub(crate) fn assumed_hull(
+        &self,
+        raw: Num,
+        private: bool,
+    ) -> Option<(Int, Int)> {
+        return self.enum_hull(raw, private, u128::MAX).ok();
+    }
+
+    /// The narrower primitive `with = narrow_storage` stores the value in:
+    /// the narrowest of the raw type's signedness that holds the domain's
+    /// hull at every pointer width. It needs what enum storage needs, is an
+    /// alternative to it, and turns `AsRef<raw>` off as it does.
+    pub(crate) fn settle_narrow_storage(
+        &mut self,
+        raw: Num,
+        private: bool,
+    ) -> syn::Result<Option<N>> {
+        let Some((true, span)) =
+            self.explicit_flag(IntegralFlag::NarrowStorage)
+        else {
+            return Ok(None);
+        };
+        if let Some((true, _)) = self.explicit_flag(IntegralFlag::EnumStorage) {
+            return span.fail(
+                "narrow storage and enum storage are alternatives; choose one",
+            );
+        }
+        let hull =
+            self.enum_hull(raw, private, u128::MAX).or_else(|reason| {
+                span.fail(format!("narrow storage needs {reason}"))
+            })?;
+        let Num::Int(int) = raw
+        else {
+            unreachable!("a hull is an integer's");
+        };
+        // Fixed widths only: a pointer-sized field would change size per
+        // target.
+        let narrow = N::items()
+            .filter(|it| !matches!(it, N::USIZ | N::ISIZ))
+            .filter(|it| {
+                return it.is_signed() == int.is_signed()
+                    && Width::ALL.into_iter().all(|width| {
+                        let (lo, hi) = it.bounds_for_pointer_width(width);
+                        return it.bits_for_pointer_width(width)
+                            < int.bits_for_pointer_width(width)
+                            && lo <= hull.0
+                            && hull.1 <= hi;
+                    });
+            })
+            .min_by_key(|it| it.bits_for_pointer_width(Width::W64));
+        let Some(narrow) = narrow
+        else {
+            return span.fail(
+                "narrow storage needs a hull that fits a narrower primitive",
+            );
+        };
+        self.flags.set(IntegralFlag::EnumStorage, false);
+        self.deny_flags(&[IntegralFlag::AsRef], |flag| {
+            let name = flag.name();
+            return format!(
+                "{name} cannot borrow the raw value of narrow storage; use \
+                `without = narrow_storage` to store the primitive"
+            );
+        })?;
+        return Ok(Some(narrow));
+    }
+
+    /// The hull enum storage would cover, or what it lacks.
+    fn enum_hull(
+        &self,
+        raw: Num,
+        private: bool,
+        limit: u128,
+    ) -> Result<(Int, Int), String> {
+        let Num::Int(int) = raw
+        else {
+            return Err("an integer type".to_string());
+        };
+        if !private {
+            return Err("a private value field".to_string());
+        }
+        if self.wrapping_storage {
+            return Err("the primitive inside `Wrapping` storage".to_string());
+        }
+        if self.get_raw.is_some() || !self.flags.has(IntegralFlag::FnOrPanic) {
+            return Err("generated field access only".to_string());
+        }
+        let same = "a domain with one hull at every pointer width";
+        let domain = self.validation.resolved().ok_or(same)?;
+        let hulls = Width::ALL.map(|width| {
+            let form = domain.values(width).ok()?;
+            let lo = form.pieces.iter().map(|it| it.lo).min()?;
+            let hi = form.pieces.iter().map(|it| it.hi).max()?;
+            return Some((lo, hi));
+        });
+        let Some(hull) = hulls[0]
+        else {
+            return Err(same.to_string());
+        };
+        if hulls.iter().any(|it| *it != Some(hull)) {
+            return Err(same.to_string());
+        }
+        let full = Width::ALL
+            .into_iter()
+            .any(|width| int.bounds_for_pointer_width(width) == hull);
+        if full {
+            return Err("a domain narrower than the raw type".to_string());
+        }
+        let values = hull_values(hull).filter(|it| *it <= limit);
+        if values.is_none() {
+            return Err(format!("a hull of at most {limit} values"));
+        }
+        return Ok(hull);
+    }
+
+    /// Closure proofs (`proven`) are on by default for every integer; the
+    /// budget (`Maker::proven`) then decides by the domain's interval
+    /// count, which `with = proven` (implied by `prove = [..]`) raises.
     fn settle_proven(
         &mut self,
         raw: Num,
@@ -1109,10 +1382,9 @@ impl Cfg {
                 );
             });
         }
-        let Num::Int(int) = raw
-        else {
+        if !matches!(raw, Num::Int(_)) {
             return Ok(());
-        };
+        }
         let proven = match self.explicit_flag(IntegralFlag::Proven) {
             Some((false, span)) if !self.prove.is_empty() => {
                 return span.fail(
@@ -1120,7 +1392,7 @@ impl Cfg {
                 );
             }
             Some((value, _)) => value,
-            None => !self.prove.is_empty() || matches!(int, N::U008 | N::I008),
+            None => true,
         };
         self.flags.set(IntegralFlag::Proven, proven);
         return Ok(());
@@ -1250,6 +1522,20 @@ impl Cfg {
                 return span
                     .fail("range is incompatible with circular profiles");
             }
+            let reports_overflow = match self.profile.arithmetic() {
+                Arithmetic::Checked => self.wide.panic_at.fallible(),
+                Arithmetic::Primitive => self.wide.panic_at.checks_overflow(),
+                Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
+                    false
+                }
+            };
+            if reports_overflow {
+                return span.fail(format!(
+                    "range cannot report failure; panic_at = {} reports \
+                    overflow, which `Step::forward` cannot return",
+                    self.wide.panic_at.name(),
+                ));
+            }
         }
 
         if !self.ty_out.is_self() {
@@ -1268,29 +1554,9 @@ impl Cfg {
     }
 
     /// What `panic_at` below `anything` rules out: assignment operators,
-    /// which cannot report failure, construction without validation
-    /// (`unsafe` friends, `with_blind_trust`), and the panicking
-    /// `default_or_panic`.
+    /// which cannot report failure, and the panicking `default_or_panic`.
     fn settle_panic_at(&mut self) -> syn::Result<()> {
         let level = self.wide.panic_at.name();
-        let unsafe_friend = self.friends.iter().find_map(|friend| {
-            return friend.capabilities.iter().find(|it| {
-                return Capability::of(it) == Some(Capability::Unsafe);
-            });
-        });
-        if let Some(capability) = unsafe_friend {
-            return capability.fail(format!(
-                "`unsafe` friends construct without validation, which \
-                panic_at = {level} rules out"
-            ));
-        }
-        self.deny_flags(&[IntegralFlag::WithBlindTrust], |flag| {
-            return format!(
-                "{} constructs without validation, which panic_at = {level} \
-                rules out",
-                flag.name(),
-            );
-        })?;
         self.deny_flags(&[IntegralFlag::FloatMath], |flag| {
             return format!(
                 "{} returns `Self` from results it would have to panic on; \
@@ -1404,7 +1670,7 @@ impl Cfg {
     }
 
     /// Root friends: `Math` also grants `Make`, and `Bit` for integers;
-    /// `Within` also grants `Make`.
+    /// `Bit` and `Within` also grant `Make`.
     pub(crate) fn parse_friends(
         input: ParseStream,
         kind: Kind,
@@ -1414,6 +1680,7 @@ impl Cfg {
             Kind::Float => FLOAT.parse_list(input)?,
         };
         check_within(&friends)?;
+        check_typekin(&friends)?;
         return Ok(friends);
     }
 
@@ -1628,6 +1895,8 @@ impl IntegralFlag {
         Self::FnSaturatingNext,
         Self::NonZero,
         Self::Proven,
+        Self::EnumStorage,
+        Self::NarrowStorage,
         Self::WithinSource,
         Self::MathAnd,
         Self::MathOr,
@@ -1640,12 +1909,6 @@ impl IntegralFlag {
         Self::AssignShl,
         Self::AssignShr,
         Self::AssignXor,
-        Self::FnMathAnd,
-        Self::FnMathOr,
-        Self::FnMathXor,
-        Self::FnMathNot,
-        Self::FnMathShl,
-        Self::FnMathShr,
         Self::SelfBit,
         Self::SelfFriendMathBit,
         Self::FriendzoneFriendMathBit,
@@ -1664,14 +1927,10 @@ impl IntegralFlag {
         Self::Eq,
         Self::Ord,
         Self::Hash,
-        Self::FnOpCmp,
     ];
 
     /// `Neg`: on by default, settled by signedness.
-    pub(crate) const NEG: &'static [Self] = &[
-        Self::MathNeg,
-        Self::FnMathNeg,
-    ];
+    pub(crate) const NEG: &'static [Self] = &[Self::MathNeg];
 
     /// Linear ordering, which circular profiles lack.
     pub(crate) const ORDERING: &'static [Self] = &[
@@ -1696,7 +1955,6 @@ impl IntegralFlag {
         Self::AssignAdd,
         Self::AssignSub,
         Self::MathNeg,
-        Self::FnMathNeg,
     ];
 
     /// The conversions that report failure: `TryInto` and every
@@ -1712,7 +1970,6 @@ impl IntegralFlag {
     /// `float_math` follows the math provider.
     pub(crate) const FLOAT_DEFAULT_ON: &'static [Self] = &[
         Self::MathNeg,
-        Self::FnMathNeg,
         Self::CoreFloat,
         Self::FmtExpLower,
         Self::FmtExpUpper,
@@ -1722,12 +1979,11 @@ impl IntegralFlag {
 
     /// What the `point` preset turns off beyond the restricted math: points
     /// are not added, negated, summed, or multiplied, and their float
-    /// helpers follow the same restricted surface.
+    /// functions follow the same restricted surface.
     pub(crate) const POINT_OFF: &'static [Self] = &[
         Self::MathAdd,
         Self::AssignAdd,
         Self::MathNeg,
-        Self::FnMathNeg,
         Self::CoreFloat,
         Self::FloatMath,
         Self::Sum,
@@ -1741,7 +1997,6 @@ impl IntegralFlag {
     /// conversions, radix formatting, `AsRef`, `FromStr`, `map`, the
     /// `Within` source constants, and the counter API). `raw()` stays.
     pub(crate) const NOMINAL_OFF: &'static [Self] = &[
-        Self::FnOpCmp,
         Self::FmtBinary,
         Self::FmtOctal,
         Self::FmtHexLower,
@@ -1784,31 +2039,23 @@ impl IntegralFlag {
         Self::AssignXor,
     ];
 
-    /// The flags of `op`: its operator, its assignment and its helper.
+    /// The flags of `op`: its operator and its assignment.
     pub(crate) fn of_op(op: Op) -> OpFlags {
-        let (math, assign, helper) = match op {
-            Op::Add => (Self::MathAdd, Some(Self::AssignAdd), Self::FnMathAdd),
-            Op::Sub => (Self::MathSub, Some(Self::AssignSub), Self::FnMathSub),
-            Op::Mul => (Self::MathMul, Some(Self::AssignMul), Self::FnMathMul),
-            Op::Div => (Self::MathDiv, Some(Self::AssignDiv), Self::FnMathDiv),
-            Op::Rem => (Self::MathRem, Some(Self::AssignRem), Self::FnMathRem),
-            Op::BitAnd => {
-                (Self::MathAnd, Some(Self::AssignAnd), Self::FnMathAnd)
-            }
-            Op::BitOr => (Self::MathOr, Some(Self::AssignOr), Self::FnMathOr),
-            Op::BitXor => {
-                (Self::MathXor, Some(Self::AssignXor), Self::FnMathXor)
-            }
-            Op::Shl => (Self::MathShl, Some(Self::AssignShl), Self::FnMathShl),
-            Op::Shr => (Self::MathShr, Some(Self::AssignShr), Self::FnMathShr),
-            Op::Neg => (Self::MathNeg, None, Self::FnMathNeg),
-            Op::Not => (Self::MathNot, None, Self::FnMathNot),
+        let (math, assign) = match op {
+            Op::Add => (Self::MathAdd, Some(Self::AssignAdd)),
+            Op::Sub => (Self::MathSub, Some(Self::AssignSub)),
+            Op::Mul => (Self::MathMul, Some(Self::AssignMul)),
+            Op::Div => (Self::MathDiv, Some(Self::AssignDiv)),
+            Op::Rem => (Self::MathRem, Some(Self::AssignRem)),
+            Op::BitAnd => (Self::MathAnd, Some(Self::AssignAnd)),
+            Op::BitOr => (Self::MathOr, Some(Self::AssignOr)),
+            Op::BitXor => (Self::MathXor, Some(Self::AssignXor)),
+            Op::Shl => (Self::MathShl, Some(Self::AssignShl)),
+            Op::Shr => (Self::MathShr, Some(Self::AssignShr)),
+            Op::Neg => (Self::MathNeg, None),
+            Op::Not => (Self::MathNot, None),
         };
-        return OpFlags {
-            math,
-            assign,
-            helper,
-        };
+        return OpFlags { math, assign };
     }
 }
 
@@ -1819,8 +2066,6 @@ pub(crate) struct OpFlags {
     /// `assign_*`: generates the assignment operator; the unary operators
     /// have none.
     pub(crate) assign: Option<IntegralFlag>,
-    /// `fn_math_*`: generates the validating helper the operator calls.
-    pub(crate) helper: IntegralFlag,
 }
 
 /// A name integral and float generate.
@@ -1831,7 +2076,6 @@ pub(crate) enum IntegralName {
     MathTrait,
     BitTrait,
     RelTrait,
-    UnsafeTrait,
     /// `Within`: the trait whose infallible `make` `of` calls where `Make`
     /// reports failure.
     WithinTrait,
@@ -1849,8 +2093,6 @@ pub(crate) enum IntegralName {
     OrPanic,
     /// `_or_err`: validates an operation's `Option` of a raw result.
     OrErr,
-    /// `_blind_trust`: the constructor that skips validation.
-    BlindTrust,
     /// `into_{type}`: a lossless conversion.
     Into(Num),
     /// `try_into_{type}`: a checked conversion.
@@ -1864,6 +2106,9 @@ pub(crate) enum IntegralName {
     HighHalf(N),
     /// A forward, keyed as `without = fn_*` is.
     Fn(FnName),
+    /// `checked_{name}`: a forward's checked form where core has none,
+    /// keyed as `without = fn_checked_*` is.
+    CheckedFn(FnName),
     /// `_within`: the constructor for proven `Within` sources.
     WithinFn,
     /// `__TYPEKIN_WITHIN_PROOF_{n}`: the `n`th `Within` friend's proof.
@@ -1878,6 +2123,20 @@ pub(crate) enum IntegralName {
     WithinTable,
     /// `__typekin_within_v1_raw`: a source's raw value.
     WithinRawFn,
+    /// `__typekin_within_v1_read`: a source built from a raw value that
+    /// another typekin type stored, `None` where validation rejects it.
+    /// `enforcement = lax` validates it only with debug assertions.
+    WithinReadFn,
+    /// `__TYPEKIN_WITHIN_V1_LAX`: whether a source's validation is `lax`,
+    /// so that it holds unchecked values in release builds.
+    WithinLax,
+    /// `__TYPEKIN_IMPLIED_{n}`: which checks the `n`th `typekin` friend's
+    /// domain implies.
+    TypekinImplied(usize),
+    /// `_typekin_{n}`: the constructor of the `n`th `typekin` friend.
+    TypekinFn(usize),
+    /// `__{Type}Storage`: the enum of enum storage.
+    StorageEnum,
     /// `FIRST`: a counter's lowest valid value.
     FirstConst,
     /// `next`: the value after a counter's.
@@ -1904,7 +2163,6 @@ impl NameKey for IntegralName {
             Self::MathTrait => Capability::Math.name().to_string(),
             Self::BitTrait => Capability::Bit.name().to_string(),
             Self::RelTrait => Capability::Rel.name().to_string(),
-            Self::UnsafeTrait => Capability::Unsafe.name().to_string(),
             Self::WithinTrait => Capability::Within.name().to_string(),
             Self::RhsTrait(operator) => {
                 format!("{}Rhs", operator.spec().trait_name)
@@ -1917,7 +2175,6 @@ impl NameKey for IntegralName {
             Self::TryOfFn => "try_of".to_string(),
             Self::OrPanic => "_or_panic".to_string(),
             Self::OrErr => "_or_err".to_string(),
-            Self::BlindTrust => "_blind_trust".to_string(),
             Self::Into(target) => format!("into_{}", target.name()),
             Self::TryInto(target) => format!("try_into_{}", target.name()),
             Self::BitPart(part, index) => {
@@ -1937,6 +2194,7 @@ impl NameKey for IntegralName {
                 format!("hi{}", half.bits_for_pointer_width(Width::W64))
             }
             Self::Fn(function) => function.name().to_string(),
+            Self::CheckedFn(function) => format!("checked_{}", function.name()),
             Self::WithinFn => "_within".to_string(),
             Self::WithinProof(index) => {
                 format!("__TYPEKIN_WITHIN_PROOF_{index}")
@@ -1946,11 +2204,18 @@ impl NameKey for IntegralName {
             Self::WithinWhy => "__TYPEKIN_WITHIN_V1_WHY".to_string(),
             Self::WithinTable => "__TYPEKIN_WITHIN_V1_TABLE".to_string(),
             Self::WithinRawFn => "__typekin_within_v1_raw".to_string(),
+            Self::WithinReadFn => "__typekin_within_v1_read".to_string(),
+            Self::WithinLax => "__TYPEKIN_WITHIN_V1_LAX".to_string(),
+            Self::TypekinImplied(index) => {
+                format!("__TYPEKIN_IMPLIED_{index}")
+            }
+            Self::TypekinFn(index) => format!("_typekin_{index}"),
             Self::FirstConst => "FIRST".to_string(),
             Self::NextFn => "next".to_string(),
             Self::SaturatingNextFn => "saturating_next".to_string(),
             Self::Error => format!("{}Error", owner.unraw()),
             Self::ParseError => format!("{}ParseError", owner.unraw()),
+            Self::StorageEnum => format!("__{}Storage", owner.unraw()),
         };
     }
 
@@ -1962,9 +2227,9 @@ impl NameKey for IntegralName {
                 | Self::MathTrait
                 | Self::BitTrait
                 | Self::RelTrait
-                | Self::UnsafeTrait
                 | Self::WithinTrait
                 | Self::RhsTrait(_)
+                | Self::StorageEnum
         );
     }
 }
@@ -1972,6 +2237,16 @@ impl NameKey for IntegralName {
 impl From<FnName> for IntegralName {
     fn from(function: FnName) -> Self {
         return Self::Fn(function);
+    }
+}
+
+impl From<(Form, FnName)> for IntegralName {
+    fn from((form, function): (Form, FnName)) -> Self {
+        return match form {
+            Form::Regular => Self::Fn(function),
+            Form::Checked => Self::CheckedFn(function),
+            Form::Try => unreachable!("integral generates no `try_` forwards"),
+        };
     }
 }
 
@@ -2011,10 +2286,19 @@ pub(crate) enum IntegralFlag {
     Serde,
     TryInto,
     WithConstMapFn,
-    WithBlindTrust,
     LitMacro,
     NonZero,
     Proven,
+    /// Storage as an enum over the domain's hull, so that rustc and LLVM
+    /// know it: on up to `ENUM_STORAGE_DEFAULT` values, `with` raises the
+    /// limit to `ENUM_STORAGE_MAX`.
+    EnumStorage,
+    /// Storage as the narrowest primitive of the raw type's signedness
+    /// that holds the domain's hull: `size_of` changes, so only on request.
+    NarrowStorage,
+    /// A checked form (`checked_*`) for every operation, also those that
+    /// cannot fail.
+    CheckedAll,
     /// Publishes the hidden constants `Within` targets read.
     WithinSource,
     /// `FIRST`, the lowest valid value.
@@ -2026,7 +2310,6 @@ pub(crate) enum IntegralFlag {
     // Float kind: on by default for floats (see `Kind::Float`), rejected
     // or opt-in for integers.
     MathNeg,
-    FnMathNeg,
     CoreFloat,
     FloatMath,
     FmtExpLower,
@@ -2073,19 +2356,6 @@ pub(crate) enum IntegralFlag {
     FnConvTryIntoLossless,
     FnOrPanic,
     FnTryMake,
-    FnMathAdd,
-    FnMathAnd,
-    FnMathDiv,
-    FnMathMul,
-    FnMathNot,
-    FnMathOr,
-    FnMathRem,
-    FnMathShl,
-    FnMathShr,
-    FnMathSub,
-    FnMathXor,
-    FnOpCmp,
-    FnOpEq,
 }
 
 impl Flag for IntegralFlag {
@@ -2118,16 +2388,17 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::Serde, "serde"),
         FlagRow::on(Self::TryInto, "try_into"),
         FlagRow::off(Self::WithConstMapFn, "with_const_map_fn"),
-        FlagRow::off(Self::WithBlindTrust, "with_blind_trust"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
         FlagRow::off(Self::NonZero, "non_zero"),
         FlagRow::off(Self::Proven, "proven"),
+        FlagRow::on(Self::EnumStorage, "enum_storage"),
+        FlagRow::off(Self::NarrowStorage, "narrow_storage"),
+        FlagRow::off(Self::CheckedAll, "checked_all"),
         FlagRow::on(Self::WithinSource, "within_source"),
         FlagRow::off(Self::First, "first"),
         FlagRow::off(Self::FnNext, "fn_next"),
         FlagRow::off(Self::FnSaturatingNext, "fn_saturating_next"),
         FlagRow::off(Self::MathNeg, "math_neg"),
-        FlagRow::off(Self::FnMathNeg, "fn_math_neg"),
         FlagRow::off(Self::CoreFloat, "core_float"),
         FlagRow::off(Self::FloatMath, "float_math"),
         FlagRow::off(Self::FmtExpLower, "fmt_exp_lower"),
@@ -2180,19 +2451,6 @@ impl Flag for IntegralFlag {
         FlagRow::on(Self::FnConvTryIntoLossless, "fn_conv_try_into_lossless"),
         FlagRow::on(Self::FnOrPanic, "fn_or_panic"),
         FlagRow::on(Self::FnTryMake, "fn_try_make"),
-        FlagRow::on(Self::FnMathAdd, "fn_math_add"),
-        FlagRow::on(Self::FnMathAnd, "fn_math_and"),
-        FlagRow::on(Self::FnMathDiv, "fn_math_div"),
-        FlagRow::on(Self::FnMathMul, "fn_math_mul"),
-        FlagRow::on(Self::FnMathNot, "fn_math_not"),
-        FlagRow::on(Self::FnMathOr, "fn_math_or"),
-        FlagRow::on(Self::FnMathRem, "fn_math_rem"),
-        FlagRow::on(Self::FnMathShl, "fn_math_shl"),
-        FlagRow::on(Self::FnMathShr, "fn_math_shr"),
-        FlagRow::on(Self::FnMathSub, "fn_math_sub"),
-        FlagRow::on(Self::FnMathXor, "fn_math_xor"),
-        FlagRow::on(Self::FnOpCmp, "fn_op_cmp"),
-        FlagRow::on(Self::FnOpEq, "fn_op_eq"),
     ];
 
     fn index(self) -> u32 {

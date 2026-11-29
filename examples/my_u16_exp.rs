@@ -83,6 +83,108 @@ mod __my_u16 {
                 return MyU16::_or_panic(raw);
             }
         }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait AddRhs {
+            type Output;
+            fn add(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_add(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait SubRhs {
+            type Output;
+            fn sub(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_sub(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait MulRhs {
+            type Output;
+            fn mul(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_mul(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait DivRhs {
+            type Output;
+            fn div(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_div(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait RemRhs {
+            type Output;
+            fn rem(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_rem(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait BitAndRhs {
+            type Output;
+            fn bitand(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Self::Output;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait BitOrRhs {
+            type Output;
+            fn bitor(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Self::Output;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait BitXorRhs {
+            type Output;
+            fn bitxor(
+                lhs: MyU16,
+                rhs: Self,
+            ) -> Self::Output;
+        }
         impl MyU16 {
             #[doc = r" The number of bits in the wrapped primitive integer."]
             pub const BITS: u32 = u16::BITS;
@@ -300,69 +402,6 @@ mod __my_u16 {
             }
             #[must_use]
             #[inline(always)]
-            pub fn checked_add(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_add(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_sub(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_sub(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_neg(self) -> Option<Self> {
-                return match Self::raw(self).checked_neg() {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_mul(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_mul(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_div(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_div(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_rem(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_rem(Self::raw(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
             pub fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -381,28 +420,6 @@ mod __my_u16 {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_shr(rhs) {
                     Some(value) => Self::_make(value),
                     None => None,
                 };
@@ -491,6 +508,22 @@ mod __my_u16 {
             }
             #[must_use]
             #[inline(always)]
+            pub fn checked_saturating_div(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).saturating_div(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             pub fn saturating_pow(
                 self,
                 exp: u32,
@@ -547,6 +580,22 @@ mod __my_u16 {
             }
             #[must_use]
             #[inline(always)]
+            pub fn checked_wrapping_div(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_div(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             #[track_caller]
             pub fn wrapping_rem(
                 self,
@@ -555,6 +604,22 @@ mod __my_u16 {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_rem(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_wrapping_rem(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_rem(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -569,6 +634,22 @@ mod __my_u16 {
             }
             #[must_use]
             #[inline(always)]
+            pub fn checked_wrapping_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_div_euclid(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             #[track_caller]
             pub fn wrapping_rem_euclid(
                 self,
@@ -577,6 +658,22 @@ mod __my_u16 {
                 return Self::_result_or_panic(
                     Self::raw(self).wrapping_rem_euclid(Self::raw(rhs)),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_wrapping_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).wrapping_rem_euclid(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -881,6 +978,22 @@ mod __my_u16 {
             }
             #[must_use]
             #[inline(always)]
+            pub fn checked_div_ceil(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
             #[track_caller]
             pub fn next_multiple_of(
                 self,
@@ -956,6 +1069,100 @@ mod __my_u16 {
                     Self::_result_or_panic(low),
                     Self::_result_or_panic(high),
                 );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_add<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
+            where
+                T: AddRhs,
+            {
+                return <T as AddRhs>::checked_add(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_sub<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
+            where
+                T: SubRhs,
+            {
+                return <T as SubRhs>::checked_sub(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_mul<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
+            where
+                T: MulRhs,
+            {
+                return <T as MulRhs>::checked_mul(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_div<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
+            where
+                T: DivRhs,
+            {
+                return <T as DivRhs>::checked_div(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_rem<T>(
+                self,
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
+            where
+                T: RemRhs,
+            {
+                return <T as RemRhs>::checked_rem(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_shl(
+                self,
+                rhs: usize,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match if rhs > u32::MAX as usize {
+                    None
+                }
+                else {
+                    lhs.checked_shl(rhs as u32)
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_shr(
+                self,
+                rhs: usize,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match if rhs > u32::MAX as usize {
+                    None
+                }
+                else {
+                    lhs.checked_shr(rhs as u32)
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
             }
         }
         impl MyU16 {
@@ -1079,12 +1286,8 @@ mod __my_u16 {
             where
                 F: FnOnce(u16) -> u16,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!("MyU16: map result rejected")
-                    }
-                };
+                let value = function(Self::raw(self));
+                return Self(value);
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1178,140 +1381,6 @@ mod __my_u16 {
                 let s = t as u16;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _add(
-                &self,
-                rhs: u16,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs + rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _sub(
-                &self,
-                rhs: u16,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs - rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _mul(
-                &self,
-                rhs: u16,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs * rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _div(
-                &self,
-                rhs: u16,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs / rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _rem(
-                &self,
-                rhs: u16,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs % rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _bitand(
-                &self,
-                rhs: u16,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs & rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _bitor(
-                &self,
-                rhs: u16,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs | rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _bitxor(
-                &self,
-                rhs: u16,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs ^ rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _shl(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs << rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _shr(
-                &self,
-                rhs: usize,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs >> rhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _not(&self) -> Self {
-                let lhs = Self::raw(*self);
-                let it = !lhs;
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u16,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: u16,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
-            }
             #[inline(always)]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
                 return Ok(Self::_or_panic(it));
@@ -1333,10 +1402,18 @@ mod __my_u16 {
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> u16 {
                 return self.0;
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_within_v1_read(value: u16) -> Option<Self> {
+                return Some(Self(value));
             }
             #[must_use]
             #[inline(always)]
@@ -1345,7 +1422,7 @@ mod __my_u16 {
             }
             #[must_use]
             #[inline(always)]
-            pub(self) fn _make(value: u16) -> Option<Self> {
+            pub(self) const fn _make(value: u16) -> Option<Self> {
                 return Some(Self(value));
             }
         }
@@ -1522,40 +1599,88 @@ mod __my_u16 {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        impl core::ops::Add for MyU16 {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._add(rhs.0);
-            }
-        }
-        impl core::ops::AddAssign for MyU16 {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._add(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Add<T> for MyU16
         where
-            T: Math + Seal,
+            T: AddRhs,
         {
-            type Output = Self;
+            type Output = <T as AddRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_my_u16(rhs);
-                return self._add(it);
+                return <T as AddRhs>::add(self, rhs);
+            }
+        }
+        impl AddRhs for MyU16 {
+            type Output = MyU16;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                let value = lhs + rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+            type Value = MyU16;
+            #[inline(always)]
+            fn checked_add(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Option<Self::Value> {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => MyU16::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::AddAssign<MyU16> for MyU16 {
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: MyU16,
+            ) {
+                *self = <MyU16 as AddRhs>::add(*self, rhs);
+            }
+        }
+        impl<T> AddRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = MyU16;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                let value = lhs + rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+            type Value = MyU16;
+            #[inline(always)]
+            fn checked_add(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => MyU16::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::AddAssign<T> for MyU16
@@ -1568,44 +1693,91 @@ mod __my_u16 {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_my_u16(rhs);
-                *self = self._add(it);
+                *self = <T as AddRhs>::add(*self, rhs);
             }
         }
-        impl core::ops::Sub for MyU16 {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._sub(rhs.0);
-            }
-        }
-        impl core::ops::SubAssign for MyU16 {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._sub(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Sub<T> for MyU16
         where
-            T: Math + Seal,
+            T: SubRhs,
         {
-            type Output = Self;
+            type Output = <T as SubRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_my_u16(rhs);
-                return self._sub(it);
+                return <T as SubRhs>::sub(self, rhs);
+            }
+        }
+        impl SubRhs for MyU16 {
+            type Output = MyU16;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                let value = lhs - rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+            type Value = MyU16;
+            #[inline(always)]
+            fn checked_sub(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Option<Self::Value> {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => MyU16::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::SubAssign<MyU16> for MyU16 {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: MyU16,
+            ) {
+                *self = <MyU16 as SubRhs>::sub(*self, rhs);
+            }
+        }
+        impl<T> SubRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = MyU16;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                let value = lhs - rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+            type Value = MyU16;
+            #[inline(always)]
+            fn checked_sub(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => MyU16::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::SubAssign<T> for MyU16
@@ -1618,44 +1790,91 @@ mod __my_u16 {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_my_u16(rhs);
-                *self = self._sub(it);
+                *self = <T as SubRhs>::sub(*self, rhs);
             }
         }
-        impl core::ops::Mul for MyU16 {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._mul(rhs.0);
-            }
-        }
-        impl core::ops::MulAssign for MyU16 {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._mul(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Mul<T> for MyU16
         where
-            T: Math + Seal,
+            T: MulRhs,
         {
-            type Output = Self;
+            type Output = <T as MulRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_my_u16(rhs);
-                return self._mul(it);
+                return <T as MulRhs>::mul(self, rhs);
+            }
+        }
+        impl MulRhs for MyU16 {
+            type Output = MyU16;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                let value = lhs * rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+            type Value = MyU16;
+            #[inline(always)]
+            fn checked_mul(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Option<Self::Value> {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => MyU16::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::MulAssign<MyU16> for MyU16 {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: MyU16,
+            ) {
+                *self = <MyU16 as MulRhs>::mul(*self, rhs);
+            }
+        }
+        impl<T> MulRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = MyU16;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                let value = lhs * rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+            type Value = MyU16;
+            #[inline(always)]
+            fn checked_mul(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => MyU16::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::MulAssign<T> for MyU16
@@ -1668,44 +1887,91 @@ mod __my_u16 {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_my_u16(rhs);
-                *self = self._mul(it);
+                *self = <T as MulRhs>::mul(*self, rhs);
             }
         }
-        impl core::ops::Div for MyU16 {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._div(rhs.0);
-            }
-        }
-        impl core::ops::DivAssign for MyU16 {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._div(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Div<T> for MyU16
         where
-            T: Math + Seal,
+            T: DivRhs,
         {
-            type Output = Self;
+            type Output = <T as DivRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_my_u16(rhs);
-                return self._div(it);
+                return <T as DivRhs>::div(self, rhs);
+            }
+        }
+        impl DivRhs for MyU16 {
+            type Output = MyU16;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                let value = lhs / rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+            type Value = MyU16;
+            #[inline(always)]
+            fn checked_div(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Option<Self::Value> {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => MyU16::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::DivAssign<MyU16> for MyU16 {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: MyU16,
+            ) {
+                *self = <MyU16 as DivRhs>::div(*self, rhs);
+            }
+        }
+        impl<T> DivRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = MyU16;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                let value = lhs / rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+            type Value = MyU16;
+            #[inline(always)]
+            fn checked_div(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => MyU16::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::DivAssign<T> for MyU16
@@ -1718,44 +1984,91 @@ mod __my_u16 {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_my_u16(rhs);
-                *self = self._div(it);
+                *self = <T as DivRhs>::div(*self, rhs);
             }
         }
-        impl core::ops::Rem for MyU16 {
-            type Output = Self;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._rem(rhs.0);
-            }
-        }
-        impl core::ops::RemAssign for MyU16 {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._rem(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::Rem<T> for MyU16
         where
-            T: Math + Seal,
+            T: RemRhs,
         {
-            type Output = Self;
+            type Output = <T as RemRhs>::Output;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_my_u16(rhs);
-                return self._rem(it);
+                return <T as RemRhs>::rem(self, rhs);
+            }
+        }
+        impl RemRhs for MyU16 {
+            type Output = MyU16;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                let value = lhs % rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+            type Value = MyU16;
+            #[inline(always)]
+            fn checked_rem(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Option<Self::Value> {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => MyU16::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl core::ops::RemAssign<MyU16> for MyU16 {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: MyU16,
+            ) {
+                *self = <MyU16 as RemRhs>::rem(*self, rhs);
+            }
+        }
+        impl<T> RemRhs for T
+        where
+            T: Math + Seal,
+        {
+            type Output = MyU16;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                let value = lhs % rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+            type Value = MyU16;
+            #[inline(always)]
+            fn checked_rem(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Option<Self::Value> {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => MyU16::_make(value),
+                    None => None,
+                };
             }
         }
         impl<T> core::ops::RemAssign<T> for MyU16
@@ -1768,41 +2081,61 @@ mod __my_u16 {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_my_u16(rhs);
-                *self = self._rem(it);
+                *self = <T as RemRhs>::rem(*self, rhs);
             }
         }
-        impl core::ops::BitAnd for MyU16 {
-            type Output = Self;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitand(rhs.0);
-            }
-        }
-        impl core::ops::BitAndAssign for MyU16 {
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitand(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitAnd<T> for MyU16
         where
-            T: Bit + Seal,
+            T: BitAndRhs,
         {
-            type Output = Self;
+            type Output = <T as BitAndRhs>::Output;
             #[inline(always)]
             fn bitand(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_my_u16(rhs);
-                return self._bitand(it);
+                return <T as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        impl BitAndRhs for MyU16 {
+            type Output = MyU16;
+            #[inline(always)]
+            fn bitand(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                let value = lhs & rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+        }
+        impl core::ops::BitAndAssign<MyU16> for MyU16 {
+            #[inline(always)]
+            fn bitand_assign(
+                &mut self,
+                rhs: MyU16,
+            ) {
+                *self = <MyU16 as BitAndRhs>::bitand(*self, rhs);
+            }
+        }
+        impl<T> BitAndRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = MyU16;
+            #[inline(always)]
+            fn bitand(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                let value = lhs & rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
             }
         }
         impl<T> core::ops::BitAndAssign<T> for MyU16
@@ -1814,41 +2147,61 @@ mod __my_u16 {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_my_u16(rhs);
-                *self = self._bitand(it);
+                *self = <T as BitAndRhs>::bitand(*self, rhs);
             }
         }
-        impl core::ops::BitOr for MyU16 {
-            type Output = Self;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitor(rhs.0);
-            }
-        }
-        impl core::ops::BitOrAssign for MyU16 {
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitor(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitOr<T> for MyU16
         where
-            T: Bit + Seal,
+            T: BitOrRhs,
         {
-            type Output = Self;
+            type Output = <T as BitOrRhs>::Output;
             #[inline(always)]
             fn bitor(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_my_u16(rhs);
-                return self._bitor(it);
+                return <T as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        impl BitOrRhs for MyU16 {
+            type Output = MyU16;
+            #[inline(always)]
+            fn bitor(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                let value = lhs | rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+        }
+        impl core::ops::BitOrAssign<MyU16> for MyU16 {
+            #[inline(always)]
+            fn bitor_assign(
+                &mut self,
+                rhs: MyU16,
+            ) {
+                *self = <MyU16 as BitOrRhs>::bitor(*self, rhs);
+            }
+        }
+        impl<T> BitOrRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = MyU16;
+            #[inline(always)]
+            fn bitor(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                let value = lhs | rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
             }
         }
         impl<T> core::ops::BitOrAssign<T> for MyU16
@@ -1860,41 +2213,61 @@ mod __my_u16 {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_my_u16(rhs);
-                *self = self._bitor(it);
+                *self = <T as BitOrRhs>::bitor(*self, rhs);
             }
         }
-        impl core::ops::BitXor for MyU16 {
-            type Output = Self;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: Self,
-            ) -> Self::Output {
-                return self._bitxor(rhs.0);
-            }
-        }
-        impl core::ops::BitXorAssign for MyU16 {
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                rhs: Self,
-            ) {
-                *self = self._bitxor(rhs.0);
-            }
-        }
+        #[allow(private_bounds)]
         impl<T> core::ops::BitXor<T> for MyU16
         where
-            T: Bit + Seal,
+            T: BitXorRhs,
         {
-            type Output = Self;
+            type Output = <T as BitXorRhs>::Output;
             #[inline(always)]
             fn bitxor(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = Seal::conv_my_u16(rhs);
-                return self._bitxor(it);
+                return <T as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        impl BitXorRhs for MyU16 {
+            type Output = MyU16;
+            #[inline(always)]
+            fn bitxor(
+                lhs: MyU16,
+                rhs: MyU16,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = MyU16::raw(rhs);
+                let value = lhs ^ rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
+            }
+        }
+        impl core::ops::BitXorAssign<MyU16> for MyU16 {
+            #[inline(always)]
+            fn bitxor_assign(
+                &mut self,
+                rhs: MyU16,
+            ) {
+                *self = <MyU16 as BitXorRhs>::bitxor(*self, rhs);
+            }
+        }
+        impl<T> BitXorRhs for T
+        where
+            T: Bit + Seal,
+        {
+            type Output = MyU16;
+            #[inline(always)]
+            fn bitxor(
+                lhs: MyU16,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = MyU16::raw(lhs);
+                let rhs = Seal::conv_my_u16(rhs);
+                let value = lhs ^ rhs;
+                let value = MyU16::_or_panic(value);
+                return value;
             }
         }
         impl<T> core::ops::BitXorAssign<T> for MyU16
@@ -1906,8 +2279,7 @@ mod __my_u16 {
                 &mut self,
                 rhs: T,
             ) {
-                let it = Seal::conv_my_u16(rhs);
-                *self = self._bitxor(it);
+                *self = <T as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for MyU16 {
@@ -1918,7 +2290,9 @@ mod __my_u16 {
                 self,
                 rhs: usize,
             ) -> Self::Output {
-                return self._shl(rhs);
+                let lhs = Self::raw(self);
+                let value = lhs << rhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShlAssign<usize> for MyU16 {
@@ -1926,9 +2300,11 @@ mod __my_u16 {
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                that: usize,
+                rhs: usize,
             ) {
-                *self = self._shl(that);
+                let lhs = Self::raw(*self);
+                let value = lhs << rhs;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::ops::Shr<usize> for MyU16 {
@@ -1939,7 +2315,9 @@ mod __my_u16 {
                 self,
                 rhs: usize,
             ) -> Self::Output {
-                return self._shr(rhs);
+                let lhs = Self::raw(self);
+                let value = lhs >> rhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShrAssign<usize> for MyU16 {
@@ -1947,16 +2325,20 @@ mod __my_u16 {
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                that: usize,
+                rhs: usize,
             ) {
-                *self = self._shr(that);
+                let lhs = Self::raw(*self);
+                let value = lhs >> rhs;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::ops::Not for MyU16 {
             type Output = Self;
             #[inline(always)]
             fn not(self) -> Self::Output {
-                return self._not();
+                let lhs = Self::raw(self);
+                let value = !lhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::fmt::Binary for MyU16 {

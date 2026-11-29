@@ -22,6 +22,7 @@ use crate::zz_domain_closure::{
     Policy,
     Rhs,
 };
+use crate::zz_domain_int::ResolvedDomain;
 use crate::zz_flags::Flag;
 use crate::zz_forward::Structural;
 use crate::zz_friend::Friend;
@@ -46,6 +47,14 @@ use crate::zz_values::{
 
 /// The closure proofs a `Maker` already ran, each with its answer.
 pub(crate) type ProofMemo = RefCell<Vec<((ClosureOp, Rhs, Policy), bool)>>;
+
+/// The intervals per width a domain may have for proofs by default
+/// (ADR 0003, Q11).
+const DEFAULT_BUDGET: usize = 8;
+
+/// The intervals per width a domain may have for proofs the user opts into;
+/// the analysis attempts no more (`zz_domain_closure::MAX_INTERVALS`).
+const MAX_BUDGET: usize = 16;
 
 impl Maker {
     /// A unary operator of a valid value is always valid: by a closure
@@ -120,17 +129,81 @@ impl Maker {
             return proven;
         }
         let proven = self.ctx.cfg.validation.resolved().is_some_and(|it| {
-            return it.closure(op, rhs, policy) == Closure::Proven;
+            return self.within_budget(it)
+                && it.closure(op, rhs, policy) == Closure::Proven;
         });
         self.proofs.borrow_mut().push((key, proven));
         return proven;
     }
 
-    /// The overflow behavior of an arithmetic policy. A primitive operator
-    /// panics (debug) or wraps (release); the wrapped results cover both.
-    fn closure_policy(arithmetic: Arithmetic) -> Policy {
+    /// Whether `domain` is small enough for a proof: at most
+    /// `DEFAULT_BUDGET` intervals at every width, or `MAX_BUDGET` where the
+    /// user opts in (`with = proven`, `prove = [...]`). Cost grows with the
+    /// interval count, not the value count.
+    fn within_budget(
+        &self,
+        domain: &ResolvedDomain,
+    ) -> bool {
+        let cfg = &self.ctx.cfg;
+        let opted_in = !cfg.prove.is_empty()
+            || cfg
+                .explicit_flag(IntegralFlag::Proven)
+                .is_some_and(|it| it.0);
+        let budget = match opted_in {
+            true => MAX_BUDGET,
+            false => DEFAULT_BUDGET,
+        };
+        return domain.interval_count().is_some_and(|it| it <= budget);
+    }
+
+    /// Whether a §4.1 obligation `holds` of the domain, so a check typekin
+    /// adds (`strict`'s, `sequential`'s) can go: at `panic_at = anything`,
+    /// outside `lax`, with proofs on and within budget. `valid` callbacks
+    /// only reject more values, so the domain alone decides.
+    pub(crate) fn obligation(
+        &self,
+        holds: impl FnOnce(&ResolvedDomain) -> bool,
+    ) -> bool {
+        let cfg = &self.ctx.cfg;
+        return matches!(self.num, Num::Int(_))
+            && !cfg.wide.panic_at.fallible()
+            && !self.lax()
+            && cfg.flags.has(IntegralFlag::Proven)
+            && cfg
+                .validation
+                .resolved()
+                .is_some_and(|it| self.within_budget(it) && holds(it));
+    }
+
+    /// The right-hand side a proof about `operator` for `slot` ranges
+    /// over: the domain for the same type, every value for a friend or a
+    /// raw operand, a shift amount, or none.
+    pub(crate) fn slot_rhs(
+        operator: &OpSpec,
+        slot: &Slot,
+    ) -> Rhs {
+        return match (operator.kind, &slot.rhs) {
+            (OpKind::Unary, _) => Rhs::Unary,
+            (OpKind::Shift, _) => Rhs::Shift,
+            (_, RhsKind::Same | RhsKind::Facet { ty: None, .. }) => {
+                Rhs::SameDomain
+            }
+            _ => Rhs::Full,
+        };
+    }
+
+    /// The overflow behavior of an arithmetic policy (R7). A primitive
+    /// operator panics (debug) or wraps (release), and the wrapped results
+    /// cover both; `strict` checks it first, so its results never wrapped.
+    /// `lax` takes `invariant`'s policy: its validation runs only in debug
+    /// builds, where `sequential`'s check runs as well.
+    fn closure_policy(
+        &self,
+        arithmetic: Arithmetic,
+    ) -> Policy {
         return match arithmetic {
             Arithmetic::Checked => Policy::Checked,
+            Arithmetic::Primitive if self.strict() => Policy::Checked,
             Arithmetic::Primitive
             | Arithmetic::PrimitiveWrapping
             | Arithmetic::WrapperWrapping => Policy::Wrapping,
@@ -139,7 +212,7 @@ impl Maker {
 
     /// `closure_policy` of the root profile's arithmetic.
     fn arithmetic_policy(&self) -> Policy {
-        return Self::closure_policy(self.ctx.cfg.profile.arithmetic());
+        return self.closure_policy(self.ctx.cfg.profile.arithmetic());
     }
 
     /// Whether `operator`'s result for `slot` is proven valid: for every
@@ -159,13 +232,36 @@ impl Maker {
             return self.unary_proven(operator);
         }
         let proof = self.operator_proof(operator, slot.arithmetic);
-        return match slot.rhs {
-            RhsKind::Same | RhsKind::Facet { ty: None, .. } => proof.same,
-            RhsKind::Amount
-            | RhsKind::Friend(_)
-            | RhsKind::Facet { ty: Some(_), .. }
-            | RhsKind::Unary => proof.full,
+        return proof.covers(slot);
+    }
+
+    /// `slot_proven` for `operator`'s checked form. It computes with
+    /// checked arithmetic where the slot's overflows (`int`, `sequential`)
+    /// and wraps where it wraps, so its results never overflowed.
+    pub(crate) fn checked_slot_proven(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+    ) -> bool {
+        if !slot.produce.is_self() {
+            return false;
+        }
+        let policy = match slot.arithmetic {
+            Arithmetic::Primitive | Arithmetic::Checked => Policy::Checked,
+            Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
+                Policy::Wrapping
+            }
         };
+        if operator.kind == OpKind::Unary {
+            let Some((op, policy, _)) = op_closure(operator, policy)
+            else {
+                return false;
+            };
+            let structural =
+                operator.op == Op::Neg && self.ctx.cfg.validation.neg_closed();
+            return self.validated_closed(structural, op, policy);
+        }
+        return self.proof_under(operator, policy).covers(slot);
     }
 
     /// The proof of a binary operator under `arithmetic`, for a raw, friend
@@ -176,8 +272,16 @@ impl Maker {
         operator: &OpSpec,
         arithmetic: Arithmetic,
     ) -> OperatorProof {
-        let Some((op, policy, rhs)) =
-            op_closure(operator, Self::closure_policy(arithmetic))
+        return self.proof_under(operator, self.closure_policy(arithmetic));
+    }
+
+    /// `operator_proof` under the overflow behavior `policy`.
+    fn proof_under(
+        &self,
+        operator: &OpSpec,
+        policy: Policy,
+    ) -> OperatorProof {
+        let Some((op, policy, rhs)) = op_closure(operator, policy)
         else {
             return OperatorProof::default();
         };
@@ -448,6 +552,10 @@ fn closure_failure(
             "cannot prove `{expression}`: results may reach {lo}..={hi}, \
             outside `{domain}`"
         )),
+        Closure::Unevidenced => name.fail(format!(
+            "cannot prove `{expression}`: typekin has no written evidence \
+            for this rule"
+        )),
     };
 }
 
@@ -457,6 +565,23 @@ fn closure_failure(
 pub(crate) struct OperatorProof {
     pub(crate) full: bool,
     pub(crate) same: bool,
+}
+
+impl OperatorProof {
+    /// Whether the proof covers `slot`'s right-hand side: the same type, or
+    /// any operand of a friend or an amount.
+    fn covers(
+        self,
+        slot: &Slot,
+    ) -> bool {
+        return match slot.rhs {
+            RhsKind::Same | RhsKind::Facet { ty: None, .. } => self.same,
+            RhsKind::Amount
+            | RhsKind::Friend(_)
+            | RhsKind::Facet { ty: Some(_), .. }
+            | RhsKind::Unary => self.full,
+        };
+    }
 }
 
 /// One `prove` entry: `math_div` (same-type right-hand side), `math_div(u8)`

@@ -6,6 +6,7 @@ use std::fmt::{
 
 use proc_macro2::{
     Ident,
+    Span,
     TokenStream,
 };
 use quote::{
@@ -27,6 +28,7 @@ use syn::{
     Type,
 };
 
+use crate::integral_cfg::Enforcement;
 use crate::zz_flags::{
     Flag,
     FlagGrammar,
@@ -38,7 +40,7 @@ use crate::zz_friend::{
     Capability,
     Friend,
     TEXT,
-    any_friend_has,
+    check_typekin,
 };
 use crate::zz_hide::{
     Envelope,
@@ -98,7 +100,6 @@ pub(crate) enum TextFlag {
     Hash,
     Repr,
     Serde,
-    WithBlindTrust,
 }
 
 impl Flag for TextFlag {
@@ -110,7 +111,6 @@ impl Flag for TextFlag {
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::on(Self::Repr, "repr"),
         FlagRow::off(Self::Serde, "serde"),
-        FlagRow::off(Self::WithBlindTrust, "with_blind_trust"),
     ];
 
     fn index(self) -> u32 {
@@ -200,6 +200,10 @@ pub(crate) struct Cfg {
     pub(crate) hide_in: crate::zz_hide::HideIn,
     /// `error = Name`: the zero-sized error of fallible results.
     pub(crate) error: zz::ErrorChoice,
+    /// `enforcement = ...`: `lax` checks panicking ingress only with debug
+    /// assertions, `strict` checks index arguments before a `String`
+    /// operation would panic on them; `None` is `invariant`.
+    pub(crate) enforcement: Option<(Enforcement, Span)>,
 }
 
 impl Cfg {
@@ -247,7 +251,7 @@ impl Cfg {
             TEXT.check(&friend)?;
             let has_make = friend.has(Capability::Make);
 
-            if has_make && friend.conv.is_none() {
+            if has_make && friend.conv.is_none() && friend.typekin.is_none() {
                 return input.span().fail(
                     "text Make friend requires `conversion(Type) -> Make`",
                 );
@@ -257,6 +261,7 @@ impl Cfg {
                 return span.fail("duplicated text friend");
             }
         }
+        check_typekin(&friends)?;
 
         self.friends = friends;
         return Ok(());
@@ -276,6 +281,13 @@ impl Cfg {
 
     fn has_validation(&self) -> bool {
         return !matches!(self.validation, TextValidation::None);
+    }
+
+    /// The `enforcement` level, `invariant` by default.
+    fn enforcement(&self) -> Enforcement {
+        return self
+            .enforcement
+            .map_or(Enforcement::Invariant, |(it, _)| it);
     }
 
     /// The `Default` typekin generates. `#[derive(Default)]` builds `""`
@@ -349,6 +361,7 @@ impl Cfg {
             flags: Default::default(),
             hide_in: Default::default(),
             error: zz::ErrorChoice::Unit,
+            enforcement: None,
         };
     }
 }
@@ -387,6 +400,10 @@ impl Parse for Cfg {
                     this.konst = rest.parse()?;
                 }
                 Key::Error => this.error = zz::parse_error(rest)?,
+                Key::Enforcement => {
+                    let span = rest.span();
+                    this.enforcement = Some((zz::parse_choice(rest)?, span));
+                }
                 Key::Valid => {
                     this.check_no_validation(rest)?;
                     // `valid = []` validates nothing, as no `valid`.
@@ -430,6 +447,14 @@ pub(crate) enum TextName {
     /// `error = Name`: the zero-sized error of fallible results. Only a
     /// chosen name is generated.
     Error,
+    /// `__TYPEKIN_TEXT_V1_VALUES`: the literal domain a text type
+    /// publishes for `typekin` friends.
+    SourceValues,
+    /// `__TYPEKIN_TEXT_V1_LAX`: whether a source's validation is `lax`.
+    SourceLax,
+    /// `__TYPEKIN_TEXT_IMPLIED_{n}`: whether the `n`th `typekin` friend's
+    /// published domain implies this one.
+    TypekinImplied(usize),
 }
 
 impl NameKey for TextName {
@@ -446,6 +471,11 @@ impl NameKey for TextName {
                 format!("{}{}", form.prefix(), function.name())
             }
             Self::Error => format!("{}Error", owner.unraw()),
+            Self::SourceValues => "__TYPEKIN_TEXT_V1_VALUES".to_string(),
+            Self::SourceLax => "__TYPEKIN_TEXT_V1_LAX".to_string(),
+            Self::TypekinImplied(index) => {
+                format!("__TYPEKIN_TEXT_IMPLIED_{index}")
+            }
         };
     }
 }
@@ -644,9 +674,9 @@ impl TextMaker {
         });
     }
 
-    /// The `try_` forwards that edit the `String` through `map`. `panics`:
-    /// the `String` method panics on an index out of bounds or inside a
-    /// character.
+    /// The `try_` forwards that edit the `String` through `map`. `rejects`:
+    /// when the `String` method panics on its index, out of bounds or
+    /// inside a character; `strict` tests it first.
     fn edit_forwards(&self) -> Vec<Forward> {
         let error = &self.error;
         let track = |panics: bool| {
@@ -655,65 +685,97 @@ impl TextMaker {
         let mutate = |name: FnName,
                       parameters: TokenStream,
                       call: TokenStream,
-                      panics: bool| {
-            let track_caller = track(panics);
-            return Forward::new_try(name, &self.names, |name| {
+                      rejects: Option<TokenStream>| {
+            let track_caller = track(rejects.is_some());
+            let precheck = self.index_precheck(rejects);
+            return Forward::new_in(Form::Try, name, &self.names, |name| {
                 return quote! {
                     #[inline(always)]
                     #track_caller
                     pub fn #name(self #parameters) -> ::core::result::Result<Self, #error> {
+                        #precheck
                         return self.map(|value| value.#call);
                     }
                 };
             });
         };
         let track_replace_range = track(true);
+        let range_precheck = self.index_precheck(Some(quote! {
+            !{
+                let start = match range.start_bound() {
+                    ::core::ops::Bound::Included(start) => ::core::option::Option::Some(*start),
+                    ::core::ops::Bound::Excluded(start) => start.checked_add(1),
+                    ::core::ops::Bound::Unbounded => ::core::option::Option::Some(0),
+                };
+                let end = match range.end_bound() {
+                    ::core::ops::Bound::Included(end) => end.checked_add(1),
+                    ::core::ops::Bound::Excluded(end) => ::core::option::Option::Some(*end),
+                    ::core::ops::Bound::Unbounded => ::core::option::Option::Some(self.0.len()),
+                };
+                match (start, end) {
+                    (::core::option::Option::Some(start), ::core::option::Option::Some(end)) => {
+                        start <= end
+                            && self.0.is_char_boundary(start)
+                            && self.0.is_char_boundary(end)
+                    }
+                    _ => false,
+                }
+            }
+        }));
 
         return vec![
             mutate(
                 FnName::Push,
                 quote! { , character: char },
                 quote! { push(character) },
-                false,
+                None,
             ),
             mutate(
                 FnName::PushStr,
                 quote! { , text: &str },
                 quote! { push_str(text) },
-                false,
+                None,
             ),
             mutate(
                 FnName::Insert,
                 quote! { , index: usize, character: char },
                 quote! { insert(index, character) },
-                true,
+                Some(quote! { !self.0.is_char_boundary(index) }),
             ),
             mutate(
                 FnName::InsertStr,
                 quote! { , index: usize, text: &str },
                 quote! { insert_str(index, text) },
-                true,
+                Some(quote! { !self.0.is_char_boundary(index) }),
             ),
-            Forward::new_try(FnName::ReplaceRange, &self.names, |name| {
-                return quote! {
-                    #[inline(always)]
-                    #track_replace_range
-                    pub fn #name<R>(self, range: R, text: &str) -> ::core::result::Result<Self, #error>
-                    where
-                        R: ::core::ops::RangeBounds<usize>,
-                    {
-                        return self.map(|value| value.replace_range(range, text));
-                    }
-                };
-            }),
+            Forward::new_in(
+                Form::Try,
+                FnName::ReplaceRange,
+                &self.names,
+                |name| {
+                    return quote! {
+                        #[inline(always)]
+                        #track_replace_range
+                        pub fn #name<R>(self, range: R, text: &str) -> ::core::result::Result<Self, #error>
+                        where
+                            R: ::core::ops::RangeBounds<usize>,
+                        {
+                            #range_precheck
+                            return self.map(|value| value.replace_range(range, text));
+                        }
+                    };
+                },
+            ),
             mutate(
                 FnName::Truncate,
                 quote! { , length: usize },
                 quote! { truncate(length) },
-                true,
+                Some(quote! {
+                    length <= self.0.len() && !self.0.is_char_boundary(length)
+                }),
             ),
-            mutate(FnName::Clear, quote! {}, quote! { clear() }, false),
-            Forward::new_try(FnName::Retain, &self.names, |name| {
+            mutate(FnName::Clear, quote! {}, quote! { clear() }, None),
+            Forward::new_in(Form::Try, FnName::Retain, &self.names, |name| {
                 return quote! {
                     #[inline(always)]
                     pub fn #name<F>(self, mut predicate: F) -> ::core::result::Result<Self, #error>
@@ -725,6 +787,28 @@ impl TextMaker {
                 };
             }),
         ];
+    }
+
+    /// Under `enforcement = strict`, the test that panics with typekin's
+    /// message where `rejects` holds, before the `String` operation would
+    /// panic with its own; nothing otherwise.
+    fn index_precheck(
+        &self,
+        rejects: Option<TokenStream>,
+    ) -> TokenStream {
+        let Some(rejects) = rejects
+        else {
+            return TokenStream::new();
+        };
+        if self.cfg.enforcement() != Enforcement::Strict {
+            return TokenStream::new();
+        }
+        let panic = zz::panic_with(&self.messages.panic(Failure::TextIndex));
+        return quote! {
+            if #rejects {
+                #panic;
+            }
+        };
     }
 
     /// The forwards that take the `String` apart or read it.
@@ -751,13 +835,17 @@ impl TextMaker {
         // `String::remove` panics on an index out of bounds or inside a
         // character.
         let track_remove = FnAttrs::of(true, Output::MustUseType).track_caller;
+        let remove_precheck = self.index_precheck(Some(quote! {
+            index >= self.0.len() || !self.0.is_char_boundary(index)
+        }));
 
         return vec![
-            Forward::new_try(FnName::Remove, &self.names, |name| {
+            Forward::new_in(Form::Try, FnName::Remove, &self.names, |name| {
                 return quote! {
                     #[inline(always)]
                     #track_remove
                     pub fn #name(self, index: usize) -> ::core::result::Result<(Self, char), #error> {
+                        #remove_precheck
                         let mut value = self.0;
                         let removed = value.remove(index);
                         return match Self::try_make(value) {
@@ -767,7 +855,7 @@ impl TextMaker {
                     }
                 };
             }),
-            Forward::new_try(FnName::Pop, &self.names, |name| {
+            Forward::new_in(Form::Try, FnName::Pop, &self.names, |name| {
                 return quote! {
                     #[inline(always)]
                     pub fn #name(self) -> ::core::result::Result<(Self, ::core::option::Option<char>), #error> {
@@ -800,9 +888,18 @@ impl TextMaker {
     /// `Add<&str>`, `AsRef<str>`, `AsRef<[u8]>`, `Borrow<str>` and `Deref`.
     fn make_str_access(&self) -> TokenStream {
         let ty = &self.ty;
-        let added = zz::unwrap_or_panic(
-            quote! { self.map(|value| value.push_str(text)) },
-            &self.messages.panic(Failure::TextAdd),
+        let added = self.lax_ingress(
+            zz::unwrap_or_panic(
+                quote! { self.map(|value| value.push_str(text)) },
+                &self.messages.panic(Failure::TextAdd),
+            ),
+            quote! {
+                {
+                    let mut value = self.0;
+                    value.push_str(text);
+                    Self(value)
+                }
+            },
         );
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.validation_panics(), Output::Unmarked);
@@ -1033,7 +1130,7 @@ impl TextMaker {
         let ty_string = &self.ty_string;
         let made = zz::Validation::new(None, callbacks, &quote! { "" })
             .construct(
-                zz::Check::Validate,
+                self.ingress_check(),
                 zz::OnInvalid::Panic(self.messages.panic(Failure::Default)),
                 quote! { Self(#ty_string::new()) },
             );
@@ -1099,17 +1196,20 @@ impl TextMaker {
             must_use,
             track_caller,
         } = FnAttrs::of(
-            makers.iter().any(|it| self.friend_panics(it)),
+            !makers.is_empty() && self.validation_panics(),
             Output::Value,
         );
         let impls = makers
             .into_iter()
             .map(|friend| self.make_friend_impl(friend));
+        let implied = self.typekin_implied();
 
         return quote! {
             #konst trait #seal {
                 fn make_text(self) -> #ty;
             }
+
+            #implied
 
             #(#impls)*
 
@@ -1128,6 +1228,152 @@ impl TextMaker {
         };
     }
 
+    /// The `typekin` friends, in declaration order: friend `n` reads the
+    /// constant `__TYPEKIN_TEXT_IMPLIED_{n}`.
+    fn typekin_friends(&self) -> impl Iterator<Item = &Friend> {
+        return self
+            .cfg
+            .friends
+            .iter()
+            .filter(|friend| friend.typekin.is_some());
+    }
+
+    /// A friend's type, `Self` written as the text type.
+    fn friend_type(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        let ty = &self.ty;
+        let path = friend.ty.path();
+        return match path.is_ident("Self") {
+            true => quote! { #ty },
+            false => quote! { #path },
+        };
+    }
+
+    /// `__TYPEKIN_TEXT_IMPLIED_{n}`: whether every value `typekin` friend
+    /// `n` publishes lies in this domain, so its construction skips
+    /// validation. A `lax` source publishes nothing to trust, and a
+    /// `valid` callback here is never implied. `const _` items evaluate
+    /// them during `cargo check`.
+    fn typekin_implied(&self) -> TokenStream {
+        if !self.cfg.has_validation() {
+            return TokenStream::new();
+        }
+        let ty = &self.ty;
+        let (consts, checks): (Vec<_>, Vec<_>) = self
+            .typekin_friends()
+            .enumerate()
+            .map(|(index, friend)| {
+                let name = self.names.get(TextName::TypekinImplied(index));
+                let value = self.typekin_implied_value(friend);
+                let constant = quote! {
+                    #[doc(hidden)]
+                    pub const #name: bool = #value;
+                };
+                let check = quote! { const _: bool = #ty::#name; };
+                return (constant, check);
+            })
+            .unzip();
+        if consts.is_empty() {
+            return TokenStream::new();
+        }
+
+        return quote! {
+            impl #ty {
+                #(#consts)*
+            }
+
+            #(#checks)*
+        };
+    }
+
+    /// The constant expression of one `typekin` friend's implication.
+    fn typekin_implied_value(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        let source = self.friend_type(friend);
+        let source_lax = self.names.get(TextName::SourceLax);
+        let source_values = self.names.get(TextName::SourceValues);
+        let lax = zz::panic_with(&format!(
+            "`{}` uses `enforcement = lax` and publishes no domain; remove \
+            `typekin`",
+            source.to_string().replace(' ', ""),
+        ));
+        let implied = match &self.cfg.validation {
+            TextValidation::Values(targets) => quote! {
+                const fn same(lhs: &str, rhs: &str) -> bool {
+                    let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
+                    if lhs.len() != rhs.len() {
+                        return false;
+                    }
+                    let mut index = 0;
+                    while index < lhs.len() {
+                        if lhs[index] != rhs[index] {
+                            return false;
+                        }
+                        index += 1;
+                    }
+                    return true;
+                }
+                match <#source>::#source_values {
+                    ::core::option::Option::None => false,
+                    ::core::option::Option::Some(values) => {
+                        let mut index = 0;
+                        let mut every = true;
+                        while index < values.len() {
+                            let value = values[index];
+                            if !(#(same(value, #targets))||*) {
+                                every = false;
+                            }
+                            index += 1;
+                        }
+                        every
+                    }
+                }
+            },
+            TextValidation::Callbacks(_) | TextValidation::None => {
+                quote! { false }
+            }
+        };
+
+        return quote! {
+            {
+                if <#source>::#source_lax {
+                    #lax;
+                }
+                #implied
+            }
+        };
+    }
+
+    /// What every text type publishes for `typekin` friends of other text
+    /// types: its literal domain (`None` without one, with callbacks, or
+    /// under `lax`) and whether it is `lax`. Friends take its `String`
+    /// with `into_inner`.
+    fn make_typekin_source(&self) -> TokenStream {
+        let ty = &self.ty;
+        let source_values = self.names.get(TextName::SourceValues);
+        let source_lax = self.names.get(TextName::SourceLax);
+        let lax = self.cfg.enforcement() == Enforcement::Lax;
+        let values = match &self.cfg.validation {
+            TextValidation::Values(values) if !lax => {
+                quote! { ::core::option::Option::Some(&[#(#values),*]) }
+            }
+            _ => quote! { ::core::option::Option::None },
+        };
+
+        return quote! {
+            impl #ty {
+                #[doc(hidden)]
+                pub const #source_values: ::core::option::Option<&'static [&'static str]> = #values;
+                #[doc(hidden)]
+                pub const #source_lax: bool = #lax;
+            }
+        };
+    }
+
     /// `impl TextMake for #friend`.
     fn make_friend_impl(
         &self,
@@ -1136,14 +1382,10 @@ impl TextMaker {
         let ty = &self.ty;
         let konst = Konst::konst(self.is_friendship_konst());
         let seal = self.names.get(TextName::MakeTrait);
-        let friend_ty = friend.ty.path();
-        let friend_ty = match friend_ty.is_ident("Self") {
-            true => quote! { #ty },
-            false => quote! { #friend_ty },
-        };
+        let friend_ty = self.friend_type(friend);
         let make = self.make_friend_body(friend);
         let FnAttrs { track_caller, .. } =
-            FnAttrs::of(self.friend_panics(friend), Output::Unmarked);
+            FnAttrs::of(self.validation_panics(), Output::Unmarked);
 
         return quote! {
             #konst impl #seal for #friend_ty {
@@ -1162,59 +1404,79 @@ impl TextMaker {
         return self.cfg.has_validation();
     }
 
-    /// Whether `friend`'s `make_text` can panic: it validates, unless the
-    /// friend is blindly trusted.
-    fn friend_panics(
-        &self,
-        friend: &Friend,
-    ) -> bool {
-        return !friend.has(Capability::Unsafe) && self.validation_panics();
+    /// How ingress that panics on an invalid value checks it: always, or
+    /// under `enforcement = lax` only with debug assertions.
+    fn ingress_check(&self) -> zz::Check {
+        return match self.cfg.enforcement() {
+            Enforcement::Lax => zz::Check::Guarded(None),
+            Enforcement::Invariant | Enforcement::Strict => zz::Check::Validate,
+        };
     }
 
-    /// `make_text`: blind trust for an `Unsafe` friend, else validation
-    /// that panics on an invalid value.
+    /// `checked`, ingress that validates and panics, or under
+    /// `enforcement = lax` in a release build `unchecked`.
+    fn lax_ingress(
+        &self,
+        checked: TokenStream,
+        unchecked: TokenStream,
+    ) -> TokenStream {
+        if self.cfg.enforcement() != Enforcement::Lax
+            || !self.cfg.has_validation()
+        {
+            return checked;
+        }
+        return quote! {
+            if ::core::cfg!(debug_assertions) {
+                #checked
+            }
+            else {
+                #unchecked
+            }
+        };
+    }
+
+    /// `make_text`: validation that panics on an invalid value. A
+    /// `typekin` friend's `String` skips it where the source's published
+    /// domain implies this one.
     fn make_friend_body(
         &self,
         friend: &Friend,
     ) -> TokenStream {
         let ty = &self.ty;
-        let conv = friend.conv.as_ref().expect("text Make conversion missing");
-        if friend.has(Capability::Unsafe) {
-            return quote! {
-                return #ty::_blind_trust(#conv(self));
-            };
-        }
-
-        let made = zz::unwrap_or_panic(
-            quote! { #ty::try_make(#conv(self)) },
-            &self.messages.panic(Failure::TextFriend),
-        );
-        return quote! { return #made; };
-    }
-
-    fn make_blind_trust(&self) -> TokenStream {
-        let ty = &self.ty;
-        let has_friend = any_friend_has(&self.cfg.friends, Capability::Unsafe);
-        if !self.cfg.flags.has(TextFlag::WithBlindTrust) && !has_friend {
-            return TokenStream::new();
-        }
-
-        let ty_string = &self.ty_string;
-        let visibility = crate::zz_hide::blind_trust_visibility(
-            &self.cfg.hide_in,
-            self.cfg.flags.has(TextFlag::WithBlindTrust),
-        );
-        return quote! {
-            impl #ty {
-                /// Builds the wrapper **without validation**; the caller
-                /// vouches for `raw`.
-                #[doc(hidden)]
-                #[must_use]
-                #[inline(always)]
-                #visibility const fn _blind_trust(raw: #ty_string) -> Self {
-                    return Self(raw);
-                }
+        let (value, implied) = match &friend.conv {
+            Some(conv) => (quote! { #conv(self) }, None),
+            None => {
+                let source = self.friend_type(friend);
+                let index = self
+                    .typekin_friends()
+                    .position(|it| it == friend)
+                    .expect("a text friend without conversion is `typekin`");
+                let name = self.names.get(TextName::TypekinImplied(index));
+                let value = quote! { <#source>::into_inner(self) };
+                (value, Some(name))
             }
+        };
+        if !self.cfg.has_validation() {
+            return quote! { return #ty(#value); };
+        }
+        let made = self.lax_ingress(
+            zz::unwrap_or_panic(
+                quote! { #ty::try_make(value) },
+                &self.messages.panic(Failure::TextFriend),
+            ),
+            quote! { #ty(value) },
+        );
+        let implied = implied.map(|name| {
+            return quote! {
+                if #ty::#name {
+                    return #ty(value);
+                }
+            };
+        });
+        return quote! {
+            let value = #value;
+            #implied
+            return #made;
         };
     }
 
@@ -1263,7 +1525,23 @@ impl TextMaker {
         };
     }
 
+    /// A type always admits its own values: the text type as its own
+    /// `typekin` friend fails at the marker.
+    fn check_typekin_targets(&self) -> syn::Result<()> {
+        for friend in self.typekin_friends() {
+            let path = friend.ty.path();
+            if path.is_ident("Self") || path.is_ident(&self.ty) {
+                let marker = friend.typekin.as_ref().expect("a typekin friend");
+                return marker.fail(
+                    "a type always admits its own values; remove `typekin`",
+                );
+            }
+        }
+        return Ok(());
+    }
+
     fn ekran(self) -> syn::Result<TokenStream> {
+        self.check_typekin_targets()?;
         let mut item = self.item.clone();
         let mut envelope = Envelope::new(&self.cfg.hide_in, &item, &item.vis);
         envelope.prepare(&mut item, self.cfg.tree.as_ref())?;
@@ -1279,7 +1557,7 @@ impl TextMaker {
             self.make_default_or_panic(),
             self.make_display(),
             self.make_friendship(),
-            self.make_blind_trust(),
+            self.make_typekin_source(),
             self.make_serde(),
         ]
         .into_iter()

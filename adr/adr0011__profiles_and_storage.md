@@ -64,32 +64,32 @@ with facets without a second configuration system.
 - **`produce = conv(_) -> T`** (was `out_type`): one output policy per type
   (facets may override). `_` is the required placeholder (`Self` argument
   rejected). Never absent: default is `Self(_) -> Self`, which calls nothing;
-  any non-`Self` output drops assignment operators (`a op= b` can't change
-  `a`'s type).
+  any non-`Self` output drops assignment operators (`a op= b` can't change `a`'s
+  type).
 - **`produce` takes the raw result** (2026-11-28, superseding "the wrapper
   result is built and validated first, then converted"): the callback is
   `fn(Raw) -> T` and receives the operation's raw result, computed with the
   slot's arithmetic but never validated as `Self`, so neither the domain, the
-  `valid` callbacks, nor `NonZero` storage reject it; the target validates.
-  A point's difference is not a position: `Row(i32)` with `domain = 0..144`
-  rejected `10 - 50`, and a finite `f64` point rejected `MAX - MIN`, before
-  the offset type ever saw them. Below `panic_at = anything` the output is
-  still `Result<T, _>`, failing only where the operation has no result
-  (`Arithmetic`, `None`); such slots have no validating helper, closure
-  proof, or "Cannot fail validation" doc.
+  `valid` callbacks, nor `NonZero` storage reject it; the target validates. A
+  point's difference is not a position: `Row(i32)` with `domain = 0..144`
+  rejected `10 - 50`, and a finite `f64` point rejected `MAX - MIN`, before the
+  offset type ever saw them. Below `panic_at = anything` the output is still
+  `Result<T, _>`, failing only where the operation has no result (`Arithmetic`,
+  `None`); such slots have no validating helper, closure proof, or "Cannot fail
+  validation" doc.
 - **`produce = P` outputs the raw result** (2026-11-28): naming the wrapper's
-  primitive (`produce = f64` on `struct SensorValue(f64)`) behaves as `produce
-  = identity(_) -> P` without the callback: the slot's arithmetic, `Result<P,
-  _>` below `panic_at = anything`, no assignment operators, facets may override,
-  const wherever the operator is. `Produce` is an enum (`Wrapper`, `Raw`,
-  `Callback`); `Self(_) -> Self` still parses as `Wrapper`. A different
+  primitive (`produce = f64` on `struct SensorValue(f64)`) behaves as
+  `produce = identity(_) -> P` without the callback: the slot's arithmetic,
+  `Result<P, _>` below `panic_at = anything`, no assignment operators, facets
+  may override, const wherever the operator is. `Produce` is an enum (`Wrapper`,
+  `Raw`, `Callback`); `Self(_) -> Self` still parses as `Wrapper`. A different
   primitive is an error at `settle` (a callback converts), as is any other bare
   path. The primitive's name was chosen because it mirrors `produce = Self`
-  (both name the output type) and states the output in the declaration.
-  Rejected spellings: `produce = raw` (a new keyword in a position that
-  otherwise holds types) and `produce = _` (`_` already means "the argument" in
-  `conv(_)`). No profile defaults to it: an unsigned point (`Row(u32)`, domain
-  `0..144`) would underflow on `10 - 50`.
+  (both name the output type) and states the output in the declaration. Rejected
+  spellings: `produce = raw` (a new keyword in a position that otherwise holds
+  types) and `produce = _` (`_` already means "the argument" in `conv(_)`). No
+  profile defaults to it: an unsigned point (`Row(u32)`, domain `0..144`) would
+  underflow on `10 - 50`.
 - **NonZero storage:** users declare the primitive; when the resolved domain
   proves zero impossible on every pointer width, the private field becomes
   `NonZero*`. `non_zero` is three-state (`NonZeroPolicy`): unset → infer;
@@ -182,12 +182,15 @@ with facets without a second configuration system.
   (ADR 0013); unprovable domains silently keep primitive storage.
 - README macro inventory near line 47 omits `point`.
 
-## Amendment 2026-11-28: `PLAN_1.md` (planned, not implemented)
+## Amendment 2026-11-28: `PLAN_1.md` (implemented, Phases 3 and 7)
 
 - Profiles describe numbers only: who checks is `enforcement`, and whether a
   failure panics is `panic_at` (L13, R1, ADR 0036).
-- Storage precedence, one storage type per wrapper: enum, `NonZero`, niche
-  (ADR 0034), `Wrapping` (ADR 0038; enum storage pending Q21).
+- Storage precedence, one storage type per wrapper: enum, `NonZero`, niche (ADR
+  0034, not implemented), `Wrapping` (ADR 0038). `with = narrow_storage` is an
+  alternative to enum storage that changes `size_of`.
+- `_blind_trust` in the `StoragePlan` passage above is gone (ADR 0040);
+  `StoragePlan` also has `Base::Enum` and a narrower field.
 
 ## Sources
 

@@ -1,17 +1,17 @@
 # ADR 0033: One operation model for code generation
 
-- Status: Accepted (implemented for what exists today; see "Left for
-  `PLAN_1.md`")
+- Status: Accepted (implemented; "Left for `PLAN_1.md`" landed with `PLAN_1.md`,
+  see the 2026-11-28 amendment)
 - Date: 2026-11-09
 - Related: `PLAN_2.md` (the plan this records, then `PLAN_0.md`), `PLAN_1.md`
-  (check levels; not implemented when this landed), `AGENTS.md`
-  (Implementation conventions), `src/zz_lib.rs` (`Named`, `parse_choice`,
-  `Site`, `rejection`, `Removals`, `Validation`), `src/zz_flags.rs` (`FlagRow`),
-  `src/zz_values.rs` (`OpSpec`, `Width`, `IntTy`, `IntervalSet`),
-  `src/zz_forward.rs` (`CoreFwd`), `src/zz_profile_integral.rs` (`PROFILES`,
-  `Slot`), `src/integral_cfg.rs` (`WrapperWide`, `OpFlags`, `translate`),
-  `src/integral_compute.rs` (`compute`), `src/integral.rs` (`StoragePlan`); ADR
-  0003, 0009, 0010, 0011, 0016, 0018, 0022, 0024, 0028, 0034
+  (check levels; not implemented when this landed), `AGENTS.md` (Implementation
+  conventions), `src/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `rejection`,
+  `Removals`, `Validation`), `src/zz_flags.rs` (`FlagRow`), `src/zz_values.rs`
+  (`OpSpec`, `Width`, `IntTy`, `IntervalSet`), `src/zz_forward.rs` (`CoreFwd`),
+  `src/zz_profile_integral.rs` (`PROFILES`, `Slot`), `src/integral_cfg.rs`
+  (`WrapperWide`, `OpFlags`, `translate`), `src/integral_compute.rs`
+  (`compute`), `src/integral.rs` (`StoragePlan`); ADR 0003, 0009, 0010, 0011,
+  0016, 0018, 0022, 0024, 0028, 0034
 
 ## Context
 
@@ -97,7 +97,9 @@ first instead, to the tree as it stood with `panic_at` (ADR 0028), so that
   derived from the form, its `Body` and its `Translation`, never set per row.
 
 - **D0.7, closure eligibility is unchanged.** Proofs stay gated by the plain
-  interval shape; widening it is future work (`PLAN_2.md` §2).
+  interval shape; widening it is future work (`PLAN_2.md` §2). Done 2026-11-29:
+  a domain whose exact form has modulus 1 is read as its intervals (ADR 0003,
+  "Wider eligibility").
 
 - **D0.8, rustdoc.** The fixed-profile macros and `float` refer to `integral`'s
   configuration and name only their differences.
@@ -195,8 +197,10 @@ each already has its owner:
 
 "Left for `PLAN_1.md`" is now recorded in ADR 0036 (`enforcement`), ADR 0037
 (checked forms, `{Op}Rhs` dispatch), ADR 0038 (enum storage), ADR 0039
-(`unsafe_code`) and ADR 0040 (friends with a typekin domain). Each item there
-is resolved as its `PLAN_1.md` phase lands; none is implemented yet.
+(`unsafe_code`) and ADR 0040 (friends with a typekin domain), and every item is
+implemented (`PLAN_1.md` Phases 1-8 and 10). Generated `unsafe` is opt-out, not
+opt-in (ADR 0039 amendment); the bitflag value type's enum storage stays opt-in
+(D0.5).
 
 ## Sources
 

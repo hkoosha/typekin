@@ -1,9 +1,9 @@
 # ADR 0038: Storage that tells rustc and LLVM the domain
 
-- Status: Accepted (not implemented); Q21 and Q23 open
+- Status: Implemented (`PLAN_1.md` Phase 7)
 - Date: 2026-11-28
-- Related: `PLAN_1.md` §4.4, §5 (L10, D7), §7 (Q21, Q23);
-  `src/integral.rs` (`StoragePlan`, `Base`, `storage_expression`, `extract`),
+- Related: `PLAN_1.md` §4.4, §5 (L10, D7), §7 (Q21, Q23); `src/integral.rs`
+  (`StoragePlan`, `Base`, `storage_expression`, `extract`),
   `src/integral_cfg.rs` (`requires_non_zero_storage`, `settle_as_ref`),
   `src/zz_domain_closure.rs` (`ResolvedDomain`); ADR 0011, ADR 0013, ADR 0019,
   ADR 0033, ADR 0034, ADR 0039
@@ -51,10 +51,10 @@ domain (L10).
   | Narrower primitive field                                           | the narrow type's range | none                                                | **`size_of` changes**                                   |
 
 - **Rules, if enum storage is adopted (Q21):**
-  - one storage type per wrapper, precedence enum (subsuming `NonZero` when
-    the hull excludes 0), then `NonZero`, then niche (ADR 0034), then
-    `Wrapping`; each a `Base` arm of `StoragePlan`, chosen where
-    `requires_non_zero_storage` chooses today;
+  - one storage type per wrapper, precedence enum (subsuming `NonZero` when the
+    hull excludes 0), then `NonZero`, then niche (ADR 0034), then `Wrapping`;
+    each a `Base` arm of `StoragePlan`, chosen where `requires_non_zero_storage`
+    chooses today;
   - the enum covers every value of the hull, holes included; holes stay
     validation's job. A value outside the hull cannot be stored: that test runs
     on every construction path, domain-aware friends included, folds where a
@@ -63,9 +63,11 @@ domain (L10).
   - a private field, no `AsRef<raw>` (`settle_as_ref`), `raw()` returns the
     primitive; the enum derives only `Clone` and `Copy`, and traits on the
     wrapper go through `raw()` (deriving more roughly doubled the 4 096 row);
-  - safe `match` construction and `as` reads, both valid in `const`;
-  - bitflag value types need an explicit opt-in in the nested
-    `integral = [..]` (ADR 0033 D0.5);
+  - safe `match` construction and `as` reads, both valid in `const` (under
+    `unsafe_code = deny`; the default `allow` builds it with a range test and
+    `transmute`, U5; see the amendment below);
+  - bitflag value types need an explicit opt-in in the nested `integral = [..]`
+    (ADR 0033 D0.5);
   - `#[repr(u128)]`, `#[repr(i128)]` and `#[repr(usize)]` enums compile on
     stable 1.99.1; to be checked against `rust-version` 1.97.
 
@@ -73,30 +75,78 @@ domain (L10).
   at opt-level 0. Holes, `mul`, callbacks and closure under an operation stay
   typekin's proofs. No signature depends on what LLVM folds.
 
-## Open questions
+## Answered questions (2026-11-28)
 
-- **Q21. Enum storage.** Options:
-  - default when the hull has at most 256 values at every width and the domain
-    is not the whole type (recommended): `without = enum_storage` turns it
-    off, `with = enum_storage` raises the limit to 4 096; every validated
-    `u8`/`i8` qualifies; about 7 ms of compile time per type at 256 values;
-  - opt-in only;
-  - none.
+- **Q21. Enum storage** is the default when the hull has at most 256 values at
+  every width and the domain is not the whole type: `without = enum_storage`
+  turns it off, `with = enum_storage` raises the limit to 4 096; every validated
+  `u8`/`i8` qualifies. The rules above hold as written; the 2026-11-29 amendment
+  ties the default to `unsafe_code = allow`.
+- **Q23. Narrower primitive field**: an opt-in flag. It changes `size_of`, so it
+  is never chosen by default.
 
-  With any enum storage, the rules above (precedence, same hull at every
-  width, `Clone`/`Copy` only, `Option<Wrapper>` may shrink) need confirming.
-- **Q23. Narrower primitive field.** It changes `size_of`, which is API.
-  Options:
-  - not now (recommended): an enum with `#[repr(raw)]` gives the exact hull
-    without changing the size;
-  - an opt-in flag.
+## Amendment 2026-11-29: implementation and the `match` finding
 
-  Both are needed before `PLAN_1.md` Phase 7.
+- **The safe `match` construction is not free.** Measured with rustc nightly,
+  x86-64, opt-levels 1, 2, 3 and s: where the constructor's input comes from a
+  narrower type (`u8 as u32`, a `Within` or `typekin` friend), LLVM compiles
+  `match raw { 0 => Some(V0), … }` into a jump table or a lookup-table load
+  instead of one range test; a guarded `match`, reversed arms and a constant
+  array behave the same. The user's answer: generated `unsafe` becomes opt-out
+  (ADR 0039), and enum storage builds its value with a range test and
+  `transmute` (U5), which folds.
+
+- **Default.** Enum storage is on by default (Q21: hull of at most 256 values at
+  every width, narrower than the raw type) under `unsafe_code = allow`, the new
+  default. Under `unsafe_code = deny` it is opt-in (`with = enum_storage`, safe
+  `match`); under `enforcement = lax` it is off by default, because release
+  builds keep values outside the domain, which the storage cannot hold. An
+  explicit `with = as_ref_` keeps the default storage primitive instead of
+  failing.
+
+- **Code.** `Cfg::settle_enum_storage`/`enum_hull` (`src/integral_cfg.rs`)
+  decide it; `Base::Enum { lo, hi, name }` (`src/integral.rs`) emits the
+  `__{Type}Storage` enum beside the item (`StoragePlan::declaration`, deriving
+  `Copy`, `Clone`, `PartialEq`, `Eq` as the wrapper's derives need), writes
+  through `__typekin_store` and the `Failure::Unstorable` literal, and reads
+  with `as`. Bitflag value types take it only with
+  `integral = [with = enum_storage]`.
+
+- **Narrow storage (Q23)** is `with = narrow_storage`
+  (`Cfg::settle_narrow_storage`, `Base::Narrow`): the narrowest fixed-width
+  primitive of the raw type's signedness holding the hull; an alternative to
+  enum storage, rejected on bitflag value types.
+
+- **Tests.** `src/e2e/test_enum_storage.rs`, with one test per construction path
+  for a value outside the hull (`outside_the_hull`: validating paths reject it;
+  a `Within` source outside its domain stops at the debug-build proof check, and
+  the storage write rejects it in every build); unit diagnostics in
+  `t_integral`; the `STORAGE` assembly case (`test_storage_asm.rs`): an index
+  without a bounds check, a divisor without a zero test, validation folded, each
+  against hand-written code, with `unsafe_code = deny` controls that keep their
+  checks, and the default never longer than the `deny` output (U1-U5, opt-levels
+  1, 2, 3, s and z). The other erasure cases pin `unsafe_code = deny`, as their
+  probes are written.
+
+- **Compile time of the implementation** (2026-11-29, rustc 1.102.0-nightly
+  2026-11-28, x86-64, 20 `u16` wrappers per crate, best of three clean builds of
+  the crate, cost per type over `without = enum_storage`):
+
+  | Hull  | Default (`transmute`), debug / release | `unsafe_code = deny` (`match`), debug / release |
+  |-------|----------------------------------------|-------------------------------------------------|
+  | 256   | 3 ms / 3 ms                            | 6 ms / 8 ms                                     |
+  | 1 024 | 10 ms / 10 ms                          | 24 ms / 24 ms                                   |
+  | 4 096 | 39 ms / 39 ms                          | 125 ms / 132 ms                                 |
+
+  The default costs less than the prototype's 7 ms, 32-45 ms and 172-315 ms,
+  which built every value with a `match`; the `deny` write's `match` roughly
+  triples the default at the 4 096 limit.
 
 ## Rejected alternatives
 
 - **`assert_unchecked` instead of storage, by default.** Needs `unsafe`; it is
-  ADR 0039's opt-in (U1), not the default channel.
+  ADR 0039's U1, on by default since 2026-11-29 beside enum storage, not a
+  replacement for it.
 - **Deriving `Debug`, `Hash`, `Ord` on the enum.** Doubles compile cost; traits
   go through `raw()`.
 

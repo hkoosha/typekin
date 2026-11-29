@@ -12,7 +12,7 @@ pub struct NotZero(u16);
 #[typekin::integral(domain = is_positive)]
 pub struct Positive(i32);
 
-#[typekin::integral(domain = mul(2) | 100..=200)]
+#[typekin::integral(domain = mul(2) | 100..=200, without = enum_storage)]
 pub struct EvenOrBand(u8);
 
 #[typekin::integral(domain = (abs in ..=100) & !mul(7))]
@@ -88,3 +88,11 @@ pub struct ProvenPercent(u8);
 
 #[typekin::integral(domain = mul(3), prove = math_neg)]
 pub struct Triple(i32);
+
+/// A lens domain: its values are the interval `-1000..=1000`.
+#[typekin::integral(domain = abs in ..=1000, prove = [math_div, math_rem])]
+pub struct Spread(i32);
+
+/// A domain with a hole: its values are two intervals.
+#[typekin::integral(domain = ..=100 & !{50}, prove = isqrt)]
+pub struct HoledPercent(u8);

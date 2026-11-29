@@ -108,7 +108,7 @@ mod __seq_point {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait AddRhs<D: Direction> {
+        pub(super) trait AddRhs<D: Direction> {
             type Output;
             fn add(
                 lhs: SeqPoint<D>,
@@ -117,7 +117,7 @@ mod __seq_point {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait SubRhs<D: Direction> {
+        pub(super) trait SubRhs<D: Direction> {
             type Output;
             fn sub(
                 lhs: SeqPoint<D>,
@@ -228,11 +228,10 @@ mod __seq_point {
             where
                 F: FnOnce(u32) -> u32,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!("SeqPoint: map result rejected")
-                    }
+                let value = function(Self::raw(self));
+                return {
+                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
                 };
             }
             #[cfg(any(
@@ -365,26 +364,6 @@ mod __seq_point {
                 let half = (1 as u32) << u32::BITS - 1;
                 return difference != 0 && difference < half;
             }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: u32,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: u32,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
-            }
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
                 return Ok(Self::_or_panic(it));
@@ -409,10 +388,29 @@ mod __seq_point {
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> u32 {
                 return self.0;
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_within_v1_read(value: u32) -> Option<Self> {
+                return Some({
+                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
+                });
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn _make(value: u32) -> Option<Self> {
+                return Some({
+                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
+                });
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -909,6 +907,24 @@ mod __seq_offset {
                 return <SeqOffset<D>>::_or_panic(raw);
             }
         }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait AddRhs<D: Direction> {
+            type Output;
+            fn add(
+                lhs: SeqOffset<D>,
+                rhs: Self,
+            ) -> Self::Output;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub(super) trait SubRhs<D: Direction> {
+            type Output;
+            fn sub(
+                lhs: SeqOffset<D>,
+                rhs: Self,
+            ) -> Self::Output;
+        }
         impl<D: Direction> SeqOffset<D> {
             #[must_use]
             #[inline(always)]
@@ -991,11 +1007,10 @@ mod __seq_offset {
             where
                 F: FnOnce(i32) -> i32,
             {
-                return match self.try_map(function) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        core::panic!("SeqOffset: map result rejected")
-                    }
+                let value = function(Self::raw(self));
+                return {
+                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
                 };
             }
             #[cfg(any(
@@ -1112,53 +1127,6 @@ mod __seq_offset {
                     Err(())
                 };
             }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _add(
-                &self,
-                rhs: i32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_add(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _sub(
-                &self,
-                rhs: i32,
-            ) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_sub(rhs);
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _neg(&self) -> Self {
-                let lhs = Self::raw(*self);
-                let it = lhs.wrapping_neg();
-                return Self::_or_panic(it);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) const fn _eq(
-                self,
-                rhs: i32,
-            ) -> bool {
-                let lhs = Self::raw(self);
-                return lhs == rhs;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[doc(hidden)]
-            pub(self) fn _cmp(
-                self,
-                rhs: i32,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(self);
-                return PartialOrd::partial_cmp(&lhs, &rhs).unwrap();
-            }
             #[inline(always)]
             pub const fn try_make(it: i32) -> Result<Self, i32> {
                 return Ok(Self::_or_panic(it));
@@ -1186,10 +1154,29 @@ mod __seq_offset {
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
             #[doc(hidden)]
+            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_within_v1_raw(self) -> i32 {
                 return self.0;
+            }
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_within_v1_read(value: i32) -> Option<Self> {
+                return Some({
+                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
+                });
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn _make(value: i32) -> Option<Self> {
+                return Some({
+                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
+                });
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -1339,18 +1326,35 @@ mod __seq_offset {
             }
         }
         impl<D: Direction> Eq for SeqOffset<D> {}
+        #[allow(private_bounds)]
         impl<D: Direction, T> core::ops::Add<T> for SeqOffset<D>
         where
-            T: Math<D> + Seal<D>,
+            T: AddRhs<D>,
         {
-            type Output = Self;
+            type Output = <T as AddRhs<D>>::Output;
             #[inline(always)]
             fn add(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = <T as Seal<D>>::conv_seq_offset(rhs);
-                return self._add(it);
+                return <T as AddRhs<D>>::add(self, rhs);
+            }
+        }
+        impl<D: Direction, T> AddRhs<D> for T
+        where
+            T: Math<D> + Seal<D>,
+        {
+            type Output = SeqOffset<D>;
+            #[inline(always)]
+            fn add(
+                lhs: SeqOffset<D>,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = <SeqOffset<D>>::raw(lhs);
+                let rhs = <T as Seal<D>>::conv_seq_offset(rhs);
+                let value = lhs.wrapping_add(rhs);
+                let value = <SeqOffset<D>>::_or_panic(value);
+                return value;
             }
         }
         impl<D: Direction, T> core::ops::AddAssign<T> for SeqOffset<D>
@@ -1362,22 +1366,38 @@ mod __seq_offset {
                 &mut self,
                 rhs: T,
             ) {
-                let it = <T as Seal<D>>::conv_seq_offset(rhs);
-                *self = self._add(it);
+                *self = <T as AddRhs<D>>::add(*self, rhs);
             }
         }
+        #[allow(private_bounds)]
         impl<D: Direction, T> core::ops::Sub<T> for SeqOffset<D>
         where
-            T: Math<D> + Seal<D>,
+            T: SubRhs<D>,
         {
-            type Output = Self;
+            type Output = <T as SubRhs<D>>::Output;
             #[inline(always)]
             fn sub(
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let it = <T as Seal<D>>::conv_seq_offset(rhs);
-                return self._sub(it);
+                return <T as SubRhs<D>>::sub(self, rhs);
+            }
+        }
+        impl<D: Direction, T> SubRhs<D> for T
+        where
+            T: Math<D> + Seal<D>,
+        {
+            type Output = SeqOffset<D>;
+            #[inline(always)]
+            fn sub(
+                lhs: SeqOffset<D>,
+                rhs: T,
+            ) -> Self::Output {
+                let lhs = <SeqOffset<D>>::raw(lhs);
+                let rhs = <T as Seal<D>>::conv_seq_offset(rhs);
+                let value = lhs.wrapping_sub(rhs);
+                let value = <SeqOffset<D>>::_or_panic(value);
+                return value;
             }
         }
         impl<D: Direction, T> core::ops::SubAssign<T> for SeqOffset<D>
@@ -1389,15 +1409,16 @@ mod __seq_offset {
                 &mut self,
                 rhs: T,
             ) {
-                let it = <T as Seal<D>>::conv_seq_offset(rhs);
-                *self = self._sub(it);
+                *self = <T as SubRhs<D>>::sub(*self, rhs);
             }
         }
         impl<D: Direction> core::ops::Neg for SeqOffset<D> {
             type Output = Self;
             #[inline(always)]
             fn neg(self) -> Self::Output {
-                return self._neg();
+                let lhs = Self::raw(self);
+                let value = lhs.wrapping_neg();
+                return Self::_or_panic(value);
             }
         }
         impl<D: Direction> core::fmt::Binary for SeqOffset<D> {

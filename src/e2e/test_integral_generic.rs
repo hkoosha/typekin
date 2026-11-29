@@ -219,19 +219,6 @@ mod tests {
     }
 
     #[test]
-    fn blind_trust_friend_bypasses_only_construction_validation() {
-        let source = BlindTrustFriend::<NotTraits>(3, PhantomData);
-        let blind_trust = Checked::<NotTraits>::of(source);
-        let rejected = blind_trust.try_map(|raw| raw);
-        let repaired = blind_trust.try_map(|raw| raw + 1);
-
-        assert_eq!(blind_trust.raw(), 3);
-        assert_eq!(rejected.unwrap_err(), 3);
-        assert!(repaired.is_ok());
-        assert_eq!(repaired.unwrap().raw(), 4);
-    }
-
-    #[test]
     fn mapping_validates_the_final_value_once() {
         let source = Checked::<NotTraits>::try_make(4).unwrap();
         let calls = core::cell::Cell::new(0);
