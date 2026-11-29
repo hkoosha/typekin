@@ -383,7 +383,7 @@ impl Maker {
             || row.structural.is_some_and(|it| {
                 return cfg.validation.has_validation()
                     && cfg.flags.has(IntegralFlag::FnOrPanic)
-                    && it.closed(&cfg.validation);
+                    && it.closed(self.proof_validation());
             });
     }
 
@@ -420,6 +420,7 @@ impl Maker {
             row.proof.is_some()
                 && self.ctx.cfg.validation.has_validation()
                 && !body.fails,
+            || self.core_fwd_closed(row),
         );
         let constructed = |value: TokenStream| {
             return self.result_constructed(body.fails, translation, value);
@@ -576,6 +577,7 @@ impl Maker {
             row.proof.is_some()
                 && self.ctx.cfg.validation.has_validation()
                 && !body.fails,
+            || self.core_fwd_closed(row),
         );
         let constructor = self.option_constructor(body.fails);
         let value = &body.tokens;

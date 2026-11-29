@@ -653,7 +653,7 @@ impl Maker {
         let trait_name = self.rhs_trait(operator.op);
         let method = format_ident!("{}", operator.method);
         let get_raw = self.target.qualify_path(&self.ctx.get_raw);
-        let doc = self.proof_doc(self.slot_proven(operator, slot));
+        let doc = self.slot_proof_doc(operator, slot);
         let output = self.output_of(slot, true, body.fails, translation);
         let output_ty = output.ty();
         let operation = &body.tokens;
@@ -730,8 +730,10 @@ impl Maker {
         let get_raw = self.target.qualify_path(&self.ctx.get_raw);
         let value_ty =
             self.output_of(slot, true, false, Translation::Pass).ty();
-        let doc = self
-            .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
+        let doc = self.proof_doc(
+            self.ctx.cfg.validation.has_validation() && !body.fails,
+            || self.checked_slot_proven(operator, slot),
+        );
         let result = self.checked_result(slot, &body, true);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.storage.write_panics(), Output::Unmarked);
@@ -855,7 +857,7 @@ impl Maker {
         let method = format_ident!("{}", operator.method);
         let assign_trait = format_ident!("{}Assign", operator.trait_name);
         let assign_method = format_ident!("{}_assign", operator.method);
-        let doc = self.proof_doc(self.slot_proven(operator, slot));
+        let doc = self.slot_proof_doc(operator, slot);
         let is_konst = self.ctx.cfg.konst_for(&operator.assign_konsts());
         let konst = Konst::konst(is_konst);
         let RhsSide {

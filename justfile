@@ -201,3 +201,8 @@ limit: limit-expand fmt
 error-expand: (z-expand 'my_error')
 [group("example")]
 error: error-expand fmt
+
+[group("example")]
+refine-expand: (z-expand 'my_refine')
+[group("example")]
+refine: refine-expand fmt

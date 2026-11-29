@@ -31,6 +31,8 @@ mod t_pointer_width;
 #[cfg(test)]
 mod t_proof;
 #[cfg(test)]
+mod t_refine;
+#[cfg(test)]
 mod t_runner;
 #[cfg(test)]
 mod t_text;

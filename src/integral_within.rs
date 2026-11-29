@@ -2,9 +2,10 @@
 //! source publishes for them (`zz_domain_within`).
 //!
 //! A source publishes its raw type, its form per pointer width (or why it
-//! has none), and for 8-bit raw types the table of its validation. A target
-//! proves each wrapper friend in an associated constant that rustc
-//! evaluates: the table against the target's own validation when both are
+//! has none), and for 8-bit raw types the table of its validation, all from
+//! its API domain (`domain`, not `refine`; ADR 0041). A target proves each
+//! wrapper friend in an associated constant that rustc evaluates: the table
+//! against the target's own (accepted) validation when both are
 //! const-callable, else the source's form against the target's with the
 //! shared check. Primitive sources are decided here, at expansion.
 
@@ -196,25 +197,29 @@ impl Maker {
         };
     }
 
-    /// The values the wrapper can hold at `width`: every raw value when its
-    /// value field is visible, else what validation admits; none under
-    /// `enforcement = lax`, whose release builds hold values outside it.
+    /// The values the wrapper can hold at `width`, as dependents see them:
+    /// every raw value when its value field is visible, else what the API
+    /// domain admits (ADR 0041: `refine` narrows what is held, never what
+    /// is published); none under `enforcement = lax`, whose release builds
+    /// hold values outside it.
     fn source_form(
         &self,
         width: Width,
     ) -> Result<Form, Opaque> {
         let repr = self.repr();
-        if self.ctx.cfg.visible_value {
+        let cfg = &self.ctx.cfg;
+        if cfg.visible_value {
             return Ok(Form::full(repr, width));
         }
-        if self.lax() && self.ctx.cfg.validation.has_validation() {
+        if self.lax() && cfg.validation.has_validation() {
             return Err(Opaque::Lax);
         }
-        return self.validation_form(width);
+        let form = cfg.validation.api_form(repr, width);
+        return form.map_err(|it| cfg.opaque.clone().unwrap_or(it));
     }
 
-    /// What validation admits at `width`; a generated validation (packed's)
-    /// gives its own reason for having no form.
+    /// What validation (the accepted domain) admits at `width`; a generated
+    /// validation (packed's) gives its own reason for having no form.
     fn validation_form(
         &self,
         width: Width,
@@ -224,9 +229,10 @@ impl Maker {
         return form.map_err(|it| cfg.opaque.clone().unwrap_or(it));
     }
 
-    /// An 8-bit wrapper's validation at every raw value, when it is
-    /// const-callable: entry `i` holds raw `i` (`u8`) or `i - 128` (`i8`).
-    /// None under `enforcement = lax`, as for `source_form`.
+    /// An 8-bit wrapper's API validation at every raw value, as
+    /// `source_form` publishes it, when it is const-callable: entry `i`
+    /// holds raw `i` (`u8`) or `i - 128` (`i8`). None under
+    /// `enforcement = lax`, as for `source_form`.
     fn within_table(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         let decode = match self.repr() {
@@ -241,7 +247,7 @@ impl Maker {
             return quote! { ::core::option::Option::None };
         }
         let el = &self.el;
-        let validation = &self.ctx.validation;
+        let validation = cfg.validation.api_emit(&quote! { value });
         return quote! {
             {
                 let mut table = [false; 256];

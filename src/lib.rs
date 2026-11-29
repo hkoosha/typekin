@@ -74,6 +74,8 @@ mod unit;
 ///   integer functions (`abs in ..=3`, `abs !in ..=3`, `count_ones in {1}`,
 ///   `is_power_of_two`) with `!`, `&`, `|`, and parentheses:
 ///   `domain = (1..12 | 87..) & !{10} & !mul(3)`.
+/// - `refine = SET` beside `domain`: the accepted domain, a subset of
+///   `domain` that validation checks while other types see `domain`
 /// - `friend = SPEC | [SPEC, ...]`, where `SPEC` is
 ///   `conversion(Source) -> CAPABILITY | [CAPABILITY, ...]`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
@@ -281,6 +283,38 @@ mod unit;
 /// `without = proven` turns proofs off. `prove = [..]` lists operations
 /// that must be proven and fails expansion with a counterexample otherwise.
 /// Below `panic_at = anything` and under `lax` nothing is proven.
+///
+/// `refine` narrows what a type accepts without changing what other types
+/// see. `domain` stays the API domain: what `Within` targets and `typekin`
+/// friends prove against, the bounds `into_*` conversions follow, what
+/// `prove` checks, and what the "Cannot fail validation" doc lines promise.
+/// `refine` is the accepted domain, which must lie in `domain` at every
+/// pointer width (expansion fails with a counterexample otherwise): every
+/// ingress and operation result validates against it, failure messages name
+/// it (`Pct: value not in ..=63`), and proofs, `FIRST`, `next`, and storage
+/// follow it. `valid` callbacks run beside both. The catch, the consumer's
+/// decision: values `domain` admits but `refine` rejects are no longer
+/// accepted (`try_make` returns `Err`, `of` panics, deserializing fails), and
+/// because storage follows `refine`, narrowing it can change layout
+/// (`size_of::<Option<T>>()` once `refine` excludes zero). Floats, facets,
+/// `text`, and `packed` reject `refine`; bitflag's `integral = [..]` takes
+/// it.
+///
+/// ```
+/// #[typekin::integral(domain = ..=100, refine = ..=63)]
+/// struct Pct(u8);
+///
+/// #[typekin::integral(domain = ..=100, friend = _(Pct) -> Within)]
+/// struct Percent(u8);
+///
+/// fn main() {
+///     assert_eq!(Pct::try_make(64).map(Pct::raw), Err(64));
+///     // `|` stays inside `..=63`: proven, so not validated.
+///     let low = Pct::try_make(42).unwrap() | Pct::try_make(21).unwrap();
+///     assert_eq!(low.raw(), 63);
+///     assert_eq!(Percent::of(low).raw(), 63);
+/// }
+/// ```
 ///
 /// Storage: the private field is `NonZero` when the domain excludes zero
 /// (`with = non_zero` adds that constraint, `without = non_zero` keeps the
@@ -773,12 +807,13 @@ pub fn tree(
 ///   (root only; forwarded to the value type)
 ///
 /// `SPEC` uses the friend conversion grammar. The bracketed `integral`
-/// configuration accepts default-profile integral validation, friend, flag, and
-/// accessor settings; it rejects `profile`, `facet`, `produce`, `tree`,
-/// nonzero storage, and `math_neg`: the value type has no `Neg`, since the
-/// complement of a set of flags is `!`. Its `error = Name` names the value
-/// type's error enum, and the value type's `FromStr` fails with
-/// `{Value}ParseError`; the enum's `FromStr` keeps `()`.
+/// configuration accepts default-profile integral validation (`refine`
+/// included), friend, flag, and accessor settings; it rejects `profile`,
+/// `facet`, `produce`, `tree`, nonzero storage, and `math_neg`: the value
+/// type has no `Neg`, since the complement of a set of flags is `!`. Its
+/// `error = Name` names the value type's error enum, and the value type's
+/// `FromStr` fails with `{Value}ParseError`; the enum's `FromStr` keeps
+/// `()`.
 /// Pointer-sized conversions follow the target width, as with [`integral`].
 #[proc_macro_attribute]
 pub fn bitflag(

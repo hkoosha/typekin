@@ -21,6 +21,7 @@ use std::ops::Bound as Limit;
 
 use proc_macro2::{
     Literal,
+    Span,
     TokenStream,
 };
 use quote::{
@@ -37,6 +38,7 @@ use crate::zz_domain_int::{
     test_holds,
 };
 use crate::zz_domain_within_const::{
+    __TYPEKIN_WITHIN_BUDGET,
     __TypekinWithin,
     __TypekinWithinPiece,
     __typekin_within_subset,
@@ -45,6 +47,7 @@ use crate::zz_lib::{
     Named as _,
     ValidationCfg,
 };
+use crate::zz_runner::MkErr;
 use crate::zz_values::{
     FnName,
     Int,
@@ -237,6 +240,56 @@ pub(crate) fn subset(
     );
 }
 
+/// `refine` lies in `domain` at every pointer width (ADR 0041): the shared
+/// check over their forms. Fails at `span` (the `refine` expression) with a
+/// counterexample outside `domain` (written `domain_text`), or where a form
+/// or the check's budget cannot decide it; a message that holds only at
+/// some widths names the first.
+pub(crate) fn check_refines(
+    accepted: &ResolvedDomain,
+    api: &ResolvedDomain,
+    (span, domain_text): (Span, &str),
+) -> syn::Result<()> {
+    let cannot = "cannot prove `refine` within `domain`: ";
+    let verdicts = Width::ALL.map(|width| {
+        let (refine, domain) = match (accepted.values(width), api.values(width))
+        {
+            (Ok(refine), Ok(domain)) => (refine, domain),
+            (Err(why), _) | (_, Err(why)) => {
+                return Some(format!("{cannot}{}", why.cause()));
+            }
+        };
+        let bounds = api.subject.bounds_for_pointer_width(width);
+        return match subset(&refine, &domain, bounds) {
+            __TypekinWithin::Proven => None,
+            __TypekinWithin::Range(negative, magnitude)
+            | __TypekinWithin::Domain(negative, magnitude) => {
+                let value = Int::from_sign_magnitude(negative, magnitude);
+                Some(format!(
+                    "`refine` is not within `domain`: {value} is outside \
+                    `{domain_text}`"
+                ))
+            }
+            __TypekinWithin::Budget(steps) => Some(format!(
+                "{cannot}the check needs {steps} steps, above the subdomain \
+                proof budget of {__TYPEKIN_WITHIN_BUDGET}"
+            )),
+        };
+    });
+    let Some(position) = verdicts.iter().position(Option::is_some)
+    else {
+        return Ok(());
+    };
+    let text = verdicts[position].clone().expect("a failing verdict");
+    let message = match verdicts.iter().all(|it| *it == verdicts[position]) {
+        true => text,
+        false => {
+            format!("{text} at {}-bit pointer width", Width::ALL[position])
+        }
+    };
+    return span.fail(message);
+}
+
 /// The shared check's items (`zz_domain_within_const`), verbatim, for a
 /// target's generated scope.
 pub(crate) fn emit_check() -> TokenStream {
@@ -297,6 +350,16 @@ impl ValidationCfg {
             Some(domain) => domain.values(width),
             None => Ok(Form::full(subject, width)),
         };
+    }
+
+    /// `form` of the API domain: what a source publishes, a sound
+    /// over-approximation of the values the accepted domain admits.
+    pub(crate) fn api_form(
+        &self,
+        subject: N,
+        width: Width,
+    ) -> Result<Form, Opaque> {
+        return self.api_view().form(subject, width);
     }
 
     /// The least value this validation admits at `width`; `None` where it

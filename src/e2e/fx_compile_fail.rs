@@ -31,6 +31,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &LITERAL_FAILING_CALLBACK,
             &SQRT_DOMAIN_NOT_CONST,
             &WITHIN_OUTSIDE_DOMAIN,
+            &WITHIN_REFINED_SOURCE,
             &WITHIN_OUTSIDE_RAW_RANGE,
             &WITHIN_FAILING_CALLBACK,
             &WITHIN_OPAQUE_SOURCE,
@@ -304,6 +305,20 @@ pub struct Byte(u16);
 
 #[typekin::integral(domain = 1.., friend = _(Byte) -> Within)]
 pub struct Positive(u16);
+"#,
+};
+
+/// A source publishes its API domain (`domain`), not its accepted one
+/// (`refine`): a target between the two is refuted.
+pub(crate) const WITHIN_REFINED_SOURCE: Rejection = Rejection {
+    name: "within_refutes_a_target_narrower_than_the_api_domain",
+    expected: "`Load` is not within `Normal`: 801 is outside the domain of `Normal`",
+    source: r#"
+#[typekin::integral(domain = ..=1000, refine = ..=600)]
+pub struct Load(u16);
+
+#[typekin::integral(domain = ..=800, friend = _(Load) -> Within)]
+pub struct Normal(u16);
 "#,
 };
 

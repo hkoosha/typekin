@@ -698,8 +698,10 @@ impl Maker {
         let parameter =
             (operator.kind == OpKind::Shift).then(|| quote! { rhs: usize, });
         let konst = Konst::konst(is_konst);
-        let doc = self
-            .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
+        let doc = self.proof_doc(
+            self.ctx.cfg.validation.has_validation() && !body.fails,
+            || self.checked_slot_proven(operator, slot),
+        );
         let FnAttrs {
             must_use,
             track_caller,
@@ -918,7 +920,7 @@ impl Maker {
             ),
             false => (quote! { ::core::ops::#trait_name }, TokenStream::new()),
         };
-        let doc = self.proof_doc(self.slot_proven(operator, slot));
+        let doc = self.slot_proof_doc(operator, slot);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(form.panics, Output::Unmarked);
         return self.impl_trait(
@@ -957,7 +959,7 @@ impl Maker {
         let tokens = &body.tokens;
         let constructed =
             self.constructed(body.fails, form.translation, quote! { value });
-        let doc = self.proof_doc(self.slot_proven(operator, slot));
+        let doc = self.slot_proof_doc(operator, slot);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(form.panics, Output::Unmarked);
         return self.impl_trait(

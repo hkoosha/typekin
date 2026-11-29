@@ -735,7 +735,7 @@ impl Maker {
         if let Some(callback) = validation.callbacks.first() {
             return callback.fail(message);
         }
-        return match &validation.domain {
+        return match validation.accepted_domain() {
             Some(domain) => domain.span.fail(message),
             None => Span::call_site().fail(message),
         };
@@ -763,8 +763,10 @@ impl Maker {
             self.form_panics(body.panics, body.fails, translation),
             returned,
         );
-        let doc = self
-            .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
+        let doc = self.proof_doc(
+            self.ctx.cfg.validation.has_validation() && !body.fails,
+            || self.next_proven(),
+        );
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let name = self.ctx.names.get(IntegralName::NextFn);
         let get_raw = &self.ctx.get_raw;
@@ -813,8 +815,10 @@ impl Maker {
             self.form_panics(body.panics, body.fails, Translation::Pass),
             Output::Value,
         );
-        let doc = self
-            .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
+        let doc = self.proof_doc(
+            self.ctx.cfg.validation.has_validation() && !body.fails,
+            || self.next_proven(),
+        );
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let name = self.ctx.names.get(IntegralName::SaturatingNextFn);
         let raw = &self.ctx.self_raw;
