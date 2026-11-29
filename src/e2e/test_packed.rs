@@ -430,7 +430,7 @@ mod serialization {
 
         assert_de_tokens_error::<SerdeRecord>(
             &[Token::U16(raw)],
-            "SerdeRecord: value has unclaimed bits set or an invalid field",
+            "SerdeRecord: value has unclaimed bits set or an invalid field: 9",
         );
     }
 
@@ -440,7 +440,7 @@ mod serialization {
 
         assert_de_tokens_error::<SerdeRecord>(
             &[Token::U16(raw)],
-            "SerdeRecord: value has unclaimed bits set or an invalid field",
+            "SerdeRecord: value has unclaimed bits set or an invalid field: 49926",
         );
     }
 }

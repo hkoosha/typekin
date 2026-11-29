@@ -24,7 +24,7 @@ mod tests {
         );
         assert_de_tokens_error::<SerdeText>(
             &[Token::Str("invalid")],
-            "SerdeText: value rejected by is_serde_text_valid",
+            "SerdeText: value rejected by is_serde_text_valid: invalid",
         );
     }
 

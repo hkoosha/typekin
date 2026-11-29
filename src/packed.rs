@@ -86,6 +86,7 @@ use crate::zz_lib::{
     Named as _,
     Output,
     Site,
+    Wording,
     derive_attr,
     lint_scope,
     one_or_list,
@@ -1354,6 +1355,7 @@ fn integral_cfg(
     }
     let outer = integral_cfg::WrapperWide {
         konst: cfg.konst,
+        wording: cfg.wording.clone(),
         ..Default::default()
     };
     int.wide.embed(&outer)?;
@@ -1375,6 +1377,8 @@ pub(crate) struct Cfg {
     values_name: Option<Ident>,
     /// `error = Name`: the error enum of `try_make`.
     error: ErrorChoice,
+    /// `noun = "..."` and `message = "..."`.
+    wording: Wording,
     settings: FlagSettings<PackedFlag>,
     flags: PackedFlags,
 }
@@ -1393,6 +1397,7 @@ impl Parse for Cfg {
             hide_in: HideIn::default(),
             values_name: None,
             error: ErrorChoice::Unit,
+            wording: Wording::default(),
             settings: FlagSettings::default(),
             flags: PackedFlags::default(),
         };
@@ -1421,6 +1426,9 @@ impl Cfg {
             Key::HideIn => self.hide_in = rest.parse()?,
             Key::ValuesName => self.values_name = Some(rest.parse()?),
             Key::Error => self.error = parse_error(rest)?,
+            Key::Noun | Key::Message => {
+                return self.wording.parse_attr(key, rest);
+            }
             // Accepted and ignored: a record has no operations to check.
             Key::Enforcement => {
                 let _: Enforcement = parse_choice(rest)?;

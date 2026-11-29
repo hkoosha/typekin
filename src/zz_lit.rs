@@ -154,9 +154,9 @@ pub(crate) struct LitMacro {
     /// Every type and const parameter has a default, so the plain item form
     /// can name the type without arguments.
     defaults: bool,
-    /// The failure message's two literals around the stringified constant,
-    /// which they quote in backticks.
-    around: (String, String),
+    /// The failure message and `: `, which the stringified constant
+    /// follows: `Port: literal not in 1..=1023: 0`.
+    head: String,
 }
 
 /// The literal macro's name: `lit_name`, else the snake-cased type name with
@@ -184,14 +184,14 @@ impl NameKey for LitMacroName {
 
 impl LitMacro {
     /// `name` and `path` are the `lit_name` and `lit_path` settings;
-    /// `around` is the failure message around the constant.
+    /// `head` is the failure message the constant's tokens follow.
     pub(crate) fn new(
         ty: &Ident,
         generics: &Generics,
         visibility: &Visibility,
         name: Option<&Ident>,
         path: Option<&Path>,
-        around: (String, String),
+        head: String,
     ) -> syn::Result<Self> {
         let type_name = ty.unraw().to_string();
         let mut names = Names::default();
@@ -239,7 +239,7 @@ impl LitMacro {
             path,
             generic: !generics.params.is_empty(),
             defaults,
-            around,
+            head,
         });
     }
 
@@ -393,13 +393,13 @@ impl LitMacro {
     }
 
     /// `call` evaluated, with the guard on success and a panic naming the
-    /// type, the value and the validation otherwise.
+    /// type and the validation, then the value's tokens, otherwise.
     fn checked(
         &self,
         call: TokenStream,
     ) -> TokenStream {
         let guard = &self.guard;
-        let (before, after) = &self.around;
+        let head = &self.head;
         return quote! {
             match #call {
                 ::core::result::Result::Ok(value) => {
@@ -408,7 +408,7 @@ impl LitMacro {
                 }
                 ::core::result::Result::Err(_) => ::core::panic!(
                     "{}",
-                    ::core::concat!(#before, ::core::stringify!($value), #after),
+                    ::core::concat!(#head, ::core::stringify!($value)),
                 ),
             }
         };

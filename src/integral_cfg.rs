@@ -295,8 +295,8 @@ pub(crate) fn translate(
 }
 
 /// The settings that hold for a whole wrapper: `konst`, the resolved
-/// `konst_*` settings, `panic_at`, `enforcement`, `error`, and
-/// `unsafe_code`.
+/// `konst_*` settings, `panic_at`, `enforcement`, `error`, `unsafe_code`,
+/// and the failure messages' `noun` and `message`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
@@ -311,6 +311,8 @@ pub(crate) struct WrapperWide {
     /// `unsafe_code = ...` with the span of its value; `None` is the
     /// default (`unsafe_code()`).
     pub(crate) unsafe_code: Option<(UnsafeCode, Span)>,
+    /// `noun = "..."` and `message = "..."`.
+    pub(crate) wording: zz::Wording,
 }
 
 impl WrapperWide {
@@ -328,6 +330,9 @@ impl WrapperWide {
                 self.enforcement = Some((zz::parse_choice(rest)?, span));
             }
             Key::Error => self.error = zz::parse_error(rest)?,
+            Key::Noun | Key::Message => {
+                return self.wording.parse_attr(attr, rest);
+            }
             Key::UnsafeCode => {
                 let span = rest.span();
                 self.unsafe_code = Some((zz::parse_choice(rest)?, span));
@@ -381,10 +386,11 @@ impl WrapperWide {
             .map_or(Enforcement::Invariant, |(it, _)| it);
     }
 
-    /// Takes the constness, `enforcement` and `unsafe_code` of the `outer`
-    /// family this wrapper is nested in: each `konst_*` flag takes the
-    /// outer value, and a disagreeing nested explicit setting fails at its
-    /// span. `panic_at` stays: no outer family has one; so does `error`.
+    /// Takes the constness, `enforcement`, `unsafe_code`, and wording of
+    /// the `outer` family this wrapper is nested in: each `konst_*` flag
+    /// takes the outer value, and a disagreeing nested explicit setting
+    /// fails at its span. `panic_at` stays: no outer family has one; so
+    /// does `error`.
     /// Call after `Cfg::resolve`, which clears the konst flags.
     pub(crate) fn embed(
         &mut self,
@@ -406,6 +412,7 @@ impl WrapperWide {
         self.konst = outer.konst;
         self.enforcement = outer.enforcement;
         self.unsafe_code = outer.unsafe_code;
+        self.wording = outer.wording.clone();
         return Ok(());
     }
 }
@@ -547,7 +554,12 @@ impl Cfg {
         raw: Num,
     ) -> zz::Messages {
         let syntax = zz::Messages::raw_syntax(raw);
-        return zz::Messages::new(ty, self.verdict(), syntax);
+        return zz::Messages::new(
+            ty,
+            self.verdict(),
+            syntax,
+            &self.wide.wording,
+        );
     }
 
     /// Whether same-type `==` is a derived `PartialEq`, so that constants

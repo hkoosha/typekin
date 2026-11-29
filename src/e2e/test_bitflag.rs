@@ -451,7 +451,7 @@ mod tests {
         assert_tokens(&AutoSerdeFlag::Read.compact(), &[Token::U8(1)]);
         assert_de_tokens_error::<Compact<AutoSerdeFlag>>(
             &[Token::U8(3)],
-            "raw value is not a declared flag",
+            "raw value is not a declared flag: 3",
         );
     }
 
@@ -472,11 +472,11 @@ mod tests {
         assert_tokens(&unknown.compact(), &[Token::U8(0b1000)]);
         assert_de_tokens_error::<Compact<ValidatedSerdeFlagValue>>(
             &[Token::U8(0b1000)],
-            "ValidatedSerdeFlagValue: value not in 0..=7",
+            "ValidatedSerdeFlagValue: value not in 0..=7: 8",
         );
         assert_de_tokens_error::<Readable<ValidatedSerdeFlagValue>>(
             &[Token::Str("0x8")],
-            "ValidatedSerdeFlagValue: value not in 0..=7",
+            "ValidatedSerdeFlagValue: value not in 0..=7: 0x8",
         );
     }
 

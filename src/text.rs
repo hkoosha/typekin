@@ -138,12 +138,73 @@ const GRAMMAR: FlagGrammar = FlagGrammar {
     ],
 };
 
+/// A text `valid` callback: `check`, a `fn(&str) -> bool`, or
+/// `check -> Reason`, a `fn(&str) -> Result<(), Reason>` with `Reason:
+/// Display`, whose reason the generated error carries and typekin's Serde
+/// rejection appends (ADR 0035, G4). Typekin cannot see a callback's
+/// signature, so the reason type is written here.
+#[derive(Clone)]
+struct TextCallback {
+    path: Path,
+    reason: Option<Type>,
+}
+
+impl Parse for TextCallback {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let path = input.parse()?;
+        let reason = match input.peek(syn::Token![->]) {
+            true => {
+                input.parse::<syn::Token![->]>()?;
+                Some(input.parse()?)
+            }
+            false => None,
+        };
+        return Ok(Self { path, reason });
+    }
+}
+
+impl TextCallback {
+    /// Whether the callback admits `value`, a `&str`.
+    fn condition(
+        &self,
+        value: &TokenStream,
+    ) -> TokenStream {
+        let path = &self.path;
+        return match self.reason {
+            None => quote! { #path(#value) },
+            Some(_) => {
+                quote! { ::core::result::Result::is_ok(&#path(#value)) }
+            }
+        };
+    }
+}
+
+/// `valid = check` or `valid = [a, check -> Reason]`. Every callback that
+/// names a reason names the same type: the generated error carries one.
+fn parse_callbacks(input: ParseStream) -> syn::Result<Vec<TextCallback>> {
+    let callbacks = zz::one_or_list::<TextCallback>(input)?.vec();
+    let mut reasons = callbacks.iter().filter_map(|it| it.reason.as_ref());
+    if let Some(first) = reasons.next() {
+        let first_text = first.to_token_stream().to_string();
+        if let Some(other) =
+            reasons.find(|it| it.to_token_stream().to_string() != first_text)
+        {
+            return other.fail(format!(
+                "every reason callback of a text type names the same reason \
+                type, which its error carries; the first names `{}`",
+                first_text.replace(' ', ""),
+            ));
+        }
+    }
+    return Ok(callbacks);
+}
+
 /// What a text value must satisfy: `valid = [..]` callbacks or a
 /// `domain = {..}` of literals. `Parse` rejects both together.
 #[derive(Clone)]
 enum TextValidation {
     None,
-    Callbacks(Vec<Path>),
+    Callbacks(Vec<TextCallback>),
     /// `domain = {}` stays valid: it admits no value.
     Values(Vec<LitStr>),
 }
@@ -169,20 +230,36 @@ impl Debug for TextValidation {
 
 impl TextValidation {
     /// What validation demands, for failure messages: `rejected by
-    /// {callbacks}` or `not in {"tcp", "udp"}`; `None` without validation.
+    /// {callbacks}` or `not in {"tcp", "udp"}`, each member in `str`'s
+    /// `Debug` form whatever its literal's (ADR 0035); `None` without
+    /// validation.
     fn verdict(&self) -> Option<String> {
         return match self {
             Self::None => None,
             Self::Callbacks(callbacks) => {
-                Some(format!("rejected by {}", zz::callback_names(callbacks)))
+                let paths = callbacks
+                    .iter()
+                    .map(|it| it.path.clone())
+                    .collect::<Vec<_>>();
+                Some(format!("rejected by {}", zz::callback_names(&paths)))
             }
             Self::Values(values) => {
                 let values = values
                     .iter()
-                    .map(|it| it.to_token_stream().to_string())
+                    .map(|it| format!("{:?}", it.value()))
                     .collect::<Vec<_>>();
                 Some(format!("not in {{{}}}", values.join(", ")))
             }
+        };
+    }
+
+    /// The reason type the callbacks name, if any does.
+    fn reason(&self) -> Option<&Type> {
+        return match self {
+            Self::Callbacks(callbacks) => {
+                callbacks.iter().find_map(|it| it.reason.as_ref())
+            }
+            Self::None | Self::Values(_) => None,
         };
     }
 }
@@ -199,8 +276,11 @@ pub(crate) struct Cfg {
     pub(crate) friends: BTreeSet<Friend>,
     pub(crate) flags: TextFlags,
     pub(crate) hide_in: crate::zz_hide::HideIn,
-    /// `error = Name`: the zero-sized error of fallible results.
+    /// `error = Name`: the error of fallible results, zero-sized unless a
+    /// callback names a reason.
     pub(crate) error: zz::ErrorChoice,
+    /// `noun = "..."` and `message = "..."`.
+    wording: zz::Wording,
     /// `enforcement = ...`: `lax` checks panicking ingress only with debug
     /// assertions, `strict` checks index arguments before a `String`
     /// operation would panic on them; `None` is `invariant`.
@@ -369,6 +449,7 @@ impl Cfg {
             flags: Default::default(),
             hide_in: Default::default(),
             error: zz::ErrorChoice::Unit,
+            wording: zz::Wording::default(),
             enforcement: None,
         };
     }
@@ -408,6 +489,9 @@ impl Parse for Cfg {
                     this.konst = rest.parse()?;
                 }
                 Key::Error => this.error = zz::parse_error(rest)?,
+                Key::Noun | Key::Message => {
+                    return this.wording.parse_attr(attr, rest);
+                }
                 Key::Enforcement => {
                     let span = rest.span();
                     this.enforcement = Some((zz::parse_choice(rest)?, span));
@@ -415,7 +499,7 @@ impl Parse for Cfg {
                 Key::Valid => {
                     this.check_no_validation(rest)?;
                     // `valid = []` validates nothing, as no `valid`.
-                    let callbacks = zz::parse_callbacks(rest)?;
+                    let callbacks = parse_callbacks(rest)?;
                     if !callbacks.is_empty() {
                         this.validation = TextValidation::Callbacks(callbacks);
                     }
@@ -560,6 +644,7 @@ impl TextMaker {
             &item.ident,
             cfg.validation.verdict(),
             String::new(),
+            &cfg.wording,
         );
 
         return Ok(Self {
@@ -574,8 +659,8 @@ impl TextMaker {
         });
     }
 
-    /// The zero-sized error of `error = Name`, declared with `visibility`
-    /// beside the type, and its name.
+    /// The error of `error = Name`, declared with `visibility` beside the
+    /// type, and its name: zero-sized, or carrying a callback's reason.
     fn ekran_error(
         &self,
         visibility: &syn::Visibility,
@@ -583,14 +668,109 @@ impl TextMaker {
         self.cfg.error.named()?;
         let name = self.names.get(TextName::Error);
         let doc = format!(" Why a [`{}`] could not be built.", self.ty.unraw());
-        let error = zz::unit_error(
-            &name,
-            visibility,
-            &doc,
-            &self.messages.panic(Failure::Value),
-            self.cfg.konst_for(&[Konsts::Text]),
-        );
+        let error = match self.cfg.validation.reason() {
+            Some(reason) => self.reason_error(&name, reason, visibility, &doc),
+            None => zz::unit_error(
+                &name,
+                visibility,
+                &doc,
+                &self.messages.panic(Failure::Value),
+                self.cfg.konst_for(&[Konsts::Text]),
+            ),
+        };
         return Some((error, name));
+    }
+
+    /// The error beside a callback that names a reason (ADR 0035, G4):
+    /// `Rejected(Reason)` carries it, and `Invalid` stands for a `bool`
+    /// callback's rejection where there is one. Every variant has the same
+    /// `message()`, and `Display` appends the reason. Its traits need
+    /// nothing of the reason but `Display`: `Debug` writes the reason by
+    /// it, and nothing is derived.
+    fn reason_error(
+        &self,
+        name: &Ident,
+        reason: &Type,
+        visibility: &syn::Visibility,
+        doc: &str,
+    ) -> TokenStream {
+        let konst = Konst::konst(self.cfg.konst_for(&[Konsts::Text]));
+        let message = self.messages.panic(Failure::Value);
+        let head = self.messages.head(Failure::Value);
+        let plain = match &self.cfg.validation {
+            TextValidation::Callbacks(callbacks) => {
+                callbacks.iter().any(|it| it.reason.is_none())
+            }
+            TextValidation::None | TextValidation::Values(_) => false,
+        };
+        let (variant, debug, display) = match plain {
+            true => (
+                quote! {
+                    /// A callback without a reason rejected the text.
+                    Invalid,
+                },
+                quote! { Self::Invalid => formatter.write_str("Invalid"), },
+                quote! { Self::Invalid => formatter.write_str(#message), },
+            ),
+            false => Default::default(),
+        };
+        return quote! {
+            #[doc = #doc]
+            #visibility enum #name {
+                #variant
+                /// A callback rejected the text, saying why.
+                Rejected(#reason),
+            }
+
+            impl #name {
+                /// What failed, naming the type and its validation.
+                #[must_use]
+                #[inline(always)]
+                pub #konst fn message(&self) -> &'static str {
+                    return #message;
+                }
+            }
+
+            impl ::core::fmt::Debug for #name {
+                fn fmt(
+                    &self,
+                    formatter: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    return match self {
+                        #debug
+                        Self::Rejected(reason) => formatter
+                            .debug_tuple("Rejected")
+                            .field(&::core::format_args!("{}", reason))
+                            .finish(),
+                    };
+                }
+            }
+
+            impl ::core::fmt::Display for #name {
+                #[inline]
+                fn fmt(
+                    &self,
+                    formatter: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    return match self {
+                        #display
+                        Self::Rejected(reason) => {
+                            formatter.write_str(#head)?;
+                            ::core::write!(formatter, "{}", reason)
+                        }
+                    };
+                }
+            }
+
+            impl ::core::error::Error for #name {}
+        };
+    }
+
+    /// The generated error when it carries a callback's reason.
+    fn reason_error_name(&self) -> Option<Ident> {
+        self.cfg.error.named()?;
+        self.cfg.validation.reason()?;
+        return Some(self.names.get(TextName::Error));
     }
 
     fn validation_condition(&self) -> TokenStream {
@@ -598,7 +778,8 @@ impl TextMaker {
             TextValidation::None => quote! { true },
             TextValidation::Callbacks(callbacks) => {
                 let value = quote! { value };
-                let validation = zz::Validation::new(None, callbacks, &value);
+                let calls = callbacks.iter().map(|it| it.condition(&value));
+                let validation = zz::Validation::calls(calls.collect());
                 quote! { #validation }
             }
             TextValidation::Values(values) => values
@@ -607,6 +788,46 @@ impl TextMaker {
                 .reduce(|left, right| quote! { (#left) || (#right) })
                 .unwrap_or_else(|| quote! { false }),
         };
+    }
+
+    /// Each `valid` callback on `text`, a `&str`, in declaration order, as
+    /// statements that return `fail(reason)` at the first rejection:
+    /// `reason` is bound to the reason of a callback that names one, and
+    /// `None` for a `bool` callback. For the ingress that keeps the reason
+    /// (`try_make` with its error, Serde), which a `bool` condition cannot.
+    fn reason_checks(
+        &self,
+        text: &TokenStream,
+        fail: impl Fn(Option<TokenStream>) -> TokenStream,
+    ) -> TokenStream {
+        let TextValidation::Callbacks(callbacks) = &self.cfg.validation
+        else {
+            unreachable!("only callbacks name a reason");
+        };
+        return callbacks
+            .iter()
+            .map(|callback| {
+                let path = &callback.path;
+                return match callback.reason {
+                    None => {
+                        let fail = fail(None);
+                        quote! {
+                            if !#path(#text) {
+                                return #fail;
+                            }
+                        }
+                    }
+                    Some(_) => {
+                        let fail = fail(Some(quote! { reason }));
+                        quote! {
+                            if let ::core::result::Result::Err(reason) = #path(#text) {
+                                return #fail;
+                            }
+                        }
+                    }
+                };
+            })
+            .collect();
     }
 
     /// `is_valid`, `try_make`, `try_from_str`, `map` and `into_inner`.
@@ -618,11 +839,29 @@ impl TextMaker {
         let validation = self.validation_condition();
         let is_valid = [syn::parse_quote! { Self::is_valid }];
         let text = quote! { value.as_str() };
-        let try_make = zz::Validation::new(None, &is_valid, &text).construct(
-            zz::Check::Validate,
-            zz::OnInvalid::Err(error.clone()),
-            quote! { Self(value) },
-        );
+        let try_make = match self.reason_error_name() {
+            Some(name) => {
+                let checks = self.reason_checks(&text, |reason| {
+                    return match reason {
+                        None => quote! {
+                            ::core::result::Result::Err(#name::Invalid)
+                        },
+                        Some(reason) => quote! {
+                            ::core::result::Result::Err(#name::Rejected(#reason))
+                        },
+                    };
+                });
+                quote! {
+                    #checks
+                    return ::core::result::Result::Ok(Self(value));
+                }
+            }
+            None => zz::Validation::new(None, &is_valid, &text).construct(
+                zz::Check::Validate,
+                zz::OnInvalid::Err(error.clone()),
+                quote! { Self(value) },
+            ),
+        };
 
         return quote! {
             impl #ty {
@@ -866,7 +1105,7 @@ impl TextMaker {
                         let removed = value.remove(index);
                         return match Self::try_make(value) {
                             ::core::result::Result::Ok(value) => ::core::result::Result::Ok((value, removed)),
-                            ::core::result::Result::Err(#error) => ::core::result::Result::Err(#error),
+                            ::core::result::Result::Err(error) => ::core::result::Result::Err(error),
                         };
                     }
                 };
@@ -879,7 +1118,7 @@ impl TextMaker {
                         let popped = value.pop();
                         return match Self::try_make(value) {
                             ::core::result::Result::Ok(value) => ::core::result::Result::Ok((value, popped)),
-                            ::core::result::Result::Err(#error) => ::core::result::Result::Err(#error),
+                            ::core::result::Result::Err(error) => ::core::result::Result::Err(error),
                         };
                     }
                 };
@@ -1144,12 +1383,13 @@ impl TextMaker {
         };
         let ty = &self.ty;
         let ty_string = &self.ty_string;
-        let made = zz::Validation::new(None, callbacks, &quote! { "" })
-            .construct(
-                self.ingress_check(),
-                zz::OnInvalid::Panic(self.messages.panic(Failure::Default)),
-                quote! { Self(#ty_string::new()) },
-            );
+        let empty = quote! { "" };
+        let calls = callbacks.iter().map(|it| it.condition(&empty));
+        let made = zz::Validation::calls(calls.collect()).construct(
+            self.ingress_check(),
+            zz::OnInvalid::Panic(self.messages.panic(Failure::Default)),
+            quote! { Self(#ty_string::new()) },
+        );
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.validation_panics(), Output::Unmarked);
         let konst = self.default_konst();
@@ -1496,13 +1736,51 @@ impl TextMaker {
         };
     }
 
+    /// `Serialize` as `str`; `Deserialize` reads a `String` and validates
+    /// it, rejecting with the type's `Value` message, the string, and a
+    /// callback's reason, in that order (ADR 0035).
     fn make_serde(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::Serde) {
             return TokenStream::new();
         }
         let ty = &self.ty;
         let ty_string = &self.ty_string;
-        let message = self.messages.panic(Failure::Value);
+        let head = self.messages.head(Failure::Value);
+        let custom = quote! { <D::Error as ::serde::de::Error>::custom };
+        let rejected = quote! {
+            #custom(::core::format_args!("{}{}", #head, value))
+        };
+        let deserialized = match self.cfg.validation.reason() {
+            Some(_) => {
+                let text = quote! { value.as_str() };
+                let checks = self.reason_checks(&text, |reason| {
+                    let error = match reason {
+                        None => rejected.clone(),
+                        Some(reason) => quote! {
+                            #custom(::core::format_args!(
+                                "{}{}: {}",
+                                #head,
+                                value,
+                                #reason,
+                            ))
+                        },
+                    };
+                    return quote! { ::core::result::Result::Err(#error) };
+                });
+                quote! {
+                    #checks
+                    return ::core::result::Result::Ok(Self(value));
+                }
+            }
+            None => {
+                let is_valid = quote! { Self::is_valid(value.as_str()) };
+                zz::Validation::calls(vec![is_valid]).construct(
+                    zz::Check::Validate,
+                    zz::OnInvalid::Err(rejected),
+                    quote! { Self(value) },
+                )
+            }
+        };
 
         return quote! {
             impl ::serde::Serialize for #ty {
@@ -1533,9 +1811,7 @@ impl TextMaker {
                         <#ty_string as ::serde::Deserialize<'de>>::
                             deserialize(deserializer)?;
 
-                    return Self::try_make(value).map_err(|_| {
-                        <D::Error as ::serde::de::Error>::custom(#message)
-                    });
+                    #deserialized
                 }
             }
         };

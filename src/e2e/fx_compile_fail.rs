@@ -29,6 +29,8 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &LITERAL_OUTSIDE_DOMAIN,
             &LITERAL_FLOAT_OUTSIDE_DOMAIN,
             &LITERAL_FAILING_CALLBACK,
+            &LITERAL_TOKENS_UNQUOTED,
+            &LITERAL_NOUN,
             &SQRT_DOMAIN_NOT_CONST,
             &WITHIN_OUTSIDE_DOMAIN,
             &WITHIN_REFINED_SOURCE,
@@ -243,7 +245,7 @@ pub fn unused<D>() -> Tagged<D> {
 
 pub(crate) const LITERAL_OUTSIDE_DOMAIN: Rejection = Rejection {
     name: "literal_rejects_a_value_outside_the_domain",
-    expected: "Port: `0` not in 1..=1023",
+    expected: "Port: literal not in 1..=1023: 0",
     source: r#"
 #[typekin::integral(domain = 1..=1023)]
 pub struct Port(u16);
@@ -256,7 +258,7 @@ pub fn unused() -> Port {
 
 pub(crate) const LITERAL_FLOAT_OUTSIDE_DOMAIN: Rejection = Rejection {
     name: "literal_rejects_a_float_outside_the_domain",
-    expected: "Unit: `1.5` not in 0.0..=1.0",
+    expected: "Unit: literal not in 0.0..=1.0: 1.5",
     source: r#"
 #[typekin::float(domain = 0.0..=1.0)]
 pub struct Unit(f64);
@@ -269,7 +271,7 @@ pub fn unused() -> Unit {
 
 pub(crate) const LITERAL_FAILING_CALLBACK: Rejection = Rejection {
     name: "literal_rejects_a_value_failing_a_valid_callback",
-    expected: "Even: `3` rejected by is_even",
+    expected: "Even: literal rejected by is_even: 3",
     source: r#"
 const fn is_even(raw: u8) -> bool {
     return raw % 2 == 0;
@@ -279,6 +281,30 @@ const fn is_even(raw: u8) -> bool {
 pub struct Even(u8);
 
 pub const THREE: Even = even!(3);
+"#,
+};
+
+/// The whole message: typekin's static part, then the tokens as written,
+/// with no quote or backtick around them.
+pub(crate) const LITERAL_TOKENS_UNQUOTED: Rejection = Rejection {
+    name: "literal_error_appends_the_tokens_unquoted",
+    expected: "panicked: Hex: literal not in 1..=255: 0x0",
+    source: r#"
+#[typekin::integral(domain = 1..=255)]
+pub struct Hex(u8);
+
+pub const ZERO: Hex = hex!(0x0);
+"#,
+};
+
+pub(crate) const LITERAL_NOUN: Rejection = Rejection {
+    name: "literal_error_uses_the_noun",
+    expected: "panicked: retry limit: literal not in 1..=10: 50",
+    source: r#"
+#[typekin::integral(domain = 1..=10, noun = "retry limit")]
+pub struct RetryLimit(u8);
+
+pub const FIFTY: RetryLimit = retry_limit!(50);
 "#,
 };
 

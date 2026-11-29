@@ -98,6 +98,8 @@ mod unit;
 ///   `core_int` method (`abs`)
 /// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal
 ///   macro
+/// - `noun = "words"` and `message = "words"`: failure messages in your own
+///   words (below)
 ///
 /// `PROFILE` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
 /// `nominal`, `counter`, or `limit`. A profile body accepts `with` and
@@ -187,15 +189,28 @@ mod unit;
 ///
 /// Panics name the type, what failed, and the validation as written, as
 /// literals fixed at expansion: `IntervalMs: value not in 200..=60000`,
-/// `Ticket: arithmetic overflow`. `error = Name` generates error types for
-/// the fallible results instead of the raw value and `()`, without growing
-/// any `Result`: the enum `Name` (`Invalid(Raw)` where there is validation,
-/// `Arithmetic` below `panic_at = anything`) for `try_make`, `try_map`,
-/// `try_of`, and operators below `anything`, and the zero-sized
+/// `Ticket: arithmetic overflow`. A panic is that literal alone, never
+/// formatted and never carrying the value. `error = Name` generates error
+/// types for the fallible results instead of the raw value and `()`,
+/// without growing any `Result`: the enum `Name` (`Invalid(Raw)` where there
+/// is validation, `Arithmetic` below `panic_at = anything`) for `try_make`,
+/// `try_map`, `try_of`, and operators below `anything`, and the zero-sized
 /// `{Type}ParseError` for `FromStr`. `try_into_*` keeps `()`. Each has
-/// `message()`, `Display` (the enum writes the rejected value), and
-/// `core::error::Error`; `error = Name` without anything to reject is an
-/// error. `with = serde` rejects with the same `value` literal.
+/// `message()`, the panic literal, `Display`, and `core::error::Error`;
+/// `error = Name` without anything to reject is an error. Every message
+/// starts with that literal, and context only follows it after `: `: the
+/// enum's `Display` appends the rejected value, and so does the rejection of
+/// `with = serde`. Typekin's words never contain a quote or a backtick, so a
+/// message can be matched with `starts_with` and embedded in a quoted field.
+///
+/// `noun = "retry limit"` words the messages for your users: it replaces
+/// `{Type}: value` in the ingress message (`retry limit not in 1..=10`,
+/// what `try_make`'s error, `of`, and Serde report) and `{Type}` in the
+/// others (`retry limit: operation result not in 1..=10`, the literal
+/// macro's `retry limit: literal not in 1..=10: 50`). `message = "..."`
+/// replaces the whole ingress message and leaves the others to `noun`, or
+/// to the type's name without it. Both are literals without a quote or a
+/// backtick.
 ///
 /// ```
 /// #[typekin::integral(domain = 200..=60000, error = IntervalMsError)]
@@ -203,11 +218,18 @@ mod unit;
 ///
 /// let rejected = IntervalMs::try_make(70000).unwrap_err();
 /// assert_eq!(rejected, IntervalMsError::Invalid(70000));
+/// assert_eq!(rejected.message(), "IntervalMs: value not in 200..=60000");
 /// assert_eq!(
 ///     rejected.to_string(),
-///     "IntervalMs: value 70000 not in 200..=60000",
+///     "IntervalMs: value not in 200..=60000: 70000",
 /// );
 /// assert_eq!("soon".parse::<IntervalMs>(), Err(IntervalMsParseError));
+///
+/// #[typekin::integral(domain = 1..=10, noun = "retry limit", error = RetryLimitError)]
+/// struct RetryLimit(u8);
+///
+/// let rejected = RetryLimit::try_make(50).unwrap_err();
+/// assert_eq!(rejected.to_string(), "retry limit not in 1..=10: 50");
 /// ```
 ///
 /// `into_*` and `Into` cover every primitive that holds all values the
@@ -864,8 +886,9 @@ pub fn tree(
 /// - `integral = [INTEGRAL_CONFIGURATION]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `hide_in = MODULE | none` (root only; hides the enum and value type)
-/// - `enforcement = lax | invariant | strict` and `unsafe_code = allow | deny`
-///   (root only; forwarded to the value type)
+/// - `enforcement = lax | invariant | strict`, `unsafe_code = allow | deny`,
+///   `noun = "words"`, and `message = "words"` (root only; forwarded to the
+///   value type, whose failure messages they word as in [`integral`])
 ///
 /// `SPEC` uses the friend conversion grammar. The bracketed `integral`
 /// configuration accepts default-profile integral validation (`refine`
@@ -912,6 +935,8 @@ pub fn bitflag(
 /// - `values_name = Ident` (default `{Type}Values`)
 /// - `error = () | Name`: `Name` replaces the raw value in `try_make`'s error
 ///   with a generated enum, as in [`integral`]
+/// - `noun = "words"` and `message = "words"`: the failure messages' words,
+///   as in [`integral`]
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
 ///   `eq`, `hash`, and `values_struct` (on by default), `non_zero`, `ord`, and
 ///   `serde` (off by default)
@@ -967,8 +992,11 @@ pub fn packed(
 /// # Configuration
 ///
 /// - `std = bool` and `konst = none | stable | nightly`
-/// - `valid = PATH | [PATH, ...]` or `domain = {"literal", ...}`
+/// - `valid = CALLBACK | [CALLBACK, ...]` or `domain = {"literal", ...}`,
+///   where `CALLBACK` is `PATH` or `PATH -> Reason`
 /// - `error = () | Name`
+/// - `noun = "words"` and `message = "words"`: the failure messages' words,
+///   as in [`integral`]
 /// - `friend = SPEC | [SPEC, ...]`
 /// - `enforcement = lax | invariant | strict`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
@@ -981,7 +1009,50 @@ pub fn packed(
 /// `std = false` for an `alloc`-backed generated API. `error = Name`
 /// generates the zero-sized `Name`, with a message naming the type and its
 /// validation, in place of `()` in every fallible result; the rejected
-/// candidate is still dropped.
+/// candidate is still dropped. A failure message writes a `domain`'s members
+/// in `str`'s `Debug` form (`Proto: value not in {"tcp", "udp"}`), and the
+/// Serde rejection appends the rejected string.
+///
+/// A callback is `fn(&str) -> bool`, or with `PATH -> Reason` a
+/// `fn(&str) -> Result<(), Reason>` whose `Reason: Display` says why:
+/// typekin cannot see a callback's signature, so the reason type is written
+/// in the configuration, the same for every such callback of a type. With
+/// `error = Name`, `Name` is then an enum that carries the reason,
+/// `Rejected(Reason)`, beside `Invalid` for a `bool` callback's rejection,
+/// and `Display` appends it: `Username: value rejected by check: contains
+/// §, which is not allowed`. Such an error is as large as the reason and
+/// implements only `Debug`, `Display`, and `core::error::Error`. Every
+/// fallible result carries it (`try_make`, `try_push`, …), and the Serde
+/// rejection appends the string, then the reason, even with `error = ()`.
+/// Panics (`of`, `+`) keep the static message without the reason.
+///
+/// ```
+/// struct NameReason(char);
+///
+/// impl core::fmt::Display for NameReason {
+///     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+///         return write!(formatter, "contains {}, which is not allowed", self.0);
+///     }
+/// }
+///
+/// fn check(value: &str) -> Result<(), NameReason> {
+///     return match value.chars().find(|it| !it.is_ascii_alphanumeric()) {
+///         Some(character) => Err(NameReason(character)),
+///         None => Ok(()),
+///     };
+/// }
+///
+/// #[typekin::text(valid = check -> NameReason, error = UsernameError)]
+/// struct Username(String);
+///
+/// fn main() {
+///     let rejected = Username::try_from_str("ada§").unwrap_err();
+///     assert_eq!(
+///         rejected.to_string(),
+///         "Username: value rejected by check: contains §, which is not allowed",
+///     );
+/// }
+/// ```
 ///
 /// `enforcement = lax` validates panicking ingress (text `+`, friend `of`,
 /// `with = default_or_panic`) only with debug assertions, so in release a

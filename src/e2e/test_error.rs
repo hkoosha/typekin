@@ -205,7 +205,7 @@ mod messages {
     #[test]
     fn invalid_display_writes_the_rejected_value() {
         let error = DelayError::Invalid(70000);
-        assert_eq!(error.to_string(), "Delay: value 70000 not in 200..=60000");
+        assert_eq!(error.to_string(), "Delay: value not in 200..=60000: 70000");
     }
 
     #[test]
@@ -221,13 +221,13 @@ mod messages {
     #[test]
     fn float_display_writes_the_rejected_value() {
         let error = RatioError::Invalid(1.5);
-        assert_eq!(error.to_string(), "Ratio: value 1.5 not in 0.0..=1.0");
+        assert_eq!(error.to_string(), "Ratio: value not in 0.0..=1.0: 1.5");
     }
 
     #[test]
     fn callback_display_names_the_callback() {
         let error = TaggedError::Invalid(3);
-        assert_eq!(error.to_string(), "Tagged: value 3 rejected by is_even");
+        assert_eq!(error.to_string(), "Tagged: value rejected by is_even: 3");
     }
 
     #[test]
@@ -268,7 +268,7 @@ mod messages {
     #[test]
     fn bitflag_value_error_names_the_value_type() {
         let error = PermError::Invalid(4);
-        assert_eq!(error.to_string(), "PermValue: value 4 not in ..=3");
+        assert_eq!(error.to_string(), "PermValue: value not in ..=3: 4");
     }
 
     #[test]
@@ -312,7 +312,7 @@ mod dyn_error {
         let made = delay_of(raw);
         assert!(made.is_err(), "{raw}");
         let error = made.unwrap_err();
-        assert_eq!(error.to_string(), "Delay: value 70000 not in 200..=60000");
+        assert_eq!(error.to_string(), "Delay: value not in 200..=60000: 70000");
     }
 
     #[test]

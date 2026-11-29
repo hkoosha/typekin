@@ -84,6 +84,16 @@ mod literal_macros {
     fn literal_rejects_a_value_failing_a_valid_callback() {
         assert_rejected(&CHECKED, &LITERAL_FAILING_CALLBACK);
     }
+
+    #[test]
+    fn literal_error_appends_the_tokens_unquoted() {
+        assert_rejected(&CHECKED, &LITERAL_TOKENS_UNQUOTED);
+    }
+
+    #[test]
+    fn literal_error_uses_the_noun() {
+        assert_rejected(&CHECKED, &LITERAL_NOUN);
+    }
 }
 
 #[cfg(test)]

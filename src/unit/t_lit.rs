@@ -27,7 +27,7 @@ mod tests {
             &Visibility::Inherited,
             None,
             None,
-            (String::new(), String::new()),
+            String::new(),
         );
     }
 
@@ -41,7 +41,7 @@ mod tests {
             &item.vis,
             None,
             None,
-            (String::new(), String::new()),
+            String::new(),
         );
         assert!(lit.is_ok(), "{source}");
 
