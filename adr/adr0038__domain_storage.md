@@ -159,6 +159,16 @@ domain (L10).
   longer, and shorter at opt-level 1 (`try_make` on the `mul(3)` domain: 19 to 9
   instructions) and s. The assembly cases pass unchanged.
 
+- **Precedence with the opt-in storages** (2026-11-29). Niche storage (ADR 0034)
+  and pattern-type storage (ADR 0039, U6) are implemented. One storage per
+  wrapper: an explicit `narrow_storage`, `pattern_storage` or `niche_storage`
+  turns default enum storage off, and two explicit storages of
+  `IntegralFlag::STORAGE_FLAGS` are an error ("… are alternatives; choose
+  one"). Without one, the precedence stays enum, then `NonZero`, then
+  `Wrapping`; niche storage applies only on request and only to a domain that
+  admits 0, so it never meets `NonZero` storage, and it rejects `Wrapping`
+  storage, as enum, narrow and pattern storage do.
+
 ## Rejected alternatives
 
 - **`assert_unchecked` instead of storage, by default.** Needs `unsafe`; it is

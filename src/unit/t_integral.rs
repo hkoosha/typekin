@@ -443,6 +443,260 @@ mod tests {
     }
 
     #[test]
+    fn niche_storage_rejects_a_domain_without_zero() {
+        let input = "domain = 1..=100, with = niche_storage";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "niche storage needs a domain that admits 0; this one excludes \
+            0, so `NonZero` storage already gives `Option` its niche; remove \
+            `niche_storage`",
+        );
+    }
+
+    #[test]
+    fn niche_storage_rejects_a_required_non_zero() {
+        let input = "domain = ..=100, with = [non_zero, niche_storage]";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "niche storage needs a domain that admits 0; this one excludes \
+            0, so `NonZero` storage already gives `Option` its niche; remove \
+            `niche_storage`",
+        );
+    }
+
+    #[test]
+    fn niche_storage_needs_a_domain() {
+        let input = "with = niche_storage";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "niche storage needs a domain that excludes a value at every \
+            pointer width",
+        );
+    }
+
+    #[test]
+    fn niche_storage_rejects_a_domain_without_zero_beside_suppressed_non_zero()
+    {
+        let input =
+            "domain = 1..=100, without = non_zero, with = niche_storage";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "niche storage needs a domain that admits 0 at every pointer \
+            width",
+        );
+    }
+
+    #[test]
+    fn niche_storage_needs_a_private_field() {
+        let input = "domain = ..=100, with = niche_storage";
+        let source = "struct Code(pub u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(error, "niche storage needs a private value field");
+    }
+
+    #[test]
+    fn niche_storage_rejects_wrapping_storage() {
+        let input = "profile = wrapping {}, domain = ..=100, \
+            with = niche_storage";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "niche storage needs a field outside `Wrapping` storage",
+        );
+    }
+
+    #[test]
+    fn niche_storage_rejects_a_hand_written_field_access() {
+        let input = "domain = ..=100, with = niche_storage, \
+            get_raw = Self::raw_field, hide_in = none";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(error, "niche storage needs generated field access only");
+    }
+
+    #[test]
+    fn niche_and_enum_storage_are_alternatives() {
+        let input = "domain = ..=100, with = [niche_storage, enum_storage]";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "niche storage and enum storage are alternatives; choose one",
+        );
+    }
+
+    #[test]
+    fn narrow_and_niche_storage_are_alternatives() {
+        let input = "domain = ..=100, with = [narrow_storage, niche_storage]";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "narrow storage and niche storage are alternatives; choose one",
+        );
+    }
+
+    #[test]
+    fn niche_storage_rejects_as_ref() {
+        let input = "domain = ..=100, with = [niche_storage, as_ref_]";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "as_ref_ cannot borrow the raw value of niche storage; use \
+            `without = niche_storage` to store the primitive",
+        );
+    }
+
+    #[test]
+    fn niche_storage_encodes_per_pointer_width() {
+        let input = "domain = !{65_535, 4_294_967_295}, with = niche_storage";
+        let source = "struct Slot(usize);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(
+            expansion.contains(
+                "# [cfg (target_pointer_width = \"64\")] let coded = raw . \
+                wrapping_sub (65535) ;"
+            ),
+            "{expansion}",
+        );
+        assert!(
+            expansion.contains(
+                "# [cfg (target_pointer_width = \"32\")] let coded = ! raw ;"
+            ),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn pattern_storage_needs_allowed_unsafe_code() {
+        let input = "domain = ..=100, with = pattern_storage, \
+            unsafe_code = deny";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(error, "pattern storage needs `unsafe_code = allow`");
+    }
+
+    #[test]
+    fn pattern_storage_rejects_lax() {
+        let input = "domain = ..=100, with = pattern_storage, \
+            enforcement = lax";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "pattern storage needs `unsafe_code = allow`, which \
+            `enforcement = lax` rules out",
+        );
+    }
+
+    #[test]
+    fn pattern_storage_needs_a_domain() {
+        let input = "with = pattern_storage";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "pattern storage needs a domain with one hull at every pointer \
+            width",
+        );
+    }
+
+    #[test]
+    fn pattern_storage_needs_a_private_field() {
+        let input = "domain = ..=100, with = pattern_storage";
+        let source = "struct Code(pub u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(error, "pattern storage needs a private value field");
+    }
+
+    #[test]
+    fn pattern_storage_needs_a_domain_narrower_than_the_raw_type() {
+        let input = "domain = !{5}, with = pattern_storage";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "pattern storage needs a domain narrower than the raw type",
+        );
+    }
+
+    #[test]
+    fn pattern_and_niche_storage_are_alternatives() {
+        let input = "domain = ..=100, with = [pattern_storage, niche_storage]";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "pattern storage and niche storage are alternatives; choose one",
+        );
+    }
+
+    #[test]
+    fn pattern_and_enum_storage_are_alternatives() {
+        let input = "domain = ..=100, with = [pattern_storage, enum_storage]";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "pattern storage and enum storage are alternatives; choose one",
+        );
+    }
+
+    #[test]
+    fn pattern_storage_rejects_as_ref() {
+        let input = "domain = ..=100, with = [pattern_storage, as_ref_]";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "as_ref_ cannot borrow the raw value of pattern storage; use \
+            `without = pattern_storage` to store the primitive",
+        );
+    }
+
+    #[test]
+    fn pattern_storage_writes_clone_and_comparisons_by_hand() {
+        let input = "domain = ..=100, with = pattern_storage";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(!expansion.contains("derive"), "{expansion}");
+        assert!(
+            expansion.contains("impl :: core :: clone :: Clone for Code"),
+            "{expansion}",
+        );
+    }
+
+    #[test]
     fn wrapping_storage_requires_a_private_field() {
         let input = "profile = wrapping {}";
         let source = "struct Code(pub u8);";

@@ -132,7 +132,7 @@ const CASES: [&AsmCase; 15] = [
     &STORAGE,
 ];
 /// Crate attributes; `my_u64_const` needs the const-trait features, `step`
-/// the `Step` trait.
+/// the `Step` trait, `storage` pattern types.
 const HEADER: &str = "
 #![feature(const_clone)]
 #![feature(const_cmp)]
@@ -141,6 +141,7 @@ const HEADER: &str = "
 #![feature(const_ops)]
 #![feature(const_trait_impl)]
 #![feature(derive_const)]
+#![feature(pattern_types)]
 #![feature(step_trait)]
 ";
 

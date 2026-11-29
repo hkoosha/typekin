@@ -78,6 +78,7 @@ use crate::zz_values::{
     N,
     Num,
     Width,
+    by_width,
     by_width_grouped,
 };
 
@@ -173,17 +174,19 @@ pub(crate) fn ekran(
 }
 
 /// `repr(transparent)`, `derive(Copy)`, the (possibly const) `Clone`
-/// derive of a non-generic declaration, and its structural `PartialEq`.
+/// derive of a declaration typekin can derive them on
+/// (`Cfg::derives_copy_clone`), and its structural `PartialEq`.
 fn declaration_attributes(
     cfg: &Cfg,
     target: &IntegralTarget,
 ) -> TokenStream {
     let repr = repr_transparent(cfg.flags.has(IntegralFlag::Repr));
+    let derived = cfg.derives_copy_clone(target.has_generics());
     let derive_copy: Option<TokenStream> = (cfg.flags.has(IntegralFlag::Copy)
-        && !target.has_generics())
-    .then(|| derive_attr(quote! { ::core::marker::Copy }));
+        && derived)
+        .then(|| derive_attr(quote! { ::core::marker::Copy }));
     let derive_clone: Option<TokenStream> =
-        (cfg.flags.has(IntegralFlag::Clone) && !target.has_generics())
+        (cfg.flags.has(IntegralFlag::Clone) && derived)
             .then(|| cfg.wide.konst.derive(quote! { ::core::clone::Clone }));
     let derive_eq = cfg.derive_partial_eq(target.has_generics());
     return quote! { #repr #derive_copy #derive_clone #derive_eq };
@@ -251,10 +254,13 @@ fn value_type(
     return Ok((raw, el));
 }
 
-/// The storage of the value: enum storage where `Cfg::settle_enum_storage`
-/// chooses it, else `NonZero` or the primitive, inside `Wrapping` or not.
-/// Under `unsafe_code = allow` its writes skip the safe test and its reads
-/// assume the domain's hull (`Cfg::assumed_hull`).
+/// The storage of the value: narrow, pattern or niche storage where asked
+/// for (`Cfg::settle_narrow_storage`, `settle_pattern_storage`,
+/// `settle_niche_storage`), else enum storage where
+/// `Cfg::settle_enum_storage` chooses it, else `NonZero` or the primitive,
+/// inside `Wrapping` or not. Under `unsafe_code = allow` its writes skip
+/// the safe test and its reads assume the domain's hull
+/// (`Cfg::assumed_hull`) where the storage type does not state it.
 fn storage_plan(
     cfg: &mut Cfg,
     target: &IntegralTarget,
@@ -263,19 +269,20 @@ fn storage_plan(
 ) -> syn::Result<StoragePlan> {
     let private = is_private(field_visibility);
     let narrow = cfg.settle_narrow_storage(raw, private)?;
-    let hull = match narrow {
-        Some(_) => None,
-        None => cfg.settle_enum_storage(raw, private)?,
-    };
-    let plan = match (narrow, hull) {
-        (Some(narrow), _) => StoragePlan::narrow(raw, narrow),
-        (None, Some(hull)) => {
+    let pattern = cfg.settle_pattern_storage(raw, private)?;
+    let niche = cfg.settle_niche_storage(raw, private)?;
+    let hull = cfg.settle_enum_storage(raw, private)?;
+    let plan = match (narrow, pattern, niche, hull) {
+        (Some(narrow), ..) => StoragePlan::narrow(raw, narrow),
+        (_, Some(hull), ..) => StoragePlan::pattern(raw, hull),
+        (_, _, Some(codes), _) => StoragePlan::niche(raw, codes),
+        (_, _, _, Some(hull)) => {
             let names = Names::<IntegralName>::default()
                 .resolve(target.ident.clone(), target.occupied_names.clone());
             let name = names.get(IntegralName::StorageEnum);
             StoragePlan::enumerated(raw, hull, name)
         }
-        (None, None) => StoragePlan::new(
+        (None, None, None, None) => StoragePlan::new(
             raw,
             cfg.requires_non_zero_storage(),
             cfg.requires_wrapping_storage(),
@@ -285,8 +292,8 @@ fn storage_plan(
         return Ok(plan);
     }
     let assumed = match plan.base {
-        Base::Enum { .. } => None,
-        Base::Plain | Base::NonZero | Base::Narrow(_) => {
+        Base::Enum { .. } | Base::Pattern { .. } => None,
+        Base::Plain | Base::NonZero | Base::Narrow(_) | Base::Niche(_) => {
             cfg.assumed_hull(raw, private)
         }
     };
@@ -399,44 +406,44 @@ fn hull_members(
     };
 }
 
-/// `Copy` and `Clone` impls of a generic target, which cannot derive them.
+/// `Copy` and `Clone` impls where typekin cannot derive them: on a generic
+/// target, and on pattern storage (`Cfg::derives_copy_clone`).
 fn manual_copy_clone(
     cfg: &Cfg,
     target: &IntegralTarget,
 ) -> TokenStream {
     let (impl_generics, where_clause) = target.impl_header(&[], &[]);
     let target_ty = target.ty();
-    let manual_copy = (cfg.flags.has(IntegralFlag::Copy)
-        && target.has_generics())
-    .then(|| {
-        quote! {
-            impl #impl_generics ::core::marker::Copy for #target_ty
-            #where_clause
-            {}
-        }
-    });
-    let manual_clone = (cfg.flags.has(IntegralFlag::Clone)
-        && target.has_generics())
-    .then(|| {
-        let konst = Konst::konst(matches!(cfg.wide.konst, Konst::Nightly));
-        let value = target.construct_storage(
-            quote! { self.0 },
-            cfg.flags.has(IntegralFlag::Assertions),
-        );
-        // A derive would bound the generic parameters by `Clone`; clippy
-        // still asks for one whenever they are `Copy`.
-        quote! {
-            #[allow(clippy::expl_impl_clone_on_copy)]
-            #konst impl #impl_generics ::core::clone::Clone for #target_ty
-            #where_clause
-            {
-                #[inline(always)]
-                fn clone(&self) -> Self {
-                    return #value;
+    let manual = !cfg.derives_copy_clone(target.has_generics());
+    let manual_copy =
+        (cfg.flags.has(IntegralFlag::Copy) && manual).then(|| {
+            quote! {
+                impl #impl_generics ::core::marker::Copy for #target_ty
+                #where_clause
+                {}
+            }
+        });
+    let manual_clone =
+        (cfg.flags.has(IntegralFlag::Clone) && manual).then(|| {
+            let konst = Konst::konst(matches!(cfg.wide.konst, Konst::Nightly));
+            let value = target.construct_storage(
+                quote! { self.0 },
+                cfg.flags.has(IntegralFlag::Assertions),
+            );
+            // A derive would bound the generic parameters by `Clone`; clippy
+            // still asks for one whenever they are `Copy`.
+            quote! {
+                #[allow(clippy::expl_impl_clone_on_copy)]
+                #konst impl #impl_generics ::core::clone::Clone for #target_ty
+                #where_clause
+                {
+                    #[inline(always)]
+                    fn clone(&self) -> Self {
+                        return #value;
+                    }
                 }
             }
-        }
-    });
+        });
     return quote! { #manual_copy #manual_clone };
 }
 
@@ -880,6 +887,48 @@ pub(crate) enum Base {
     /// The narrower primitive `ty` of the raw type's signedness, which
     /// holds the hull (`with = narrow_storage`): `size_of` shrinks.
     Narrow(N),
+    /// `::core::num::NonZero*` holding the raw value encoded per pointer
+    /// width so that an excluded value lands on 0 (`with =
+    /// niche_storage`, ADR 0034): `Option` takes that niche.
+    Niche([Niche; Width::COUNT]),
+    /// `pattern_type!(raw is lo..=hi)` (`with = pattern_storage`, U6 of
+    /// ADR 0039): rustc and LLVM know the hull at any size.
+    Pattern { lo: Int, hi: Int },
+}
+
+/// How niche storage encodes the raw value at one pointer width (ADR 0034):
+/// the excluded value it moves onto 0 decides.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Niche {
+    /// `!raw`: unsigned `MAX` or signed `-1` is excluded.
+    Not,
+    /// `raw ^ MIN`: signed `MIN` is excluded.
+    Flip,
+    /// `raw.wrapping_sub(e)`: the excluded `e`.
+    Shift(Int),
+}
+
+impl Niche {
+    /// The stored value of `raw` (`decode`: the raw value of the stored
+    /// `raw`), both of the raw type `ty`.
+    fn code(
+        self,
+        ty: &Ident,
+        decode: bool,
+    ) -> TokenStream {
+        return match (self, decode) {
+            (Self::Not, _) => quote! { !raw },
+            (Self::Flip, _) => quote! { raw ^ #ty::MIN },
+            (Self::Shift(excluded), false) => {
+                let excluded = int_literal(excluded);
+                quote! { raw.wrapping_sub(#excluded) }
+            }
+            (Self::Shift(excluded), true) => {
+                let excluded = int_literal(excluded);
+                quote! { raw.wrapping_add(#excluded) }
+            }
+        };
+    }
 }
 
 /// How a wrapper stores its raw value. Every read of the field goes through
@@ -948,6 +997,35 @@ impl StoragePlan {
         };
     }
 
+    /// Niche storage, encoding per pointer width as `codes` say.
+    pub(crate) fn niche(
+        raw: impl Into<Num>,
+        codes: [Niche; Width::COUNT],
+    ) -> Self {
+        return Self {
+            raw: raw.into(),
+            base: Base::Niche(codes),
+            wrapping: false,
+            unchecked: false,
+            assumed: None,
+        };
+    }
+
+    /// Pattern-type storage over `lo..=hi`: it exists only under
+    /// `unsafe_code = allow`, so its writes are unchecked (U6).
+    pub(crate) fn pattern(
+        raw: impl Into<Num>,
+        (lo, hi): (Int, Int),
+    ) -> Self {
+        return Self {
+            raw: raw.into(),
+            base: Base::Pattern { lo, hi },
+            wrapping: false,
+            unchecked: true,
+            assumed: None,
+        };
+    }
+
     /// This storage under `unsafe_code = allow`: writes skip the safe test
     /// (behind a debug-build check), and reads assume `assumed`, the hull
     /// every valid value lies in.
@@ -967,8 +1045,9 @@ impl StoragePlan {
     }
 
     /// Whether writing a raw value to the storage can panic: `NonZero`
-    /// tests it for zero, enum and narrow storage for their range, also
-    /// after validation or a proof ruled the value out.
+    /// tests it for zero, niche storage its encoding, enum, narrow and
+    /// pattern storage their range, also after validation or a proof ruled
+    /// the value out (unchecked writes: in debug builds).
     pub(crate) fn write_panics(&self) -> bool {
         return self.base != Base::Plain;
     }
@@ -976,7 +1055,10 @@ impl StoragePlan {
     /// What a write the storage cannot hold panics with.
     pub(crate) fn unstorable(&self) -> Failure {
         return match self.base {
-            Base::Enum { .. } | Base::Narrow(_) => Failure::Unstorable,
+            Base::Enum { .. }
+            | Base::Narrow(_)
+            | Base::Niche(_)
+            | Base::Pattern { .. } => Failure::Unstorable,
             Base::Plain | Base::NonZero => Failure::Zero,
         };
     }
@@ -1000,7 +1082,7 @@ impl StoragePlan {
     pub(crate) fn field_type(&self) -> TokenStream {
         let raw = format_ident!("{}", self.raw.name());
         let storage = match &self.base {
-            Base::NonZero => {
+            Base::NonZero | Base::Niche(_) => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
                 quote! { ::core::num::#non_zero }
             }
@@ -1009,6 +1091,7 @@ impl StoragePlan {
                 let narrow = format_ident!("{}", narrow.name());
                 quote! { #narrow }
             }
+            Base::Pattern { .. } => self.pattern_type(),
             Base::Plain => quote! { #raw },
         };
 
@@ -1020,15 +1103,56 @@ impl StoragePlan {
         };
     }
 
+    /// The pattern type of pattern storage: the raw type over the hull.
+    fn pattern_type(&self) -> TokenStream {
+        let Base::Pattern { lo, hi } = self.base
+        else {
+            unreachable!("only pattern storage has a pattern type");
+        };
+        let raw = format_ident!("{}", self.raw.name());
+        let lo = int_literal(lo);
+        let hi = int_literal(hi);
+        return quote! { ::core::pat::pattern_type!(#raw is #lo..=#hi) };
+    }
+
+    /// `raw` as niche storage stores it (`decode`: the raw value of the
+    /// stored `raw`), per pointer width where the encodings differ.
+    fn niche_coded(
+        &self,
+        raw: TokenStream,
+        decode: bool,
+    ) -> TokenStream {
+        let Base::Niche(codes) = self.base
+        else {
+            return raw;
+        };
+        let ty = format_ident!("{}", self.raw.name());
+        let coded = by_width(codes.map(|it| it.code(&ty, decode)));
+        let coded = match coded.as_slice() {
+            [(_, single)] => single.clone(),
+            _ => {
+                let lets = coded.iter().map(|(cfg, it)| {
+                    return quote! { #cfg let coded = #it; };
+                });
+                quote! {{ #(#lets)* coded }}
+            }
+        };
+        return quote! {{
+            let raw: #ty = #raw;
+            #coded
+        }};
+    }
+
     /// The storage holding `raw`. `NonZero` storage checks for zero with the
-    /// safe constructor, enum storage for its hull with the enum's
-    /// constructor, narrow storage that the value survives the narrowing,
-    /// each panicking with the literal `unstorable`, whether or not
-    /// validation already ruled the value out; a validating constructor
-    /// takes `refusable` instead where there is one. Under
-    /// `unsafe_code = allow`, `NonZero` storage is built with
-    /// `new_unchecked` (U2) and narrow storage casts, each testing only in
-    /// debug builds; enum storage keeps its hull test.
+    /// safe constructor (niche storage the encoded value), enum storage for
+    /// its hull with the enum's constructor, narrow storage that the value
+    /// survives the narrowing, each panicking with the literal
+    /// `unstorable`, whether or not validation already ruled the value out;
+    /// a validating constructor takes `refusable` instead where there is
+    /// one. Under `unsafe_code = allow`, `NonZero` and niche storage are
+    /// built with `new_unchecked` (U2), narrow storage casts, and pattern
+    /// storage transmutes (U6), each testing only in debug builds; enum
+    /// storage keeps its hull test.
     pub(crate) fn storage_expression(
         &self,
         raw: TokenStream,
@@ -1046,24 +1170,47 @@ impl StoragePlan {
             };
         };
         let storage = match &self.base {
-            Base::NonZero if self.unchecked => {
+            Base::NonZero | Base::Niche(_) if self.unchecked => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
+                let coded = self.niche_coded(raw, false);
                 quote! {
                     {
-                        let value = #raw;
+                        let value = #coded;
                         if ::core::cfg!(debug_assertions) && value == 0 {
                             #panic
                         }
                         // SAFETY: validation or a proof (ADR 0003) ruled
-                        // zero out; debug builds test it above.
+                        // zero out, or the value niche storage moves onto
+                        // zero; debug builds test it above.
                         unsafe { ::core::num::#non_zero::new_unchecked(value) }
                     }
                 }
             }
-            Base::NonZero | Base::Enum { .. } => checked(
-                self.refusable(&raw)
-                    .expect("safe NonZero and enum storage refuse values"),
-            ),
+            Base::NonZero | Base::Niche(_) | Base::Enum { .. } => {
+                checked(self.refusable(&raw).expect(
+                    "safe NonZero, niche and enum storage refuse values",
+                ))
+            }
+            Base::Pattern { lo, hi } => {
+                let pattern = self.pattern_type();
+                let raw_ty = format_ident!("{}", self.raw.name());
+                let lo = int_literal(*lo);
+                let hi = int_literal(*hi);
+                quote! {
+                    {
+                        let value: #raw_ty = #raw;
+                        #[allow(unused_comparisons)]
+                        let held = #lo <= value && value <= #hi;
+                        if ::core::cfg!(debug_assertions) && !held {
+                            #panic
+                        }
+                        // SAFETY: validation or a proof (ADR 0003) ruled out
+                        // every value outside the hull, which the pattern
+                        // type holds (U6); debug builds test it above.
+                        unsafe { ::core::mem::transmute::<#raw_ty, #pattern>(value) }
+                    }
+                }
+            }
             Base::Narrow(narrow) => {
                 let narrow = format_ident!("{}", narrow.name());
                 let raw_ty = format_ident!("{}", self.raw.name());
@@ -1088,9 +1235,9 @@ impl StoragePlan {
     }
 
     /// The safe constructor of the field's content from `raw`, an
-    /// `Option`, where a write can be refused: `NonZero` storage outside
-    /// `unsafe_code = allow`, and enum storage. A validating constructor
-    /// rejects its `None` with the values validation rejects
+    /// `Option`, where a write can be refused: `NonZero` and niche storage
+    /// outside `unsafe_code = allow`, and enum storage. A validating
+    /// constructor rejects its `None` with the values validation rejects
     /// (`Validation::construct_stored`), so LLVM merges the storage's test
     /// into validation's own tests rather than keeping a panic where it
     /// cannot see that validation excludes the value (a `mul` atom).
@@ -1099,9 +1246,10 @@ impl StoragePlan {
         raw: &TokenStream,
     ) -> Option<TokenStream> {
         return match &self.base {
-            Base::NonZero if !self.unchecked => {
+            Base::NonZero | Base::Niche(_) if !self.unchecked => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
-                Some(quote! { ::core::num::#non_zero::new(#raw) })
+                let coded = self.niche_coded(raw.clone(), false);
+                Some(quote! { ::core::num::#non_zero::new(#coded) })
             }
             Base::Enum { name, .. } => {
                 Some(quote! { #name::__typekin_store(#raw) })
@@ -1169,8 +1317,19 @@ impl StoragePlan {
         let raw = format_ident!("{}", self.raw.name());
         return match self.base {
             Base::NonZero => quote! { (#storage).get() },
+            Base::Niche(_) => {
+                self.niche_coded(quote! { (#storage).get() }, true)
+            }
             Base::Enum { .. } | Base::Narrow(_) => {
                 quote! { ((#storage) as #raw) }
+            }
+            Base::Pattern { .. } => {
+                let pattern = self.pattern_type();
+                quote! {
+                    // SAFETY: every value of the pattern type is a value of
+                    // its raw type.
+                    unsafe { ::core::mem::transmute::<#pattern, #raw>(#storage) }
+                }
             }
             Base::Plain => storage,
         };
@@ -1179,10 +1338,11 @@ impl StoragePlan {
     /// A borrow of the raw value in `storage`: the raw type itself lends
     /// one, `NonZero` storage under `unsafe_code = allow` by a pointer cast
     /// (U7, documented on the borrowing method by `borrow_doc`). `None`
-    /// where the storage lends none: enum and narrow storage hold no raw
-    /// value, and safe `NonZero` storage has no safe borrow; `Cfg::settle`
-    /// turns `AsRef` off for them, with a diagnostic where it was asked
-    /// for (a plan an `ekran_with` caller builds can still lack one).
+    /// where the storage lends none: enum, narrow, niche and pattern
+    /// storage hold no raw value, and safe `NonZero` storage has no safe
+    /// borrow; `Cfg::settle` turns `AsRef` off for them, with a diagnostic
+    /// where it was asked for (a plan an `ekran_with` caller builds can
+    /// still lack one).
     pub(crate) fn extract_ref(
         &self,
         storage: TokenStream,
@@ -1218,7 +1378,11 @@ impl StoragePlan {
                     }
                 })
             }
-            Base::NonZero | Base::Enum { .. } | Base::Narrow(_) => None,
+            Base::NonZero
+            | Base::Enum { .. }
+            | Base::Narrow(_)
+            | Base::Niche(_)
+            | Base::Pattern { .. } => None,
         };
     }
 

@@ -1,11 +1,12 @@
 use crate::*;
 
-/// Tests of the `unsafe` forms (ADR 0039) on valid values, under Miri.
+/// Tests of the `unsafe` forms (ADR 0039) on valid values, under Miri;
+/// pattern storage (U6) needs the nightly feature.
 pub(crate) const MIRI_SOUND: Fixture = Fixture {
     name: "miri_sound",
     toolchain: Toolchain::Nightly,
     target: None,
-    header: "",
+    header: "#![feature(pattern_types)]",
     dependencies: "",
 };
 
@@ -16,6 +17,84 @@ pub(crate) const MIRI_UNDEFINED: Fixture = Fixture {
     target: None,
     header: "",
     dependencies: "",
+};
+
+/// Niche storage built with `new_unchecked` (U2) from each encoding of ADR
+/// 0034 and read with the hull assumed (U1).
+pub(crate) const MIRI_NICHE_STORAGE: Case = Case {
+    name: "niche_storage",
+    source: r#"
+#[typekin::integral(domain = ..=250, with = niche_storage)]
+pub struct Capped(u8);
+
+#[typekin::integral(domain = -50..=50, with = niche_storage)]
+pub struct Level(i8);
+
+#[typekin::integral(domain = !{-1}, with = niche_storage)]
+pub struct Handle(i8);
+
+#[typekin::integral(domain = !{7}, with = niche_storage)]
+pub struct Gapped(u8);
+
+#[test]
+fn every_unsigned_value_round_trips() {
+    for raw in u8::MIN..=u8::MAX {
+        let capped = Capped::try_make(raw).map(Capped::raw);
+        let gapped = Gapped::try_make(raw).map(Gapped::raw);
+        assert_eq!(capped, if raw <= 250 { Ok(raw) } else { Err(raw) });
+        assert_eq!(gapped, if raw != 7 { Ok(raw) } else { Err(raw) });
+    }
+}
+
+#[test]
+fn every_signed_value_round_trips() {
+    for raw in i8::MIN..=i8::MAX {
+        let level = Level::try_make(raw).map(Level::raw);
+        let handle = Handle::try_make(raw).map(Handle::raw);
+        let expected = match (-50..=50).contains(&raw) {
+            true => Ok(raw),
+            false => Err(raw),
+        };
+        assert_eq!(level, expected);
+        assert_eq!(handle, if raw != -1 { Ok(raw) } else { Err(raw) });
+    }
+}
+"#,
+};
+
+/// Pattern storage built and read with `transmute` (U6).
+pub(crate) const MIRI_PATTERN_STORAGE: Case = Case {
+    name: "pattern_storage",
+    source: r#"
+#[typekin::integral(domain = -50..=50 & !{7}, with = pattern_storage)]
+pub struct Level(i8);
+
+#[typekin::integral(domain = ..=4_294_967_290, with = pattern_storage)]
+pub struct Reading(u32);
+
+#[test]
+fn every_value_round_trips() {
+    for raw in i8::MIN..=i8::MAX {
+        let level = Level::try_make(raw).map(Level::raw);
+        let expected = match (-50..=50).contains(&raw) && raw != 7 {
+            true => Ok(raw),
+            false => Err(raw),
+        };
+        assert_eq!(level, expected);
+    }
+}
+
+#[test]
+fn hull_edges_round_trip() {
+    for raw in [0, 1, 4_294_967_289, 4_294_967_290] {
+        let reading = Reading::try_make(raw).map(Reading::raw);
+        assert_eq!(reading, Ok(raw));
+    }
+    let past = Reading::try_make(u32::MAX).map(Reading::raw);
+    assert_eq!(past, Err(u32::MAX));
+    assert_eq!(Some(Reading::try_make(5).unwrap()).map(Reading::raw), Some(5));
+}
+"#,
 };
 
 /// Enum storage built with `transmute` (U5).

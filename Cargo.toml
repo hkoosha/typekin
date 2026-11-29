@@ -185,3 +185,9 @@ path = "examples/my_error.rs"
 [[example]]
 name = "my_error_exp"
 path = "examples/my_error_exp.rs"
+[[example]]
+name = "my_storage"
+path = "examples/my_storage.rs"
+[[example]]
+name = "my_storage_exp"
+path = "examples/my_storage_exp.rs"

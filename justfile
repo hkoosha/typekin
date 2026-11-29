@@ -201,3 +201,8 @@ limit: limit-expand fmt
 error-expand: (z-expand 'my_error')
 [group("example")]
 error: error-expand fmt
+
+[group("example")]
+storage-expand: (z-expand 'my_storage')
+[group("example")]
+storage: storage-expand fmt

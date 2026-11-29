@@ -682,6 +682,58 @@ pub const STORAGE_OPERATIONS: &[Operation] = &[
         "raw_assumed_index",
         "wrapped_assumed_index",
     ),
+    Operation::new(
+        "niche storage complement comparison",
+        "raw_niche_not_lt",
+        "wrapped_niche_not_lt",
+    ),
+    Operation::new(
+        "niche storage sign flip comparison",
+        "raw_niche_flip_lt",
+        "wrapped_niche_flip_lt",
+    ),
+    Operation::new(
+        "niche storage shift comparison",
+        "raw_niche_shift_lt",
+        "wrapped_niche_shift_lt",
+    ),
+    Operation::new(
+        "niche storage complement chain",
+        "raw_niche_not_accum",
+        "wrapped_niche_not_accum",
+    ),
+    Operation::new(
+        "niche storage sign flip chain",
+        "raw_niche_flip_accum",
+        "wrapped_niche_flip_accum",
+    ),
+    Operation::new(
+        "niche storage shift chain",
+        "raw_niche_shift_accum",
+        "wrapped_niche_shift_accum",
+    ),
+];
+
+/// Pattern storage (U6) against hand-written code that states the hull with
+/// `assert_unchecked` (U1): identical from opt-level 2, and never longer at
+/// opt-level 1, where LLVM keeps the checks an assumption should remove but
+/// not those the storage type's range removes.
+pub const STORAGE_PATTERN_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "pattern storage index",
+        "raw_gauge_index",
+        "wrapped_gauge_index",
+    ),
+    Operation::new(
+        "pattern storage divisor",
+        "raw_gauge_divisor",
+        "wrapped_gauge_divisor",
+    ),
+    Operation::new(
+        "pattern storage validation",
+        "raw_gauge_halve",
+        "wrapped_gauge_halve",
+    ),
 ];
 
 /// The same code under `unsafe_code = deny`: the checks stay.

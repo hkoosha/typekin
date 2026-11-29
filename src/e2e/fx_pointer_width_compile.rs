@@ -50,6 +50,7 @@ pub(crate) static ACCEPTED_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &BITFLAG_NO_FIFTH_BYTE,
             &BITFLAG_U32_CONVERSION,
             &WITHIN_USIZE_INTO_U32,
+            &USIZE_NICHE_ENCODING,
         ]),
     );
 });
@@ -238,6 +239,31 @@ pub struct Small(u32);
 pub fn small(index: Index) -> Small {
     return Small::of(index);
 }
+"#,
+};
+
+/// Niche storage picks its encoding per pointer width: at 32 bits the
+/// excluded `MAX` is stored as `!raw` (64 bits subtract `65_535`).
+pub(crate) const USIZE_NICHE_ENCODING: Case = Case {
+    name: "wasm32_usize_niche_storage_complements_at_32_bits",
+    source: r#"
+#[typekin::integral(
+    domain = !{65_535, 4_294_967_295},
+    with = niche_storage,
+)]
+pub struct Slot(usize);
+
+const _: () = {
+    let raw = 5;
+    let slot = match Slot::try_make(raw) {
+        Ok(it) => it,
+        Err(_) => panic!("5 is in the domain"),
+    };
+    // SAFETY: `Slot` is a transparent `NonZeroUsize`.
+    let stored = unsafe { ::core::mem::transmute::<Slot, usize>(slot) };
+    assert!(stored == !raw, "32-bit niche storage stores !raw");
+    assert!(slot.raw() == raw, "32-bit niche storage reads raw");
+};
 "#,
 };
 

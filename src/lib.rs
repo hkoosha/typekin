@@ -297,11 +297,59 @@ mod unit;
 /// always returns the declared primitive. `AsRef<raw>` exists on primitive
 /// storage, and on `NonZero` storage only under `unsafe_code = allow`.
 ///
+/// Two opt-in storages give `Option<W>` the size of `W` where the domain
+/// leaves a value out, each an alternative to enum and narrow storage that
+/// turns default enum storage off, needs a private field and generated
+/// field access, and has no `AsRef<raw>`:
+///
+/// - `with = niche_storage`: a domain that admits 0 and excludes some value
+///   at every pointer width (one without 0 is `NonZero` already) is stored
+///   in `NonZero` with an excluded value moved onto 0: `!raw` when unsigned
+///   `MAX` or signed `-1` is excluded, `raw ^ MIN` when signed `MIN` is,
+///   else `raw.wrapping_sub(e)` for the excluded `e` past the hull or next
+///   to a hole, per pointer width where that differs. Reads decode and
+///   writes encode, one instruction each (comparisons are free under `!`
+///   and `^ MIN`); `Option<Option<W>>` stays wider. Under `unsafe_code =
+///   deny` writes test `NonZero::new`. Bitflag value types take it through
+///   their nested `integral = [with = niche_storage]`; `Wrapping` storage
+///   rejects it.
+/// - `with = pattern_storage`: the field is
+///   `core::pat::pattern_type!(raw is lo..=hi)` over the domain's hull (one
+///   hull at every pointer width, narrower than the raw type, any size), so
+///   rustc and LLVM know the range with no decoding, and every value past
+///   the hull is a niche (`Option<Option<W>>` keeps the size too). Pattern
+///   types are an incomplete nightly feature: the crate declaring the type
+///   needs `#![feature(pattern_types)]`, which typekin cannot enable. Writes
+///   and reads `transmute` (U6): it needs `unsafe_code = allow` (so not
+///   `lax`), writes after validation test the hull only in debug builds,
+///   and bitflag value types reject it. A pattern type implements no
+///   `PartialEq` and rustc cannot yet derive `Clone` over one, so typekin
+///   writes `Clone` and `==` itself: constants of the type do not match as
+///   patterns.
+///
+/// The catch of both: the stored bits are no longer the value. A
+/// `#[repr(transparent)]` wrapper read through FFI, `transmute` or
+/// `bytemuck` sees `!raw` (niche storage), and a stored 0 (niche) or a value
+/// past the hull (pattern) is undefined behavior. `raw()`, traits, Serde
+/// and `Within` all go through the decoded value.
+///
+/// ```
+/// #[typekin::integral(domain = ..=4_000_000_000, with = niche_storage)]
+/// struct Reading(u32);
+///
+/// fn main() {
+///     let reading = Reading::try_make(7).unwrap();
+///     assert_eq!(reading.raw(), 7);
+///     assert_eq!(size_of::<Option<Reading>>(), size_of::<u32>());
+/// }
+/// ```
+///
 /// `unsafe_code = allow` is the default for integers: generated code uses
 /// `unsafe` where it rests on a validation that has run or a proof, telling
 /// LLVM the domain (`assert_unchecked` on reads, `NonZero::new_unchecked`,
-/// `unchecked_add` for proven operations, `transmute` into enum storage),
-/// and to borrow the raw value out of `NonZero` storage (a pointer cast).
+/// `unchecked_add` for proven operations, `transmute` into enum and pattern
+/// storage), and to borrow the raw value out of `NonZero` storage (a
+/// pointer cast).
 /// Each such fact is `debug_assert!`ed first. The catch: a value outside
 /// its domain, which only user `unsafe` code (`transmute`, FFI) can build,
 /// is undefined behavior at its first read or construction, not merely an

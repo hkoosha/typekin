@@ -5,9 +5,17 @@
 //! identical; `STORAGE_CONTROL_OPERATIONS` pairs the same hand-written code
 //! with `unsafe_code = deny` types, whose checks must stay, and
 //! `STORAGE_DEFAULT_OPERATIONS` pairs those safe probes with the default
-//! ones, which must not be longer.
+//! ones, which must not be longer. Pattern storage (U6) matches U1's
+//! `assert_unchecked` of the hull; niche storage (ADR 0034) matches
+//! hand-written code on the encoded `NonZero`, including a register-only
+//! chain of fallible constructions per encoding.
 
-use core::num::NonZeroU8;
+use core::hint::assert_unchecked;
+use core::num::{
+    NonZeroI32,
+    NonZeroU8,
+    NonZeroU32,
+};
 
 /// Enum storage over `0..=100`.
 #[typekin::integral(domain = ..=100)]
@@ -218,6 +226,291 @@ pub extern "C" fn wrapped_storage_quotient_safe(
     return lhs.raw() / rhs.raw();
 }
 
+/// Pattern storage over `1..=1000` (U6).
+#[typekin::integral(domain = 1..=1000, with = pattern_storage)]
+pub struct Gauge(u32);
+
+pub static GAUGE_TABLE: [u32; 1001] = {
+    let mut table = [0u32; 1001];
+    let mut index = 0;
+    while index < 1001 {
+        table[index] = (index * 11) as u32;
+        index += 1;
+    }
+    table
+};
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_gauge_index(gauge: u32) -> u32 {
+    // SAFETY: the caller passes a value in `1..=1000`.
+    unsafe { assert_unchecked(1 <= gauge && gauge <= 1000) };
+    return GAUGE_TABLE[gauge as usize];
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_gauge_index(gauge: Gauge) -> u32 {
+    return GAUGE_TABLE[gauge.raw() as usize];
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_gauge_divisor(
+    value: u32,
+    gauge: u32,
+) -> u32 {
+    // SAFETY: the caller passes a value in `1..=1000`.
+    unsafe { assert_unchecked(1 <= gauge && gauge <= 1000) };
+    return value / gauge;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_gauge_divisor(
+    value: u32,
+    gauge: Gauge,
+) -> u32 {
+    return value / gauge.raw();
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_gauge_halve(gauge: u32) -> u32 {
+    // SAFETY: the caller passes a value in `1..=1000`.
+    unsafe { assert_unchecked(1 <= gauge && gauge <= 1000) };
+    return gauge / 2 + 1;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_gauge_halve(gauge: Gauge) -> u32 {
+    return match Gauge::try_make(gauge.raw() / 2 + 1) {
+        Ok(half) => half.raw(),
+        Err(_) => 0,
+    };
+}
+
+/// Niche storage of an excluded unsigned `MAX`: `!raw`.
+#[typekin::integral(domain = ..=4_294_967_290, with = niche_storage)]
+pub struct Tally(u32);
+
+/// Niche storage of an excluded signed `MIN`: `raw ^ MIN`.
+#[typekin::integral(domain = -1000..=1000, with = niche_storage)]
+pub struct Drift(i32);
+
+/// Niche storage of the excluded `7`: `raw.wrapping_sub(7)`.
+#[typekin::integral(domain = !{7}, with = niche_storage)]
+pub struct Spaced(u32);
+
+/// `Tally`'s raw value of `stored`, with the hull its reads assume.
+#[inline(always)]
+fn tally_raw(stored: NonZeroU32) -> u32 {
+    let raw = !stored.get();
+    // SAFETY: every stored value is valid.
+    unsafe { assert_unchecked(raw <= 4_294_967_290) };
+    return raw;
+}
+
+/// `Drift`'s raw value of `stored`, with the hull its reads assume.
+#[inline(always)]
+fn drift_raw(stored: NonZeroI32) -> i32 {
+    let raw = stored.get() ^ i32::MIN;
+    // SAFETY: every stored value is valid.
+    unsafe { assert_unchecked(-1000 <= raw && raw <= 1000) };
+    return raw;
+}
+
+/// `Tally`'s validated construction, on the encoded `NonZero`.
+#[inline(always)]
+fn tally_make(raw: u32) -> Result<NonZeroU32, u32> {
+    if raw <= 4_294_967_290 {
+        // SAFETY: `!raw` is zero only for `u32::MAX`, ruled out above.
+        return Ok(unsafe { NonZeroU32::new_unchecked(!raw) });
+    }
+    return Err(raw);
+}
+
+/// `Drift`'s validated construction, on the encoded `NonZero`.
+#[inline(always)]
+fn drift_make(raw: i32) -> Result<NonZeroI32, i32> {
+    if raw >= -1000 && raw <= 1000 {
+        // SAFETY: `raw ^ MIN` is zero only for `i32::MIN`, ruled out above.
+        return Ok(unsafe { NonZeroI32::new_unchecked(raw ^ i32::MIN) });
+    }
+    return Err(raw);
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_niche_not_lt(
+    lhs: NonZeroU32,
+    rhs: NonZeroU32,
+) -> bool {
+    return tally_raw(lhs) < tally_raw(rhs);
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_niche_not_lt(
+    lhs: Tally,
+    rhs: Tally,
+) -> bool {
+    return lhs < rhs;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_niche_flip_lt(
+    lhs: NonZeroI32,
+    rhs: NonZeroI32,
+) -> bool {
+    return drift_raw(lhs) < drift_raw(rhs);
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_niche_flip_lt(
+    lhs: Drift,
+    rhs: Drift,
+) -> bool {
+    return lhs < rhs;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_niche_shift_lt(
+    lhs: NonZeroU32,
+    rhs: NonZeroU32,
+) -> bool {
+    return lhs.get().wrapping_add(7) < rhs.get().wrapping_add(7);
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_niche_shift_lt(
+    lhs: Spaced,
+    rhs: Spaced,
+) -> bool {
+    return lhs < rhs;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_niche_not_accum(
+    start: NonZeroU32,
+    step: u32,
+    count: u32,
+) -> u32 {
+    let mut stored = start;
+    let mut index = 0;
+    while index < count {
+        stored = match tally_make(tally_raw(stored).wrapping_add(step)) {
+            Ok(next) => next,
+            Err(_) => start,
+        };
+        index += 1;
+    }
+    return tally_raw(stored);
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_niche_not_accum(
+    start: Tally,
+    step: u32,
+    count: u32,
+) -> u32 {
+    let mut tally = start;
+    let mut index = 0;
+    while index < count {
+        tally = match Tally::try_make(tally.raw().wrapping_add(step)) {
+            Ok(next) => next,
+            Err(_) => start,
+        };
+        index += 1;
+    }
+    return tally.raw();
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_niche_flip_accum(
+    start: NonZeroI32,
+    step: i32,
+    count: u32,
+) -> i32 {
+    let mut stored = start;
+    let mut index = 0;
+    while index < count {
+        stored = match drift_make(drift_raw(stored).wrapping_add(step)) {
+            Ok(next) => next,
+            Err(_) => start,
+        };
+        index += 1;
+    }
+    return drift_raw(stored);
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_niche_flip_accum(
+    start: Drift,
+    step: i32,
+    count: u32,
+) -> i32 {
+    let mut drift = start;
+    let mut index = 0;
+    while index < count {
+        drift = match Drift::try_make(drift.raw().wrapping_add(step)) {
+            Ok(next) => next,
+            Err(_) => start,
+        };
+        index += 1;
+    }
+    return drift.raw();
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_niche_shift_accum(
+    start: NonZeroU32,
+    step: u32,
+    count: u32,
+) -> u32 {
+    let mut stored = start;
+    let mut index = 0;
+    while index < count {
+        let next = stored.get().wrapping_add(7).wrapping_add(step);
+        stored = match next != 7 {
+            // SAFETY: `next - 7` is zero only for `7`, ruled out above.
+            true => unsafe { NonZeroU32::new_unchecked(next.wrapping_sub(7)) },
+            false => start,
+        };
+        index += 1;
+    }
+    return stored.get().wrapping_add(7);
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_niche_shift_accum(
+    start: Spaced,
+    step: u32,
+    count: u32,
+) -> u32 {
+    let mut spaced = start;
+    let mut index = 0;
+    while index < count {
+        spaced = match Spaced::try_make(spaced.raw().wrapping_add(step)) {
+            Ok(next) => next,
+            Err(_) => start,
+        };
+        index += 1;
+    }
+    return spaced.raw();
+}
+
 fn pct(raw: u8) -> Pct {
     return match Pct::try_make(raw) {
         Ok(value) => value,
@@ -297,6 +590,63 @@ pub fn main() {
         assert_eq!(
             wrapped_storage_quotient(score(lhs), score(rhs)),
             wrapped_storage_quotient_safe(safe(lhs), safe(rhs)),
+        );
+    }
+    for raw in [
+        1u32,
+        2,
+        999,
+        1000,
+    ] {
+        let gauge = Gauge::try_make(raw).unwrap();
+        assert_eq!(raw_gauge_index(raw), wrapped_gauge_index(gauge));
+        assert_eq!(
+            raw_gauge_divisor(7000, raw),
+            wrapped_gauge_divisor(7000, gauge)
+        );
+        assert_eq!(raw_gauge_halve(raw), wrapped_gauge_halve(gauge));
+    }
+    let tally = |raw: u32| Tally::try_make(raw).unwrap();
+    let stored_tally = |raw: u32| NonZeroU32::new(!raw).unwrap();
+    let drift = |raw: i32| Drift::try_make(raw).unwrap();
+    let stored_drift = |raw: i32| NonZeroI32::new(raw ^ i32::MIN).unwrap();
+    let spaced = |raw: u32| Spaced::try_make(raw).unwrap();
+    let stored_spaced =
+        |raw: u32| NonZeroU32::new(raw.wrapping_sub(7)).unwrap();
+    for (lhs, rhs) in [
+        (0u32, 1u32),
+        (1, 0),
+        (8, 4_294_967_290),
+    ] {
+        assert_eq!(
+            raw_niche_not_lt(stored_tally(lhs), stored_tally(rhs)),
+            wrapped_niche_not_lt(tally(lhs), tally(rhs)),
+        );
+        assert_eq!(
+            raw_niche_shift_lt(stored_spaced(lhs), stored_spaced(rhs)),
+            wrapped_niche_shift_lt(spaced(lhs), spaced(rhs)),
+        );
+        assert_eq!(
+            raw_niche_not_accum(stored_tally(lhs), rhs, 5),
+            wrapped_niche_not_accum(tally(lhs), rhs, 5),
+        );
+        assert_eq!(
+            raw_niche_shift_accum(stored_spaced(lhs), rhs, 5),
+            wrapped_niche_shift_accum(spaced(lhs), rhs, 5),
+        );
+    }
+    for (lhs, rhs) in [
+        (-1000, 1000),
+        (1, -1),
+        (0, 300),
+    ] {
+        assert_eq!(
+            raw_niche_flip_lt(stored_drift(lhs), stored_drift(rhs)),
+            wrapped_niche_flip_lt(drift(lhs), drift(rhs)),
+        );
+        assert_eq!(
+            raw_niche_flip_accum(stored_drift(lhs), rhs, 5),
+            wrapped_niche_flip_accum(drift(lhs), rhs, 5),
         );
     }
 }
