@@ -2,13 +2,14 @@
 
 - Status: Implemented
 - Date: 2026-11-29
-- Related: `PLAN_2.md` G3 ("Publish the domain as items"); `src/integral_items.rs`
-  (`make_domain_consts`, `make_first`, `Extreme`), `src/float.rs`
-  (`float_bounds`), `src/zz_domain_float.rs` (`ResolvedFloatDomain::extremes`),
-  `src/zz_domain_within.rs` (`ValidationCfg::lowest`, `highest`),
-  `src/integral_cfg.rs` (`IntegralFlag::DomainConsts`, `IntegralName::MinConst`,
-  `MaxConst`, `DomainConst`), `src/bitflag.rs` (`check_domain_consts`); ADR
-  0004, ADR 0006, ADR 0009, ADR 0013, ADR 0024, ADR 0035, ADR 0041
+- Related: `PLAN_2.md` G3 ("Publish the domain as items");
+  `src/integral_items.rs` (`make_domain_consts`, `make_first`, `Extreme`),
+  `src/float.rs` (`float_bounds`), `src/zz_domain_float.rs`
+  (`ResolvedFloatDomain::extremes`), `src/zz_domain_within.rs`
+  (`ValidationCfg::lowest`, `highest`), `src/integral_cfg.rs`
+  (`IntegralFlag::DomainConsts`, `IntegralName::MinConst`, `MaxConst`,
+  `DomainConst`), `src/bitflag.rs` (`check_domain_consts`); ADR 0004, ADR 0006,
+  ADR 0009, ADR 0013, ADR 0024, ADR 0035, ADR 0041
 
 ## Context
 
@@ -23,12 +24,12 @@ form (ADR 0024), per pointer width (ADR 0013), built without validation.
 
 - **Three associated constants** on every integral wrapper (every entry point:
   `integral`, the fixed-profile ones, `nominal` and the circular profiles
-  included) and every float wrapper with a domain (`domain`, or `with = non_zero`
-  alone, whose domain is `!{0}`):
+  included) and every float wrapper with a domain (`domain`, or
+  `with = non_zero` alone, whose domain is `!{0}`):
   - `pub const DOMAIN: &'static str`: `ValidationCfg::domain_text()`, the domain
-    as written (with ADR 0041's `refine`, the accepted domain's text, since
-    that accessor follows it). The integral and float domain grammar has no
-    quotes, so the text obeys `PLAN_2.md` G3's no-quote rule.
+    as written (with ADR 0041's `refine`, the accepted domain's text, since that
+    accessor follows it). The integral and float domain grammar has no quotes,
+    so the text obeys `PLAN_2.md` G3's no-quote rule.
   - `pub const MIN: Self` and `pub const MAX: Self`: the smallest and the
     largest valid value, built through the storage path without validation, as
     `FIRST` is. They are members by construction, so `try_make(MIN.raw())` is
@@ -43,10 +44,10 @@ form (ADR 0024), per pointer width (ADR 0013), built without validation.
   emitter (`per_width_const`, `Extreme`), so `FIRST` and `MIN` are equal.
 - **Floats**: the smallest and the largest member that is a number
   (`ResolvedFloatDomain::extremes`). Between consecutive breakpoints (interval
-  ends, `!=` values, both zeros, `MIN_POSITIVE`, `MAX`, and the infinities,
-  each with both signs) every test on the value itself is constant, so each
-  extreme is a breakpoint or its neighbour (`next_up`/`next_down` in the
-  subject type), and exact evaluation of those candidates finds it:
+  ends, `!=` values, both zeros, `MIN_POSITIVE`, `MAX`, and the infinities, each
+  with both signs) every test on the value itself is constant, so each extreme
+  is a breakpoint or its neighbour (`next_up`/`next_down` in the subject type),
+  and exact evaluation of those candidates finds it:
   - an exclusive bound gives the next representable value (`0.0..1.0` has
     `MAX == 1.0_f64.next_down()`, `-1.0..1.0` on `f32` steps in `f32`);
   - an unbounded end gives the infinity, which is a member (`0.0..` has
@@ -56,17 +57,16 @@ form (ADR 0024), per pointer width (ADR 0013), built without validation.
     compare equal; `+0.0` is the zero `Default` builds); `-0.0` only where it
     alone is valid;
   - emitted as `::core::primitive::fNN::INFINITY`/`MAX` (negated for the other
-    end) or an exact unsuffixed literal of the subject type.
-  The membership evaluation now classifies an `f32` subject in `f32`: an `f32`
-  subnormal widened to `f64` is normal there, so `is_normal & 0.0..` on `f32`
-  would otherwise publish a subnormal `MIN` outside the domain.
+    end) or an exact unsuffixed literal of the subject type. The membership
+    evaluation now classifies an `f32` subject in `f32`: an `f32` subnormal
+    widened to `f64` is normal there, so `is_normal & 0.0..` on `f32` would
+    otherwise publish a subnormal `MIN` outside the domain.
 - **Where they cannot be found**, `MIN` and `MAX` are left out and `DOMAIN`
   stays: `valid` callbacks (opaque at expansion, as for `FIRST`), an integer
-  domain without a form (`count_ones in {3}`, a modulus or piece count above
-  the form limits), a float domain with a function lens (`abs in ..=1.0`) or
-  `mul` (truth not constant between breakpoints), and a float domain admitting
-  only NaN (`is_nan`: no number to publish). Existing configurations keep
-  compiling.
+  domain without a form (`count_ones in {3}`, a modulus or piece count above the
+  form limits), a float domain with a function lens (`abs in ..=1.0`) or `mul`
+  (truth not constant between breakpoints), and a float domain admitting only
+  NaN (`is_nan`: no number to publish). Existing configurations keep compiling.
 - **The flag `domain_consts`** (on by default) covers all three:
   `without = domain_consts` removes them. An explicit `with = domain_consts` is
   a promise of all three, so it is an error, at the flag, where `MIN` and `MAX`
@@ -110,7 +110,6 @@ form (ADR 0024), per pointer width (ADR 0013), built without validation.
 - Every integral and float type with a domain gains three public items; a user
   `impl` declaring `MIN`, `MAX`, or `DOMAIN` on such a type now conflicts and
   needs `without = domain_consts`.
-- Every checked-in expansion of a type with a domain is stale until
-  regenerated.
+- Every checked-in expansion of a type with a domain is stale until regenerated.
 - `FIRST` of a domain whose lowest value is the raw type's maximum is now
   spelled `{raw}::MAX` instead of a literal; the value is unchanged.

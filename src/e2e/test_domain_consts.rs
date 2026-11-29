@@ -178,6 +178,8 @@ mod pointer_width_64 {
 }
 
 #[cfg(test)]
+// The absence checks name constants (`MIN`) where a function would go.
+#[allow(non_snake_case)]
 mod absence {
     use super::*;
     use crate::assert_no_associated_fn;

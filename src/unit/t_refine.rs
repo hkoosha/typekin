@@ -158,20 +158,9 @@ mod subset {
 /// expression.
 #[cfg(test)]
 mod sites {
-    use syn::parse::{
-        Parse,
-        ParseStream,
-    };
+    use syn::parse::Parser;
 
     use crate::integral_cfg::Cfg;
-
-    struct FloatCfg(Cfg);
-
-    impl Parse for FloatCfg {
-        fn parse(input: ParseStream) -> syn::Result<Self> {
-            return Cfg::parse_float(input).map(Self);
-        }
-    }
 
     #[test]
     fn rejects_a_duplicated_refine() {
@@ -185,7 +174,7 @@ mod sites {
     #[test]
     fn rejects_refine_on_a_float() {
         let input = "domain = 0.0..=1.0, refine = 0.0..=0.5";
-        let this = syn::parse_str::<FloatCfg>(input);
+        let this = Cfg::parse_float.parse_str(input);
         assert!(this.is_err(), "{input}");
 
         assert_eq!(

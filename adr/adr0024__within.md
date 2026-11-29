@@ -117,10 +117,10 @@ at compile time, so the conversion has no branch and no panic path.
 ## Amendment 2026-11-29: `via` friends (ADR 0042, implemented)
 
 - `_(Foo) via Bar -> Within` proves a friend that is no typekin type through a
-  typekin integral type (or a primitive) `Bar` it converts into with `Into`.
-  The proof is `Bar`'s, unchanged; the seal conversion is `Foo → Bar → raw`.
-  "User conversion function" stays rejected: `via` names a type, and the
-  conversion is `Into`, beside which an explicit conversion is an error.
+  typekin integral type (or a primitive) `Bar` it converts into with `Into`. The
+  proof is `Bar`'s, unchanged; the seal conversion is `Foo → Bar → raw`. "User
+  conversion function" stays rejected: `via` names a type, and the conversion is
+  `Into`, beside which an explicit conversion is an error.
 
 ## Sources
 

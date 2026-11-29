@@ -65,9 +65,8 @@ in a crate with many wrappers did not say which one failed.
   `panic_at = anything`; which variants exist follows the configuration, not a
   reachability analysis (D2e). `message()` is `const` like `try_make` and
   returns the Layer 0 literal; `Display` writes the two literals around the
-  value (since 2026-11-29: the literal, then `: ` and the value); every
-  error implements `core::error::Error`. None is generic: payloads are raw
-  types.
+  value (since 2026-11-29: the literal, then `:` and the value); every error
+  implements `core::error::Error`. None is generic: payloads are raw types.
 
 - The error types are emitted beside the item, outside the lint scope where
   callers could not name them, with the item's visibility, and re-exported under
@@ -148,27 +147,29 @@ Consumers restated every type's range in their own messages
 (`retry limit not in 1..=10: 50`, not `RetryLimit: value not in 1..=10`), and
 hand-wrote Serde impls only to say why a text was rejected. The value in the
 middle of `Display` (`Delay: value 70000 not in …`) defeated prefix matching,
-and backticks and quotes in typekin's words had to be escaped wherever a
-message was embedded in a quoted log or JSON field.
+and backticks and quotes in typekin's words had to be escaped wherever a message
+was embedded in a quoted log or JSON field.
 
 ### Decision
 
 - **The format.** Every message typekin generates is `{static}` or
   `{static}: {context}`. The static part comes first, always: the Layer 0
   literal (or its wording below), exactly what `message()` returns and what a
-  panic prints. Context is data, never wording, and only ever appended: a
-  colon, a space, the context. So every `Display` starts with `message()`,
-  and `starts_with` matches a failure.
+  panic prints. Context is data, never wording, and only ever appended: a colon,
+  a space, the context. So every `Display` starts with `message()`, and
+  `starts_with` matches a failure.
+
 - **Panics stay static.** A panic, a const-evaluation panic included, is the
-  static part alone, never formatted and never carrying the value or a
-  reason. Formatting would keep a `Display` call (and the value) in every
-  panicking path, which the assembly comparisons forbid, and a panic's
-  message is for the developer, who has the line from `#[track_caller]`.
-  Only code that already returns an error formats: the generated error's
-  `Display`, and the message typekin hands `serde::de::Error::custom`, whose
-  `format_args!` costs nothing until the caller formats it.
-- **Context per failure kind**, each segment after its own `: `, in this
-  fixed order, absent segments left out:
+  static part alone, never formatted and never carrying the value or a reason.
+  Formatting would keep a `Display` call (and the value) in every panicking
+  path, which the assembly comparisons forbid, and a panic's message is for the
+  developer, who has the line from `#[track_caller]`. Only code that already
+  returns an error formats: the generated error's `Display`, and the message
+  typekin hands `serde::de::Error::custom`, whose `format_args!` costs nothing
+  until the caller formats it.
+
+- **Context per failure kind**, each segment after its own `: `, in this fixed
+  order, absent segments left out:
   1. the rejected value: its `Display` (a raw number, the text read by a
      bitflag's or a text's Serde rejection, the bits of a bitflag value);
   2. a text callback's reason.
@@ -186,51 +187,54 @@ message was embedded in a quoted log or JSON field.
   The literal macro's error is `{Type}: literal {verdict}: {tokens}`, still a
   `concat!` of literals; the value cannot be formatted in a constant, so the
   tokens are its context.
-- **No quote in typekin's words.** The static part, the verdict, the noun,
-  and the separators never contain `'`, `"`, or a backtick. The one
-  exception is a text set's verdict: an unquoted list would be ambiguous (an
-  empty member, one holding `,`, `{` or `}`), so each member is written in
-  `str`'s `Debug` form, escaped, whatever its literal's form: `r"a\b"` is
-  written `"a\\b"`. Appended context is the consumer's data and is written
-  verbatim. Bitflag's Serde `expecting` text lost its backticks too.
-  Out of scope: expansion-time diagnostics, serde's own errors, and the
-  const-evaluation failures of proofs (`Within`, a packed field's fit,
-  `non_zero`, a `lax` `typekin` source), which report a counterexample or a
-  reason to the developer at `cargo check` and keep their diagnostic style.
-- **`noun = "..."` and `message = "..."`** (wrapper-wide keys of integral,
-  its fixed-profile entry points, float, text, packed, and the bitflag root,
-  which forwards them to its value type; bitflag's `integral = [..]` and
-  facets reject them at the key). `noun` replaces `{Type}: value` in the
-  ingress (`Failure::Value`) message, `retry limit not in 1..=10`, and
-  `{Type}` in every other one, `retry limit: operation result not in
-  1..=10`, the literal macro's `retry limit: literal not in 1..=10: 50` and
-  `{Type}ParseError`'s included. `message` replaces the whole static part of
-  the ingress message; the other messages keep `noun`, or the type's name
-  without it, so both may be given. Each is a static literal: no
-  placeholders, not blank, and a quote or backtick in it is an error at the
-  literal.
+
+- **No quote in typekin's words.** The static part, the verdict, the noun, and
+  the separators never contain `'`, `"`, or a backtick. The one exception is a
+  text set's verdict: an unquoted list would be ambiguous (an empty member, one
+  holding `,`, `{` or `}`), so each member is written in `str`'s `Debug` form,
+  escaped, whatever its literal's form: `r"a\b"` is written `"a\\b"`. Appended
+  context is the consumer's data and is written verbatim. Bitflag's Serde
+  `expecting` text lost its backticks too. Out of scope: expansion-time
+  diagnostics, serde's own errors, and the const-evaluation failures of proofs
+  (`Within`, a packed field's fit, `non_zero`, a `lax` `typekin` source), which
+  report a counterexample or a reason to the developer at `cargo check` and keep
+  their diagnostic style.
+
+- **`noun = "..."` and `message = "..."`** (wrapper-wide keys of integral, its
+  fixed-profile entry points, float, text, packed, and the bitflag root, which
+  forwards them to its value type; bitflag's `integral = [..]` and facets reject
+  them at the key). `noun` replaces `{Type}: value` in the ingress
+  (`Failure::Value`) message, `retry limit not in 1..=10`, and `{Type}` in every
+  other one, `retry limit: operation result not in 1..=10`, the literal macro's
+  `retry limit: literal not in 1..=10: 50` and `{Type}ParseError`'s included.
+  `message` replaces the whole static part of the ingress message; the other
+  messages keep `noun`, or the type's name without it, so both may be given.
+  Each is a static literal: no placeholders, not blank, and a quote or backtick
+  in it is an error at the literal.
+
 - **Reasons (G4).** A text callback may be `check -> Reason`, a
-  `fn(&str) -> Result<(), Reason>` with `Reason: Display`. Typekin cannot see
-  a callback's signature, so the reason type is written in the configuration,
-  after the arrow a function signature would use; every reason callback of
-  one type names the same type (compared as written), since the error
-  carries one. `bool` callbacks are unchanged and may be mixed in. Validation
-  keeps declaration order: the first rejecting callback decides.
-  - With `error = Name`, `Name` is an enum: `Rejected(Reason)`, and
-    `Invalid` where a `bool` callback can reject. `message()` is the same
-    for both; `Display` appends the reason. It implements `Debug` (writing
-    the reason by `Display`), `Display`, and `core::error::Error`, and
-    derives nothing, so `Reason` needs only `Display`. Every fallible text
-    result carries it (`try_make`, `try_from_str`, `map`, `try_push`, …).
-  - With `error = ()` the error stays `()`; the Serde rejection still
-    appends the reason.
+  `fn(&str) -> Result<(), Reason>` with `Reason: Display`. Typekin cannot see a
+  callback's signature, so the reason type is written in the configuration,
+  after the arrow a function signature would use; every reason callback of one
+  type names the same type (compared as written), since the error carries one.
+  `bool` callbacks are unchanged and may be mixed in. Validation keeps
+  declaration order: the first rejecting callback decides.
+  - With `error = Name`, `Name` is an enum: `Rejected(Reason)`, and `Invalid`
+    where a `bool` callback can reject. `message()` is the same for both;
+    `Display` appends the reason. It implements `Debug` (writing the reason by
+    `Display`), `Display`, and `core::error::Error`, and derives nothing, so
+    `Reason` needs only `Display`. Every fallible text result carries it
+    (`try_make`, `try_from_str`, `map`, `try_push`, …).
+  - With `error = ()` the error stays `()`; the Serde rejection still appends
+    the reason.
   - Panics (`of`, `+`, `with = default_or_panic`) keep the static part.
-  - **Deviation from D8.** Such an error is as large as `Reason` (plus a
-    tag), so text's `Result` grows beyond the candidate-free zero-sized
-    error for these callbacks only, by the consumer's choice of a reason;
-    a callback without a reason keeps the zero-sized error.
-- Integral `valid` callbacks stay `bool`: `-> Reason` there is an error at
-  the arrow.
+  - **Deviation from D8.** Such an error is as large as `Reason` (plus a tag),
+    so text's `Result` grows beyond the candidate-free zero-sized error for
+    these callbacks only, by the consumer's choice of a reason; a callback
+    without a reason keeps the zero-sized error.
+
+- Integral `valid` callbacks stay `bool`: `-> Reason` there is an error at the
+  arrow.
 
 ### Rejected alternatives
 
@@ -242,22 +246,22 @@ message was embedded in a quoted log or JSON field.
   cannot see it, and an `impl Display` return cannot be stored.
 - **A boxed or stringified reason** (`Box<dyn Display>`, `String`): an
   allocation for every rejection and a lost type.
-- **One variant per reason callback.** It would need generated variant names
-  and lets one type carry several reason types; one reason type per text type
-  covers the case of several checks explaining themselves alike.
-- **Rejecting `noun` and `message` together.** They word different
-  messages, so both together are meaningful.
-- **The noun in bitflag's `integral = [..]`.** Wrapper-wide settings live on
-  the bitflag root (`enforcement`, `unsafe_code`, `hide_in`), which the
-  consumer names; its value type is generated.
+- **One variant per reason callback.** It would need generated variant names and
+  lets one type carry several reason types; one reason type per text type covers
+  the case of several checks explaining themselves alike.
+- **Rejecting `noun` and `message` together.** They word different messages, so
+  both together are meaningful.
+- **The noun in bitflag's `integral = [..]`.** Wrapper-wide settings live on the
+  bitflag root (`enforcement`, `unsafe_code`, `hide_in`), which the consumer
+  names; its value type is generated.
 
 ### Consequences
 
 - `Messages::around_value` is gone; `Messages::head` is the static part and
   `: `, which `Display` and Serde write before their context.
-- Messages and their tests changed: `Display` (`Delay: value not in
-  200..=60000: 70000`), Serde rejections (`…: 3`), the literal macro, and a
-  text set's verdict where a member needs escaping.
+- Messages and their tests changed: `Display`
+  (`Delay: value not in 200..=60000: 70000`), Serde rejections (`…: 3`), the
+  literal macro, and a text set's verdict where a member needs escaping.
 
 ## Sources
 

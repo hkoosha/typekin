@@ -16,8 +16,8 @@ Below `panic_at = anything`, `of` takes only friends whose `make` cannot fail:
 the `Within` friends (ADR 0028). Every other friend goes through `try_of`. A
 friend that is neither a typekin type nor a primitive has no published domain,
 so it can never be a `Within` source and always loses `of` there. Typekin cannot
-read such a type's domain: a proc macro sees only its own item, and the
-friend's values are whatever its own code allows.
+read such a type's domain: a proc macro sees only its own item, and the friend's
+values are whatever its own code allows.
 
 Such a friend often already converts into a typekin type: a sensor reading into
 a `Percent`, a parsed field into a `Port`. That conversion is where the friend's
@@ -49,22 +49,22 @@ values are checked, by the typekin type's own validation.
   it implements the `Within` protocol trait, whose `make` builds through
   `_within`, and keeps `of`. `try_of` still takes it too.
 - **`typekin` friends take `via`.** `typekin _(Foo) via Bar -> Make` converts
-  into `Bar`, then as a `typekin` friend `_(Bar)` would (`Bar`'s lossless
-  `Into` of its raw type), and skips each conjunct `Bar`'s published domain
-  implies (`__TYPEKIN_IMPLIED_{n}` reads `Bar`'s constants). It reuses the
+  into `Bar`, then as a `typekin` friend `_(Bar)` would (`Bar`'s lossless `Into`
+  of its raw type), and skips each conjunct `Bar`'s published domain implies
+  (`__TYPEKIN_IMPLIED_{n}` reads `Bar`'s constants). It reuses the
   implied-conjunct machinery unchanged.
 - **Capabilities.** Exactly those allowed today: `Within` with what may stand
   beside it (`Rel`, `Math`, `Bit`, and the `Make` it implies), or `typekin` with
   `Make`, `Math`, or `Bit`. A `via` friend with neither `Within` nor `typekin`
   is an error at the `via` type.
 - **Diagnostics.** `via` beside an explicit conversion
-  (`conversion(Foo) via Bar`; `via` names the conversion), on a primitive
-  friend (it has a domain of its own), into the friend itself, and naming the
-  target (`Self` or its own name) are errors. Facets, floats, text, the
-  bitflag root, and standalone `friends` reject `via` at the `via` type, by
-  `CapabilityPolicy::via` (`friends` at parse, as it rejects `typekin`).
-  Bitflag value types take `via` in their nested `integral = [..]`, as they
-  take `Within`.
+  (`conversion(Foo) via Bar`; `via` names the conversion), on a primitive friend
+  (it has a domain of its own), into the friend itself, and naming the target
+  (`Self` or its own name) are errors. Facets, floats, text, the bitflag root,
+  and standalone `friends` reject `via` at the `via` type, by
+  `CapabilityPolicy::via` (`friends` at parse, as it rejects `typekin`). Bitflag
+  value types take `via` in their nested `integral = [..]`, as they take
+  `Within`.
 - **Trust.** Nothing beyond the existing `Within` trust of a typekin source:
   whatever `Into` returns is a `Bar`, and a `Bar` is trusted to hold a valid
   value (ADR 0040, L19). A `Bar` built outside its domain by user `unsafe` code
@@ -76,11 +76,10 @@ values are checked, by the typekin type's own validation.
 - **Reading `Foo`'s domain from `Foo`.** A type that is no typekin type
   publishes none, and typekin cannot see its item.
 - **A runtime check in `of` for such friends.** `of` would then panic below
-  `panic_at = anything`, which ADR 0028 forbids; `try_of` already is that
-  check.
+  `panic_at = anything`, which ADR 0028 forbids; `try_of` already is that check.
 - **`via` with a user conversion function.** The conversion is `Into`, so that
-  the proven type is the type the conversion returns; a function returning a
-  raw value would say nothing about the value.
+  the proven type is the type the conversion returns; a function returning a raw
+  value would say nothing about the value.
 - **`via` implying `Within`.** `via` also serves `typekin` friends; the
   capability stays written.
 - **`Bar` as the target itself.** The friend would convert into the target

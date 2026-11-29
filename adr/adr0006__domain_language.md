@@ -138,20 +138,19 @@ like what they meant or prevented some of that analysis.
 ## Amendment 2026-11-29: `refine` (ADR 0041, implemented)
 
 - A second integral key, `refine = SET`, takes the same grammar, parser, and
-  resolution as `domain` (`ValidationCfg::parse_attr`, `resolve`). `domain`
-  is then the API domain and `refine` the accepted domain, which validation,
+  resolution as `domain` (`ValidationCfg::parse_attr`, `resolve`). `domain` is
+  then the API domain and `refine` the accepted domain, which validation,
   proofs, and storage follow.
 - `refine` must be a subset of `domain`, equal or proper, at every pointer
-  width. Both are resolved (with `with = non_zero` folded into each), reduced
-  to `Within` forms, and compared with the shared subset check
+  width. Both are resolved (with `with = non_zero` folded into each), reduced to
+  `Within` forms, and compared with the shared subset check
   (`zz_domain_within::check_refines`); a violation fails at the `refine`
-  expression with a counterexample, and a domain without a form or a check
-  over budget fails with the reason. D11 applies to `refine` alone too.
-- `refine` needs a `domain` beside it, is integral only (floats, `text`,
-  facets, and `packed` reject it), and is checked before callbacks in the D12
-  order, as `domain` is. Generated documentation and failure messages show
-  the accepted domain as written; the "Cannot fail validation" doc lines show
-  `domain`.
+  expression with a counterexample, and a domain without a form or a check over
+  budget fails with the reason. D11 applies to `refine` alone too.
+- `refine` needs a `domain` beside it, is integral only (floats, `text`, facets,
+  and `packed` reject it), and is checked before callbacks in the D12 order, as
+  `domain` is. Generated documentation and failure messages show the accepted
+  domain as written; the "Cannot fail validation" doc lines show `domain`.
 
 ## Sources
 

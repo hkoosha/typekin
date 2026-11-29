@@ -775,13 +775,13 @@ to `cmp edi, 2147483641`.
   check in every build panic with `Failure::Unstorable` ("value outside the
   stored range"). Reads under `allow` assume the domain's hull on the decoded
   value (U1), as for the other storages.
-- **Requirements and precedence** (diagnostics at the flag, `niche storage
-  needs …`): a domain that admits 0 at every pointer width (a domain without 0,
-  or `with = non_zero`, already has `NonZero` storage: an error), that excludes
-  a value at every width, a private field, generated field access (no `get_raw`,
-  no custom `_or_panic`), and no `Wrapping` storage. An explicit
-  `with = niche_storage` turns default enum storage off; beside an explicit
-  `enum_storage`, `narrow_storage` or `pattern_storage` it is an error
+- **Requirements and precedence** (diagnostics at the flag,
+  `niche storage needs …`): a domain that admits 0 at every pointer width (a
+  domain without 0, or `with = non_zero`, already has `NonZero` storage: an
+  error), that excludes a value at every width, a private field, generated field
+  access (no `get_raw`, no custom `_or_panic`), and no `Wrapping` storage. An
+  explicit `with = niche_storage` turns default enum storage off; beside an
+  explicit `enum_storage`, `narrow_storage` or `pattern_storage` it is an error
   (`Cfg::sole_storage`). `enforcement = lax` keeps it: lax's guarded checks skip
   validation in release builds, but the write's `NonZero::new` still refuses the
   value that encodes to 0. An explicit `with = as_ref_` is an error.
