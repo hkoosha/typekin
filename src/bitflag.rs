@@ -65,6 +65,7 @@ use crate::zz_lib::{
     NUMERIC_LINTS,
     Named as _,
     Output,
+    derive_attr,
     lint_scope,
     reject_generics,
     repr_transparent,
@@ -160,15 +161,15 @@ fn derive_attributes(cfg: &Cfg) -> TokenStream {
     let derive_copy = cfg
         .bit
         .has(BitFlag::Copy)
-        .then(|| quote! { #[derive(::core::marker::Copy)] });
+        .then(|| derive_attr(quote! { ::core::marker::Copy }));
     let derive_hash = cfg
         .bit
         .has(BitFlag::Hash)
-        .then(|| quote! { #[derive(::core::hash::Hash)] });
+        .then(|| derive_attr(quote! { ::core::hash::Hash }));
     let derive_debug = cfg
         .bit
         .has(BitFlag::Debug)
-        .then(|| quote! { #[derive(::core::fmt::Debug)] });
+        .then(|| derive_attr(quote! { ::core::fmt::Debug }));
 
     return quote! {
         #derive_clone
@@ -552,18 +553,17 @@ impl Maker {
             .flatten();
         let repr = repr_transparent(self.cfg.bit.has(BitFlag::Repr));
         let field = self.storage.field_type();
-        let storage_enum = self.storage.declaration(
-            &derive_clone,
-            derive_eq
-                .as_ref()
-                .unwrap_or(&quote! { #[derive(::core::cmp::PartialEq)] }),
-        );
+        let derive_copy = derive_attr(quote! { ::core::marker::Copy });
+        let storage_eq = derive_eq.clone().unwrap_or_else(|| {
+            return derive_attr(quote! { ::core::cmp::PartialEq });
+        });
+        let storage_enum = self.storage.declaration(&derive_clone, &storage_eq);
 
         return match self.cfg.bit.has(BitFlag::MakeValue) {
             true => quote! {
                 #derive_clone
                 #derive_eq
-                #[derive(::core::marker::Copy)]
+                #derive_copy
                 #repr
                 pub struct #ty_value(#field);
 

@@ -62,6 +62,7 @@ use crate::zz_lib::{
     OnInvalid,
     Output,
     Validation,
+    derive_attr,
     lint_scope,
     repr_transparent,
     take_derive,
@@ -112,7 +113,7 @@ pub(crate) fn ekran(
         &attr.wide.konst.derive(quote! { ::core::clone::Clone }),
         &attr
             .derive_partial_eq(false)
-            .unwrap_or_else(|| quote! { #[derive(::core::cmp::PartialEq)] }),
+            .unwrap_or_else(|| derive_attr(quote! { ::core::cmp::PartialEq })),
     );
 
     let mut envelope = Envelope::new(&attr.hide_in, &item, &item.vis);
@@ -180,7 +181,7 @@ fn declaration_attributes(
     let repr = repr_transparent(cfg.flags.has(IntegralFlag::Repr));
     let derive_copy: Option<TokenStream> = (cfg.flags.has(IntegralFlag::Copy)
         && !target.has_generics())
-    .then(|| quote! { #[derive(::core::marker::Copy)] });
+    .then(|| derive_attr(quote! { ::core::marker::Copy }));
     let derive_clone: Option<TokenStream> =
         (cfg.flags.has(IntegralFlag::Clone) && !target.has_generics())
             .then(|| cfg.wide.konst.derive(quote! { ::core::clone::Clone }));
@@ -1059,13 +1060,10 @@ impl StoragePlan {
                     }
                 }
             }
-            Base::NonZero => checked(
+            Base::NonZero | Base::Enum { .. } => checked(
                 self.refusable(&raw)
-                    .expect("safe NonZero storage has a safe constructor"),
+                    .expect("safe NonZero and enum storage refuse values"),
             ),
-            Base::Enum { name, .. } => {
-                checked(quote! { #name::__typekin_store(#raw) })
-            }
             Base::Narrow(narrow) => {
                 let narrow = format_ident!("{}", narrow.name());
                 let raw_ty = format_ident!("{}", self.raw.name());
@@ -1091,22 +1089,30 @@ impl StoragePlan {
 
     /// The safe constructor of the field's content from `raw`, an
     /// `Option`, where a write can be refused: `NonZero` storage outside
-    /// `unsafe_code = allow`. A validating constructor rejects its `None`
-    /// with the values validation rejects (`Validation::construct_stored`),
-    /// so LLVM merges the zero test into validation's own tests rather
-    /// than keeping a panic where it cannot see that validation excludes
-    /// zero (a `mul` atom).
+    /// `unsafe_code = allow`, and enum storage. A validating constructor
+    /// rejects its `None` with the values validation rejects
+    /// (`Validation::construct_stored`), so LLVM merges the storage's test
+    /// into validation's own tests rather than keeping a panic where it
+    /// cannot see that validation excludes the value (a `mul` atom).
     pub(crate) fn refusable(
         &self,
         raw: &TokenStream,
     ) -> Option<TokenStream> {
-        return match self.base {
+        return match &self.base {
             Base::NonZero if !self.unchecked => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
                 Some(quote! { ::core::num::#non_zero::new(#raw) })
             }
+            Base::Enum { name, .. } => {
+                Some(quote! { #name::__typekin_store(#raw) })
+            }
             _ => None,
         };
+    }
+
+    /// Whether the storage has a `refusable` constructor.
+    pub(crate) fn refuses(&self) -> bool {
+        return self.refusable(&TokenStream::new()).is_some();
     }
 
     /// The field holding `content`, the storage's own value: in `Wrapping`
@@ -1276,13 +1282,15 @@ impl StoragePlan {
         };
         // Built by `transmute`, the variants are never named.
         let dead_code = self.unchecked.then(|| quote! { #[allow(dead_code)] });
+        let copy = derive_attr(quote! { ::core::marker::Copy });
+        let eq = derive_attr(quote! { ::core::cmp::Eq });
         return quote! {
             #[doc(hidden)]
             #dead_code
-            #[derive(::core::marker::Copy)]
+            #copy
             #clone
             #partial_eq
-            #[derive(::core::cmp::Eq)]
+            #eq
             #[repr(#raw)]
             enum #name {
                 #(#variants = #values,)*
@@ -1573,9 +1581,26 @@ impl Maker {
     }
 
     /// `#[track_caller]` for a function that builds `Self` and has no
-    /// panic of its own: only the storage's test for zero can panic.
+    /// panic of its own: only the storage's write test can panic.
     pub(crate) fn track_write(&self) -> Option<TokenStream> {
         return FnAttrs::of(self.storage.write_panics(), Output::Unmarked)
+            .track_caller;
+    }
+
+    /// Whether a constructor that validates a raw value and returns an
+    /// invalid one as `Err` (`try_make`, `try_map`, `_or_err`) can panic:
+    /// only in the storage's write test, and not where the storage refuses
+    /// the value into validation's rejection (`StoragePlan::refusable`).
+    pub(crate) fn rejecting_write_panics(&self) -> bool {
+        let refused =
+            self.storage.refuses() && self.ctx.cfg.validation.has_validation();
+        return self.storage.write_panics() && !refused;
+    }
+
+    /// `#[track_caller]` for a constructor that returns an invalid value
+    /// as `Err` and has no panic of its own (`rejecting_write_panics`).
+    pub(crate) fn track_rejecting_write(&self) -> Option<TokenStream> {
+        return FnAttrs::of(self.rejecting_write_panics(), Output::Unmarked)
             .track_caller;
     }
 

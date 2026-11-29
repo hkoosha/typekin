@@ -480,16 +480,24 @@ impl Konst {
         return Self::derive_when(self == Self::Nightly, traits);
     }
 
-    /// `#[derive_const(traits)]` when `is_konst`, else `#[derive(traits)]`.
+    /// `#[derive_const(traits)]` when `is_konst`, else `#[derive(traits)]`,
+    /// by full path as `derive_attr`.
     pub(crate) fn derive_when(
         is_konst: bool,
         traits: TokenStream,
     ) -> TokenStream {
         return match is_konst {
-            true => quote! { #[derive_const(#traits)] },
-            false => quote! { #[derive(#traits)] },
+            true => quote! { #[::core::prelude::v1::derive_const(#traits)] },
+            false => derive_attr(traits),
         };
     }
+}
+
+/// `#[derive(traits)]` by its full path: `derive` is a prelude macro, which
+/// a caller's item of that name would shadow (built-in attributes such as
+/// `inline`, `repr` and `doc` cannot be shadowed).
+pub(crate) fn derive_attr(traits: impl ToTokens) -> TokenStream {
+    return quote! { #[::core::prelude::v1::derive(#traits)] };
 }
 
 /// `#[repr(transparent)]` when `enabled`.
@@ -871,7 +879,7 @@ pub(crate) fn unit_error(
     let konst = Konst::konst(konst);
     return quote! {
         #[doc = #doc]
-        #[derive(
+        #[::core::prelude::v1::derive(
             ::core::clone::Clone,
             ::core::marker::Copy,
             ::core::fmt::Debug,
@@ -1884,16 +1892,15 @@ impl Site {
     }
 }
 
-/// Parses `key = value, ...` at `site`. A repeated key is a duplicated arg
-/// and a key [`rejection`] rules out at `site` fails with the rule's
-/// message, both at the key span. A key `on_attr` rejects fails at the key
-/// where the site names such keys ([`Site::unsupported`]); elsewhere it is,
-/// like a name outside [`Key`], an unknown attribute at the value span.
+/// Parses `key = value, ...` at `site`. A repeated key is a duplicated arg,
+/// a key [`rejection`] rules out at `site` fails with the rule's message,
+/// and a key `on_attr` rejects fails as [`Site::unsupported`] names it, or
+/// like a name outside [`Key`] as an unknown attribute; all at the key span.
 ///
 /// `on_attr` parses the value after `=` and returns `Ok(true)`, or returns
-/// `Ok(false)` to reject the key; it must reject before consuming any input,
-/// so the error lands on the value span. `Profile::parse_attr` returns
-/// `false` for `precedes` on a non-circular profile without consuming.
+/// `Ok(false)` to reject the key; it must reject before consuming any
+/// input. `Profile::parse_attr` returns `false` for `precedes` on a
+/// non-circular profile without consuming.
 pub(crate) fn parse_inner(
     stream: ParseStream,
     site: Site,
@@ -1916,7 +1923,7 @@ pub(crate) fn parse_inner(
         if !key.map_or(Ok(false), |key| on_attr(key, stream))? {
             return match key.and_then(|key| site.unsupported(key)) {
                 Some(message) => here.fail(message),
-                None => stream.span().fail("unknown attribute"),
+                None => here.fail("unknown attribute"),
             };
         }
 

@@ -78,11 +78,13 @@ are organised. Several of them were tried the other way first.
 
 - **Typed code model ("lang" DSL).** `lang/{def,block,generate}.rs` and
   `value_ops.rs` (`Konst`, `Inline`, `Func`, `Trait`, `Where`, `BinOp`, `Merge`
-  fold), plus `Generator*`/`Impl*` objects in arena git's `dumpster/`. Added in
-  `455cb27`, deleted in `3468e9a` "cleanup". No reason recorded. [INFERENCE] It
-  cost more than direct templates; it was half-commented-out from the start and
-  has a copy-paste bug (`ImplPartialOrd` emits `PartialEq`). Copies remain in
-  arena git (`block.rs`, `def.rs`, `value_ops.rs`).
+  fold), plus `Generator*`/`Impl*` objects in the arena repository's
+  `dumpster` (`arena@1847020:dumpster`). Added in `455cb27`, deleted in
+  `3468e9a` "cleanup". No reason recorded. [INFERENCE] It cost more than
+  direct templates; it was half-commented-out from the start and has a
+  copy-paste bug (`ImplPartialOrd` emits `PartialEq`). Copies remain as
+  `arena@1847020:block.rs`, `arena@1847020:def.rs` and
+  `arena@1847020:value_ops.rs` (`git -C arena show 1847020:block.rs`).
 - **Full/manual macro split** (`ty_integral`, `ty_bitflag`, `ty_text` beside
   manual versions). Lost to default-on generation plus `without`. Flags compose
   with profiles, facets, konst and hiding; an all-or-nothing entry point does
@@ -147,8 +149,12 @@ are organised. Several of them were tried the other way first.
   `alloc` crates neither breaks nor changes the expansion.
   `src/e2e/test_shadowed_prelude.rs` (fixture `fx_shadowed_prelude.rs`) declares
   every family's items under such shadows, in the defining module and the
-  `hide_in` module that glob-imports it. Attribute names (`derive`,
-  `derive_const`, `inline`, …) stay bare.
+  `hide_in` module that glob-imports it. `derive` and `derive_const` are
+  prelude macros, so they are emitted by path too
+  (`#[::core::prelude::v1::derive(..)]`, `zz_lib::derive_attr`) and the
+  fixture shadows `derive`; built-in attributes (`inline`, `repr`, `doc`, …)
+  cannot be shadowed and stay bare. Text with `std = false` is in the fixture
+  through the `e2e` crate's `extern crate alloc`.
 - **128-flag ceiling** per family from the `u128` bitset.
 - **Cost of the emitter rules:** duplication across the three protocol emitters
   and the two domain kinds is accepted. Changes are checked with `expandem`

@@ -224,7 +224,7 @@ impl Maker {
         let panics = match row.ret {
             Ret::Raw(_) => body.panics,
             Ret::Wrap | Ret::Opt | Ret::Pair(..) => {
-                self.form_panics(body.panics, translation)
+                self.form_panics(body.panics, body.fails, translation)
             }
         };
         // An iterator is `#[must_use]` itself.

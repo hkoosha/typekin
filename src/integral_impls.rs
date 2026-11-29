@@ -163,9 +163,13 @@ impl Maker {
         let fixed_constructed =
             self.constructed(fixed.fails, fixed_translation, quote! { value });
         let track = |panics| FnAttrs::of(panics, Output::Unmarked).track_caller;
-        let track_caller = track(self.form_panics(stepped.panics, translation));
-        let fixed_track_caller =
-            track(self.form_panics(fixed.panics, fixed_translation));
+        let track_caller =
+            track(self.form_panics(stepped.panics, stepped.fails, translation));
+        let fixed_track_caller = track(self.form_panics(
+            fixed.panics,
+            fixed.fails,
+            fixed_translation,
+        ));
         let (stepped, wrapped, fixed) =
             (stepped.tokens, wrapped.tokens, fixed.tokens);
 
@@ -817,7 +821,7 @@ impl Maker {
         let form = |fixed_output: bool| {
             let translation = translate(body.fails, panic_at, fixed_output)?;
             let panics = match slot.produce.is_self() {
-                true => self.form_panics(body.panics, translation),
+                true => self.form_panics(body.panics, body.fails, translation),
                 false => body.panics,
             };
             return Some(SlotForm {

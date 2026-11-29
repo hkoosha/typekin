@@ -904,9 +904,8 @@ impl EmittedNode {
         let docs = &self.docs;
         let visibility = self.emit_visibility(placement);
         let ident = &self.ident;
-        let derive = (!traits.is_empty()).then(|| {
-            quote! { #[derive(#(#traits),*)] }
-        });
+        let derive = (!traits.is_empty())
+            .then(|| zz::derive_attr(quote! { #(#traits),* }));
         let impls = self.ancestors.iter().zip(&self.bindings).map(
             |(ancestor, bindings)| {
                 let types = bindings.iter().map(|Binding { name, value }| {

@@ -138,7 +138,9 @@ fail has to decide what happens to the value.
 - **`Rel` friends are rejected.** Text always compares with itself, so the
   self-only `Rel` friend it accepted generated nothing. It is now an error
   ("text always compares with itself; remove the `Rel` friend"), also beside
-  `Make` (ADR 0008). Text friends are `Make` only.
+  `Make` (ADR 0008). A friend without capabilities (`friend = convert(Source)`,
+  text's default is none) generated nothing either and is an error too. Text
+  friends are `Make` only.
 - **Checked edits call `String` directly.** `try_insert`, `try_insert_str`,
   `try_replace_range`, `try_truncate` (and `try_push`, `try_push_str`,
   `try_clear`, `try_retain`) move the `String` out, call its method in the

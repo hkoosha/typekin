@@ -390,8 +390,7 @@ impl Maker {
                 }
             }
         });
-        let FnAttrs { track_caller, .. } =
-            FnAttrs::of(self.storage.write_panics(), Output::MustUseType);
+        let track_caller = self.track_rejecting_write();
         return quote! {
             #[inline(always)]
             #track_caller
@@ -760,7 +759,10 @@ impl Maker {
         let FnAttrs {
             must_use,
             track_caller,
-        } = FnAttrs::of(self.form_panics(body.panics, translation), returned);
+        } = FnAttrs::of(
+            self.form_panics(body.panics, body.fails, translation),
+            returned,
+        );
         let doc = self
             .proof_doc(self.ctx.cfg.validation.has_validation() && !body.fails);
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
@@ -808,7 +810,7 @@ impl Maker {
             must_use,
             track_caller,
         } = FnAttrs::of(
-            self.form_panics(body.panics, Translation::Pass),
+            self.form_panics(body.panics, body.fails, Translation::Pass),
             Output::Value,
         );
         let doc = self
@@ -880,7 +882,7 @@ impl Maker {
             Check::Validate,
             OnInvalid::Err(self.rejected(quote! { it })),
         );
-        let track_caller = self.track_write();
+        let track_caller = self.track_rejecting_write();
         return quote! {
             #[inline(always)]
             #track_caller
@@ -933,7 +935,10 @@ impl Maker {
         let FnAttrs {
             must_use,
             track_caller,
-        } = FnAttrs::of(self.form_panics(false, translation), Output::Value);
+        } = FnAttrs::of(
+            self.form_panics(false, fails, translation),
+            Output::Value,
+        );
         return quote! {
             #must_use
             #[inline(always)]
@@ -966,7 +971,7 @@ impl Maker {
             Check::Validate,
             OnInvalid::Err(invalid),
         );
-        let track_caller = self.track_write();
+        let track_caller = self.track_rejecting_write();
         return quote! {
             #[inline(always)]
             #track_caller

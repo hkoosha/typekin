@@ -810,11 +810,6 @@ mod tests {
     }
 
     #[test]
-    fn friend_without_capabilities_generates_no_constructor() {
-        assert_no_associated_fn!(CapabilityFreeFriendText, of);
-    }
-
-    #[test]
     fn empty_friend_list_generates_no_constructor() {
         assert_no_associated_fn!(NoFriendText, of);
     }

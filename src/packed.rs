@@ -86,6 +86,7 @@ use crate::zz_lib::{
     Named as _,
     Output,
     Site,
+    derive_attr,
     lint_scope,
     one_or_list,
     parse_choice,
@@ -647,9 +648,10 @@ impl Maker {
         let derive_clone =
             self.cfg.konst.derive(quote! { ::core::clone::Clone });
         let derive_eq = self.int.derive_partial_eq(false);
+        let derive_copy = derive_attr(quote! { ::core::marker::Copy });
         return quote! {
             #[repr(transparent)]
-            #[derive(::core::marker::Copy)]
+            #derive_copy
             #derive_clone
             #derive_eq
         };
@@ -841,9 +843,12 @@ impl Maker {
                 #vis #name: #ty,
             };
         });
+        let derive = derive_attr(quote! {
+            ::core::clone::Clone, ::core::marker::Copy #debug #eq #hash
+        });
         return quote! {
             #[doc = #doc]
-            #[derive(::core::clone::Clone, ::core::marker::Copy #debug #eq #hash)]
+            #derive
             #visibility struct #values {
                 #(#fields)*
             }

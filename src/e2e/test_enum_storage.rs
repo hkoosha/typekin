@@ -127,8 +127,8 @@ mod construction {
     }
 
     #[test]
-    #[should_panic(expected = "Guarded: value outside the stored range")]
-    fn value_outside_the_hull_panics_where_validation_skips() {
+    #[should_panic(expected = "Guarded: value not in 1..10 & !{3}")]
+    fn value_outside_the_hull_is_rejected_where_validation_skips() {
         let outside = loose_outside(200);
 
         let _ = Guarded::of(outside);

@@ -862,7 +862,7 @@ impl Maker {
             Check::Validate,
             OnInvalid::Err(invalid),
         );
-        let track_caller = self.track_write();
+        let track_caller = self.track_rejecting_write();
         return quote! {
             #[doc(hidden)]
             #[inline(always)]

@@ -20,6 +20,7 @@ use crate::zz_lib::{
     Failure,
     Konst,
     Konsts,
+    derive_attr,
     unit_error,
 };
 use crate::zz_values::Num;
@@ -78,7 +79,7 @@ impl Maker {
         visibility: &Visibility,
     ) -> TokenStream {
         let el = &self.el;
-        let derive = match self.num {
+        let derive = derive_attr(match self.num {
             Num::Int(_) => quote! {
                 ::core::clone::Clone,
                 ::core::marker::Copy,
@@ -92,7 +93,7 @@ impl Maker {
                 ::core::fmt::Debug,
                 ::core::cmp::PartialEq
             },
-        };
+        });
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::TryMake]));
         let doc = format!(
             " Why a [`{}`] could not be built.",
@@ -132,7 +133,7 @@ impl Maker {
         }
         return quote! {
             #[doc = #doc]
-            #[derive(#derive)]
+            #derive
             #visibility enum #error {
                 #variants
             }

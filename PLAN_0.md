@@ -1,56 +1,58 @@
 # PLAN_0: open loose ends, consolidated
 
-## 1. Open
+Status (2026-11-29): every item is closed. What each became:
 
-Each item says what is missing, not how to fix it.
+## 1. Closed
 
 ### 1.1 Missing diagnostics
 
-- **Friend flags that break the protocol.** `without = friend_seal`,
-  `without = friendzone_seal` and `without = friendzone_friend_make` are
-  accepted, and the expansion then fails in rustc ("cannot find trait `Seal` in
-  this scope", "cannot find trait `Make`", "the trait bound `A: Seal` is not
-  satisfied") with no typekin diagnostic. Reproduced on 2026-11-29 in a scratch
-  crate. `without = self_friend_make` compiles. (`arena/todo1`; its other half,
-  `without = fn_math_X`, is now "unknown flag".)
-- **Text friends without capabilities.** `friend = convert(Source)` (no
-  `-> ...`) is accepted on text and generates nothing
-  (`CapabilityFreeFriendText`, `src/e2e/fx_text.rs`); text's capability default
-  is empty. AGENTS.md asks for a diagnostic instead of silently accepted
-  configuration. (`PLAN.md`)
+- **Friend flags that break the protocol.** Turning off `friend_seal`,
+  `friendzone_seal` or a `friendzone_friend_*` flag while something still uses
+  what it removes is an error at the flag (`Maker::reject_broken_protocol`,
+  `src/integral_friend.rs`; ADR 0008). `friendzone_friend_math_ops`, `_math_bit`
+  and `_rel` broke the expansion the same way and are covered too. Tests:
+  `src/unit/t_integral.rs` (`friend_seal_is_needed_by_…` and siblings).
+- **Text friends without capabilities.** An error at the source type
+  (`src/text.rs` `parse_friends`; ADR 0021, ADR 0008). The e2e fixture
+  `CapabilityFreeFriendText` and its test are gone; test:
+  `src/unit/t_text.rs` `rejects_friend_without_capabilities_at_its_source`.
 
 ### 1.2 Diagnostic placement
 
-- **"unknown attribute" points at the value.** `zz_lib::parse_inner` reports it
-  at `stream.span()`, after the `=`, while `here` holds the key's span (code
-  reading, `src/zz_lib.rs`). (`arena/todo0`)
+- **"unknown attribute" points at the key** (`zz_lib::parse_inner`). Test:
+  `src/unit/t_integral.rs` `reports_unknown_attribute_at_its_key`.
 
 ### 1.3 Generated code
 
-- **`#[track_caller]` on functions that no longer panic.** Under
-  `unsafe_code = deny`, a validated `NonZero` wrapper's `try_make` and `_or_err`
-  keep `#[track_caller]`, though zero now goes into their `Err`.
-  `zz_lib::FnAttrs` asks for it only where the body can panic. (`PLAN.md`)
-- **Enum storage's zero-free construction.** Enum storage's `__typekin_store`
-  still returns an `Option` that validated construction unwraps separately; it
-  could join the validation's rejection as `NonZero` now does. Measure with the
-  `asm_case_*` probes; the default output changes broadly. (`PLAN.md`)
-- **Prelude coverage gaps.** Attribute names (`derive`, `inline`, `repr`, `doc`)
-  stay bare; built-ins cannot be shadowed silently, but `derive` could be. Text
-  with `std = false` is not in the shadowing fixture
-  (`src/e2e/fx_shadowed_prelude.rs`), because the fast `e2e` crate has no
-  `extern crate alloc`. (`PLAN.md`)
+- **`#[track_caller]`.** Constructors that return a rejected value as `Err`
+  (`try_make`, `try_map`, `_or_err`, friend `try_make`, a `typekin` friend's
+  own, operator forms passing a failure on) drop it where the storage refuses
+  into that `Err` (`Maker::rejecting_write_panics`; ADR 0039). Test:
+  `track_caller_leaves_constructors_whose_storage_refuses_into_err`.
+- **Enum storage's zero-free construction.** `StoragePlan::refusable` covers
+  enum storage: validated construction joins `__typekin_store`'s `None` to
+  validation's rejection. Measured: identical at opt-level 3, never longer and
+  shorter at 1 and s under `unsafe_code = deny`; the assembly cases pass
+  unchanged (ADR 0038).
+- **Prelude coverage gaps.** `derive`/`derive_const` are emitted by path
+  (`zz_lib::derive_attr`); the shadowing fixture shadows `derive` and holds a
+  `text(std = false)` item through the `e2e` crate's `extern crate alloc` (ADR
+  0016).
 
 ### 1.4 Documentation
 
-- **Arena citations in ADRs.** ADRs 0010 and 0012 cite plans that live only in
-  the arena repository's own history, which no `master@<sha>:` form reaches.
-  (`PLAN.md`)
+- **Arena citations in ADRs.** The plans ADRs 0010 and 0012 cite are archived
+  as `arena/fin/PLAN_FACETS.md` and `arena/fin/PLAN_GENERICS.md` and pinned
+  with the `arena@<sha>:<file>` form; ADR 0016's arena copies are pinned the
+  same way.
 
 ### 1.5 Open question
 
-- **Should `circular` drop its linear conversions, as it drops ordering?** Its
-  preset turns off the restricted math and `ORDERING`
-  (`src/zz_profile_integral.rs`, `PROFILES`); `into_*`, `Into` and the
-  `try_into_*` stay. (`arena/todo1`)
+- **`circular` keeps its linear conversions** (the user's answer; ADR 0011,
+  rejected alternatives).
 
+## 2. Stale expansions
+
+Every checked-in `examples/*_exp.rs` is stale (derives by path; enum storage
+and `#[track_caller]` changes where they apply). Regenerate with the
+`just <name>-expand` recipes once development is confirmed done.

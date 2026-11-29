@@ -59,6 +59,7 @@ use crate::zz_lib::{
     Named as _,
     Output,
     TEXT_LINTS,
+    derive_attr,
     lint_scope,
     reject_generics,
     repr_transparent,
@@ -249,6 +250,12 @@ impl Cfg {
 
         for friend in zz::one_or_list::<Friend>(input)? {
             TEXT.check(&friend)?;
+            if friend.capabilities.is_empty() {
+                return friend.ty.path().fail(
+                    "a text friend without capabilities generates nothing; \
+                    declare `conversion(Type) -> Make`",
+                );
+            }
             let has_make = friend.has(Capability::Make);
 
             if has_make && friend.conv.is_none() && friend.typekin.is_none() {
@@ -1577,7 +1584,7 @@ impl TextMaker {
             .cfg
             .flags
             .has(TextFlag::Clone)
-            .then(|| quote! { #[derive(::core::clone::Clone)] });
+            .then(|| derive_attr(quote! { ::core::clone::Clone }));
         let error =
             self.ekran_error(&envelope.beside()).map(|(error, name)| {
                 envelope.export(envelope.declared().clone(), name);

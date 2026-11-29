@@ -347,7 +347,8 @@ constness, and runtime cost as API behavior.
   and `Wrapping` storage under a const `==` (`Wrapping`'s `PartialEq` is not
   const) keep comparing with themselves as a `Rel` friend.
 - Text recognizes `Make` and `typekin` `Make` friends; it always compares with
-  itself, so a `Rel` friend is an error. Bitflag's root friend protocol controls
+  itself, so a `Rel` friend is an error, and so is a friend without
+  capabilities. Bitflag's root friend protocol controls
   enum-left operations; its nested integral friends control value operations and
   use integral capabilities, `Within` included.
 - Float friends: `Math` implies `Make` only; `Bit` and `Within` are rejected.
@@ -516,9 +517,11 @@ constness, and runtime cost as API behavior.
   test; transitively over generated callers, a proof's `debug_assert!`
   excluded), and `#[must_use]` on every inherent function that returns a value
   whose type is not itself `#[must_use]` (`Result`, `impl Iterator`).
-- Use `::core` in generated code where possible. Text chooses `::std` by default
-  and `::alloc` with `std = false`; the latter must remain usable in a `no_std`
-  consumer with `extern crate alloc` and an unqualified `String` in scope.
+- Use `::core` in generated code where possible, also for prelude names and
+  `derive` (`zz_lib::derive_attr`), which callers can shadow
+  (`fx_shadowed_prelude.rs`). Text chooses `::std` by default and `::alloc`
+  with `std = false`; the latter must remain usable in a `no_std` consumer with
+  `extern crate alloc` and an unqualified `String` in scope.
 - Avoid hidden allocation, copying, and dynamic dispatch. Text may allocate when
   its underlying `String` operation requires it; caller callbacks and Serde
   backends are outside generated-code allocation guarantees.
@@ -743,9 +746,10 @@ Test behavior at the layer where it is observable:
   `--no-default-features` runs the fast set and a plain `cargo test` runs
   everything. Every inline test module in a `test_*.rs` file carries
   `#[cfg(test)]`. A test needing an extra condition moves into an inline module
-  that adds it (`mod pointer_width_64`). Apart from those `cfg`s and its
-  crate-level `#![…]` attributes, `src/e2e/mod.rs` only declares modules and
-  re-exports the machinery.
+  that adds it (`mod pointer_width_64`). Apart from those `cfg`s, its
+  crate-level `#![…]` attributes, and `extern crate alloc` (for
+  `text(std = false)`), `src/e2e/mod.rs` only declares modules and re-exports
+  the machinery.
 - Every test lives in an inline module of its `test_*.rs` file, even a module
   with a single test; no test function sits at the file's top level. Group tests
   with modules rather than separator comments: a section that would get a

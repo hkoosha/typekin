@@ -124,8 +124,11 @@ and output conversion.
 
 ## Sources
 
-- omp session 01a1737e (2026-10-25); arena git commits (`git -C arena log`)
-- arena git `1847020`, `d74f084`, `d2a8c3e`, `d01798b` (arena's plan file; the
-  implicit default facet appears in `d2a8c3e`)
+- omp session 01a1737e (2026-10-25)
+- the facets plan "Per-operand integral facets", archived as
+  `arena/fin/PLAN_FACETS.md` from `arena@d01798b:PLAN.md` (a commit of the
+  arena repository: `git -C arena show d01798b:PLAN.md`); earlier versions are
+  `arena@1847020:PLAN.md`, `arena@d74f084:PLAN.md` and `arena@d2a8c3e:PLAN.md`,
+  where the implicit default facet first appears
 - omp sessions 01a173f8 (2026-10-25), 01a16f65 (2026-10-24), 01a173b7
   (2026-10-25)

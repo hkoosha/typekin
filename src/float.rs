@@ -186,7 +186,7 @@ impl Maker {
             return TokenStream::new();
         };
         let FnAttrs { track_caller, .. } = FnAttrs::of(
-            self.form_panics(body.panics, translation),
+            self.form_panics(body.panics, body.fails, translation),
             Output::Unmarked,
         );
         return match self.passed_failure(body.fails, translation) {

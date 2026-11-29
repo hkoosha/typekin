@@ -112,7 +112,10 @@ macro_rules! writeln {
 /// Declares an item for every prelude name except `String`, which a text
 /// item's field must name unqualified. Each trait has a required method, so
 /// an impl of the shadow fails to compile; the derive macros are shadowed by
-/// an attribute macro, which `derive` rejects.
+/// an attribute macro, which `derive` rejects, and so is `derive` itself,
+/// which then rejects a bare derive's list. Caller items here derive by
+/// full path; a `#[derive(Default)]` below a typekin attribute is consumed
+/// before it resolves.
 macro_rules! shadow_prelude_except_string {
     () => {
         mod alloc {}
@@ -233,6 +236,7 @@ macro_rules! shadow_prelude_except_string {
 
         use ::typekin::{
             integral as Clone,
+            integral as derive,
             integral as Copy,
             integral as Debug,
             integral as Default,
@@ -475,7 +479,7 @@ pub(crate) mod shadowed {
         pub(crate) percent: Percent,
     }
 
-    #[derive(::core::clone::Clone, ::core::marker::Copy)]
+    #[::core::prelude::v1::derive(::core::clone::Clone, ::core::marker::Copy)]
     pub(crate) struct Reader(pub(crate) u16);
 
     pub(crate) fn reader_parts(reader: Reader) -> (u32, u8) {
@@ -494,7 +498,7 @@ pub(crate) mod shadowed {
         ],
         scope = document_protocol,
     )]
-    #[derive(::core::clone::Clone, ::core::marker::Copy)]
+    #[::core::prelude::v1::derive(::core::clone::Clone, ::core::marker::Copy)]
     pub(crate) struct Document {
         pub(crate) id: u32,
         pub(crate) access: u8,
@@ -581,4 +585,7 @@ pub(crate) mod shadowed_text {
 
     #[typekin::text(enforcement = lax, valid = is_slug)]
     pub(crate) struct LaxSlug(String);
+
+    #[typekin::text(std = false, valid = is_slug, with = serde)]
+    pub(crate) struct AllocSlug(String);
 }

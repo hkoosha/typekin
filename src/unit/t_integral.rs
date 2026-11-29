@@ -99,12 +99,7 @@ mod tests {
         input: &str,
         source: &str,
     ) -> String {
-        let config = parse_test_config(input);
-        let item = syn::parse_str::<syn::ItemStruct>(source);
-        assert!(item.is_ok(), "{source}");
-        let expansion = ekran(Box::new(config), item.unwrap());
-        assert!(expansion.is_err(), "{input}: {source}");
-        return expansion.unwrap_err().to_string();
+        return item_failure(input, source).to_string();
     }
 
     #[test]
@@ -1995,6 +1990,20 @@ mod tests {
     }
 
     #[test]
+    fn reports_unknown_attribute_at_its_key() {
+        let input = "konst = none, trait_seal = OtherSeal";
+        let this = syn::parse_str::<Cfg>(input);
+        let error = this.unwrap_err();
+
+        assert_eq!(error.to_string(), "unknown attribute", "{input}");
+        assert_eq!(
+            error.span().start().column,
+            input.find("trait_seal").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
     fn rejects_duplicate_with_display_flags() {
         let input = "
             konst = none,
@@ -2284,6 +2293,34 @@ mod tests {
         );
     }
 
+    #[test]
+    fn track_caller_leaves_constructors_whose_storage_refuses_into_err() {
+        let source = "struct Count(u32);";
+        let input = "konst = none, unsafe_code = deny, domain = 1..";
+        let non_zero = item_expansion(input, source).to_string();
+        let fallible = "konst = none, unsafe_code = deny, domain = 1.., \
+            panic_at = nothing";
+        let reporting = item_expansion(fallible, source).to_string();
+        let enumerated = "konst = none, domain = 1..=10";
+        let enum_storage = item_expansion(enumerated, source).to_string();
+
+        let try_make = head_of(&non_zero, "try_make");
+        let or_panic = head_of(&non_zero, "_or_panic");
+        let or_err = head_of(&reporting, "_or_err");
+        let enum_try_make = head_of(&enum_storage, "try_make");
+
+        assert!(
+            !try_make.contains("# [track_caller]"),
+            "{input}: {try_make}"
+        );
+        assert!(or_panic.contains("# [track_caller]"), "{input}: {or_panic}");
+        assert!(!or_err.contains("# [track_caller]"), "{fallible}: {or_err}");
+        assert!(
+            !enum_try_make.contains("# [track_caller]"),
+            "{enumerated}: {enum_try_make}"
+        );
+    }
+
     /// The error of expanding `source` under `input`, span included.
     fn item_failure(
         input: &str,
@@ -2420,5 +2457,84 @@ mod tests {
             "{stable}"
         );
         assert!(konst.contains(&format!("const {impl_default}")), "{konst}");
+    }
+
+    /// `failure` lies at `flag` in `input`.
+    fn assert_fails_at(
+        failure: &syn::Error,
+        input: &str,
+        flag: &str,
+    ) {
+        assert_eq!(
+            failure.span().start().column,
+            input.find(flag).unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn friend_seal_is_needed_by_the_wrappers_own_friendship() {
+        let input = "without = friend_seal";
+        let failure = item_failure(input, "struct Count(u32);");
+
+        assert_eq!(
+            failure.to_string(),
+            "`friend_seal` removes the friend protocol's seal impl for the \
+            wrapper, which the wrapper's own `Make` friendship needs",
+        );
+        assert_fails_at(&failure, input, "friend_seal");
+    }
+
+    #[test]
+    fn friendzone_seal_is_needed_by_the_protocol_traits() {
+        let input = "without = friendzone_seal";
+        let failure = item_failure(input, "struct Count(u32);");
+
+        assert_eq!(
+            failure.to_string(),
+            "`friendzone_seal` removes the friend protocol's seal, which the \
+            `Make` trait needs",
+        );
+        assert_fails_at(&failure, input, "friendzone_seal");
+    }
+
+    #[test]
+    fn friendzone_friend_make_is_needed_by_of() {
+        let input = "without = [self_friend_make, friendzone_friend_make]";
+        let failure = item_failure(input, "struct Count(u32);");
+
+        assert_eq!(
+            failure.to_string(),
+            "`friendzone_friend_make` removes the friend protocol's `Make` \
+            trait, which `fn_conv_of` needs",
+        );
+        assert_fails_at(&failure, input, "friendzone_friend_make");
+    }
+
+    #[test]
+    fn friendzone_friend_math_ops_is_needed_by_friend_operands() {
+        let input = "
+            without = [self_friend_math_ops, friendzone_friend_math_ops]
+        ";
+        let failure = item_failure(input, "struct Count(u32);");
+
+        assert_eq!(
+            failure.to_string(),
+            "`friendzone_friend_math_ops` removes the friend protocol's \
+            `Math` trait, which `math_add` needs",
+        );
+    }
+
+    #[test]
+    fn friendzone_friend_rel_is_needed_by_a_rel_friend() {
+        let input = "without = friendzone_friend_rel";
+        let failure = item_failure(input, "struct Count(u32);");
+
+        assert_eq!(
+            failure.to_string(),
+            "`friendzone_friend_rel` removes the friend protocol's `Rel` \
+            trait, which the `Rel` friend `u32` needs",
+        );
+        assert_fails_at(&failure, input, "friendzone_friend_rel");
     }
 }

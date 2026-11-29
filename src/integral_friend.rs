@@ -30,6 +30,7 @@ use crate::integral_compute::{
     OpRef,
 };
 use crate::integral_impls::SlotForm;
+use crate::zz_flags::Flag as _;
 use crate::zz_friend::{
     Capability,
     Construction,
@@ -66,6 +67,16 @@ use crate::zz_values::{
 
 /// Integral friend capabilities are validated: each has a protocol trait.
 const TRAITS: &str = "integral friend capabilities are validated";
+
+/// The friend protocol's capability traits that integral declares, each
+/// with the `friendzone_friend_*` flag that declares it, in declaration
+/// order. `Within`'s trait follows `Make`'s flag.
+const PROTOCOL_TRAITS: &[(IntegralFlag, Capability)] = &[
+    (IntegralFlag::FriendzoneFriendMake, Capability::Make),
+    (IntegralFlag::FriendzoneFriendMathOps, Capability::Math),
+    (IntegralFlag::FriendzoneFriendMathBit, Capability::Bit),
+    (IntegralFlag::FriendzoneFriendRel, Capability::Rel),
+];
 
 /// How the impls of one slot take its right-hand side.
 struct RhsSide {
@@ -368,6 +379,7 @@ impl Maker {
         }
 
         self.add_safe_cast_make_friends();
+        self.reject_broken_protocol()?;
 
         return Ok(());
     }
@@ -925,32 +937,120 @@ impl Maker {
         let friends = &self.ctx.cfg.friends;
         let within = flags.has(IntegralFlag::FriendzoneFriendMake)
             && any_friend_has(friends, Capability::Within);
-        return [
-            (
-                flags.has(IntegralFlag::FriendzoneFriendMake),
-                Capability::Make,
-            ),
-            (
-                flags.has(IntegralFlag::FriendzoneFriendMathOps),
-                Capability::Math,
-            ),
-            (
-                flags.has(IntegralFlag::FriendzoneFriendMathBit),
-                Capability::Bit,
-            ),
-            (
-                flags.has(IntegralFlag::FriendzoneFriendRel),
-                Capability::Rel,
-            ),
-            (within, Capability::Within),
-        ]
-        .into_iter()
-        .filter_map(|(enabled, capability)| enabled.then_some(capability))
-        .filter_map(|capability| {
-            let name = self.emitted_trait(capability)?;
-            return Some(ProtocolCapability { capability, name });
-        })
-        .vec();
+        return PROTOCOL_TRAITS
+            .iter()
+            .map(|&(flag, capability)| (flags.has(flag), capability))
+            .chain([(within, Capability::Within)])
+            .filter_map(|(enabled, capability)| enabled.then_some(capability))
+            .filter_map(|capability| {
+                let name = self.emitted_trait(capability)?;
+                return Some(ProtocolCapability { capability, name });
+            })
+            .vec();
+    }
+
+    /// The protocol parts a `without` removes must be unused, since
+    /// `emit_protocol` emits the rest as it is: a capability trait (one of
+    /// `PROTOCOL_TRAITS`) is used by a friend holding it, a root slot
+    /// dispatching on it, or `of` (`Make`); the wrapper's own seal impl
+    /// (`friend_seal`) by its own friendship; the seal (`friendzone_seal`)
+    /// by every declared trait and by that impl.
+    fn reject_broken_protocol(&self) -> syn::Result<()> {
+        let cfg = &self.ctx.cfg;
+        let removed = |flag: IntegralFlag, part: String, user: String| {
+            let flag_name = flag.name();
+            return cfg.explicit_span(flag).fail(format!(
+                "`{flag_name}` removes the friend protocol's {part}, which \
+                {user} needs"
+            ));
+        };
+        for &(flag, capability) in PROTOCOL_TRAITS {
+            if cfg.flags.has(flag) || self.emitted_trait(capability).is_none() {
+                continue;
+            }
+            if let Some(user) = self.protocol_trait_user(capability) {
+                let part = format!("`{}` trait", capability.name());
+                return removed(flag, part, user);
+            }
+        }
+
+        let own = cfg
+            .friends
+            .iter()
+            .filter(|it| self.target.is_target(it.ty.path()))
+            .flat_map(|it| self.emitted_capabilities(it.capabilities.iter()))
+            .next();
+        if !cfg.flags.has(IntegralFlag::FriendSeal)
+            && let Some((_, capability)) = own
+        {
+            let user =
+                format!("the wrapper's own `{}` friendship", capability.name());
+            return removed(
+                IntegralFlag::FriendSeal,
+                "seal impl for the wrapper".to_string(),
+                user,
+            );
+        }
+
+        if cfg.flags.has(IntegralFlag::FriendzoneSeal) {
+            return Ok(());
+        }
+        let user = self
+            .protocol_capabilities()
+            .first()
+            .map(|it| format!("the `{}` trait", it.name))
+            .or_else(|| {
+                let flag = IntegralFlag::FriendSeal;
+                return cfg
+                    .flags
+                    .has(flag)
+                    .then(|| format!("`{}`", flag.name()));
+            });
+        return match user {
+            Some(user) => {
+                removed(IntegralFlag::FriendzoneSeal, "seal".to_string(), user)
+            }
+            None => Ok(()),
+        };
+    }
+
+    /// What uses `capability`'s protocol trait, the first found: a friend
+    /// holding it, a root slot dispatching on its friends, or `of` and
+    /// `try_of` (`Make`).
+    fn protocol_trait_user(
+        &self,
+        capability: Capability,
+    ) -> Option<String> {
+        let cfg = &self.ctx.cfg;
+        if let Some(friend) = cfg.friends.iter().find(|it| it.has(capability)) {
+            let path = friend.ty.path();
+            return Some(match self.target.is_target(path) {
+                true => format!(
+                    "the wrapper's own `{}` friendship",
+                    capability.name(),
+                ),
+                false => format!(
+                    "the `{}` friend `{}`",
+                    capability.name(),
+                    quote! { #path },
+                ),
+            });
+        }
+        let dispatching = OPS.iter().find(|operator| {
+            return cfg.slots.of(operator.op).iter().any(|slot| {
+                return matches!(
+                    slot.rhs,
+                    RhsKind::Friend(it) if it == capability,
+                );
+            });
+        });
+        if let Some(operator) = dispatching {
+            let flag = IntegralFlag::of_op(operator.op).math;
+            return Some(format!("`{}`", flag.name()));
+        }
+        let of = IntegralFlag::FnConvOf;
+        return (capability == Capability::Make && cfg.flags.has(of))
+            .then(|| format!("`{}`", of.name()));
     }
 
     /// The protocol trait of `capability`, unless facets dispatch operators.
@@ -1080,18 +1180,20 @@ impl Maker {
     }
 
     /// Whether `friend`'s `make` (or `try_make`) can panic, by the
-    /// constructor it calls. `_or_err`, where construction reports failure,
-    /// and the constructor of a `Within` friend only write the storage;
-    /// every other friend goes through `_or_panic`.
+    /// constructor it calls. `_or_err` (or a `typekin` friend's own), where
+    /// construction reports failure, can panic only in the storage's write
+    /// test, and the constructor of a `Within` friend only writes the
+    /// storage; every other friend goes through `_or_panic`.
     fn make_panics(
         &self,
         friend: &Friend,
     ) -> bool {
-        let writes =
-            self.fixed_form().is_none() || friend.has(Capability::Within);
-        return match writes {
-            true => self.storage.write_panics(),
-            false => self.validation_panics(),
+        if friend.has(Capability::Within) {
+            return self.storage.write_panics();
+        }
+        return match self.fixed_form() {
+            None => self.rejecting_write_panics(),
+            Some(_) => self.validation_panics(),
         };
     }
 

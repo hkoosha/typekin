@@ -13,6 +13,10 @@
 #![feature(negative_impls)]
 #![feature(step_trait)]
 
+// `::alloc` for `text(std = false)` in a `std` crate
+// (`fx_shadowed_prelude.rs`).
+extern crate alloc;
+
 pub use machinery::alloc::*;
 pub use machinery::asm::*;
 pub use machinery::asserts::*;

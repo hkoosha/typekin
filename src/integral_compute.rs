@@ -236,15 +236,20 @@ impl Maker {
     /// Whether a form can panic that computes a body which `computes` says
     /// can and builds `Self` from the result as `translation` says: in the
     /// computation, on an invalid value (`Unwrap`), or in the storage's
-    /// test for zero. A proof's `debug_assert!` does not count.
+    /// write test, which `_or_err` (a body that `fails`, passed on) can
+    /// join to its rejection. A proof's `debug_assert!` does not count.
     pub(crate) fn form_panics(
         &self,
         computes: bool,
+        fails: bool,
         translation: Translation,
     ) -> bool {
-        return computes
-            || matches!(translation, Translation::Unwrap)
-            || self.storage.write_panics();
+        let writes = match (translation, fails) {
+            (Translation::Unwrap, _) => return true,
+            (Translation::Pass, true) => self.rejecting_write_panics(),
+            (Translation::Pass, false) => self.storage.write_panics(),
+        };
+        return computes || writes;
     }
 
     /// Whether a forward's result can fail. A raw result is never invalid;

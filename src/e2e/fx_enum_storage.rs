@@ -50,7 +50,8 @@ pub(crate) struct Thousand(u16);
 pub(crate) struct Loose(u8);
 
 /// The friend's domain implies `1..10`, which validation then skips; the
-/// storage still rejects what lies outside the hull.
+/// storage still refuses what lies outside the hull, into validation's
+/// rejection.
 #[typekin::integral(domain = 1..10 & !{3}, friend = typekin _(Loose) -> Make)]
 pub(crate) struct Guarded(u8);
 

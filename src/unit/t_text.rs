@@ -203,6 +203,24 @@ mod tests {
     }
 
     #[test]
+    fn rejects_friend_without_capabilities_at_its_source() {
+        let input = "friend = convert(Source)";
+        let this = syn::parse_str::<Cfg>(input);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "a text friend without capabilities generates nothing; declare \
+            `conversion(Type) -> Make`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("Source").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
     fn rejects_non_identifier_friend_capability() {
         let input = "
             friend = convert(Source) -> [Make, 1]

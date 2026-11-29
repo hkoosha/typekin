@@ -239,15 +239,6 @@ pub(crate) struct EmptyStringOnly(String);
 #[typekin::text(konst = none, valid = is_slug)]
 pub(crate) struct ValidatedSlug(String);
 
-pub(crate) struct UnlistedSource(pub(crate) String);
-
-pub(crate) fn unlisted_text(source: UnlistedSource) -> String {
-    return source.0;
-}
-
-#[typekin::text(friend = unlisted_text(UnlistedSource))]
-pub(crate) struct CapabilityFreeFriendText(String);
-
 #[typekin::text(friend = [], valid = is_slug)]
 pub(crate) struct NoFriendText(String);
 

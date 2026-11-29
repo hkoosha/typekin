@@ -169,7 +169,7 @@ type pair and carries no permissions.
 - Root `Bit` implies `Make`, validated like any `Make` (ADR 0040); the other
   implications are confirmed as they are (ADR 0040's table).
 
-## Amendment 2026-11-29: text `Rel` rejected, `constructor` removed
+## Amendment 2026-11-29: text `Rel` rejected, `constructor` removed, protocol flags
 
 - Text always generates `PartialEq`, `Eq`, `PartialOrd` and `Ord` with itself,
   so a text `Rel` friend (self-only until now) changed nothing and was silently
@@ -178,6 +178,20 @@ type pair and carries no permissions.
   `self_only` column of `CapabilityPolicy`, which only text's `Rel` used, is
   gone.
 - `#[typekin::constructor]` is removed (ADR 0014); `friends` keeps its `of`.
+- **Protocol flags that break the protocol are errors.** The integral flags
+  that declare the protocol (`friendzone_seal`, `friend_seal`, and
+  `friendzone_friend_{make,math_ops,math_bit,rel}` for `Make`, `Math`, `Bit`,
+  `Rel`) used to be accepted off while something still needed their item, and
+  rustc then failed inside the expansion. Turning one off is now an error at
+  the flag when anything uses what it removes: a capability trait by a friend
+  holding it (built-in friends included), an operator dispatching on its
+  friends (`math_add`, …), or `of` (`fn_conv_of`) for `Make`; the wrapper's
+  own seal impl by its own friendship; the seal by any declared trait or that
+  impl (`Maker::reject_broken_protocol`). With every user gone they stay
+  accepted, as `without = [friendzone_friend_rel, self_friend_rel]` is.
+- **Text friends need a capability.** Text's default capability list is
+  empty, so `friend = convert(Source)` generated nothing; it is now an error
+  at the source type (ADR 0021).
 
 ## Sources
 

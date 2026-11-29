@@ -167,6 +167,12 @@ setting became on by default (amendment below); "the opt-in" below means
   2, 3 and s). Constructors without a check in every build (`_proven`,
   `_within`, `lax`'s guarded checks, built results) keep the panicking
   `NonZeroX::new` ("zero cannot be stored").
+- **`#[track_caller]` follows.** A constructor that returns a rejected value
+  as `Err` (`try_make`, `try_map`, `_or_err`, a friend's `Make::try_make`, a
+  `typekin` friend's own) cannot panic once the storage refuses into that
+  `Err` (`Maker::rejecting_write_panics`), so it no longer carries
+  `#[track_caller]` (`zz_lib::FnAttrs`). Enum storage refuses the same way
+  (ADR 0038).
 
 ## Sources
 
