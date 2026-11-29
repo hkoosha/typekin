@@ -1,5 +1,6 @@
 use proc_macro2::{
     Ident,
+    Literal,
     Span,
     TokenStream,
 };
@@ -17,6 +18,7 @@ use syn::{
 use crate::integral::Maker;
 use crate::integral_cfg::{
     IntegralFlag,
+    IntegralName,
     Translation,
     translate,
 };
@@ -33,6 +35,8 @@ use crate::zz_lib::{
     Output,
 };
 use crate::zz_values::{
+    F,
+    Num,
     Op,
     OpSpec,
 };
@@ -114,6 +118,61 @@ impl Maker {
             impl #impl_generics #ty #where_clause {
                 #(#consts)*
             }
+        };
+    }
+
+    /// A float type's `MIN` and `MAX`, the least and the greatest valid
+    /// number, built without validation; or why they are not found at
+    /// expansion.
+    pub(crate) fn float_bounds(&self) -> Result<TokenStream, String> {
+        let Num::Float(float) = self.num
+        else {
+            unreachable!("float bounds are a float's");
+        };
+        let domain = self.ctx.cfg.validation.float_domain();
+        let (least, greatest) =
+            domain.expect("a float domain is resolved").extremes()?;
+        let min = self.ctx.names.get(IntegralName::MinConst);
+        let max = self.ctx.names.get(IntegralName::MaxConst);
+        let least = self.construct_self(self.float_value(least, float));
+        let greatest = self.construct_self(self.float_value(greatest, float));
+        return Ok(quote! {
+            /// The smallest valid value.
+            pub const #min: Self = #least;
+            /// The largest valid value.
+            pub const #max: Self = #greatest;
+        });
+    }
+
+    /// `value`, a `float` value widened to `f64` exactly: the infinities
+    /// and the extreme finite values as `core` constants, else an exact
+    /// literal.
+    fn float_value(
+        &self,
+        value: f64,
+        float: F,
+    ) -> TokenStream {
+        let el = &self.el;
+        let max = match float {
+            F::F032 => f64::from(f32::MAX),
+            F::F064 => f64::MAX,
+        };
+        let magnitude = match value.abs() {
+            it if it == f64::INFINITY => {
+                quote! { ::core::primitive::#el::INFINITY }
+            }
+            it if it == max => quote! { ::core::primitive::#el::MAX },
+            it => {
+                let literal = match float {
+                    F::F032 => Literal::f32_unsuffixed(it as f32),
+                    F::F064 => Literal::f64_unsuffixed(it),
+                };
+                quote! { #literal }
+            }
+        };
+        return match value.is_sign_negative() {
+            true => quote! { -#magnitude },
+            false => magnitude,
         };
     }
 

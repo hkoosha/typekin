@@ -114,6 +114,30 @@ mod tests {
         );
     }
 
+    #[test]
+    fn domain_consts_reject_a_variant_of_the_same_name() {
+        let it = "integral = [domain = ..=3, with = domain_consts]";
+        let source = "#[repr(u8)] enum Level { Low = 1, MAX = 2 }";
+        let configuration = syn::parse_str::<Cfg>(it);
+        assert!(configuration.is_ok(), "{it}");
+        let item = syn::parse_str::<ItemEnum>(source);
+        assert!(item.is_ok(), "{source}");
+        let this = ekran(Box::new(configuration.unwrap()), item.unwrap());
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "`with = domain_consts` generates `LevelValue::MAX`, the name of \
+            this variant's constant; rename the variant or remove \
+            `with = domain_consts`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            source.find("MAX").unwrap(),
+            "{source}",
+        );
+    }
+
     const ROOT_VALUE_CAPABILITY: &str = "bitflag root friends only support `Bit`; declare value capabilities in `integral = [friend = ...]`";
 
     fn assert_root_capability_rejected(

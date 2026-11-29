@@ -2151,6 +2151,12 @@ pub(crate) enum IntegralName {
     StorageEnum,
     /// `FIRST`: a counter's lowest valid value.
     FirstConst,
+    /// `MIN`: the smallest valid value.
+    MinConst,
+    /// `MAX`: the largest valid value.
+    MaxConst,
+    /// `DOMAIN`: the domain as written.
+    DomainConst,
     /// `next`: the value after a counter's.
     NextFn,
     /// `saturating_next`: `next`, or the value itself where `next` fails.
@@ -2223,6 +2229,9 @@ impl NameKey for IntegralName {
             }
             Self::TypekinFn(index) => format!("_typekin_{index}"),
             Self::FirstConst => "FIRST".to_string(),
+            Self::MinConst => "MIN".to_string(),
+            Self::MaxConst => "MAX".to_string(),
+            Self::DomainConst => "DOMAIN".to_string(),
             Self::NextFn => "next".to_string(),
             Self::SaturatingNextFn => "saturating_next".to_string(),
             Self::Error => format!("{}Error", owner.unraw()),
@@ -2318,6 +2327,9 @@ pub(crate) enum IntegralFlag {
     FnNext,
     /// `saturating_next`: `next`, or `self` where `next` fails.
     FnSaturatingNext,
+    /// `MIN`, `MAX`, and `DOMAIN`: the domain as constants, where there is
+    /// one; `MIN` and `MAX` where they are found at expansion.
+    DomainConsts,
     // Float kind: on by default for floats (see `Kind::Float`), rejected
     // or opt-in for integers.
     MathNeg,
@@ -2408,6 +2420,7 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::First, "first"),
         FlagRow::off(Self::FnNext, "fn_next"),
         FlagRow::off(Self::FnSaturatingNext, "fn_saturating_next"),
+        FlagRow::on(Self::DomainConsts, "domain_consts"),
         FlagRow::off(Self::MathNeg, "math_neg"),
         FlagRow::off(Self::CoreFloat, "core_float"),
         FlagRow::off(Self::FloatMath, "float_math"),

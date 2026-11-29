@@ -27,5 +27,10 @@ fn main() {
     // `-0.0 == 0.0`, and both hash alike.
     assert_eq!(Unit::try_make(-0.0).unwrap(), Unit::try_make(0.0).unwrap());
 
+    // The domain as constants: its smallest and largest valid values.
+    assert_eq!(Unit::MIN.raw(), 0.0);
+    assert_eq!(Unit::MAX.raw(), 1.0);
+    assert_eq!(Unit::DOMAIN, "0.0..=1.0");
+
     println!("{half:.2} {quarter}");
 }

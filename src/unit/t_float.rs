@@ -1311,6 +1311,62 @@ mod tests {
     }
 
     #[test]
+    fn domain_consts_reject_a_lens() {
+        let input = "domain = abs in ..=1.0, with = domain_consts";
+        let source = "struct Small(f64);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "`MIN` and `MAX` need the smallest and the largest valid value \
+            at expansion time, but the domain uses `abs`; remove \
+            `with = domain_consts`",
+        );
+    }
+
+    #[test]
+    fn domain_consts_reject_multiples() {
+        let input = "domain = mul(0.5) & 0.0..=4.0, with = domain_consts";
+        let source = "struct Half(f64);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "`MIN` and `MAX` need the smallest and the largest valid value \
+            at expansion time, but the domain uses `mul`; remove \
+            `with = domain_consts`",
+        );
+    }
+
+    #[test]
+    fn domain_consts_reject_a_domain_of_only_nan() {
+        let input = "domain = is_nan, with = domain_consts";
+        let source = "struct Missing(f32);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "`MIN` and `MAX` need the smallest and the largest valid value \
+            at expansion time, but the domain admits only NaN; remove \
+            `with = domain_consts`",
+        );
+    }
+
+    #[test]
+    fn domain_consts_spell_infinity_through_core() {
+        let input = "domain = 0.0..";
+        let expansion = expansion_of(input, F::F064);
+
+        assert!(
+            expansion.contains(
+                "pub const MAX : Self = Self (:: core :: primitive :: f64 :: \
+                INFINITY) ;"
+            ),
+            "{expansion}"
+        );
+    }
+
+    #[test]
     fn rejects_unsafe_code() {
         let input = "unsafe_code = deny";
         let error = config_error(input);

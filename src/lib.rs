@@ -213,6 +213,23 @@ mod unit;
 /// `eq_ignore_ascii_case`, `escape_ascii`, and the validated
 /// `to_ascii_uppercase` and `to_ascii_lowercase`.
 ///
+/// A wrapper with a `domain` publishes it as constants: `DOMAIN`, the
+/// domain as written, and `MIN` and `MAX`, the smallest and the largest
+/// valid value (per pointer width for `usize` and `isize`), built without a
+/// runtime check. Typekin finds `MIN` and `MAX` at expansion, so beside
+/// `valid` callbacks, or for a domain it cannot bound (`count_ones in {3}`),
+/// only `DOMAIN` is generated, and an explicit `with = domain_consts` is an
+/// error. `without = domain_consts` removes all three.
+///
+/// ```
+/// #[typekin::integral(domain = 1..=10 | 20..=30)]
+/// struct Retries(u8);
+///
+/// assert_eq!(Retries::MIN.raw(), 1);
+/// assert_eq!(Retries::MAX.raw(), 30);
+/// assert_eq!(Retries::DOMAIN, "1..=10 | 20..=30");
+/// ```
+///
 /// `FLAG` is an integral generation, operation, friendship, storage, or
 /// `konst_*` flag. `Math` expands to `Make` and `Bit` for integral friends,
 /// and `Bit` implies `Make`; that `Make` validates the friend's value.
@@ -446,6 +463,11 @@ pub fn integral(
 ///   (`fn_round_ties_even`, `fn_is_nan`), as for integers.
 /// - `#[derive(Default)]` and `with = default_or_panic` build `+0.0`, as
 ///   integers build `0`.
+/// - `MIN` and `MAX` are the smallest and the largest valid number: the
+///   value next to an exclusive bound (`0.0..1.0` has
+///   `MAX == 1.0_f64.next_down()`), an infinity at an unbounded end, `+0.0`
+///   where both zeros are valid, never NaN. Domains with a function lens or
+///   `mul`, and `is_nan` alone, get only `DOMAIN`.
 ///
 /// ```
 /// #[typekin::float(konst = none)]
@@ -780,6 +802,10 @@ pub fn tree(
 /// type's error enum, and the value type's `FromStr` fails with
 /// `{Value}ParseError`; the enum's `FromStr` keeps `()`.
 /// Pointer-sized conversions follow the target width, as with [`integral`].
+/// The value type publishes `MIN`, `MAX`, and `DOMAIN` only with
+/// `with = domain_consts` in `integral = [..]`, since the variants'
+/// constants share their namespace; a variant of one of those names is
+/// then an error.
 #[proc_macro_attribute]
 pub fn bitflag(
     attr: proc_macro::TokenStream,

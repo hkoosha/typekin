@@ -14,4 +14,9 @@ fn main() {
     assert!(limit == 65535usize);
     assert_eq!(limit.into_u64(), 65535);
     assert_eq!(ReplyPayloadLimit::try_make(65535 * 2), Err(131070));
+
+    // The domain as constants: no restated range in messages or defaults.
+    assert_eq!(ReplyPayloadLimit::MAX, limit);
+    assert_eq!(ReplyPayloadLimit::MIN.raw(), 1);
+    println!("payload limit in {}", ReplyPayloadLimit::DOMAIN);
 }

@@ -44,6 +44,7 @@ use crate::zz_runner::{
 use crate::zz_values::{
     F,
     Int,
+    IntTy,
     N,
     Num,
     Width,
@@ -58,12 +59,28 @@ const BIT_PARTS: [N; 4] = [
     N::U064,
 ];
 
-/// A lowest value as `FIRST` spells it: the raw type's `MIN`, which reads
-/// the same at every pointer width, or a literal.
+/// A lowest or highest value as `FIRST`, `MIN`, and `MAX` spell it: the raw
+/// type's `MIN` or `MAX`, which read the same at every pointer width, or a
+/// literal.
 #[derive(Clone, Copy, PartialEq)]
-enum Lowest {
+enum Extreme {
     Min,
+    Max,
     Value(Int),
+}
+
+impl Extreme {
+    /// `value` of a type ranging over `ty`.
+    fn of(
+        value: Int,
+        ty: IntTy,
+    ) -> Self {
+        return match value {
+            it if it == ty.min => Self::Min,
+            it if it == ty.max => Self::Max,
+            it => Self::Value(it),
+        };
+    }
 }
 
 impl Maker {
@@ -679,29 +696,54 @@ impl Maker {
             return Ok(TokenStream::new());
         }
 
-        let repr = self.repr();
-        let mut lowest = [None; Width::COUNT];
-        for width in Width::ALL {
-            let value = match self.ctx.cfg.validation.lowest(repr, width) {
-                Ok(value) => value,
-                Err(why) => return self.first_error(&why),
-            };
-            lowest[width.index()] = value.map(|it| {
-                return match it == repr.at(width).min {
-                    true => Lowest::Min,
-                    false => Lowest::Value(it),
-                };
-            });
-        }
-
-        let el = &self.el;
+        let lowest = match self.extremes(false) {
+            Ok(lowest) => lowest,
+            Err(why) => return self.first_error(&why),
+        };
         let name = self.ctx.names.get(IntegralName::FirstConst);
-        return Ok(by_width_grouped(lowest)
+        return Ok(self.per_width_const(
+            &name,
+            " The lowest valid value.",
+            lowest,
+        ));
+    }
+
+    /// The lowest (or `highest`) value validation admits at each pointer
+    /// width, `None` where it admits none; or why it has no form.
+    fn extremes(
+        &self,
+        highest: bool,
+    ) -> Result<[Option<Extreme>; Width::COUNT], Opaque> {
+        let repr = self.repr();
+        let validation = &self.ctx.cfg.validation;
+        let mut extremes = [None; Width::COUNT];
+        for width in Width::ALL {
+            let value = match highest {
+                true => validation.highest(repr, width)?,
+                false => validation.lowest(repr, width)?,
+            };
+            extremes[width.index()] =
+                value.map(|it| Extreme::of(it, repr.at(width)));
+        }
+        return Ok(extremes);
+    }
+
+    /// `pub const {name}: Self`, one per distinct value of `values`, behind
+    /// the pointer widths that have it, built without validation.
+    fn per_width_const(
+        &self,
+        name: &Ident,
+        doc: &str,
+        values: [Option<Extreme>; Width::COUNT],
+    ) -> TokenStream {
+        let el = &self.el;
+        return by_width_grouped(values)
             .into_iter()
             .filter_map(|(cfg, value)| {
                 let raw = match value? {
-                    Lowest::Min => quote! { #el::MIN },
-                    Lowest::Value(it) => {
+                    Extreme::Min => quote! { #el::MIN },
+                    Extreme::Max => quote! { #el::MAX },
+                    Extreme::Value(it) => {
                         let magnitude =
                             Literal::u128_unsuffixed(it.magnitude());
                         match it.is_negative() {
@@ -713,11 +755,11 @@ impl Maker {
                 let constructed = self.construct_self(raw);
                 return Some(quote! {
                     #cfg
-                    /// The lowest valid value.
+                    #[doc = #doc]
                     pub const #name: Self = #constructed;
                 });
             })
-            .merged());
+            .merged();
     }
 
     /// `FIRST` cannot be found where validation has no form: at the first
@@ -739,6 +781,76 @@ impl Maker {
             Some(domain) => domain.span.fail(message),
             None => Span::call_site().fail(message),
         };
+    }
+
+    /// `DOMAIN`, the domain as written, and `MIN` and `MAX`, the smallest
+    /// and the largest valid value, built without validation (integers at
+    /// each pointer width that has them, as `FIRST`). `MIN` and `MAX` are
+    /// left out where they are not found at expansion (`valid` callbacks,
+    /// a domain without a form); an explicit `with = domain_consts` is an
+    /// error there, and on a type without a domain.
+    pub(crate) fn make_domain_consts(&self) -> syn::Result<TokenStream> {
+        if !self.ctx.cfg.flags.has(IntegralFlag::DomainConsts) {
+            return Ok(TokenStream::new());
+        }
+
+        let validation = &self.ctx.cfg.validation;
+        let explicit =
+            match self.ctx.cfg.explicit_flag(IntegralFlag::DomainConsts) {
+                Some((true, span)) => Some(span),
+                _ => None,
+            };
+        if validation.resolved().is_none()
+            && validation.float_domain().is_none()
+        {
+            return match explicit {
+                Some(span) => span.fail(
+                    "`domain_consts` publishes the domain, but there is none; \
+                    add a `domain` or remove `with = domain_consts`",
+                ),
+                None => Ok(TokenStream::new()),
+            };
+        }
+
+        let text = validation.domain_text();
+        let domain = self.ctx.names.get(IntegralName::DomainConst);
+        let mut stream = quote! {
+            /// The domain, as written.
+            pub const #domain: &'static str = #text;
+        };
+        let bounds = match self.num {
+            Num::Int(_) => self.int_bounds(),
+            Num::Float(_) => self.float_bounds(),
+        };
+        match (bounds, explicit) {
+            (Ok(bounds), _) => stream.extend(bounds),
+            (Err(cause), Some(span)) => {
+                return span.fail(format!(
+                    "`MIN` and `MAX` need the smallest and the largest valid \
+                    value at expansion time, but {cause}; remove \
+                    `with = domain_consts`"
+                ));
+            }
+            (Err(_), None) => {}
+        }
+        return Ok(stream);
+    }
+
+    /// An integer type's `MIN` and `MAX` at each pointer width that has
+    /// them, or why validation has no form.
+    fn int_bounds(&self) -> Result<TokenStream, String> {
+        let lowest = self.extremes(false).map_err(|why| why.cause())?;
+        let highest = self.extremes(true).map_err(|why| why.cause())?;
+        let min = self.ctx.names.get(IntegralName::MinConst);
+        let max = self.ctx.names.get(IntegralName::MaxConst);
+        let mut stream =
+            self.per_width_const(&min, " The smallest valid value.", lowest);
+        stream.extend(self.per_width_const(
+            &max,
+            " The largest valid value.",
+            highest,
+        ));
+        return Ok(stream);
     }
 
     /// `next`: `self + 1` with checked arithmetic, validated unless the

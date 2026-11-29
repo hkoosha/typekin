@@ -279,6 +279,84 @@ mod tests {
     }
 
     #[test]
+    fn domain_consts_reject_a_callback_at_the_flag() {
+        let input = "domain = 1..=9, valid = is_odd, with = domain_consts";
+        let error = item_failure(input, "struct Odd(u8);");
+
+        assert_eq!(
+            error.to_string(),
+            "`MIN` and `MAX` need the smallest and the largest valid value \
+            at expansion time, but `valid = is_odd` is opaque; remove \
+            `with = domain_consts`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("domain_consts").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn domain_consts_reject_an_opaque_domain_at_the_flag() {
+        let input = "with = domain_consts, domain = count_ones in {3}";
+        let error = item_failure(input, "struct Three(u16);");
+
+        assert_eq!(
+            error.to_string(),
+            "`MIN` and `MAX` need the smallest and the largest valid value \
+            at expansion time, but the domain uses `count_ones`; remove \
+            `with = domain_consts`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("domain_consts").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn domain_consts_reject_a_type_without_a_domain() {
+        let input = "with = domain_consts";
+        let error = item_failure(input, "struct Plain(u8);");
+
+        assert_eq!(
+            error.to_string(),
+            "`domain_consts` publishes the domain, but there is none; add a \
+            `domain` or remove `with = domain_consts`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("domain_consts").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn domain_consts_accept_callbacks_by_default() {
+        let input = "domain = 1..=9, valid = is_odd";
+        let expansion = item_expansion(input, "struct Odd(u8);").to_string();
+
+        assert!(expansion.contains("pub const DOMAIN"), "{expansion}");
+        assert!(!expansion.contains("pub const MIN"), "{expansion}");
+        assert!(!expansion.contains("pub const MAX"), "{expansion}");
+    }
+
+    #[test]
+    fn domain_consts_max_follows_each_pointer_width() {
+        let input = "domain = 1..=4_294_967_296, without = non_zero";
+        let expansion = item_expansion(input, "struct Big(usize);").to_string();
+        let narrow = "# [cfg (any (target_pointer_width = \"16\" , \
+            target_pointer_width = \"32\"))] # [doc = \" The largest valid \
+            value.\"] pub const MAX : Self = Self (usize :: MAX) ;";
+        let wide = "# [cfg (target_pointer_width = \"64\")] # [doc = \" The \
+            largest valid value.\"] pub const MAX : Self = Self \
+            (4294967296) ;";
+
+        assert!(expansion.contains(narrow), "{expansion}");
+        assert!(expansion.contains(wide), "{expansion}");
+    }
+
+    #[test]
     fn rejects_next_in_circular_profile() {
         let input = "
             profile = circular {},
