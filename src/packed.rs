@@ -1127,13 +1127,7 @@ impl Maker {
         let w = Self::amount(width);
         let texts = FitTexts::new(self, field);
         let FitTexts {
-            head,
-            tail,
-            wide_head,
-            wide_tail,
-            budget,
-            steps,
-            ..
+            head, wide, budget, ..
         } = &texts;
         let raw_type = self.integral.get(IntegralName::WithinRaw);
         let form = self.integral.get(IntegralName::WithinForm);
@@ -1148,7 +1142,7 @@ impl Maker {
             const _: () = {
                 let (signed, bits): (bool, u32) = <#ty>::#raw_type;
                 if bits < #w {
-                    __typekin_within_refute(#wide_head, (false, bits as u128), #wide_tail);
+                    __typekin_within_refute(#wide, (false, bits as u128));
                 }
                 if bits > #w {
                     let (min, max): (__TypekinWithinValue, __TypekinWithinValue) =
@@ -1165,10 +1159,10 @@ impl Maker {
                                 __TypekinWithin::Proven => {}
                                 __TypekinWithin::Range(negative, magnitude)
                                 | __TypekinWithin::Domain(negative, magnitude) => {
-                                    __typekin_within_refute(#head, (negative, magnitude), #tail)
+                                    __typekin_within_refute(#head, (negative, magnitude))
                                 }
                                 __TypekinWithin::Budget(needed) => {
-                                    __typekin_within_refute(#budget, (false, needed), #steps)
+                                    __typekin_within_refute(#budget, (false, needed))
                                 }
                             }
                         }
@@ -1189,9 +1183,7 @@ impl Maker {
         let ty = &field.ty;
         let width = field.window.width();
         let why = self.integral.get(IntegralName::WithinWhy);
-        let FitTexts {
-            head, tail, cannot, ..
-        } = texts;
+        let FitTexts { head, cannot, .. } = texts;
         let explain = quote! { __typekin_within_explain(#cannot, <#ty>::#why) };
         if width >= 8 {
             return explain;
@@ -1222,7 +1214,6 @@ impl Maker {
                             __typekin_within_refute(
                                 #head,
                                 (value < 0, value.unsigned_abs() as u128),
-                                #tail,
                             );
                         }
                         index += 1;
@@ -1270,7 +1261,7 @@ impl Maker {
                 };
             });
         let message = format!(
-            "cannot prove `non_zero` for `{}`: every field admits zero",
+            "cannot prove non_zero for {}: every field admits zero",
             self.ty.unraw(),
         );
         return Some(quote! {
@@ -1283,23 +1274,20 @@ impl Maker {
     }
 }
 
-/// The message parts of one field's fit proof.
+/// The message parts of one field's fit proof: static heads, each followed
+/// by its context (ADR 0035).
 struct FitTexts {
-    /// "`F` does not fit bits 10..16 of `T`: ", before a counterexample.
+    /// "F does not fit bits 10..16 of T: value needs more than 6 bits: ",
+    /// before a counterexample.
     head: String,
-    /// " needs more than 6 bits", after it.
-    tail: String,
-    /// "`F` does not fit bits 10..20 of `T`: the window is wider than
-    /// `F`'s ", before the raw type's width.
-    wide_head: String,
-    /// " bits".
-    wide_tail: String,
-    /// "cannot prove `F` fits bits 10..16 of `T`: ", before a reason.
+    /// "F does not fit bits 10..20 of T: window wider than the bits of F:
+    /// ", before the raw type's width.
+    wide: String,
+    /// "cannot prove F fits bits 10..16 of T: ", before a reason.
     cannot: String,
-    /// `cannot`, then "the check needs ", before the steps it needs.
+    /// "cannot prove F fits bits 10..16 of T: steps above the subdomain
+    /// proof budget of 65536: ", before the steps the check needs.
     budget: String,
-    /// " steps, above the subdomain proof budget of 65536".
-    steps: String,
 }
 
 impl FitTexts {
@@ -1308,24 +1296,21 @@ impl FitTexts {
         field: &Field,
     ) -> Self {
         let ty = field.ty.to_token_stream().to_string().replace(' ', "");
-        let place =
-            format!("{} of `{}`", field.window.text(), maker.ty.unraw());
+        let place = format!("{} of {}", field.window.text(), maker.ty.unraw());
         let width = field.window.width();
-        let cannot = format!("cannot prove `{ty}` fits {place}: ");
+        let refuted = format!("{ty} does not fit {place}: ");
+        let cannot = format!("cannot prove {ty} fits {place}: ");
         return Self {
-            head: format!("`{ty}` does not fit {place}: "),
-            tail: format!(" needs more than {}", bit_count(width)),
-            wide_head: format!(
-                "`{ty}` does not fit {place}: the window is wider than \
-                `{ty}`'s "
+            head: format!(
+                "{refuted}value needs more than {}: ",
+                bit_count(width)
             ),
-            wide_tail: " bits".to_string(),
-            budget: format!("{cannot}the check needs "),
+            wide: format!("{refuted}window wider than the bits of {ty}: "),
+            budget: format!(
+                "{cannot}steps above the subdomain proof budget of \
+                {__TYPEKIN_WITHIN_BUDGET}: "
+            ),
             cannot,
-            steps: format!(
-                " steps, above the subdomain proof budget of \
-                {__TYPEKIN_WITHIN_BUDGET}"
-            ),
         };
     }
 }

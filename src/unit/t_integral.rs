@@ -259,7 +259,8 @@ mod tests {
 
     #[test]
     fn first_rejects_an_opaque_domain_at_the_domain() {
-        let input = "with = first, domain = count_ones in {3}";
+        let input =
+            "with = first, without = domain_consts, domain = count_ones in {3}";
         let config = parse_test_config(input);
         let item = syn::parse_str::<syn::ItemStruct>("struct Three(u16);");
         assert!(item.is_ok(), "{input}");
@@ -286,8 +287,8 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but `valid = is_odd` is opaque; remove \
-            `with = domain_consts`",
+            at expansion time, but `valid = is_odd` is opaque; replace \
+            `with = domain_consts` by `without = domain_consts`",
         );
         assert_eq!(
             error.span().start().column,
@@ -304,8 +305,8 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but the domain uses `count_ones`; remove \
-            `with = domain_consts`",
+            at expansion time, but the domain uses `count_ones`; replace \
+            `with = domain_consts` by `without = domain_consts`",
         );
         assert_eq!(
             error.span().start().column,
@@ -332,13 +333,48 @@ mod tests {
     }
 
     #[test]
-    fn domain_consts_accept_callbacks_by_default() {
+    fn domain_consts_reject_a_callback_by_default() {
         let input = "domain = 1..=9, valid = is_odd";
+        let error = item_failure(input, "struct Odd(u8);");
+
+        assert_eq!(
+            error.to_string(),
+            "`MIN` and `MAX` need the smallest and the largest valid value \
+            at expansion time, but `valid = is_odd` is opaque; add \
+            `without = domain_consts`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("is_odd").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn domain_consts_reject_an_opaque_domain_by_default() {
+        let input = "domain = count_ones in {3}";
+        let error = item_failure(input, "struct Three(u16);");
+
+        assert_eq!(
+            error.to_string(),
+            "`MIN` and `MAX` need the smallest and the largest valid value \
+            at expansion time, but the domain uses `count_ones`; add \
+            `without = domain_consts`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("count_ones").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn domain_consts_opt_out_accepts_callbacks() {
+        let input = "domain = 1..=9, valid = is_odd, without = domain_consts";
         let expansion = item_expansion(input, "struct Odd(u8);").to_string();
 
-        assert!(expansion.contains("pub const DOMAIN"), "{expansion}");
+        assert!(!expansion.contains("pub const DOMAIN"), "{expansion}");
         assert!(!expansion.contains("pub const MIN"), "{expansion}");
-        assert!(!expansion.contains("pub const MAX"), "{expansion}");
     }
 
     #[test]

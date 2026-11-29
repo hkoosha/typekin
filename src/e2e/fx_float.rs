@@ -131,7 +131,12 @@ pub(crate) const fn is_not_one(value: f64) -> bool {
     return value != 1.0;
 }
 
-#[typekin::float(konst = none, valid = is_not_one, domain = 0.0..=2.0)]
+#[typekin::float(
+    konst = none,
+    valid = is_not_one,
+    domain = 0.0..=2.0,
+    without = domain_consts,
+)]
 pub struct Checked(f64);
 
 #[typekin::float(konst = none, domain = 1.0e-40..=1.0)]
@@ -170,10 +175,15 @@ pub struct Finite(f64);
 #[typekin::float(konst = none, domain = ..=0.1)]
 pub struct TenthOrLess(f32);
 
-#[typekin::float(konst = none, domain = mul(0.25))]
+#[typekin::float(konst = none, domain = mul(0.25), without = domain_consts)]
 pub struct Quarters(f64);
 
-#[typekin::float(konst = none, math = std, domain = sqrt in ..=2.0)]
+#[typekin::float(
+    konst = none,
+    math = std,
+    domain = sqrt in ..=2.0,
+    without = domain_consts,
+)]
 pub struct RootAtMostTwo(f64);
 
 #[typekin::float(konst = none, domain = ..0.0 | 1.0..)]

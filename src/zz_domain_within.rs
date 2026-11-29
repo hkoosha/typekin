@@ -107,6 +107,18 @@ pub(crate) enum Opaque {
 }
 
 impl Opaque {
+    /// `valid` callbacks as written: `is_odd`, `[is_odd, is_small]`.
+    pub(crate) fn callbacks(callbacks: &[syn::Path]) -> Self {
+        let callbacks = callbacks
+            .iter()
+            .map(|it| it.to_token_stream().to_string().replace(' ', ""))
+            .collect::<Vec<_>>();
+        return Self::Callbacks(match callbacks.as_slice() {
+            [callback] => callback.clone(),
+            _ => format!("[{}]", callbacks.join(", ")),
+        });
+    }
+
     /// Why `ty`'s validation has no form, for diagnostics.
     pub(crate) fn describe(
         &self,
@@ -114,35 +126,37 @@ impl Opaque {
     ) -> String {
         return match self {
             Self::Callbacks(callbacks) => format!(
-                "`{ty}`'s `valid = {callbacks}` is opaque to subdomain proofs"
+                "{ty} has valid = {callbacks}, which is opaque to subdomain \
+                proofs"
             ),
             Self::Lens(function) => format!(
-                "`{ty}`'s domain uses `{}`, which is opaque to subdomain proofs",
+                "the domain of {ty} uses {}, which is opaque to subdomain \
+                proofs",
                 function.name()
             ),
             Self::IsqrtMultiples => format!(
-                "`{ty}`'s domain uses `isqrt` with `mul`, which is opaque to \
+                "the domain of {ty} uses isqrt with mul, which is opaque to \
                 subdomain proofs"
             ),
             Self::Modulus(modulus) => format!(
-                "`{ty}`'s domain repeats with period {modulus}, above the \
+                "the domain of {ty} repeats with period {modulus}, above the \
                 subdomain proof limit of {MAX_MODULUS}"
             ),
             Self::Evaluations(evaluations) => format!(
-                "`{ty}`'s domain needs {evaluations} evaluations, above the \
-                subdomain proof limit of {MAX_EVALUATIONS}"
+                "the domain of {ty} needs {evaluations} evaluations, above \
+                the subdomain proof limit of {MAX_EVALUATIONS}"
             ),
             Self::Pieces(pieces) => format!(
-                "`{ty}`'s domain has {pieces} pieces, above the subdomain \
+                "the domain of {ty} has {pieces} pieces, above the subdomain \
                 proof limit of {MAX_PIECES}"
             ),
             Self::Lax => format!(
-                "`{ty}` has `enforcement = lax`, so release builds can hold \
+                "{ty} has enforcement = lax, so release builds can hold \
                 values outside its domain"
             ),
             Self::Packed => format!(
-                "`{ty}` is a packed record, whose validation of unclaimed \
-                bits and fields is opaque to subdomain proofs"
+                "{ty} is a packed record, whose validation of unclaimed bits \
+                and fields is opaque to subdomain proofs"
             ),
         };
     }
@@ -299,19 +313,17 @@ pub(crate) fn emit_check() -> TokenStream {
 }
 
 /// The panicking message helpers of generated proofs, beside
-/// [`emit_check`]: a counterexample between a head and a tail, or a reason
-/// after a head.
+/// [`emit_check`]: a static head with a counterexample appended, or a
+/// reason after a head (ADR 0035's `{static}: {context}`).
 pub(crate) fn emit_messages() -> TokenStream {
     return quote! {
         const fn __typekin_within_refute(
             head: &str,
             value: __TypekinWithinValue,
-            tail: &str,
         ) -> ! {
             let mut text = __TypekinWithinText::new();
             text.push(head);
             text.push_value(value);
-            text.push(tail);
             ::core::panic!("{}", text.as_str());
         }
 
@@ -336,15 +348,7 @@ impl ValidationCfg {
         width: Width,
     ) -> Result<Form, Opaque> {
         if !self.callbacks.is_empty() {
-            let callbacks = self
-                .callbacks
-                .iter()
-                .map(|it| it.to_token_stream().to_string().replace(' ', ""))
-                .collect::<Vec<_>>();
-            return Err(Opaque::Callbacks(match callbacks.as_slice() {
-                [callback] => callback.clone(),
-                _ => format!("[{}]", callbacks.join(", ")),
-            }));
+            return Err(Opaque::callbacks(&self.callbacks));
         }
         return match self.resolved() {
             Some(domain) => domain.values(width),

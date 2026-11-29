@@ -61,18 +61,19 @@ form (ADR 0024), per pointer width (ADR 0013), built without validation.
     evaluation now classifies an `f32` subject in `f32`: an `f32` subnormal
     widened to `f64` is normal there, so `is_normal & 0.0..` on `f32` would
     otherwise publish a subnormal `MIN` outside the domain.
-- **Where they cannot be found**, `MIN` and `MAX` are left out and `DOMAIN`
-  stays: `valid` callbacks (opaque at expansion, as for `FIRST`), an integer
-  domain without a form (`count_ones in {3}`, a modulus or piece count above the
-  form limits), a float domain with a function lens (`abs in ..=1.0`) or `mul`
-  (truth not constant between breakpoints), and a float domain admitting only
-  NaN (`is_nan`: no number to publish). Existing configurations keep compiling.
+- **Where they cannot be found**, the flag is an error, as `FIRST`'s is: `valid`
+  callbacks (opaque at expansion; floats included, whose extremes are the
+  domain's alone), an integer domain without a form (`count_ones in {3}`, a
+  modulus or piece count above the form limits), a float domain with a function
+  lens (`abs in ..=1.0`) or `mul` (truth not constant between breakpoints), and
+  a float domain admitting only NaN (`is_nan`: no number to publish). The error
+  names the reason ("`valid = is_odd` is opaque", "the domain uses
+  `count_ones`") and asks for `without = domain_consts`; it is reported at the
+  first callback, else at the domain, or at an explicit `with = domain_consts`.
 - **The flag `domain_consts`** (on by default) covers all three:
-  `without = domain_consts` removes them. An explicit `with = domain_consts` is
-  a promise of all three, so it is an error, at the flag, where `MIN` and `MAX`
-  cannot be found (naming the reason: "`valid = is_odd` is opaque", "the domain
-  uses `count_ones`", "the domain admits only NaN") and on a type without a
-  domain.
+  `without = domain_consts` removes them. It never publishes a part: a type
+  either has all three or none. An explicit `with = domain_consts` on a type
+  without a domain is an error.
 - **Bitflag value types** publish them only on request
   (`integral = [with = domain_consts]`), as they take enum storage: their
   variants' constants live in the same impl (`ThingyValue::Read`), so a variant
@@ -90,13 +91,13 @@ form (ADR 0024), per pointer width (ADR 0013), built without validation.
 
 ## Rejected alternatives
 
-- **`DOMAIN` following `MIN`/`MAX` (all three absent with callbacks).** The
-  domain as written is known with callbacks too and is what a message needs;
-  dropping it would leave callback types restating the range again.
-- **Requiring `without = domain_consts` beside callbacks, as `FIRST` does.**
-  `FIRST` is opt-in (or a counter's preset), so its error meets only a user who
-  asked; a default-on flag that failed would break every existing type with a
-  domain and callbacks.
+- **`DOMAIN` alone beside callbacks, `MIN`/`MAX` left out** (the first
+  implementation, 2026-11-29, chosen so that existing types with a domain and
+  callbacks kept compiling). The crate has no users to keep compiling, and the
+  omission was a silent, configuration-dependent API: adding a callback removed
+  two constants, and the failure surfaced at a distant use as a missing item
+  instead of at the attribute (AGENTS.md: no silent downgrades). `DOMAIN` alone
+  also misstates the validation where callbacks reject more.
 - **Searching for float extremes of lens or `mul` domains.** Their truth changes
   between breakpoints; a search over all values is too slow, and a guess could
   publish a non-member.
@@ -109,7 +110,8 @@ form (ADR 0024), per pointer width (ADR 0013), built without validation.
 
 - Every integral and float type with a domain gains three public items; a user
   `impl` declaring `MIN`, `MAX`, or `DOMAIN` on such a type now conflicts and
-  needs `without = domain_consts`.
+  needs `without = domain_consts`, and so does every type with a domain and
+  `valid` callbacks or a domain typekin cannot bound.
 - Every checked-in expansion of a type with a domain is stale until regenerated.
 - `FIRST` of a domain whose lowest value is the raw type's maximum is now
   spelled `{raw}::MAX` instead of a literal; the value is unchanged.

@@ -28,7 +28,7 @@ pub(crate) struct IntervalMs(u32);
 pub(crate) struct EvenSmall(u8);
 
 /// A domain and a callback.
-#[typekin::integral(domain = ..=50, valid = is_even)]
+#[typekin::integral(domain = ..=50, valid = is_even, without = domain_consts)]
 pub(crate) struct EvenUpTo50(u8);
 
 /// `sequential`'s checked arithmetic.
@@ -119,7 +119,12 @@ pub(crate) const fn is_quiet(raw: u8) -> bool {
 }
 
 /// A domain and a callback, for the Serde rejection's wording.
-#[typekin::integral(domain = 1..=100, valid = is_quiet, with = serde)]
+#[typekin::integral(
+    domain = 1..=100,
+    valid = is_quiet,
+    with = serde,
+    without = domain_consts,
+)]
 pub(crate) struct Volume(u8);
 
 /// The rejection of `user_name`: the offending character.

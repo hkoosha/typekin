@@ -159,8 +159,10 @@ constness, and runtime cost as API behavior.
   literal macro appends the literal's tokens
   (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never
   contain `'`, `"`, or a backtick (text set members excepted); a `noun` or
-  `message` holding one is rejected at the key. Typekin's internal invariant
-  messages (`typekin … violated`) and proof failures stay as they are.
+  `message` holding one is rejected at the key. Proof failures at const
+  evaluation (`Within`, packed fit and `non_zero`, a `lax` `typekin` source)
+  follow the same format (`Byte not within Positive: value not in 1..: 0`).
+  Typekin's internal invariant messages (`typekin … violated`) stay as they are.
 - `error = ()` is the default. `error = Name` (integral, float, the
   fixed-profile entry points, `text`, `packed`, bitflag's `integral = [..]`)
   generates the error: an enum with `Invalid(Raw)` where there is validation and
@@ -419,11 +421,12 @@ constness, and runtime cost as API behavior.
   per pointer width, sharing `FIRST`'s emitter; floats from
   `ResolvedFloatDomain::extremes`: the next representable value at an exclusive
   bound, infinities at open ends, `+0.0` over `-0.0`, never NaN). Where they
-  cannot be found (callbacks, no form, a float lens or `mul`, NaN only) only
-  `DOMAIN` is emitted; an explicit `with = domain_consts` there, or without a
-  domain, is an error at the flag. Bitflag value types take them only with
-  `integral = [with = domain_consts]`, and a variant of one of those names is
-  then an error.
+  cannot be found (callbacks, no form, a float lens or `mul`, NaN only) the flag
+  is an error, as `FIRST`'s is, at the first callback, else the domain, asking
+  for `without = domain_consts`; all three or none are published. An explicit
+  `with = domain_consts` without a domain is an error at the flag. Bitflag value
+  types take them only with `integral = [with = domain_consts]`, and a variant
+  of one of those names is then an error.
 - `limit` is `int` without operators (`ADDITIVE_MATH` beside the restricted
   math), `Neg`, `core_int`, and the fallible conversions
   (`FALLIBLE_CONVERSIONS`: `TryInto`, every `try_into_*`). It keeps linear

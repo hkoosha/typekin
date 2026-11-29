@@ -42,18 +42,6 @@ pub(crate) struct Port(u16);
 #[typekin::integral(domain = 1..=10, without = domain_consts)]
 pub(crate) struct Quiet(u8);
 
-pub(crate) const fn is_even(value: u8) -> bool {
-    return value % 2 == 0;
-}
-
-/// Callbacks hide `MIN` and `MAX`, not `DOMAIN`.
-#[typekin::integral(domain = 1..=10, valid = is_even)]
-pub(crate) struct EvenRetries(u8);
-
-/// A lens without a form hides `MIN` and `MAX` too.
-#[typekin::integral(domain = count_ones in {3})]
-pub(crate) struct ThreeBits(u16);
-
 #[typekin::integral]
 pub(crate) struct Plain(u8);
 
@@ -87,13 +75,6 @@ pub(crate) struct NormalPositive(f32);
 
 #[typekin::float(domain = is_sign_negative & -1.0..=0.0)]
 pub(crate) struct NegativeZeroToMinusOne(f64);
-
-/// Only NaN: no number to publish.
-#[typekin::float(domain = is_nan)]
-pub(crate) struct OnlyNan(f64);
-
-#[typekin::float(domain = abs in ..=1.0)]
-pub(crate) struct SmallMagnitude(f64);
 
 #[typekin::bitflag(integral = [domain = 0..=3])]
 #[repr(u8)]

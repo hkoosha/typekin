@@ -315,7 +315,12 @@ pub(crate) const SQRT_DOMAIN_NOT_CONST: Rejection = Rejection {
     name: "float_domain_sqrt_is_not_const",
     expected: "cannot call non-const method `std::f64::<impl f64>::sqrt` in constant functions",
     source: r#"
-#[typekin::float(konst = stable, math = std, domain = sqrt in ..=2.0)]
+#[typekin::float(
+    konst = stable,
+    math = std,
+    domain = sqrt in ..=2.0,
+    without = domain_consts,
+)]
 pub struct Root(f64);
 "#,
 };
@@ -325,7 +330,7 @@ pub struct Root(f64);
 
 pub(crate) const WITHIN_OUTSIDE_DOMAIN: Rejection = Rejection {
     name: "within_refutes_a_value_outside_the_domain",
-    expected: "`Byte` is not within `Positive`: 0 is outside the domain of `Positive`",
+    expected: "Byte not within Positive: value not in 1..: 0",
     source: r#"
 #[typekin::integral(domain = ..=255)]
 pub struct Byte(u16);
@@ -339,7 +344,7 @@ pub struct Positive(u16);
 /// (`refine`): a target between the two is refuted.
 pub(crate) const WITHIN_REFINED_SOURCE: Rejection = Rejection {
     name: "within_refutes_a_target_narrower_than_the_api_domain",
-    expected: "`Load` is not within `Normal`: 801 is outside the domain of `Normal`",
+    expected: "Load not within Normal: value not in ..=800: 801",
     source: r#"
 #[typekin::integral(domain = ..=1000, refine = ..=600)]
 pub struct Load(u16);
@@ -351,7 +356,7 @@ pub struct Normal(u16);
 
 pub(crate) const WITHIN_OUTSIDE_RAW_RANGE: Rejection = Rejection {
     name: "within_refutes_a_value_outside_the_raw_range",
-    expected: "`Word` is not within `Small`: 256 does not fit `u8`",
+    expected: "Word not within Small: value outside u8: 256",
     source: r#"
 #[typekin::integral]
 pub struct Word(u16);
@@ -365,13 +370,13 @@ pub struct Small(u8);
 /// runs at every value it admits.
 pub(crate) const WITHIN_FAILING_CALLBACK: Rejection = Rejection {
     name: "within_table_refutes_a_failing_callback",
-    expected: "`Odd` is not within `NotSeven`: 7 is outside the domain of `NotSeven`",
+    expected: "Odd not within NotSeven: value rejected by not_seven: 7",
     source: r#"
 const fn is_odd(raw: i8) -> bool {
     return raw % 2 != 0;
 }
 
-#[typekin::integral(domain = -50..=50, valid = is_odd)]
+#[typekin::integral(domain = -50..=50, valid = is_odd, without = domain_consts)]
 pub struct Odd(i8);
 
 const fn not_seven(raw: i16) -> bool {
@@ -389,9 +394,9 @@ pub struct NotSeven(i16);
 
 pub(crate) const WITHIN_OPAQUE_SOURCE: Rejection = Rejection {
     name: "within_reports_an_opaque_source",
-    expected: "cannot prove `Wide` within `Narrow`: `Wide`'s domain uses `count_ones`, which is opaque to subdomain proofs",
+    expected: "cannot prove Wide within Narrow: the domain of Wide uses count_ones, which is opaque to subdomain proofs",
     source: r#"
-#[typekin::integral(domain = count_ones in {3})]
+#[typekin::integral(domain = count_ones in {3}, without = domain_consts)]
 pub struct Wide(u64);
 
 #[typekin::integral(friend = _(Wide) -> Within)]
@@ -401,7 +406,7 @@ pub struct Narrow(u64);
 
 pub(crate) const WITHIN_OVER_BUDGET: Rejection = Rejection {
     name: "within_reports_a_check_over_budget",
-    expected: "cannot prove `Big` within `Spread`: the check needs 101909 steps, above the subdomain proof budget of 65536",
+    expected: "cannot prove Big within Spread: steps above the subdomain proof budget of 65536: 101909",
     source: r#"
 #[typekin::integral(domain = mul(997))]
 pub struct Big(u64);
@@ -431,7 +436,7 @@ pub struct Byte(u16);
 /// its domain.
 pub(crate) const WITHIN_LAX_SOURCE: Rejection = Rejection {
     name: "within_rejects_a_lax_source",
-    expected: "cannot prove `Loose` within `Tight`: `Loose` has `enforcement = lax`, so release builds can hold values outside its domain",
+    expected: "cannot prove Loose within Tight: Loose has enforcement = lax, so release builds can hold values outside its domain",
     source: r#"
 #[typekin::integral(domain = ..=100, enforcement = lax)]
 pub struct Loose(u16);
@@ -445,7 +450,7 @@ pub struct Tight(u16);
 /// than the target fails with the proof's counterexample.
 pub(crate) const WITHIN_VIA_OUTSIDE_DOMAIN: Rejection = Rejection {
     name: "within_via_refutes_a_value_outside_the_domain",
-    expected: "`Reading via Byte` is not within `Positive`: 0 is outside the domain of `Positive`",
+    expected: "Reading via Byte not within Positive: value not in 1..: 0",
     source: r#"
 pub struct Reading(pub u8);
 
@@ -485,7 +490,7 @@ pub struct Byte(u16);
 /// says nothing.
 pub(crate) const TYPEKIN_FRIEND_LAX_SOURCE: Rejection = Rejection {
     name: "typekin_friend_rejects_a_lax_source",
-    expected: "`Loose` uses `enforcement = lax` and publishes no domain; remove `typekin`",
+    expected: "Loose uses enforcement = lax and publishes no domain; remove typekin",
     source: r#"
 #[typekin::integral(domain = 1..4, enforcement = lax)]
 pub struct Loose(u8);
@@ -498,7 +503,7 @@ pub struct Tight(u16);
 /// The text form: a `lax` text source publishes no literal domain.
 pub(crate) const TYPEKIN_TEXT_FRIEND_LAX_SOURCE: Rejection = Rejection {
     name: "typekin_text_friend_rejects_a_lax_source",
-    expected: "`Draft` uses `enforcement = lax` and publishes no domain; remove `typekin`",
+    expected: "Draft uses enforcement = lax and publishes no domain; remove typekin",
     source: r#"
 #[typekin::text(domain = {"a", "b"}, enforcement = lax)]
 pub struct Draft(String);
@@ -510,7 +515,7 @@ pub struct Final(String);
 
 pub(crate) const WITHIN_OTHER_CRATE: Rejection = Rejection {
     name: "within_refutes_a_source_from_another_crate",
-    expected: "`literal_provider::net::Port` is not within `Small`: 1001 is outside the domain of `Small`",
+    expected: "literal_provider::net::Port not within Small: value not in ..=1000: 1001",
     source: r#"
 #[typekin::integral(
     domain = ..=1000,
@@ -524,7 +529,7 @@ pub struct Small(u16);
 /// (`test_pointer_width_compile` accepts it there).
 pub(crate) const WITHIN_POINTER_WIDTH: Rejection = Rejection {
     name: "within_refutes_a_usize_source_on_64_bit_targets",
-    expected: "`Index` is not within `Small`: 4294967296 does not fit `u32`",
+    expected: "Index not within Small: value outside u32: 4294967296",
     source: r#"
 #[typekin::integral]
 pub struct Index(usize);
@@ -583,7 +588,7 @@ pub fn half(tagged: Tagged<In>) -> Half<In> {
 
 pub(crate) const WITHIN_GENERIC_TARGET: Rejection = Rejection {
     name: "within_refutes_a_generic_target_where_instantiated",
-    expected: "`Tagged<D>` is not within `Half`: 51 is outside the domain of `Half`",
+    expected: "Tagged<D> not within Half: value not in ..=50: 51",
     source: WITHIN_GENERIC_SOURCE,
 };
 
@@ -592,7 +597,7 @@ pub(crate) const WITHIN_GENERIC_TARGET: Rejection = Rejection {
 
 pub(crate) const PACKED_FIELD_TOO_WIDE: Rejection = Rejection {
     name: "packed_refutes_a_field_too_wide_for_its_window",
-    expected: "`Version` does not fit bits 10..16 of `Header`: 64 needs more than 6 bits",
+    expected: "Version does not fit bits 10..16 of Header: value needs more than 6 bits: 64",
     source: r#"
 #[typekin::integral(domain = ..=64)]
 pub struct Version(u8);
@@ -609,7 +614,7 @@ pub struct Header {
 
 pub(crate) const PACKED_SIGNED_FIELD_TOO_WIDE: Rejection = Rejection {
     name: "packed_refutes_a_signed_field_too_wide_for_its_window",
-    expected: "`Delta` does not fit bits 0..6 of `Header`: -40 needs more than 6 bits",
+    expected: "Delta does not fit bits 0..6 of Header: value needs more than 6 bits: -40",
     source: r#"
 #[typekin::integral(domain = -40..=20)]
 pub struct Delta(i8);
@@ -624,7 +629,7 @@ pub struct Header {
 
 pub(crate) const PACKED_NON_ZERO_UNPROVEN: Rejection = Rejection {
     name: "packed_cannot_prove_non_zero_when_every_field_admits_zero",
-    expected: "cannot prove `non_zero` for `Flags`: every field admits zero",
+    expected: "cannot prove non_zero for Flags: every field admits zero",
     source: r#"
 #[typekin::integral(domain = ..8)]
 pub struct Small(u8);
@@ -659,7 +664,7 @@ pub struct Record {
 /// A `lax` field publishes no form: only its whole raw width holds it.
 pub(crate) const PACKED_LAX_FIELD_NARROW: Rejection = Rejection {
     name: "packed_rejects_a_lax_field_narrower_than_its_raw_type",
-    expected: "cannot prove `Level` fits bits 0..4 of `Record`: `Level` has `enforcement = lax`, so release builds can hold values outside its domain",
+    expected: "cannot prove Level fits bits 0..4 of Record: Level has enforcement = lax, so release builds can hold values outside its domain",
     source: r#"
 #[typekin::integral(domain = ..=9, enforcement = lax)]
 pub struct Level(u16);
@@ -676,7 +681,7 @@ pub struct Record {
 /// not its internal callback.
 pub(crate) const PACKED_PACKED_FIELD_NARROW: Rejection = Rejection {
     name: "packed_names_a_packed_field_narrower_than_its_repr",
-    expected: "cannot prove `Inner` fits bits 0..12 of `Outer`: `Inner` is a packed record, whose validation of unclaimed bits and fields is opaque to subdomain proofs",
+    expected: "cannot prove Inner fits bits 0..12 of Outer: Inner is a packed record, whose validation of unclaimed bits and fields is opaque to subdomain proofs",
     source: r#"
 #[typekin::packed(repr = u16)]
 pub struct Inner {

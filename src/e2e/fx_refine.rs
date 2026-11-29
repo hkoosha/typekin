@@ -40,5 +40,10 @@ pub(crate) const fn is_even(raw: u8) -> bool {
     return raw % 2 == 0;
 }
 
-#[typekin::integral(domain = ..=100, refine = ..=50, valid = is_even)]
+#[typekin::integral(
+    domain = ..=100,
+    refine = ..=50,
+    valid = is_even,
+    without = domain_consts,
+)]
 pub(crate) struct EvenPct(u8);

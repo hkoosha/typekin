@@ -398,37 +398,30 @@ impl Maker {
         width: Width,
     ) -> Verdict {
         let ty = self.target.ident.unraw();
-        let refuted = |value: Int, tail: String| {
-            let head = format!("`{label}` is not within `{ty}`: ");
-            return Verdict::Refuted(message(&head, value, &tail));
+        let refuted = |value: Int, head: String| {
+            return Verdict::Refuted(message(&head, value));
         };
-        let cannot = format!("cannot prove `{label}` within `{ty}`: ");
+        let texts = ProofTexts::of(self, label);
         let target = match self.target_form(width) {
             Ok(it) => it,
             Err(reason) => {
                 let reason = reason.describe(&ty.to_string());
-                return Verdict::Unproven(format!("{cannot}{reason}"));
+                return Verdict::Unproven(format!("{}{reason}", texts.cannot));
             }
         };
         let value = Int::from_sign_magnitude;
         let full = Form::full(source, width);
         return match subset(&full, &target, self.target_bounds(width)) {
             __TypekinWithin::Proven => Verdict::Proven,
-            __TypekinWithin::Range(negative, magnitude) => refuted(
-                value(negative, magnitude),
-                format!(" does not fit `{}`", self.el),
-            ),
-            __TypekinWithin::Domain(negative, magnitude) => refuted(
-                value(negative, magnitude),
-                format!(
-                    " is outside the domain `{}`",
-                    self.ctx.cfg.validation.domain_text()
-                ),
-            ),
-            __TypekinWithin::Budget(steps) => Verdict::Unproven(format!(
-                "{cannot}the check needs {steps} steps, above the subdomain \
-                proof budget of {__TYPEKIN_WITHIN_BUDGET}"
-            )),
+            __TypekinWithin::Range(negative, magnitude) => {
+                refuted(value(negative, magnitude), texts.range)
+            }
+            __TypekinWithin::Domain(negative, magnitude) => {
+                refuted(value(negative, magnitude), texts.domain)
+            }
+            __TypekinWithin::Budget(steps) => {
+                Verdict::Unproven(format!("{}{steps}", texts.budget))
+            }
         };
     }
 
@@ -676,12 +669,7 @@ impl Maker {
         let clamp = |it: Int| it.to_i128().clamp(-128, 255) as i16;
         let lo = Literal::i16_unsuffixed(clamp(min));
         let hi = Literal::i16_unsuffixed(clamp(max));
-        let ProofTexts {
-            refuted,
-            range,
-            domain,
-            ..
-        } = texts;
+        let ProofTexts { range, domain, .. } = texts;
         return quote! {
             let signed: bool = #signed;
             let mut index = 0usize;
@@ -695,11 +683,11 @@ impl Maker {
                     };
                     let counterexample = (raw < 0, raw.unsigned_abs() as u128);
                     if raw < #lo || raw > #hi {
-                        __typekin_within_refute(#refuted, counterexample, #range);
+                        __typekin_within_refute(#range, counterexample);
                     }
                     let value = raw as #el;
                     if !(#validation) {
-                        __typekin_within_refute(#refuted, counterexample, #domain);
+                        __typekin_within_refute(#domain, counterexample);
                     }
                 }
                 index += 1;
@@ -716,12 +704,10 @@ impl Maker {
         texts: &ProofTexts,
     ) -> TokenStream {
         let ProofTexts {
-            refuted,
             range,
             domain,
             cannot,
             budget,
-            steps,
         } = texts;
         let el = &self.el;
         let min = match self.repr().is_signed() {
@@ -737,13 +723,13 @@ impl Maker {
                         match __typekin_within_subset(source, #target, #min, #max) {
                             __TypekinWithin::Proven => {}
                             __TypekinWithin::Range(negative, magnitude) => {
-                                __typekin_within_refute(#refuted, (negative, magnitude), #range)
+                                __typekin_within_refute(#range, (negative, magnitude))
                             }
                             __TypekinWithin::Domain(negative, magnitude) => {
-                                __typekin_within_refute(#refuted, (negative, magnitude), #domain)
+                                __typekin_within_refute(#domain, (negative, magnitude))
                             }
                             __TypekinWithin::Budget(needed) => {
-                                __typekin_within_refute(#budget, (false, needed), #steps)
+                                __typekin_within_refute(#budget, (false, needed))
                             }
                         }
                     }
@@ -932,8 +918,8 @@ impl Maker {
         let path = friend.domain_source();
         let lax = self.ctx.names.get(IntegralName::WithinLax);
         let message = format!(
-            "`{}` uses `enforcement = lax` and publishes no domain; remove \
-            `typekin`",
+            "{} uses enforcement = lax and publishes no domain; remove \
+            typekin",
             spelled_path(path)
         );
         let values = Width::ALL.map(|width| {
@@ -1094,20 +1080,20 @@ impl Maker {
     }
 }
 
-/// The message parts of one friend's proof.
+/// The message parts of one friend's proof: static heads, each followed by
+/// its context (ADR 0035).
 struct ProofTexts {
-    /// "`S` is not within `T`: ", before a counterexample.
-    refuted: String,
-    /// " does not fit `u8`", after one outside the raw range.
+    /// "S not within T: value outside u8: ", before a counterexample
+    /// outside the raw range.
     range: String,
-    /// " is outside the domain of `T`", after one outside the domain.
+    /// "S not within T: value not in 1..=9: ", before one validation
+    /// rejects.
     domain: String,
-    /// "cannot prove `S` within `T`: ", before a reason.
+    /// "cannot prove S within T: ", before a reason.
     cannot: String,
-    /// `cannot`, then "the check needs ", before the steps it needs.
+    /// "cannot prove S within T: steps above the subdomain proof budget of
+    /// 65536: ", before the steps the check needs.
     budget: String,
-    /// " steps, above the subdomain proof budget of 65536".
-    steps: String,
 }
 
 impl ProofTexts {
@@ -1115,19 +1101,34 @@ impl ProofTexts {
         maker: &Maker,
         friend: &Friend,
     ) -> Self {
-        let source = spelled(friend);
+        return Self::of(maker, &spelled(friend));
+    }
+
+    /// The texts of a proof that `source`, as messages name it, lies in
+    /// `maker`'s target.
+    fn of(
+        maker: &Maker,
+        source: &str,
+    ) -> Self {
         let ty = maker.target.ident.unraw();
-        let cannot = format!("cannot prove `{source}` within `{ty}`: ");
+        let refuted = format!("{source} not within {ty}: value");
+        let cannot = format!("cannot prove {source} within {ty}: ");
         return Self {
-            refuted: format!("`{source}` is not within `{ty}`: "),
-            range: format!(" does not fit `{}`", maker.el),
-            domain: format!(" is outside the domain of `{ty}`"),
-            budget: format!("{cannot}the check needs "),
-            cannot,
-            steps: format!(
-                " steps, above the subdomain proof budget of \
-                {__TYPEKIN_WITHIN_BUDGET}"
+            range: format!("{refuted} outside {}: ", maker.el),
+            domain: format!(
+                "{refuted} {}: ",
+                maker
+                    .ctx
+                    .cfg
+                    .validation
+                    .verdict()
+                    .unwrap_or_else(|| "rejected".to_string())
             ),
+            budget: format!(
+                "{cannot}steps above the subdomain proof budget of \
+                {__TYPEKIN_WITHIN_BUDGET}: "
+            ),
+            cannot,
         };
     }
 }
@@ -1147,17 +1148,14 @@ fn spelled_path(path: &syn::Path) -> String {
     return path.to_token_stream().to_string().replace(' ', "");
 }
 
-/// `head`, `value` in decimal, and `tail`, as the generated proofs write
-/// them.
+/// `head`, then `value` in decimal, as the generated proofs write them.
 fn message(
     head: &str,
     value: Int,
-    tail: &str,
 ) -> String {
     let mut text = __TypekinWithinText::new();
     text.push(head);
     text.push_value((value.is_negative(), value.magnitude()));
-    text.push(tail);
     return text.as_str().to_string();
 }
 

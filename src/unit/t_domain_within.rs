@@ -380,7 +380,7 @@ mod opaque {
         assert_eq!(reason, Opaque::Lens(FnName::CountOnes), "{source}");
         assert_eq!(
             reason.describe("Wide"),
-            "`Wide`'s domain uses `count_ones`, which is opaque to subdomain \
+            "the domain of Wide uses count_ones, which is opaque to subdomain \
             proofs"
         );
     }
@@ -393,7 +393,7 @@ mod opaque {
         assert_eq!(reason, Opaque::IsqrtMultiples, "{source}");
         assert_eq!(
             reason.describe("Root"),
-            "`Root`'s domain uses `isqrt` with `mul`, which is opaque to \
+            "the domain of Root uses isqrt with mul, which is opaque to \
             subdomain proofs"
         );
     }
@@ -410,7 +410,7 @@ mod opaque {
         assert_eq!(reason, Opaque::Callbacks("is_even".to_string()), "{it}");
         assert_eq!(
             reason.describe("Even"),
-            "`Even`'s `valid = is_even` is opaque to subdomain proofs"
+            "Even has valid = is_even, which is opaque to subdomain proofs"
         );
     }
 
@@ -422,7 +422,7 @@ mod opaque {
         assert_eq!(reason, Opaque::Modulus(1056), "{source}");
         assert_eq!(
             reason.describe("Odd"),
-            "`Odd`'s domain repeats with period 1056, above the subdomain \
+            "the domain of Odd repeats with period 1056, above the subdomain \
             proof limit of 1024"
         );
     }
@@ -446,8 +446,8 @@ mod opaque {
         assert_eq!(reason, Opaque::Pieces(500), "{source}");
         assert_eq!(
             reason.describe("Half"),
-            "`Half`'s domain has 500 pieces, above the subdomain proof limit \
-            of 256"
+            "the domain of Half has 500 pieces, above the subdomain proof \
+            limit of 256"
         );
     }
 }

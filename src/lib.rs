@@ -243,9 +243,10 @@ mod unit;
 /// domain as written, and `MIN` and `MAX`, the smallest and the largest
 /// valid value (per pointer width for `usize` and `isize`), built without a
 /// runtime check. Typekin finds `MIN` and `MAX` at expansion, so beside
-/// `valid` callbacks, or for a domain it cannot bound (`count_ones in {3}`),
-/// only `DOMAIN` is generated, and an explicit `with = domain_consts` is an
-/// error. `without = domain_consts` removes all three.
+/// `valid` callbacks, or for a domain it cannot bound (`count_ones in {3}`,
+/// a float domain admitting only NaN), the wrapper needs
+/// `without = domain_consts`, which removes all three; without it,
+/// expansion fails, as it does for `FIRST`.
 ///
 /// ```
 /// #[typekin::integral(domain = 1..=10 | 20..=30)]

@@ -98,7 +98,12 @@ pub fn elapsed(start: Instant, end: Instant) -> Instant {
 pub(crate) const NIGHTLY_MATH_FLOAT: Case = Case {
     name: "nightly_math_float_compiles_for_a_no_std_consumer",
     source: r#"
-#[typekin::float(konst = none, math = nightly, domain = floor in {0.0})]
+#[typekin::float(
+    konst = none,
+    math = nightly,
+    domain = floor in {0.0},
+    without = domain_consts,
+)]
 pub struct Fraction(f64);
 
 pub fn build_fraction(value: f64) -> Result<Fraction, f64> {

@@ -173,6 +173,7 @@ pub(crate) const fn accepts_ranged(_: u8) -> bool {
     friend = self(u8) -> [Math, Rel],
     valid = [is_even, is_not_fifty],
     domain = 2..=100,
+    without = domain_consts,
 )]
 pub(crate) struct Even(u8);
 
@@ -181,6 +182,7 @@ pub(crate) struct Even(u8);
     friend = [self(u8) -> [Math, Rel]],
     domain = 2..=4 | 8..10,
     valid = accepts_ranged,
+    without = domain_consts,
 )]
 pub(crate) struct Ranged(u8);
 
@@ -284,6 +286,7 @@ pub(crate) const fn is_even_i8(value: i8) -> bool {
     konst = nightly,
     valid = is_even_i8,
     domain = ..=-6 | 4..,
+    without = domain_consts,
 )]
 pub(crate) struct SplitEven(i8);
 
@@ -367,6 +370,7 @@ pub(crate) fn bit_only_raw(source: BitOnlySource) -> u8 {
     ],
     valid = is_even,
     domain = 2..=10,
+    without = domain_consts,
 )]
 pub(crate) struct Number(u8);
 
@@ -889,6 +893,7 @@ pub(crate) const fn facet_valid(value: u8) -> bool {
             with = self_math,
         },
     ],
+    without = domain_consts,
 )]
 pub(crate) struct FacetValidated(u8);
 
@@ -1577,6 +1582,7 @@ pub(crate) const fn is_not_minus_fifty(value: i32) -> bool {
     konst = none,
     valid = [is_even_i32, is_not_minus_fifty],
     domain = 1..=4 | 8..10 | ..=0,
+    without = domain_consts,
 )]
 pub(crate) struct ValidationLists(i32);
 

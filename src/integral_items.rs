@@ -785,10 +785,10 @@ impl Maker {
 
     /// `DOMAIN`, the domain as written, and `MIN` and `MAX`, the smallest
     /// and the largest valid value, built without validation (integers at
-    /// each pointer width that has them, as `FIRST`). `MIN` and `MAX` are
-    /// left out where they are not found at expansion (`valid` callbacks,
-    /// a domain without a form); an explicit `with = domain_consts` is an
-    /// error there, and on a type without a domain.
+    /// each pointer width that has them, as `FIRST`). Where `MIN` and `MAX`
+    /// are not found at expansion (`valid` callbacks, a domain without a
+    /// form or bounds) the flag is an error, as `FIRST` is; an explicit
+    /// `with = domain_consts` is also one on a type without a domain.
     pub(crate) fn make_domain_consts(&self) -> syn::Result<TokenStream> {
         if !self.ctx.cfg.flags.has(IntegralFlag::DomainConsts) {
             return Ok(TokenStream::new());
@@ -812,28 +812,54 @@ impl Maker {
             };
         }
 
+        let bounds = match (self.num, validation.callbacks.is_empty()) {
+            (Num::Int(_), _) => self.int_bounds(),
+            (Num::Float(_), true) => self.float_bounds(),
+            (Num::Float(_), false) => {
+                Err(Opaque::callbacks(&validation.callbacks).cause())
+            }
+        };
+        let bounds = match bounds {
+            Ok(bounds) => bounds,
+            Err(cause) => return self.domain_consts_error(&cause, explicit),
+        };
         let text = validation.domain_text();
         let domain = self.ctx.names.get(IntegralName::DomainConst);
-        let mut stream = quote! {
+        return Ok(quote! {
             /// The domain, as written.
             pub const #domain: &'static str = #text;
-        };
-        let bounds = match self.num {
-            Num::Int(_) => self.int_bounds(),
-            Num::Float(_) => self.float_bounds(),
-        };
-        match (bounds, explicit) {
-            (Ok(bounds), _) => stream.extend(bounds),
-            (Err(cause), Some(span)) => {
-                return span.fail(format!(
-                    "`MIN` and `MAX` need the smallest and the largest valid \
-                    value at expansion time, but {cause}; remove \
-                    `with = domain_consts`"
-                ));
+            #bounds
+        });
+    }
+
+    /// `MIN` and `MAX` cannot be found: at an explicit `with`, else at the
+    /// first callback, else at the domain.
+    fn domain_consts_error<T>(
+        &self,
+        cause: &str,
+        explicit: Option<Span>,
+    ) -> syn::Result<T> {
+        let validation = &self.ctx.cfg.validation;
+        let remedy = match explicit {
+            Some(_) => {
+                "replace `with = domain_consts` by `without = domain_consts`"
             }
-            (Err(_), None) => {}
+            None => "add `without = domain_consts`",
+        };
+        let message = format!(
+            "`MIN` and `MAX` need the smallest and the largest valid value at \
+            expansion time, but {cause}; {remedy}"
+        );
+        if let Some(span) = explicit {
+            return span.fail(message);
         }
-        return Ok(stream);
+        if let Some(callback) = validation.callbacks.first() {
+            return callback.fail(message);
+        }
+        return match validation.accepted_domain() {
+            Some(domain) => domain.span.fail(message),
+            None => Span::call_site().fail(message),
+        };
     }
 
     /// An integer type's `MIN` and `MAX` at each pointer width that has

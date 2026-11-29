@@ -27,7 +27,10 @@ pub struct EvenOrBand(u8);
 #[typekin::integral(domain = (abs in ..=100) & !mul(7))]
 pub struct SmallNotSeven(i8);
 
-#[typekin::integral(domain = (count_ones in {1}) | (rem_euclid(16) in {3}))]
+#[typekin::integral(
+    domain = (count_ones in {1}) | (rem_euclid(16) in {3}),
+    without = domain_consts,
+)]
 pub struct Bits(u8);
 
 #[typekin::integral(domain = 8..10 | 2..=4)]
@@ -72,10 +75,10 @@ pub struct AbsBand(i32);
 #[typekin::integral(domain = -5..10)]
 pub struct BelowTen(u8);
 
-#[typekin::integral(domain = count_ones in {1})]
+#[typekin::integral(domain = count_ones in {1}, without = domain_consts)]
 pub struct SingleBit(u16);
 
-#[typekin::integral(domain = count_zeros in {16})]
+#[typekin::integral(domain = count_zeros in {16}, without = domain_consts)]
 pub struct SixteenZeros(usize);
 
 #[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
@@ -85,7 +88,7 @@ pub(crate) const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(domain = ..=100, valid = is_even)]
+#[typekin::integral(domain = ..=100, valid = is_even, without = domain_consts)]
 pub struct EvenPercent(u8);
 
 #[typekin::integral(

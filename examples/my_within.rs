@@ -20,7 +20,7 @@ impl From<Reading> for Percent {
 }
 
 // Wrappers and primitives alike; `u16` would not compile:
-// error: `u16` is not within `Byte`: 256 is outside the domain `..=255`
+// error: u16 not within Byte: value not in ..=255: 256
 // `Reading` converts into `Percent`, whose domain stands for its own.
 #[typekin::integral(
     domain = ..=255,
@@ -33,7 +33,7 @@ impl From<Reading> for Percent {
 pub struct Byte(u16);
 
 // `_(Byte) -> Within` would not compile:
-// error: `Byte` is not within `Positive`: 0 is outside the domain of `Positive`
+// error: Byte not within Positive: value not in 1..: 0
 #[typekin::integral(domain = 1.., friend = _(Port) -> Within)]
 pub struct Positive(u16);
 

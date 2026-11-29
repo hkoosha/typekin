@@ -192,20 +192,6 @@ mod absence {
     }
 
     #[test]
-    fn callbacks_hide_min_and_max_but_keep_domain() {
-        assert_no_associated_fn!(EvenRetries, MIN);
-        assert_no_associated_fn!(EvenRetries, MAX);
-        assert_eq!(EvenRetries::DOMAIN, "1..=10");
-    }
-
-    #[test]
-    fn domain_without_a_form_hides_min_and_max() {
-        assert_no_associated_fn!(ThreeBits, MIN);
-        assert_no_associated_fn!(ThreeBits, MAX);
-        assert_eq!(ThreeBits::DOMAIN, "count_ones in {3}");
-    }
-
-    #[test]
     fn no_domain_publishes_none() {
         assert_no_associated_fn!(Plain, MIN);
         assert_no_associated_fn!(Plain, MAX);
@@ -217,20 +203,6 @@ mod absence {
         assert_no_associated_fn!(AccessValue, MIN);
         assert_no_associated_fn!(AccessValue, MAX);
         assert_no_associated_fn!(AccessValue, DOMAIN);
-    }
-
-    #[test]
-    fn float_domain_of_only_nan_hides_min_and_max() {
-        assert_no_associated_fn!(OnlyNan, MIN);
-        assert_no_associated_fn!(OnlyNan, MAX);
-        assert_eq!(OnlyNan::DOMAIN, "is_nan");
-    }
-
-    #[test]
-    fn float_lens_hides_min_and_max() {
-        assert_no_associated_fn!(SmallMagnitude, MIN);
-        assert_no_associated_fn!(SmallMagnitude, MAX);
-        assert_eq!(SmallMagnitude::DOMAIN, "abs in ..=1.0");
     }
 }
 

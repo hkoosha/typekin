@@ -32,6 +32,7 @@ pub struct Bounded(i32);
 #[typekin::integral(
     domain = (count_ones in {1}) | (rem_euclid(16) in {3}),
     unsafe_code = deny,
+    without = domain_consts,
 )]
 pub struct Bits(u32);
 

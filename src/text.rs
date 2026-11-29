@@ -1553,8 +1553,8 @@ impl TextMaker {
         let source_lax = self.names.get(TextName::SourceLax);
         let source_values = self.names.get(TextName::SourceValues);
         let lax = zz::panic_with(&format!(
-            "`{}` uses `enforcement = lax` and publishes no domain; remove \
-            `typekin`",
+            "{} uses enforcement = lax and publishes no domain; remove \
+            typekin",
             source.to_string().replace(' ', ""),
         ));
         let implied = match &self.cfg.validation {

@@ -179,10 +179,7 @@ mod primitives {
         let config = "domain = ..=255, friend = _(u16) -> Within";
         let error = error(config, "pub struct Byte(u16);");
 
-        assert_eq!(
-            error,
-            "`u16` is not within `Byte`: 256 is outside the domain `..=255`"
-        );
+        assert_eq!(error, "u16 not within Byte: value not in ..=255: 256");
     }
 
     #[test]
@@ -190,10 +187,7 @@ mod primitives {
         let config = "friend = _(i16) -> Within";
         let error = error(config, "pub struct Small(i8);");
 
-        assert_eq!(
-            error,
-            "`i16` is not within `Small`: -32768 does not fit `i8`"
-        );
+        assert_eq!(error, "i16 not within Small: value outside i8: -32768");
     }
 
     #[test]
@@ -203,8 +197,8 @@ mod primitives {
 
         assert_eq!(
             error,
-            "`usize` is not within `Small`: 4294967296 does not fit `u32` at \
-            64-bit pointer width"
+            "usize not within Small: value outside u32: 4294967296 at 64-bit \
+            pointer width"
         );
     }
 
@@ -215,7 +209,7 @@ mod primitives {
 
         assert_eq!(
             error,
-            "cannot prove `u16` within `Even`: `Even`'s `valid = is_even` is \
+            "cannot prove u16 within Even: Even has valid = is_even, which is \
             opaque to subdomain proofs"
         );
     }
@@ -238,7 +232,7 @@ mod primitives {
 
         assert_eq!(
             error,
-            "cannot prove `u8` within `Odd`: `Odd`'s `valid = is_odd` is \
+            "cannot prove u8 within Odd: Odd has valid = is_odd, which is \
             opaque to subdomain proofs"
         );
     }
@@ -251,8 +245,8 @@ mod primitives {
 
         assert_eq!(
             error,
-            "cannot prove `u16` within `Low`: the check needs 201000 steps, \
-            above the subdomain proof budget of 65536"
+            "cannot prove u16 within Low: steps above the subdomain proof \
+            budget of 65536: 201000"
         );
     }
 }
@@ -366,13 +360,13 @@ mod tokens {
 
     #[test]
     fn opaque_source_publishes_its_reason() {
-        let config = "domain = count_ones in {3}";
+        let config = "domain = count_ones in {3}, without = domain_consts";
         let expansion = expanded(config, "pub struct Wide(u64);");
 
         assert!(
             expansion.contains(
                 "pub const __TYPEKIN_WITHIN_V1_WHY : & 'static str = \
-                \"`Wide`'s domain uses `count_ones`, which is opaque to \
+                \"the domain of Wide uses count_ones, which is opaque to \
                 subdomain proofs\" ;"
             ),
             "{config}: {expansion}"
@@ -631,8 +625,7 @@ mod via {
 
         assert_eq!(
             error,
-            "`Reading via u8` is not within `Byte`: 101 is outside the domain \
-            `..=100`"
+            "Reading via u8 not within Byte: value not in ..=100: 101"
         );
     }
 

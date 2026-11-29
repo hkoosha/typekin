@@ -195,10 +195,22 @@ was embedded in a quoted log or JSON field.
   escaped, whatever its literal's form: `r"a\b"` is written `"a\\b"`. Appended
   context is the consumer's data and is written verbatim. Bitflag's Serde
   `expecting` text lost its backticks too. Out of scope: expansion-time
-  diagnostics, serde's own errors, and the const-evaluation failures of proofs
-  (`Within`, a packed field's fit, `non_zero`, a `lax` `typekin` source), which
-  report a counterexample or a reason to the developer at `cargo check` and keep
-  their diagnostic style.
+  diagnostics and serde's own errors.
+
+- **Proof failures follow the format.** The const-evaluation failures of
+  generated proofs are panics of generated code, so they are in scope: a static
+  head, the counterexample or reason after `: `, no quote or backtick
+  (`Byte not within Positive: value not in 1..: 0`,
+  `Version does not fit bits 10..16 of Header: value needs more than 6 bits: 64`,
+  `cannot prove Wide within Narrow: the domain of Wide uses count_ones, which is opaque to subdomain proofs`,
+  `cannot prove non_zero for Flags: every field admits zero`,
+  `Loose uses enforcement = lax and publishes no domain; remove typekin`). A
+  `Within` refutation's verdict is the target's validation as its own messages
+  write it (`value rejected by not_seven: 7`). The published
+  `__TYPEKIN_WITHIN_V1_WHY` reasons use the same wording, and so do the
+  expansion-time refutations of primitive `Within` sources, which run the same
+  proof (2026-11-29, a follow-up to the first implementation, which had left
+  proofs in their diagnostic style).
 
 - **`noun = "..."` and `message = "..."`** (wrapper-wide keys of integral, its
   fixed-profile entry points, float, text, packed, and the bitflag root, which

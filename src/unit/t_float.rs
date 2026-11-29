@@ -1319,8 +1319,8 @@ mod tests {
         assert_eq!(
             error,
             "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but the domain uses `abs`; remove \
-            `with = domain_consts`",
+            at expansion time, but the domain uses `abs`; replace \
+            `with = domain_consts` by `without = domain_consts`",
         );
     }
 
@@ -1333,8 +1333,8 @@ mod tests {
         assert_eq!(
             error,
             "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but the domain uses `mul`; remove \
-            `with = domain_consts`",
+            at expansion time, but the domain uses `mul`; replace \
+            `with = domain_consts` by `without = domain_consts`",
         );
     }
 
@@ -1347,8 +1347,36 @@ mod tests {
         assert_eq!(
             error,
             "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but the domain admits only NaN; remove \
-            `with = domain_consts`",
+            at expansion time, but the domain admits only NaN; replace \
+            `with = domain_consts` by `without = domain_consts`",
+        );
+    }
+
+    #[test]
+    fn domain_consts_reject_a_callback_by_default() {
+        let input = "domain = 0.0..=1.0, valid = is_small";
+        let source = "struct Small(f64);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "`MIN` and `MAX` need the smallest and the largest valid value \
+            at expansion time, but `valid = is_small` is opaque; add \
+            `without = domain_consts`",
+        );
+    }
+
+    #[test]
+    fn domain_consts_reject_a_lens_by_default() {
+        let input = "domain = abs in ..=1.0";
+        let source = "struct Small(f64);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "`MIN` and `MAX` need the smallest and the largest valid value \
+            at expansion time, but the domain uses `abs`; add \
+            `without = domain_consts`",
         );
     }
 

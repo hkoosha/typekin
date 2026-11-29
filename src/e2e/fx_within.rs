@@ -24,7 +24,7 @@ pub(crate) const fn is_odd(raw: i8) -> bool {
 }
 
 /// An 8-bit source whose callback only its table captures.
-#[typekin::integral(domain = -50..=50, valid = is_odd)]
+#[typekin::integral(domain = -50..=50, valid = is_odd, without = domain_consts)]
 pub(crate) struct Odd(i8);
 
 pub(crate) const fn is_wide_odd(raw: i32) -> bool {
@@ -36,6 +36,7 @@ pub(crate) const fn is_wide_odd(raw: i32) -> bool {
     domain = -60..=60,
     valid = is_wide_odd,
     friend = _(Odd) -> Within,
+    without = domain_consts,
 )]
 pub(crate) struct WideOdd(i32);
 

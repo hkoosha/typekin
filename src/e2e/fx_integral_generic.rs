@@ -104,6 +104,7 @@ pub(crate) const fn is_even(value: u32) -> bool {
         self(u32) -> [Math, Rel],
     ],
     with = [serde, math_xor],
+    without = domain_consts,
 )]
 pub(crate) struct Checked<T>(u32);
 
