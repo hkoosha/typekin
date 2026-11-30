@@ -73,11 +73,27 @@ dependencies = [
 name = "typekin"
 version = "0.18.0"
 dependencies = [
+ "typekin-macros",
+ "typekin-rt",
+]
+
+[[package]]
+name = "typekin-macros"
+version = "0.18.0"
+dependencies = [
  "proc-macro2",
  "quote",
  "serde",
  "serde_test",
  "syn",
+ "typekin",
+]
+
+[[package]]
+name = "typekin-rt"
+version = "0.18.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

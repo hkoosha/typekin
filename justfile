@@ -1,6 +1,7 @@
 set shell := ["bash", "-e", "-u", "-o", "pipefail", "-c"]
 
 targets := "wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu"
+macros := "typekin-macros"
 export RUST_BACKTRACE := 'full'
 export RUSTFLAGS := '-Zmacro-backtrace'
 
@@ -51,10 +52,17 @@ init:
     rustup +nightly target add "$target"; done
   rustup +nightly component add llvm-tools
 
+# Rewrites typekin-rt's generated modules from typekin-macros' tables. The
+# runtime is a dev-dependency of the test that writes them, so they must
+# compile before it runs: they are emptied first.
+rt-gen:
+  for file in typekin-rt/src/zz_gen_*.rs; do : > "$file"; done
+  TYPEKIN_RT_BLESS=1 cargo +nightly test --locked -p typekin-macros --lib unit::t_rt_gen
+
 [group("z")]
 z-expand it:
-  from='examples/{{ it }}.rs';\
-  to='examples/{{ it }}_exp.rs';\
+  from='{{ macros }}/examples/{{ it }}.rs';\
+  to='{{ macros }}/examples/{{ it }}_exp.rs';\
   rm -rf "$to";\
   touch "$to";\
   if ! expandem --fix "$from" 'typekin::**' >> "$to"; then echo 'failed: {{ it }}'; exit 1; fi
@@ -67,12 +75,12 @@ z-expand it:
 
 [group("z")]
 z-new it file:
-  printf 'fn main(){}\n' > 'examples/my_{{ file }}.rs'
-  printf 'fn main(){}\n' > 'examples/my_{{ file }}_exp.rs'
+  printf 'fn main(){}\n' > '{{ macros }}/examples/my_{{ file }}.rs'
+  printf 'fn main(){}\n' > '{{ macros }}/examples/my_{{ file }}_exp.rs'
   printf \
     '[[example]]\nname = "my_%s"\npath = "examples/my_%s.rs"\n[[example]]\nname = "my_%s_exp"\npath = "examples/my_%s_exp.rs"\n' \
     '{{ file }}' '{{ file }}' '{{ file }}' '{{ file }}' \
-    >> Cargo.toml
+    >> '{{ macros }}/Cargo.toml'
   sed -i '/^expandem:/ s/$/ {{ it }}-expand/' justfile;
   printf \
     "\n[group(\"example\")]\n%s-expand: (z-expand 'my_%s')\n[group(\"example\")]\n%s: %s-expand fmt\n" \
@@ -80,7 +88,7 @@ z-new it file:
     >> justfile
 
 [parallel]
-all: u32-expand u16-expand non-expand sequence-expand tcp-expand plain-expand i128-expand flag-expand friend-expand friendship-expand friendships-expand text-expand u32-stable-const-expand f64-expand unit-expand f32-point-expand lit-expand proven-expand within-expand packed-expand nominal-expand counter-expand limit-expand error-expand refine-expand storage-expand version-expand bytes-expand text-constraints-expand parsed-expand duration-expand rescale-expand
+all: u32-expand u16-expand non-expand sequence-expand tcp-expand plain-expand i128-expand flag-expand friend-expand friendship-expand friendships-expand text-expand u32-stable-const-expand f64-expand unit-expand f32-point-expand lit-expand proven-expand within-expand packed-expand nominal-expand counter-expand limit-expand error-expand refine-expand storage-expand version-expand bytes-expand text-constraints-expand parsed-expand duration-expand rescale-expand rt-expand
   @just fmt
 
 [group("example")]
@@ -247,3 +255,8 @@ duration: duration-expand fmt
 rescale-expand: (z-expand 'my_rescale')
 [group("example")]
 rescale: rescale-expand fmt
+
+[group("example")]
+rt-expand: (z-expand 'my_rt')
+[group("example")]
+rt: rt-expand fmt

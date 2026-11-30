@@ -1,0 +1,396 @@
+use std::sync::LazyLock;
+
+use crate::fx_compile_fail::{
+    REFINE_GENERIC_SOURCE,
+    RT_WITHIN_GENERIC_SOURCE,
+    WITHIN_GENERIC_SOURCE,
+};
+use crate::*;
+
+pub(crate) const LITERAL_PROVIDER: &str = r#"
+pub mod net {
+    #[typekin::integral(domain = 1..=1023)]
+    pub struct Port(u16);
+
+    #[typekin::integral(
+        domain = ..=100,
+        lit_path = crate::net::Percent,
+    )]
+    pub struct Percent(u8);
+}
+"#;
+
+/// Depends on `literal_provider`, a sibling fixture directory; `rt_nightly`
+/// makes the runtime traits `const trait`s, and `konst_rt` the `TryInto`
+/// impls that call them `const`.
+pub(crate) const LITERAL_CONSUMER: Fixture = Fixture {
+    name: "literal_consumer",
+    toolchain: Toolchain::Nightly,
+    target: None,
+    header: "
+#![feature(const_clone)]
+#![feature(const_closures)]
+#![feature(const_cmp)]
+#![feature(const_convert)]
+#![feature(const_destruct)]
+#![feature(const_ops)]
+#![feature(const_trait_impl)]
+#![feature(derive_const)]
+",
+    features: &[
+        "rt_nightly",
+        "rt_alloc",
+    ],
+    dependencies: r#"literal_provider = { path = "../literal_provider" }"#,
+};
+
+pub(crate) const PUBLIC_LITERAL: Case = Case {
+    name: "public_literal_is_usable_from_another_crate",
+    source: r#"
+use literal_provider::net::{Port, port};
+
+pub const HTTPS: Port = port!(443);
+
+pub fn percent() -> u8 {
+    return literal_provider::net::percent!(42).raw();
+}
+"#,
+};
+
+/// `konst_rt`: the runtime traits' impls are `const impl`, usable in
+/// constants and `const fn`s.
+pub(crate) const RUNTIME_CONST: Case = Case {
+    name: "runtime_traits_are_const_with_konst_rt",
+    source: r#"
+use typekin::rt::{Construct, Typekin};
+
+#[typekin::integral(domain = 1..=1023, with = [rt, konst_rt])]
+pub struct Port(u16);
+
+#[typekin::integral(with = [rt, konst_rt])]
+pub struct Plain(u32);
+
+pub const fn rebuild<T: [const] Typekin>(raw: T::Raw) -> Result<T, T::Error> {
+    return T::try_construct(raw);
+}
+
+pub const HTTPS: u16 = match rebuild::<Port>(443) {
+    Ok(port) => Typekin::raw(port),
+    Err(_) => panic!("valid port rejected"),
+};
+
+pub const SEVEN: u32 = Typekin::raw(<Plain as Construct>::construct(7));
+"#,
+};
+
+/// The primitive layer under `rt_nightly`: `const impl`s for the
+/// primitives.
+pub(crate) const RUNTIME_PRIMITIVES_CONST: Case = Case {
+    name: "runtime_primitives_are_const_with_rt_nightly",
+    source: r#"
+use typekin::rt::num::{Int, TryIntoPrim, UnsignedInt};
+
+pub const fn ones<T: [const] Int>(it: T) -> u32 {
+    return it.count_ones();
+}
+
+pub const fn shifted<T: [const] UnsignedInt>(it: T, right: T) -> T {
+    return it.funnel_shl(right, 4);
+}
+
+pub const fn narrow<T: [const] TryIntoPrim>(it: T) -> u8 {
+    return match it.try_into_u8() {
+        Ok(it) => it,
+        Err(()) => 0,
+    };
+}
+
+pub const ONES: u32 = ones(0b1011_u8);
+pub const SHIFTED: u32 = shifted(0x1234_5678_u32, 0x9abc_def0);
+pub const NARROW: u8 = narrow(300_u16);
+"#,
+};
+
+/// `konst_rt` with `konst_map`: the runtime's `map` and `try_map` in
+/// constants, with `const` closures.
+pub(crate) const RUNTIME_MAP_CONST: Case = Case {
+    name: "runtime_map_is_const_with_konst_rt",
+    source: r#"
+use typekin::rt::{Map, TryMap, Typekin};
+
+#[typekin::limit(domain = 1..=10, with = [rt, konst_rt, konst_map])]
+pub struct Retries(u8);
+
+const THREE: Retries = match Retries::try_make(3) {
+    Ok(it) => it,
+    Err(_) => panic!("valid retries rejected"),
+};
+
+pub const FOUR: u8 = Typekin::raw(THREE.map(const |it| it + 1));
+pub const TOO_MANY: bool = THREE.try_map(const |it| it + 8).is_err();
+"#,
+};
+
+/// `konst_rt` with `math = nightly`: the float wrapper traits in constants,
+/// `core_float` and the `const` float math, which the runtime reads from
+/// `::core::fNN::math`.
+pub(crate) const RUNTIME_FLOAT_CONST: Case = Case {
+    name: "runtime_float_traits_are_const_with_konst_rt",
+    source: r#"
+use typekin::rt::prelude::*;
+
+#[typekin::float(domain = 0.0..=1.0, math = nightly, with = [rt, konst_rt])]
+pub struct Fraction(f64);
+
+const fn fraction(raw: f64) -> Fraction {
+    return match Fraction::try_make(raw) {
+        Ok(it) => it,
+        Err(_) => panic!("valid fraction rejected"),
+    };
+}
+
+pub const FLOOR: f64 = fraction(0.75).floor().raw();
+pub const NEXT: f64 = fraction(0.25).next_up().raw();
+pub const INVERSE: bool = fraction(0.5).checked_recip().is_none();
+"#,
+};
+
+/// `konst_rt`: the integer wrapper traits in constants, a validated
+/// default method, a proven override, a conversion, and the counter.
+pub(crate) const RUNTIME_INT_CONST: Case = Case {
+    name: "runtime_integer_traits_are_const_with_konst_rt",
+    source: r#"
+use typekin::rt::prelude::*;
+
+#[typekin::integral(domain = 1..=1000, with = [rt, konst_rt])]
+pub struct Load(u16);
+
+#[typekin::counter(domain = 1..=3, with = [rt, konst_rt])]
+pub struct Ticket(u8);
+
+const fn load(raw: u16) -> Load {
+    return match Load::try_make(raw) {
+        Ok(it) => it,
+        Err(_) => panic!("valid load rejected"),
+    };
+}
+
+pub const SUM: u16 = load(300).wrapping_add(load(400)).raw();
+pub const MIDDLE: u16 = load(1).midpoint(load(1000)).raw();
+pub const NARROW: Result<u8, ()> = load(200).try_into_u8();
+pub const LAST: Option<Ticket> = match Ticket::try_make(2) {
+    Ok(it) => it.checked_next(),
+    Err(_) => None,
+};
+"#,
+};
+
+/// `konst = nightly`: the text reads of `Text` in constants, through the
+/// `const` `try_construct` that `konst_text`'s `const` validation allows.
+pub(crate) const RUNTIME_TEXT_CONST: Case = Case {
+    name: "runtime_text_reads_are_const_with_konst_rt",
+    source: r#"
+use typekin::rt::prelude::*;
+
+#[typekin::text(len = ..=8, konst = nightly, with = rt)]
+pub struct Note(String);
+
+pub const fn length<T: [const] Text>(it: &T) -> usize {
+    return it.len();
+}
+
+// A `String` has no `const` destructor: the constants forget the note.
+const fn empty_length() -> (usize, bool) {
+    let note = match Note::try_construct(String::new()) {
+        Ok(it) => it,
+        Err(_) => panic!("empty note rejected"),
+    };
+    let this = (length(&note), note.is_empty());
+    ::core::mem::forget(note);
+    return this;
+}
+
+pub const EMPTY: (usize, bool) = empty_length();
+"#,
+};
+
+/// `konst = nightly`: `UnitDuration`'s checked operations in constants.
+pub(crate) const RUNTIME_DURATION_CONST: Case = Case {
+    name: "runtime_duration_traits_are_const_with_konst_rt",
+    source: r#"
+use core::time::Duration;
+
+use typekin::rt::prelude::*;
+
+#[typekin::duration(unit = secs, domain = 1..=60, konst = nightly, with = rt)]
+pub struct Window(Duration);
+
+const fn window(count: u64) -> Window {
+    return match Window::try_from_count(count) {
+        Ok(it) => it,
+        Err(_) => panic!("valid window rejected"),
+    };
+}
+
+pub const DOUBLED: Option<Window> = window(20).checked_mul(2);
+pub const TOO_LONG: Option<Window> = window(40).checked_add(window(40));
+pub const COUNT: u64 = UnitDuration::count(window(7));
+"#,
+};
+
+/// `konst = nightly`: `FlagEnum` and `FlagSet` in constants; matching
+/// `from_name` in a `const fn` needs `const_cmp`.
+pub(crate) const RUNTIME_BITFLAG_CONST: Case = Case {
+    name: "runtime_bitflag_traits_are_const_with_konst_rt",
+    source: r#"
+use typekin::rt::prelude::*;
+
+#[typekin::bitflag(konst = nightly, with = rt)]
+#[repr(u8)]
+pub enum Perm {
+    Read = 0b001,
+    Write = 0b010,
+    Exec = 0b100,
+}
+
+pub const BOTH: u8 = Perm::Read.inserted(Perm::Write).bits();
+pub const NAMED: Option<PermValue> = PermValue::from_name("Write");
+pub const KNOWN: u8 = PermValue::from_bits_retain(0b1101).known_bits();
+pub const FLAG: Result<Perm, PermValue> = PermValue::Exec.into_flag();
+"#,
+};
+
+/// `konst = nightly`: the base traits of bytes and a packed record in
+/// constants.
+pub(crate) const RUNTIME_BYTES_PACKED_CONST: Case = Case {
+    name: "runtime_bytes_and_packed_base_traits_are_const_with_konst_rt",
+    source: r#"
+use typekin::rt::prelude::*;
+
+#[typekin::bytes(konst = nightly, with = rt)]
+pub struct Uid([u8; 2]);
+
+#[typekin::packed(repr = u8, konst = nightly, with = rt)]
+pub struct Frame {
+    #[bit(0)]
+    pub on: bool,
+}
+
+pub const UID: [u8; 2] = Typekin::raw(Uid::construct([1, 2]));
+pub const FRAME: u8 = match Frame::try_construct(1) {
+    Ok(it) => Typekin::raw(it),
+    Err(_) => panic!("valid frame rejected"),
+};
+pub const GAP: bool = Frame::try_construct(2).is_err();
+"#,
+};
+
+pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
+    write_crate("literal_provider", &[], "", LITERAL_PROVIDER);
+    return check(
+        &LITERAL_CONSUMER,
+        &cases(&[
+            &PUBLIC_LITERAL,
+            &WITHIN_OTHER_CRATE_SOURCE,
+            &WITHIN_GENERIC_UNINSTANTIATED,
+            &RT_WITHIN_GENERIC_UNINSTANTIATED,
+            &REFINE_GENERIC_UNINSTANTIATED,
+            &FORBIDDEN_UNSAFE_CONSUMER,
+            &RUNTIME_CONST,
+            &RUNTIME_PRIMITIVES_CONST,
+            &RUNTIME_MAP_CONST,
+            &RUNTIME_INT_CONST,
+            &RUNTIME_FLOAT_CONST,
+            &RUNTIME_TEXT_CONST,
+            &RUNTIME_DURATION_CONST,
+            &RUNTIME_BITFLAG_CONST,
+            &RUNTIME_BYTES_PACKED_CONST,
+        ]),
+    );
+});
+
+/// rustc does not lint `unsafe` blocks an external proc macro generates:
+/// a consumer that forbids `unsafe` code still compiles under the default
+/// `unsafe_code = allow` (ADR 0039, Q28).
+pub(crate) const FORBIDDEN_UNSAFE_CONSUMER: Case = Case {
+    name: "forbidden_unsafe_code_compiles",
+    source: r#"
+#![forbid(unsafe_code)]
+
+#[typekin::integral(domain = 1..=100)]
+pub struct Level(u8);
+
+#[typekin::integral(domain = ..=100_000)]
+pub struct Reading(u32);
+"#,
+};
+
+pub(crate) const WITHIN_OTHER_CRATE_SOURCE: Case = Case {
+    name: "within_accepts_a_source_from_another_crate",
+    source: r#"
+use literal_provider::net::Port;
+
+#[typekin::integral(domain = 1.., friend = _(Port) -> Within)]
+pub struct Positive(u16);
+
+pub fn positive(port: Port) -> Positive {
+    return Positive::of(port);
+}
+"#,
+};
+
+/// The negative control of `test_compile_fail`'s built case: `cargo check`
+/// never instantiates the generic target, so it accepts the refuted edge.
+pub(crate) const WITHIN_GENERIC_UNINSTANTIATED: Case = Case {
+    name: "within_generic_target_proves_only_where_instantiated",
+    source: WITHIN_GENERIC_SOURCE,
+};
+
+/// The same for an `rt` target, whose proof runs the runtime's check.
+pub(crate) const RT_WITHIN_GENERIC_UNINSTANTIATED: Case = Case {
+    name: "rt_within_generic_target_proves_only_where_instantiated",
+    source: RT_WITHIN_GENERIC_SOURCE,
+};
+
+/// The negative control of `test_compile_fail`'s built `refine` case:
+/// `cargo check` never instantiates the generic type's constructors, so it
+/// accepts a callback that admits values outside `domain`.
+pub(crate) const REFINE_GENERIC_UNINSTANTIATED: Case = Case {
+    name: "refine_generic_type_proves_only_where_instantiated",
+    source: REFINE_GENERIC_SOURCE,
+};
+
+/// `generic_const_parameter_types` is incomplete; it stays out of the
+/// testing crate itself.
+pub(crate) const DEPENDENT_CONST: Fixture = Fixture {
+    name: "dependent_const",
+    toolchain: Toolchain::Nightly,
+    target: None,
+    header: "
+#![feature(adt_const_params)]
+#![feature(generic_const_parameter_types)]
+#![feature(const_param_ty_trait)]
+",
+    features: &[],
+    dependencies: "",
+};
+
+pub(crate) const CONST_PARAMETER_TYPES: Case = Case {
+    name: "const_parameter_types_keep_their_generic_scope",
+    source: r#"
+use core::marker::ConstParamTy_;
+
+#[typekin::integral]
+struct Tagged<T: ConstParamTy_, const VALUE: T>(u32);
+
+const VALUE: Tagged<u8, 7> = match Tagged::try_make(9) {
+    Ok(value) => value,
+    Err(_) => panic!("valid generic value rejected"),
+};
+const _: () = assert!(VALUE.raw() == 9);
+"#,
+};
+
+pub(crate) static DEPENDENT: LazyLock<Checked> = LazyLock::new(|| {
+    return check(&DEPENDENT_CONST, &cases(&[&CONST_PARAMETER_TYPES]));
+});

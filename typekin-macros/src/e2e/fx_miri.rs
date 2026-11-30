@@ -1,0 +1,297 @@
+use crate::*;
+
+/// Tests of the `unsafe` forms (ADR 0039) on valid values, under Miri;
+/// pattern storage (U6) needs the nightly feature.
+pub(crate) const MIRI_SOUND: Fixture = Fixture {
+    name: "miri_sound",
+    toolchain: Toolchain::Nightly,
+    target: None,
+    header: "#![feature(pattern_types)]",
+    features: &[],
+    dependencies: "",
+};
+
+/// The runtime's defaults over the `unsafe` forms: enum storage (U5) read
+/// with the hull assumed (U1), `NonZero` storage (U2), and a bitflag value
+/// on enum storage, built and read only through `typekin::rt`.
+pub(crate) const MIRI_RT_SOUND: Fixture = Fixture {
+    name: "miri_rt_sound",
+    toolchain: Toolchain::Nightly,
+    target: None,
+    header: "",
+    features: &["rt"],
+    dependencies: "",
+};
+
+pub(crate) const MIRI_RT: Case = Case {
+    name: "rt_paths",
+    source: r#"
+use typekin::rt::prelude::*;
+
+#[typekin::integral(domain = 1..=200, with = [rt, enum_storage])]
+pub struct Level(u8);
+
+#[typekin::integral(domain = 1.., with = rt)]
+pub struct Count(u32);
+
+#[typekin::counter(domain = 1..=100, with = rt)]
+pub struct Ticket(u8);
+
+#[typekin::bitflag(with = rt, integral = [domain = 0..=7, with = enum_storage])]
+#[repr(u8)]
+pub enum Perm {
+    Read = 1,
+    Write = 2,
+    Exec = 4,
+}
+
+#[test]
+fn enum_storage_round_trips_through_the_runtime() {
+    for raw in u8::MIN..=u8::MAX {
+        let level = Level::try_construct(raw).map(Typekin::raw);
+        let valid = (1..=200).contains(&raw);
+        assert_eq!(level, if valid { Ok(raw) } else { Err(raw) });
+        if let Ok(level) = Level::try_construct(raw) {
+            assert_eq!(level.count_ones(), raw.count_ones());
+            let sum = raw.checked_add(raw).filter(|it| *it <= 200);
+            assert_eq!(level.checked_add(level).map(Typekin::raw), sum);
+        }
+    }
+}
+
+#[test]
+fn non_zero_storage_round_trips_through_the_runtime() {
+    let (zero, five) = (0u32, 5u32);
+    assert!(Count::try_construct(zero).is_err());
+    let count = Count::try_construct(five).unwrap();
+    assert_eq!(count.leading_zeros(), five.leading_zeros());
+    assert_eq!(count.wrapping_mul(count).raw(), 25);
+}
+
+#[test]
+fn counter_walks_its_domain_through_the_runtime() {
+    let mut ticket = Ticket::FIRST;
+    let mut steps = 1;
+    while let Some(next) = ticket.checked_next() {
+        ticket = next;
+        steps += 1;
+    }
+    assert_eq!((ticket.raw(), steps), (100, 100));
+}
+
+#[test]
+fn flag_values_on_enum_storage_through_the_runtime() {
+    for bits in 0..=7u8 {
+        let value = PermValue::from_bits_retain(bits);
+        assert_eq!(value.complemented().bits(), !bits & 7);
+        assert_eq!(value.iter_known_flags().count(), bits.count_ones() as usize);
+    }
+}
+"#,
+};
+
+/// The negative control: a value outside what a read assumes.
+pub(crate) const MIRI_UNDEFINED: Fixture = Fixture {
+    name: "miri_undefined",
+    toolchain: Toolchain::Nightly,
+    target: None,
+    header: "",
+    features: &[],
+    dependencies: "",
+};
+
+/// Niche storage built with `new_unchecked` (U2) from each encoding of ADR
+/// 0034 and read with the hull assumed (U1).
+pub(crate) const MIRI_NICHE_STORAGE: Case = Case {
+    name: "niche_storage",
+    source: r#"
+#[typekin::integral(domain = ..=250, with = niche_storage)]
+pub struct Capped(u8);
+
+#[typekin::integral(domain = -50..=50, with = niche_storage)]
+pub struct Level(i8);
+
+#[typekin::integral(domain = !{-1}, with = niche_storage)]
+pub struct Handle(i8);
+
+#[typekin::integral(domain = !{7}, with = niche_storage)]
+pub struct Gapped(u8);
+
+#[test]
+fn every_unsigned_value_round_trips() {
+    for raw in u8::MIN..=u8::MAX {
+        let capped = Capped::try_make(raw).map(Capped::raw);
+        let gapped = Gapped::try_make(raw).map(Gapped::raw);
+        assert_eq!(capped, if raw <= 250 { Ok(raw) } else { Err(raw) });
+        assert_eq!(gapped, if raw != 7 { Ok(raw) } else { Err(raw) });
+    }
+}
+
+#[test]
+fn every_signed_value_round_trips() {
+    for raw in i8::MIN..=i8::MAX {
+        let level = Level::try_make(raw).map(Level::raw);
+        let handle = Handle::try_make(raw).map(Handle::raw);
+        let expected = match (-50..=50).contains(&raw) {
+            true => Ok(raw),
+            false => Err(raw),
+        };
+        assert_eq!(level, expected);
+        assert_eq!(handle, if raw != -1 { Ok(raw) } else { Err(raw) });
+    }
+}
+"#,
+};
+
+/// Pattern storage built and read with `transmute` (U6).
+pub(crate) const MIRI_PATTERN_STORAGE: Case = Case {
+    name: "pattern_storage",
+    source: r#"
+#[typekin::integral(domain = -50..=50 & !{7}, with = pattern_storage)]
+pub struct Level(i8);
+
+#[typekin::integral(domain = ..=4_294_967_290, with = pattern_storage)]
+pub struct Reading(u32);
+
+#[test]
+fn every_value_round_trips() {
+    for raw in i8::MIN..=i8::MAX {
+        let level = Level::try_make(raw).map(Level::raw);
+        let expected = match (-50..=50).contains(&raw) && raw != 7 {
+            true => Ok(raw),
+            false => Err(raw),
+        };
+        assert_eq!(level, expected);
+    }
+}
+
+#[test]
+fn hull_edges_round_trip() {
+    for raw in [0, 1, 4_294_967_289, 4_294_967_290] {
+        let reading = Reading::try_make(raw).map(Reading::raw);
+        assert_eq!(reading, Ok(raw));
+    }
+    let past = Reading::try_make(u32::MAX).map(Reading::raw);
+    assert_eq!(past, Err(u32::MAX));
+    assert_eq!(Some(Reading::try_make(5).unwrap()).map(Reading::raw), Some(5));
+}
+"#,
+};
+
+/// Enum storage built with `transmute` (U5).
+pub(crate) const MIRI_ENUM_STORAGE: Case = Case {
+    name: "enum_storage",
+    source: r#"
+#[typekin::integral(domain = -50..=50)]
+pub struct Level(i8);
+
+#[test]
+fn every_value_round_trips() {
+    for raw in i8::MIN..=i8::MAX {
+        let level = Level::try_make(raw).map(Level::raw);
+        let expected = match (-50..=50).contains(&raw) {
+            true => Ok(raw),
+            false => Err(raw),
+        };
+        assert_eq!(level, expected);
+    }
+}
+"#,
+};
+
+/// `NonZero` storage built with `new_unchecked` (U2) and read with the
+/// hull assumed (U1).
+pub(crate) const MIRI_NON_ZERO_STORAGE: Case = Case {
+    name: "non_zero_storage",
+    source: r#"
+#[typekin::integral(domain = 1..=100_000)]
+pub struct Count(u32);
+
+#[test]
+fn valid_values_round_trip() {
+    for raw in [1, 2, 99_999, 100_000] {
+        let count = Count::try_make(raw).map(Count::raw);
+        assert_eq!(count, Ok(raw));
+    }
+    assert_eq!(Count::try_make(0).map(Count::raw), Err(0));
+    assert_eq!(Count::try_make(100_001).map(Count::raw), Err(100_001));
+}
+"#,
+};
+
+/// `NonZero` storage, also inside `Wrapping`, lent by a pointer cast (U7).
+pub(crate) const MIRI_NON_ZERO_BORROW: Case = Case {
+    name: "non_zero_borrow",
+    source: r#"
+#[typekin::integral(domain = 1..)]
+pub struct Id(u64);
+
+#[typekin::integral(profile = wrapping {}, with = non_zero)]
+pub struct Turn(u16);
+
+#[test]
+fn a_borrow_reads_the_stored_value() {
+    for raw in [1, 2, u64::MAX] {
+        let id = Id::try_make(raw).unwrap();
+        let borrowed: &u64 = id.as_ref();
+        assert_eq!(*borrowed, raw);
+    }
+}
+
+#[test]
+fn a_borrow_through_wrapping_reads_the_stored_value() {
+    for raw in [1, 2, u16::MAX] {
+        let turn = Turn::try_make(raw).unwrap();
+        let borrowed: &u16 = turn.as_ref();
+        assert_eq!(*borrowed, raw);
+    }
+}
+"#,
+};
+
+/// Proven operations: `unchecked_*` (U3) and a division whose divisor is
+/// assumed (U4).
+pub(crate) const MIRI_PROVEN_OPERATIONS: Case = Case {
+    name: "proven_operations",
+    source: r#"
+#[typekin::integral(enforcement = strict, domain = 1..=1000)]
+pub struct Score(i32);
+
+fn score(raw: i32) -> Score {
+    return Score::try_make(raw).unwrap();
+}
+
+#[test]
+fn sums_match_the_primitive() {
+    for (lhs, rhs) in [(1, 1), (1, 999), (500, 500)] {
+        assert_eq!((score(lhs) + score(rhs)).raw(), lhs + rhs);
+    }
+}
+
+#[test]
+fn quotients_match_the_primitive() {
+    for (lhs, rhs) in [(1, 1), (1000, 1), (1000, 7), (3, 1000)] {
+        let quotient = Score::try_make(lhs / rhs);
+        if let Ok(expected) = quotient {
+            assert_eq!(score(lhs) / score(rhs), expected);
+        }
+    }
+}
+"#,
+};
+
+/// A read of a value outside the hull it assumes (U1) is undefined.
+pub(crate) const MIRI_READ_OUTSIDE: Case = Case {
+    name: "read_outside",
+    source: r#"
+#[typekin::integral(domain = 1..=1000, without = non_zero)]
+pub struct Reading(u32);
+
+#[test]
+fn reads_a_transmuted_value() {
+    // SAFETY: none; Miri must report the broken assumption.
+    let reading = unsafe { ::core::mem::transmute::<u32, Reading>(5000) };
+    assert_eq!(reading.raw(), 5000);
+}
+"#,
+};

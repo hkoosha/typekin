@@ -1,0 +1,138 @@
+use typekin::rt::{
+    Construct,
+    Typekin,
+};
+
+use crate::fx_rt::*;
+use crate::*;
+
+#[cfg(test)]
+mod base {
+    use super::*;
+
+    #[test]
+    fn try_construct_accepts_a_valid_value() {
+        let raw = 443;
+        let this = rebuild::<Port>(raw);
+        assert!(this.is_ok(), "{raw}");
+        assert_eq!(this.unwrap().raw(), raw);
+    }
+
+    #[test]
+    fn try_construct_rejects_as_try_make_does() {
+        let raw = 0;
+        let this = rebuild::<Port>(raw);
+        assert!(this.is_err(), "{raw}");
+        assert_eq!(this.unwrap_err(), Port::try_make(raw).unwrap_err());
+    }
+
+    #[test]
+    fn try_construct_rejects_with_the_named_error() {
+        let raw = 11;
+        let this = rebuild::<Retry>(raw);
+        assert!(this.is_err(), "{raw}");
+        assert_eq!(this.unwrap_err(), RetryError::Invalid(raw));
+    }
+
+    #[test]
+    fn raw_reads_the_value() {
+        let raw = 993;
+        let port = Port::try_make(raw).unwrap();
+        assert_eq!(raw_of(port), raw);
+    }
+
+    #[test]
+    fn raw_decodes_enum_storage() {
+        let raw = 42;
+        let percent = Percent::try_make(raw).unwrap();
+        assert_eq!(raw_of(percent), raw);
+    }
+
+    #[test]
+    fn float_wrapper_validates() {
+        let inside = 0.5;
+        let outside = 1.5;
+        assert_eq!(rebuild::<Ratio>(inside).map(raw_of), Ok(inside));
+        assert_eq!(rebuild::<Ratio>(outside).map(raw_of), Err(outside));
+    }
+
+    #[test]
+    fn fixed_profile_wrapper_is_a_runtime_type() {
+        let raw = 7;
+        assert_eq!(rebuild::<EchoId>(raw).map(raw_of), Ok(raw));
+    }
+
+    #[test]
+    fn generic_wrapper_is_a_runtime_type() {
+        let raw = 7;
+        assert_eq!(rebuild::<Tagged<String>>(raw).map(raw_of), Ok(raw));
+    }
+
+    #[test]
+    fn wrapper_without_rt_has_no_runtime_traits() {
+        assert_not_impl!(WithoutRt: Typekin);
+    }
+}
+
+#[cfg(test)]
+mod messages {
+    use super::*;
+
+    #[test]
+    fn messages_hold_the_type_literals() {
+        let this = messages::<Port>();
+        assert_eq!(this.value, "Port: value not in 1..=1023");
+        assert_eq!(this.result, "Port: operation result not in 1..=1023");
+        assert_eq!(this.map, "Port: map result not in 1..=1023");
+        assert_eq!(this.overflow, "Port: arithmetic overflow");
+    }
+
+    #[test]
+    fn messages_follow_the_noun() {
+        let this = messages::<RetryLimit>();
+        assert_eq!(this.value, "retry limit not in 1..=10");
+        assert_eq!(this.result, "retry limit: operation result not in 1..=10");
+    }
+
+    #[test]
+    fn messages_are_constants() {
+        const VALUE: &str = Port::MESSAGES.value;
+        assert_eq!(VALUE, "Port: value not in 1..=1023");
+    }
+}
+
+#[cfg(test)]
+mod construct {
+    use super::*;
+
+    #[test]
+    fn construct_builds_an_unvalidated_value() {
+        let raw = 7;
+        let plain: Plain = construct(raw);
+        assert_eq!(plain.raw(), raw);
+    }
+
+    #[test]
+    fn validated_wrapper_does_not_construct() {
+        assert_not_impl!(Port: Construct);
+    }
+}
+
+#[cfg(test)]
+mod rt_path {
+    use super::*;
+
+    #[test]
+    fn rt_path_names_the_runtime() {
+        let raw = 3;
+        let this = rebuild::<Elsewhere>(raw);
+        assert!(this.is_ok(), "{raw}");
+        assert_eq!(raw_of(this.unwrap()), raw);
+    }
+
+    #[test]
+    fn rt_path_self_is_the_declaring_module() {
+        let raw = 0;
+        assert_eq!(rebuild::<Nearby>(raw).map(raw_of), Err(raw));
+    }
+}

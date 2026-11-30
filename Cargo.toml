@@ -1,235 +1,26 @@
-[package]
-name = "typekin"
+[workspace]
+resolver = "3"
+members = [
+    "typekin",
+    "typekin-macros",
+    "typekin-rt",
+]
+
+[workspace.package]
 authors = ["Koosha H <git@koosha.io>"]
 version = "0.18.0"
 edition = "2024"
 rust-version = "1.97"
 license = "MIT"
-description = "new-type pattern with concept of Friends borrowed from c++, no-std and fully const"
 homepage = "https://koosha.io/project/typekin"
 repository = "https://gitlab.com/hkoosha/typekin"
 keywords = ["newtype", "derive", "invariant", "no_std"]
 categories = ["data-structures"]
 
-[features]
-default = []
+[workspace.dependencies]
+typekin = { version = "=0.18.0", path = "typekin" }
+typekin-macros = { version = "=0.18.0", path = "typekin-macros" }
+typekin-rt = { version = "=0.18.0", path = "typekin-rt" }
 
-[dependencies]
-quote = "1"
-syn = { version = "3", features = ["full", "visit-mut"] }
-proc-macro2 = { version = "1", features = ["span-locations"] }
-
-[dev-dependencies]
-serde = { version = "1", default-features = false, features = ["alloc"] }
-serde_test = "1"
-
-[lib]
-proc-macro = true
-doctest = false
-
-[[test]]
-name = "e2e"
-path = "src/e2e/mod.rs"
-doctest = false
-
-[lints.clippy]
+[workspace.lints.clippy]
 needless_return = "allow"
-
-[[example]]
-name = "my_plain"
-path = "examples/my_plain.rs"
-[[example]]
-name = "my_plain_exp"
-path = "examples/my_plain_exp.rs"
-[[example]]
-name = "my_u16"
-path = "examples/my_u16.rs"
-[[example]]
-name = "my_u16_exp"
-path = "examples/my_u16_exp.rs"
-[[example]]
-name = "my_u32"
-path = "examples/my_u32.rs"
-[[example]]
-name = "my_u32_exp"
-path = "examples/my_u32_exp.rs"
-[[example]]
-name = "my_u32_non_const"
-path = "examples/my_u32_non_const.rs"
-[[example]]
-name = "my_u32_non_const_exp"
-path = "examples/my_u32_non_const_exp.rs"
-[[example]]
-name = "my_sequence"
-path = "examples/my_sequence.rs"
-[[example]]
-name = "my_sequence_exp"
-path = "examples/my_sequence_exp.rs"
-[[example]]
-name = "my_tcp"
-path = "examples/my_tcp.rs"
-[[example]]
-name = "my_tcp_exp"
-path = "examples/my_tcp_exp.rs"
-[[example]]
-name = "my_flag"
-path = "examples/my_flag.rs"
-[[example]]
-name = "flag_exp"
-path = "examples/my_flag_exp.rs"
-[[example]]
-name = "my_i128"
-path = "examples/my_i128.rs"
-[[example]]
-name = "my_i128_exp"
-path = "examples/my_i128_exp.rs"
-[[example]]
-name = "my_friend"
-path = "examples/my_friend.rs"
-[[example]]
-name = "my_friend_exp"
-path = "examples/my_friend_exp.rs"
-[[example]]
-name = "my_friendship"
-path = "examples/my_friendship.rs"
-[[example]]
-name = "my_friendship_exp"
-path = "examples/my_friendship_exp.rs"
-[[example]]
-name = "my_friendships"
-path = "examples/my_friendships.rs"
-[[example]]
-name = "my_friendships_exp"
-path = "examples/my_friendships_exp.rs"
-[[example]]
-name = "my_text"
-path = "examples/my_text.rs"
-[[example]]
-name = "my_text_exp"
-path = "examples/my_text_exp.rs"
-[[example]]
-name = "my_u32_stable_const"
-path = "examples/my_u32_stable_const.rs"
-[[example]]
-name = "my_u32_stable_const_exp"
-path = "examples/my_u32_stable_const_exp.rs"
-[[example]]
-name = "my_f64"
-path = "examples/my_f64.rs"
-[[example]]
-name = "my_f64_exp"
-path = "examples/my_f64_exp.rs"
-[[example]]
-name = "my_unit"
-path = "examples/my_unit.rs"
-[[example]]
-name = "my_unit_exp"
-path = "examples/my_unit_exp.rs"
-[[example]]
-name = "my_f32_point"
-path = "examples/my_f32_point.rs"
-[[example]]
-name = "my_f32_point_exp"
-path = "examples/my_f32_point_exp.rs"
-[[example]]
-name = "my_lit"
-path = "examples/my_lit.rs"
-[[example]]
-name = "my_lit_exp"
-path = "examples/my_lit_exp.rs"
-[[example]]
-name = "my_proven"
-path = "examples/my_proven.rs"
-[[example]]
-name = "my_proven_exp"
-path = "examples/my_proven_exp.rs"
-[[example]]
-name = "my_within"
-path = "examples/my_within.rs"
-[[example]]
-name = "my_within_exp"
-path = "examples/my_within_exp.rs"
-[[example]]
-name = "my_packed"
-path = "examples/my_packed.rs"
-[[example]]
-name = "my_packed_exp"
-path = "examples/my_packed_exp.rs"
-[[example]]
-name = "my_nominal"
-path = "examples/my_nominal.rs"
-[[example]]
-name = "my_nominal_exp"
-path = "examples/my_nominal_exp.rs"
-[[example]]
-name = "my_panic_at"
-path = "examples/my_panic_at.rs"
-[[example]]
-name = "my_panic_at_exp"
-path = "examples/my_panic_at_exp.rs"
-[[example]]
-name = "my_counter"
-path = "examples/my_counter.rs"
-[[example]]
-name = "my_counter_exp"
-path = "examples/my_counter_exp.rs"
-[[example]]
-name = "my_limit"
-path = "examples/my_limit.rs"
-[[example]]
-name = "my_limit_exp"
-path = "examples/my_limit_exp.rs"
-[[example]]
-name = "my_error"
-path = "examples/my_error.rs"
-[[example]]
-name = "my_error_exp"
-path = "examples/my_error_exp.rs"
-[[example]]
-name = "my_refine"
-path = "examples/my_refine.rs"
-[[example]]
-name = "my_refine_exp"
-path = "examples/my_refine_exp.rs"
-[[example]]
-name = "my_storage"
-path = "examples/my_storage.rs"
-[[example]]
-name = "my_storage_exp"
-path = "examples/my_storage_exp.rs"
-[[example]]
-name = "my_version"
-path = "examples/my_version.rs"
-[[example]]
-name = "my_version_exp"
-path = "examples/my_version_exp.rs"
-[[example]]
-name = "my_bytes"
-path = "examples/my_bytes.rs"
-[[example]]
-name = "my_bytes_exp"
-path = "examples/my_bytes_exp.rs"
-[[example]]
-name = "my_text_constraints"
-path = "examples/my_text_constraints.rs"
-[[example]]
-name = "my_text_constraints_exp"
-path = "examples/my_text_constraints_exp.rs"
-[[example]]
-name = "my_parsed"
-path = "examples/my_parsed.rs"
-[[example]]
-name = "my_parsed_exp"
-path = "examples/my_parsed_exp.rs"
-[[example]]
-name = "my_duration"
-path = "examples/my_duration.rs"
-[[example]]
-name = "my_duration_exp"
-path = "examples/my_duration_exp.rs"
-[[example]]
-name = "my_rescale"
-path = "examples/my_rescale.rs"
-[[example]]
-name = "my_rescale_exp"
-path = "examples/my_rescale_exp.rs"

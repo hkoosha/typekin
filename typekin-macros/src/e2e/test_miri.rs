@@ -1,0 +1,41 @@
+//! Miri over the `unsafe` forms (ADR 0039): valid values never reach
+//! undefined behavior, and a broken assumption is reported.
+
+use crate::fx_miri::*;
+use crate::*;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unsafe_forms_are_sound_on_valid_values() {
+        let checked = miri(
+            &MIRI_SOUND,
+            &cases(&[
+                &MIRI_ENUM_STORAGE,
+                &MIRI_NON_ZERO_STORAGE,
+                &MIRI_NON_ZERO_BORROW,
+                &MIRI_NICHE_STORAGE,
+                &MIRI_PATTERN_STORAGE,
+                &MIRI_PROVEN_OPERATIONS,
+            ]),
+        );
+
+        assert_compiles(&checked, &MIRI_ENUM_STORAGE);
+    }
+
+    #[test]
+    fn runtime_paths_are_sound_on_valid_values() {
+        let checked = miri(&MIRI_RT_SOUND, &cases(&[&MIRI_RT]));
+
+        assert_compiles(&checked, &MIRI_RT);
+    }
+
+    #[test]
+    fn a_broken_assumption_is_undefined() {
+        let checked = miri(&MIRI_UNDEFINED, &cases(&[&MIRI_READ_OUTSIDE]));
+
+        assert_undefined(&checked);
+    }
+}

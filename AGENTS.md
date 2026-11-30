@@ -2,9 +2,9 @@
 
 ## What this repository is
 
-`typekin` is a Rust 2024 procedural-macro crate. It generates newtypes,
-capability protocols, and marker hierarchies. Wrappers are transparent by
-default:
+`typekin` is a Rust 2024 workspace around a procedural-macro crate. It generates
+newtypes, capability protocols, and marker hierarchies. Wrappers are transparent
+by default:
 
 - `integral` and its fixed-profile entry points `int`, `circular`, `delta`,
   `sequential`, `wrapping`, `point`, `nominal`, `counter`, `limit`, and
@@ -35,6 +35,20 @@ constness, and runtime cost as API behavior.
 
 ## Repository map
 
+The repository is a Cargo workspace of three crates:
+
+- `typekin/`: the crate users depend on. It re-exports every macro of
+  `typekin-macros` and, with its `rt` feature, `typekin-rt` as `typekin::rt`.
+- `typekin-macros/`: the proc-macro crate, with its tests and examples. Every
+  `src/`, `examples/`, and `Cargo.toml` path below is relative to it.
+- `typekin-rt/`: the runtime traits that code generated with `rt` implements
+  (`no_std`).
+
+The workspace root holds the shared manifest and lock file, the docs (`*.md`,
+`adr/`, `arena/`), the `justfile`, and `target/`, with the fixture crates in
+`target/typekin-fixtures/`. Fixture crates depend on `typekin/` and carry an
+empty `[workspace]` table so they stay outside the workspace.
+
 - `src/lib.rs`: proc-macro entry points.
 - `src/{integral,bitflag,packed,text,duration,bytes,friendship}.rs`: parsing and
   emission for each macro family (`text_constraints.rs` holds text's declarative
@@ -60,10 +74,14 @@ constness, and runtime cost as API behavior.
 - `src/marker_tree.rs`: standalone and embedded marker-tree generation.
 - `src/zz_runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
 - `src/zz_forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables
-  `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`): every generated function that calls
-  the primitive function of its own name. The forward emitter builds the
-  functions from them, and `domain` typing reads which functions an expression
-  may apply.
+  `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`, `CORE_ASCII`, and the float constants
+  `CORE_FLOAT_CONSTS`): every generated function that calls the primitive
+  function of its own name. The forward emitter and the runtime's primitive
+  layer build the functions from them, and `domain` typing reads which functions
+  an expression may apply.
+- `src/zz_cast.rs`: the bodies of the fallible `try_into_*` conversions (round
+  trip, sign, `2^bits` bounds per pointer width), which the integral wrappers
+  and the runtime's `TryIntoPrim` share.
 - `src/zz_flags.rs`: typed `with`/`without` flags: the `Flag` trait each
   family's hand-written flag enum implements with its `FlagRow` table, the
   `Flags` bitset, and the per-level `FlagSettings` with their `konst_*` settings
@@ -82,11 +100,34 @@ constness, and runtime cost as API behavior.
 - `src/zz_profile_integral.rs` and `src/zz_conv.rs`: the integral profile table
   (`ProfileKind`, `PROFILES`), facet resolution, and operator-output conversion.
 - `src/zz_values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer
-  width (`Width`, `IntTy`, `by_width`), interval-set (`IntervalSet`), operator
-  (`Op`, `OpSpec`, `OPS`), and function-name (`FnName`) metadata.
+  width (`Width`, `IntTy`, `by_width`, `pointer_width_cfg`), interval-set
+  (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name
+  (`FnName`) metadata.
 - `src/zz_hide.rs`: `hide_in` parsing, path re-anchoring, and module wrapping.
 - `src/zz_lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export
   shape, guard, and arms.
+- `src/zz_methods_text.rs`: text's `String` methods as one table (`TextSite`):
+  the inline forwards and the runtime's `Text` and `TextEdit` defaults are
+  instances of it. `src/zz_methods_duration.rs` (the operations of `duration`
+  and the body of their `checked_*` forms) and `src/zz_hex_bytes.rs` (the hex
+  codec of `bytes`) serve their families and the runtime's `UnitDuration` and
+  `HexBytes` the same way, as `src/zz_methods_bitflag.rs` (the value type's
+  methods, the flag text grammar, and the iterators) serves `bitflag` and the
+  runtime's `FlagSet` and `rt::flags`.
+- `src/zz_rt.rs`: the runtime of `with = rt` (ADR 0051): its path (`Rt`), the
+  failure kinds its `Messages` holds (`RUNTIME_FAILURES`), and the base trait
+  impl every family shares (`BaseParts`). `src/zz_rt_rows.rs` places each
+  forward row in one primitive trait and its wrapper trait (`ROW_TRAITS`);
+  `src/zz_rt_engines.rs` names the proof engines' items in the runtime and emits
+  an `rt` target's imports of them. `src/zz_rt_gen.rs`, `src/zz_rt_gen_num.rs`
+  (the primitive layer `typekin::rt::num`), `src/zz_rt_gen_wrap.rs` (the wrapper
+  traits: `CoreInt`, …, `TryIntoPrim`, `Counter`, `Text`, `TextEdit`),
+  `src/zz_rt_gen_engines.rs` (`rt::within`, `rt::rescale`),
+  `src/zz_rt_gen_flags.rs` (`FlagEnum`, `FlagSet`, `rt::flags`), and
+  `src/zz_rt_gen_serde.rs` (`rt::serde`), all test-only, render
+  `typekin-rt/src/zz_gen_*.rs` from typekin's tables and files; the unit test
+  `src/unit/t_rt_gen.rs` fails when they are stale, and `just rt-gen` rewrites
+  them. Never edit the generated modules by hand.
 - `src/zz_domain.rs`: the `domain` expression language: its grammar, syntax, and
   parser; `src/zz_domain_int.rs` probes zero, types, folds per pointer width,
   normalizes, evaluates, and emits integer domains; `src/zz_domain_float.rs`
@@ -181,18 +222,21 @@ constness, and runtime cost as API behavior.
   whole ingress message. Both are wrapper-wide (integral and its entry points,
   float, text, packed, duration, bytes, and the bitflag root, which forwards
   them) and rejected in facets and `integral = [..]`. Every runtime panic is the
-  static part alone, never formatted and never carrying the value; it is emitted
-  by `zz_lib::panic_with` (braces escaped, typekin's edition), not
-  `panic!("{}", ..)`, which keeps a formatting argument in the code. Context is
-  only appended after `:` (`Messages::head`): the value, then a text callback's
-  reason. The error's `Display` and typekin's Serde rejection append it, and the
-  literal macro appends the literal's tokens
-  (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never
-  contain `'`, `"`, or a backtick (text set members excepted); a `noun` or
-  `message` holding one is rejected at the key. Proof failures at const
-  evaluation (`Within`, packed fit and `non_zero`, a `lax` `typekin` source)
-  follow the same format (`Byte not within Positive: value not in 1..: 0`).
-  Typekin's internal invariant messages (`typekin … violated`) stay as they are.
+  static part alone, never formatted and never carrying the value; code typekin
+  emits writes it with `zz_lib::panic_with` (braces escaped, typekin's edition),
+  not `panic!("{}", ..)`, which keeps a formatting argument in the code. Code in
+  `typekin-rt` panics with `rt::fail(Self::MESSAGES.kind)`, an `Option::expect`
+  on `None`: core prints the `&str` in its cold `expect_failed`, and the call
+  site holds no `Display` (ADR 0051). Context is only appended after `:`
+  (`Messages::head`): the value, then a text callback's reason. The error's
+  `Display` and typekin's Serde rejection append it, and the literal macro
+  appends the literal's tokens (`{Type}: literal {verdict}: {tokens}`, a
+  `concat!`). Typekin's words never contain `'`, `"`, or a backtick (text set
+  members excepted); a `noun` or `message` holding one is rejected at the key.
+  Proof failures at const evaluation (`Within`, packed fit and `non_zero`, a
+  `lax` `typekin` source) follow the same format
+  (`Byte not within Positive: value not in 1..: 0`). Typekin's internal
+  invariant messages (`typekin … violated`) stay as they are.
 - `error = ()` is the default. `error = Name` (integral, float, the
   fixed-profile entry points, `text`, `packed`, `duration`, `bytes`, bitflag's
   `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where
@@ -710,6 +754,66 @@ constness, and runtime cost as API behavior.
   `try_make` returns `Result`. `checked_op` (`checked_add`, …) is the fallible
   form of every operation, as in core, and validates its result. Paths that skip
   validation carry a warning word (`_proven`, `_within`), never `trusted`.
+
+### The runtime is opt-in and public
+
+- `with = rt` (integral, float, text, duration, bytes, bitflag, and packed; ADR
+  0051 lists the phases) implements the traits of `typekin-rt` at
+  `::typekin::rt`, or at `rt_path = PATH`. Both are wrapper-wide (bitflag: on
+  the root, forwarded to the value type); `rt_path` without `with = rt` is an
+  error. Without the flag the expansion stays self-sufficient.
+- The base trait `Typekin` (`Raw`, `Error`, `MESSAGES`, `try_construct`, `raw`)
+  mirrors `try_make` and `raw`; `Construct` exists only where `make` does. Impls
+  write their bodies from the storage (the shared `try_make_body` and
+  `make_body`), never by calling the public functions. `make`, `of`, `try_make`,
+  and `raw` stay inherent `const fn`s.
+- Everything the runtime needs from a type is a public, documented trait item:
+  never `#[doc(hidden)]` or a name that pretends to be internal.
+- `konst_rt` (nightly-only, on under `konst = nightly`) emits `const impl`; the
+  runtime declares `const trait`s under its `nightly` feature (`rt_nightly` on
+  `typekin`). Stable rejects `const trait` even where a `cfg` removes it, so the
+  runtime holds each trait in `zz_gen_stable.rs` and `zz_gen_nightly.rs` and
+  loads one. A group the runtime provides is as `const` as its impls: an
+  explicit `konst_*` of one (`RUNTIME_KONSTS`) that disagrees with `konst_rt` is
+  an error.
+- Under `rt`, a moved function's inherent form is not emitted; its runtime trait
+  (`TryMap`, `Map`, `CoreInt` and the other wrapper row traits of
+  `zz_rt_rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead,
+  with an empty impl unless a body depends on the domain (a closed row, a
+  lossless target, a `successor_closed` counter overrides with its inline body).
+  The runtime builds only through `try_construct` and panics only through
+  `rt::fail(Self::MESSAGES.kind)`, so what it cannot express stays inline: a
+  `lax` `map`, and the forwards and counter outside `enforcement = invariant`
+  with `panic_at = anything` (`Cfg::rt_forwards`, `rt_counter`). A removal of a
+  function the runtime provides is an error.
+- The `Within` check and the `Rescale` map exist once in the runtime
+  (`rt::within`, `rt::rescale`, rendered from the same files typekin compiles
+  and emits inline); an `rt` target imports them under the emitted names, so
+  keep those files the single source of both.
+- A row trait (`zz_rt_rows::ROW_TRAITS`) has a gate and a provider: a wrapper
+  implements a gated trait only where its gate holds (`CoreFloatUnordered`
+  without `Ord`, `FloatMathStd` under `math = std`), and float math needs the
+  runtime's `std` feature on stable (`rt_std`) or its `nightly` module, which
+  reads `::core::fNN::math`.
+- Text implements `Text` (its field as `as_string`) and `TextEdit` (`STRICT`
+  under `enforcement = strict`) from the runtime's `alloc` feature (`rt_alloc`);
+  `try_construct` is `try_make`'s body, so the edits validate as the inline ones
+  do.
+- A duration implements `UnitDuration` (every `checked_*` form; its operators
+  stay generated) and bytes `HexBytes<N>` (the hex codec of `rt::hex` replaces
+  the private helpers); their constructors and accessors stay inherent.
+- A bitflag enum implements `FlagEnum` (its `name`, `items`, `from_name`, and
+  `raw`, moved from its inherent functions) and its value type `FlagSet`, with
+  the text grammar and iterators in `rt::flags`; the value type is then declared
+  with the enum's visibility. The variant constants, operators, friend protocol,
+  and literal macro stay generated.
+- A packed record's integral core implements `Typekin` (`Cfg::embed_rt` forwards
+  `rt` into an embedded integral, as for bitflag); everything packed-specific
+  stays generated.
+- With `serde`, the Serde impls of an `rt` type forward to `rt::serde` (the
+  runtime's `serde` feature, `rt_serde`, which the consumer enables beside its
+  own `serde`); a text's `Deserialize` and a duration's `{type}_serde` module
+  stay generated.
 
 ## Implementation conventions
 

@@ -1,0 +1,30 @@
+[package]
+name = "typekin-rt"
+description = "Runtime traits of typekin; reached as `typekin::rt` with the `rt` feature"
+authors.workspace = true
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+# The traits as `const trait`s, for `konst = nightly`'s `const impl`; the
+# float math through `::core::fNN::math`.
+nightly = []
+# `String`: the text traits.
+alloc = []
+# `std`'s float methods: the float math on stable, and `math = std`'s.
+std = ["alloc"]
+# `typekin::rt::serde`: the bodies of generated Serde impls.
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { version = "1", default-features = false, optional = true }
+
+[lints]
+workspace = true

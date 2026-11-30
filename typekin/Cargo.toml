@@ -1,0 +1,33 @@
+[package]
+name = "typekin"
+description = "new-type pattern with concept of Friends borrowed from c++, no-std and fully const"
+readme = "../README.md"
+authors.workspace = true
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+# `typekin::rt`: the runtime traits generated code implements with `rt`.
+rt = ["dep:typekin-rt"]
+# The runtime traits as `const trait`s, for `konst = nightly`.
+rt_nightly = ["rt", "typekin-rt/nightly"]
+# The runtime's float math from `std`: `float_math` on stable, `math = std`.
+rt_std = ["rt", "typekin-rt/std"]
+# The runtime's text traits: `text` with `rt`.
+rt_alloc = ["rt", "typekin-rt/alloc"]
+# The runtime's Serde helpers: `with = serde` with `rt`.
+rt_serde = ["rt", "typekin-rt/serde"]
+
+[dependencies]
+typekin-macros.workspace = true
+typekin-rt = { workspace = true, optional = true }
+
+[lints]
+workspace = true

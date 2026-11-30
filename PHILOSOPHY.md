@@ -332,6 +332,28 @@ Claims of zero runtime overhead require optimized assembly comparison where an
 equivalent primitive implementation exists. Compilation and `#[inline]` alone
 are not proof.
 
+## The Expansion Is Self-Sufficient; the Runtime Is Opt-In
+
+By default a type's expansion needs nothing but `core` (and `alloc` or `std` for
+text): every function is written into the consumer's crate. That keeps the
+generated API readable in one place and free of version coupling, at the price
+of compile time and code size that grow with every type.
+
+`with = rt` trades that for a runtime crate, `typekin::rt`: shared behavior is
+written once as trait default methods, and the type implements the traits. The
+trade is explicit, as every opt-in is:
+
+- the consumer enables the runtime (`rt`, and `rt_std`, `rt_alloc`, `rt_serde`,
+  or `rt_nightly` where a type needs them);
+- the runtime's methods are trait methods, in scope through
+  `typekin::rt::prelude`, and `const` only with `rt_nightly` and `konst_rt`;
+  constructors and accessors stay inherent `const fn`s;
+- what the runtime needs from a type is a public, documented trait item, so
+  generic code can build and read any typekin type through the same validation;
+- validation, storage, proofs, friend protocols, and anything whose shape
+  follows the domain stay generated, and a runtime body must compile to the
+  inline one, which the assembly comparisons check.
+
 ## Constness Is Public API
 
 Const generation is selected explicitly. Stable and nightly capabilities must
