@@ -8,13 +8,11 @@ export RUSTFLAGS := '-Zmacro-backtrace'
 @def:
   just -l
 
-[group("z")]
 markdown:
   rumdl fmt --deny-config-warnings --no-cache *.md &>/dev/null
   rumdl fmt --deny-config-warnings --no-cache adr/*.md &>/dev/null
   rumdl fmt --deny-config-warnings --no-cache arena/*.md &>/dev/null || true
 
-[group("z")]
 fmt: markdown
   cargo fmt
 
@@ -22,7 +20,7 @@ test *what: fmt
   time cargo +nightly fmt -- --check
   time cargo +nightly clippy --locked --lib -- -D warnings
   runner="$(if cargo nextest --version &>/dev/null; then echo 'nextest run'; else echo 'test'; fi)"; \
-  time cargo +nightly --offline --locked $runner {{ what }}
+  time cargo +nightly --frozen $runner {{ what }}
 
 test-fast:
   just test --no-default-features
@@ -34,10 +32,16 @@ build: fmt
   cargo build
 
 clippy: fmt
-  cargo clippy --offline --locked --frozen
+  cargo clippy --frozen
+
+clippy-all: fmt
+  cargo clippy --frozen --all-targets
 
 fix: fmt
-  cargo clippy --offline --locked --frozen --fix
+  cargo clippy --frozen --fix
+
+fix-all: fmt
+  cargo clippy --frozen --fix --all-targets
 
 init:
   cargo install expandem
