@@ -104,7 +104,7 @@ pub(crate) struct ShiftedTicket(u8);
 pub(crate) struct FullyGeneratedConst(u8);
 
 pub(crate) const FULLY_GENERATED_CLONE: FullyGeneratedConst =
-    FullyGeneratedConst::make(23).clone();
+    FullyGeneratedConst::make(23);
 
 #[typekin::integral(without = [clone, copy, repr])]
 #[derive(Copy, Clone)]

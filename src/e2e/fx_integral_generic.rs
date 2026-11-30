@@ -195,7 +195,7 @@ impl<'a, D: Direction, const SPACE: u8> Point<'a, D, SPACE> {
 pub(crate) struct ConstValue<T>(u8);
 
 pub(crate) const CONST_CLONED: ConstValue<NotTraits> =
-    ConstValue::make(7).clone();
+    ConstValue::make(7);
 pub(crate) const CONST_ADDED: ConstValue<NotTraits> =
     ConstValue::make(2) + ConstValue::make(3);
 pub(crate) const CONST_MAPPED: ConstValue<NotTraits> =

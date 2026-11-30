@@ -1796,12 +1796,11 @@ mod __volume {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value <= 63 {
-                    if let Some(value) = __VolumeStorage::__typekin_store(value)
+                if value <= 63
+                    && let Some(value) = __VolumeStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(value);
             }
             #[must_use]
@@ -1815,12 +1814,11 @@ mod __volume {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value <= 63 {
-                    if let Some(value) = __VolumeStorage::__typekin_store(value)
+                if value <= 63
+                    && let Some(value) = __VolumeStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("Volume: map result not in ..=63")
             }
             #[inline(always)]
@@ -1971,22 +1969,20 @@ mod __volume {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it <= 63 {
-                    if let Some(value) = __VolumeStorage::__typekin_store(it) {
+                if it <= 63
+                    && let Some(value) = __VolumeStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
-                }
                 return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it <= 63 {
-                    if let Some(value) = __VolumeStorage::__typekin_store(it) {
+                if it <= 63
+                    && let Some(value) = __VolumeStorage::__typekin_store(it) {
                         return Self(value);
                     }
-                }
                 core::panic!("Volume: value not in ..=63")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -2036,36 +2032,33 @@ mod __volume {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value <= 63 {
-                    if let Some(value) = __VolumeStorage::__typekin_store(value)
+                if value <= 63
+                    && let Some(value) = __VolumeStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value <= 63 {
-                    if let Some(value) = __VolumeStorage::__typekin_store(value)
+                if value <= 63
+                    && let Some(value) = __VolumeStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("Volume: operation result not in ..=63")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value <= 63 {
-                    if let Some(value) = __VolumeStorage::__typekin_store(value)
+                if value <= 63
+                    && let Some(value) = __VolumeStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
@@ -2080,7 +2073,7 @@ mod __volume {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
+                return (Self::raw(self) & 0xFF as u8) as u8;
             }
         }
         impl core::str::FromStr for Volume {
@@ -2094,97 +2087,96 @@ mod __volume {
                         return Err(());
                     }
                 };
-                if value <= 63 {
-                    if let Some(value) = __VolumeStorage::__typekin_store(value)
+                if value <= 63
+                    && let Some(value) = __VolumeStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(());
             }
         }
-        impl Into<usize> for Volume {
+        impl From<Volume> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_usize(val);
             }
         }
-        impl Into<isize> for Volume {
+        impl From<Volume> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_isize(val);
             }
         }
-        impl Into<u8> for Volume {
+        impl From<Volume> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_u8(val);
             }
         }
-        impl Into<u16> for Volume {
+        impl From<Volume> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_u16(val);
             }
         }
-        impl Into<u32> for Volume {
+        impl From<Volume> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_u32(val);
             }
         }
-        impl Into<u64> for Volume {
+        impl From<Volume> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_u64(val);
             }
         }
-        impl Into<u128> for Volume {
+        impl From<Volume> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_u128(val);
             }
         }
-        impl Into<i8> for Volume {
+        impl From<Volume> for i8 {
             #[inline(always)]
-            fn into(self) -> i8 {
-                return Self::into_i8(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_i8(val);
             }
         }
-        impl Into<i16> for Volume {
+        impl From<Volume> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_i16(val);
             }
         }
-        impl Into<i32> for Volume {
+        impl From<Volume> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_i32(val);
             }
         }
-        impl Into<i64> for Volume {
+        impl From<Volume> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_i64(val);
             }
         }
-        impl Into<i128> for Volume {
+        impl From<Volume> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_i128(val);
             }
         }
-        impl Into<f32> for Volume {
+        impl From<Volume> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_f32(val);
             }
         }
-        impl Into<f64> for Volume {
+        impl From<Volume> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Volume) -> Self {
+                return Volume::into_f64(val);
             }
         }
         impl core::fmt::Debug for Volume {
@@ -5078,7 +5070,7 @@ mod __level {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("Level: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                core::num::NonZeroU16::new(value).unwrap()
             });
             #[doc = " The largest valid value."]
             pub const MAX: Self = Self({
@@ -5086,7 +5078,7 @@ mod __level {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("Level: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                core::num::NonZeroU16::new(value).unwrap()
             });
             #[doc = " `raw` clamped into the domain `1..=1000`: `raw` itself where it is valid, else the nearer end."]
             #[doc = ""]
@@ -5317,17 +5309,17 @@ mod __level {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u16) as u8;
+                return (Self::raw(self) & 0xFF as u16) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 * 1usize & 0xFF as u16) as u8;
+                return (Self::raw(self) >> 8 & 0xFF as u16) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word0(self) -> u16 {
-                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
+                return (Self::raw(self) & 0xFFFF as u16) as u16;
             }
         }
         impl AsRef<u16> for Level {
@@ -5373,76 +5365,76 @@ mod __level {
                 };
             }
         }
-        impl Into<usize> for Level {
+        impl From<Level> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Level) -> Self {
+                return Level::into_usize(val);
             }
         }
-        impl Into<isize> for Level {
+        impl From<Level> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Level) -> Self {
+                return Level::into_isize(val);
             }
         }
-        impl Into<u16> for Level {
+        impl From<Level> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: Level) -> Self {
+                return Level::into_u16(val);
             }
         }
-        impl Into<u32> for Level {
+        impl From<Level> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Level) -> Self {
+                return Level::into_u32(val);
             }
         }
-        impl Into<u64> for Level {
+        impl From<Level> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Level) -> Self {
+                return Level::into_u64(val);
             }
         }
-        impl Into<u128> for Level {
+        impl From<Level> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Level) -> Self {
+                return Level::into_u128(val);
             }
         }
-        impl Into<i16> for Level {
+        impl From<Level> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: Level) -> Self {
+                return Level::into_i16(val);
             }
         }
-        impl Into<i32> for Level {
+        impl From<Level> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: Level) -> Self {
+                return Level::into_i32(val);
             }
         }
-        impl Into<i64> for Level {
+        impl From<Level> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Level) -> Self {
+                return Level::into_i64(val);
             }
         }
-        impl Into<i128> for Level {
+        impl From<Level> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Level) -> Self {
+                return Level::into_i128(val);
             }
         }
-        impl Into<f32> for Level {
+        impl From<Level> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: Level) -> Self {
+                return Level::into_f32(val);
             }
         }
-        impl Into<f64> for Level {
+        impl From<Level> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Level) -> Self {
+                return Level::into_f64(val);
             }
         }
         impl TryInto<u8> for Level {
@@ -8340,12 +8332,11 @@ mod __prime {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value >= 2 && value <= 100 && is_prime(value) {
-                    if let Some(value) = __PrimeStorage::__typekin_store(value)
+                if value >= 2 && value <= 100 && is_prime(value)
+                    && let Some(value) = __PrimeStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(value);
             }
             #[must_use]
@@ -8359,12 +8350,11 @@ mod __prime {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value >= 2 && value <= 100 && is_prime(value) {
-                    if let Some(value) = __PrimeStorage::__typekin_store(value)
+                if value >= 2 && value <= 100 && is_prime(value)
+                    && let Some(value) = __PrimeStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!(
                     "Prime: map result not in 2..=100 or rejected by is_prime"
                 )
@@ -8441,22 +8431,20 @@ mod __prime {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it >= 2 && it <= 100 && is_prime(it) {
-                    if let Some(value) = __PrimeStorage::__typekin_store(it) {
+                if it >= 2 && it <= 100 && is_prime(it)
+                    && let Some(value) = __PrimeStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
-                }
                 return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it >= 2 && it <= 100 && is_prime(it) {
-                    if let Some(value) = __PrimeStorage::__typekin_store(it) {
+                if it >= 2 && it <= 100 && is_prime(it)
+                    && let Some(value) = __PrimeStorage::__typekin_store(it) {
                         return Self(value);
                     }
-                }
                 core::panic!(
                     "Prime: value not in 2..=100 or rejected by is_prime"
                 )
@@ -8494,24 +8482,22 @@ mod __prime {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value >= 2 && value <= 100 && is_prime(value) {
-                    if let Some(value) = __PrimeStorage::__typekin_store(value)
+                if value >= 2 && value <= 100 && is_prime(value)
+                    && let Some(value) = __PrimeStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value >= 2 && value <= 100 && is_prime(value) {
-                    if let Some(value) = __PrimeStorage::__typekin_store(value)
+                if value >= 2 && value <= 100 && is_prime(value)
+                    && let Some(value) = __PrimeStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!(
                     "Prime: operation result not in 2..=100 or rejected by is_prime"
                 )
@@ -8520,12 +8506,11 @@ mod __prime {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value >= 2 && value <= 100 && is_prime(value) {
-                    if let Some(value) = __PrimeStorage::__typekin_store(value)
+                if value >= 2 && value <= 100 && is_prime(value)
+                    && let Some(value) = __PrimeStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
         }
@@ -8534,7 +8519,7 @@ mod __prime {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
+                return (Self::raw(self) & 0xFF as u8) as u8;
             }
         }
         impl core::str::FromStr for Prime {
@@ -8548,97 +8533,96 @@ mod __prime {
                         return Err(());
                     }
                 };
-                if value >= 2 && value <= 100 && is_prime(value) {
-                    if let Some(value) = __PrimeStorage::__typekin_store(value)
+                if value >= 2 && value <= 100 && is_prime(value)
+                    && let Some(value) = __PrimeStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(());
             }
         }
-        impl Into<usize> for Prime {
+        impl From<Prime> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_usize(val);
             }
         }
-        impl Into<isize> for Prime {
+        impl From<Prime> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_isize(val);
             }
         }
-        impl Into<u8> for Prime {
+        impl From<Prime> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_u8(val);
             }
         }
-        impl Into<u16> for Prime {
+        impl From<Prime> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_u16(val);
             }
         }
-        impl Into<u32> for Prime {
+        impl From<Prime> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_u32(val);
             }
         }
-        impl Into<u64> for Prime {
+        impl From<Prime> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_u64(val);
             }
         }
-        impl Into<u128> for Prime {
+        impl From<Prime> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_u128(val);
             }
         }
-        impl Into<i8> for Prime {
+        impl From<Prime> for i8 {
             #[inline(always)]
-            fn into(self) -> i8 {
-                return Self::into_i8(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_i8(val);
             }
         }
-        impl Into<i16> for Prime {
+        impl From<Prime> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_i16(val);
             }
         }
-        impl Into<i32> for Prime {
+        impl From<Prime> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_i32(val);
             }
         }
-        impl Into<i64> for Prime {
+        impl From<Prime> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_i64(val);
             }
         }
-        impl Into<i128> for Prime {
+        impl From<Prime> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_i128(val);
             }
         }
-        impl Into<f32> for Prime {
+        impl From<Prime> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_f32(val);
             }
         }
-        impl Into<f64> for Prime {
+        impl From<Prime> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Prime) -> Self {
+                return Prime::into_f64(val);
             }
         }
         impl core::fmt::Debug for Prime {
@@ -11793,13 +11777,12 @@ mod __small_prime {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value <= 50 && is_prime(value) {
-                    if let Some(value) =
+                if value <= 50 && is_prime(value)
+                    && let Some(value) =
                         __SmallPrimeStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(value);
             }
             #[must_use]
@@ -11813,13 +11796,12 @@ mod __small_prime {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value <= 50 && is_prime(value) {
-                    if let Some(value) =
+                if value <= 50 && is_prime(value)
+                    && let Some(value) =
                         __SmallPrimeStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!(
                     "SmallPrime: map result not in ..=50 or rejected by is_prime"
                 )
@@ -11896,26 +11878,24 @@ mod __small_prime {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it <= 50 && is_prime(it) {
-                    if let Some(value) =
+                if it <= 50 && is_prime(it)
+                    && let Some(value) =
                         __SmallPrimeStorage::__typekin_store(it)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it <= 50 && is_prime(it) {
-                    if let Some(value) =
+                if it <= 50 && is_prime(it)
+                    && let Some(value) =
                         __SmallPrimeStorage::__typekin_store(it)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!(
                     "SmallPrime: value not in ..=50 or rejected by is_prime"
                 )
@@ -11980,26 +11960,24 @@ mod __small_prime {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value <= 50 && is_prime(value) {
-                    if let Some(value) =
+                if value <= 50 && is_prime(value)
+                    && let Some(value) =
                         __SmallPrimeStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value <= 50 && is_prime(value) {
-                    if let Some(value) =
+                if value <= 50 && is_prime(value)
+                    && let Some(value) =
                         __SmallPrimeStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!(
                     "SmallPrime: operation result not in ..=50 or rejected by is_prime"
                 )
@@ -12008,13 +11986,12 @@ mod __small_prime {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value <= 50 && is_prime(value) {
-                    if let Some(value) =
+                if value <= 50 && is_prime(value)
+                    && let Some(value) =
                         __SmallPrimeStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
         }
@@ -12023,7 +12000,7 @@ mod __small_prime {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
+                return (Self::raw(self) & 0xFF as u8) as u8;
             }
         }
         impl core::str::FromStr for SmallPrime {
@@ -12037,98 +12014,97 @@ mod __small_prime {
                         return Err(());
                     }
                 };
-                if value <= 50 && is_prime(value) {
-                    if let Some(value) =
+                if value <= 50 && is_prime(value)
+                    && let Some(value) =
                         __SmallPrimeStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(());
             }
         }
-        impl Into<usize> for SmallPrime {
+        impl From<SmallPrime> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_usize(val);
             }
         }
-        impl Into<isize> for SmallPrime {
+        impl From<SmallPrime> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_isize(val);
             }
         }
-        impl Into<u8> for SmallPrime {
+        impl From<SmallPrime> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_u8(val);
             }
         }
-        impl Into<u16> for SmallPrime {
+        impl From<SmallPrime> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_u16(val);
             }
         }
-        impl Into<u32> for SmallPrime {
+        impl From<SmallPrime> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_u32(val);
             }
         }
-        impl Into<u64> for SmallPrime {
+        impl From<SmallPrime> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_u64(val);
             }
         }
-        impl Into<u128> for SmallPrime {
+        impl From<SmallPrime> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_u128(val);
             }
         }
-        impl Into<i8> for SmallPrime {
+        impl From<SmallPrime> for i8 {
             #[inline(always)]
-            fn into(self) -> i8 {
-                return Self::into_i8(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_i8(val);
             }
         }
-        impl Into<i16> for SmallPrime {
+        impl From<SmallPrime> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_i16(val);
             }
         }
-        impl Into<i32> for SmallPrime {
+        impl From<SmallPrime> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_i32(val);
             }
         }
-        impl Into<i64> for SmallPrime {
+        impl From<SmallPrime> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_i64(val);
             }
         }
-        impl Into<i128> for SmallPrime {
+        impl From<SmallPrime> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_i128(val);
             }
         }
-        impl Into<f32> for SmallPrime {
+        impl From<SmallPrime> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_f32(val);
             }
         }
-        impl Into<f64> for SmallPrime {
+        impl From<SmallPrime> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: SmallPrime) -> Self {
+                return SmallPrime::into_f64(val);
             }
         }
         impl core::fmt::Debug for SmallPrime {
@@ -13211,7 +13187,7 @@ const fn is_prime(raw: u8) -> bool {
     }
     let mut divisor = 2;
     while divisor <= raw / divisor {
-        if raw % divisor == 0 {
+        if raw.is_multiple_of(divisor) {
             return false;
         }
         divisor += 1;
@@ -15426,13 +15402,12 @@ mod __percent {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value <= 100 {
-                    if let Some(value) =
+                if value <= 100
+                    && let Some(value) =
                         __PercentStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(value);
             }
             #[must_use]
@@ -15446,13 +15421,12 @@ mod __percent {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value <= 100 {
-                    if let Some(value) =
+                if value <= 100
+                    && let Some(value) =
                         __PercentStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("Percent: map result not in ..=100")
             }
             #[inline(always)]
@@ -15603,22 +15577,20 @@ mod __percent {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it <= 100 {
-                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                if it <= 100
+                    && let Some(value) = __PercentStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
-                }
                 return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it <= 100 {
-                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                if it <= 100
+                    && let Some(value) = __PercentStorage::__typekin_store(it) {
                         return Self(value);
                     }
-                }
                 core::panic!("Percent: value not in ..=100")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -15830,39 +15802,36 @@ mod __percent {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value <= 100 {
-                    if let Some(value) =
+                if value <= 100
+                    && let Some(value) =
                         __PercentStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value <= 100 {
-                    if let Some(value) =
+                if value <= 100
+                    && let Some(value) =
                         __PercentStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("Percent: operation result not in ..=100")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value <= 100 {
-                    if let Some(value) =
+                if value <= 100
+                    && let Some(value) =
                         __PercentStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
@@ -15877,7 +15846,7 @@ mod __percent {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
+                return (Self::raw(self) & 0xFF as u8) as u8;
             }
         }
         impl core::str::FromStr for Percent {
@@ -15891,98 +15860,97 @@ mod __percent {
                         return Err(());
                     }
                 };
-                if value <= 100 {
-                    if let Some(value) =
+                if value <= 100
+                    && let Some(value) =
                         __PercentStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(());
             }
         }
-        impl Into<usize> for Percent {
+        impl From<Percent> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_usize(val);
             }
         }
-        impl Into<isize> for Percent {
+        impl From<Percent> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_isize(val);
             }
         }
-        impl Into<u8> for Percent {
+        impl From<Percent> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_u8(val);
             }
         }
-        impl Into<u16> for Percent {
+        impl From<Percent> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_u16(val);
             }
         }
-        impl Into<u32> for Percent {
+        impl From<Percent> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_u32(val);
             }
         }
-        impl Into<u64> for Percent {
+        impl From<Percent> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_u64(val);
             }
         }
-        impl Into<u128> for Percent {
+        impl From<Percent> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_u128(val);
             }
         }
-        impl Into<i8> for Percent {
+        impl From<Percent> for i8 {
             #[inline(always)]
-            fn into(self) -> i8 {
-                return Self::into_i8(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_i8(val);
             }
         }
-        impl Into<i16> for Percent {
+        impl From<Percent> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_i16(val);
             }
         }
-        impl Into<i32> for Percent {
+        impl From<Percent> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_i32(val);
             }
         }
-        impl Into<i64> for Percent {
+        impl From<Percent> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_i64(val);
             }
         }
-        impl Into<i128> for Percent {
+        impl From<Percent> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_i128(val);
             }
         }
-        impl Into<f32> for Percent {
+        impl From<Percent> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_f32(val);
             }
         }
-        impl Into<f64> for Percent {
+        impl From<Percent> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_f64(val);
             }
         }
         impl core::fmt::Debug for Percent {

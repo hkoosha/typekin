@@ -280,7 +280,7 @@ mod __reply_payload_limit {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("ReplyPayloadLimit: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroUsize::new_unchecked(value) }
+                core::num::NonZeroUsize::new(value).unwrap()
             });
             #[cfg(target_pointer_width = "16")]
             #[doc = " The largest valid value."]
@@ -301,7 +301,7 @@ mod __reply_payload_limit {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("ReplyPayloadLimit: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroUsize::new_unchecked(value) }
+                core::num::NonZeroUsize::new(value).unwrap()
             });
             #[cfg(target_pointer_width = "16")]
             #[doc = " `raw` clamped into the domain `1..=65535`: `raw` itself where it is valid, else the nearer end."]
@@ -363,7 +363,7 @@ mod __reply_payload_limit {
                             ((raw >= (1)) && (raw <= (65535)));
                         #[cfg(target_pointer_width = "64")]
                         let __typekin_domain_valid =
-                            ((raw >= (1)) && (raw <= (65535)));
+                            (raw >= (1)) && (raw <= (65535));
                         __typekin_domain_valid
                     },
                     "typekin clamp violated",
@@ -480,7 +480,7 @@ mod __reply_payload_limit {
                             ((raw >= (1)) && (raw <= (65535)));
                         #[cfg(target_pointer_width = "64")]
                         let __typekin_domain_valid =
-                            ((raw >= (1)) && (raw <= (65535)));
+                            (raw >= (1)) && (raw <= (65535));
                         __typekin_domain_valid
                     },
                     "typekin clamp violated",
@@ -561,7 +561,7 @@ mod __reply_payload_limit {
                             ((it >= (1)) && (it <= (65535)));
                         #[cfg(target_pointer_width = "64")]
                         let __typekin_domain_valid =
-                            ((it >= (1)) && (it <= (65535)));
+                            (it >= (1)) && (it <= (65535));
                         __typekin_domain_valid
                     },
                     "typekin closure proof violated",
@@ -720,71 +720,71 @@ mod __reply_payload_limit {
                 };
             }
         }
-        impl Into<usize> for ReplyPayloadLimit {
+        impl From<ReplyPayloadLimit> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: ReplyPayloadLimit) -> Self {
+                return ReplyPayloadLimit::into_usize(val);
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl Into<isize> for ReplyPayloadLimit {
+        impl From<ReplyPayloadLimit> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: ReplyPayloadLimit) -> Self {
+                return ReplyPayloadLimit::into_isize(val);
             }
         }
-        impl Into<u16> for ReplyPayloadLimit {
+        impl From<ReplyPayloadLimit> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: ReplyPayloadLimit) -> Self {
+                return ReplyPayloadLimit::into_u16(val);
             }
         }
-        impl Into<u32> for ReplyPayloadLimit {
+        impl From<ReplyPayloadLimit> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: ReplyPayloadLimit) -> Self {
+                return ReplyPayloadLimit::into_u32(val);
             }
         }
-        impl Into<u64> for ReplyPayloadLimit {
+        impl From<ReplyPayloadLimit> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: ReplyPayloadLimit) -> Self {
+                return ReplyPayloadLimit::into_u64(val);
             }
         }
-        impl Into<u128> for ReplyPayloadLimit {
+        impl From<ReplyPayloadLimit> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: ReplyPayloadLimit) -> Self {
+                return ReplyPayloadLimit::into_u128(val);
             }
         }
-        impl Into<i32> for ReplyPayloadLimit {
+        impl From<ReplyPayloadLimit> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: ReplyPayloadLimit) -> Self {
+                return ReplyPayloadLimit::into_i32(val);
             }
         }
-        impl Into<i64> for ReplyPayloadLimit {
+        impl From<ReplyPayloadLimit> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: ReplyPayloadLimit) -> Self {
+                return ReplyPayloadLimit::into_i64(val);
             }
         }
-        impl Into<i128> for ReplyPayloadLimit {
+        impl From<ReplyPayloadLimit> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: ReplyPayloadLimit) -> Self {
+                return ReplyPayloadLimit::into_i128(val);
             }
         }
-        impl Into<f32> for ReplyPayloadLimit {
+        impl From<ReplyPayloadLimit> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: ReplyPayloadLimit) -> Self {
+                return ReplyPayloadLimit::into_f32(val);
             }
         }
-        impl Into<f64> for ReplyPayloadLimit {
+        impl From<ReplyPayloadLimit> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: ReplyPayloadLimit) -> Self {
+                return ReplyPayloadLimit::into_f64(val);
             }
         }
         impl core::fmt::Debug for ReplyPayloadLimit {

@@ -480,7 +480,7 @@ mod __tool_id {
                             return Some((
                                 offset,
                                 byte as char,
-                                if matches!((byte as u32), 0x0..=0x20|0x7F..=0x10FFFF)
+                                if matches!( byte as u32, 0x0..=0x20|0x7F..=0x10FFFF)
                                 {
                                     0
                                 }
@@ -541,7 +541,7 @@ mod __tool_id {
             #[must_use]
             #[inline(always)]
             fn is_valid(value: &str) -> bool {
-                1 <= value.len()
+                !value.is_empty()
                     && Option::is_none(&Self::__typekin_rejected_character(
                         value,
                     ))
@@ -874,7 +874,7 @@ mod __field_value {
                             return Some((
                                 offset,
                                 byte as char,
-                                if matches!((byte as u32), 0x0..=0x8|0xA..=0x1F|0x7F)
+                                if matches!( byte as u32, 0x0..=0x8|0xA..=0x1F|0x7F)
                                 {
                                     1
                                 }

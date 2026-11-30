@@ -1466,22 +1466,22 @@ mod __my_plain {
             }
         }
         #[cfg(target_pointer_width = "64")]
-        const impl Into<isize> for MyPlain {
+        const impl From<MyPlain> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: MyPlain) -> Self {
+                return MyPlain::into_isize(val);
             }
         }
-        const impl Into<i64> for MyPlain {
+        const impl From<MyPlain> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: MyPlain) -> Self {
+                return MyPlain::into_i64(val);
             }
         }
-        const impl Into<i128> for MyPlain {
+        const impl From<MyPlain> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: MyPlain) -> Self {
+                return MyPlain::into_i128(val);
             }
         }
         const impl TryInto<usize> for MyPlain {

@@ -1473,10 +1473,10 @@ mod __my_u128 {
                 return Ok(Self(value));
             }
         }
-        const impl Into<i128> for MyU128 {
+        const impl From<MyU128> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: MyU128) -> Self {
+                return MyU128::into_i128(val);
             }
         }
         const impl TryInto<usize> for MyU128 {

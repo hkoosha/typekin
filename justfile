@@ -39,9 +39,11 @@ clippy-all: fmt
 
 fix: fmt
   cargo clippy --frozen --fix
+  cargo fmt
 
 fix-all: fmt
   cargo clippy --frozen --fix --all-targets
+  cargo fmt
 
 init:
   cargo install expandem

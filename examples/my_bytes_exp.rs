@@ -137,7 +137,7 @@ mod __device_uid {
         fn encode(bytes: &[u8; 12]) -> [u8; 24] {
             const DIGITS: &[u8; 16] = b"0123456789abcdef";
             let mut text = [0u8; 24];
-            for (pair, byte) in text.chunks_exact_mut(2).zip(bytes) {
+            for (pair, byte) in text.as_chunks_mut::<2>().0.iter_mut().zip(bytes) {
                 pair[0] = DIGITS[usize::from(byte >> 4)];
                 pair[1] = DIGITS[usize::from(byte & 0x0f)];
             }
@@ -472,7 +472,7 @@ mod __mac {
         fn encode(bytes: &[u8; 6]) -> [u8; 12] {
             const DIGITS: &[u8; 16] = b"0123456789ABCDEF";
             let mut text = [0u8; 12];
-            for (pair, byte) in text.chunks_exact_mut(2).zip(bytes) {
+            for (pair, byte) in text.as_chunks_mut::<2>().0.iter_mut().zip(bytes) {
                 pair[0] = DIGITS[usize::from(byte >> 4)];
                 pair[1] = DIGITS[usize::from(byte & 0x0f)];
             }

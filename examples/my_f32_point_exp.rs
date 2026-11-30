@@ -419,16 +419,16 @@ mod __position {
                 return Ok(Self(value));
             }
         }
-        impl Into<f32> for Position {
+        impl From<Position> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: Position) -> Self {
+                return Position::into_f32(val);
             }
         }
-        impl Into<f64> for Position {
+        impl From<Position> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Position) -> Self {
+                return Position::into_f64(val);
             }
         }
         impl TryInto<usize> for Position {

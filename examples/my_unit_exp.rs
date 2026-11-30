@@ -817,10 +817,10 @@ mod __unit {
                 };
             }
         }
-        impl Into<f64> for Unit {
+        impl From<Unit> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Unit) -> Self {
+                return Unit::into_f64(val);
             }
         }
         impl TryInto<usize> for Unit {
@@ -1631,7 +1631,7 @@ mod __unit {
             where
                 I: Iterator<Item = Self>,
             {
-                let raw = iter.map(|it| Self::raw(it)).sum::<f64>();
+                let raw = iter.map(Self::raw).sum::<f64>();
                 return Self::_result_or_panic(raw);
             }
         }
@@ -1653,7 +1653,7 @@ mod __unit {
             where
                 I: Iterator<Item = Self>,
             {
-                let raw = iter.map(|it| Self::raw(it)).product::<f64>();
+                let raw = iter.map(Self::raw).product::<f64>();
                 return Self::_result_or_panic(raw);
             }
         }

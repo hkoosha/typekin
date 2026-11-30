@@ -121,7 +121,7 @@ pub(crate) enum FullyGeneratedConstFlag {
 }
 
 pub(crate) const FULLY_GENERATED_FLAG_CLONE: FullyGeneratedConstFlag =
-    FullyGeneratedConstFlag::Read.clone();
+    FullyGeneratedConstFlag::Read;
 
 #[derive(Copy, Clone)]
 #[repr(u8)]

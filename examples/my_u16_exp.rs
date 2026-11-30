@@ -1443,17 +1443,17 @@ mod __my_u16 {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u16) as u8;
+                return (Self::raw(self) & 0xFF as u16) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 * 1usize & 0xFF as u16) as u8;
+                return (Self::raw(self) >> 8 & 0xFF as u16) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word0(self) -> u16 {
-                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
+                return (Self::raw(self) & 0xFFFF as u16) as u16;
             }
         }
         impl AsRef<u16> for MyU16 {
@@ -1476,71 +1476,71 @@ mod __my_u16 {
                 return Ok(Self(value));
             }
         }
-        impl Into<usize> for MyU16 {
+        impl From<MyU16> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: MyU16) -> Self {
+                return MyU16::into_usize(val);
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl Into<isize> for MyU16 {
+        impl From<MyU16> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: MyU16) -> Self {
+                return MyU16::into_isize(val);
             }
         }
-        impl Into<u16> for MyU16 {
+        impl From<MyU16> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: MyU16) -> Self {
+                return MyU16::into_u16(val);
             }
         }
-        impl Into<u32> for MyU16 {
+        impl From<MyU16> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: MyU16) -> Self {
+                return MyU16::into_u32(val);
             }
         }
-        impl Into<u64> for MyU16 {
+        impl From<MyU16> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: MyU16) -> Self {
+                return MyU16::into_u64(val);
             }
         }
-        impl Into<u128> for MyU16 {
+        impl From<MyU16> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: MyU16) -> Self {
+                return MyU16::into_u128(val);
             }
         }
-        impl Into<i32> for MyU16 {
+        impl From<MyU16> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: MyU16) -> Self {
+                return MyU16::into_i32(val);
             }
         }
-        impl Into<i64> for MyU16 {
+        impl From<MyU16> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: MyU16) -> Self {
+                return MyU16::into_i64(val);
             }
         }
-        impl Into<i128> for MyU16 {
+        impl From<MyU16> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: MyU16) -> Self {
+                return MyU16::into_i128(val);
             }
         }
-        impl Into<f32> for MyU16 {
+        impl From<MyU16> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: MyU16) -> Self {
+                return MyU16::into_f32(val);
             }
         }
-        impl Into<f64> for MyU16 {
+        impl From<MyU16> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: MyU16) -> Self {
+                return MyU16::into_f64(val);
             }
         }
         #[cfg(target_pointer_width = "16")]

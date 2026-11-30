@@ -1871,7 +1871,7 @@ mod __reading {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("Reading: value outside the stored range")
                 }
-                unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                core::num::NonZeroU32::new(value).unwrap()
             });
             #[doc = " The largest valid value."]
             pub const MAX: Self = Self({
@@ -1882,7 +1882,7 @@ mod __reading {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("Reading: value outside the stored range")
                 }
-                unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                core::num::NonZeroU32::new(value).unwrap()
             });
             #[doc = " `raw` clamped into the domain `..=4_000_000_000`: `raw` itself where it is valid, else the nearer end."]
             #[doc = ""]
@@ -2136,37 +2136,37 @@ mod __reading {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u32) as u8;
+                return (Self::raw(self) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 * 1usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> 8 & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte2(self) -> u8 {
-                return (Self::raw(self) >> 8 * 2usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> (8 * 2usize) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte3(self) -> u8 {
-                return (Self::raw(self) >> 8 * 3usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> (8 * 3usize) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word0(self) -> u16 {
-                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u32) as u16;
+                return (Self::raw(self) & 0xFFFF as u32) as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word1(self) -> u16 {
-                return (Self::raw(self) >> 16 * 1usize & 0xFFFF as u32) as u16;
+                return (Self::raw(self) >> 16 & 0xFFFF as u32) as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn dword0(self) -> u32 {
-                return (Self::raw(self) >> 32 * 0usize & 0xFFFFFFFF as u32)
+                return (Self::raw(self) & 0xFFFFFFFF as u32)
                     as u32;
             }
         }
@@ -2202,53 +2202,53 @@ mod __reading {
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl Into<usize> for Reading {
+        impl From<Reading> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Reading) -> Self {
+                return Reading::into_usize(val);
             }
         }
         #[cfg(target_pointer_width = "64")]
-        impl Into<isize> for Reading {
+        impl From<Reading> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Reading) -> Self {
+                return Reading::into_isize(val);
             }
         }
-        impl Into<u32> for Reading {
+        impl From<Reading> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Reading) -> Self {
+                return Reading::into_u32(val);
             }
         }
-        impl Into<u64> for Reading {
+        impl From<Reading> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Reading) -> Self {
+                return Reading::into_u64(val);
             }
         }
-        impl Into<u128> for Reading {
+        impl From<Reading> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Reading) -> Self {
+                return Reading::into_u128(val);
             }
         }
-        impl Into<i64> for Reading {
+        impl From<Reading> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Reading) -> Self {
+                return Reading::into_i64(val);
             }
         }
-        impl Into<i128> for Reading {
+        impl From<Reading> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Reading) -> Self {
+                return Reading::into_i128(val);
             }
         }
-        impl Into<f64> for Reading {
+        impl From<Reading> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Reading) -> Self {
+                return Reading::into_f64(val);
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -5604,37 +5604,37 @@ mod __sample {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u32) as u8;
+                return (Self::raw(self) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 * 1usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> 8 & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte2(self) -> u8 {
-                return (Self::raw(self) >> 8 * 2usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> (8 * 2usize) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte3(self) -> u8 {
-                return (Self::raw(self) >> 8 * 3usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> (8 * 3usize) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word0(self) -> u16 {
-                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u32) as u16;
+                return (Self::raw(self) & 0xFFFF as u32) as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word1(self) -> u16 {
-                return (Self::raw(self) >> 16 * 1usize & 0xFFFF as u32) as u16;
+                return (Self::raw(self) >> 16 & 0xFFFF as u32) as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn dword0(self) -> u32 {
-                return (Self::raw(self) >> 32 * 0usize & 0xFFFFFFFF as u32)
+                return (Self::raw(self) & 0xFFFFFFFF as u32)
                     as u32;
             }
         }
@@ -5674,53 +5674,53 @@ mod __sample {
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl Into<usize> for Sample {
+        impl From<Sample> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Sample) -> Self {
+                return Sample::into_usize(val);
             }
         }
         #[cfg(target_pointer_width = "64")]
-        impl Into<isize> for Sample {
+        impl From<Sample> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Sample) -> Self {
+                return Sample::into_isize(val);
             }
         }
-        impl Into<u32> for Sample {
+        impl From<Sample> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Sample) -> Self {
+                return Sample::into_u32(val);
             }
         }
-        impl Into<u64> for Sample {
+        impl From<Sample> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Sample) -> Self {
+                return Sample::into_u64(val);
             }
         }
-        impl Into<u128> for Sample {
+        impl From<Sample> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Sample) -> Self {
+                return Sample::into_u128(val);
             }
         }
-        impl Into<i64> for Sample {
+        impl From<Sample> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Sample) -> Self {
+                return Sample::into_i64(val);
             }
         }
-        impl Into<i128> for Sample {
+        impl From<Sample> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Sample) -> Self {
+                return Sample::into_i128(val);
             }
         }
-        impl Into<f64> for Sample {
+        impl From<Sample> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Sample) -> Self {
+                return Sample::into_f64(val);
             }
         }
         #[cfg(target_pointer_width = "16")]

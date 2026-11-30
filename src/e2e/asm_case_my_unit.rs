@@ -47,7 +47,7 @@ impl Hasher for LastWord {
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn raw_try_make_unit(value: f64) -> Result<f64, f64> {
-    return if value >= 0.0 && value <= 1.0 {
+    return if (0.0..=1.0).contains(&value) {
         Ok(value)
     }
     else {

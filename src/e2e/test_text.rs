@@ -153,7 +153,7 @@ mod tests {
         assert_eq!(draft.len(), 5);
         assert!(!draft.is_empty());
         assert!(draft.capacity() >= draft.len());
-        assert_eq!(<&str>::from(&*draft), "draft");
+        assert_eq!((&*draft), "draft");
         assert_eq!(draft.to_string(), "draft");
         assert_eq!(draft.into_bytes(), b"draft");
     }

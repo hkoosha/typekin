@@ -61,7 +61,7 @@ mod __timeout {
                     ));
                 }
             };
-            if !(count >= 1 && count <= 300_000) {
+            if !(1..=300_000).contains(&count) {
                 return Err(<E as serde::ser::Error>::custom(format_args!(
                     "{}{}",
                     "Timeout: millis not in 1..=300_000: ", count
@@ -129,10 +129,7 @@ mod __timeout {
                     <Option<super::super::Timeout> as serde::Deserialize<
                         'de,
                     >>::deserialize(deserializer)?;
-                return Ok(match value {
-                    Some(value) => Some(super::super::Timeout::get(value)),
-                    None => None,
-                });
+                return Ok(value.map(super::super::Timeout::get));
             }
         }
     }

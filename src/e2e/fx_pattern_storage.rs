@@ -44,5 +44,5 @@ pub(crate) const KONSTANT_CLONE_EQUAL: bool = {
         Ok(it) => it,
         Err(_) => panic!("5 is in the domain"),
     };
-    value.clone() == value
+    value == value
 };

@@ -35,7 +35,7 @@ mod tests {
     fn phantom_markers_do_not_require_copy_or_clone() {
         let original = Tagged::<NotTraits>::make(23);
         let copied = original;
-        let cloned = original.clone();
+        let cloned = original;
 
         assert_eq!(original.raw(), copied.raw());
         assert_eq!(cloned.raw(), 23);

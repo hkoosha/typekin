@@ -46,11 +46,10 @@ pub struct Overlapping(u32);
 /// hand-written equivalent builds the same storage.
 #[inline(always)]
 const fn raw_code_body(it: u32) -> Result<core::num::NonZeroU32, u32> {
-    if ((it >= 1 && it < 12) || it >= 87) && it != 10 && it % 3 != 0 {
-        if let Some(value) = core::num::NonZeroU32::new(it) {
+    if ((it >= 1 && it < 12) || it >= 87) && it != 10 && it % 3 != 0
+        && let Some(value) = core::num::NonZeroU32::new(it) {
             return Ok(value);
         }
-    }
     return Err(it);
 }
 
@@ -64,11 +63,10 @@ pub extern "C" fn raw_code(it: u32) -> bool {
 #[inline(never)]
 pub extern "C" fn written_code(it: u32) -> bool {
     let checked: Result<core::num::NonZeroU32, u32> = 'checked: {
-        if ((it >= 1 && it < 12) || it >= 87) && it != 10 && it % 3 != 0 {
-            if let Some(value) = core::num::NonZeroU32::new(it) {
+        if ((1..12).contains(&it) || it >= 87) && it != 10 && it % 3 != 0
+            && let Some(value) = core::num::NonZeroU32::new(it) {
                 break 'checked Ok(value);
             }
-        }
         Err(it)
     };
     return checked.is_ok();
@@ -84,11 +82,10 @@ pub extern "C" fn wrapped_code(raw: u32) -> bool {
 /// hand-written equivalent builds the same storage.
 #[inline(always)]
 const fn raw_code64_body(it: i64) -> Result<core::num::NonZeroI64, i64> {
-    if ((it >= -5 && it < 12) || it >= 87) && it != 10 && it % 3 != 0 {
-        if let Some(value) = core::num::NonZeroI64::new(it) {
+    if ((it >= -5 && it < 12) || it >= 87) && it != 10 && it % 3 != 0
+        && let Some(value) = core::num::NonZeroI64::new(it) {
             return Ok(value);
         }
-    }
     return Err(it);
 }
 
@@ -102,11 +99,10 @@ pub extern "C" fn raw_code64(it: i64) -> bool {
 #[inline(never)]
 pub extern "C" fn written_code64(it: i64) -> bool {
     let checked: Result<core::num::NonZeroI64, i64> = 'checked: {
-        if ((it >= -5 && it < 12) || it >= 87) && it != 10 && it % 3 != 0 {
-            if let Some(value) = core::num::NonZeroI64::new(it) {
+        if ((-5..12).contains(&it) || it >= 87) && it != 10 && it % 3 != 0
+            && let Some(value) = core::num::NonZeroI64::new(it) {
                 break 'checked Ok(value);
             }
-        }
         Err(it)
     };
     return checked.is_ok();
@@ -121,13 +117,13 @@ pub extern "C" fn wrapped_code64(raw: i64) -> bool {
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn raw_even_or_band(it: u8) -> bool {
-    return it % 2 == 0 || (it >= 100 && it <= 200);
+    return it % 2 == 0 || (100..=200).contains(&it);
 }
 
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn written_even_or_band(it: u8) -> bool {
-    return it % 2 == 0 || (it >= 100 && it <= 200);
+    return it % 2 == 0 || (100..=200).contains(&it);
 }
 
 #[unsafe(no_mangle)]
@@ -140,11 +136,10 @@ pub extern "C" fn wrapped_even_or_band(raw: u8) -> bool {
 /// hand-written equivalent builds the same storage.
 #[inline(always)]
 const fn raw_bounded_body(it: i32) -> Result<core::num::NonZeroI32, i32> {
-    if it.unsigned_abs() <= 1000 && it % 7 != 0 {
-        if let Some(value) = core::num::NonZeroI32::new(it) {
+    if it.unsigned_abs() <= 1000 && it % 7 != 0
+        && let Some(value) = core::num::NonZeroI32::new(it) {
             return Ok(value);
         }
-    }
     return Err(it);
 }
 
@@ -158,11 +153,10 @@ pub extern "C" fn raw_bounded(it: i32) -> bool {
 #[inline(never)]
 pub extern "C" fn written_bounded(it: i32) -> bool {
     let checked: Result<core::num::NonZeroI32, i32> = 'checked: {
-        if it.unsigned_abs() <= 1000 && it % 7 != 0 {
-            if let Some(value) = core::num::NonZeroI32::new(it) {
+        if it.unsigned_abs() <= 1000 && it % 7 != 0
+            && let Some(value) = core::num::NonZeroI32::new(it) {
                 break 'checked Ok(value);
             }
-        }
         Err(it)
     };
     return checked.is_ok();
@@ -178,11 +172,10 @@ pub extern "C" fn wrapped_bounded(raw: i32) -> bool {
 /// hand-written equivalent builds the same storage.
 #[inline(always)]
 const fn raw_bits_body(it: u32) -> Result<core::num::NonZeroU32, u32> {
-    if it.count_ones() == 1 || it.rem_euclid(16) == 3 {
-        if let Some(value) = core::num::NonZeroU32::new(it) {
+    if (it.count_ones() == 1 || it.rem_euclid(16) == 3)
+        && let Some(value) = core::num::NonZeroU32::new(it) {
             return Ok(value);
         }
-    }
     return Err(it);
 }
 
@@ -196,11 +189,10 @@ pub extern "C" fn raw_bits(it: u32) -> bool {
 #[inline(never)]
 pub extern "C" fn written_bits(it: u32) -> bool {
     let checked: Result<core::num::NonZeroU32, u32> = 'checked: {
-        if it.count_ones() == 1 || it.rem_euclid(16) == 3 {
-            if let Some(value) = core::num::NonZeroU32::new(it) {
+        if (it.count_ones() == 1 || it.rem_euclid(16) == 3)
+            && let Some(value) = core::num::NonZeroU32::new(it) {
                 break 'checked Ok(value);
             }
-        }
         Err(it)
     };
     return checked.is_ok();
@@ -216,11 +208,10 @@ pub extern "C" fn wrapped_bits(raw: u32) -> bool {
 /// hand-written equivalent builds the same storage.
 #[inline(always)]
 const fn raw_unsorted_body(it: u32) -> Result<core::num::NonZeroU32, u32> {
-    if (it >= 2 && it <= 4) || (it >= 8 && it < 10) {
-        if let Some(value) = core::num::NonZeroU32::new(it) {
+    if ((it >= 2 && it <= 4) || (it >= 8 && it < 10))
+        && let Some(value) = core::num::NonZeroU32::new(it) {
             return Ok(value);
         }
-    }
     return Err(it);
 }
 
@@ -234,11 +225,10 @@ pub extern "C" fn raw_unsorted(it: u32) -> bool {
 #[inline(never)]
 pub extern "C" fn written_unsorted(it: u32) -> bool {
     let checked: Result<core::num::NonZeroU32, u32> = 'checked: {
-        if (it >= 8 && it < 10) || (it >= 2 && it <= 4) {
-            if let Some(value) = core::num::NonZeroU32::new(it) {
+        if ((8..10).contains(&it) || (2..=4).contains(&it))
+            && let Some(value) = core::num::NonZeroU32::new(it) {
                 break 'checked Ok(value);
             }
-        }
         Err(it)
     };
     return checked.is_ok();
@@ -254,11 +244,10 @@ pub extern "C" fn wrapped_unsorted(raw: u32) -> bool {
 /// hand-written equivalent builds the same storage.
 #[inline(always)]
 const fn raw_overlapping_body(it: u32) -> Result<core::num::NonZeroU32, u32> {
-    if it >= 1 && it < 10 {
-        if let Some(value) = core::num::NonZeroU32::new(it) {
+    if it >= 1 && it < 10
+        && let Some(value) = core::num::NonZeroU32::new(it) {
             return Ok(value);
         }
-    }
     return Err(it);
 }
 
@@ -272,11 +261,10 @@ pub extern "C" fn raw_overlapping(it: u32) -> bool {
 #[inline(never)]
 pub extern "C" fn written_overlapping(it: u32) -> bool {
     let checked: Result<core::num::NonZeroU32, u32> = 'checked: {
-        if (it >= 1 && it < 5) || (it >= 3 && it < 10) {
-            if let Some(value) = core::num::NonZeroU32::new(it) {
+        if ((1..5).contains(&it) || (3..10).contains(&it))
+            && let Some(value) = core::num::NonZeroU32::new(it) {
                 break 'checked Ok(value);
             }
-        }
         Err(it)
     };
     return checked.is_ok();

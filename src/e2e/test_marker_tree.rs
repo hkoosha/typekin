@@ -66,7 +66,7 @@ mod derives {
             copied,
         ]);
 
-        assert_eq!(left, Left::default());
+        assert_eq!(left, Left);
         assert_eq!(left.cmp(&copied), core::cmp::Ordering::Equal);
         assert_eq!(format!("{left:?}"), "Left");
         assert_eq!(sides.len(), 1);

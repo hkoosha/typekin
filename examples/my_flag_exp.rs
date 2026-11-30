@@ -1476,166 +1476,166 @@ mod __my_flag {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u128) as u8;
+                return (Self::raw(self) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 * 1usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> 8 & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte2(self) -> u8 {
-                return (Self::raw(self) >> 8 * 2usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 2usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte3(self) -> u8 {
-                return (Self::raw(self) >> 8 * 3usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 3usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte4(self) -> u8 {
-                return (Self::raw(self) >> 8 * 4usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 4usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte5(self) -> u8 {
-                return (Self::raw(self) >> 8 * 5usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 5usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte6(self) -> u8 {
-                return (Self::raw(self) >> 8 * 6usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 6usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte7(self) -> u8 {
-                return (Self::raw(self) >> 8 * 7usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 7usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte8(self) -> u8 {
-                return (Self::raw(self) >> 8 * 8usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 8usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte9(self) -> u8 {
-                return (Self::raw(self) >> 8 * 9usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 9usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte10(self) -> u8 {
-                return (Self::raw(self) >> 8 * 10usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 10usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte11(self) -> u8 {
-                return (Self::raw(self) >> 8 * 11usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 11usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte12(self) -> u8 {
-                return (Self::raw(self) >> 8 * 12usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 12usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte13(self) -> u8 {
-                return (Self::raw(self) >> 8 * 13usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 13usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte14(self) -> u8 {
-                return (Self::raw(self) >> 8 * 14usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 14usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte15(self) -> u8 {
-                return (Self::raw(self) >> 8 * 15usize & 0xFF as u128) as u8;
+                return (Self::raw(self) >> (8 * 15usize) & 0xFF as u128) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word0(self) -> u16 {
-                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u128)
+                return (Self::raw(self) & 0xFFFF as u128)
                     as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word1(self) -> u16 {
-                return (Self::raw(self) >> 16 * 1usize & 0xFFFF as u128)
+                return (Self::raw(self) >> 16 & 0xFFFF as u128)
                     as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word2(self) -> u16 {
-                return (Self::raw(self) >> 16 * 2usize & 0xFFFF as u128)
+                return (Self::raw(self) >> (16 * 2usize) & 0xFFFF as u128)
                     as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word3(self) -> u16 {
-                return (Self::raw(self) >> 16 * 3usize & 0xFFFF as u128)
+                return (Self::raw(self) >> (16 * 3usize) & 0xFFFF as u128)
                     as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word4(self) -> u16 {
-                return (Self::raw(self) >> 16 * 4usize & 0xFFFF as u128)
+                return (Self::raw(self) >> (16 * 4usize) & 0xFFFF as u128)
                     as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word5(self) -> u16 {
-                return (Self::raw(self) >> 16 * 5usize & 0xFFFF as u128)
+                return (Self::raw(self) >> (16 * 5usize) & 0xFFFF as u128)
                     as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word6(self) -> u16 {
-                return (Self::raw(self) >> 16 * 6usize & 0xFFFF as u128)
+                return (Self::raw(self) >> (16 * 6usize) & 0xFFFF as u128)
                     as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word7(self) -> u16 {
-                return (Self::raw(self) >> 16 * 7usize & 0xFFFF as u128)
+                return (Self::raw(self) >> (16 * 7usize) & 0xFFFF as u128)
                     as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn dword0(self) -> u32 {
-                return (Self::raw(self) >> 32 * 0usize & 0xFFFFFFFF as u128)
+                return (Self::raw(self) & 0xFFFFFFFF as u128)
                     as u32;
             }
             #[must_use]
             #[inline(always)]
             pub const fn dword1(self) -> u32 {
-                return (Self::raw(self) >> 32 * 1usize & 0xFFFFFFFF as u128)
+                return (Self::raw(self) >> 32 & 0xFFFFFFFF as u128)
                     as u32;
             }
             #[must_use]
             #[inline(always)]
             pub const fn dword2(self) -> u32 {
-                return (Self::raw(self) >> 32 * 2usize & 0xFFFFFFFF as u128)
+                return (Self::raw(self) >> (32 * 2usize) & 0xFFFFFFFF as u128)
                     as u32;
             }
             #[must_use]
             #[inline(always)]
             pub const fn dword3(self) -> u32 {
-                return (Self::raw(self) >> 32 * 3usize & 0xFFFFFFFF as u128)
+                return (Self::raw(self) >> (32 * 3usize) & 0xFFFFFFFF as u128)
                     as u32;
             }
             #[must_use]
             #[inline(always)]
             pub const fn qword0(self) -> u64 {
-                return (Self::raw(self) >> 64 * 0usize
+                return (Self::raw(self)
                     & 0xFFFFFFFFFFFFFFFF as u128)
                     as u64;
             }
             #[must_use]
             #[inline(always)]
             pub const fn qword1(self) -> u64 {
-                return (Self::raw(self) >> 64 * 1usize
+                return (Self::raw(self) >> 64
                     & 0xFFFFFFFFFFFFFFFF as u128)
                     as u64;
             }
@@ -1646,10 +1646,10 @@ mod __my_flag {
                 return &self.0;
             }
         }
-        impl Into<u128> for MyFlags {
+        impl From<MyFlags> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: MyFlags) -> Self {
+                return MyFlags::into_u128(val);
             }
         }
         impl TryInto<usize> for MyFlags {
@@ -2794,10 +2794,7 @@ mod __my_flag {
             #[must_use]
             #[inline(always)]
             pub fn from_name(name: &str) -> Option<Self> {
-                return match MyFlag::from_name(name) {
-                    Some(flag) => Some(flag.into_value()),
-                    None => None,
-                };
+                return MyFlag::from_name(name).map(|flag| flag.into_value());
             }
             #[inline(always)]
             pub const fn into_flag(self) -> Result<MyFlag, Self> {
@@ -3064,7 +3061,7 @@ mod __my_flag {
             #[inline(always)]
             #[must_use]
             pub const fn items() -> &'static [Self] {
-                const ITEMS: &'static [MyFlag] = &[
+                const ITEMS: &[MyFlag] = &[
                     MyFlag::Z,
                     MyFlag::A,
                     MyFlag::B,

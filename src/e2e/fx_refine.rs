@@ -54,7 +54,7 @@ pub(crate) struct EvenPct(u8);
 pub(crate) const fn is_prime(raw: u8) -> bool {
     let mut divisor = 2;
     while divisor <= raw / divisor {
-        if raw % divisor == 0 {
+        if raw.is_multiple_of(divisor) {
             return false;
         }
         divisor += 1;

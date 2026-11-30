@@ -1910,7 +1910,7 @@ mod __interval_ms {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("IntervalMs: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                core::num::NonZeroU32::new(value).unwrap()
             });
             #[doc = " The largest valid value."]
             pub const MAX: Self = Self({
@@ -1918,7 +1918,7 @@ mod __interval_ms {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("IntervalMs: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                core::num::NonZeroU32::new(value).unwrap()
             });
             #[doc = " `raw` clamped into the domain `200..=60000`: `raw` itself where it is valid, else the nearer end."]
             #[doc = ""]
@@ -2151,37 +2151,37 @@ mod __interval_ms {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u32) as u8;
+                return (Self::raw(self) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 * 1usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> 8 & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte2(self) -> u8 {
-                return (Self::raw(self) >> 8 * 2usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> (8 * 2usize) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte3(self) -> u8 {
-                return (Self::raw(self) >> 8 * 3usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> (8 * 3usize) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word0(self) -> u16 {
-                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u32) as u16;
+                return (Self::raw(self) & 0xFFFF as u32) as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word1(self) -> u16 {
-                return (Self::raw(self) >> 16 * 1usize & 0xFFFF as u32) as u16;
+                return (Self::raw(self) >> 16 & 0xFFFF as u32) as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn dword0(self) -> u32 {
-                return (Self::raw(self) >> 32 * 0usize & 0xFFFFFFFF as u32)
+                return (Self::raw(self) & 0xFFFFFFFF as u32)
                     as u32;
             }
         }
@@ -2228,71 +2228,71 @@ mod __interval_ms {
                 };
             }
         }
-        impl Into<usize> for IntervalMs {
+        impl From<IntervalMs> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: IntervalMs) -> Self {
+                return IntervalMs::into_usize(val);
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl Into<isize> for IntervalMs {
+        impl From<IntervalMs> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: IntervalMs) -> Self {
+                return IntervalMs::into_isize(val);
             }
         }
-        impl Into<u16> for IntervalMs {
+        impl From<IntervalMs> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: IntervalMs) -> Self {
+                return IntervalMs::into_u16(val);
             }
         }
-        impl Into<u32> for IntervalMs {
+        impl From<IntervalMs> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: IntervalMs) -> Self {
+                return IntervalMs::into_u32(val);
             }
         }
-        impl Into<u64> for IntervalMs {
+        impl From<IntervalMs> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: IntervalMs) -> Self {
+                return IntervalMs::into_u64(val);
             }
         }
-        impl Into<u128> for IntervalMs {
+        impl From<IntervalMs> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: IntervalMs) -> Self {
+                return IntervalMs::into_u128(val);
             }
         }
-        impl Into<i32> for IntervalMs {
+        impl From<IntervalMs> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: IntervalMs) -> Self {
+                return IntervalMs::into_i32(val);
             }
         }
-        impl Into<i64> for IntervalMs {
+        impl From<IntervalMs> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: IntervalMs) -> Self {
+                return IntervalMs::into_i64(val);
             }
         }
-        impl Into<i128> for IntervalMs {
+        impl From<IntervalMs> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: IntervalMs) -> Self {
+                return IntervalMs::into_i128(val);
             }
         }
-        impl Into<f32> for IntervalMs {
+        impl From<IntervalMs> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: IntervalMs) -> Self {
+                return IntervalMs::into_f32(val);
             }
         }
-        impl Into<f64> for IntervalMs {
+        impl From<IntervalMs> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: IntervalMs) -> Self {
+                return IntervalMs::into_f64(val);
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -5202,13 +5202,12 @@ mod __retry_limit {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value >= 1 && value <= 10 {
-                    if let Some(value) =
+                if value >= 1 && value <= 10
+                    && let Some(value) =
                         __RetryLimitStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(RetryLimitError::Invalid(value));
             }
             #[must_use]
@@ -5222,13 +5221,12 @@ mod __retry_limit {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value >= 1 && value <= 10 {
-                    if let Some(value) =
+                if value >= 1 && value <= 10
+                    && let Some(value) =
                         __RetryLimitStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("retry limit: map result not in 1..=10")
             }
             #[inline(always)]
@@ -5407,26 +5405,24 @@ mod __retry_limit {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, RetryLimitError> {
-                if it >= 1 && it <= 10 {
-                    if let Some(value) =
+                if it >= 1 && it <= 10
+                    && let Some(value) =
                         __RetryLimitStorage::__typekin_store(it)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(RetryLimitError::Invalid(it));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it >= 1 && it <= 10 {
-                    if let Some(value) =
+                if it >= 1 && it <= 10
+                    && let Some(value) =
                         __RetryLimitStorage::__typekin_store(it)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("retry limit not in 1..=10")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -5481,39 +5477,36 @@ mod __retry_limit {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value >= 1 && value <= 10 {
-                    if let Some(value) =
+                if value >= 1 && value <= 10
+                    && let Some(value) =
                         __RetryLimitStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value >= 1 && value <= 10 {
-                    if let Some(value) =
+                if value >= 1 && value <= 10
+                    && let Some(value) =
                         __RetryLimitStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("retry limit: operation result not in 1..=10")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value >= 1 && value <= 10 {
-                    if let Some(value) =
+                if value >= 1 && value <= 10
+                    && let Some(value) =
                         __RetryLimitStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
@@ -5528,7 +5521,7 @@ mod __retry_limit {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
+                return (Self::raw(self) & 0xFF as u8) as u8;
             }
         }
         impl core::str::FromStr for RetryLimit {
@@ -5542,98 +5535,97 @@ mod __retry_limit {
                         return Err(RetryLimitParseError);
                     }
                 };
-                if value >= 1 && value <= 10 {
-                    if let Some(value) =
+                if value >= 1 && value <= 10
+                    && let Some(value) =
                         __RetryLimitStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(RetryLimitParseError);
             }
         }
-        impl Into<usize> for RetryLimit {
+        impl From<RetryLimit> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_usize(val);
             }
         }
-        impl Into<isize> for RetryLimit {
+        impl From<RetryLimit> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_isize(val);
             }
         }
-        impl Into<u8> for RetryLimit {
+        impl From<RetryLimit> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_u8(val);
             }
         }
-        impl Into<u16> for RetryLimit {
+        impl From<RetryLimit> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_u16(val);
             }
         }
-        impl Into<u32> for RetryLimit {
+        impl From<RetryLimit> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_u32(val);
             }
         }
-        impl Into<u64> for RetryLimit {
+        impl From<RetryLimit> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_u64(val);
             }
         }
-        impl Into<u128> for RetryLimit {
+        impl From<RetryLimit> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_u128(val);
             }
         }
-        impl Into<i8> for RetryLimit {
+        impl From<RetryLimit> for i8 {
             #[inline(always)]
-            fn into(self) -> i8 {
-                return Self::into_i8(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_i8(val);
             }
         }
-        impl Into<i16> for RetryLimit {
+        impl From<RetryLimit> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_i16(val);
             }
         }
-        impl Into<i32> for RetryLimit {
+        impl From<RetryLimit> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_i32(val);
             }
         }
-        impl Into<i64> for RetryLimit {
+        impl From<RetryLimit> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_i64(val);
             }
         }
-        impl Into<i128> for RetryLimit {
+        impl From<RetryLimit> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_i128(val);
             }
         }
-        impl Into<f32> for RetryLimit {
+        impl From<RetryLimit> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_f32(val);
             }
         }
-        impl Into<f64> for RetryLimit {
+        impl From<RetryLimit> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: RetryLimit) -> Self {
+                return RetryLimit::into_f64(val);
             }
         }
         impl core::fmt::Debug for RetryLimit {
@@ -7921,37 +7913,37 @@ mod __gauge {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u32) as u8;
+                return (Self::raw(self) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 * 1usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> 8 & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte2(self) -> u8 {
-                return (Self::raw(self) >> 8 * 2usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> (8 * 2usize) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte3(self) -> u8 {
-                return (Self::raw(self) >> 8 * 3usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> (8 * 3usize) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word0(self) -> u16 {
-                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u32) as u16;
+                return (Self::raw(self) & 0xFFFF as u32) as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word1(self) -> u16 {
-                return (Self::raw(self) >> 16 * 1usize & 0xFFFF as u32) as u16;
+                return (Self::raw(self) >> 16 & 0xFFFF as u32) as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn dword0(self) -> u32 {
-                return (Self::raw(self) >> 32 * 0usize & 0xFFFFFFFF as u32)
+                return (Self::raw(self) & 0xFFFFFFFF as u32)
                     as u32;
             }
         }
@@ -7980,76 +7972,76 @@ mod __gauge {
                 };
             }
         }
-        impl Into<usize> for Gauge {
+        impl From<Gauge> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Gauge) -> Self {
+                return Gauge::into_usize(val);
             }
         }
-        impl Into<isize> for Gauge {
+        impl From<Gauge> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Gauge) -> Self {
+                return Gauge::into_isize(val);
             }
         }
-        impl Into<u16> for Gauge {
+        impl From<Gauge> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: Gauge) -> Self {
+                return Gauge::into_u16(val);
             }
         }
-        impl Into<u32> for Gauge {
+        impl From<Gauge> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Gauge) -> Self {
+                return Gauge::into_u32(val);
             }
         }
-        impl Into<u64> for Gauge {
+        impl From<Gauge> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Gauge) -> Self {
+                return Gauge::into_u64(val);
             }
         }
-        impl Into<u128> for Gauge {
+        impl From<Gauge> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Gauge) -> Self {
+                return Gauge::into_u128(val);
             }
         }
-        impl Into<i16> for Gauge {
+        impl From<Gauge> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: Gauge) -> Self {
+                return Gauge::into_i16(val);
             }
         }
-        impl Into<i32> for Gauge {
+        impl From<Gauge> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: Gauge) -> Self {
+                return Gauge::into_i32(val);
             }
         }
-        impl Into<i64> for Gauge {
+        impl From<Gauge> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Gauge) -> Self {
+                return Gauge::into_i64(val);
             }
         }
-        impl Into<i128> for Gauge {
+        impl From<Gauge> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Gauge) -> Self {
+                return Gauge::into_i128(val);
             }
         }
-        impl Into<f32> for Gauge {
+        impl From<Gauge> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: Gauge) -> Self {
+                return Gauge::into_f32(val);
             }
         }
-        impl Into<f64> for Gauge {
+        impl From<Gauge> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Gauge) -> Self {
+                return Gauge::into_f64(val);
             }
         }
         impl TryInto<u8> for Gauge {

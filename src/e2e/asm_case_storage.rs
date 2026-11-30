@@ -244,7 +244,7 @@ pub static GAUGE_TABLE: [u32; 1001] = {
 #[inline(never)]
 pub extern "C" fn raw_gauge_index(gauge: u32) -> u32 {
     // SAFETY: the caller passes a value in `1..=1000`.
-    unsafe { assert_unchecked(1 <= gauge && gauge <= 1000) };
+    unsafe { assert_unchecked((1..=1000).contains(&gauge)) };
     return GAUGE_TABLE[gauge as usize];
 }
 
@@ -261,7 +261,7 @@ pub extern "C" fn raw_gauge_divisor(
     gauge: u32,
 ) -> u32 {
     // SAFETY: the caller passes a value in `1..=1000`.
-    unsafe { assert_unchecked(1 <= gauge && gauge <= 1000) };
+    unsafe { assert_unchecked((1..=1000).contains(&gauge)) };
     return value / gauge;
 }
 
@@ -278,7 +278,7 @@ pub extern "C" fn wrapped_gauge_divisor(
 #[inline(never)]
 pub extern "C" fn raw_gauge_halve(gauge: u32) -> u32 {
     // SAFETY: the caller passes a value in `1..=1000`.
-    unsafe { assert_unchecked(1 <= gauge && gauge <= 1000) };
+    unsafe { assert_unchecked((1..=1000).contains(&gauge)) };
     return gauge / 2 + 1;
 }
 
@@ -317,7 +317,7 @@ fn tally_raw(stored: NonZeroU32) -> u32 {
 fn drift_raw(stored: NonZeroI32) -> i32 {
     let raw = stored.get() ^ i32::MIN;
     // SAFETY: every stored value is valid.
-    unsafe { assert_unchecked(-1000 <= raw && raw <= 1000) };
+    unsafe { assert_unchecked((-1000..=1000).contains(&raw)) };
     return raw;
 }
 
@@ -334,7 +334,7 @@ fn tally_make(raw: u32) -> Result<NonZeroU32, u32> {
 /// `Drift`'s validated construction, on the encoded `NonZero`.
 #[inline(always)]
 fn drift_make(raw: i32) -> Result<NonZeroI32, i32> {
-    if raw >= -1000 && raw <= 1000 {
+    if (-1000..=1000).contains(&raw) {
         // SAFETY: `raw ^ MIN` is zero only for `i32::MIN`, ruled out above.
         return Ok(unsafe { NonZeroI32::new_unchecked(raw ^ i32::MIN) });
     }

@@ -654,10 +654,10 @@ mod __meters {
                 return Ok(Self(value));
             }
         }
-        impl Into<f64> for Meters {
+        impl From<Meters> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Meters) -> Self {
+                return Meters::into_f64(val);
             }
         }
         impl TryInto<usize> for Meters {
@@ -1267,7 +1267,7 @@ mod __meters {
             where
                 I: Iterator<Item = Self>,
             {
-                let raw = iter.map(|it| Self::raw(it)).sum::<f64>();
+                let raw = iter.map(Self::raw).sum::<f64>();
                 return Self::_result_or_panic(raw);
             }
         }
@@ -1287,7 +1287,7 @@ mod __meters {
             where
                 I: Iterator<Item = Self>,
             {
-                let raw = iter.map(|it| Self::raw(it)).product::<f64>();
+                let raw = iter.map(Self::raw).product::<f64>();
                 return Self::_result_or_panic(raw);
             }
         }

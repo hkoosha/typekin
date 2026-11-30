@@ -1542,37 +1542,37 @@ mod __my_u32 {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u32) as u8;
+                return (Self::raw(self) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 * 1usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> 8 & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte2(self) -> u8 {
-                return (Self::raw(self) >> 8 * 2usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> (8 * 2usize) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte3(self) -> u8 {
-                return (Self::raw(self) >> 8 * 3usize & 0xFF as u32) as u8;
+                return (Self::raw(self) >> (8 * 3usize) & 0xFF as u32) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word0(self) -> u16 {
-                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u32) as u16;
+                return (Self::raw(self) & 0xFFFF as u32) as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word1(self) -> u16 {
-                return (Self::raw(self) >> 16 * 1usize & 0xFFFF as u32) as u16;
+                return (Self::raw(self) >> 16 & 0xFFFF as u32) as u16;
             }
             #[must_use]
             #[inline(always)]
             pub const fn dword0(self) -> u32 {
-                return (Self::raw(self) >> 32 * 0usize & 0xFFFFFFFF as u32)
+                return (Self::raw(self) & 0xFFFFFFFF as u32)
                     as u32;
             }
         }
@@ -1597,53 +1597,53 @@ mod __my_u32 {
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        const impl Into<usize> for MyU32 {
+        const impl From<MyU32> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: MyU32) -> Self {
+                return MyU32::into_usize(val);
             }
         }
         #[cfg(target_pointer_width = "64")]
-        const impl Into<isize> for MyU32 {
+        const impl From<MyU32> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: MyU32) -> Self {
+                return MyU32::into_isize(val);
             }
         }
-        const impl Into<u32> for MyU32 {
+        const impl From<MyU32> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: MyU32) -> Self {
+                return MyU32::into_u32(val);
             }
         }
-        const impl Into<u64> for MyU32 {
+        const impl From<MyU32> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: MyU32) -> Self {
+                return MyU32::into_u64(val);
             }
         }
-        const impl Into<u128> for MyU32 {
+        const impl From<MyU32> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: MyU32) -> Self {
+                return MyU32::into_u128(val);
             }
         }
-        const impl Into<i64> for MyU32 {
+        const impl From<MyU32> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: MyU32) -> Self {
+                return MyU32::into_i64(val);
             }
         }
-        const impl Into<i128> for MyU32 {
+        const impl From<MyU32> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: MyU32) -> Self {
+                return MyU32::into_i128(val);
             }
         }
-        const impl Into<f64> for MyU32 {
+        const impl From<MyU32> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: MyU32) -> Self {
+                return MyU32::into_f64(val);
             }
         }
         #[cfg(target_pointer_width = "16")]

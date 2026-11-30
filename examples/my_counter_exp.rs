@@ -324,7 +324,7 @@ mod __control_revision {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("ControlRevision: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU64::new_unchecked(value) }
+                core::num::NonZeroU64::new(value).unwrap()
             });
             #[doc = " The largest valid value."]
             pub const MAX: Self = Self({
@@ -332,7 +332,7 @@ mod __control_revision {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("ControlRevision: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU64::new_unchecked(value) }
+                core::num::NonZeroU64::new(value).unwrap()
             });
             #[doc = " The lowest valid value."]
             pub const FIRST: Self = Self({
@@ -340,7 +340,7 @@ mod __control_revision {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("ControlRevision: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU64::new_unchecked(value) }
+                core::num::NonZeroU64::new(value).unwrap()
             });
             #[doc = r" The value after this one: `self + 1`, which never wraps."]
             #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
@@ -626,28 +626,28 @@ mod __control_revision {
             }
         }
         #[cfg(target_pointer_width = "64")]
-        impl Into<usize> for ControlRevision {
+        impl From<ControlRevision> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: ControlRevision) -> Self {
+                return ControlRevision::into_usize(val);
             }
         }
-        impl Into<u64> for ControlRevision {
+        impl From<ControlRevision> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: ControlRevision) -> Self {
+                return ControlRevision::into_u64(val);
             }
         }
-        impl Into<u128> for ControlRevision {
+        impl From<ControlRevision> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: ControlRevision) -> Self {
+                return ControlRevision::into_u128(val);
             }
         }
-        impl Into<i128> for ControlRevision {
+        impl From<ControlRevision> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: ControlRevision) -> Self {
+                return ControlRevision::into_i128(val);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -1107,12 +1107,11 @@ mod __retry {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(value)
+                if value <= 3
+                    && let Some(value) = __RetryStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(value);
             }
             #[inline(always)]
@@ -1230,11 +1229,10 @@ mod __retry {
                 else {
                     return self;
                 };
-                if it <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(it) {
+                if it <= 3
+                    && let Some(value) = __RetryStorage::__typekin_store(it) {
                         return Self(value);
                     }
-                }
                 return self;
             }
             #[doc = r" The value after this one, or `None` where there is none: at"]
@@ -1248,11 +1246,10 @@ mod __retry {
                 else {
                     return None;
                 };
-                if it <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(it) {
+                if it <= 3
+                    && let Some(value) = __RetryStorage::__typekin_store(it) {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[doc = " `raw` clamped into the domain `..=3`: `raw` itself where it is valid, else the nearer end."]
@@ -1315,11 +1312,10 @@ mod __retry {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(it) {
+                if it <= 3
+                    && let Some(value) = __RetryStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
-                }
                 return Err(it);
             }
             #[inline(always)]
@@ -1330,11 +1326,10 @@ mod __retry {
                 else {
                     return Err(None);
                 };
-                if it <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(it) {
+                if it <= 3
+                    && let Some(value) = __RetryStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
-                }
                 return Err(Some(it));
             }
             #[doc(hidden)]
@@ -1370,24 +1365,22 @@ mod __retry {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(value)
+                if value <= 3
+                    && let Some(value) = __RetryStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(value)
+                if value <= 3
+                    && let Some(value) = __RetryStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
         }
@@ -1404,97 +1397,96 @@ mod __retry {
                         return Err(());
                     }
                 };
-                if value <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(value)
+                if value <= 3
+                    && let Some(value) = __RetryStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(());
             }
         }
-        impl Into<usize> for Retry {
+        impl From<Retry> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_usize(val);
             }
         }
-        impl Into<isize> for Retry {
+        impl From<Retry> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_isize(val);
             }
         }
-        impl Into<u8> for Retry {
+        impl From<Retry> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_u8(val);
             }
         }
-        impl Into<u16> for Retry {
+        impl From<Retry> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_u16(val);
             }
         }
-        impl Into<u32> for Retry {
+        impl From<Retry> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_u32(val);
             }
         }
-        impl Into<u64> for Retry {
+        impl From<Retry> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_u64(val);
             }
         }
-        impl Into<u128> for Retry {
+        impl From<Retry> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_u128(val);
             }
         }
-        impl Into<i8> for Retry {
+        impl From<Retry> for i8 {
             #[inline(always)]
-            fn into(self) -> i8 {
-                return Self::into_i8(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_i8(val);
             }
         }
-        impl Into<i16> for Retry {
+        impl From<Retry> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_i16(val);
             }
         }
-        impl Into<i32> for Retry {
+        impl From<Retry> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_i32(val);
             }
         }
-        impl Into<i64> for Retry {
+        impl From<Retry> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_i64(val);
             }
         }
-        impl Into<i128> for Retry {
+        impl From<Retry> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_i128(val);
             }
         }
-        impl Into<f32> for Retry {
+        impl From<Retry> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_f32(val);
             }
         }
-        impl Into<f64> for Retry {
+        impl From<Retry> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Retry) -> Self {
+                return Retry::into_f64(val);
             }
         }
         impl core::fmt::Debug for Retry {

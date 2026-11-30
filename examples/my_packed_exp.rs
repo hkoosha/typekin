@@ -1957,12 +1957,11 @@ mod __page_id {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value >= 1 {
-                    if let Some(value) = __PageIdStorage::__typekin_store(value)
+                if value >= 1
+                    && let Some(value) = __PageIdStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(value);
             }
             #[must_use]
@@ -1976,12 +1975,11 @@ mod __page_id {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value >= 1 {
-                    if let Some(value) = __PageIdStorage::__typekin_store(value)
+                if value >= 1
+                    && let Some(value) = __PageIdStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("PageId: map result not in 1..")
             }
             #[inline(always)]
@@ -2135,22 +2133,20 @@ mod __page_id {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it >= 1 {
-                    if let Some(value) = __PageIdStorage::__typekin_store(it) {
+                if it >= 1
+                    && let Some(value) = __PageIdStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
-                }
                 return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it >= 1 {
-                    if let Some(value) = __PageIdStorage::__typekin_store(it) {
+                if it >= 1
+                    && let Some(value) = __PageIdStorage::__typekin_store(it) {
                         return Self(value);
                     }
-                }
                 core::panic!("PageId: value not in 1..")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -2200,36 +2196,33 @@ mod __page_id {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value >= 1 {
-                    if let Some(value) = __PageIdStorage::__typekin_store(value)
+                if value >= 1
+                    && let Some(value) = __PageIdStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value >= 1 {
-                    if let Some(value) = __PageIdStorage::__typekin_store(value)
+                if value >= 1
+                    && let Some(value) = __PageIdStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("PageId: operation result not in 1..")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value >= 1 {
-                    if let Some(value) = __PageIdStorage::__typekin_store(value)
+                if value >= 1
+                    && let Some(value) = __PageIdStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
@@ -2244,7 +2237,7 @@ mod __page_id {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
+                return (Self::raw(self) & 0xFF as u8) as u8;
             }
         }
         impl core::str::FromStr for PageId {
@@ -2258,91 +2251,90 @@ mod __page_id {
                         return Err(());
                     }
                 };
-                if value >= 1 {
-                    if let Some(value) = __PageIdStorage::__typekin_store(value)
+                if value >= 1
+                    && let Some(value) = __PageIdStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(());
             }
         }
-        impl Into<usize> for PageId {
+        impl From<PageId> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_usize(val);
             }
         }
-        impl Into<isize> for PageId {
+        impl From<PageId> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_isize(val);
             }
         }
-        impl Into<u8> for PageId {
+        impl From<PageId> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_u8(val);
             }
         }
-        impl Into<u16> for PageId {
+        impl From<PageId> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_u16(val);
             }
         }
-        impl Into<u32> for PageId {
+        impl From<PageId> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_u32(val);
             }
         }
-        impl Into<u64> for PageId {
+        impl From<PageId> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_u64(val);
             }
         }
-        impl Into<u128> for PageId {
+        impl From<PageId> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_u128(val);
             }
         }
-        impl Into<i16> for PageId {
+        impl From<PageId> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_i16(val);
             }
         }
-        impl Into<i32> for PageId {
+        impl From<PageId> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_i32(val);
             }
         }
-        impl Into<i64> for PageId {
+        impl From<PageId> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_i64(val);
             }
         }
-        impl Into<i128> for PageId {
+        impl From<PageId> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_i128(val);
             }
         }
-        impl Into<f32> for PageId {
+        impl From<PageId> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_f32(val);
             }
         }
-        impl Into<f64> for PageId {
+        impl From<PageId> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: PageId) -> Self {
+                return PageId::into_f64(val);
             }
         }
         impl TryInto<i8> for PageId {
@@ -5225,13 +5217,12 @@ mod __version {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value < 64 {
-                    if let Some(value) =
+                if value < 64
+                    && let Some(value) =
                         __VersionStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(value);
             }
             #[must_use]
@@ -5245,13 +5236,12 @@ mod __version {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value < 64 {
-                    if let Some(value) =
+                if value < 64
+                    && let Some(value) =
                         __VersionStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("Version: map result not in ..64")
             }
             #[inline(always)]
@@ -5402,22 +5392,20 @@ mod __version {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it < 64 {
-                    if let Some(value) = __VersionStorage::__typekin_store(it) {
+                if it < 64
+                    && let Some(value) = __VersionStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
-                }
                 return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it < 64 {
-                    if let Some(value) = __VersionStorage::__typekin_store(it) {
+                if it < 64
+                    && let Some(value) = __VersionStorage::__typekin_store(it) {
                         return Self(value);
                     }
-                }
                 core::panic!("Version: value not in ..64")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -5467,39 +5455,36 @@ mod __version {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value < 64 {
-                    if let Some(value) =
+                if value < 64
+                    && let Some(value) =
                         __VersionStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value < 64 {
-                    if let Some(value) =
+                if value < 64
+                    && let Some(value) =
                         __VersionStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("Version: operation result not in ..64")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value < 64 {
-                    if let Some(value) =
+                if value < 64
+                    && let Some(value) =
                         __VersionStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
@@ -5514,7 +5499,7 @@ mod __version {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
+                return (Self::raw(self) & 0xFF as u8) as u8;
             }
         }
         impl core::str::FromStr for Version {
@@ -5528,98 +5513,97 @@ mod __version {
                         return Err(());
                     }
                 };
-                if value < 64 {
-                    if let Some(value) =
+                if value < 64
+                    && let Some(value) =
                         __VersionStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(());
             }
         }
-        impl Into<usize> for Version {
+        impl From<Version> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Version) -> Self {
+                return Version::into_usize(val);
             }
         }
-        impl Into<isize> for Version {
+        impl From<Version> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Version) -> Self {
+                return Version::into_isize(val);
             }
         }
-        impl Into<u8> for Version {
+        impl From<Version> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(val: Version) -> Self {
+                return Version::into_u8(val);
             }
         }
-        impl Into<u16> for Version {
+        impl From<Version> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: Version) -> Self {
+                return Version::into_u16(val);
             }
         }
-        impl Into<u32> for Version {
+        impl From<Version> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Version) -> Self {
+                return Version::into_u32(val);
             }
         }
-        impl Into<u64> for Version {
+        impl From<Version> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Version) -> Self {
+                return Version::into_u64(val);
             }
         }
-        impl Into<u128> for Version {
+        impl From<Version> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Version) -> Self {
+                return Version::into_u128(val);
             }
         }
-        impl Into<i8> for Version {
+        impl From<Version> for i8 {
             #[inline(always)]
-            fn into(self) -> i8 {
-                return Self::into_i8(self);
+            fn from(val: Version) -> Self {
+                return Version::into_i8(val);
             }
         }
-        impl Into<i16> for Version {
+        impl From<Version> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: Version) -> Self {
+                return Version::into_i16(val);
             }
         }
-        impl Into<i32> for Version {
+        impl From<Version> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: Version) -> Self {
+                return Version::into_i32(val);
             }
         }
-        impl Into<i64> for Version {
+        impl From<Version> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Version) -> Self {
+                return Version::into_i64(val);
             }
         }
-        impl Into<i128> for Version {
+        impl From<Version> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Version) -> Self {
+                return Version::into_i128(val);
             }
         }
-        impl Into<f32> for Version {
+        impl From<Version> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: Version) -> Self {
+                return Version::into_f32(val);
             }
         }
-        impl Into<f64> for Version {
+        impl From<Version> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Version) -> Self {
+                return Version::into_f64(val);
             }
         }
         impl core::fmt::Debug for Version {
@@ -8152,7 +8136,7 @@ mod __page_state {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
+                return (Self::raw(self) & 0xFF as u8) as u8;
             }
         }
         impl AsRef<u8> for PageStateValue {
@@ -8161,82 +8145,82 @@ mod __page_state {
                 return &self.0;
             }
         }
-        impl Into<usize> for PageStateValue {
+        impl From<PageStateValue> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_usize(val);
             }
         }
-        impl Into<isize> for PageStateValue {
+        impl From<PageStateValue> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_isize(val);
             }
         }
-        impl Into<u8> for PageStateValue {
+        impl From<PageStateValue> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_u8(val);
             }
         }
-        impl Into<u16> for PageStateValue {
+        impl From<PageStateValue> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_u16(val);
             }
         }
-        impl Into<u32> for PageStateValue {
+        impl From<PageStateValue> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_u32(val);
             }
         }
-        impl Into<u64> for PageStateValue {
+        impl From<PageStateValue> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_u64(val);
             }
         }
-        impl Into<u128> for PageStateValue {
+        impl From<PageStateValue> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_u128(val);
             }
         }
-        impl Into<i16> for PageStateValue {
+        impl From<PageStateValue> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_i16(val);
             }
         }
-        impl Into<i32> for PageStateValue {
+        impl From<PageStateValue> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_i32(val);
             }
         }
-        impl Into<i64> for PageStateValue {
+        impl From<PageStateValue> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_i64(val);
             }
         }
-        impl Into<i128> for PageStateValue {
+        impl From<PageStateValue> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_i128(val);
             }
         }
-        impl Into<f32> for PageStateValue {
+        impl From<PageStateValue> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_f32(val);
             }
         }
-        impl Into<f64> for PageStateValue {
+        impl From<PageStateValue> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: PageStateValue) -> Self {
+                return PageStateValue::into_f64(val);
             }
         }
         impl TryInto<i8> for PageStateValue {
@@ -9293,10 +9277,7 @@ mod __page_state {
             #[must_use]
             #[inline(always)]
             pub fn from_name(name: &str) -> Option<Self> {
-                return match PageState::from_name(name) {
-                    Some(flag) => Some(flag.into_value()),
-                    None => None,
-                };
+                return PageState::from_name(name).map(|flag| flag.into_value());
             }
             #[inline(always)]
             pub const fn into_flag(self) -> Result<PageState, Self> {
@@ -9561,7 +9542,7 @@ mod __page_state {
             #[inline(always)]
             #[must_use]
             pub const fn items() -> &'static [Self] {
-                const ITEMS: &'static [PageState] = &[
+                const ITEMS: &[PageState] = &[
                     PageState::Dirty,
                     PageState::Pinned,
                 ];
@@ -9955,22 +9936,20 @@ mod __page_header {
             }
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
-                if it != 0 && __typekin_packed_valid(it) {
-                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                if it != 0 && __typekin_packed_valid(it)
+                    && let Some(value) = core::num::NonZeroU32::new(it) {
                         return Ok(Self(value));
                     }
-                }
                 return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u32) -> Self {
-                if it != 0 && __typekin_packed_valid(it) {
-                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                if it != 0 && __typekin_packed_valid(it)
+                    && let Some(value) = core::num::NonZeroU32::new(it) {
                         return Self(value);
                     }
-                }
                 core::panic!(
                     "PageHeader: value has unclaimed bits set or an invalid field"
                 )
@@ -9999,22 +9978,20 @@ mod __page_header {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u32) -> Option<Self> {
-                if value != 0 && __typekin_packed_valid(value) {
-                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                if value != 0 && __typekin_packed_valid(value)
+                    && let Some(value) = core::num::NonZeroU32::new(value) {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u32) -> Option<Self> {
-                if value != 0 && __typekin_packed_valid(value) {
-                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                if value != 0 && __typekin_packed_valid(value)
+                    && let Some(value) = core::num::NonZeroU32::new(value) {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
         }
@@ -10113,7 +10090,7 @@ mod __page_header {
                         }
                     } << 10
                     | (values.sealed as u32) << 9
-                    | (values.data as u8 as u32) << 0;
+                    | (values.data as u8 as u32);
                 debug_assert!(
                     __typekin_packed_valid(raw),
                     "typekin packed record invariant violated",
@@ -10311,7 +10288,7 @@ mod __page_header {
             #[inline(always)]
             pub const fn data(self) -> u8 {
                 let raw: u32 = self.0.get();
-                return (raw >> 0) as u8;
+                return raw as u8;
             }
             #[must_use]
             #[inline(always)]
@@ -10321,7 +10298,7 @@ mod __page_header {
                 data: u8,
             ) -> Self {
                 let raw: u32 =
-                    self.0.get() & 0xffffff00 | (data as u8 as u32) << 0;
+                    self.0.get() & 0xffffff00 | (data as u8 as u32);
                 debug_assert!(
                     __typekin_packed_valid(raw),
                     "typekin packed record invariant violated",

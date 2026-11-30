@@ -466,26 +466,24 @@ mod __header_words {
                 });
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it >= 5 && it <= 15 {
-                    if let Some(value) =
+                if it >= 5 && it <= 15
+                    && let Some(value) =
                         __HeaderWordsStorage::__typekin_store(it)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it >= 5 && it <= 15 {
-                    if let Some(value) =
+                if it >= 5 && it <= 15
+                    && let Some(value) =
                         __HeaderWordsStorage::__typekin_store(it)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("HeaderWords: value not in 5..=15")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -511,13 +509,12 @@ mod __header_words {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value >= 5 && value <= 15 {
-                    if let Some(value) =
+                if value >= 5 && value <= 15
+                    && let Some(value) =
                         __HeaderWordsStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]

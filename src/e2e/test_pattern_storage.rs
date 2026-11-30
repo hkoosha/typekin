@@ -153,7 +153,7 @@ mod raw_value {
 
         let copied = distance;
 
-        assert_eq!(copied.clone().raw(), distance.raw());
+        assert_eq!(copied.raw(), distance.raw());
     }
 
     #[test]

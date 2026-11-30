@@ -1834,13 +1834,12 @@ mod __percent {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value <= 100 {
-                    if let Some(value) =
+                if value <= 100
+                    && let Some(value) =
                         __PercentStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(value);
             }
             #[must_use]
@@ -1854,13 +1853,12 @@ mod __percent {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value <= 100 {
-                    if let Some(value) =
+                if value <= 100
+                    && let Some(value) =
                         __PercentStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("Percent: map result not in ..=100")
             }
             #[inline(always)]
@@ -2011,22 +2009,20 @@ mod __percent {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it <= 100 {
-                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                if it <= 100
+                    && let Some(value) = __PercentStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
-                }
                 return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it <= 100 {
-                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                if it <= 100
+                    && let Some(value) = __PercentStorage::__typekin_store(it) {
                         return Self(value);
                     }
-                }
                 core::panic!("Percent: value not in ..=100")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -2076,39 +2072,36 @@ mod __percent {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value <= 100 {
-                    if let Some(value) =
+                if value <= 100
+                    && let Some(value) =
                         __PercentStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value <= 100 {
-                    if let Some(value) =
+                if value <= 100
+                    && let Some(value) =
                         __PercentStorage::__typekin_store(value)
                     {
                         return Self(value);
                     }
-                }
                 core::panic!("Percent: operation result not in ..=100")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value <= 100 {
-                    if let Some(value) =
+                if value <= 100
+                    && let Some(value) =
                         __PercentStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
@@ -2123,7 +2116,7 @@ mod __percent {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
+                return (Self::raw(self) & 0xFF as u8) as u8;
             }
         }
         impl core::str::FromStr for Percent {
@@ -2137,98 +2130,97 @@ mod __percent {
                         return Err(());
                     }
                 };
-                if value <= 100 {
-                    if let Some(value) =
+                if value <= 100
+                    && let Some(value) =
                         __PercentStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
                     }
-                }
                 return Err(());
             }
         }
-        impl Into<usize> for Percent {
+        impl From<Percent> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_usize(val);
             }
         }
-        impl Into<isize> for Percent {
+        impl From<Percent> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_isize(val);
             }
         }
-        impl Into<u8> for Percent {
+        impl From<Percent> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_u8(val);
             }
         }
-        impl Into<u16> for Percent {
+        impl From<Percent> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_u16(val);
             }
         }
-        impl Into<u32> for Percent {
+        impl From<Percent> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_u32(val);
             }
         }
-        impl Into<u64> for Percent {
+        impl From<Percent> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_u64(val);
             }
         }
-        impl Into<u128> for Percent {
+        impl From<Percent> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_u128(val);
             }
         }
-        impl Into<i8> for Percent {
+        impl From<Percent> for i8 {
             #[inline(always)]
-            fn into(self) -> i8 {
-                return Self::into_i8(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_i8(val);
             }
         }
-        impl Into<i16> for Percent {
+        impl From<Percent> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_i16(val);
             }
         }
-        impl Into<i32> for Percent {
+        impl From<Percent> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_i32(val);
             }
         }
-        impl Into<i64> for Percent {
+        impl From<Percent> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_i64(val);
             }
         }
-        impl Into<i128> for Percent {
+        impl From<Percent> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_i128(val);
             }
         }
-        impl Into<f32> for Percent {
+        impl From<Percent> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_f32(val);
             }
         }
-        impl Into<f64> for Percent {
+        impl From<Percent> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Percent) -> Self {
+                return Percent::into_f64(val);
             }
         }
         impl core::fmt::Debug for Percent {
@@ -5138,7 +5130,7 @@ mod __port {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("Port: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                core::num::NonZeroU16::new(value).unwrap()
             });
             #[doc = " The largest valid value."]
             pub const MAX: Self = Self({
@@ -5146,7 +5138,7 @@ mod __port {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("Port: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                core::num::NonZeroU16::new(value).unwrap()
             });
             #[inline(always)]
             #[track_caller]
@@ -5307,17 +5299,17 @@ mod __port {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u16) as u8;
+                return (Self::raw(self) & 0xFF as u16) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 * 1usize & 0xFF as u16) as u8;
+                return (Self::raw(self) >> 8 & 0xFF as u16) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word0(self) -> u16 {
-                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
+                return (Self::raw(self) & 0xFFFF as u16) as u16;
             }
         }
         impl AsRef<u16> for Port {
@@ -5363,71 +5355,71 @@ mod __port {
                 };
             }
         }
-        impl Into<usize> for Port {
+        impl From<Port> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Port) -> Self {
+                return Port::into_usize(val);
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl Into<isize> for Port {
+        impl From<Port> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Port) -> Self {
+                return Port::into_isize(val);
             }
         }
-        impl Into<u16> for Port {
+        impl From<Port> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: Port) -> Self {
+                return Port::into_u16(val);
             }
         }
-        impl Into<u32> for Port {
+        impl From<Port> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Port) -> Self {
+                return Port::into_u32(val);
             }
         }
-        impl Into<u64> for Port {
+        impl From<Port> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Port) -> Self {
+                return Port::into_u64(val);
             }
         }
-        impl Into<u128> for Port {
+        impl From<Port> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Port) -> Self {
+                return Port::into_u128(val);
             }
         }
-        impl Into<i32> for Port {
+        impl From<Port> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: Port) -> Self {
+                return Port::into_i32(val);
             }
         }
-        impl Into<i64> for Port {
+        impl From<Port> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Port) -> Self {
+                return Port::into_i64(val);
             }
         }
-        impl Into<i128> for Port {
+        impl From<Port> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Port) -> Self {
+                return Port::into_i128(val);
             }
         }
-        impl Into<f32> for Port {
+        impl From<Port> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: Port) -> Self {
+                return Port::into_f32(val);
             }
         }
-        impl Into<f64> for Port {
+        impl From<Port> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Port) -> Self {
+                return Port::into_f64(val);
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -8942,11 +8934,10 @@ mod __byte {
                 F: FnOnce(u16) -> u16,
             {
                 let value = function(Self::raw(self));
-                if value <= 255 {
-                    if let Some(value) = __ByteStorage::__typekin_store(value) {
+                if value <= 255
+                    && let Some(value) = __ByteStorage::__typekin_store(value) {
                         return Ok(Self(value));
                     }
-                }
                 return Err(value);
             }
             #[must_use]
@@ -8960,11 +8951,10 @@ mod __byte {
                 F: FnOnce(u16) -> u16,
             {
                 let value = function(Self::raw(self));
-                if value <= 255 {
-                    if let Some(value) = __ByteStorage::__typekin_store(value) {
+                if value <= 255
+                    && let Some(value) = __ByteStorage::__typekin_store(value) {
                         return Self(value);
                     }
-                }
                 core::panic!("Byte: map result not in ..=255")
             }
             #[inline(always)]
@@ -9114,22 +9104,20 @@ mod __byte {
             }
             #[inline(always)]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                if it <= 255 {
-                    if let Some(value) = __ByteStorage::__typekin_store(it) {
+                if it <= 255
+                    && let Some(value) = __ByteStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
-                }
                 return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u16) -> Self {
-                if it <= 255 {
-                    if let Some(value) = __ByteStorage::__typekin_store(it) {
+                if it <= 255
+                    && let Some(value) = __ByteStorage::__typekin_store(it) {
                         return Self(value);
                     }
-                }
                 core::panic!("Byte: value not in ..=255")
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -9332,33 +9320,30 @@ mod __byte {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u16) -> Option<Self> {
-                if value <= 255 {
-                    if let Some(value) = __ByteStorage::__typekin_store(value) {
+                if value <= 255
+                    && let Some(value) = __ByteStorage::__typekin_store(value) {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u16) -> Self {
-                if value <= 255 {
-                    if let Some(value) = __ByteStorage::__typekin_store(value) {
+                if value <= 255
+                    && let Some(value) = __ByteStorage::__typekin_store(value) {
                         return Self(value);
                     }
-                }
                 core::panic!("Byte: operation result not in ..=255")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u16) -> Option<Self> {
-                if value <= 255 {
-                    if let Some(value) = __ByteStorage::__typekin_store(value) {
+                if value <= 255
+                    && let Some(value) = __ByteStorage::__typekin_store(value) {
                         return Some(Self(value));
                     }
-                }
                 return None;
             }
             #[must_use]
@@ -9383,17 +9368,17 @@ mod __byte {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u16) as u8;
+                return (Self::raw(self) & 0xFF as u16) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 * 1usize & 0xFF as u16) as u8;
+                return (Self::raw(self) >> 8 & 0xFF as u16) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word0(self) -> u16 {
-                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
+                return (Self::raw(self) & 0xFFFF as u16) as u16;
             }
         }
         impl core::str::FromStr for Byte {
@@ -9408,90 +9393,89 @@ mod __byte {
                         return Err(());
                     }
                 };
-                if value <= 255 {
-                    if let Some(value) = __ByteStorage::__typekin_store(value) {
+                if value <= 255
+                    && let Some(value) = __ByteStorage::__typekin_store(value) {
                         return Ok(Self(value));
                     }
-                }
                 return Err(());
             }
         }
-        impl Into<usize> for Byte {
+        impl From<Byte> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_usize(val);
             }
         }
-        impl Into<isize> for Byte {
+        impl From<Byte> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_isize(val);
             }
         }
-        impl Into<u8> for Byte {
+        impl From<Byte> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_u8(val);
             }
         }
-        impl Into<u16> for Byte {
+        impl From<Byte> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_u16(val);
             }
         }
-        impl Into<u32> for Byte {
+        impl From<Byte> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_u32(val);
             }
         }
-        impl Into<u64> for Byte {
+        impl From<Byte> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_u64(val);
             }
         }
-        impl Into<u128> for Byte {
+        impl From<Byte> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_u128(val);
             }
         }
-        impl Into<i16> for Byte {
+        impl From<Byte> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_i16(val);
             }
         }
-        impl Into<i32> for Byte {
+        impl From<Byte> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_i32(val);
             }
         }
-        impl Into<i64> for Byte {
+        impl From<Byte> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_i64(val);
             }
         }
-        impl Into<i128> for Byte {
+        impl From<Byte> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_i128(val);
             }
         }
-        impl Into<f32> for Byte {
+        impl From<Byte> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_f32(val);
             }
         }
-        impl Into<f64> for Byte {
+        impl From<Byte> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Byte) -> Self {
+                return Byte::into_f64(val);
             }
         }
         impl TryInto<i8> for Byte {
@@ -12778,7 +12762,7 @@ mod __positive {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("Positive: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                core::num::NonZeroU16::new(value).unwrap()
             });
             #[doc = " The largest valid value."]
             pub const MAX: Self = Self({
@@ -12786,7 +12770,7 @@ mod __positive {
                 if cfg!(debug_assertions) && value == 0 {
                     core::panic!("Positive: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                core::num::NonZeroU16::new(value).unwrap()
             });
             #[doc = " `raw` clamped into the domain `1..`: `raw` itself where it is valid, else the nearer end."]
             #[doc = ""]
@@ -13082,17 +13066,17 @@ mod __positive {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) >> 8 * 0usize & 0xFF as u16) as u8;
+                return (Self::raw(self) & 0xFF as u16) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 * 1usize & 0xFF as u16) as u8;
+                return (Self::raw(self) >> 8 & 0xFF as u16) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word0(self) -> u16 {
-                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
+                return (Self::raw(self) & 0xFFFF as u16) as u16;
             }
         }
         impl AsRef<u16> for Positive {
@@ -13138,71 +13122,71 @@ mod __positive {
                 };
             }
         }
-        impl Into<usize> for Positive {
+        impl From<Positive> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(val: Positive) -> Self {
+                return Positive::into_usize(val);
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl Into<isize> for Positive {
+        impl From<Positive> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(val: Positive) -> Self {
+                return Positive::into_isize(val);
             }
         }
-        impl Into<u16> for Positive {
+        impl From<Positive> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(val: Positive) -> Self {
+                return Positive::into_u16(val);
             }
         }
-        impl Into<u32> for Positive {
+        impl From<Positive> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(val: Positive) -> Self {
+                return Positive::into_u32(val);
             }
         }
-        impl Into<u64> for Positive {
+        impl From<Positive> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(val: Positive) -> Self {
+                return Positive::into_u64(val);
             }
         }
-        impl Into<u128> for Positive {
+        impl From<Positive> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(val: Positive) -> Self {
+                return Positive::into_u128(val);
             }
         }
-        impl Into<i32> for Positive {
+        impl From<Positive> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(val: Positive) -> Self {
+                return Positive::into_i32(val);
             }
         }
-        impl Into<i64> for Positive {
+        impl From<Positive> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(val: Positive) -> Self {
+                return Positive::into_i64(val);
             }
         }
-        impl Into<i128> for Positive {
+        impl From<Positive> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(val: Positive) -> Self {
+                return Positive::into_i128(val);
             }
         }
-        impl Into<f32> for Positive {
+        impl From<Positive> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(val: Positive) -> Self {
+                return Positive::into_f32(val);
             }
         }
-        impl Into<f64> for Positive {
+        impl From<Positive> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(val: Positive) -> Self {
+                return Positive::into_f64(val);
             }
         }
         #[cfg(target_pointer_width = "16")]

@@ -17,8 +17,7 @@ pub struct MyHeadline<'a>(pub &'a str);
 
 fn into_my_tag(source: MyHeadline) -> String {
     return source
-        .0
-        .splitn(2, ':')
+        .0.split(':')
         .next()
         .expect("missing tag in headline")
         .to_string()
