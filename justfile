@@ -88,7 +88,7 @@ z-new it file:
     >> justfile
 
 [parallel]
-all: u32-expand u16-expand non-expand sequence-expand tcp-expand plain-expand i128-expand flag-expand friend-expand friendship-expand friendships-expand text-expand u32-stable-const-expand f64-expand unit-expand f32-point-expand lit-expand proven-expand within-expand packed-expand nominal-expand counter-expand limit-expand error-expand refine-expand storage-expand version-expand bytes-expand text-constraints-expand parsed-expand duration-expand rescale-expand rt-expand
+all: u32-expand u16-expand non-expand sequence-expand tcp-expand plain-expand i128-expand flag-expand friend-expand friendship-expand friendships-expand text-expand u32-stable-const-expand f64-expand unit-expand f32-point-expand lit-expand proven-expand within-expand packed-expand nominal-expand counter-expand limit-expand error-expand refine-expand storage-expand version-expand bytes-expand text-constraints-expand parsed-expand duration-expand rescale-expand rt-expand saturating-expand
   @just fmt
 
 [group("example")]
@@ -260,3 +260,8 @@ rescale: rescale-expand fmt
 rt-expand: (z-expand 'my_rt')
 [group("example")]
 rt: rt-expand fmt
+
+[group("example")]
+saturating-expand: (z-expand 'my_saturating')
+[group("example")]
+saturating: saturating-expand fmt

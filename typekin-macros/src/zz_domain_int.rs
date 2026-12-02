@@ -1631,8 +1631,13 @@ fn emit(
                 };
                 quote! { (#it #op (#tokens)) }
             });
+            // `&`, not `&&`: the upper bound only repeats the lower bound's
+            // operand, so evaluating it always adds no effect, and LLVM folds
+            // the `and` of the two compares into one range compare, as it
+            // does `contains`, while the branch of `&&` can stay a separate
+            // test (`1..12` on `u32` became a zero test of its own).
             match (lo, hi) {
-                (Some(lo), Some(hi)) => quote! { (#lo && #hi) },
+                (Some(lo), Some(hi)) => quote! { (#lo & #hi) },
                 (Some(it), None) | (None, Some(it)) => it,
                 (None, None) => quote! { true },
             }

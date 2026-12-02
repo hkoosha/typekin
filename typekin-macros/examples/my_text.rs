@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 #[typekin::text(
     std = true,
     domain = {"draft", "published", "published-new", "archive", "-"},
@@ -8,6 +10,17 @@
     friend = into_my_tag(MyHeadline<'_>) -> Make,
 )]
 pub struct MyTag(String);
+
+/// Text borrowed for `'static`: `Copy`, and `try_make` and the literal
+/// macro work in constants.
+#[typekin::text(domain = {"draft", "published"})]
+pub struct MyStage(&'static str);
+
+pub const DRAFT: MyStage = my_stage!("draft");
+
+/// Text in a shared allocation: a clone does not copy it.
+#[typekin::text(len = 1..=64, friend = typekin _(MyStage) -> Make)]
+pub struct MyLabel(Arc<str>);
 
 const fn tag_len(tag: &MyTag) -> usize {
     return tag.len();
@@ -47,6 +60,12 @@ fn main() {
     println!("from invalid friend rejected: true");
     assert!(MyTag::try_of(MyHeadline("draft bad friend")).is_err());
     println!("try_of invalid friend: Err");
+
+    let stage = DRAFT;
+    assert_eq!(MyStage::try_make("final").ok(), None);
+    let label = MyLabel::of(stage);
+    let shared = label.clone();
+    println!("stage: {stage}, label: {shared}, len: {}", label.len());
 
     let that = MyHeadline("Archive: something happened");
     println!("from valid friend: {}", MyTag::of(that));

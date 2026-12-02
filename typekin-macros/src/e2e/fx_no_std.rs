@@ -322,6 +322,40 @@ pub fn length(tag: &Tag) -> usize {
 "#,
 };
 
+/// `Box<str>`, `Arc<str>`, and `&'static str` text over `alloc` (ADR 0056),
+/// a `typekin` friend across owners, and the runtime's `Text` over each.
+pub(crate) const TEXT_OWNERS: Case = Case {
+    name: "text_owners_compile_for_a_no_std_alloc_consumer",
+    source: r#"
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use typekin::rt::Text;
+
+#[typekin::text(std = false, len = 1..=8, chars = ascii_lowercase, with = rt)]
+pub struct Code(&'static str);
+
+#[typekin::text(std = false, len = 1..=8, friend = typekin _(Code) -> Make, with = rt)]
+pub struct BoxCode(Box<str>);
+
+#[typekin::text(std = false, domain = {"tcp", "udp"}, error = ProtoError, with = rt)]
+pub struct Proto(Arc<str>);
+
+pub const HTTP: Code = code!("http");
+
+pub fn boxed(code: Code) -> BoxCode {
+    return BoxCode::of(code);
+}
+
+pub fn build_proto(value: &str) -> Result<Proto, ProtoError> {
+    return value.parse();
+}
+
+pub fn length<T: Text>(it: &T) -> usize {
+    return it.len();
+}
+"#,
+};
+
 pub(crate) static ALLOC_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
     return check(
         &ALLOC,
@@ -330,6 +364,7 @@ pub(crate) static ALLOC_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &TEXT_ERROR,
             &TEXT_CONSTRAINTS,
             &RUNTIME_TEXT,
+            &TEXT_OWNERS,
         ]),
     );
 });

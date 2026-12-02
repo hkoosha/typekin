@@ -69,6 +69,11 @@ mod with_alloc {
     fn runtime_text_traits_compile_for_a_no_std_alloc_consumer() {
         assert_compiles(&ALLOC_CHECKED, &RUNTIME_TEXT);
     }
+
+    #[test]
+    fn text_owners_compile_for_a_no_std_alloc_consumer() {
+        assert_compiles(&ALLOC_CHECKED, &TEXT_OWNERS);
+    }
 }
 
 #[cfg(test)]

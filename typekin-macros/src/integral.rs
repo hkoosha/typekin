@@ -381,6 +381,19 @@ fn int_literal(value: Int) -> TokenStream {
     };
 }
 
+/// Whether `value` (an identifier) lies in `lo..=hi`: both compares joined
+/// by a non-short-circuit `&`, which LLVM folds into one range compare,
+/// where the branch of `&&` can stay a separate test.
+fn hull_test(
+    lo: Int,
+    hi: Int,
+    value: &TokenStream,
+) -> TokenStream {
+    let lo = int_literal(lo);
+    let hi = int_literal(hi);
+    return quote! { (#lo <= #value) & (#value <= #hi) };
+}
+
 /// Every value of `lo..=hi`, in order.
 fn hull_members(
     lo: Int,
@@ -1190,13 +1203,12 @@ impl StoragePlan {
             Base::Pattern { lo, hi } => {
                 let pattern = self.pattern_type();
                 let raw_ty = format_ident!("{}", self.raw.name());
-                let lo = int_literal(*lo);
-                let hi = int_literal(*hi);
+                let held = hull_test(*lo, *hi, &quote! { value });
                 quote! {
                     {
                         let value: #raw_ty = #raw;
                         #[allow(unused_comparisons)]
-                        let held = #lo <= value && value <= #hi;
+                        let held = #held;
                         if ::core::cfg!(debug_assertions) && !held {
                             #panic
                         }
@@ -1282,13 +1294,12 @@ impl StoragePlan {
         else {
             return raw;
         };
-        let lo = int_literal(lo);
-        let hi = int_literal(hi);
+        let held = hull_test(lo, hi, &quote! { raw });
         return quote! {
             {
                 let raw = #raw;
                 #[allow(unused_comparisons)]
-                let held = #lo <= raw && raw <= #hi;
+                let held = #held;
                 ::core::debug_assert!(held, "typekin storage invariant violated");
                 // SAFETY: every write held a valid value, which lies in the
                 // hull (U1); debug builds test it above.
@@ -1420,11 +1431,10 @@ impl StoragePlan {
             .collect::<Vec<_>>();
         let values = members.iter().map(|it| int_literal(*it));
         let values = values.collect::<Vec<_>>();
-        let lo = int_literal(*lo);
-        let hi = int_literal(*hi);
+        let held = hull_test(*lo, *hi, &quote! { raw });
         let store = match self.unchecked {
             true => quote! {
-                if #lo <= raw && raw <= #hi {
+                if #held {
                     // SAFETY: every value of the hull is the discriminant
                     // of a variant.
                     return ::core::option::Option::Some(unsafe {
@@ -1692,6 +1702,9 @@ pub(crate) struct Maker {
     pub(crate) within: Vec<(Friend, WithinProof)>,
     /// The `Rescale` friends, numbered by position.
     pub(crate) rescale: Vec<Friend>,
+    /// The hull saturating arithmetic clamps into at each pointer width;
+    /// `None` where no slot saturates or there is no domain.
+    pub(crate) saturation: Option<[(Int, Int); Width::COUNT]>,
     /// The closure proofs already run.
     pub(crate) proofs: ProofMemo,
     /// The domain proofs read now (`Maker::on_api`).
@@ -1724,6 +1737,7 @@ impl Maker {
             empty_friend_checks: TokenStream::new(),
             within: Vec::new(),
             rescale: Vec::new(),
+            saturation: None,
             proofs: ProofMemo::default(),
             proving: Cell::default(),
         };
@@ -1733,6 +1747,7 @@ impl Maker {
         this.fix_friendship()?;
         this.within = this.plan_within()?;
         this.rescale = this.plan_rescale()?;
+        this.saturation = this.plan_saturation()?;
         this.check_typekin_targets()?;
 
         return Ok(this);
@@ -1853,7 +1868,7 @@ impl Maker {
                 if !self.ctx.cfg.validation.has_validation() {
                     Some(panicking)
                 }
-                else if self.proofs_available() {
+                else if self.has_proven() {
                     Some(parse_quote! { Self::_proven })
                 }
                 else {

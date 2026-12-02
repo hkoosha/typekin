@@ -688,15 +688,17 @@ fn hex_bytes() -> TokenStream {
         }
     };
 }
-/// `Text` and `TextEdit` (feature `alloc`): the text family's `String`
-/// methods (`zz_methods_text`) as default methods, on the `String` the type
-/// lends (`as_string`) or gives up (`Typekin::raw`), rebuilt through
-/// `try_construct`.
+/// `Text`, `TextString`, and `TextEdit`: the text family's methods
+/// (`zz_methods_text`) as default methods, on the `&str` every owner lends
+/// (`as_str`), and on the `String` a `String` text lends (`as_string`) or
+/// gives up (`Typekin::raw`), rebuilt through `try_construct`. `Text` needs
+/// no feature; the other two need `alloc`.
 fn text(variant: Variant) -> TokenStream {
     let site = TextSite {
         take: quote! { Typekin::raw(self) },
-        borrow: quote! { <Self as Text>::as_string(&self) },
-        read: quote! { <Self as Text>::as_string(self) },
+        borrow: quote! { <Self as TextString>::as_string(&self) },
+        read: quote! { <Self as TextString>::as_string(self) },
+        text: quote! { <Self as Text>::as_str(self) },
         build: quote! { Self::try_construct },
         error: quote! { Self::Error },
         visibility: None,
@@ -717,11 +719,20 @@ fn text(variant: Variant) -> TokenStream {
             })
             .collect::<TokenStream>();
     };
-    let (reads, edits) = (group(TextGroup::Read), group(TextGroup::Edit));
+    let (reads, string_reads, edits) = (
+        group(TextGroup::Read),
+        group(TextGroup::StringRead),
+        group(TextGroup::Edit),
+    );
     let konst = variant.konst();
-    let typekin =
+    let typekin = variant.bound(quote! { Typekin });
+    let text = variant.bound(quote! { Text });
+    let string =
         variant.bound(quote! { Typekin<Raw = ::alloc::string::String> });
-    let text_doc = doc("A text wrapper: the `String` it holds, read.");
+    let text_doc = doc("A text wrapper of any owner: its text, read.");
+    let as_str_doc = doc("The text this wrapper holds.");
+    let string_doc = doc("A text wrapper that holds a `String`: the \
+        `String`, read.");
     let edit_doc = doc("A text wrapper's checked edits: each takes the \
         `String`, edits it, and validates the result through \
         `try_construct`.");
@@ -731,17 +742,25 @@ fn text(variant: Variant) -> TokenStream {
         the `String` operation would panic with its own message.");
     return quote! {
         #text_doc
-        #[cfg(feature = "alloc")]
         pub #konst trait Text: #typekin {
-            #as_string_doc
-            fn as_string(&self) -> &::alloc::string::String;
+            #as_str_doc
+            fn as_str(&self) -> &str;
 
             #reads
         }
 
+        #string_doc
+        #[cfg(feature = "alloc")]
+        pub #konst trait TextString: #text + #string {
+            #as_string_doc
+            fn as_string(&self) -> &::alloc::string::String;
+
+            #string_reads
+        }
+
         #edit_doc
         #[cfg(feature = "alloc")]
-        pub trait TextEdit: Text {
+        pub trait TextEdit: TextString {
             #strict_doc
             const STRICT: bool = false;
 
@@ -770,7 +789,8 @@ pub(crate) fn wrappers(
         .chain([
             ("TryIntoPrim", None),
             ("Counter", None),
-            ("Text", Some("alloc")),
+            ("Text", None),
+            ("TextString", Some("alloc")),
             ("TextEdit", Some("alloc")),
             ("UnitDuration", None),
             ("HexBytes", None),

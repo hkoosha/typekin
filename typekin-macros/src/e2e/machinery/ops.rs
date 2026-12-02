@@ -659,6 +659,57 @@ pub const ENFORCEMENT_OPERATIONS: &[Operation] = &[
     ),
 ];
 
+/// `saturating` (ADR 0055) in safe code on primitive storage: `+` and `*`
+/// equal the hand-written `saturating_*` and clamp at every opt-level.
+pub const SATURATING_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "saturating safe add",
+        "raw_saturating_safe_volume_add",
+        "wrapped_saturating_safe_volume_add",
+    ),
+    Operation::new(
+        "saturating safe mul",
+        "raw_saturating_safe_volume_mul",
+        "wrapped_saturating_safe_volume_mul",
+    ),
+    Operation::new(
+        "saturating safe signed add",
+        "raw_saturating_safe_balance_add",
+        "wrapped_saturating_safe_balance_add",
+    ),
+    Operation::new(
+        "saturating safe signed mul",
+        "raw_saturating_safe_balance_mul",
+        "wrapped_saturating_safe_balance_mul",
+    ),
+];
+
+/// `saturating` on the default enum storage, against hand-written code
+/// that assumes the domain: equal from opt-level 2. Below it (and at `s`,
+/// `z`) LLVM keeps the enum storage's write test of the clamped result.
+pub const SATURATING_STORAGE_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "saturating add",
+        "raw_saturating_volume_add",
+        "wrapped_saturating_volume_add",
+    ),
+    Operation::new(
+        "saturating mul",
+        "raw_saturating_volume_mul",
+        "wrapped_saturating_volume_mul",
+    ),
+    Operation::new(
+        "saturating signed add",
+        "raw_saturating_balance_add",
+        "wrapped_saturating_balance_add",
+    ),
+    Operation::new(
+        "saturating signed mul",
+        "raw_saturating_balance_mul",
+        "wrapped_saturating_balance_mul",
+    ),
+];
+
 /// Enum storage and the `unsafe` forms: typekin's default equals
 /// hand-written code that states the domain to LLVM.
 pub const STORAGE_OPERATIONS: &[Operation] = &[

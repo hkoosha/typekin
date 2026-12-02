@@ -50,6 +50,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &TYPEKIN_FRIEND_UNPUBLISHED,
             &TYPEKIN_FRIEND_LAX_SOURCE,
             &TYPEKIN_TEXT_FRIEND_LAX_SOURCE,
+            &TYPEKIN_TEXT_FRIEND_OWNED_SOURCE,
             &WITHIN_OTHER_CRATE,
             &WITHIN_POINTER_WIDTH,
             &WITHIN_OF_UNDER_PANIC_AT,
@@ -594,6 +595,20 @@ pub struct Draft(String);
 
 #[typekin::text(domain = {"a", "b", "c"}, friend = typekin _(Draft) -> Make)]
 pub struct Approved(String);
+"#,
+};
+
+/// A `&'static str` text cannot borrow an owned source for `'static`; its
+/// owner check fails the `typekin` friend (ADR 0056).
+pub(crate) const TYPEKIN_TEXT_FRIEND_OWNED_SOURCE: Rejection = Rejection {
+    name: "typekin_text_friend_rejects_an_owned_source_of_a_static_target",
+    expected: "Label: cannot borrow a `String` source for `'static`: Draft",
+    source: r#"
+#[typekin::text(domain = {"a", "b"})]
+pub struct Draft(String);
+
+#[typekin::text(domain = {"a", "b", "c"}, friend = typekin _(Draft) -> Make)]
+pub struct Label(&'static str);
 "#,
 };
 

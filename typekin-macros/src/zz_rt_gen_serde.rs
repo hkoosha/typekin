@@ -18,12 +18,11 @@ pub(crate) fn serde_module() -> TokenStream {
         /// what was read.
         #[cfg(feature = "serde")]
         pub mod serde {
-            #[cfg(feature = "alloc")]
-            use super::Text;
             use super::{
                 FlagEnum,
                 FlagSet,
                 HexBytes,
+                Text,
                 Typekin,
                 UnitDuration,
                 flags,
@@ -122,12 +121,11 @@ fn raw_fns() -> TokenStream {
     };
 }
 
-/// A text as `str` (feature `alloc`). Reading stays in the text's own
-/// impl, which validates before it gives the `String` away.
+/// A text of any owner as `str`. Reading stays in the text's own impl,
+/// which validates before it gives the `String` away.
 fn text_fns() -> TokenStream {
     return quote! {
         /// `value` as `str`.
-        #[cfg(feature = "alloc")]
         #[inline]
         pub fn serialize_text<T, S>(
             value: &T,

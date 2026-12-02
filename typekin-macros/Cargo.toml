@@ -240,3 +240,9 @@ path = "examples/my_rt.rs"
 [[example]]
 name = "my_rt_exp"
 path = "examples/my_rt_exp.rs"
+[[example]]
+name = "my_saturating"
+path = "examples/my_saturating.rs"
+[[example]]
+name = "my_saturating_exp"
+path = "examples/my_saturating_exp.rs"

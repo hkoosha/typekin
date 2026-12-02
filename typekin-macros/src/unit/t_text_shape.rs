@@ -76,8 +76,44 @@ mod tests {
     }
 
     #[test]
-    fn rejects_static_str_field() {
-        let field = "&'static str";
+    fn rejects_mutable_static_str_field() {
+        let field = "&'static mut str";
+        let source = format!(
+            "
+            #[repr(transparent)]
+            struct Value({field});
+        "
+        );
+        reject_at(&source, field);
+    }
+
+    #[test]
+    fn rejects_unnamed_lifetime_str_field() {
+        let field = "&str";
+        let source = format!(
+            "
+            #[repr(transparent)]
+            struct Value({field});
+        "
+        );
+        reject_at(&source, field);
+    }
+
+    #[test]
+    fn rejects_boxed_string_field() {
+        let field = "Box<String>";
+        let source = format!(
+            "
+            #[repr(transparent)]
+            struct Value({field});
+        "
+        );
+        reject_at(&source, field);
+    }
+
+    #[test]
+    fn rejects_qualified_arc_field() {
+        let field = "std::sync::Arc<str>";
         let source = format!(
             "
             #[repr(transparent)]

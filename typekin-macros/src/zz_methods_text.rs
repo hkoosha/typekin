@@ -1,8 +1,10 @@
-//! The text family's `String` methods (ADR 0051, phase 7): the consuming
-//! checked edits (`try_push` … `try_pop`) and the reads (`as_str` …
-//! `into_bytes`), written once for both sites. A type without `rt` gets them
-//! as inherent functions (`text.rs`); `typekin-rt` holds them as the default
-//! methods of `Text` and `TextEdit` (`zz_rt_gen`).
+//! The text family's methods (ADR 0051, phase 7; ADR 0056): the reads of
+//! every owner (`as_str` … `is_empty`), a `String`'s own reads (`capacity`,
+//! `into_bytes`), and its consuming checked edits (`try_push` …
+//! `try_pop`), written once for both sites. A type without `rt` gets them as
+//! inherent functions (`text.rs`), as far as its owner has them;
+//! `typekin-rt` holds them as the default methods of `Text`, `TextString`,
+//! and `TextEdit` (`zz_rt_gen`).
 
 use proc_macro2::{
     Ident,
@@ -20,10 +22,30 @@ use crate::zz_values::FnName;
 /// The runtime trait a method belongs to.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum TextGroup {
-    /// `Text`: the reads.
+    /// `as_str`, which `Text` requires.
+    Str,
+    /// `Text`: the reads of every owner.
     Read,
-    /// `TextEdit`: the consuming checked edits.
+    /// `TextString`: the reads only a `String` has.
+    StringRead,
+    /// `TextEdit`: the consuming checked edits of a `String`.
     Edit,
+}
+
+impl TextGroup {
+    /// The runtime trait that holds the group's methods.
+    pub(crate) fn holder(self) -> &'static str {
+        return match self {
+            Self::Str | Self::Read => "Text",
+            Self::StringRead => "TextString",
+            Self::Edit => "TextEdit",
+        };
+    }
+
+    /// Whether only a `String` has the group's methods.
+    pub(crate) fn string_only(self) -> bool {
+        return matches!(self, Self::StringRead | Self::Edit);
+    }
 }
 
 /// What a failing index test does before the `String` operation would
@@ -36,7 +58,7 @@ pub(crate) enum Precheck {
     Runtime,
 }
 
-/// Where the methods are written, and how they reach the `String` there.
+/// Where the methods are written, and how they reach the value there.
 pub(crate) struct TextSite {
     /// The `String`, moved out of `self`.
     pub(crate) take: TokenStream,
@@ -44,6 +66,8 @@ pub(crate) struct TextSite {
     pub(crate) borrow: TokenStream,
     /// The `String`, borrowed in a read, which takes `&self`.
     pub(crate) read: TokenStream,
+    /// The value as `&str`, in a read, which takes `&self`.
+    pub(crate) text: TokenStream,
     /// The validated rebuild of a `String`: `Self::try_make`.
     pub(crate) build: TokenStream,
     /// The error of the edits.
@@ -62,7 +86,6 @@ pub(crate) struct TextSite {
 pub(crate) struct TextMethod<'a> {
     pub(crate) form: Form,
     pub(crate) name: FnName,
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) group: TextGroup,
     pub(crate) render: Box<dyn Fn(&Ident) -> TokenStream + 'a>,
 }
@@ -85,8 +108,9 @@ impl TextSite {
                     #panic;
                 }
             },
+            // `rejects` may be a disjunction: it binds as one operand.
             Precheck::Runtime => quote! {
-                if Self::STRICT && #rejects {
+                if Self::STRICT && (#rejects) {
                     crate::fail(Self::MESSAGES.text_index);
                 }
             },
@@ -130,24 +154,37 @@ impl TextSite {
         };
     }
 
-    /// A read of the borrowed `String` by the method of the same name.
+    /// A read by the `str` (`Str`, `Read`) or `String` (`StringRead`)
+    /// method of the same name; `as_str` is the `&str` itself.
     fn access<'a>(
         &'a self,
         name: FnName,
         output: TokenStream,
+        group: TextGroup,
     ) -> TextMethod<'a> {
         return TextMethod {
             form: Form::Regular,
             name,
-            group: TextGroup::Read,
+            group,
             render: Box::new(move |name| {
-                let (read, konst, visibility) =
-                    (&self.read, &self.access_konst, &self.visibility);
+                let (read, text, konst, visibility) = (
+                    &self.read,
+                    &self.text,
+                    &self.access_konst,
+                    &self.visibility,
+                );
+                let body = match group {
+                    TextGroup::Str => quote! { #text },
+                    TextGroup::Read => quote! { (#text).#name() },
+                    TextGroup::StringRead | TextGroup::Edit => {
+                        quote! { #read.#name() }
+                    }
+                };
                 return quote! {
                     #[must_use]
                     #[inline(always)]
                     #visibility #konst fn #name(&self) -> #output {
-                        return #read.#name();
+                        return #body;
                     }
                 };
             }),
@@ -328,7 +365,7 @@ impl TextSite {
         let into_bytes = TextMethod {
             form: Form::Regular,
             name: FnName::IntoBytes,
-            group: TextGroup::Read,
+            group: TextGroup::StringRead,
             render: Box::new(move |name| {
                 return quote! {
                     #[must_use]
@@ -343,11 +380,15 @@ impl TextSite {
             remove,
             pop,
             into_bytes,
-            self.access(FnName::AsStr, quote! { &str }),
-            self.access(FnName::AsBytes, quote! { &[u8] }),
-            self.access(FnName::Len, quote! { usize }),
-            self.access(FnName::IsEmpty, quote! { bool }),
-            self.access(FnName::Capacity, quote! { usize }),
+            self.access(FnName::AsStr, quote! { &str }, TextGroup::Str),
+            self.access(FnName::AsBytes, quote! { &[u8] }, TextGroup::Read),
+            self.access(FnName::Len, quote! { usize }, TextGroup::Read),
+            self.access(FnName::IsEmpty, quote! { bool }, TextGroup::Read),
+            self.access(
+                FnName::Capacity,
+                quote! { usize },
+                TextGroup::StringRead,
+            ),
         ];
     }
 

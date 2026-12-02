@@ -41,6 +41,7 @@ mod asm_case_my_unit;
 mod asm_case_packed;
 mod asm_case_rt_int;
 mod asm_case_rt_kinds;
+mod asm_case_saturating;
 mod asm_case_step;
 mod asm_case_storage;
 mod asm_case_within;
@@ -90,9 +91,11 @@ mod fx_rt_profiles;
 mod fx_rt_serde;
 mod fx_rt_text;
 mod fx_rt_within;
+mod fx_saturating;
 mod fx_shadowed_prelude;
 mod fx_text;
 mod fx_text_constraints;
+mod fx_text_owners;
 mod fx_version;
 mod fx_within;
 
@@ -135,9 +138,11 @@ mod test_rt_profiles;
 mod test_rt_serde;
 mod test_rt_text;
 mod test_rt_within;
+mod test_saturating;
 mod test_shadowed_prelude;
 mod test_text;
 mod test_text_constraints;
+mod test_text_owners;
 mod test_version;
 mod test_within;
 
@@ -169,6 +174,8 @@ mod test_packed_asm;
 mod test_pointer_width_compile;
 #[cfg(feature = "default")]
 mod test_rt_asm;
+#[cfg(feature = "default")]
+mod test_saturating_asm;
 #[cfg(feature = "default")]
 mod test_storage_asm;
 #[cfg(feature = "default")]

@@ -52,7 +52,7 @@ mod tests {
 
         assert_eq!(
             emitted,
-            "(((it >= (1)) && (it < (12))) || (it >= (87))) && \
+            "(((it >= (1)) & (it < (12))) || (it >= (87))) && \
             (it != (10)) && ((it % (3)) != 0)",
             "{source}"
         );
@@ -137,7 +137,7 @@ mod tests {
         let source = "!1..5";
         let emitted = emitted(source, N::U032);
 
-        assert_eq!(emitted, "(! ((it >= (1)) && (it < (5))))", "{source}");
+        assert_eq!(emitted, "(! ((it >= (1)) & (it < (5))))", "{source}");
     }
 
     #[test]
@@ -198,7 +198,7 @@ mod tests {
 
         assert_eq!(
             emitted,
-            "(it == (0)) || (((it) . unsigned_abs () >= (5)) && \
+            "(it == (0)) || (((it) . unsigned_abs () >= (5)) & \
             ((it) . unsigned_abs () < (10)))",
             "{source}"
         );
@@ -481,7 +481,7 @@ mod tests {
         let source = "1..5 | 3..10";
         let emitted = emitted(source, N::U032);
 
-        assert_eq!(emitted, "((it >= (1)) && (it < (10)))", "{source}");
+        assert_eq!(emitted, "((it >= (1)) & (it < (10)))", "{source}");
     }
 
     #[test]
@@ -489,7 +489,7 @@ mod tests {
         let source = "1..=4 | 5..10";
         let emitted = emitted(source, N::U032);
 
-        assert_eq!(emitted, "((it >= (1)) && (it < (10)))", "{source}");
+        assert_eq!(emitted, "((it >= (1)) & (it < (10)))", "{source}");
     }
 
     #[test]
@@ -499,7 +499,7 @@ mod tests {
 
         assert_eq!(
             emitted,
-            "((it >= (2)) && (it <= (4))) || ((it >= (8)) && (it < (10)))",
+            "((it >= (2)) & (it <= (4))) || ((it >= (8)) & (it < (10)))",
             "{source}"
         );
     }
@@ -509,7 +509,7 @@ mod tests {
         let source = "1.. & ..10 & 3..";
         let emitted = emitted(source, N::U032);
 
-        assert_eq!(emitted, "((it >= (3)) && (it < (10)))", "{source}");
+        assert_eq!(emitted, "((it >= (3)) & (it < (10)))", "{source}");
     }
 
     #[test]
@@ -525,7 +525,7 @@ mod tests {
         let source = "1..10 & !{20}";
         let emitted = emitted(source, N::U032);
 
-        assert_eq!(emitted, "((it >= (1)) && (it < (10)))", "{source}");
+        assert_eq!(emitted, "((it >= (1)) & (it < (10)))", "{source}");
     }
 
     #[test]
@@ -533,7 +533,7 @@ mod tests {
         let source = "5..=10 & !{5} & !{10}";
         let emitted = emitted(source, N::U008);
 
-        assert_eq!(emitted, "((it > (5)) && (it < (10)))", "{source}");
+        assert_eq!(emitted, "((it > (5)) & (it < (10)))", "{source}");
     }
 
     #[test]
@@ -541,7 +541,7 @@ mod tests {
         let source = "!{6} & 5..=10 & !{5}";
         let emitted = emitted(source, N::U008);
 
-        assert_eq!(emitted, "((it > (6)) && (it <= (10)))", "{source}");
+        assert_eq!(emitted, "((it > (6)) & (it <= (10)))", "{source}");
     }
 
     #[test]

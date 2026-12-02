@@ -138,6 +138,13 @@ impl Maker {
             && !cfg.wide.panic_at.fallible();
     }
 
+    /// Whether the type has `_proven`: where proofs are available, and
+    /// where saturating arithmetic clamps results into the domain (ADR
+    /// 0055), which holds at every `panic_at` level.
+    pub(crate) fn has_proven(&self) -> bool {
+        return self.proofs_available() || self.saturation.is_some();
+    }
+
     /// `next` of a valid value is valid wherever it does not overflow, by
     /// the domain's shape: one interval up to the type's maximum.
     pub(crate) fn next_proven(&self) -> bool {
@@ -238,7 +245,7 @@ impl Maker {
         arithmetic: Arithmetic,
     ) -> Policy {
         return match arithmetic {
-            Arithmetic::Checked => Policy::Checked,
+            Arithmetic::Checked | Arithmetic::Saturating => Policy::Checked,
             Arithmetic::Primitive if self.strict() => Policy::Checked,
             Arithmetic::Primitive
             | Arithmetic::PrimitiveWrapping
@@ -264,6 +271,9 @@ impl Maker {
         if !slot.produce.is_self() {
             return false;
         }
+        if slot.arithmetic == Arithmetic::Saturating {
+            return self.saturation.is_some();
+        }
         if operator.kind == OpKind::Unary {
             return self.unary_proven(operator);
         }
@@ -283,7 +293,9 @@ impl Maker {
             return false;
         }
         let policy = match slot.arithmetic {
-            Arithmetic::Primitive | Arithmetic::Checked => Policy::Checked,
+            Arithmetic::Primitive
+            | Arithmetic::Checked
+            | Arithmetic::Saturating => Policy::Checked,
             Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
                 Policy::Wrapping
             }

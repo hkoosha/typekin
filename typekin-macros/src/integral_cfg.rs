@@ -1163,6 +1163,17 @@ impl Cfg {
                 produce: facet.ty_out.as_ref().unwrap_or(&self.ty_out),
                 owner: Owner::Facet(index),
             };
+            if level.arithmetic == Arithmetic::Saturating
+                && let Some((flag, span)) =
+                    IntegralFlag::UNSATURATED.iter().find_map(|&flag| {
+                        return match facet.explicit_flag(flag) {
+                            Some((true, span)) => Some((flag, span)),
+                            _ => None,
+                        };
+                    })
+            {
+                return span.fail(unsaturated(flag));
+            }
             let self_slot = |flag| {
                 return match facet.explicit_flag(flag) {
                     Some((true, span)) => Some(span),
@@ -2117,6 +2128,10 @@ impl Cfg {
             })?;
         }
 
+        if self.profile.arithmetic() == Arithmetic::Saturating {
+            self.deny_flags(IntegralFlag::UNSATURATED, unsaturated)?;
+        }
+
         if self.flags.has(IntegralFlag::Range) {
             let span = self.explicit_span(IntegralFlag::Range);
             if self.validation.has_validation() {
@@ -2130,9 +2145,9 @@ impl Cfg {
             let reports_overflow = match self.profile.arithmetic() {
                 Arithmetic::Checked => self.wide.panic_at.fallible(),
                 Arithmetic::Primitive => self.wide.panic_at.checks_overflow(),
-                Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
-                    false
-                }
+                Arithmetic::PrimitiveWrapping
+                | Arithmetic::WrapperWrapping
+                | Arithmetic::Saturating => false,
             };
             if reports_overflow {
                 return span.fail(format!(
@@ -2453,6 +2468,19 @@ impl Parse for Cfg {
     }
 }
 
+/// Why `saturating` rejects an explicit `flag` of `UNSATURATED`.
+fn unsaturated(flag: IntegralFlag) -> String {
+    let what = match flag {
+        IntegralFlag::MathRem | IntegralFlag::AssignRem => "a remainder",
+        _ => "a bit pattern",
+    };
+    return format!(
+        "`saturating` clamps results into the domain, which means nothing \
+        for {what}; remove `with = {}`",
+        flag.name(),
+    );
+}
+
 // =============================================================================
 
 impl IntegralFlag {
@@ -2480,6 +2508,37 @@ impl IntegralFlag {
         Self::AssignShl,
         Self::AssignShr,
         Self::AssignXor,
+    ];
+
+    /// The operators `saturating` has no form of: a clamped remainder or
+    /// bit pattern means nothing. Its preset turns them off, and an
+    /// explicit request is an error (ADR 0055).
+    pub(crate) const UNSATURATED: &'static [Self] = &[
+        Self::MathRem,
+        Self::MathAnd,
+        Self::MathOr,
+        Self::MathXor,
+        Self::MathNot,
+        Self::MathShl,
+        Self::MathShr,
+        Self::AssignRem,
+        Self::AssignAnd,
+        Self::AssignOr,
+        Self::AssignXor,
+        Self::AssignShl,
+        Self::AssignShr,
+    ];
+
+    /// What the `saturating` preset turns off beyond `UNSATURATED`: the
+    /// surface `RESTRICTED_MATH_FLAGS` turns off besides operators, as
+    /// `sequential` has it.
+    pub(crate) const SATURATING_OFF: &'static [Self] = &[
+        Self::SelfFriendMathOps,
+        Self::SelfFriendMathBit,
+        Self::SelfFriendRel,
+        Self::SelfBit,
+        Self::BitAccess,
+        Self::CoreInt,
     ];
 
     /// The assignment operator flags.

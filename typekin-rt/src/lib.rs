@@ -23,7 +23,7 @@
 #[cfg(feature = "std")]
 extern crate std;
 
-// `String`, for the text traits.
+// `String`, for the `String` text traits (`TextString`, `TextEdit`).
 #[cfg(feature = "alloc")]
 extern crate alloc;
 

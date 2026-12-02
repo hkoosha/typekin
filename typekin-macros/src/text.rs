@@ -35,6 +35,10 @@ use crate::text_constraints::{
     Constraints,
     Rejection,
 };
+use crate::text_owner::{
+    TextOwner,
+    alloc_path,
+};
 use crate::zz_flags::{
     Flag,
     FlagGrammar,
@@ -74,6 +78,7 @@ use crate::zz_lib::{
 use crate::zz_lit::LitMacro;
 use crate::zz_methods_text::{
     Precheck,
+    TextGroup,
     TextSite,
 };
 use crate::zz_names::{
@@ -115,6 +120,8 @@ pub(crate) enum TextFlag {
     /// `""`: for `valid` callbacks, which typekin cannot decide.
     DefaultOrPanic,
     Display,
+    /// `FromStr` through `try_make`, for an owner built from a `&str`.
+    FromStr,
     Hash,
     /// The literal macro (`zz_lit`): `name!("lit")`, checked at compile
     /// time. Its default is `Cfg::lit_macro`'s.
@@ -132,6 +139,7 @@ impl Flag for TextFlag {
         FlagRow::on(Self::Debug, "debug"),
         FlagRow::off(Self::DefaultOrPanic, "default_or_panic"),
         FlagRow::on(Self::Display, "display"),
+        FlagRow::on(Self::FromStr, "from_str"),
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
         FlagRow::on(Self::Repr, "repr"),
@@ -497,10 +505,7 @@ impl Cfg {
         &self,
         path: TokenStream,
     ) -> TokenStream {
-        return match self.std {
-            true => quote! { ::std::#path },
-            false => quote! { ::alloc::#path },
-        };
+        return alloc_path(self.std, path);
     }
 
     fn parse_values(input: ParseStream) -> syn::Result<Vec<LitStr>> {
@@ -637,8 +642,8 @@ impl Cfg {
     }
 
     /// `rt_path` only says where `with = rt` finds the runtime; under `rt`,
-    /// the reads are as `const` as `Text`'s impl (`konst_rt`), and the
-    /// runtime's traits hold every function a removal can name.
+    /// the reads are as `const` as `Text`'s impl (`konst_rt`). Removals are
+    /// `TextMaker::make_forwards`'s, which knows the owner.
     fn check_rt(&self) -> syn::Result<()> {
         if let Some(path) = &self.rt_path
             && !self.flags.has(TextFlag::Rt)
@@ -648,25 +653,10 @@ impl Cfg {
         if !self.flags.has(TextFlag::Rt) {
             return Ok(());
         }
-        check_runtime_konsts(
+        return check_runtime_konsts(
             self.settings.konsts(),
             self.konst_for(&[Konsts::Rt]),
-        )?;
-        if let Some((form, function, span)) =
-            self.settings.removals().iter().next()
-        {
-            let holder = match form {
-                Form::Regular => "Text",
-                Form::Try | Form::Checked => "TextEdit",
-            };
-            return span.fail(format!(
-                "under `rt`, `{}{}` is a method of the runtime's `{holder}`, \
-                which `without` cannot remove",
-                form.prefix(),
-                function.name(),
-            ));
-        }
-        return Ok(());
+        );
     }
 
     /// Whether the literal macro (`zz_lit`) is generated. Its check is a
@@ -935,6 +925,12 @@ pub(crate) enum TextName {
     LiteralProven,
     /// `__{Type}Literal`: the proof, which only the check builds.
     LiteralProof,
+    /// `__TYPEKIN_TEXT_V1_OWNER`: the index of a source's owner
+    /// (`TextOwner`), which a `&'static str` target checks (ADR 0056).
+    SourceOwner,
+    /// `TextOwnerInto`: the private trait that converts a `typekin`
+    /// friend's value to this text's owner (ADR 0056).
+    OwnerTrait,
 }
 
 impl NameKey for TextName {
@@ -963,6 +959,8 @@ impl NameKey for TextName {
             Self::LiteralCheck => "__typekin_literal".to_string(),
             Self::LiteralProven => "__typekin_literal_proven".to_string(),
             Self::LiteralProof => format!("__{}Literal", owner.unraw()),
+            Self::SourceOwner => "__TYPEKIN_TEXT_V1_OWNER".to_string(),
+            Self::OwnerTrait => "TextOwnerInto".to_string(),
         };
     }
 }
@@ -982,7 +980,13 @@ impl From<(Form, FnName)> for TextName {
 pub(crate) struct TextMaker {
     item: ItemStruct,
     ty: Ident,
-    /// `::std::string::String`, or `::alloc::string::String` without `std`.
+    /// What the field holds the text in (ADR 0056).
+    owner: TextOwner,
+    /// The owner's type, `String`, `Box` and `Arc` by their `std` or
+    /// `alloc` path.
+    raw: TokenStream,
+    /// `::std::string::String`, or `::alloc::string::String` without `std`:
+    /// what Serde reads.
     ty_string: TokenStream,
     cfg: Cfg,
     names: ResolvedNames<TextName>,
@@ -1004,8 +1008,8 @@ impl TextMaker {
             &item.generics,
             "text does not support generic structs",
         )?;
-        let shape_error =
-            "expected a tuple struct with exactly one String field";
+        let shape_error = "expected a tuple struct with exactly one String, \
+            Box<str>, Arc<str>, or &'static str field";
         let field = match &item.fields {
             Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
                 &fields.unnamed[0]
@@ -1013,12 +1017,11 @@ impl TextMaker {
             Fields::Unit => return item.ident.fail(shape_error),
             fields => return fields.fail(shape_error),
         };
-        if !matches!(
-            &field.ty,
-            Type::Path(path) if path.qself.is_none() && path.path.is_ident("String")
-        ) {
+        let Some(owner) = TextOwner::of(&field.ty)
+        else {
             return field.ty.fail(shape_error);
-        }
+        };
+        Self::check_owner(owner, &mut cfg)?;
         let default = zz::take_derive(&mut item.attrs, &zz::DEFAULT_TRAIT)?;
         cfg.check_default(default.as_ref())?;
         zz::reject_needless_error(
@@ -1047,6 +1050,8 @@ impl TextMaker {
 
         return Ok(Self {
             ty: item.ident.clone(),
+            owner,
+            raw: owner.raw(cfg.std),
             names,
             ty_string: cfg.alloc_path(quote! { string::String }),
             item,
@@ -1055,6 +1060,68 @@ impl TextMaker {
             messages,
             error,
         });
+    }
+
+    /// What the owner cannot have (ADR 0056): an explicit `konst_*` it
+    /// cannot make `const` and an explicit `from_str` are errors at the
+    /// flag; by default `from_str` is off where the owner cannot be built
+    /// from a `&str`. `parsed` is never `const`, so beside a `const`
+    /// `try_make` (a `&'static str` text by `konst_try_make`) it is an
+    /// error at its type.
+    fn check_owner(
+        owner: TextOwner,
+        cfg: &mut Cfg,
+    ) -> syn::Result<()> {
+        let konsts = cfg.settings.konsts();
+        for konst in KonstFamily::Text.konsts() {
+            if let Some((true, span)) = konsts.get(konst)
+                && let Some(refusal) = owner.konst_refusal(konst)
+            {
+                return span.fail(format!(
+                    "`{}` text cannot have `{}`: {refusal}",
+                    owner.name(),
+                    konst.flag(),
+                ));
+            }
+        }
+        if !owner.builds_from_str() {
+            if let Some((true, span)) = cfg.settings.flag(TextFlag::FromStr) {
+                return span.fail(format!(
+                    "`{}` text cannot implement `FromStr`: the input does \
+                    not live for `'static`",
+                    owner.name(),
+                ));
+            }
+            cfg.flags.set(TextFlag::FromStr, false);
+        }
+        if let Some(parsed) = &cfg.constraints.parsed
+            && owner.ingress_konsts()[0] == Konsts::TryMake
+            && cfg.konst_for(owner.ingress_konsts())
+        {
+            return parsed.ty.fail(format!(
+                "`parsed` calls `FromStr`, which is not const, and a `{}` \
+                text's `try_make` is const by `konst_try_make`; add \
+                `without = konst_try_make`",
+                owner.name(),
+            ));
+        }
+        return Ok(());
+    }
+
+    /// Whether `flags` make their functions `const`: the first of them
+    /// decides whether the owner allows it at all, then the configuration.
+    fn konst(
+        &self,
+        flags: &[Konsts],
+    ) -> bool {
+        return self.owner.allows(flags[0]) && self.cfg.konst_for(flags);
+    }
+
+    /// Whether `try_make`, `is_valid`, `into_inner`, and the error's
+    /// `message()` are `const`: `konst_try_make` for a `&'static str` text,
+    /// `konst_text` for the others.
+    fn ingress_konst(&self) -> bool {
+        return self.konst(self.owner.ingress_konsts());
     }
 
     /// The error of `error = Name`, declared with `visibility` beside the
@@ -1073,7 +1140,7 @@ impl TextMaker {
                 visibility,
                 &doc,
                 &self.messages.panic(Failure::Value),
-                self.cfg.konst_for(&[Konsts::Text]),
+                self.ingress_konst(),
             ),
         };
         return Some((error, name));
@@ -1191,7 +1258,7 @@ impl TextMaker {
         visibility: &syn::Visibility,
         doc: &str,
     ) -> TokenStream {
-        let konst = Konst::konst(self.cfg.konst_for(&[Konsts::Text]));
+        let konst = Konst::konst(self.ingress_konst());
         let variants = self.error_variants();
         let foreign = variants
             .iter()
@@ -1306,13 +1373,25 @@ impl TextMaker {
         return quote! { ::core::result::Result::Err(#error) };
     }
 
+    /// `is_valid`'s body over `value`, a `&str`. A literal domain compares
+    /// with `==`, or, where `konst_try_make` makes it `const` on stable,
+    /// with the byte loop `same` (`str`'s `==` is not `const` there).
     fn validation_condition(&self) -> TokenStream {
         if let TextValidation::Values(values) = &self.cfg.validation {
-            return values
+            let stable = self.konst(&[Konsts::TryMake]) && self.ingress_konst();
+            let same = stable.then(same_fn);
+            let members = values
                 .iter()
-                .map(|value| quote! { value == #value })
+                .map(|value| match stable {
+                    true => quote! { same(value, #value) },
+                    false => quote! { value == #value },
+                })
                 .reduce(|left, right| quote! { (#left) || (#right) })
                 .unwrap_or_else(|| quote! { false });
+            return quote! {
+                #same
+                #members
+            };
         }
         let value = quote! { value };
         let mut conjuncts = self.declared_conditions(&value);
@@ -1420,7 +1499,7 @@ impl TextMaker {
         let target = &parsed.ty;
         let name = self.names.get(TextName::Parsed);
         let value = zz::unwrap_or_panic(
-            parsed.parse_call(&quote! { self.0.as_str() }),
+            parsed.parse_call(&self.owner.as_str(&quote! { self.0 })),
             "typekin parsed text invariant violated",
         );
         let FnAttrs {
@@ -1445,7 +1524,7 @@ impl TextMaker {
     /// shares: the part checks of a reporting error, else the validation.
     fn try_make_body(&self) -> TokenStream {
         let is_valid = [syn::parse_quote! { Self::is_valid }];
-        let text = quote! { value.as_str() };
+        let text = self.owner.as_str(&quote! { value });
         return match self.parts_error_name() {
             Some(name) => {
                 let checks = self
@@ -1464,7 +1543,8 @@ impl TextMaker {
     }
 
     /// Under `rt`, the runtime's traits: `Typekin`, whose `try_construct` is
-    /// `try_make`'s body; `Text`, with the field as `as_string`; and
+    /// `try_make`'s body, and `Text`, with the field as `as_str`; a
+    /// `String` text also `TextString`, with the field as `as_string`, and
     /// `TextEdit`, whose `STRICT` says whether its edits test an index
     /// first.
     fn make_rt(&self) -> TokenStream {
@@ -1474,10 +1554,10 @@ impl TextMaker {
         };
         let ty = &self.ty;
         let ty_string = &self.ty_string;
-        let konst = Konst::konst(self.cfg.konst_for(&[Konsts::Rt]));
+        let konst = Konst::konst(self.konst(&[Konsts::Rt]));
         let try_make = self.try_make_body();
         let parts = BaseParts {
-            raw: ty_string.clone(),
+            raw: self.raw.clone(),
             error: self.error.clone(),
             try_construct: (
                 None,
@@ -1489,9 +1569,28 @@ impl TextMaker {
             raw_body: quote! { return self.0; },
         };
         let base = rt.base_items(parts, &self.messages);
-        let (typekin, text, edit) =
-            (rt.item("Typekin"), rt.item("Text"), rt.item("TextEdit"));
-        let strict = self.cfg.enforcement() == Enforcement::Strict;
+        let (typekin, text) = (rt.item("Typekin"), rt.item("Text"));
+        let as_str = self.owner.as_str(&quote! { self.0 });
+        let string = self.owner.has(TextGroup::StringRead).then(|| {
+            let string = rt.item("TextString");
+            return quote! {
+                #konst impl #string for #ty {
+                    #[inline(always)]
+                    fn as_string(&self) -> &#ty_string {
+                        return &self.0;
+                    }
+                }
+            };
+        });
+        let edit = self.owner.has(TextGroup::Edit).then(|| {
+            let edit = rt.item("TextEdit");
+            let strict = self.cfg.enforcement() == Enforcement::Strict;
+            return quote! {
+                impl #edit for #ty {
+                    const STRICT: bool = #strict;
+                }
+            };
+        });
         return quote! {
             #konst impl #typekin for #ty {
                 #base
@@ -1499,23 +1598,25 @@ impl TextMaker {
 
             #konst impl #text for #ty {
                 #[inline(always)]
-                fn as_string(&self) -> &#ty_string {
-                    return &self.0;
+                fn as_str(&self) -> &str {
+                    return #as_str;
                 }
             }
 
-            impl #edit for #ty {
-                const STRICT: bool = #strict;
-            }
+            #string
+
+            #edit
         };
     }
 
-    /// `is_valid`, `try_make`, `try_from_str`, `map` and `into_inner`, and
-    /// the character scan the validation calls.
+    /// `is_valid`, `try_make`, `into_inner`, the character scan the
+    /// validation calls, and as far as the owner has them `try_from_str`
+    /// and `map`.
     fn make_core(&self) -> TokenStream {
         let ty = &self.ty;
+        let raw = &self.raw;
         let ty_string = &self.ty_string;
-        let konst = Konst::konst(self.cfg.konst_for(&[Konsts::Text]));
+        let konst = Konst::konst(self.ingress_konst());
         let error = &self.error;
         let validation = self.validation_condition();
         let scan = self
@@ -1523,6 +1624,35 @@ impl TextMaker {
             .constraints
             .scan_fn(&self.names.get(TextName::CharacterScan));
         let try_make = self.try_make_body();
+        let try_from_str = self
+            .owner
+            .copy_of(self.cfg.std, &quote! { value })
+            .map(|value| {
+                return quote! {
+                    #[inline(always)]
+                    pub fn try_from_str(
+                        value: &str,
+                    ) -> ::core::result::Result<Self, #error> {
+                        return Self::try_make(#value);
+                    }
+                };
+            });
+        let map = self.owner.is_string().then(|| {
+            return quote! {
+                #[inline(always)]
+                pub fn map<F>(
+                    self,
+                    function: F,
+                ) -> ::core::result::Result<Self, #error>
+                where
+                    F: ::core::ops::FnOnce(&mut #ty_string),
+                {
+                    let mut value = self.0;
+                    function(&mut value);
+                    return Self::try_make(value);
+                }
+            };
+        });
 
         return quote! {
             impl #ty {
@@ -1536,34 +1666,18 @@ impl TextMaker {
 
                 #[inline(always)]
                 pub #konst fn try_make(
-                    value: #ty_string,
+                    value: #raw,
                 ) -> ::core::result::Result<Self, #error> {
                     #try_make
                 }
 
-                #[inline(always)]
-                pub fn try_from_str(
-                    value: &str,
-                ) -> ::core::result::Result<Self, #error> {
-                    return Self::try_make(#ty_string::from(value));
-                }
+                #try_from_str
 
-                #[inline(always)]
-                pub fn map<F>(
-                    self,
-                    function: F,
-                ) -> ::core::result::Result<Self, #error>
-                where
-                    F: ::core::ops::FnOnce(&mut #ty_string),
-                {
-                    let mut value = self.0;
-                    function(&mut value);
-                    return Self::try_make(value);
-                }
+                #map
 
                 #[must_use]
                 #[inline(always)]
-                pub #konst fn into_inner(self) -> #ty_string {
+                pub #konst fn into_inner(self) -> #raw {
                     return self.0;
                 }
             }
@@ -1574,13 +1688,14 @@ impl TextMaker {
     /// `const fn` on a `&'static str`, validates as `try_make` does
     /// (`domain` membership as a byte loop, then the declarative
     /// constraints and the callbacks) and returns the proof, which only it
-    /// builds; the constructor builds the `String` from a proof without
-    /// validation, which a `debug_assert!` still checks.
+    /// builds; the constructor builds the owner from a proof without
+    /// validation, which a `debug_assert!` still checks. A `&'static str`
+    /// text keeps the literal, so its constructor is as `const` as
+    /// `try_make`, and the macro yields a constant (ADR 0056).
     fn make_literal(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::LitMacro) {
             return TokenStream::new();
         }
-        let ty_string = &self.ty_string;
         let check = self.names.get(TextName::LiteralCheck);
         let proven = self.names.get(TextName::LiteralProven);
         let proof = self.names.get(TextName::LiteralProof);
@@ -1616,12 +1731,17 @@ impl TextMaker {
             .cfg
             .has_validation()
             .then(|| quote! { Self::is_valid(proof.0) });
+        let built = TextOwner::StaticStr
+            .converted_to(self.owner, self.cfg.std, &quote! { proof.0 })
+            .expect("a `&'static str` converts to every owner");
         let made = zz::Validation::calls(assertion.into_iter().collect())
             .construct(
                 zz::Check::DebugOnly(violated),
                 zz::OnInvalid::Panic(violated.to_string()),
-                quote! { Self(#ty_string::from(proof.0)) },
+                quote! { Self(#built) },
             );
+        let konst =
+            Konst::konst(!self.owner.builds_from_str() && self.ingress_konst());
         let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
         let ty = &self.ty;
 
@@ -1644,7 +1764,7 @@ impl TextMaker {
                 #[doc(hidden)]
                 #must_use
                 #[inline(always)]
-                pub fn #proven(proof: #proof) -> Self {
+                pub #konst fn #proven(proof: #proof) -> Self {
                     #made
                 }
             }
@@ -1701,17 +1821,41 @@ impl TextMaker {
         )));
     }
 
-    /// `impl #ty { forwards }`, without the `without = fn_*` removals; under
-    /// `rt`, nothing: the runtime's `Text` and `TextEdit` provide them.
+    /// `impl #ty { forwards }`, the methods the owner has (`TextGroup`),
+    /// without the `without = fn_*` removals; under `rt`, nothing: the
+    /// runtime's `Text`, `TextString`, and `TextEdit` provide them, so a
+    /// removal of one is an error naming its trait.
     fn make_forwards(&self) -> syn::Result<TokenStream> {
-        if self.cfg.rt().is_some() {
+        let removals = self.cfg.settings.removals();
+        if self.cfg.rt().is_some() && removals.first_span().is_none() {
             return Ok(TokenStream::new());
         }
         let ty = &self.ty;
         let site = self.inline_site();
-        let forwards = site
+        let methods = site
             .methods()
             .into_iter()
+            .filter(|it| self.owner.has(it.group))
+            .collect::<Vec<_>>();
+        let held = removals.iter().find_map(|(form, function, span)| {
+            return methods
+                .iter()
+                .find(|it| (it.form, it.name) == (form, function))
+                .map(|it| (form, function, span, it.group));
+        });
+        if self.cfg.rt().is_some()
+            && let Some((form, function, span, group)) = held
+        {
+            return span.fail(format!(
+                "under `rt`, `{}{}` is a method of the runtime's `{}`, \
+                which `without` cannot remove",
+                form.prefix(),
+                function.name(),
+                group.holder(),
+            ));
+        }
+        let forwards = methods
+            .iter()
             .map(|it| {
                 let render = |name: &Ident| (it.render)(name);
                 return match it.form {
@@ -1720,7 +1864,7 @@ impl TextMaker {
                 };
             })
             .collect();
-        let forwards = self.cfg.settings.removals().keep(forwards)?;
+        let forwards = removals.keep(forwards)?;
 
         return Ok(quote! {
             impl #ty {
@@ -1729,7 +1873,7 @@ impl TextMaker {
         });
     }
 
-    /// The `String` methods as inherent functions: on the field, rebuilt
+    /// The text methods as inherent functions: on the field, rebuilt
     /// through `try_make`; `strict` tests an index argument first and
     /// panics with typekin's message (`Failure::TextIndex`).
     fn inline_site(&self) -> TextSite {
@@ -1743,11 +1887,12 @@ impl TextMaker {
             take: quote! { self.0 },
             borrow: quote! { self.0 },
             read: quote! { self.0 },
+            text: self.owner.as_str(&quote! { self.0 }),
             build: quote! { Self::try_make },
             error: self.error.clone(),
             visibility: Some(quote! { pub }),
-            konst: Konst::konst(self.cfg.konst_for(&[Konsts::Text])),
-            access_konst: Konst::konst(self.cfg.konst_for(&[
+            konst: Konst::konst(self.konst(&[Konsts::Text])),
+            access_konst: Konst::konst(self.konst(&[
                 Konsts::TextAccess,
                 Konsts::Text,
             ])),
@@ -1756,54 +1901,61 @@ impl TextMaker {
         };
     }
 
-    /// `Add<&str>`, `AsRef<str>`, `AsRef<[u8]>`, `Borrow<str>` and `Deref`.
+    /// `Add<&str>` (a `String` text), `AsRef<str>`, `AsRef<[u8]>`,
+    /// `Borrow<str>`, and `Deref`.
     fn make_str_access(&self) -> TokenStream {
         let ty = &self.ty;
-        let added = self.lax_ingress(
-            zz::unwrap_or_panic(
-                quote! { self.map(|value| value.push_str(text)) },
-                &self.messages.panic(Failure::TextAdd),
-            ),
-            quote! {
-                {
-                    let mut value = self.0;
-                    value.push_str(text);
-                    Self(value)
+        let as_str = self.owner.as_str(&quote! { self.0 });
+        let add = self.owner.is_string().then(|| {
+            let added = self.lax_ingress(
+                zz::unwrap_or_panic(
+                    quote! { self.map(|value| value.push_str(text)) },
+                    &self.messages.panic(Failure::TextAdd),
+                ),
+                quote! {
+                    {
+                        let mut value = self.0;
+                        value.push_str(text);
+                        Self(value)
+                    }
+                },
+            );
+            let FnAttrs { track_caller, .. } =
+                FnAttrs::of(self.validation_panics(), Output::Unmarked);
+            return quote! {
+                impl ::core::ops::Add<&str> for #ty {
+                    type Output = Self;
+
+                    #[inline(always)]
+                    #track_caller
+                    fn add(self, text: &str) -> Self {
+                        return #added;
+                    }
                 }
-            },
-        );
-        let FnAttrs { track_caller, .. } =
-            FnAttrs::of(self.validation_panics(), Output::Unmarked);
+            };
+        });
 
         return quote! {
-            impl ::core::ops::Add<&str> for #ty {
-                type Output = Self;
-
-                #[inline(always)]
-                #track_caller
-                fn add(self, text: &str) -> Self {
-                    return #added;
-                }
-            }
+            #add
 
             impl ::core::convert::AsRef<str> for #ty {
                 #[inline(always)]
                 fn as_ref(&self) -> &str {
-                    return self.0.as_str();
+                    return #as_str;
                 }
             }
 
             impl ::core::convert::AsRef<[u8]> for #ty {
                 #[inline(always)]
                 fn as_ref(&self) -> &[u8] {
-                    return self.0.as_bytes();
+                    return (#as_str).as_bytes();
                 }
             }
 
             impl ::core::borrow::Borrow<str> for #ty {
                 #[inline(always)]
                 fn borrow(&self) -> &str {
-                    return self.0.as_str();
+                    return #as_str;
                 }
             }
 
@@ -1812,7 +1964,7 @@ impl TextMaker {
 
                 #[inline(always)]
                 fn deref(&self) -> &Self::Target {
-                    return self.0.as_str();
+                    return #as_str;
                 }
             }
         };
@@ -1824,6 +1976,7 @@ impl TextMaker {
         }
         let ty = &self.ty;
         let name = ty.to_string();
+        let as_str = self.owner.as_str(&quote! { self.0 });
 
         return quote! {
             impl ::core::fmt::Debug for #ty {
@@ -1834,7 +1987,7 @@ impl TextMaker {
                 ) -> ::core::fmt::Result {
                     return formatter
                         .debug_tuple(#name)
-                        .field(&self.0.as_str())
+                        .field(&#as_str)
                         .finish();
                 }
             }
@@ -1846,6 +1999,7 @@ impl TextMaker {
             return TokenStream::new();
         }
         let ty = &self.ty;
+        let as_str = self.owner.as_str(&quote! { self.0 });
 
         return quote! {
             impl ::core::hash::Hash for #ty {
@@ -1858,7 +2012,7 @@ impl TextMaker {
                     H: ::core::hash::Hasher,
                 {
                     return ::core::hash::Hash::hash(
-                        self.0.as_str(),
+                        #as_str,
                         state,
                     );
                 }
@@ -1869,6 +2023,10 @@ impl TextMaker {
     /// `PartialEq`, `Eq`, `PartialOrd` and `Ord`, by `as_str`.
     fn make_comparison(&self) -> TokenStream {
         let ty = &self.ty;
+        let (this, that) = (
+            self.owner.as_str(&quote! { self.0 }),
+            self.owner.as_str(&quote! { that.0 }),
+        );
 
         return quote! {
             impl ::core::cmp::PartialEq for #ty {
@@ -1877,7 +2035,7 @@ impl TextMaker {
                     &self,
                     that: &Self,
                 ) -> bool {
-                    return self.0.as_str() == that.0.as_str();
+                    return #this == #that;
                 }
             }
 
@@ -1899,19 +2057,20 @@ impl TextMaker {
                     &self,
                     that: &Self,
                 ) -> ::core::cmp::Ordering {
-                    return self.0.as_str().cmp(that.0.as_str());
+                    return (#this).cmp(#that);
                 }
             }
         };
     }
 
-    /// `From<#ty> for String`, then, without validation, the infallible
-    /// `From<String>` and `From<&str>`.
+    /// `From<#ty>` for the owner, then, without validation, the infallible
+    /// `From` of the owner and, for an owner built from a `&str`,
+    /// `From<&str>`.
     fn make_conversions(&self) -> TokenStream {
         let ty = &self.ty;
-        let ty_string = &self.ty_string;
-        let into_string = quote! {
-            impl ::core::convert::From<#ty> for #ty_string {
+        let raw = &self.raw;
+        let into_raw = quote! {
+            impl ::core::convert::From<#ty> for #raw {
                 #[inline(always)]
                 fn from(value: #ty) -> Self {
                     return value.into_inner();
@@ -1919,86 +2078,133 @@ impl TextMaker {
             }
         };
         if self.cfg.has_validation() {
-            return into_string;
+            return into_raw;
         }
-        let konst = Konst::konst(self.cfg.konst_for(&[
+        let konst = Konst::konst(self.konst(&[
             Konsts::TextFrom,
             Konsts::From,
             Konsts::Text,
         ]));
+        let from_str =
+            self.owner
+                .copy_of(self.cfg.std, &quote! { value })
+                .map(|value| {
+                    return quote! {
+                        impl ::core::convert::From<&str> for #ty {
+                            #[inline(always)]
+                            fn from(value: &str) -> Self {
+                                return Self(#value);
+                            }
+                        }
+                    };
+                });
 
         return quote! {
-            #into_string
+            #into_raw
 
-            #konst impl ::core::convert::From<#ty_string> for #ty {
+            #konst impl ::core::convert::From<#raw> for #ty {
                 #[inline(always)]
-                fn from(value: #ty_string) -> Self {
+                fn from(value: #raw) -> Self {
                     return Self(value);
                 }
             }
 
-            impl ::core::convert::From<&str> for #ty {
+            #from_str
+        };
+    }
+
+    /// `FromStr` through `try_make`, reporting its error: for an owner
+    /// built from a `&str`, by the `from_str` flag.
+    fn make_from_str(&self) -> TokenStream {
+        if !self.cfg.flags.has(TextFlag::FromStr) {
+            return TokenStream::new();
+        }
+        let Some(value) = self.owner.copy_of(self.cfg.std, &quote! { text })
+        else {
+            return TokenStream::new();
+        };
+        let ty = &self.ty;
+        let error = &self.error;
+
+        return quote! {
+            impl ::core::str::FromStr for #ty {
+                type Err = #error;
+
                 #[inline(always)]
-                fn from(value: &str) -> Self {
-                    return Self(#ty_string::from(value));
+                fn from_str(text: &str) -> ::core::result::Result<Self, #error> {
+                    return Self::try_make(#value);
                 }
             }
         };
     }
 
     /// `const` on the `Default` impls by `konst_default`, else the `text`
-    /// master.
+    /// master, where the owner's empty text is a constant.
     fn default_konst(&self) -> Option<TokenStream> {
-        return Konst::konst(self.cfg.konst_for(&[
-            Konsts::Default,
-            Konsts::Text,
-        ]));
+        return Konst::konst(
+            self.owner.const_empty()
+                && self.konst(&[
+                    Konsts::Default,
+                    Konsts::Text,
+                ]),
+        );
     }
 
-    /// `EMPTY` and `Default`, for a consumed `#[derive(Default)]`: the
-    /// empty `String`, which `new` checked validation admits, built without
-    /// a runtime check and without allocating.
+    /// `Default`, for a consumed `#[derive(Default)]`: the empty text,
+    /// which `new` checked validation admits, built without a runtime
+    /// check; where it is a constant (a `String`, a `&'static str`), it is
+    /// `EMPTY`, built without allocating.
     fn make_default(&self) -> TokenStream {
         if self.default.is_none() {
             return TokenStream::new();
         }
         let ty = &self.ty;
-        let ty_string = &self.ty_string;
-        let empty = self.names.get(TextName::EmptyConst);
+        let empty = self.owner.empty(self.cfg.std);
         let konst = self.default_konst();
+        if !self.owner.const_empty() {
+            return quote! {
+                impl ::core::default::Default for #ty {
+                    #[inline(always)]
+                    fn default() -> Self {
+                        return Self(#empty);
+                    }
+                }
+            };
+        }
+        let name = self.names.get(TextName::EmptyConst);
 
         return quote! {
             impl #ty {
                 /// The empty text, which validation admits.
-                pub const #empty: Self = Self(#ty_string::new());
+                pub const #name: Self = Self(#empty);
             }
 
             #konst impl ::core::default::Default for #ty {
                 #[inline(always)]
                 fn default() -> Self {
-                    return Self::#empty;
+                    return Self::#name;
                 }
             }
         };
     }
 
     /// `Default` for `with = default_or_panic`: `parsed` and the callbacks
-    /// run on `""`, and the empty `String` is built only when they admit
-    /// it, else it panics; `check_default` decided the declarative
-    /// constraints admit it. The check is written inline, so a `const`
-    /// impl does not depend on `try_make`'s constness. No `EMPTY`: the
-    /// calls decide only when made.
+    /// run on `""`, and the empty text is built only when they admit it,
+    /// else it panics; `check_default` decided the declarative constraints
+    /// admit it. The check is written inline, so a `const` impl does not
+    /// depend on `try_make`'s constness. No `EMPTY`: the calls decide only
+    /// when made.
     fn make_default_or_panic(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::DefaultOrPanic) {
             return TokenStream::new();
         }
         let ty = &self.ty;
-        let ty_string = &self.ty_string;
+        let empty = self.owner.empty(self.cfg.std);
         let calls = self.rest_conditions(&quote! { "" });
         let made = zz::Validation::calls(calls).construct(
             self.ingress_check(),
             zz::OnInvalid::Panic(self.messages.panic(Failure::Default)),
-            quote! { Self(#ty_string::new()) },
+            quote! { Self(#empty) },
         );
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.validation_panics(), Output::Unmarked);
@@ -2020,6 +2226,7 @@ impl TextMaker {
             return TokenStream::new();
         }
         let ty = &self.ty;
+        let as_str = self.owner.as_str(&quote! { self.0 });
 
         return quote! {
             impl ::core::fmt::Display for #ty {
@@ -2028,14 +2235,14 @@ impl TextMaker {
                     &self,
                     formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return ::core::fmt::Display::fmt(self.0.as_str(), formatter);
+                    return ::core::fmt::Display::fmt(#as_str, formatter);
                 }
             }
         };
     }
 
     fn is_friendship_konst(&self) -> bool {
-        return self.cfg.konst_for(&[
+        return self.konst(&[
             Konsts::TextFriendship,
             Konsts::Friendship,
             Konsts::Text,
@@ -2070,6 +2277,8 @@ impl TextMaker {
             .into_iter()
             .map(|friend| self.make_friend_impl(friend));
         let implied = self.typekin_implied();
+        let owners = self.typekin_owner_checks();
+        let owner_into = self.make_owner_into();
         let error = &self.error;
 
         return quote! {
@@ -2081,6 +2290,10 @@ impl TextMaker {
             }
 
             #implied
+
+            #owners
+
+            #owner_into
 
             #(#impls)*
 
@@ -2108,6 +2321,43 @@ impl TextMaker {
                 }
             }
         };
+    }
+
+    /// For a text that borrows for `'static`, one `const _` item per
+    /// `typekin` friend that fails, as `cargo check` evaluates it, when the
+    /// source owns its text (`__TYPEKIN_TEXT_V1_OWNER`): a borrow of it
+    /// would not live for `'static`. Typekin cannot see the source's owner
+    /// at expansion.
+    fn typekin_owner_checks(&self) -> TokenStream {
+        if self.owner.builds_from_str() {
+            return TokenStream::new();
+        }
+        let source_owner = self.names.get(TextName::SourceOwner);
+        return self
+            .typekin_friends()
+            .map(|friend| {
+                let source = self.friend_type(friend);
+                let written = source.to_string().replace(' ', "");
+                let arms = TextOwner::all()
+                    .filter(|it| !it.converts_to(self.owner))
+                    .map(|owner| {
+                        let index = owner as u8;
+                        let panic = zz::panic_with(&format!(
+                            "{}: cannot borrow a `{}` source for `'static`: \
+                            {written}",
+                            self.ty.unraw(),
+                            owner.name(),
+                        ));
+                        return quote! { #index => #panic, };
+                    });
+                return quote! {
+                    const _: () = match <#source>::#source_owner {
+                        #(#arms)*
+                        _ => {}
+                    };
+                };
+            })
+            .collect();
     }
 
     /// The `typekin` friends, in declaration order: friend `n` reads the
@@ -2261,14 +2511,15 @@ impl TextMaker {
     /// types: its literal domain (`None` without one, with callbacks, or
     /// under `lax`), the byte-length bounds and the characters its
     /// declarative constraints allow (every length and character without
-    /// them or under `lax`), and whether it is `lax`. Friends take its
-    /// `String` with `into_inner`.
+    /// them or under `lax`), whether it is `lax`, and its owner. Friends
+    /// take its value with `into_inner`.
     fn make_typekin_source(&self) -> TokenStream {
         let ty = &self.ty;
         let source_values = self.names.get(TextName::SourceValues);
         let source_lax = self.names.get(TextName::SourceLax);
         let source_length = self.names.get(TextName::SourceLength);
         let source_chars = self.names.get(TextName::SourceChars);
+        let source_owner = self.names.get(TextName::SourceOwner);
         let lax = self.cfg.enforcement() == Enforcement::Lax;
         let values = match &self.cfg.validation {
             TextValidation::Values(values) if !lax => {
@@ -2283,6 +2534,7 @@ impl TextMaker {
         };
         let length = published.published_length();
         let chars = published.published_chars();
+        let owner = self.owner as u8;
 
         return quote! {
             impl #ty {
@@ -2294,7 +2546,53 @@ impl TextMaker {
                 pub const #source_length: (usize, usize) = #length;
                 #[doc(hidden)]
                 pub const #source_chars: &'static [(u32, u32)] = #chars;
+                #[doc(hidden)]
+                pub const #source_owner: u8 = #owner;
             }
+        };
+    }
+
+    /// `TextOwnerInto`: a `typekin` friend's value, of the source's owner,
+    /// as this text's owner, implemented for every owner: moved for the
+    /// same owner (`const` with the friendship), else converted. An owner
+    /// that cannot become a `&'static str` gets an impl that panics, so the
+    /// friend type-checks and its owner check (`typekin_owner_checks`)
+    /// fails compilation before the panic can run.
+    fn make_owner_into(&self) -> TokenStream {
+        if self.typekin_friends().next().is_none() {
+            return TokenStream::new();
+        }
+        let trait_name = self.names.get(TextName::OwnerTrait);
+        let raw = &self.raw;
+        let is_konst = self.is_friendship_konst();
+        let impls = TextOwner::all().map(|source| {
+            let source_raw = source.raw(self.cfg.std);
+            let converted =
+                source.converted_to(self.owner, self.cfg.std, &quote! { self });
+            let konst = Konst::konst(is_konst && source == self.owner);
+            let FnAttrs { track_caller, .. } =
+                FnAttrs::of(converted.is_none(), Output::Unmarked);
+            let body = converted.unwrap_or_else(|| {
+                return zz::panic_with("typekin text owner invariant violated");
+            });
+            return quote! {
+                #konst impl #trait_name for #source_raw {
+                    #[inline(always)]
+                    #track_caller
+                    fn into_owner(self) -> #raw {
+                        return #body;
+                    }
+                }
+            };
+        });
+        let konst = Konst::konst(is_konst);
+
+        return quote! {
+            #konst trait #trait_name {
+                fn into_owner(self) -> #raw;
+            }
+
+            #(#impls)*
         };
     }
 
@@ -2369,11 +2667,11 @@ impl TextMaker {
         };
     }
 
-    /// A friend's `String`, an expression of `self` (its conversion, or a
-    /// `typekin` friend's `into_inner`), and for a `typekin` friend the
-    /// constant `__TYPEKIN_TEXT_IMPLIED_{n}` saying whether its source's
-    /// published domain implies the literal domain or the declarative
-    /// constraints.
+    /// A friend's value of this text's owner, an expression of `self` (its
+    /// conversion, or a `typekin` friend's `into_inner` through
+    /// `TextOwnerInto`), and for a `typekin` friend the constant
+    /// `__TYPEKIN_TEXT_IMPLIED_{n}` saying whether its source's published
+    /// domain implies the literal domain or the declarative constraints.
     fn friend_value(
         &self,
         friend: &Friend,
@@ -2387,7 +2685,10 @@ impl TextMaker {
                     .position(|it| it == friend)
                     .expect("a text friend without conversion is `typekin`");
                 let name = self.names.get(TextName::TypekinImplied(index));
-                let value = quote! { <#source>::into_inner(self) };
+                let into = self.names.get(TextName::OwnerTrait);
+                let value = quote! {
+                    #into::into_owner(<#source>::into_inner(self))
+                };
                 (value, Some(name))
             }
         };
@@ -2412,7 +2713,8 @@ impl TextMaker {
             quote! { #ty(value) },
         );
         let implied = implied.map(|name| {
-            let rest = self.rest_conditions(&quote! { value.as_str() });
+            let rest =
+                self.rest_conditions(&self.owner.as_str(&quote! { value }));
             let made = zz::Validation::calls(rest).construct(
                 self.ingress_check(),
                 zz::OnInvalid::Panic(message.clone()),
@@ -2445,7 +2747,7 @@ impl TextMaker {
             return quote! { return ::core::result::Result::Ok(#ty(#value)); };
         }
         let implied = implied.map(|name| {
-            let text = quote! { value.as_str() };
+            let text = self.owner.as_str(&quote! { value });
             let made = match self.parts_error_name() {
                 Some(error) => {
                     let parsed =
@@ -2487,16 +2789,59 @@ impl TextMaker {
         };
     }
 
-    /// `Serialize` as `str`; `Deserialize` reads a `String` and validates
-    /// it. A rejection by a `valid` callback or a literal domain is the
-    /// type's `Value` message, the string, and a callback's reason, in
-    /// that order (ADR 0035); one by a declarative constraint or `parsed`
-    /// is the error's `Display`: that part's message, then the length, the
-    /// character, or the `FromStr` error (ADR 0045, ADR 0046).
+    /// `Serialize` as `str`; for an owner built from a `&str`,
+    /// `Deserialize`, which reads a `String`, validates it, and converts it
+    /// to the owner (`make_deserialize`).
     fn make_serde(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::Serde) {
             return TokenStream::new();
         }
+        let ty = &self.ty;
+        let as_str = self.owner.as_str(&quote! { self.0 });
+        // Under `rt`, writing is the runtime's; reading stays here, which
+        // validates the `String` before it gives it away.
+        let serialized = match self.cfg.rt() {
+            Some(rt) => {
+                let serde = rt.item("serde");
+                quote! { return #serde::serialize_text(self, serializer); }
+            }
+            None => quote! {
+                return <str as ::serde::Serialize>::serialize(
+                    #as_str,
+                    serializer,
+                );
+            },
+        };
+        let deserialize = self.make_deserialize();
+
+        return quote! {
+            impl ::serde::Serialize for #ty {
+                #[inline(always)]
+                fn serialize<S>(
+                    &self,
+                    serializer: S,
+                ) -> ::core::result::Result<S::Ok, S::Error>
+                where
+                    S: ::serde::Serializer,
+                {
+                    #serialized
+                }
+            }
+
+            #deserialize
+        };
+    }
+
+    /// `Deserialize`, for an owner built from a `&str`: it reads a `String`
+    /// (never borrowing, so Serde's `rc` feature is not needed), validates
+    /// it, and converts it to the owner. A rejection by a `valid` callback
+    /// or a literal domain is the type's `Value` message, the string, and
+    /// a callback's reason, in that order (ADR 0035); one by a declarative
+    /// constraint or `parsed` is the error's `Display`: that part's
+    /// message, then the length, the character, or the `FromStr` error
+    /// (ADR 0045, ADR 0046).
+    fn make_deserialize(&self) -> Option<TokenStream> {
+        let owned = self.owner.of_string(self.cfg.std, &quote! { value })?;
         let ty = &self.ty;
         let ty_string = &self.ty_string;
         let custom = quote! { <D::Error as ::serde::de::Error>::custom };
@@ -2549,7 +2894,7 @@ impl TextMaker {
                 });
                 quote! {
                     #checks
-                    return ::core::result::Result::Ok(Self(value));
+                    return ::core::result::Result::Ok(Self(#owned));
                 }
             }
             false => {
@@ -2560,39 +2905,12 @@ impl TextMaker {
                     zz::OnInvalid::Err(quote! {
                         #custom(::core::format_args!("{}{}", #head, value))
                     }),
-                    quote! { Self(value) },
+                    quote! { Self(#owned) },
                 )
             }
         };
-        // Under `rt`, writing is the runtime's; reading stays here, which
-        // validates the `String` before it gives it away.
-        let serialized = match self.cfg.rt() {
-            Some(rt) => {
-                let serde = rt.item("serde");
-                quote! { return #serde::serialize_text(self, serializer); }
-            }
-            None => quote! {
-                return <str as ::serde::Serialize>::serialize(
-                    self.0.as_str(),
-                    serializer,
-                );
-            },
-        };
 
-        return quote! {
-            impl ::serde::Serialize for #ty {
-                #[inline(always)]
-                fn serialize<S>(
-                    &self,
-                    serializer: S,
-                ) -> ::core::result::Result<S::Ok, S::Error>
-                where
-                    S: ::serde::Serializer,
-                {
-                    #serialized
-                }
-            }
-
+        return Some(quote! {
             impl<'de> ::serde::Deserialize<'de> for #ty {
                 #[inline(always)]
                 fn deserialize<D>(
@@ -2608,7 +2926,7 @@ impl TextMaker {
                     #deserialized
                 }
             }
-        };
+        });
     }
 
     /// A type always admits its own values: the text type as its own
@@ -2647,6 +2965,7 @@ impl TextMaker {
             self.make_hash(),
             self.make_comparison(),
             self.make_conversions(),
+            self.make_from_str(),
             self.make_default(),
             self.make_default_or_panic(),
             self.make_display(),
@@ -2659,11 +2978,15 @@ impl TextMaker {
         .collect::<TokenStream>();
 
         let repr = repr_transparent(self.cfg.flags.has(TextFlag::Repr));
-        let derive_clone = self
-            .cfg
-            .flags
-            .has(TextFlag::Clone)
-            .then(|| derive_attr(quote! { ::core::clone::Clone }));
+        let derive_clone = self.cfg.flags.has(TextFlag::Clone).then(|| {
+            return match self.owner.is_copy() {
+                true => derive_attr(quote! {
+                    ::core::clone::Clone,
+                    ::core::marker::Copy
+                }),
+                false => derive_attr(quote! { ::core::clone::Clone }),
+            };
+        });
         let error =
             self.ekran_error(&envelope.beside()).map(|(error, name)| {
                 envelope.export(envelope.declared().clone(), name);

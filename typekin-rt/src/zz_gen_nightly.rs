@@ -4476,10 +4476,30 @@ pub const trait Counter:
         };
     }
 }
-/// A text wrapper: the `String` it holds, read.
+/// A text wrapper of any owner: its text, read.
+pub const trait Text: [const] Typekin {
+    /// The text this wrapper holds.
+    fn as_str(&self) -> &str;
+    #[must_use]
+    #[inline(always)]
+    fn as_bytes(&self) -> &[u8] {
+        return (<Self as Text>::as_str(self)).as_bytes();
+    }
+    #[must_use]
+    #[inline(always)]
+    fn len(&self) -> usize {
+        return (<Self as Text>::as_str(self)).len();
+    }
+    #[must_use]
+    #[inline(always)]
+    fn is_empty(&self) -> bool {
+        return (<Self as Text>::as_str(self)).is_empty();
+    }
+}
+/// A text wrapper that holds a `String`: the `String`, read.
 #[cfg(feature = "alloc")]
-pub const trait Text:
-    [const] Typekin<Raw = ::alloc::string::String>
+pub const trait TextString:
+    [const] Text + [const] Typekin<Raw = ::alloc::string::String>
 {
     /// The `String` this text holds.
     fn as_string(&self) -> &::alloc::string::String;
@@ -4490,33 +4510,13 @@ pub const trait Text:
     }
     #[must_use]
     #[inline(always)]
-    fn as_str(&self) -> &str {
-        return <Self as Text>::as_string(self).as_str();
-    }
-    #[must_use]
-    #[inline(always)]
-    fn as_bytes(&self) -> &[u8] {
-        return <Self as Text>::as_string(self).as_bytes();
-    }
-    #[must_use]
-    #[inline(always)]
-    fn len(&self) -> usize {
-        return <Self as Text>::as_string(self).len();
-    }
-    #[must_use]
-    #[inline(always)]
-    fn is_empty(&self) -> bool {
-        return <Self as Text>::as_string(self).is_empty();
-    }
-    #[must_use]
-    #[inline(always)]
     fn capacity(&self) -> usize {
-        return <Self as Text>::as_string(self).capacity();
+        return <Self as TextString>::as_string(self).capacity();
     }
 }
 /// A text wrapper's checked edits: each takes the `String`, edits it, and validates the result through `try_construct`.
 #[cfg(feature = "alloc")]
-pub trait TextEdit: Text {
+pub trait TextEdit: TextString {
     /// Whether the edits test an index argument first and panic with `MESSAGES.text_index` (`enforcement = strict`), before the `String` operation would panic with its own message.
     const STRICT: bool = false;
     #[inline(always)]
@@ -4545,7 +4545,7 @@ pub trait TextEdit: Text {
         character: char,
     ) -> ::core::result::Result<Self, Self::Error> {
         if Self::STRICT
-            && !<Self as Text>::as_string(&self).is_char_boundary(index)
+            && (!<Self as TextString>::as_string(&self).is_char_boundary(index))
         {
             crate::fail(Self::MESSAGES.text_index);
         }
@@ -4561,7 +4561,7 @@ pub trait TextEdit: Text {
         text: &str,
     ) -> ::core::result::Result<Self, Self::Error> {
         if Self::STRICT
-            && !<Self as Text>::as_string(&self).is_char_boundary(index)
+            && (!<Self as TextString>::as_string(&self).is_char_boundary(index))
         {
             crate::fail(Self::MESSAGES.text_index);
         }
@@ -4580,7 +4580,7 @@ pub trait TextEdit: Text {
         R: ::core::ops::RangeBounds<usize>,
     {
         if Self::STRICT
-            && !{
+            && (!{
                 let start = match range.start_bound() {
                     ::core::ops::Bound::Included(start) => {
                         ::core::option::Option::Some(*start)
@@ -4597,7 +4597,7 @@ pub trait TextEdit: Text {
                     }
                     ::core::ops::Bound::Unbounded => {
                         ::core::option::Option::Some(
-                            <Self as Text>::as_string(&self).len(),
+                            <Self as TextString>::as_string(&self).len(),
                         )
                     }
                 };
@@ -4607,14 +4607,14 @@ pub trait TextEdit: Text {
                         ::core::option::Option::Some(end),
                     ) => {
                         start <= end
-                            && <Self as Text>::as_string(&self)
+                            && <Self as TextString>::as_string(&self)
                                 .is_char_boundary(start)
-                            && <Self as Text>::as_string(&self)
+                            && <Self as TextString>::as_string(&self)
                                 .is_char_boundary(end)
                     }
                     _ => false,
                 }
-            }
+            })
         {
             crate::fail(Self::MESSAGES.text_index);
         }
@@ -4629,8 +4629,9 @@ pub trait TextEdit: Text {
         length: usize,
     ) -> ::core::result::Result<Self, Self::Error> {
         if Self::STRICT
-            && length <= <Self as Text>::as_string(&self).len()
-            && !<Self as Text>::as_string(&self).is_char_boundary(length)
+            && (length <= <Self as TextString>::as_string(&self).len()
+                && !<Self as TextString>::as_string(&self)
+                    .is_char_boundary(length))
         {
             crate::fail(Self::MESSAGES.text_index);
         }
@@ -4662,8 +4663,10 @@ pub trait TextEdit: Text {
         self,
         index: usize,
     ) -> ::core::result::Result<(Self, char), Self::Error> {
-        if Self::STRICT && index >= <Self as Text>::as_string(&self).len()
-            || !<Self as Text>::as_string(&self).is_char_boundary(index)
+        if Self::STRICT
+            && (index >= <Self as TextString>::as_string(&self).len()
+                || !<Self as TextString>::as_string(&self)
+                    .is_char_boundary(index))
         {
             crate::fail(Self::MESSAGES.text_index);
         }
@@ -5693,12 +5696,11 @@ pub mod flags {
 /// what was read.
 #[cfg(feature = "serde")]
 pub mod serde {
-    #[cfg(feature = "alloc")]
-    use super::Text;
     use super::{
         FlagEnum,
         FlagSet,
         HexBytes,
+        Text,
         Typekin,
         UnitDuration,
         flags,
@@ -5785,7 +5787,6 @@ pub mod serde {
         };
     }
     /// `value` as `str`.
-    #[cfg(feature = "alloc")]
     #[inline]
     pub fn serialize_text<T, S>(
         value: &T,
@@ -6214,9 +6215,9 @@ pub mod prelude {
     #[cfg(feature = "std")]
     pub use super::FloatMathStd;
     #[cfg(feature = "alloc")]
-    pub use super::Text;
-    #[cfg(feature = "alloc")]
     pub use super::TextEdit;
+    #[cfg(feature = "alloc")]
+    pub use super::TextString;
     pub use super::{
         Bounded,
         Construct,
@@ -6236,6 +6237,7 @@ pub mod prelude {
         HexBytes,
         Map,
         SignedCoreInt,
+        Text,
         TryIntoPrim,
         TryMap,
         Typekin,

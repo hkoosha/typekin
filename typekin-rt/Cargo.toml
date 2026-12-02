@@ -16,7 +16,7 @@ default = []
 # The traits as `const trait`s, for `konst = nightly`'s `const impl`; the
 # float math through `::core::fNN::math`.
 nightly = []
-# `String`: the text traits.
+# `String`: the `String` text traits, `TextString` and `TextEdit`.
 alloc = []
 # `std`'s float methods: the float math on stable, and `math = std`'s.
 std = ["alloc"]

@@ -419,3 +419,12 @@ threads); the binary is the stripped release build.
   single groups.
 - **A runtime crate named `typekinrt` or `typekiner`**: the path would not match
   the crate's name.
+
+## Amendment 2026-12-02: text owners (ADR 0056)
+
+- `Text: Typekin` requires `as_str` and has `as_bytes`, `len`, and `is_empty`,
+  without a runtime feature; `TextString: Text + Typekin<Raw = String>` (feature
+  `alloc`) requires `as_string` and has `capacity` and `into_bytes`;
+  `TextEdit: TextString`. Every text owner implements `Text`, a `String` text
+  also `TextString` and `TextEdit`. `rt::serde::serialize_text` needs no
+  `alloc`.

@@ -40,6 +40,7 @@ pub(crate) mod marker_tree;
 pub(crate) mod packed;
 pub(crate) mod text;
 pub(crate) mod text_constraints;
+pub(crate) mod text_owner;
 pub(crate) mod zz_cast;
 pub(crate) mod zz_conv;
 pub(crate) mod zz_domain;
@@ -133,10 +134,10 @@ mod unit;
 ///   words (below)
 ///
 /// `PROFILE` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
-/// `nominal`, `counter`, or `limit` ([`version`] is a macro of its own only).
-/// A profile body accepts `with` and `without`; only `circular` also accepts
-/// `precedes = bool`. `FACET` is one profile other than `nominal`, `counter`,
-/// and `limit`, with an optional body
+/// `nominal`, `counter`, `limit`, or `saturating` ([`version`] is a macro of
+/// its own only). A profile body accepts `with` and `without`; only
+/// `circular` also accepts `precedes = bool`. `FACET` is one profile other
+/// than `nominal`, `counter`, and `limit`, with an optional body
 /// that accepts `with`, `without`, `friend`, and `produce`. A facet slot whose
 /// output is `Self` also gets its assignment operator (`+=` for a `math_add`
 /// slot) while its facet has the `assign_*` flag on; facets inherit the
@@ -1005,6 +1006,44 @@ pub fn limit(
     return profiled_integral(ProfileKind::Limit, attr, item);
 }
 
+/// Generates an integral newtype with the fixed `saturating` profile: a
+/// quantity whose arithmetic stops at the ends of its domain, such as a
+/// volume, a brightness, or a health bar.
+///
+/// Equivalent to `#[typekin::integral(profile = saturating, ...)]`: it takes
+/// the item and every configuration argument of [`integral`] except
+/// `profile`.
+///
+/// `+`, `-`, `*`, `/`, their assignments, and signed `Neg` saturate at the
+/// bounds of the accepted domain (`refine` where given), not the primitive's:
+/// the primitive's `saturating_*` result clamped into the domain, which is
+/// the exact result clamped. No result fails validation, at every `panic_at`
+/// level, so only division by zero can fail, as division does; a domain
+/// without zero leaves no check. The domain must be one interval at every
+/// pointer width, without `valid` callbacks. `%` and the bitwise operators
+/// have no saturating form: requesting one is an error. The `checked_*`
+/// forms keep `core`'s meaning: `None` on overflow or an invalid result.
+///
+/// ```
+/// #[typekin::saturating(domain = 1..=100)]
+/// struct Volume(u8);
+///
+/// let loud = Volume::try_make(90).unwrap();
+/// let quiet = Volume::try_make(5).unwrap();
+/// let step = Volume::try_make(20).unwrap();
+/// assert_eq!(loud + step, Volume::MAX);
+/// assert_eq!(quiet - Volume::try_make(10).unwrap(), Volume::MIN);
+/// assert_eq!((quiet + step).raw(), 25);
+/// assert_eq!(loud.checked_add(step), None);
+/// ```
+#[proc_macro_attribute]
+pub fn saturating(
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+) -> proc_macro::TokenStream {
+    return profiled_integral(ProfileKind::Saturating, attr, item);
+}
+
 /// Generates an integral newtype with the fixed `version` profile: a format
 /// or protocol version, which every raw value is, and the versions this build
 /// reads.
@@ -1228,7 +1267,8 @@ pub fn packed(
     );
 }
 
-/// Generates a validated `String` newtype.
+/// Generates a validated text newtype over a `String`, a `Box<str>`, an
+/// `Arc<str>`, or a `&'static str`.
 ///
 /// # Warning: `text` is not a replacement for an enum
 ///
@@ -1243,9 +1283,63 @@ pub fn packed(
 ///
 /// # Inputs
 ///
-/// - **Required item:** a non-generic tuple struct with exactly one unqualified
-///   `String` field.
+/// - **Required item:** a non-generic tuple struct with exactly one field of
+///   one of the owners below, written unqualified: `String`, `Box<str>`,
+///   `Arc<str>` (in scope from `std::sync` or `alloc::sync`), or
+///   `&'static str`.
 /// - All configuration arguments are optional.
+///
+/// # Owners
+///
+/// The field type decides what the text holds and what it can do. Every
+/// owner validates the same way and has `try_make(owner)`, `into_inner`,
+/// `as_str`, `as_bytes`, `len`, `is_empty`, `Deref<Target = str>`,
+/// `AsRef<str>`, `Borrow<str>`, `Display`, `Debug`, `Eq`, `Ord`, `Hash`,
+/// `Clone`, Serde's `Serialize`, friends, and the literal macro.
+///
+/// - `String`: everything else below, including `capacity`, `into_bytes`,
+///   `map`, `+`, and the checked edits (`try_push` … `try_pop`).
+/// - `Box<str>` and `Arc<str>`: `try_from_str`, `FromStr`, `Deserialize`
+///   (through a `String`, without Serde's `rc` feature), and a non-`const`
+///   `Default`; no edits, no `capacity`, no `EMPTY`. An `Arc<str>` clone
+///   shares the allocation, and its reads are not `const`.
+/// - `&'static str`: `Copy`, `EMPTY`, and `try_make` `const` on stable
+///   (`konst_try_make`, on under `konst = stable`), so the literal macro
+///   yields a constant; no `FromStr`, `try_from_str`, or `Deserialize` (the
+///   input does not live for `'static`): `with = serde` generates
+///   `Serialize` only.
+///
+/// What an owner cannot have is off by default; asking for it (`with =
+/// from_str`, a `konst_*` it cannot make `const`) is an error. Typekin never
+/// drops `const` because of what validation calls: a `&'static str` text's
+/// `valid` callbacks must be `const fn`s (or `without = konst_try_make`),
+/// and `parsed` beside its `const` `try_make` is an error. A `typekin`
+/// friend converts the source's value to the target's owner: moved for the
+/// same owner, else copied or converted by `From`; a `&'static str` target
+/// of an owned source fails to compile.
+///
+/// ```
+/// use std::sync::Arc;
+///
+/// #[typekin::text(domain = {"draft", "final"})]
+/// struct Stage(&'static str);
+///
+/// const DRAFT: Stage = stage!("draft");
+///
+/// #[typekin::text(len = 1..=64, friend = typekin _(Stage) -> Make)]
+/// struct Label(Box<str>);
+///
+/// #[typekin::text(len = 1..=64)]
+/// struct Shared(Arc<str>);
+///
+/// fn main() {
+///     let copy = DRAFT;
+///     assert_eq!((DRAFT.as_str(), copy.len()), ("draft", 5));
+///     assert_eq!(Label::of(DRAFT).as_str(), "draft");
+///     let shared: Shared = "a".parse().unwrap();
+///     assert_eq!(shared.clone().into_inner(), shared.into_inner());
+/// }
+/// ```
 ///
 /// # Configuration
 ///
@@ -1454,13 +1548,13 @@ pub fn packed(
 /// `Self`, an explicit conversion, and a friend without `Make` are errors.
 ///
 /// `without = fn_NAME` removes one generated function that forwards to
-/// `String` (`fn_len`, `fn_try_push`); naming a function the type does not
+/// the owner (`fn_len`, `fn_try_push`); naming a function the type does not
 /// generate is an error. The generated traits do not use these functions.
 ///
 /// `#[derive(Default)]` written below `#[typekin::text(..)]` is consumed:
-/// typekin removes it from the derive list and generates `Default` and
-/// `pub const EMPTY: Self` itself, both the empty `String` without a runtime
-/// check. It is accepted without validation, with a `domain` that holds
+/// typekin removes it from the derive list and generates `Default` and,
+/// for a `String` or `&'static str`, `pub const EMPTY: Self` itself, both
+/// the empty text without a runtime check. It is accepted without validation, with a `domain` that holds
 /// `""`, or with declarative constraints whose `len` admits it; a domain
 /// without `""`, such a `len`, `parsed`, and a `valid` callback are errors.
 /// Written above the attribute, the derive runs before typekin sees the

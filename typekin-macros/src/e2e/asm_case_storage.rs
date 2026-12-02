@@ -243,8 +243,10 @@ pub static GAUGE_TABLE: [u32; 1001] = {
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn raw_gauge_index(gauge: u32) -> u32 {
-    // SAFETY: the caller passes a value in `1..=1000`.
-    unsafe { assert_unchecked((1..=1000).contains(&gauge)) };
+    // SAFETY: the caller passes a value in `1..=1000`. The hull is two
+    // compares, not `RangeInclusive::contains`, which opt-level z leaves
+    // as a call, so the assumption would state nothing.
+    unsafe { assert_unchecked((1 <= gauge) & (gauge <= 1000)) };
     return GAUGE_TABLE[gauge as usize];
 }
 
@@ -261,7 +263,7 @@ pub extern "C" fn raw_gauge_divisor(
     gauge: u32,
 ) -> u32 {
     // SAFETY: the caller passes a value in `1..=1000`.
-    unsafe { assert_unchecked((1..=1000).contains(&gauge)) };
+    unsafe { assert_unchecked((1 <= gauge) & (gauge <= 1000)) };
     return value / gauge;
 }
 
@@ -278,7 +280,7 @@ pub extern "C" fn wrapped_gauge_divisor(
 #[inline(never)]
 pub extern "C" fn raw_gauge_halve(gauge: u32) -> u32 {
     // SAFETY: the caller passes a value in `1..=1000`.
-    unsafe { assert_unchecked((1..=1000).contains(&gauge)) };
+    unsafe { assert_unchecked((1 <= gauge) & (gauge <= 1000)) };
     return gauge / 2 + 1;
 }
 

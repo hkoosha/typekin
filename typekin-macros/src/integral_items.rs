@@ -1088,38 +1088,10 @@ impl Maker {
         item: impl Fn(TokenStream, TokenStream) -> TokenStream,
         optional: bool,
     ) -> TokenStream {
-        let repr = self.repr();
-        let ends = Width::ALL.map(|width| {
-            let (lo, hi) = hulls[width.index()];
-            let ty = repr.at(width);
-            return (Extreme::of(lo, ty), Extreme::of(hi, ty));
-        });
-        return by_width_grouped(ends)
+        return by_width_grouped(self.hull_ends(hulls))
             .into_iter()
-            .map(|(cfg, (lo, hi))| {
-                let below = (lo != Extreme::Min).then(|| {
-                    let lo = self.extreme_tokens(lo);
-                    quote! {
-                        if raw < #lo {
-                            #lo
-                        }
-                        else
-                    }
-                });
-                let above = (hi != Extreme::Max).then(|| {
-                    let hi = self.extreme_tokens(hi);
-                    quote! {
-                        if raw > #hi {
-                            #hi
-                        }
-                        else
-                    }
-                });
-                let clamp = quote! {
-                    let raw = #below #above {
-                        raw
-                    };
-                };
+            .map(|(cfg, ends)| {
+                let clamp = self.clamp_statement(ends);
                 let on_invalid = match optional {
                     true => OnInvalid::None,
                     false => OnInvalid::Panic(CLAMP_VIOLATED.to_string()),
@@ -1136,6 +1108,80 @@ impl Maker {
                 };
             })
             .merged();
+    }
+
+    /// `value`, a raw result, saturated into the accepted domain (ADR
+    /// 0055): clamped to its hull at each pointer width (`saturation`);
+    /// `value` itself without a domain, whose hull is the raw type's.
+    pub(crate) fn clamped_to_domain(
+        &self,
+        value: TokenStream,
+    ) -> TokenStream {
+        let Some(hulls) = &self.saturation
+        else {
+            return value;
+        };
+        let clamps = by_width_grouped(self.hull_ends(hulls)).into_iter().map(
+            |(cfg, ends)| {
+                let clamp = self.clamp_statement(ends);
+                return quote! {
+                    #cfg
+                    #clamp
+                };
+            },
+        );
+        return quote! {
+            {
+                let raw = #value;
+                #(#clamps)*
+                raw
+            }
+        };
+    }
+
+    /// The ends of `hulls` at each pointer width, as the raw type spells
+    /// them there.
+    fn hull_ends(
+        &self,
+        hulls: &[(Int, Int); Width::COUNT],
+    ) -> [(Extreme, Extreme); Width::COUNT] {
+        let repr = self.repr();
+        return Width::ALL.map(|width| {
+            let (lo, hi) = hulls[width.index()];
+            let ty = repr.at(width);
+            return (Extreme::of(lo, ty), Extreme::of(hi, ty));
+        });
+    }
+
+    /// `let raw = ..;`: `raw` clamped into `lo..=hi`, without the test of
+    /// an end that is the raw type's own, so it stays `const`.
+    fn clamp_statement(
+        &self,
+        (lo, hi): (Extreme, Extreme),
+    ) -> TokenStream {
+        let below = (lo != Extreme::Min).then(|| {
+            let lo = self.extreme_tokens(lo);
+            quote! {
+                if raw < #lo {
+                    #lo
+                }
+                else
+            }
+        });
+        let above = (hi != Extreme::Max).then(|| {
+            let hi = self.extreme_tokens(hi);
+            quote! {
+                if raw > #hi {
+                    #hi
+                }
+                else
+            }
+        });
+        return quote! {
+            let raw = #below #above {
+                raw
+            };
+        };
     }
 
     /// An extreme as `FIRST`, `MIN`, and `MAX` spell it.
@@ -1336,9 +1382,10 @@ impl Maker {
         };
     }
 
-    /// The constructor of results a closure proof shows valid (`_proven`).
+    /// The constructor of results a closure proof, or saturation into the
+    /// domain, shows valid (`_proven`).
     pub(crate) fn make_proven(&self) -> TokenStream {
-        if !self.proofs_available() {
+        if !self.has_proven() {
             return TokenStream::new();
         }
 

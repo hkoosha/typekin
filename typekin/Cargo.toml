@@ -20,7 +20,8 @@ rt = ["dep:typekin-rt"]
 rt_nightly = ["rt", "typekin-rt/nightly"]
 # The runtime's float math from `std`: `float_math` on stable, `math = std`.
 rt_std = ["rt", "typekin-rt/std"]
-# The runtime's text traits: `text` with `rt`.
+# The runtime's `String` text traits, `TextString` and `TextEdit`: a
+# `String` `text` with `rt`.
 rt_alloc = ["rt", "typekin-rt/alloc"]
 # The runtime's Serde helpers: `with = serde` with `rt`.
 rt_serde = ["rt", "typekin-rt/serde"]

@@ -52,6 +52,9 @@ pub(crate) enum Arithmetic {
     PrimitiveWrapping,
     WrapperWrapping,
     Checked,
+    /// The primitive's `saturating_*`, then clamped to the hull of the
+    /// accepted domain: every result is valid (ADR 0055).
+    Saturating,
 }
 
 impl Arithmetic {
@@ -61,7 +64,10 @@ impl Arithmetic {
     pub(crate) fn konst(self) -> Self {
         return match self {
             Self::WrapperWrapping => Self::PrimitiveWrapping,
-            Self::Primitive | Self::PrimitiveWrapping | Self::Checked => self,
+            Self::Primitive
+            | Self::PrimitiveWrapping
+            | Self::Checked
+            | Self::Saturating => self,
         };
     }
 }
@@ -95,7 +101,7 @@ pub(crate) struct ProfileSpec {
 }
 
 /// Every profile's row, at its kind's index.
-const PROFILES: [ProfileSpec; 10] = [
+const PROFILES: [ProfileSpec; 11] = [
     ProfileSpec {
         kind: ProfileKind::Int,
         arithmetic: Some(Arithmetic::Primitive),
@@ -250,6 +256,23 @@ const PROFILES: [ProfileSpec; 10] = [
         precedes: false,
         entry_only: true,
     },
+    // Arithmetic that saturates at the accepted domain's bounds: `+`, `-`,
+    // `*`, `/`, and `Neg`, never `%` or a bitwise operator (ADR 0055).
+    ProfileSpec {
+        kind: ProfileKind::Saturating,
+        arithmetic: Some(Arithmetic::Saturating),
+        preset_off: &[
+            IntegralFlag::UNSATURATED,
+            IntegralFlag::SATURATING_OFF,
+        ],
+        preset_on: &[],
+        float: false,
+        facet: true,
+        wrapping_storage: false,
+        circular: false,
+        precedes: false,
+        entry_only: false,
+    },
 ];
 
 // Every row of `PROFILES` is at its kind's index.
@@ -274,6 +297,7 @@ pub(crate) enum ProfileKind {
     Counter,
     Limit,
     Version,
+    Saturating,
 }
 
 impl Named for ProfileKind {
@@ -288,6 +312,7 @@ impl Named for ProfileKind {
         (Self::Counter, "counter"),
         (Self::Limit, "limit"),
         (Self::Version, "version"),
+        (Self::Saturating, "saturating"),
     ];
 
     fn index(self) -> usize {
@@ -695,6 +720,18 @@ impl Slots {
         op: Op,
     ) -> &[Slot] {
         return self.rows.get(&op).map(Vec::as_slice).unwrap_or_default();
+    }
+
+    /// Whether some slot computes with `arithmetic`.
+    pub(crate) fn uses(
+        &self,
+        arithmetic: Arithmetic,
+    ) -> bool {
+        return self
+            .rows
+            .values()
+            .flatten()
+            .any(|it| it.arithmetic == arithmetic);
     }
 
     pub(crate) fn set(

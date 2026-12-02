@@ -23,6 +23,21 @@ mod tests {
         return this.unwrap_err();
     }
 
+    /// The error of expanding `source` under the text configuration
+    /// `input`.
+    fn text_expansion_error(
+        input: &str,
+        source: &str,
+    ) -> syn::Error {
+        let config = syn::parse_str::<crate::text::Cfg>(input);
+        assert!(config.is_ok(), "{input}");
+        let item = syn::parse_str::<syn::ItemStruct>(source);
+        assert!(item.is_ok(), "{source}");
+        let expansion = crate::text::ekran(config.unwrap(), item.unwrap());
+        assert!(expansion.is_err(), "{input}: {source}");
+        return expansion.unwrap_err();
+    }
+
     #[test]
     fn rt_path_needs_rt() {
         let input = "rt_path = crate::kin";
@@ -194,7 +209,7 @@ mod tests {
     #[test]
     fn text_removal_under_rt_is_rejected() {
         let it = "with = rt, without = fn_try_push";
-        let this = text_error(it);
+        let this = text_expansion_error(it, "struct Note(String);");
         assert_eq!(
             this.to_string(),
             "under `rt`, `try_push` is a method of the runtime's `TextEdit`, \
@@ -205,11 +220,32 @@ mod tests {
     #[test]
     fn text_read_removal_under_rt_names_text() {
         let it = "with = rt, without = fn_len";
-        let this = text_error(it);
+        let this = text_expansion_error(it, "struct Note(Box<str>);");
         assert_eq!(
             this.to_string(),
             "under `rt`, `len` is a method of the runtime's `Text`, which \
             `without` cannot remove",
+        );
+    }
+
+    #[test]
+    fn text_string_read_removal_under_rt_names_text_string() {
+        let it = "with = rt, without = fn_capacity";
+        let this = text_expansion_error(it, "struct Note(String);");
+        assert_eq!(
+            this.to_string(),
+            "under `rt`, `capacity` is a method of the runtime's \
+            `TextString`, which `without` cannot remove",
+        );
+    }
+
+    #[test]
+    fn text_removal_of_a_string_read_under_rt_needs_a_string() {
+        let it = "with = rt, without = fn_capacity";
+        let this = text_expansion_error(it, "struct Note(&'static str);");
+        assert_eq!(
+            this.to_string(),
+            "`fn_capacity` removes nothing: no generated function `capacity`",
         );
     }
 

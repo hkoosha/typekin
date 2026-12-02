@@ -599,6 +599,126 @@ mod tests {
 }
 
 #[cfg(test)]
+mod owners {
+    use crate::text::{
+        Cfg,
+        ekran,
+    };
+
+    /// The error of expanding `source` under `input`, and the column of
+    /// its span.
+    fn owner_error(
+        input: &str,
+        source: &str,
+    ) -> (String, usize) {
+        let config = syn::parse_str::<Cfg>(input);
+        assert!(config.is_ok(), "{input}");
+        let item = syn::parse_str::<syn::ItemStruct>(source);
+        assert!(item.is_ok(), "{source}");
+        let expansion = ekran(config.unwrap(), item.unwrap());
+        assert!(expansion.is_err(), "{input}: {source}");
+        let error = expansion.unwrap_err();
+        return (error.to_string(), error.span().start().column);
+    }
+
+    #[test]
+    fn unknown_field_type_names_the_owners() {
+        let source = "struct Tag(Rc<str>);";
+        let (message, column) = owner_error("", source);
+        assert_eq!(
+            message,
+            "expected a tuple struct with exactly one String, Box<str>, \
+            Arc<str>, or &'static str field",
+        );
+        assert_eq!(column, source.find("Rc").unwrap(), "{source}");
+    }
+
+    #[test]
+    fn static_str_rejects_from_str() {
+        let input = "with = from_str";
+        let (message, column) = owner_error(input, "struct Tag(&'static str);");
+        assert_eq!(
+            message,
+            "`&'static str` text cannot implement `FromStr`: the input does \
+            not live for `'static`",
+        );
+        assert_eq!(column, input.find("from_str").unwrap(), "{input}");
+    }
+
+    #[test]
+    fn arc_str_rejects_const_reads() {
+        let input = "with = konst_text_access";
+        let (message, column) = owner_error(input, "struct Tag(Arc<str>);");
+        assert_eq!(
+            message,
+            "`Arc<str>` text cannot have `konst_text_access`: reading an \
+            `Arc<str>` is not const",
+        );
+        assert_eq!(column, input.find("konst_text_access").unwrap(), "{input}");
+    }
+
+    #[test]
+    fn box_str_rejects_const_ingress() {
+        let input = "with = konst_text";
+        let (message, _) = owner_error(input, "struct Tag(Box<str>);");
+        assert_eq!(
+            message,
+            "`Box<str>` text cannot have `konst_text`: a `Box<str>` has no \
+            const destructor",
+        );
+    }
+
+    #[test]
+    fn box_str_rejects_const_default() {
+        let input = "with = konst_default";
+        let (message, _) = owner_error(input, "struct Tag(Box<str>);");
+        assert_eq!(
+            message,
+            "`Box<str>` text cannot have `konst_default`: a `Box<str>` has \
+            no const destructor",
+        );
+    }
+
+    #[test]
+    fn string_rejects_stable_const_try_make() {
+        let input = "with = konst_try_make";
+        let (message, _) = owner_error(input, "struct Tag(String);");
+        assert_eq!(
+            message,
+            "`String` text cannot have `konst_try_make`: a `String` has no \
+            const destructor on stable; its `try_make` is const by \
+            `konst_text`",
+        );
+    }
+
+    #[test]
+    fn static_str_rejects_parsed_beside_const_try_make() {
+        let input = "parsed = u16";
+        let (message, column) =
+            owner_error(input, "struct Port(&'static str);");
+        assert_eq!(
+            message,
+            "`parsed` calls `FromStr`, which is not const, and a `&'static \
+            str` text's `try_make` is const by `konst_try_make`; add \
+            `without = konst_try_make`",
+        );
+        assert_eq!(column, input.find("u16").unwrap(), "{input}");
+    }
+
+    #[test]
+    fn static_str_accepts_parsed_without_const_try_make() {
+        let input = "parsed = u16, without = konst_try_make";
+        let config = syn::parse_str::<Cfg>(input);
+        assert!(config.is_ok(), "{input}");
+        let source = "struct Port(&'static str);";
+        let item = syn::parse_str::<syn::ItemStruct>(source);
+        assert!(item.is_ok(), "{source}");
+        let expansion = ekran(config.unwrap(), item.unwrap());
+        assert!(expansion.is_ok(), "{input}");
+    }
+}
+
+#[cfg(test)]
 mod typekin_friends {
     use crate::text::{
         Cfg,

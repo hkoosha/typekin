@@ -121,10 +121,8 @@ impl Maker {
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Iterator]);
         let start = self.storage.extract(quote! { start.0 });
         let end = self.storage.extract(quote! { end.0 });
-        let (Some(forward), Some(backward)) = (
-            self.step_direction("forward"),
-            self.step_direction("backward"),
-        )
+        let (Some(forward), Some(backward)) =
+            (self.step_direction(true), self.step_direction(false))
         else {
             return TokenStream::new();
         };
@@ -150,21 +148,28 @@ impl Maker {
         );
     }
 
-    /// `Step`'s methods in `direction` (`forward` or `backward`), each a
-    /// step by a count: the checked and overflowing ones, then the one that
-    /// overflows as the profile's arithmetic does. `Step` fixes their
-    /// outputs: `None` where a step could fail and may not panic.
+    /// `Step`'s methods in one direction (`forward`, else `backward`),
+    /// each a step by a count: the checked and overflowing ones, then the
+    /// one that overflows as the profile's arithmetic does. `Step` fixes
+    /// their outputs: `None` where a step could fail and may not panic.
     fn step_direction(
         &self,
-        direction: &str,
+        forward: bool,
     ) -> Option<TokenStream> {
         let panic_at = self.ctx.cfg.wide.panic_at;
+        let direction = match forward {
+            true => "forward",
+            false => "backward",
+        };
         let plain = format_ident!("{}", direction);
         let checked = format_ident!("{}_checked", direction);
         let overflowing = format_ident!("{}_overflowing", direction);
         let stepped = self.compute(OpRef::Step(&checked));
         let wrapped = self.compute(OpRef::Step(&overflowing));
-        let fixed = self.compute(OpRef::StepOrPanic(&plain));
+        let fixed = self.compute(OpRef::StepOrPanic {
+            direction: &plain,
+            forward,
+        });
         let translation = translate(stepped.fails, panic_at, true)?;
         let fixed_translation = translate(fixed.fails, panic_at, true)?;
         let constructed =

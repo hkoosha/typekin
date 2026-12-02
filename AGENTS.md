@@ -7,9 +7,9 @@ newtypes, capability protocols, and marker hierarchies. Wrappers are transparent
 by default:
 
 - `integral` and its fixed-profile entry points `int`, `circular`, `delta`,
-  `sequential`, `wrapping`, `point`, `nominal`, `counter`, `limit`, and
-  `version`: integer newtypes, validation, conversions, math, and bitwise
-  operations.
+  `sequential`, `wrapping`, `point`, `nominal`, `counter`, `limit`,
+  `saturating`, and `version`: integer newtypes, validation, conversions, math,
+  and bitwise operations.
 - `float` (and `point` on an `f32`/`f64` field): float newtypes sharing the
   integral configuration, with float-correct NaN, totality, and conversion
   semantics.
@@ -18,10 +18,10 @@ by default:
 - `packed`: a named-field struct as a transparent unsigned integer whose fields
   are typed bit windows (`#[bits(LO..HI)]`, `#[bit(N)]`), with a generated
   `{Type}Values` struct for `make` and `fields`.
-- `text`: validated `String` newtypes, using `std` or `alloc` paths as
-  configured, with literal domains, declarative constraints (`len`, `chars`,
-  `forbid`, `allow`, `case`), `parsed = T`, and a compile-time-checked literal
-  macro.
+- `text`: validated text newtypes over a `String`, `Box<str>`, `Arc<str>`, or
+  `&'static str` (ADR 0056), using `std` or `alloc` paths as configured, with
+  literal domains, declarative constraints (`len`, `chars`, `forbid`, `allow`,
+  `case`), `parsed = T`, and a compile-time-checked literal macro.
 - `duration`: a `core::time::Duration` newtype held as a whole number of one
   unit, its domain written in counts of that unit.
 - `bytes`: a `[u8; N]` newtype written as fixed-width hex.
@@ -53,7 +53,8 @@ empty `[workspace]` table so they stay outside the workspace.
 - `src/lib.rs`: proc-macro entry points.
 - `src/{integral,bitflag,packed,text,duration,bytes,friendship}.rs`: parsing and
   emission for each macro family (`text_constraints.rs` holds text's declarative
-  constraints: their parsing, character sets, and emitted scan).
+  constraints: their parsing, character sets, and emitted scan; `text_owner.rs`
+  its owners, `TextOwner`, with every capability that differs between them).
   `src/integral.rs` holds the integral entry (`ekran`, `ekran_with`), the target
   and storage model, and the emitter orchestration; its siblings hold the rest:
   `integral_cfg.rs` (configuration, the wrapper-wide settings `WrapperWide`,
@@ -107,8 +108,9 @@ empty `[workspace]` table so they stay outside the workspace.
 - `src/zz_hide.rs`: `hide_in` parsing, path re-anchoring, and module wrapping.
 - `src/zz_lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export
   shape, guard, and arms.
-- `src/zz_methods_text.rs`: text's `String` methods as one table (`TextSite`):
-  the inline forwards and the runtime's `Text` and `TextEdit` defaults are
+- `src/zz_methods_text.rs`: text's methods as one table (`TextSite`), in groups
+  (`TextGroup`: every owner's reads, a `String`'s reads, its edits): the inline
+  forwards and the runtime's `Text`, `TextString`, and `TextEdit` defaults are
   instances of it. `src/zz_methods_duration.rs` (the operations of `duration`
   and the body of their `checked_*` forms) and `src/zz_hex_bytes.rs` (the hex
   codec of `bytes`) serve their families and the runtime's `UnitDuration` and
@@ -124,8 +126,8 @@ empty `[workspace]` table so they stay outside the workspace.
   `src/zz_rt_engines.rs` names the proof engines' items in the runtime and emits
   an `rt` target's imports of them. `src/zz_rt_gen.rs`, `src/zz_rt_gen_num.rs`
   (the primitive layer `typekin::rt::num`), `src/zz_rt_gen_wrap.rs` (the wrapper
-  traits: `CoreInt`, …, `TryIntoPrim`, `Counter`, `Text`, `TextEdit`),
-  `src/zz_rt_gen_engines.rs` (`rt::within`, `rt::rescale`),
+  traits: `CoreInt`, …, `TryIntoPrim`, `Counter`, `Text`, `TextString`,
+  `TextEdit`), `src/zz_rt_gen_engines.rs` (`rt::within`, `rt::rescale`),
   `src/zz_rt_gen_flags.rs` (`FlagEnum`, `FlagSet`, `rt::flags`), and
   `src/zz_rt_gen_serde.rs` (`rt::serde`), all test-only, render
   `typekin-rt/src/zz_gen_*.rs` from typekin's tables and files; the unit test
@@ -364,8 +366,9 @@ empty `[workspace]` table so they stay outside the workspace.
   `try_make` does, a reason forgotten rather than dropped) returns
   `Option<__{Type}Literal>`, a proof with a private field declared beside the
   type; a `const _` item checks it for `cargo check`, an inline `const` block
-  yields it, and `__typekin_literal_proven` builds the `String` from it at
-  runtime behind a `debug_assert!`.
+  yields it, and `__typekin_literal_proven` builds the owner from it behind a
+  `debug_assert!`: at runtime, or for a `&'static str` text as a `const fn` (by
+  `konst_try_make`), so `name!("lit")` is then a constant (ADR 0056).
 - Float domains use float constants (`fNN::MAX`, `fNN::consts::PI`, emitted
   through `::core`). Ranges, rosters, and multiples reject NaN; complement is
   taken within the type, so `!{0.5}` admits NaN. A domain that rejects NaN
@@ -382,20 +385,34 @@ empty `[workspace]` table so they stay outside the workspace.
   value; `try_map` validates only the final mapped value, while `map` panics on
   failure.
 - `text` must not expose `DerefMut`, `AsMut<str>`, `&mut String`, or another
-  alias that can leave a live wrapper invalid. Checked mutation consumes the
+  alias that can leave a live wrapper invalid, whatever its owner. Checked
+  mutation (a `String` text only: `map`, `+`, `try_push` …) consumes the
   wrapper, mutates its `String`, validates, and returns `Result`; on error it
   drops the candidate rather than returning or restoring the original. String
   operations can still panic on invalid indices or UTF-8 boundaries.
+- A text's owner (`TextOwner`, ADR 0056) is decided once from the field type,
+  and every capability that differs is a row field or method of it, never a
+  `match` on the field type in an emitter: `Box<str>` and `Arc<str>` have no
+  edits, `capacity`, `into_bytes`, or `EMPTY`; `&'static str` is `Copy` and has
+  no `FromStr`, `try_from_str`, `From<&str>`, or `Deserialize` (Serde generates
+  `Serialize` only). What an owner cannot have is off by default, and an
+  explicit `with` of it (`from_str`, a `konst_*` the owner cannot make `const`:
+  `TextOwner::konst_refusal`) is an error at the flag. A `&'static str` text's
+  `try_make`, `is_valid`, `into_inner`, and literal constructor are `const` by
+  `konst_try_make` (stable, on under `konst = stable`), so its literal macro
+  yields a constant; `parsed` beside it is an error, a non-`const` callback
+  rustc's.
 - A text item's own `#[derive(Default)]` (written below the attribute; bare or
   `core`/`std::default::Default`) is consumed (`zz_lib::take_derive`): a derive
   inside the private module would build `""` without validation. typekin
-  generates `Default` and `pub const EMPTY: Self` as the empty `String` without
-  a runtime check, decided at expansion: allowed without validation or with a
-  `domain` holding `""`, an error at `Default` otherwise, and always an error
-  with `valid` callbacks. For those, the opt-in `with = default_or_panic`
-  (instead of the derive) generates a `Default` that runs the callbacks on `""`
-  inline and panics on rejection, without `EMPTY`; beside the derive or without
-  callbacks it is an error.
+  generates `Default` as the owner's empty text without a runtime check, and
+  `pub const EMPTY: Self` where that is a constant (`String`, `&'static str`; a
+  `Box<str>` or `Arc<str>` `Default` allocates and is never `const`), decided at
+  expansion: allowed without validation or with a `domain` holding `""`, an
+  error at `Default` otherwise, and always an error with `valid` callbacks. For
+  those, the opt-in `with = default_or_panic` (instead of the derive) generates
+  a `Default` that runs the callbacks on `""` inline and panics on rejection,
+  without `EMPTY`; beside the derive or without callbacks it is an error.
 - An integral or float item's own `#[derive(Default)]` is consumed the same way
   (`Cfg::derived_default`, checked in `settle_default` once the domain is
   resolved): typekin generates `Default` from the primitive's default (`0`,
@@ -435,8 +452,11 @@ empty `[workspace]` table so they stay outside the workspace.
   per-conjunct `__TYPEKIN_IMPLIED_{n}` constants) and validates the rest; with
   `via Bar` the friend converts into `Bar` with `Into` and `Bar`'s published
   domain is read. Text `typekin` friends (`-> Make` only, `Source` a typekin
-  text type) convert through `Source::into_inner` and skip the implied part of
-  validation when every literal of the source's domain
+  text type) convert through `Source::into_inner`, then to the target's owner
+  (the private `TextOwnerInto`: moved for the same owner, else `From` or a copy
+  through `&str`; an owned source of a `&'static str` target fails a `const`
+  check on its published `__TYPEKIN_TEXT_V1_OWNER`), and skip the implied part
+  of validation when every literal of the source's domain
   (`__TYPEKIN_TEXT_V1_VALUES`) lies in the target's literal domain, or when the
   source's published length and characters (`__TYPEKIN_TEXT_V1_LENGTH`,
   `__TYPEKIN_TEXT_V1_CHARS`) or literals satisfy the target's declarative
@@ -553,6 +573,19 @@ empty `[workspace]` table so they stay outside the workspace.
   selected arithmetic policy; `nominal` keeps only identity (construction,
   `raw()`, `Eq`, `Hash`) and cannot be a facet. Fixed-profile entry points do
   not accept `profile`; only `circular` accepts `precedes` directly.
+- `saturating` (ADR 0055; root and facets, integers only) saturates `+`, `-`,
+  `*`, `/`, their assignments, and `Neg` at the accepted domain's bounds:
+  `Maker::compute` writes the primitive's `saturating_*`, then a clamp to the
+  hull per pointer width (`Maker::saturation`, `clamped_to_domain`; the test of
+  an end that is the raw type's own is left out), and the result builds through
+  `_proven` at every `panic_at` level, so the form is never a `Result` except
+  for a division whose divisor may be 0 (a same-type divisor of a domain without
+  0 may not), which fails as division does. The accepted domain must be one
+  interval at every width without `valid` callbacks (an error at the first
+  callback, else the domain). Its preset turns off `%` and the bitwise operators
+  (`UNSATURATED`), whose explicit request is an error, and what `sequential`
+  turns off besides (`SATURATING_OFF`). `checked_*` forms keep core's checked
+  arithmetic and validate; `range` stops at the raw type's ends.
 - `counter` is `sequential` without `+`, `-`, and `Neg`, and its preset turns on
   `first`, `fn_next`, `fn_saturating_next`, and `fn_checked_next` (a profile's
   `preset_on`), which any linear profile may also enable; circular profiles deny
@@ -618,15 +651,15 @@ empty `[workspace]` table so they stay outside the workspace.
   invalid, `None` no result); `Maker::compute` checks `sequential` always,
   division from `overflow`, overflow at `nothing`. Every operation result is
   validated (no closure proofs, no `_proven`, no `_or_panic` on validated
-  types). A function never changes its signature with the level: one that would
-  have to panic is omitted (`translate` returns `None`: `of` over every friend,
-  leaving `try_of`, which every level has; `map`, assignments, validated
-  `core_*` and `float_math` forwards, `ilog*` where division is checked), and
-  `Sum`/`Product` are impls on the `Result`. A `Within` friend's `make` cannot
-  fail (a `via` friend's included), so `of` stays for them: the protocol then
-  declares a `Within` trait whose `make` builds through `_within`, while `Make`
-  has `try_make` alone. Explicit assignments, `proven`/`prove`, and `float_math`
-  are errors.
+  types), except a `saturating` one, which is never invalid (above). A function
+  never changes its signature with the level: one that would have to panic is
+  omitted (`translate` returns `None`: `of` over every friend, leaving `try_of`,
+  which every level has; `map`, assignments, validated `core_*` and `float_math`
+  forwards, `ilog*` where division is checked), and `Sum`/`Product` are impls on
+  the `Result`. A `Within` friend's `make` cannot fail (a `via` friend's
+  included), so `of` stays for them: the protocol then declares a `Within` trait
+  whose `make` builds through `_within`, while `Make` has `try_make` alone.
+  Explicit assignments, `proven`/`prove`, and `float_math` are errors.
 - `enforcement = lax | invariant | strict` (wrapper-wide, default `invariant`;
   integral, float, text; the bitflag root forwards it, packed accepts it as a
   no-op) says who checks a failure that panics. `invariant`: rustc's checks
@@ -711,11 +744,12 @@ empty `[workspace]` table so they stay outside the workspace.
 ### Keep wrappers zero-cost
 
 - Annotated integral, float, and text tuple structs have exactly one field: a
-  primitive integer, `f32`/`f64`, and an unqualified `String`, respectively.
-  Generic integral and float declarations require a private value field and gain
-  private zero-sized marker fields in generated code. Preserve their generic
-  identity, bounds, variance, drop checking, and `Send`/`Sync` behavior without
-  imposing extra marker bounds on generated `Copy` or `Clone`.
+  primitive integer, `f32`/`f64`, and an unqualified `String`, `Box<str>`,
+  `Arc<str>`, or `&'static str`, respectively. Generic integral and float
+  declarations require a private value field and gain private zero-sized marker
+  fields in generated code. Preserve their generic identity, bounds, variance,
+  drop checking, and `Send`/`Sync` behavior without imposing extra marker bounds
+  on generated `Copy` or `Clone`.
 - Preserve transparent representation by default and honor `without = repr`.
   Generated wrappers must add no runtime state.
 - `unsafe_code = allow | deny` (wrapper-wide) decides whether generated code
@@ -761,8 +795,10 @@ empty `[workspace]` table so they stay outside the workspace.
   explicitly choose `none`, `stable`, or `nightly`.
 - Integral and bitflag `stable` enable stable validation and value operations;
   `nightly` enables const trait implementations and nightly-only integer
-  operations. Text `stable` enables read-only accessors, while `nightly` enables
-  supported owned operations. Individual `konst_*` flags override each master.
+  operations. Text `stable` enables read-only accessors (and a `&'static str`
+  text's `try_make` by `konst_try_make`), while `nightly` enables supported
+  owned operations; an owner's `konst_refusal` turns off what it cannot make
+  `const`. Individual `konst_*` flags override each master.
 - Bitflag forwards its const configuration to its generated integral value.
   Nested integral `konst = ...` is rejected; matching `konst_*` flags are
   accepted and conflicting ones are errors at those flags.
@@ -826,10 +862,12 @@ empty `[workspace]` table so they stay outside the workspace.
   without `Ord`, `FloatMathStd` under `math = std`), and float math needs the
   runtime's `std` feature on stable (`rt_std`) or its `nightly` module, which
   reads `::core::fNN::math`.
-- Text implements `Text` (its field as `as_string`) and `TextEdit` (`STRICT`
-  under `enforcement = strict`) from the runtime's `alloc` feature (`rt_alloc`);
-  `try_construct` is `try_make`'s body, so the edits validate as the inline ones
-  do.
+- Text of every owner implements `Text` (its field as `as_str`; no runtime
+  feature), and a `String` text also `TextString` (its field as `as_string`) and
+  `TextEdit` (`STRICT` under `enforcement = strict`) from the runtime's `alloc`
+  feature (`rt_alloc`); `try_construct` is `try_make`'s body, so the edits
+  validate as the inline ones do. `konst_rt` is off for owners whose reads or
+  destructor are not `const` (`Box<str>`, `Arc<str>`).
 - A duration implements `UnitDuration` (every `checked_*` form; its operators
   stay generated) and bytes `HexBytes<N>` (the hex codec of `rt::hex` replaces
   the private helpers); their constructors and accessors stay inherent.

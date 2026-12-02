@@ -139,7 +139,7 @@ mod __port {
                 return {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 1 <= raw && raw <= 1023;
+                    let held = (1 <= raw) & (raw <= 1023);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -166,7 +166,7 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return if it >= 1 && it <= 1023 {
+                return if (it >= 1) & (it <= 1023) {
                     Ok(Self({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
@@ -183,7 +183,7 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u16) -> Self {
-                return if it >= 1 && it <= 1023 {
+                return if (it >= 1) & (it <= 1023) {
                     Self({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
@@ -199,7 +199,7 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
-                return if it >= 1 && it <= 1023 {
+                return if (it >= 1) & (it <= 1023) {
                     Ok(Self({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
@@ -219,7 +219,7 @@ mod __port {
             #[track_caller]
             pub(self) const fn _proven(it: u16) -> Self {
                 debug_assert!(
-                    ((it >= (1)) && (it <= (1023))),
+                    ((it >= (1)) & (it <= (1023))),
                     "typekin closure proof violated",
                 );
                 return Self({
@@ -234,7 +234,7 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u16) -> Option<Self> {
-                return if value >= 1 && value <= 1023 {
+                return if (value >= 1) & (value <= 1023) {
                     Some(Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -266,7 +266,7 @@ mod __port {
                     .field(&{
                         let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let held = 1 <= raw && raw <= 1023;
+                        let held = (1 <= raw) & (raw <= 1023);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -289,7 +289,7 @@ mod __port {
                     &{
                         let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let held = 1 <= raw && raw <= 1023;
+                        let held = (1 <= raw) & (raw <= 1023);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -317,7 +317,7 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             fn try_construct(it: u16) -> Result<Self, u16> {
-                return if it >= 1 && it <= 1023 {
+                return if (it >= 1) & (it <= 1023) {
                     Ok(Self({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
@@ -335,7 +335,7 @@ mod __port {
                 return {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 1 <= raw && raw <= 1023;
+                    let held = (1 <= raw) & (raw <= 1023);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -2024,7 +2024,7 @@ mod __retries {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 1 <= raw && raw <= 10 {
+            if (1 <= raw) & (raw <= 10) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
@@ -2281,7 +2281,7 @@ mod __retries {
                     raw
                 };
                 debug_assert!(
-                    ((raw >= (1)) && (raw <= (10))),
+                    ((raw >= (1)) & (raw <= (10))),
                     "typekin clamp violated",
                 );
                 return Self(match __RetriesStorage::__typekin_store(raw) {
@@ -2330,7 +2330,7 @@ mod __retries {
                     raw
                 };
                 debug_assert!(
-                    ((raw >= (1)) && (raw <= (10))),
+                    ((raw >= (1)) & (raw <= (10))),
                     "typekin clamp violated",
                 );
                 return Some(Self(
@@ -2346,7 +2346,7 @@ mod __retries {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it >= 1 && it <= 10 {
+                if (it >= 1) & (it <= 10) {
                     if let Some(value) = __RetriesStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
@@ -2357,7 +2357,7 @@ mod __retries {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it >= 1 && it <= 10 {
+                if (it >= 1) & (it <= 10) {
                     if let Some(value) = __RetriesStorage::__typekin_store(it) {
                         return Self(value);
                     }
@@ -2366,7 +2366,7 @@ mod __retries {
             }
             #[inline(always)]
             pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
-                if it >= 1 && it <= 10 {
+                if (it >= 1) & (it <= 10) {
                     if let Some(value) = __RetriesStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
@@ -2380,7 +2380,7 @@ mod __retries {
             #[track_caller]
             pub(self) const fn _proven(it: u8) -> Self {
                 debug_assert!(
-                    ((it >= (1)) && (it <= (10))),
+                    ((it >= (1)) & (it <= (10))),
                     "typekin closure proof violated",
                 );
                 return Self(match __RetriesStorage::__typekin_store(it) {
@@ -2405,7 +2405,7 @@ mod __retries {
                 let mut index = 0;
                 while index < 256 {
                     let value: u8 = index as u8;
-                    table[index] = value >= 1 && value <= 10;
+                    table[index] = (value >= 1) & (value <= 10);
                     index += 1;
                 }
                 Some(table)
@@ -2423,7 +2423,7 @@ mod __retries {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value >= 1 && value <= 10 {
+                if (value >= 1) & (value <= 10) {
                     if let Some(value) =
                         __RetriesStorage::__typekin_store(value)
                     {
@@ -2436,7 +2436,7 @@ mod __retries {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value >= 1 && value <= 10 {
+                if (value >= 1) & (value <= 10) {
                     if let Some(value) =
                         __RetriesStorage::__typekin_store(value)
                     {
@@ -2778,7 +2778,7 @@ mod __retries {
             };
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
-                if it >= 1 && it <= 10 {
+                if (it >= 1) & (it <= 10) {
                     if let Some(value) = __RetriesStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
@@ -2844,7 +2844,7 @@ mod __ticket {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 1 <= raw && raw <= 3 {
+            if (1 <= raw) & (raw <= 3) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
@@ -3102,7 +3102,7 @@ mod __ticket {
                     raw
                 };
                 debug_assert!(
-                    ((raw >= (1)) && (raw <= (3))),
+                    ((raw >= (1)) & (raw <= (3))),
                     "typekin clamp violated",
                 );
                 return Self(match __TicketStorage::__typekin_store(raw) {
@@ -3151,7 +3151,7 @@ mod __ticket {
                     raw
                 };
                 debug_assert!(
-                    ((raw >= (1)) && (raw <= (3))),
+                    ((raw >= (1)) & (raw <= (3))),
                     "typekin clamp violated",
                 );
                 return Some(Self(
@@ -3167,7 +3167,7 @@ mod __ticket {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it >= 1 && it <= 3 {
+                if (it >= 1) & (it <= 3) {
                     if let Some(value) = __TicketStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
@@ -3178,7 +3178,7 @@ mod __ticket {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _or_panic(it: u8) -> Self {
-                if it >= 1 && it <= 3 {
+                if (it >= 1) & (it <= 3) {
                     if let Some(value) = __TicketStorage::__typekin_store(it) {
                         return Self(value);
                     }
@@ -3187,7 +3187,7 @@ mod __ticket {
             }
             #[inline(always)]
             pub(self) const fn _try_make(it: u8) -> Result<Self, u8> {
-                if it >= 1 && it <= 3 {
+                if (it >= 1) & (it <= 3) {
                     if let Some(value) = __TicketStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
@@ -3201,7 +3201,7 @@ mod __ticket {
             #[track_caller]
             pub(self) const fn _proven(it: u8) -> Self {
                 debug_assert!(
-                    ((it >= (1)) && (it <= (3))),
+                    ((it >= (1)) & (it <= (3))),
                     "typekin closure proof violated",
                 );
                 return Self(match __TicketStorage::__typekin_store(it) {
@@ -3226,7 +3226,7 @@ mod __ticket {
                 let mut index = 0;
                 while index < 256 {
                     let value: u8 = index as u8;
-                    table[index] = value >= 1 && value <= 3;
+                    table[index] = (value >= 1) & (value <= 3);
                     index += 1;
                 }
                 Some(table)
@@ -3244,7 +3244,7 @@ mod __ticket {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value >= 1 && value <= 3 {
+                if (value >= 1) & (value <= 3) {
                     if let Some(value) = __TicketStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
@@ -3256,7 +3256,7 @@ mod __ticket {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value >= 1 && value <= 3 {
+                if (value >= 1) & (value <= 3) {
                     if let Some(value) = __TicketStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
@@ -3490,7 +3490,7 @@ mod __ticket {
             };
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
-                if it >= 1 && it <= 3 {
+                if (it >= 1) & (it <= 3) {
                     if let Some(value) = __TicketStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
@@ -4928,7 +4928,7 @@ mod __tag {
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return Self::try_make(String::from(value));
+                return Self::try_make(<String as From<&str>>::from(value));
             }
             #[inline(always)]
             pub fn map<F>(
@@ -4974,7 +4974,7 @@ mod __tag {
                     Self::is_valid(proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(String::from(proof.0));
+                return Self(<String as From<&str>>::from(proof.0));
             }
         }
         impl Typekin for Tag {
@@ -5005,6 +5005,12 @@ mod __tag {
             }
         }
         impl Text for Tag {
+            #[inline(always)]
+            fn as_str(&self) -> &str {
+                return self.0.as_str();
+            }
+        }
+        impl TextString for Tag {
             #[inline(always)]
             fn as_string(&self) -> &String {
                 return &self.0;
@@ -5040,7 +5046,7 @@ mod __tag {
         impl AsRef<[u8]> for Tag {
             #[inline(always)]
             fn as_ref(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
         }
         impl core::borrow::Borrow<str> for Tag {
@@ -5113,6 +5119,13 @@ mod __tag {
                 return value.into_inner();
             }
         }
+        impl core::str::FromStr for Tag {
+            type Err = ();
+            #[inline(always)]
+            fn from_str(text: &str) -> Result<Self, ()> {
+                return Self::try_make(<String as From<&str>>::from(text));
+            }
+        }
         impl core::fmt::Display for Tag {
             #[inline(always)]
             fn fmt(
@@ -5134,6 +5147,8 @@ mod __tag {
             #[doc(hidden)]
             pub const __TYPEKIN_TEXT_V1_CHARS: &'static [(u32, u32)] =
                 &[(0x0, 0x10FFFF)];
+            #[doc(hidden)]
+            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
         }
     };
 }
@@ -5228,7 +5243,7 @@ mod __window {
             #[doc = " The duration of `count` secs, when the domain admits the count."]
             #[inline(always)]
             pub const fn try_from_count(count: u64) -> Result<Self, u64> {
-                return if count >= 1 && count <= 60 {
+                return if (count >= 1) & (count <= 60) {
                     Ok(Self(Duration::from_secs(count)))
                 }
                 else {
@@ -5244,7 +5259,7 @@ mod __window {
                     return Err(value);
                 }
                 let count = secs;
-                if !(count >= 1 && count <= 60) {
+                if !((count >= 1) & (count <= 60)) {
                     return Err(value);
                 }
                 return Ok(Self(value));
@@ -5273,7 +5288,7 @@ mod __window {
                     count
                 };
                 debug_assert!(
-                    ((count >= (1)) && (count <= (60))),
+                    ((count >= (1)) & (count <= (60))),
                     "typekin clamp violated",
                 );
                 return Self(Duration::from_secs(count));
@@ -5300,7 +5315,7 @@ mod __window {
                     return Err(value);
                 }
                 let count = secs;
-                if !(count >= 1 && count <= 60) {
+                if !((count >= 1) & (count <= 60)) {
                     return Err(value);
                 }
                 return Ok(Self(value));
@@ -5323,7 +5338,7 @@ mod __window {
             }
             #[inline(always)]
             fn try_from_count(count: u64) -> Result<Self, u64> {
-                return if count >= 1 && count <= 60 {
+                return if (count >= 1) & (count <= 60) {
                     Ok(Self(Duration::from_secs(count)))
                 }
                 else {

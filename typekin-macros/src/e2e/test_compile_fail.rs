@@ -191,6 +191,11 @@ mod within {
     }
 
     #[test]
+    fn typekin_text_friend_rejects_an_owned_source_of_a_static_target() {
+        assert_rejected(&CHECKED, &TYPEKIN_TEXT_FRIEND_OWNED_SOURCE);
+    }
+
+    #[test]
     fn within_refutes_a_source_from_another_crate() {
         assert_rejected(&CHECKED, &WITHIN_OTHER_CRATE);
     }

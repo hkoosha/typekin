@@ -119,6 +119,14 @@ mod strict {
     }
 
     #[test]
+    #[should_panic(expected = "is not a char boundary")]
+    fn invariant_remove_leaves_the_index_to_string() {
+        let note = Note::try_from_str("aé").unwrap();
+        let inside = 2;
+        let _ = note.try_remove(inside);
+    }
+
+    #[test]
     fn index_message_is_published() {
         let this = messages::<StrictNote>();
         assert_eq!(

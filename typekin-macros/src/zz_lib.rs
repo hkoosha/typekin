@@ -355,7 +355,10 @@ impl Konsts {
         KonstRow::of(Self::TextFriendship, "text_friendship").text(),
         KonstRow::of(Self::TextFrom, "text_from").text(),
         KonstRow::of(Self::TryInto, "try_into").integral(),
-        KonstRow::of(Self::TryMake, "try_make").integral().stable(),
+        KonstRow::of(Self::TryMake, "try_make")
+            .integral()
+            .text()
+            .stable(),
         KonstRow::of(Self::Value, "value").integral().stable(),
         KonstRow::of(Self::Xor, "xor").integral(),
         KonstRow::of(Self::XorAssign, "xor_assign").integral(),

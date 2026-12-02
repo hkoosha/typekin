@@ -1,5 +1,6 @@
 use proc_macro2::{
     Ident,
+    Span,
     TokenStream,
 };
 use quote::{
@@ -15,6 +16,7 @@ use crate::integral_cfg::{
     Translation,
 };
 use crate::zz_domain_closure::Rhs;
+use crate::zz_domain_within::Opaque;
 use crate::zz_forward::{
     CoreFwd,
     Panics,
@@ -30,8 +32,10 @@ use crate::zz_lib::{
 };
 use crate::zz_profile_integral::{
     Arithmetic,
+    ProfileKind,
     Slot,
 };
+use crate::zz_runner::MkErr;
 use crate::zz_values::{
     Int,
     IntTy,
@@ -39,6 +43,7 @@ use crate::zz_values::{
     Op,
     OpKind,
     OpSpec,
+    Width,
 };
 
 /// The operation `Maker::compute` writes.
@@ -91,10 +96,11 @@ pub(crate) enum OpRef<'a> {
     /// `Step::forward` or `Step::backward`, by this name: the raw `start`
     /// stepped by `count`, overflowing as the profile's arithmetic does.
     /// `int` follows the primitive's own (a panic under `overflow-checks`,
-    /// a wrap otherwise), the wrapping profiles wrap, and `sequential`
-    /// panics with its `overflow` message. Where `panic_at` would report
+    /// a wrap otherwise), the wrapping profiles wrap, `sequential` panics
+    /// with its `overflow` message, and `saturating` stops at the raw
+    /// type's end (`forward`: its maximum). Where `panic_at` would report
     /// that overflow, `range` is rejected (`Cfg::settle`).
-    StepOrPanic(&'a Ident),
+    StepOrPanic { direction: &'a Ident, forward: bool },
     /// `next`, or `saturating_next`, which keeps `self` where `next`
     /// fails: the raw `lhs` plus `rhs`, which the form binds to one.
     Next { saturating: bool },
@@ -139,6 +145,9 @@ impl Maker {
         let el = &self.el;
         return match row {
             OpRef::Operator { spec, slot, konst } => {
+                if slot.arithmetic == Arithmetic::Saturating {
+                    return self.saturated(spec, Self::slot_rhs(spec, slot));
+                }
                 let proven = self.slot_proven(spec, slot);
                 let validates = validated && slot.produce.is_self();
                 let (tokens, panics) = self.operator(
@@ -207,8 +216,8 @@ impl Maker {
                     panics: false,
                 }
             }
-            OpRef::StepOrPanic(direction) => {
-                let (tokens, panics) = self.step_or_panic(direction);
+            OpRef::StepOrPanic { direction, forward } => {
+                let (tokens, panics) = self.step_or_panic(direction, forward);
                 Body {
                     tokens,
                     fails: validated,
@@ -308,6 +317,103 @@ impl Maker {
                 arithmetic_panics(arithmetic, spec),
             ),
             true => self.reported(arithmetic, spec, level),
+        };
+    }
+
+    /// `spec` saturating at the accepted domain's bounds (ADR 0055): the
+    /// primitive's `saturating_*`, then clamped to the domain's hull, so
+    /// every result is valid at every `panic_at` level. Only a division
+    /// can fail, on a zero divisor the domain does not exclude for `rhs`:
+    /// it panics as division does (`strict` tests first), or reports no
+    /// result where the level checks division. Signed `MIN / -1` is
+    /// `saturating_div`'s.
+    fn saturated(
+        &self,
+        spec: &OpSpec,
+        rhs: Rhs,
+    ) -> Body {
+        let method = format_ident!("saturating_{}", spec.method);
+        let operand = method_rhs(spec);
+        let value = self.clamped_to_domain(quote! { lhs.#method(#operand) });
+        let zero = Int::NonNegative(0);
+        let zero_free = rhs == Rhs::SameDomain
+            && !self.ctx.cfg.visible_value
+            && self.saturation.is_some_and(|hulls| {
+                return hulls.iter().all(|&(lo, hi)| zero < lo || hi < zero);
+            });
+        if spec.op != Op::Div || zero_free {
+            return Body {
+                tokens: value,
+                fails: false,
+                panics: false,
+            };
+        }
+        if self.ctx.cfg.wide.panic_at.checks_division() {
+            return Body {
+                tokens: quote! {
+                    if rhs == 0 {
+                        ::core::option::Option::None
+                    }
+                    else {
+                        ::core::option::Option::Some(#value)
+                    }
+                },
+                fails: true,
+                panics: false,
+            };
+        }
+        let tokens = match self.strict() {
+            true => {
+                let panic = panic_with(&self.message(Failure::Arithmetic));
+                quote! {
+                    if rhs == 0 {
+                        #panic
+                    }
+                    else {
+                        #value
+                    }
+                }
+            }
+            false => value,
+        };
+        return Body {
+            tokens,
+            fails: false,
+            panics: true,
+        };
+    }
+
+    /// The hull of the accepted domain at each pointer width that
+    /// saturating arithmetic clamps into (ADR 0055); `None` where no slot
+    /// saturates or there is no domain. The domain must be one interval at
+    /// every width, without `valid` callbacks: else an error at the first
+    /// callback, or at the domain.
+    pub(crate) fn plan_saturation(
+        &self
+    ) -> syn::Result<Option<[(Int, Int); Width::COUNT]>> {
+        let validation = &self.ctx.cfg.validation;
+        if !self.ctx.cfg.slots.uses(Arithmetic::Saturating)
+            || !validation.has_validation()
+        {
+            return Ok(None);
+        }
+        let cause = match validation.callbacks.is_empty() {
+            true => match self.interval_hulls() {
+                Ok(hulls) => return Ok(Some(hulls)),
+                Err(cause) => cause,
+            },
+            false => Opaque::callbacks(&validation.callbacks).cause(),
+        };
+        let message = format!(
+            "`{}` clamps into the domain, but {cause}",
+            ProfileKind::Saturating.name(),
+        );
+        if let Some(callback) = validation.callbacks.first() {
+            return callback.fail(message);
+        }
+        return match validation.accepted_domain() {
+            Some(domain) => domain.span.fail(message),
+            None => Span::call_site().fail(message),
         };
     }
 
@@ -482,7 +588,7 @@ impl Maker {
     ) -> (TokenStream, bool) {
         let division = is_division(spec);
         let is_checked = match arithmetic {
-            Arithmetic::Checked => true,
+            Arithmetic::Checked | Arithmetic::Saturating => true,
             Arithmetic::Primitive => match division {
                 true => level.checks_division(),
                 false => level.checks_overflow(),
@@ -512,13 +618,15 @@ impl Maker {
         );
     }
 
-    /// `Step::forward` or `Step::backward` (`direction`) on the raw `start`
-    /// and `count`, as the root profile's arithmetic overflows, and whether
-    /// that can panic: `strict` checks `int`'s first, `lax` checks
-    /// `sequential`'s only with debug assertions.
+    /// `Step::forward` or `Step::backward` (`direction`; `forward` says
+    /// which) on the raw `start` and `count`, as the root profile's
+    /// arithmetic overflows, and whether that can panic: `strict` checks
+    /// `int`'s first, `lax` checks `sequential`'s only with debug
+    /// assertions, and `saturating` stops at the raw type's end.
     fn step_or_panic(
         &self,
         direction: &Ident,
+        forward: bool,
     ) -> (TokenStream, bool) {
         let el = &self.el;
         let start = self.storage.extract(quote! { start.0 });
@@ -539,6 +647,19 @@ impl Maker {
             ) => {
                 let overflowing = format_ident!("{}_overflowing", direction);
                 (quote! { #step::#overflowing(#start, count).0 }, false)
+            }
+            (Arithmetic::Saturating, _) => {
+                let end = match forward {
+                    true => quote! { #el::MAX },
+                    false => quote! { #el::MIN },
+                };
+                let tokens = quote! {
+                    match #step::#checked(#start, count) {
+                        ::core::option::Option::Some(value) => value,
+                        ::core::option::Option::None => #end,
+                    }
+                };
+                (tokens, false)
             }
             (Arithmetic::Primitive, Enforcement::Strict) => {
                 (first(Failure::Arithmetic), true)
@@ -725,6 +846,11 @@ fn computed(
             let rhs = method_rhs(spec);
             quote! { lhs.#method(#rhs) }
         }
+        Arithmetic::Saturating => {
+            let method = format_ident!("saturating_{}", spec.method);
+            let rhs = method_rhs(spec);
+            quote! { lhs.#method(#rhs) }
+        }
         Arithmetic::WrapperWrapping => {
             let rhs = match spec.kind == OpKind::Shift {
                 true => quote! { rhs },
@@ -751,9 +877,9 @@ pub(crate) fn arithmetic_panics(
 ) -> bool {
     return match arithmetic {
         Arithmetic::Primitive | Arithmetic::Checked => true,
-        Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
-            is_division(spec)
-        }
+        Arithmetic::PrimitiveWrapping
+        | Arithmetic::WrapperWrapping
+        | Arithmetic::Saturating => is_division(spec),
     };
 }
 

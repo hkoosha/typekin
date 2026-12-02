@@ -2921,6 +2921,141 @@ mod tests {
         );
         assert_fails_at(&failure, input, "friendzone_friend_rel");
     }
+
+    #[test]
+    fn saturating_rejects_holes_at_the_domain() {
+        let input = "profile = saturating, domain = 1..=10 | 20..=30";
+        let failure = item_failure(input, "struct Level(u8);");
+
+        assert_eq!(
+            failure.to_string(),
+            "`saturating` clamps into the domain, but the domain is not one \
+            interval",
+        );
+        assert_fails_at(&failure, input, "1..=10");
+    }
+
+    #[test]
+    fn saturating_rejects_multiples_at_the_domain() {
+        let input = "profile = saturating, domain = mul(5)";
+        let failure = item_failure(input, "struct Level(u8);");
+
+        assert_eq!(
+            failure.to_string(),
+            "`saturating` clamps into the domain, but the domain is not one \
+            interval",
+        );
+        assert_fails_at(&failure, input, "mul");
+    }
+
+    #[test]
+    fn saturating_rejects_a_lens_at_the_domain() {
+        let input = "profile = saturating, domain = count_ones in {3}";
+        let failure = item_failure(input, "struct Level(u16);");
+
+        assert_eq!(
+            failure.to_string(),
+            "`saturating` clamps into the domain, but the domain uses \
+            `count_ones`",
+        );
+        assert_fails_at(&failure, input, "count_ones");
+    }
+
+    #[test]
+    fn saturating_rejects_a_callback_at_the_callback() {
+        let input = "profile = saturating, domain = 1..=100, valid = is_odd";
+        let failure = item_failure(input, "struct Level(u8);");
+
+        assert_eq!(
+            failure.to_string(),
+            "`saturating` clamps into the domain, but `valid = is_odd` is \
+            opaque",
+        );
+        assert_fails_at(&failure, input, "is_odd");
+    }
+
+    #[test]
+    fn saturating_rejects_a_refine_with_holes_at_the_refine() {
+        let input =
+            "profile = saturating, domain = 0..=100, refine = 1..=10 | 20..=30";
+        let failure = item_failure(input, "struct Level(u8);");
+
+        assert_eq!(
+            failure.to_string(),
+            "`saturating` clamps into the domain, but the domain is not one \
+            interval",
+        );
+        assert_fails_at(&failure, input, "1..=10");
+    }
+
+    #[test]
+    fn saturating_rejects_an_explicit_remainder() {
+        let input = "with = math_rem";
+        let failure =
+            profile_config(ProfileKind::Saturating, input).unwrap_err();
+
+        assert_eq!(
+            failure.to_string(),
+            "`saturating` clamps results into the domain, which means \
+            nothing for a remainder; remove `with = math_rem`",
+        );
+        assert_fails_at(&failure, input, "math_rem");
+    }
+
+    #[test]
+    fn saturating_rejects_an_explicit_bitwise_operator() {
+        let input = "profile = saturating, with = assign_xor";
+        let failure = syn::parse_str::<Cfg>(input).unwrap_err();
+
+        assert_eq!(
+            failure.to_string(),
+            "`saturating` clamps results into the domain, which means \
+            nothing for a bit pattern; remove `with = assign_xor`",
+        );
+        assert_fails_at(&failure, input, "assign_xor");
+    }
+
+    #[test]
+    fn saturating_facet_rejects_an_explicit_remainder() {
+        let input = "facet = saturating { with = math_rem }";
+        let failure = syn::parse_str::<Cfg>(input).unwrap_err();
+
+        assert_eq!(
+            failure.to_string(),
+            "`saturating` clamps results into the domain, which means \
+            nothing for a remainder; remove `with = math_rem`",
+        );
+        assert_fails_at(&failure, input, "math_rem");
+    }
+
+    #[test]
+    fn saturating_profile_rejects_a_float_field() {
+        let source = "struct Ratio(f64);";
+        let tokens = source.parse::<proc_macro2::TokenStream>();
+        assert!(tokens.is_ok(), "{source}");
+        let this =
+            crate::profile_kind(ProfileKind::Saturating, &tokens.unwrap());
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "the saturating profile requires an integer value field",
+        );
+    }
+
+    #[test]
+    fn float_rejects_the_saturating_profile() {
+        let failure = syn::parse::Parser::parse_str(
+            Cfg::parse_float,
+            "profile = saturating",
+        )
+        .unwrap_err();
+
+        assert_eq!(
+            failure.to_string(),
+            "float types support only the int and point profiles",
+        );
+    }
 }
 
 #[cfg(test)]
