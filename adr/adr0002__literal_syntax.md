@@ -45,7 +45,7 @@ fn first<D: Direction>() -> Packet<D> {
 Probes from 2026-10-31 used a `macro_rules!` stand-in with the planned expansion against real typekin types:
 
 | Probe                                | Inline `const { }`     | Block-item `const VALUE: T` |
-|--------------------------------------|------------------------|-----------------------------|
+| ------------------------------------ | ---------------------- | --------------------------- |
 | integral, valid                      | ok                     | ok                          |
 | float `domain = 0.0..=1.0`, valid    | ok                     | ok                          |
 | bitflag value, valid                 | ok                     | ok                          |

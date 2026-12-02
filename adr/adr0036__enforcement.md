@@ -39,7 +39,7 @@ A probe (stable 1.99.1, `-O`, both `overflow-checks` settings) gives two classes
 - **The two tables:**
 
   | `panic_at`   | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS |
-  |--------------|------------|-----------------------|-------------------|------------------------|
+  | ------------ | ---------- | --------------------- | ----------------- | ---------------------- |
   | `anything`   | panics     | panics                | panics            | panics                 |
   | `arithmetic` | `Err`      | `Err`                 | panics            | panics                 |
   | `overflow`   | `Err`      | `Err`                 | `Err`             | panics                 |
@@ -47,11 +47,11 @@ A probe (stable 1.99.1, `-O`, both `overflow-checks` settings) gives two classes
 
   Where a failure panics, `enforcement` decides who checks it:
 
-  | Failure that panics                      | `lax`                        | `invariant`                  | `strict`                   |
-  |------------------------------------------|------------------------------|------------------------------|----------------------------|
-  | validation, `sequential` overflow        | typekin, debug builds only   | typekin, every build         | typekin, every build       |
-  | `/ 0`, `MIN / -1` (class A)              | rustc, every build           | rustc, every build           | typekin first, every build |
-  | overflow, shift ≥ BITS (class B)         | rustc, per `overflow-checks` | rustc, per `overflow-checks` | typekin first, every build |
+  | Failure that panics | `lax` | `invariant` | `strict` |
+  | ------------------------------------------ | ------------------------------ | ------------------------------ | ---------------------------- |
+  | validation, `sequential` overflow | typekin, debug builds only | typekin, every build | typekin, every build |
+  | `/ 0`, `MIN / -1` (class A) | rustc, every build | rustc, every build | typekin first, every build |
+  | overflow, shift ≥ BITS (class B) | rustc, per `overflow-checks` | rustc, per `overflow-checks` | typekin first, every build |
 
   A failure reported as `Err` is always checked by typekin, in every build, whatever `enforcement` says.
 
@@ -60,13 +60,13 @@ A probe (stable 1.99.1, `-O`, both `overflow-checks` settings) gives two classes
   setting contradicts a profile; profiles as presets of the level (decided 2026-11-06) are dropped. At
   `panic_at = anything`:
 
-  | Profile                         | `lax`                                                                    | `invariant`             | `strict`                                  |
-  |---------------------------------|--------------------------------------------------------------------------|-------------------------|-------------------------------------------|
-  | `int` (and `point`, `limit`)    | `lhs + rhs`; validation in debug builds                                  | `lhs + rhs`; validation | `checked_add` → failure; validation       |
-  | `sequential`, `counter`         | `if cfg!(debug_assertions) { checked_add → failure } else { lhs + rhs }` | `checked_add` → failure | `checked_add` → failure                   |
-  | `circular`, `delta`, `wrapping` | `wrapping_add`                                                           | `wrapping_add`          | `wrapping_add`                            |
-  | `int`, `/`                      | `lhs / rhs`                                                              | `lhs / rhs`             | `checked_div` → failure                   |
-  | wrapping profiles, `/`          | `wrapping_div`; rustc panics on 0                                        | same                    | `rhs == 0` → failure, else `wrapping_div` |
+  | Profile | `lax` | `invariant` | `strict` |
+  | --------------------------------- | -------------------------------------------------------------------------- | ------------------------- | ------------------------------------------- |
+  | `int` (and `point`, `limit`) | `lhs + rhs`; validation in debug builds | `lhs + rhs`; validation | `checked_add` → failure; validation |
+  | `sequential`, `counter` | `if cfg!(debug_assertions) { checked_add → failure } else { lhs + rhs }` | `checked_add` → failure | `checked_add` → failure |
+  | `circular`, `delta`, `wrapping` | `wrapping_add` | `wrapping_add` | `wrapping_add` |
+  | `int`, `/` | `lhs / rhs` | `lhs / rhs` | `checked_div` → failure |
+  | wrapping profiles, `/` | `wrapping_div`; rustc panics on 0 | same | `rhs == 0` → failure, else `wrapping_div` |
 
   Below `anything`, `compute` already emits the reporting column (`reported`); `strict` adds check-first forms only for
   the classes that still panic.

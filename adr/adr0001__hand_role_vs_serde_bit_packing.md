@@ -37,7 +37,7 @@ its `make` and accessors are required to match such code.
 Instructions per probe, including every non-inlined callee, over the number of functions:
 
 | opt-level | pack, hand | pack, Serde | unpack, hand | unpack, Serde |
-|-----------|------------|-------------|--------------|---------------|
+| --------- | ---------- | ----------- | ------------ | ------------- |
 | 0         | 24 / 2     | 471 / 20    | 84 / 4       | 1174 / 54     |
 | 1         | 14 / 1     | 97 / 2      | 26 / 1       | 157 / 2       |
 | 2         | 14 / 1     | 19 / 1      | 24 / 1       | 19 / 1        |
@@ -48,7 +48,7 @@ Instructions per probe, including every non-inlined callee, over the number of f
 Best case for option B, with `#[inline(always)]` on every method of the format (opt-levels 2 and 3 unchanged):
 
 | opt-level | pack, Serde | unpack, Serde |
-|-----------|-------------|---------------|
+| --------- | ----------- | ------------- |
 | 1         | 97 / 2      | 157 / 2       |
 | s         | 94 / 2      | 149 / 3       |
 | z         | 82 / 3      | 147 / 5       |
@@ -67,16 +67,16 @@ Findings:
 
 ### Semantics
 
-| Property                    | A: `packed`                             | B: Serde format                           |
-|-----------------------------|-----------------------------------------|-------------------------------------------|
-| In-memory value             | the packed `uN`                         | the unpacked struct                       |
-| Bit positions               | `#[bits(..)]` / `#[bit(..)]` per field  | outside Serde's data model                |
-| Narrow field fits window    | compile-time proof, infallible `make`   | runtime check, fallible packing           |
-| Read one field              | shift and mask                          | decode the whole record                   |
-| Update one field            | clear and or, infallible                | decode, modify, re-encode, fallible       |
-| What the packer sees        | the field's bits                        | the field's Serde representation          |
-| Dependencies                | none                                    | `serde` with `derive`                     |
-| Erasure at opt-levels 1 / s | required by the asm fixtures            | not achieved                              |
+| Property                    | A: `packed`                            | B: Serde format                     |
+| --------------------------- | -------------------------------------- | ----------------------------------- |
+| In-memory value             | the packed `uN`                        | the unpacked struct                 |
+| Bit positions               | `#[bits(..)]` / `#[bit(..)]` per field | outside Serde's data model          |
+| Narrow field fits window    | compile-time proof, infallible `make`  | runtime check, fallible packing     |
+| Read one field              | shift and mask                         | decode the whole record             |
+| Update one field            | clear and or, infallible               | decode, modify, re-encode, fallible |
+| What the packer sees        | the field's bits                       | the field's Serde representation    |
+| Dependencies                | none                                   | `serde` with `derive`               |
+| Erasure at opt-levels 1 / s | required by the asm fixtures           | not achieved                        |
 
 Notes:
 

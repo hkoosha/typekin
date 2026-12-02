@@ -29,14 +29,14 @@ A throwaway crate (stable, release, x86-64, `debug = 1`) declared `Even(u32)`. I
 `Result<Even, u32>` or `Result<Even, (u32, Backtrace)>`, and the probe called `.ok()` on the result, as `checked_*`
 would.
 
-| Case | ns/call |
-|---|---|
-| Today (`Result<_, u32>`), 50% errors | 1.0 |
-| Backtrace, never errors | 1.5 |
-| Backtrace, 50% errors, backtraces off | 4.3 |
-| Backtrace, 50% errors, `RUST_BACKTRACE=1` | 640 |
-| Same, 40 frames deeper | 2,580 |
-| Capture plus `Display` of the backtrace | 31,500 |
+| Case                                      | ns/call |
+| ----------------------------------------- | ------- |
+| Today (`Result<_, u32>`), 50% errors      | 1.0     |
+| Backtrace, never errors                   | 1.5     |
+| Backtrace, 50% errors, backtraces off     | 4.3     |
+| Backtrace, 50% errors, `RUST_BACKTRACE=1` | 640     |
+| Same, 40 frames deeper                    | 2,580   |
+| Capture plus `Display` of the backtrace   | 31,500  |
 
 - Size: `Result<Even, u32>` is 8 bytes. `Backtrace` is 48 bytes, so the result becomes 56. It no longer fits in
   registers and is returned through memory.

@@ -20,28 +20,28 @@ rewritten wherever a different shape lets rustc and LLVM see the domain (the use
 
 - **Probe** (throwaway, deleted; stable 1.99.1, x86-64, opt-levels 1 and 2):
 
-  | Storage                                                      | Code                                                    | Result                                      |
-  |--------------------------------------------------------------|---------------------------------------------------------|---------------------------------------------|
-  | enum `#[repr(u8)]`, discriminants `1..=100`, passed by value | `1 <= raw && raw <= 100`                                | folded to `true`                            |
-  | same, loaded from `&[Pct]`                                   | same                                                    | folded; only the slice bounds check remains |
-  | same                                                         | `x / raw`                                               | no zero test (`divb` alone)                 |
-  | same                                                         | `[u8; 101][raw]` in user code                           | no bounds check                             |
-  | same                                                         | safe construction `match raw { 1 => V1, …, _ => None }` | `lea; cmp; cmov`: one range test            |
-  | enum `#[repr(i8)]`, `-127..=0`                               | `raw / b` after testing `b != 0`                        | the `MIN / -1` test is gone                 |
-  | `NonZeroU32`, `NonZeroI32`                                   | `x / b.get()`                                           | no zero test; signed keeps `MIN / -1`       |
-  | plain `u32`                                                  | `a / b`                                                 | zero test and panic call remain             |
+  | Storage | Code | Result |
+  | -------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------- |
+  | enum `#[repr(u8)]`, discriminants `1..=100`, passed by value | `1 <= raw && raw <= 100` | folded to `true` |
+  | same, loaded from `&[Pct]` | same | folded; only the slice bounds check remains |
+  | same | `x / raw` | no zero test (`divb` alone) |
+  | same | `[u8; 101][raw]` in user code | no bounds check |
+  | same | safe construction `match raw { 1 => V1, …, _ => None }` | `lea; cmp; cmov`: one range test |
+  | enum `#[repr(i8)]`, `-127..=0` | `raw / b` after testing `b != 0` | the `MIN / -1` test is gone |
+  | `NonZeroU32`, `NonZeroI32` | `x / b.get()` | no zero test; signed keeps `MIN / -1` |
+  | plain `u32` | `a / b` | zero test and panic call remain |
 
   Compile cost per type over plain storage (rustc only): 7 ms at 256 enum values, 32-45 ms at 1 024, 172-315 ms at 4
   096. One typekin expansion takes about 6 ms.
 
 - **Encodings:**
 
-  | Encoding                                                           | LLVM learns             | Cost                                                | Layout                                                  |
-  |--------------------------------------------------------------------|-------------------------|-----------------------------------------------------|---------------------------------------------------------|
-  | Enum, `#[repr(raw)]`, one variant per value of the hull `[lo, hi]` | the exact hull          | compile time grows with the hull; reads free (`as`) | size, alignment and scalar ABI unchanged; niches appear |
-  | `NonZero` (today)                                                  | `raw != 0`              | none                                                | unchanged                                               |
-  | Niche storage (ADR 0034, opt-in)                                   | `raw != e`              | one encode per write, one decode per read           | unchanged; `Option<W>` keeps W's size                   |
-  | Narrower primitive field                                           | the narrow type's range | none                                                | **`size_of` changes**                                   |
+  | Encoding | LLVM learns | Cost | Layout |
+  | -------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------- | --------------------------------------------------------- |
+  | Enum, `#[repr(raw)]`, one variant per value of the hull `[lo, hi]` | the exact hull | compile time grows with the hull; reads free (`as`) | size, alignment and scalar ABI unchanged; niches appear |
+  | `NonZero` (today) | `raw != 0` | none | unchanged |
+  | Niche storage (ADR 0034, opt-in) | `raw != e` | one encode per write, one decode per read | unchanged; `Option<W>` keeps W's size |
+  | Narrower primitive field | the narrow type's range | none | **`size_of` changes** |
 
 - **Rules, if enum storage is adopted:**
   - one storage type per wrapper, precedence enum (subsuming `NonZero` when the hull excludes 0), then `NonZero`, then
@@ -107,7 +107,7 @@ rewritten wherever a different shape lets rustc and LLVM see the domain (the use
   crate, best of three clean builds of the crate, cost per type over `without = enum_storage`):
 
   | Hull  | Default (`transmute`), debug / release | `unsafe_code = deny` (`match`), debug / release |
-  |-------|----------------------------------------|-------------------------------------------------|
+  | ----- | -------------------------------------- | ----------------------------------------------- |
   | 256   | 3 ms / 3 ms                            | 6 ms / 8 ms                                     |
   | 1 024 | 10 ms / 10 ms                          | 24 ms / 24 ms                                   |
   | 4 096 | 39 ms / 39 ms                          | 125 ms / 132 ms                                 |

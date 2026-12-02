@@ -36,11 +36,11 @@ serve here only as a reference (U6, ADR 0039).
 
 - **Typekin chooses the encoding; it is not configurable:**
 
-  | Domain excludes               | Stored as                          | Comparisons (scalar probes) |
-  |-------------------------------|------------------------------------|----------------------------|
-  | unsigned `MAX`                | `!raw`                             | free (order reversed)      |
-  | signed `MIN`                  | `raw ^ MIN`                        | free (signed ↔ unsigned)   |
-  | signed `-1`                   | `!raw`                             | free (order reversed)      |
+  | Domain excludes | Stored as | Comparisons (scalar probes) |
+  | ------------------------------- | ------------------------------------ | ---------------------------- |
+  | unsigned `MAX` | `!raw` | free (order reversed) |
+  | signed `MIN` | `raw ^ MIN` | free (signed ↔ unsigned) |
+  | signed `-1` | `!raw` | free (order reversed) |
   | otherwise, an excluded value `e`, adjacent to the hull where one exists | `raw.wrapping_sub(e)` | one extra instruction per operand |
 
   The first three rules are the same at every pointer width. The fourth must pick the same `e` at every width or emit a
@@ -99,42 +99,42 @@ serve here only as a reference (U6, ADR 0039).
 
 ### Encodings
 
-| Name         | `u32`, `u64` (domain `..=MAX - 5`)        | `i32`, `i64` (domain `MIN + 5..`)        | 0 stands for     |
-|--------------|-------------------------------------------|------------------------------------------|------------------|
-| plain        | `raw`                                     | `raw`                                    | (no niche)       |
-| shift        | `raw + 5` (run 1 also `raw + 1`)          | `raw - (MIN + 4)`                        | `MAX - 4`, `MIN + 4` |
-| not          | `!raw`                                    |                                          | `MAX`            |
-| flip         |                                           | `raw ^ MIN`                              | `MIN`            |
-| swap         | `raw`, but 0 is stored as `MAX`           | `raw`, but 0 is stored as `MIN`          | `MAX`, `MIN`     |
-| pattern type | `pattern_type!(u32 is 0..=MAX - 5)` (nightly reference) |                            | `MAX - 4..=MAX`  |
+| Name | `u32`, `u64` (domain `..=MAX - 5`) | `i32`, `i64` (domain `MIN + 5..`) | 0 stands for |
+| -------------- | ------------------------------------------- | ------------------------------------------ | ------------------ |
+| plain | `raw` | `raw` | (no niche) |
+| shift | `raw + 5` (run 1 also `raw + 1`) | `raw - (MIN + 4)` | `MAX - 4`, `MIN + 4` |
+| not | `!raw` | | `MAX` |
+| flip | | `raw ^ MIN` | `MIN` |
+| swap | `raw`, but 0 is stored as `MAX` | `raw`, but 0 is stored as `MIN` | `MAX`, `MIN` |
+| pattern type | `pattern_type!(u32 is 0..=MAX - 5)` (nightly reference) | | `MAX - 4..=MAX` |
 
 Sizes:
 
-| Storage                       | `size_of::<W>()` | `Option<W>` | `Option<Option<W>>` |
-|-------------------------------|------------------|-------------|---------------------|
-| plain `u32`                   | 4                | 8           | 8                   |
-| any `NonZeroU32` encoding     | 4                | 4           | 8                   |
-| pattern type `u32`            | 4                | 4           | 4                   |
-| plain `i64`                   | 8                | 16          | 16                  |
-| any `NonZeroI64` encoding     | 8                | 8           | 16                  |
-| pattern type `u64`            | 8                | 8           | 8                   |
+| Storage                   | `size_of::<W>()` | `Option<W>` | `Option<Option<W>>` |
+| ------------------------- | ---------------- | ----------- | ------------------- |
+| plain `u32`               | 4                | 8           | 8                   |
+| any `NonZeroU32` encoding | 4                | 4           | 8                   |
+| pattern type `u32`        | 4                | 4           | 4                   |
+| plain `i64`               | 8                | 16          | 16                  |
+| any `NonZeroI64` encoding | 8                | 8           | 16                  |
+| pattern type `u64`        | 8                | 8           | 8                   |
 
 ### Workloads
 
-| Name            | What it measures                                                                                           |
-|-----------------|------------------------------------------------------------------------------------------------------------|
-| `sum_opt`       | `if let Some(w) = *x { s += w.raw() }` over `[Option<W>]`                                                 |
-| `sum_opt_map`   | the same sum written branch-free: `s += x.map_or(0, \|w\| w.raw())`                                        |
-| `count_some`    | `v.iter().filter(\|x\| x.is_some()).count()` over `[Option<W>]`                                            |
-| `count_roots`   | count `parent.is_none()` over `[Rec { id: u32, parent: Option<W> }]`                                      |
-| `sum_vals`      | sum of `w.raw()` over `[W]`                                                                                |
-| `count_lt`      | count `w.raw() < t.raw()` over `[W]`, `t` a runtime `W`                                                    |
-| `sort`          | copy, then `sort_unstable_by_key(\|w\| w.raw())` over `[W]` (ns per element)                               |
-| `add_validated` | `out[i] = W::try_make(a[i].raw().wrapping_add(b[i].raw()))` into `[Option<W>]`                             |
-| `make_all`      | `out[i] = W::try_make(raw[i])`, one input in 16 outside the domain                                         |
-| `chase`         | `i = t[i].raw() & mask` through a single-cycle permutation stored as `[W]` (ns per step)                   |
-| `chase_opt`     | the same chase through `[Option<W>]`                                                                       |
-| `accum`         | `x = W::try_make(x.raw() + k).unwrap_or(x0)` repeated, in registers (ns per step)                          |
+| Name            | What it measures                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| `sum_opt`       | `if let Some(w) = *x { s += w.raw() }` over `[Option<W>]`                                |
+| `sum_opt_map`   | the same sum written branch-free: `s += x.map_or(0, \|w\| w.raw())`                      |
+| `count_some`    | `v.iter().filter(\|x\| x.is_some()).count()` over `[Option<W>]`                          |
+| `count_roots`   | count `parent.is_none()` over `[Rec { id: u32, parent: Option<W> }]`                     |
+| `sum_vals`      | sum of `w.raw()` over `[W]`                                                              |
+| `count_lt`      | count `w.raw() < t.raw()` over `[W]`, `t` a runtime `W`                                  |
+| `sort`          | copy, then `sort_unstable_by_key(\|w\| w.raw())` over `[W]` (ns per element)             |
+| `add_validated` | `out[i] = W::try_make(a[i].raw().wrapping_add(b[i].raw()))` into `[Option<W>]`           |
+| `make_all`      | `out[i] = W::try_make(raw[i])`, one input in 16 outside the domain                       |
+| `chase`         | `i = t[i].raw() & mask` through a single-cycle permutation stored as `[W]` (ns per step) |
+| `chase_opt`     | the same chase through `[Option<W>]`                                                     |
+| `accum`         | `x = W::try_make(x.raw() + k).unwrap_or(x0)` repeated, in registers (ns per step)        |
 
 ### Headline charts
 
@@ -298,7 +298,7 @@ returning `Option<W>`; `lt` is `a.raw() < b.raw()`; `eq7` is `a.raw() == 7`; `or
 is `table[(a.raw() & 1023) as usize]`. No probe kept a panic path for the zero test.
 
 | Probe | plain | shift | not | swap | pattern type |
-|-------|-------|-------|-----|------|--------------|
+| ----- | ----- | ----- | --- | ---- | ------------ |
 | `add` | 4     | 6     | 6   | 12   | 4            |
 | `lt`  | 2     | 4     | 2   | 8    | 2            |
 | `eq7` | 2     | 2     | 2   | 2    | 2            |
@@ -308,7 +308,7 @@ is `table[(a.raw() & 1023) as usize]`. No probe kept a panic path for the zero t
 `i32` probes:
 
 | Probe | plain | shift | flip | swap |
-|-------|-------|-------|------|------|
+| ----- | ----- | ----- | ---- | ---- |
 | `add` | 4     | 6     | 5    | 12   |
 | `lt`  | 2     | 4     | 2    | 9    |
 | `eq7` | 2     | 2     | 2    | 2    |
@@ -348,321 +348,321 @@ costs two extra instructions under flip. A signed domain `-1000..=1000` with fli
 
 `u32` (nightly run, with the pattern type):
 
-| Workload | Elements | plain ns/op | shift | not | swap | pattern type |
-|---|---|---|---|---|---|---|
-| `sum_opt` | 4 Ki | 0.409 | 2.41 | 2.44 | 2.96 | 2.87 |
-| `sum_opt` | 256 Ki | 2.758 | 15.96 | 16.01 | 19.67 | 19.49 |
-| `sum_opt` | 4 Mi | 2.899 | 15.30 | 14.95 | 18.52 | 18.06 |
-| `sum_opt` | 32 Mi | 2.870 | 10.81 | 10.59 | 12.35 | 12.32 |
-| `sum_opt_map` | 4 Ki | 0.156 | 0.90 | 0.91 | 1.13 | 1.09 |
-| `sum_opt_map` | 256 Ki | 0.183 | 1.06 | 1.07 | 1.31 | 1.28 |
-| `sum_opt_map` † | 4 Mi | 0.391 | 2.05 | 2.01 | 2.53 | 2.10 |
-| `sum_opt_map` | 32 Mi | 0.431 | 1.64 | 1.64 | 1.87 | 1.83 |
-| `count_some` | 4 Ki | 0.074 | 0.52 | 0.51 | 0.52 | 0.52 |
-| `count_some` | 256 Ki | 0.106 | 0.75 | 0.75 | 0.76 | 0.75 |
-| `count_some` † | 4 Mi | 0.274 | 1.75 | 1.77 | 1.73 | 1.78 |
-| `count_some` † | 32 Mi | 0.358 | 1.52 | 1.44 | 1.53 | 1.50 |
-| `count_roots` | 4 Ki | 0.155 | 1.46 | 1.46 | 1.46 | 1.46 |
-| `count_roots` | 256 Ki | 0.180 | 1.48 | 1.49 | 1.47 | 1.57 |
-| `count_roots` † | 4 Mi | 0.532 | 1.73 | 1.77 | 1.78 | 1.79 |
-| `count_roots` | 32 Mi | 0.558 | 1.51 | 1.53 | 1.52 | 1.52 |
-| `sum_vals` | 4 Ki | 0.073 | 0.71 | 0.72 | 0.53 | 0.99 |
-| `sum_vals` † | 256 Ki | 0.073 | 0.71 | 0.72 | 0.53 | 1.01 |
-| `sum_vals` † | 4 Mi | 0.106 | 0.89 | 0.62 | 0.68 | 1.12 |
-| `sum_vals` | 32 Mi | 0.194 | 0.91 | 0.90 | 0.82 | 1.00 |
-| `count_lt` | 4 Ki | 0.169 | 0.83 | 1.00 | 0.71 | 1.00 |
-| `count_lt` | 256 Ki | 0.169 | 0.82 | 0.99 | 0.71 | 1.00 |
-| `count_lt` | 4 Mi | 0.190 | 0.75 | 1.00 | 0.76 | 1.03 |
-| `count_lt` | 32 Mi | 0.262 | 0.90 | 1.00 | 0.82 | 1.00 |
-| `sort` | 4 Ki | 5.478 | 0.96 | 0.95 | 0.49 | 1.00 |
-| `sort` | 256 Ki | 9.870 | 0.95 | 0.96 | 0.53 | 0.98 |
-| `sort` † | 4 Mi | 12.029 | 0.97 | 0.97 | 0.53 | 1.00 |
-| `add_validated` † | 4 Ki | 0.192 | 1.79 | 1.78 | 1.06 | 1.96 |
-| `add_validated` † | 256 Ki | 0.270 | 1.45 | 1.42 | 1.34 | 1.47 |
-| `add_validated` | 4 Mi | 0.607 | 0.89 | 0.88 | 0.83 | 0.88 |
-| `add_validated` | 32 Mi | 0.640 | 1.45 | 1.42 | 1.46 | 1.47 |
-| `make_all` | 4 Ki | 0.157 | 1.64 | 2.22 | 1.68 | 1.99 |
-| `make_all` | 256 Ki | 0.213 | 1.70 | 1.75 | 1.47 | 1.23 |
-| `make_all` | 4 Mi | 0.478 | 0.82 | 0.88 | 0.86 | 0.83 |
-| `make_all` | 32 Mi | 0.551 | 1.60 | 1.70 | 1.60 | 1.66 |
-| `chase` | 4 Ki | 1.216 | 0.86 | 0.85 | 0.75 | 1.00 |
-| `chase` | 256 Ki | 4.174 | 0.96 | 0.88 | 0.84 | 0.98 |
-| `chase` † | 4 Mi | 31.458 | 1.02 | 0.83 | 1.05 | 1.15 |
-| `chase` | 32 Mi | 85.131 | 1.00 | 0.99 | 1.00 | 1.01 |
-| `chase_opt` | 4 Ki | 1.194 | 0.65 | 0.68 | 0.62 | 0.75 |
-| `chase_opt` | 256 Ki | 9.709 | 1.92 | 1.93 | 1.85 | 1.93 |
-| `chase_opt` † | 4 Mi | 50.028 | 1.84 | 2.45 | 1.92 | 2.47 |
-| `chase_opt` | 32 Mi | 88.810 | 1.06 | 1.06 | 1.06 | 1.05 |
-| `accum` | — | 0.201 | 0.75 | 1.00 | 0.25 | 0.99 |
+| Workload          | Elements | plain ns/op | shift | not   | swap  | pattern type |
+| ----------------- | -------- | ----------- | ----- | ----- | ----- | ------------ |
+| `sum_opt`         | 4 Ki     | 0.409       | 2.41  | 2.44  | 2.96  | 2.87         |
+| `sum_opt`         | 256 Ki   | 2.758       | 15.96 | 16.01 | 19.67 | 19.49        |
+| `sum_opt`         | 4 Mi     | 2.899       | 15.30 | 14.95 | 18.52 | 18.06        |
+| `sum_opt`         | 32 Mi    | 2.870       | 10.81 | 10.59 | 12.35 | 12.32        |
+| `sum_opt_map`     | 4 Ki     | 0.156       | 0.90  | 0.91  | 1.13  | 1.09         |
+| `sum_opt_map`     | 256 Ki   | 0.183       | 1.06  | 1.07  | 1.31  | 1.28         |
+| `sum_opt_map` †   | 4 Mi     | 0.391       | 2.05  | 2.01  | 2.53  | 2.10         |
+| `sum_opt_map`     | 32 Mi    | 0.431       | 1.64  | 1.64  | 1.87  | 1.83         |
+| `count_some`      | 4 Ki     | 0.074       | 0.52  | 0.51  | 0.52  | 0.52         |
+| `count_some`      | 256 Ki   | 0.106       | 0.75  | 0.75  | 0.76  | 0.75         |
+| `count_some` †    | 4 Mi     | 0.274       | 1.75  | 1.77  | 1.73  | 1.78         |
+| `count_some` †    | 32 Mi    | 0.358       | 1.52  | 1.44  | 1.53  | 1.50         |
+| `count_roots`     | 4 Ki     | 0.155       | 1.46  | 1.46  | 1.46  | 1.46         |
+| `count_roots`     | 256 Ki   | 0.180       | 1.48  | 1.49  | 1.47  | 1.57         |
+| `count_roots` †   | 4 Mi     | 0.532       | 1.73  | 1.77  | 1.78  | 1.79         |
+| `count_roots`     | 32 Mi    | 0.558       | 1.51  | 1.53  | 1.52  | 1.52         |
+| `sum_vals`        | 4 Ki     | 0.073       | 0.71  | 0.72  | 0.53  | 0.99         |
+| `sum_vals` †      | 256 Ki   | 0.073       | 0.71  | 0.72  | 0.53  | 1.01         |
+| `sum_vals` †      | 4 Mi     | 0.106       | 0.89  | 0.62  | 0.68  | 1.12         |
+| `sum_vals`        | 32 Mi    | 0.194       | 0.91  | 0.90  | 0.82  | 1.00         |
+| `count_lt`        | 4 Ki     | 0.169       | 0.83  | 1.00  | 0.71  | 1.00         |
+| `count_lt`        | 256 Ki   | 0.169       | 0.82  | 0.99  | 0.71  | 1.00         |
+| `count_lt`        | 4 Mi     | 0.190       | 0.75  | 1.00  | 0.76  | 1.03         |
+| `count_lt`        | 32 Mi    | 0.262       | 0.90  | 1.00  | 0.82  | 1.00         |
+| `sort`            | 4 Ki     | 5.478       | 0.96  | 0.95  | 0.49  | 1.00         |
+| `sort`            | 256 Ki   | 9.870       | 0.95  | 0.96  | 0.53  | 0.98         |
+| `sort` †          | 4 Mi     | 12.029      | 0.97  | 0.97  | 0.53  | 1.00         |
+| `add_validated` † | 4 Ki     | 0.192       | 1.79  | 1.78  | 1.06  | 1.96         |
+| `add_validated` † | 256 Ki   | 0.270       | 1.45  | 1.42  | 1.34  | 1.47         |
+| `add_validated`   | 4 Mi     | 0.607       | 0.89  | 0.88  | 0.83  | 0.88         |
+| `add_validated`   | 32 Mi    | 0.640       | 1.45  | 1.42  | 1.46  | 1.47         |
+| `make_all`        | 4 Ki     | 0.157       | 1.64  | 2.22  | 1.68  | 1.99         |
+| `make_all`        | 256 Ki   | 0.213       | 1.70  | 1.75  | 1.47  | 1.23         |
+| `make_all`        | 4 Mi     | 0.478       | 0.82  | 0.88  | 0.86  | 0.83         |
+| `make_all`        | 32 Mi    | 0.551       | 1.60  | 1.70  | 1.60  | 1.66         |
+| `chase`           | 4 Ki     | 1.216       | 0.86  | 0.85  | 0.75  | 1.00         |
+| `chase`           | 256 Ki   | 4.174       | 0.96  | 0.88  | 0.84  | 0.98         |
+| `chase` †         | 4 Mi     | 31.458      | 1.02  | 0.83  | 1.05  | 1.15         |
+| `chase`           | 32 Mi    | 85.131      | 1.00  | 0.99  | 1.00  | 1.01         |
+| `chase_opt`       | 4 Ki     | 1.194       | 0.65  | 0.68  | 0.62  | 0.75         |
+| `chase_opt`       | 256 Ki   | 9.709       | 1.92  | 1.93  | 1.85  | 1.93         |
+| `chase_opt` †     | 4 Mi     | 50.028      | 1.84  | 2.45  | 1.92  | 2.47         |
+| `chase_opt`       | 32 Mi    | 88.810      | 1.06  | 1.06  | 1.06  | 1.05         |
+| `accum`           | —        | 0.201       | 0.75  | 1.00  | 0.25  | 0.99         |
 
 `u64` (stable):
 
-| Workload | Elements | plain ns/op | shift | not | swap |
-|---|---|---|---|---|---|
-| `sum_opt` | 4 Ki | 0.355 | 1.87 | 1.57 | 2.36 |
-| `sum_opt` | 256 Ki | 2.701 | 14.22 | 11.40 | 16.98 |
-| `sum_opt` | 4 Mi | 2.967 | 7.74 | 7.46 | 7.90 |
-| `sum_opt` | 32 Mi | 2.956 | 7.29 | 6.80 | 7.40 |
-| `sum_opt_map` † | 4 Ki | 0.239 | 1.25 | 1.04 | 1.58 |
-| `sum_opt_map` | 256 Ki | 0.246 | 1.30 | 1.06 | 1.59 |
-| `sum_opt_map` | 4 Mi | 0.708 | 1.96 | 1.74 | 1.91 |
-| `sum_opt_map` | 32 Mi | 0.744 | 1.73 | 1.66 | 1.81 |
-| `count_some` | 4 Ki | 0.138 | 0.82 | 0.81 | 0.81 |
-| `count_some` | 256 Ki | 0.212 | 1.26 | 1.26 | 1.24 |
-| `count_some` | 4 Mi | 0.642 | 1.83 | 1.86 | 1.89 |
-| `count_some` | 32 Mi | 0.651 | 1.69 | 1.72 | 1.71 |
-| `count_roots` | 4 Ki | 0.153 | 1.01 | 1.00 | 1.01 |
-| `count_roots` | 256 Ki | 0.308 | 1.39 | 1.42 | 1.38 |
-| `count_roots` | 4 Mi | 0.945 | 1.43 | 1.43 | 1.41 |
-| `count_roots` | 32 Mi | 0.969 | 1.44 | 1.44 | 1.45 |
-| `sum_vals` † | 4 Ki | 0.072 | 0.61 | 1.02 | 0.46 |
-| `sum_vals` | 256 Ki | 0.100 | 0.84 | 0.96 | 0.66 |
-| `sum_vals` † | 4 Mi | 0.255 | 0.81 | 0.93 | 0.74 |
-| `sum_vals` | 32 Mi | 0.332 | 0.91 | 0.99 | 0.84 |
-| `count_lt` | 4 Ki | 0.161 | 0.48 | 0.80 | 0.28 |
-| `count_lt` | 256 Ki | 0.160 | 0.49 | 0.81 | 0.28 |
-| `count_lt` | 4 Mi | 0.348 | 0.74 | 0.92 | 0.52 |
-| `count_lt` | 32 Mi | 0.372 | 0.74 | 0.92 | 0.54 |
-| `sort` | 4 Ki | 5.476 | 1.04 | 0.93 | 0.50 |
-| `sort` | 256 Ki | 10.538 | 1.00 | 0.97 | 0.56 |
-| `sort` | 4 Mi | 13.389 | 1.02 | 0.98 | 0.58 |
-| `add_validated` | 4 Ki | 0.341 | 0.80 | 0.80 | 0.61 |
-| `add_validated` | 256 Ki | 0.507 | 0.31 | 0.31 | 0.21 |
-| `add_validated` | 4 Mi | 1.250 | 1.46 | 1.47 | 1.42 |
-| `add_validated` | 32 Mi | 1.272 | 1.49 | 1.48 | 1.43 |
-| `make_all` | 4 Ki | 0.273 | 0.75 | 0.89 | 0.90 |
-| `make_all` | 256 Ki | 0.441 | 0.31 | 0.33 | 0.20 |
-| `make_all` | 4 Mi | 1.119 | 1.72 | 1.76 | 1.65 |
-| `make_all` | 32 Mi | 1.135 | 1.66 | 1.69 | 1.62 |
-| `chase` | 4 Ki | 1.189 | 0.98 | 0.84 | 0.74 |
-| `chase` | 256 Ki | 7.564 | 1.04 | 1.04 | 1.01 |
-| `chase` † | 4 Mi | 53.234 | 1.00 | 0.98 | 1.05 |
-| `chase` | 32 Mi | 90.015 | 1.00 | 1.00 | 1.00 |
-| `chase_opt` | 4 Ki | 2.292 | 1.28 | 1.29 | 1.13 |
-| `chase_opt` | 256 Ki | 10.955 | 1.40 | 1.42 | 1.36 |
-| `chase_opt` † | 4 Mi | 75.715 | 1.51 | 1.51 | 1.49 |
-| `chase_opt` | 32 Mi | 90.028 | 1.00 | 1.00 | 1.00 |
-| `accum` | — | 0.198 | 0.73 | 1.00 | 0.25 |
+| Workload        | Elements | plain ns/op | shift | not   | swap  |
+| --------------- | -------- | ----------- | ----- | ----- | ----- |
+| `sum_opt`       | 4 Ki     | 0.355       | 1.87  | 1.57  | 2.36  |
+| `sum_opt`       | 256 Ki   | 2.701       | 14.22 | 11.40 | 16.98 |
+| `sum_opt`       | 4 Mi     | 2.967       | 7.74  | 7.46  | 7.90  |
+| `sum_opt`       | 32 Mi    | 2.956       | 7.29  | 6.80  | 7.40  |
+| `sum_opt_map` † | 4 Ki     | 0.239       | 1.25  | 1.04  | 1.58  |
+| `sum_opt_map`   | 256 Ki   | 0.246       | 1.30  | 1.06  | 1.59  |
+| `sum_opt_map`   | 4 Mi     | 0.708       | 1.96  | 1.74  | 1.91  |
+| `sum_opt_map`   | 32 Mi    | 0.744       | 1.73  | 1.66  | 1.81  |
+| `count_some`    | 4 Ki     | 0.138       | 0.82  | 0.81  | 0.81  |
+| `count_some`    | 256 Ki   | 0.212       | 1.26  | 1.26  | 1.24  |
+| `count_some`    | 4 Mi     | 0.642       | 1.83  | 1.86  | 1.89  |
+| `count_some`    | 32 Mi    | 0.651       | 1.69  | 1.72  | 1.71  |
+| `count_roots`   | 4 Ki     | 0.153       | 1.01  | 1.00  | 1.01  |
+| `count_roots`   | 256 Ki   | 0.308       | 1.39  | 1.42  | 1.38  |
+| `count_roots`   | 4 Mi     | 0.945       | 1.43  | 1.43  | 1.41  |
+| `count_roots`   | 32 Mi    | 0.969       | 1.44  | 1.44  | 1.45  |
+| `sum_vals` †    | 4 Ki     | 0.072       | 0.61  | 1.02  | 0.46  |
+| `sum_vals`      | 256 Ki   | 0.100       | 0.84  | 0.96  | 0.66  |
+| `sum_vals` †    | 4 Mi     | 0.255       | 0.81  | 0.93  | 0.74  |
+| `sum_vals`      | 32 Mi    | 0.332       | 0.91  | 0.99  | 0.84  |
+| `count_lt`      | 4 Ki     | 0.161       | 0.48  | 0.80  | 0.28  |
+| `count_lt`      | 256 Ki   | 0.160       | 0.49  | 0.81  | 0.28  |
+| `count_lt`      | 4 Mi     | 0.348       | 0.74  | 0.92  | 0.52  |
+| `count_lt`      | 32 Mi    | 0.372       | 0.74  | 0.92  | 0.54  |
+| `sort`          | 4 Ki     | 5.476       | 1.04  | 0.93  | 0.50  |
+| `sort`          | 256 Ki   | 10.538      | 1.00  | 0.97  | 0.56  |
+| `sort`          | 4 Mi     | 13.389      | 1.02  | 0.98  | 0.58  |
+| `add_validated` | 4 Ki     | 0.341       | 0.80  | 0.80  | 0.61  |
+| `add_validated` | 256 Ki   | 0.507       | 0.31  | 0.31  | 0.21  |
+| `add_validated` | 4 Mi     | 1.250       | 1.46  | 1.47  | 1.42  |
+| `add_validated` | 32 Mi    | 1.272       | 1.49  | 1.48  | 1.43  |
+| `make_all`      | 4 Ki     | 0.273       | 0.75  | 0.89  | 0.90  |
+| `make_all`      | 256 Ki   | 0.441       | 0.31  | 0.33  | 0.20  |
+| `make_all`      | 4 Mi     | 1.119       | 1.72  | 1.76  | 1.65  |
+| `make_all`      | 32 Mi    | 1.135       | 1.66  | 1.69  | 1.62  |
+| `chase`         | 4 Ki     | 1.189       | 0.98  | 0.84  | 0.74  |
+| `chase`         | 256 Ki   | 7.564       | 1.04  | 1.04  | 1.01  |
+| `chase` †       | 4 Mi     | 53.234      | 1.00  | 0.98  | 1.05  |
+| `chase`         | 32 Mi    | 90.015      | 1.00  | 1.00  | 1.00  |
+| `chase_opt`     | 4 Ki     | 2.292       | 1.28  | 1.29  | 1.13  |
+| `chase_opt`     | 256 Ki   | 10.955      | 1.40  | 1.42  | 1.36  |
+| `chase_opt` †   | 4 Mi     | 75.715      | 1.51  | 1.51  | 1.49  |
+| `chase_opt`     | 32 Mi    | 90.028      | 1.00  | 1.00  | 1.00  |
+| `accum`         | —        | 0.198       | 0.73  | 1.00  | 0.25  |
 
 `i32` (stable):
 
-| Workload | Elements | plain ns/op | shift | flip | swap |
-|---|---|---|---|---|---|
-| `sum_opt` | 4 Ki | 0.412 | 2.04 | 2.04 | 2.44 |
-| `sum_opt` | 256 Ki | 2.758 | 13.66 | 13.67 | 16.01 |
-| `sum_opt` | 4 Mi | 2.855 | 12.97 | 13.18 | 13.80 |
-| `sum_opt` | 32 Mi | 2.866 | 10.13 | 10.12 | 10.89 |
-| `sum_opt_map` | 4 Ki | 0.152 | 0.77 | 0.77 | 0.91 |
-| `sum_opt_map` | 256 Ki | 0.173 | 0.87 | 0.88 | 1.03 |
-| `sum_opt_map` | 4 Mi | 0.386 | 1.79 | 1.81 | 2.09 |
-| `sum_opt_map` | 32 Mi | 0.412 | 1.47 | 1.46 | 1.60 |
-| `count_some` † | 4 Ki | 0.075 | 0.54 | 0.54 | 0.53 |
-| `count_some` | 256 Ki | 0.103 | 0.75 | 0.74 | 0.74 |
-| `count_some` | 4 Mi | 0.269 | 1.72 | 1.66 | 1.73 |
-| `count_some` | 32 Mi | 0.335 | 1.45 | 1.44 | 1.44 |
-| `count_roots` | 4 Ki | 0.153 | 1.46 | 1.46 | 1.47 |
-| `count_roots` | 256 Ki | 0.184 | 1.53 | 1.51 | 1.53 |
-| `count_roots` † | 4 Mi | 0.528 | 1.72 | 1.72 | 1.76 |
-| `count_roots` | 32 Mi | 0.558 | 1.54 | 1.51 | 1.55 |
-| `sum_vals` | 4 Ki | 0.098 | 0.74 | 0.75 | 0.59 |
-| `sum_vals` | 256 Ki | 0.099 | 0.74 | 0.75 | 0.59 |
-| `sum_vals` † | 4 Mi | 0.135 | 0.87 | 0.89 | 0.71 |
-| `sum_vals` | 32 Mi | 0.211 | 0.91 | 0.92 | 0.79 |
-| `count_lt` | 4 Ki | 0.140 | 0.83 | 0.83 | 0.67 |
-| `count_lt` | 256 Ki | 0.139 | 0.84 | 0.83 | 0.67 |
-| `count_lt` | 4 Mi | 0.154 | 0.79 | 0.84 | 0.70 |
-| `count_lt` | 32 Mi | 0.231 | 0.90 | 0.90 | 0.80 |
-| `sort` | 4 Ki | 5.162 | 0.96 | 0.96 | 0.77 |
-| `sort` | 256 Ki | 9.672 | 0.97 | 0.97 | 0.84 |
-| `sort` | 4 Mi | 11.874 | 0.97 | 0.98 | 0.87 |
-| `add_validated` | 4 Ki | 0.158 | 1.76 | 1.52 | 0.80 |
-| `add_validated` | 256 Ki | 0.250 | 1.45 | 1.43 | 1.24 |
-| `add_validated` | 4 Mi | 0.578 | 0.88 | 0.90 | 0.77 |
-| `add_validated` | 32 Mi | 0.614 | 1.47 | 1.46 | 1.46 |
-| `make_all` † | 4 Ki | 0.121 | 1.42 | 2.00 | 1.16 |
-| `make_all` | 256 Ki | 0.211 | 1.76 | 1.74 | 1.74 |
-| `make_all` | 4 Mi | 0.452 | 0.81 | 0.87 | 0.79 |
-| `make_all` | 32 Mi | 0.539 | 1.59 | 1.72 | 1.61 |
-| `chase` | 4 Ki | 1.410 | 0.88 | 0.87 | 0.78 |
-| `chase` | 256 Ki | 5.112 | 1.01 | 1.02 | 0.98 |
-| `chase` † | 4 Mi | 25.362 | 1.16 | 0.75 | 1.07 |
-| `chase` | 32 Mi | 85.170 | 1.00 | 1.01 | 1.00 |
-| `chase_opt` | 4 Ki | 1.403 | 0.71 | 0.72 | 0.66 |
-| `chase_opt` | 256 Ki | 10.032 | 1.94 | 1.85 | 1.78 |
-| `chase_opt` | 4 Mi | 54.078 | 2.13 | 2.68 | 2.21 |
-| `chase_opt` | 32 Mi | 89.555 | 1.05 | 1.05 | 1.05 |
-| `accum` | — | 0.202 | 0.74 | 0.60 | 0.46 |
+| Workload        | Elements | plain ns/op | shift | flip  | swap  |
+| --------------- | -------- | ----------- | ----- | ----- | ----- |
+| `sum_opt`       | 4 Ki     | 0.412       | 2.04  | 2.04  | 2.44  |
+| `sum_opt`       | 256 Ki   | 2.758       | 13.66 | 13.67 | 16.01 |
+| `sum_opt`       | 4 Mi     | 2.855       | 12.97 | 13.18 | 13.80 |
+| `sum_opt`       | 32 Mi    | 2.866       | 10.13 | 10.12 | 10.89 |
+| `sum_opt_map`   | 4 Ki     | 0.152       | 0.77  | 0.77  | 0.91  |
+| `sum_opt_map`   | 256 Ki   | 0.173       | 0.87  | 0.88  | 1.03  |
+| `sum_opt_map`   | 4 Mi     | 0.386       | 1.79  | 1.81  | 2.09  |
+| `sum_opt_map`   | 32 Mi    | 0.412       | 1.47  | 1.46  | 1.60  |
+| `count_some` †  | 4 Ki     | 0.075       | 0.54  | 0.54  | 0.53  |
+| `count_some`    | 256 Ki   | 0.103       | 0.75  | 0.74  | 0.74  |
+| `count_some`    | 4 Mi     | 0.269       | 1.72  | 1.66  | 1.73  |
+| `count_some`    | 32 Mi    | 0.335       | 1.45  | 1.44  | 1.44  |
+| `count_roots`   | 4 Ki     | 0.153       | 1.46  | 1.46  | 1.47  |
+| `count_roots`   | 256 Ki   | 0.184       | 1.53  | 1.51  | 1.53  |
+| `count_roots` † | 4 Mi     | 0.528       | 1.72  | 1.72  | 1.76  |
+| `count_roots`   | 32 Mi    | 0.558       | 1.54  | 1.51  | 1.55  |
+| `sum_vals`      | 4 Ki     | 0.098       | 0.74  | 0.75  | 0.59  |
+| `sum_vals`      | 256 Ki   | 0.099       | 0.74  | 0.75  | 0.59  |
+| `sum_vals` †    | 4 Mi     | 0.135       | 0.87  | 0.89  | 0.71  |
+| `sum_vals`      | 32 Mi    | 0.211       | 0.91  | 0.92  | 0.79  |
+| `count_lt`      | 4 Ki     | 0.140       | 0.83  | 0.83  | 0.67  |
+| `count_lt`      | 256 Ki   | 0.139       | 0.84  | 0.83  | 0.67  |
+| `count_lt`      | 4 Mi     | 0.154       | 0.79  | 0.84  | 0.70  |
+| `count_lt`      | 32 Mi    | 0.231       | 0.90  | 0.90  | 0.80  |
+| `sort`          | 4 Ki     | 5.162       | 0.96  | 0.96  | 0.77  |
+| `sort`          | 256 Ki   | 9.672       | 0.97  | 0.97  | 0.84  |
+| `sort`          | 4 Mi     | 11.874      | 0.97  | 0.98  | 0.87  |
+| `add_validated` | 4 Ki     | 0.158       | 1.76  | 1.52  | 0.80  |
+| `add_validated` | 256 Ki   | 0.250       | 1.45  | 1.43  | 1.24  |
+| `add_validated` | 4 Mi     | 0.578       | 0.88  | 0.90  | 0.77  |
+| `add_validated` | 32 Mi    | 0.614       | 1.47  | 1.46  | 1.46  |
+| `make_all` †    | 4 Ki     | 0.121       | 1.42  | 2.00  | 1.16  |
+| `make_all`      | 256 Ki   | 0.211       | 1.76  | 1.74  | 1.74  |
+| `make_all`      | 4 Mi     | 0.452       | 0.81  | 0.87  | 0.79  |
+| `make_all`      | 32 Mi    | 0.539       | 1.59  | 1.72  | 1.61  |
+| `chase`         | 4 Ki     | 1.410       | 0.88  | 0.87  | 0.78  |
+| `chase`         | 256 Ki   | 5.112       | 1.01  | 1.02  | 0.98  |
+| `chase` †       | 4 Mi     | 25.362      | 1.16  | 0.75  | 1.07  |
+| `chase`         | 32 Mi    | 85.170      | 1.00  | 1.01  | 1.00  |
+| `chase_opt`     | 4 Ki     | 1.403       | 0.71  | 0.72  | 0.66  |
+| `chase_opt`     | 256 Ki   | 10.032      | 1.94  | 1.85  | 1.78  |
+| `chase_opt`     | 4 Mi     | 54.078      | 2.13  | 2.68  | 2.21  |
+| `chase_opt`     | 32 Mi    | 89.555      | 1.05  | 1.05  | 1.05  |
+| `accum`         | —        | 0.202       | 0.74  | 0.60  | 0.46  |
 
 `i64` (stable):
 
-| Workload | Elements | plain ns/op | shift | flip | swap |
-|---|---|---|---|---|---|
-| `sum_opt` | 4 Ki | 0.369 | 1.96 | 1.64 | 2.39 |
-| `sum_opt` | 256 Ki | 2.751 | 14.42 | 12.27 | 17.63 |
-| `sum_opt` | 4 Mi | 2.995 | 7.86 | 7.71 | 8.48 |
-| `sum_opt` | 32 Mi | 2.981 | 7.02 | 6.89 | 7.48 |
-| `sum_opt_map` | 4 Ki | 0.247 | 1.32 | 1.11 | 1.61 |
-| `sum_opt_map` | 256 Ki | 0.258 | 1.39 | 1.18 | 1.63 |
-| `sum_opt_map` † | 4 Mi | 0.701 | 1.86 | 1.72 | 1.86 |
-| `sum_opt_map` | 32 Mi | 0.728 | 1.72 | 1.68 | 1.83 |
-| `count_some` | 4 Ki | 0.139 | 0.81 | 0.81 | 0.81 |
-| `count_some` | 256 Ki | 0.213 | 1.23 | 1.23 | 1.23 |
-| `count_some` | 4 Mi | 0.634 | 1.89 | 1.88 | 1.93 |
-| `count_some` | 32 Mi | 0.655 | 1.70 | 1.69 | 1.69 |
-| `count_roots` | 4 Ki | 0.157 | 1.02 | 1.02 | 1.02 |
-| `count_roots` | 256 Ki | 0.301 | 1.39 | 1.39 | 1.36 |
-| `count_roots` | 4 Mi | 0.946 | 1.43 | 1.43 | 1.44 |
-| `count_roots` | 32 Mi | 0.951 | 1.42 | 1.42 | 1.42 |
-| `sum_vals` | 4 Ki | 0.065 | 0.55 | 0.89 | 0.42 |
-| `sum_vals` | 256 Ki | 0.106 | 0.84 | 0.95 | 0.68 |
-| `sum_vals` | 4 Mi | 0.246 | 0.84 | 0.92 | 0.66 |
-| `sum_vals` | 32 Mi | 0.332 | 0.90 | 0.98 | 0.83 |
-| `count_lt` | 4 Ki | 0.303 | 0.91 | 1.98 | 1.00 |
-| `count_lt` | 256 Ki | 0.307 | 0.90 | 1.94 | 1.00 |
-| `count_lt` | 4 Mi | 0.437 | 0.93 | 1.34 | 0.93 |
-| `count_lt` | 32 Mi | 0.478 | 0.93 | 1.24 | 0.97 |
-| `sort` | 4 Ki | 5.405 | 0.96 | 0.97 | 0.84 |
-| `sort` | 256 Ki | 10.539 | 0.98 | 0.99 | 0.90 |
-| `sort` | 4 Mi | 13.362 | 0.98 | 1.00 | 0.92 |
-| `add_validated` | 4 Ki | 0.355 | 0.84 | 0.79 | 0.65 |
-| `add_validated` | 256 Ki | 0.520 | 1.17 | 1.09 | 0.96 |
-| `add_validated` | 4 Mi | 1.278 | 1.48 | 1.47 | 1.44 |
-| `add_validated` | 32 Mi | 1.284 | 1.44 | 1.48 | 1.42 |
-| `make_all` | 4 Ki | 0.289 | 0.69 | 0.85 | 1.06 |
-| `make_all` | 256 Ki | 0.450 | 1.06 | 1.32 | 1.54 |
-| `make_all` | 4 Mi | 1.129 | 1.68 | 1.75 | 1.68 |
-| `make_all` | 32 Mi | 1.152 | 1.64 | 1.69 | 1.64 |
-| `chase` | 4 Ki | 1.212 | 0.86 | 0.86 | 0.75 |
-| `chase` † | 256 Ki | 8.575 | 0.95 | 0.96 | 0.95 |
-| `chase` † | 4 Mi | 65.221 | 1.00 | 1.00 | 0.97 |
-| `chase` | 32 Mi | 90.687 | 1.00 | 1.00 | 1.00 |
-| `chase_opt` | 4 Ki | 2.346 | 1.23 | 1.32 | 1.17 |
-| `chase_opt` | 256 Ki | 12.702 | 1.36 | 1.39 | 1.35 |
-| `chase_opt` † | 4 Mi | 85.336 | 1.24 | 1.25 | 1.24 |
-| `chase_opt` | 32 Mi | 91.764 | 1.00 | 1.00 | 1.00 |
-| `accum` | — | 0.203 | 0.73 | 0.33 | 0.48 |
+| Workload        | Elements | plain ns/op | shift | flip  | swap  |
+| --------------- | -------- | ----------- | ----- | ----- | ----- |
+| `sum_opt`       | 4 Ki     | 0.369       | 1.96  | 1.64  | 2.39  |
+| `sum_opt`       | 256 Ki   | 2.751       | 14.42 | 12.27 | 17.63 |
+| `sum_opt`       | 4 Mi     | 2.995       | 7.86  | 7.71  | 8.48  |
+| `sum_opt`       | 32 Mi    | 2.981       | 7.02  | 6.89  | 7.48  |
+| `sum_opt_map`   | 4 Ki     | 0.247       | 1.32  | 1.11  | 1.61  |
+| `sum_opt_map`   | 256 Ki   | 0.258       | 1.39  | 1.18  | 1.63  |
+| `sum_opt_map` † | 4 Mi     | 0.701       | 1.86  | 1.72  | 1.86  |
+| `sum_opt_map`   | 32 Mi    | 0.728       | 1.72  | 1.68  | 1.83  |
+| `count_some`    | 4 Ki     | 0.139       | 0.81  | 0.81  | 0.81  |
+| `count_some`    | 256 Ki   | 0.213       | 1.23  | 1.23  | 1.23  |
+| `count_some`    | 4 Mi     | 0.634       | 1.89  | 1.88  | 1.93  |
+| `count_some`    | 32 Mi    | 0.655       | 1.70  | 1.69  | 1.69  |
+| `count_roots`   | 4 Ki     | 0.157       | 1.02  | 1.02  | 1.02  |
+| `count_roots`   | 256 Ki   | 0.301       | 1.39  | 1.39  | 1.36  |
+| `count_roots`   | 4 Mi     | 0.946       | 1.43  | 1.43  | 1.44  |
+| `count_roots`   | 32 Mi    | 0.951       | 1.42  | 1.42  | 1.42  |
+| `sum_vals`      | 4 Ki     | 0.065       | 0.55  | 0.89  | 0.42  |
+| `sum_vals`      | 256 Ki   | 0.106       | 0.84  | 0.95  | 0.68  |
+| `sum_vals`      | 4 Mi     | 0.246       | 0.84  | 0.92  | 0.66  |
+| `sum_vals`      | 32 Mi    | 0.332       | 0.90  | 0.98  | 0.83  |
+| `count_lt`      | 4 Ki     | 0.303       | 0.91  | 1.98  | 1.00  |
+| `count_lt`      | 256 Ki   | 0.307       | 0.90  | 1.94  | 1.00  |
+| `count_lt`      | 4 Mi     | 0.437       | 0.93  | 1.34  | 0.93  |
+| `count_lt`      | 32 Mi    | 0.478       | 0.93  | 1.24  | 0.97  |
+| `sort`          | 4 Ki     | 5.405       | 0.96  | 0.97  | 0.84  |
+| `sort`          | 256 Ki   | 10.539      | 0.98  | 0.99  | 0.90  |
+| `sort`          | 4 Mi     | 13.362      | 0.98  | 1.00  | 0.92  |
+| `add_validated` | 4 Ki     | 0.355       | 0.84  | 0.79  | 0.65  |
+| `add_validated` | 256 Ki   | 0.520       | 1.17  | 1.09  | 0.96  |
+| `add_validated` | 4 Mi     | 1.278       | 1.48  | 1.47  | 1.44  |
+| `add_validated` | 32 Mi    | 1.284       | 1.44  | 1.48  | 1.42  |
+| `make_all`      | 4 Ki     | 0.289       | 0.69  | 0.85  | 1.06  |
+| `make_all`      | 256 Ki   | 0.450       | 1.06  | 1.32  | 1.54  |
+| `make_all`      | 4 Mi     | 1.129       | 1.68  | 1.75  | 1.68  |
+| `make_all`      | 32 Mi    | 1.152       | 1.64  | 1.69  | 1.64  |
+| `chase`         | 4 Ki     | 1.212       | 0.86  | 0.86  | 0.75  |
+| `chase` †       | 256 Ki   | 8.575       | 0.95  | 0.96  | 0.95  |
+| `chase` †       | 4 Mi     | 65.221      | 1.00  | 1.00  | 0.97  |
+| `chase`         | 32 Mi    | 90.687      | 1.00  | 1.00  | 1.00  |
+| `chase_opt`     | 4 Ki     | 2.346       | 1.23  | 1.32  | 1.17  |
+| `chase_opt`     | 256 Ki   | 12.702      | 1.36  | 1.39  | 1.35  |
+| `chase_opt` †   | 4 Mi     | 85.336      | 1.24  | 1.25  | 1.24  |
+| `chase_opt`     | 32 Mi    | 91.764      | 1.00  | 1.00  | 1.00  |
+| `accum`         | —        | 0.203       | 0.73  | 0.33  | 0.48  |
 
 ### Run 2: `raw + 5` and the pattern type
 
 `u32` (nightly):
 
-| Workload | Elements | plain ns/op | `raw + 5` | pattern type |
-|---|---|---|---|---|
-| `sum_opt` | 4 Ki | 0.354 | 2.15 | 2.65 |
-| `sum_opt` | 256 Ki | 2.641 | 16.09 | 19.45 |
-| `sum_opt` | 4 Mi | 2.779 | 15.42 | 15.33 |
-| `sum_opt` | 32 Mi | 2.724 | 10.83 | 12.11 |
-| `sum_opt_map` | 4 Ki | 0.152 | 0.90 | 1.11 |
-| `sum_opt_map` | 256 Ki | 0.172 | 1.04 | 1.28 |
-| `sum_opt_map` | 4 Mi | 0.361 | 2.02 | 2.40 |
-| `sum_opt_map` | 32 Mi | 0.404 | 1.62 | 1.82 |
-| `count_some` † | 4 Ki | 0.076 | 0.55 | 0.55 |
-| `count_some` | 256 Ki | 0.106 | 0.79 | 0.79 |
-| `count_some` | 4 Mi | 0.270 | 1.71 | 1.75 |
-| `count_some` | 32 Mi | 0.337 | 1.46 | 1.46 |
-| `count_roots` | 4 Ki | 0.148 | 1.46 | 1.48 |
-| `count_roots` | 256 Ki | 0.171 | 1.37 | 1.51 |
-| `count_roots` | 4 Mi | 0.529 | 1.79 | 1.89 |
-| `count_roots` | 32 Mi | 0.532 | 1.51 | 1.45 |
-| `sum_vals` | 4 Ki | 0.072 | 0.71 | 1.01 |
-| `sum_vals` | 256 Ki | 0.069 | 0.71 | 0.98 |
-| `sum_vals` † | 4 Mi | 0.089 | 0.77 | 0.98 |
-| `sum_vals` † | 32 Mi | 0.185 | 0.93 | 1.00 |
-| `add_validated` | 4 Ki | 0.183 | 1.79 | 1.89 |
-| `add_validated` | 256 Ki | 0.247 | 1.50 | 1.47 |
-| `add_validated` | 4 Mi | 0.595 | 0.90 | 0.89 |
-| `add_validated` | 32 Mi | 0.605 | 1.47 | 1.46 |
-| `make_all` | 4 Ki | 0.152 | 1.58 | 1.96 |
-| `make_all` | 256 Ki | 0.203 | 1.74 | 1.73 |
-| `make_all` | 4 Mi | 0.458 | 0.81 | 0.84 |
-| `make_all` | 32 Mi | 0.524 | 1.65 | 1.62 |
-| `chase` | 4 Ki | 1.204 | 0.86 | 1.00 |
-| `chase` | 256 Ki | 4.471 | 0.98 | 0.97 |
-| `chase` † | 4 Mi | 19.888 | 0.98 | 1.02 |
-| `chase` | 32 Mi | 83.478 | 1.00 | 1.01 |
-| `chase_opt` | 4 Ki | 1.176 | 0.64 | 0.76 |
-| `chase_opt` | 256 Ki | 9.607 | 1.83 | 2.00 |
-| `chase_opt` † | 4 Mi | 47.639 | 2.08 | 2.30 |
-| `chase_opt` | 32 Mi | 88.920 | 1.06 | 1.05 |
-| `accum` | — | 0.202 | 0.78 | 1.03 |
+| Workload        | Elements | plain ns/op | `raw + 5` | pattern type |
+| --------------- | -------- | ----------- | --------- | ------------ |
+| `sum_opt`       | 4 Ki     | 0.354       | 2.15      | 2.65         |
+| `sum_opt`       | 256 Ki   | 2.641       | 16.09     | 19.45        |
+| `sum_opt`       | 4 Mi     | 2.779       | 15.42     | 15.33        |
+| `sum_opt`       | 32 Mi    | 2.724       | 10.83     | 12.11        |
+| `sum_opt_map`   | 4 Ki     | 0.152       | 0.90      | 1.11         |
+| `sum_opt_map`   | 256 Ki   | 0.172       | 1.04      | 1.28         |
+| `sum_opt_map`   | 4 Mi     | 0.361       | 2.02      | 2.40         |
+| `sum_opt_map`   | 32 Mi    | 0.404       | 1.62      | 1.82         |
+| `count_some` †  | 4 Ki     | 0.076       | 0.55      | 0.55         |
+| `count_some`    | 256 Ki   | 0.106       | 0.79      | 0.79         |
+| `count_some`    | 4 Mi     | 0.270       | 1.71      | 1.75         |
+| `count_some`    | 32 Mi    | 0.337       | 1.46      | 1.46         |
+| `count_roots`   | 4 Ki     | 0.148       | 1.46      | 1.48         |
+| `count_roots`   | 256 Ki   | 0.171       | 1.37      | 1.51         |
+| `count_roots`   | 4 Mi     | 0.529       | 1.79      | 1.89         |
+| `count_roots`   | 32 Mi    | 0.532       | 1.51      | 1.45         |
+| `sum_vals`      | 4 Ki     | 0.072       | 0.71      | 1.01         |
+| `sum_vals`      | 256 Ki   | 0.069       | 0.71      | 0.98         |
+| `sum_vals` †    | 4 Mi     | 0.089       | 0.77      | 0.98         |
+| `sum_vals` †    | 32 Mi    | 0.185       | 0.93      | 1.00         |
+| `add_validated` | 4 Ki     | 0.183       | 1.79      | 1.89         |
+| `add_validated` | 256 Ki   | 0.247       | 1.50      | 1.47         |
+| `add_validated` | 4 Mi     | 0.595       | 0.90      | 0.89         |
+| `add_validated` | 32 Mi    | 0.605       | 1.47      | 1.46         |
+| `make_all`      | 4 Ki     | 0.152       | 1.58      | 1.96         |
+| `make_all`      | 256 Ki   | 0.203       | 1.74      | 1.73         |
+| `make_all`      | 4 Mi     | 0.458       | 0.81      | 0.84         |
+| `make_all`      | 32 Mi    | 0.524       | 1.65      | 1.62         |
+| `chase`         | 4 Ki     | 1.204       | 0.86      | 1.00         |
+| `chase`         | 256 Ki   | 4.471       | 0.98      | 0.97         |
+| `chase` †       | 4 Mi     | 19.888      | 0.98      | 1.02         |
+| `chase`         | 32 Mi    | 83.478      | 1.00      | 1.01         |
+| `chase_opt`     | 4 Ki     | 1.176       | 0.64      | 0.76         |
+| `chase_opt`     | 256 Ki   | 9.607       | 1.83      | 2.00         |
+| `chase_opt` †   | 4 Mi     | 47.639      | 2.08      | 2.30         |
+| `chase_opt`     | 32 Mi    | 88.920      | 1.06      | 1.05         |
+| `accum`         | —        | 0.202       | 0.78      | 1.03         |
 
 `u64` (stable):
 
-| Workload | Elements | plain ns/op | `raw + 5` |
-|---|---|---|---|
-| `sum_opt` | 4 Ki | 0.385 | 2.08 |
-| `sum_opt` | 256 Ki | 2.762 | 14.78 |
-| `sum_opt` | 4 Mi | 2.954 | 7.84 |
-| `sum_opt` | 32 Mi | 2.996 | 7.21 |
-| `sum_opt_map` | 4 Ki | 0.245 | 1.29 |
-| `sum_opt_map` | 256 Ki | 0.249 | 1.35 |
-| `sum_opt_map` | 4 Mi | 0.707 | 1.88 |
-| `sum_opt_map` | 32 Mi | 0.736 | 1.83 |
-| `count_some` | 4 Ki | 0.137 | 0.81 |
-| `count_some` † | 256 Ki | 0.210 | 1.25 |
-| `count_some` | 4 Mi | 0.627 | 1.89 |
-| `count_some` † | 32 Mi | 0.652 | 1.70 |
-| `count_roots` | 4 Ki | 0.156 | 1.02 |
-| `count_roots` | 256 Ki | 0.279 | 1.29 |
-| `count_roots` | 4 Mi | 0.931 | 1.40 |
-| `count_roots` | 32 Mi | 0.961 | 1.44 |
-| `sum_vals` | 4 Ki | 0.063 | 0.54 |
-| `sum_vals` | 256 Ki | 0.103 | 0.86 |
-| `sum_vals` † | 4 Mi | 0.243 | 0.90 |
-| `sum_vals` | 32 Mi | 0.317 | 0.91 |
-| `add_validated` | 4 Ki | 0.337 | 0.81 |
-| `add_validated` | 256 Ki | 0.502 | 1.18 |
-| `add_validated` | 4 Mi | 1.230 | 1.49 |
-| `add_validated` | 32 Mi | 1.255 | 1.46 |
-| `make_all` | 4 Ki | 0.274 | 0.74 |
-| `make_all` | 256 Ki | 0.429 | 1.15 |
-| `make_all` | 4 Mi | 1.087 | 1.67 |
-| `make_all` | 32 Mi | 1.108 | 1.66 |
-| `chase` | 4 Ki | 1.164 | 0.99 |
-| `chase` | 256 Ki | 7.941 | 1.10 |
-| `chase` † | 4 Mi | 47.947 | 1.00 |
-| `chase` | 32 Mi | 88.099 | 1.00 |
-| `chase_opt` | 4 Ki | 2.290 | 1.28 |
-| `chase_opt` | 256 Ki | 10.844 | 1.27 |
-| `chase_opt` | 4 Mi | 75.227 | 1.64 |
-| `chase_opt` | 32 Mi | 89.955 | 1.02 |
-| `accum` | — | 0.198 | 0.73 |
+| Workload        | Elements | plain ns/op | `raw + 5` |
+| --------------- | -------- | ----------- | --------- |
+| `sum_opt`       | 4 Ki     | 0.385       | 2.08      |
+| `sum_opt`       | 256 Ki   | 2.762       | 14.78     |
+| `sum_opt`       | 4 Mi     | 2.954       | 7.84      |
+| `sum_opt`       | 32 Mi    | 2.996       | 7.21      |
+| `sum_opt_map`   | 4 Ki     | 0.245       | 1.29      |
+| `sum_opt_map`   | 256 Ki   | 0.249       | 1.35      |
+| `sum_opt_map`   | 4 Mi     | 0.707       | 1.88      |
+| `sum_opt_map`   | 32 Mi    | 0.736       | 1.83      |
+| `count_some`    | 4 Ki     | 0.137       | 0.81      |
+| `count_some` †  | 256 Ki   | 0.210       | 1.25      |
+| `count_some`    | 4 Mi     | 0.627       | 1.89      |
+| `count_some` †  | 32 Mi    | 0.652       | 1.70      |
+| `count_roots`   | 4 Ki     | 0.156       | 1.02      |
+| `count_roots`   | 256 Ki   | 0.279       | 1.29      |
+| `count_roots`   | 4 Mi     | 0.931       | 1.40      |
+| `count_roots`   | 32 Mi    | 0.961       | 1.44      |
+| `sum_vals`      | 4 Ki     | 0.063       | 0.54      |
+| `sum_vals`      | 256 Ki   | 0.103       | 0.86      |
+| `sum_vals` †    | 4 Mi     | 0.243       | 0.90      |
+| `sum_vals`      | 32 Mi    | 0.317       | 0.91      |
+| `add_validated` | 4 Ki     | 0.337       | 0.81      |
+| `add_validated` | 256 Ki   | 0.502       | 1.18      |
+| `add_validated` | 4 Mi     | 1.230       | 1.49      |
+| `add_validated` | 32 Mi    | 1.255       | 1.46      |
+| `make_all`      | 4 Ki     | 0.274       | 0.74      |
+| `make_all`      | 256 Ki   | 0.429       | 1.15      |
+| `make_all`      | 4 Mi     | 1.087       | 1.67      |
+| `make_all`      | 32 Mi    | 1.108       | 1.66      |
+| `chase`         | 4 Ki     | 1.164       | 0.99      |
+| `chase`         | 256 Ki   | 7.941       | 1.10      |
+| `chase` †       | 4 Mi     | 47.947      | 1.00      |
+| `chase`         | 32 Mi    | 88.099      | 1.00      |
+| `chase_opt`     | 4 Ki     | 2.290       | 1.28      |
+| `chase_opt`     | 256 Ki   | 10.844      | 1.27      |
+| `chase_opt`     | 4 Mi     | 75.227      | 1.64      |
+| `chase_opt`     | 32 Mi    | 89.955      | 1.02      |
+| `accum`         | —        | 0.198       | 0.73      |
 
 ### Run 1: `raw + 5` against `raw + 1`
 
 `u32` (stable; pointer chases at 64 M steps per sample):
 
-| Workload | Elements | plain ns/op | `raw + 5` | `raw + 1` |
-|---|---|---|---|---|
-| `sum_opt` | 4 Ki | 0.360 | 2.11 | 1.78 |
-| `sum_opt` | 256 Ki | 2.664 | 15.96 | 13.46 |
-| `sum_opt` | 4 Mi | 2.810 | 15.19 | 12.95 |
-| `sum_opt` † | 32 Mi | 2.833 | 10.42 | 9.67 |
-| `count_some` † | 4 Ki | 0.087 | 0.58 | 0.60 |
-| `count_some` † | 256 Ki | 0.116 | 0.83 | 0.84 |
-| `count_some` | 4 Mi | 0.264 | 1.71 | 1.65 |
-| `count_some` | 32 Mi | 0.329 | 1.41 | 1.44 |
-| `sum_vals` † | 4 Ki | 0.075 | 0.75 | 0.74 |
-| `sum_vals` † | 256 Ki | 0.079 | 0.80 | 0.80 |
-| `sum_vals` † | 4 Mi | 0.092 | 0.80 | 0.79 |
-| `sum_vals` | 32 Mi | 0.188 | 0.92 | 0.95 |
-| `add_validated` | 4 Ki | 0.191 | 1.81 | 1.80 |
-| `add_validated` | 256 Ki | 0.247 | 1.48 | 1.47 |
-| `add_validated` | 4 Mi | 0.582 | 0.88 | 0.86 |
-| `add_validated` | 32 Mi | 0.607 | 1.46 | 1.48 |
-| `make_all` | 4 Ki | 0.154 | 1.60 | 1.98 |
-| `make_all` † | 256 Ki | 0.231 | 1.83 | 1.83 |
-| `make_all` | 4 Mi | 0.469 | 0.83 | 0.87 |
-| `make_all` | 32 Mi | 0.527 | 1.64 | 1.65 |
-| `chase` | 4 Ki | 1.173 | 0.85 | 0.85 |
-| `chase` | 256 Ki | 4.343 | 1.00 | 0.91 |
-| `chase` † | 4 Mi | 15.403 | 1.04 | 0.75 |
-| `chase` | 32 Mi | 85.432 | 0.99 | 0.99 |
-| `chase_opt` | 4 Ki | 1.199 | 0.63 | 0.75 |
-| `chase_opt` | 256 Ki | 9.300 | 1.78 | 1.94 |
-| `chase_opt` | 4 Mi | 44.849 | 2.90 | 3.21 |
-| `chase_opt` | 32 Mi | 88.408 | 1.07 | 1.07 |
-| `accum` | — | 0.203 | 0.77 | 0.76 |
+| Workload        | Elements | plain ns/op | `raw + 5` | `raw + 1` |
+| --------------- | -------- | ----------- | --------- | --------- |
+| `sum_opt`       | 4 Ki     | 0.360       | 2.11      | 1.78      |
+| `sum_opt`       | 256 Ki   | 2.664       | 15.96     | 13.46     |
+| `sum_opt`       | 4 Mi     | 2.810       | 15.19     | 12.95     |
+| `sum_opt` †     | 32 Mi    | 2.833       | 10.42     | 9.67      |
+| `count_some` †  | 4 Ki     | 0.087       | 0.58      | 0.60      |
+| `count_some` †  | 256 Ki   | 0.116       | 0.83      | 0.84      |
+| `count_some`    | 4 Mi     | 0.264       | 1.71      | 1.65      |
+| `count_some`    | 32 Mi    | 0.329       | 1.41      | 1.44      |
+| `sum_vals` †    | 4 Ki     | 0.075       | 0.75      | 0.74      |
+| `sum_vals` †    | 256 Ki   | 0.079       | 0.80      | 0.80      |
+| `sum_vals` †    | 4 Mi     | 0.092       | 0.80      | 0.79      |
+| `sum_vals`      | 32 Mi    | 0.188       | 0.92      | 0.95      |
+| `add_validated` | 4 Ki     | 0.191       | 1.81      | 1.80      |
+| `add_validated` | 256 Ki   | 0.247       | 1.48      | 1.47      |
+| `add_validated` | 4 Mi     | 0.582       | 0.88      | 0.86      |
+| `add_validated` | 32 Mi    | 0.607       | 1.46      | 1.48      |
+| `make_all`      | 4 Ki     | 0.154       | 1.60      | 1.98      |
+| `make_all` †    | 256 Ki   | 0.231       | 1.83      | 1.83      |
+| `make_all`      | 4 Mi     | 0.469       | 0.83      | 0.87      |
+| `make_all`      | 32 Mi    | 0.527       | 1.64      | 1.65      |
+| `chase`         | 4 Ki     | 1.173       | 0.85      | 0.85      |
+| `chase`         | 256 Ki   | 4.343       | 1.00      | 0.91      |
+| `chase` †       | 4 Mi     | 15.403      | 1.04      | 0.75      |
+| `chase`         | 32 Mi    | 85.432      | 0.99      | 0.99      |
+| `chase_opt`     | 4 Ki     | 1.199       | 0.63      | 0.75      |
+| `chase_opt`     | 256 Ki   | 9.300       | 1.78      | 1.94      |
+| `chase_opt`     | 4 Mi     | 44.849      | 2.90      | 3.21      |
+| `chase_opt`     | 32 Mi    | 88.408      | 1.07      | 1.07      |
+| `accum`         | —        | 0.203       | 0.77      | 0.76      |
 
 ### Unexplained results
 

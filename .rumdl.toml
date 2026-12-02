@@ -16,3 +16,13 @@ indent = 2
 line-length = 120
 reflow = true
 reflow-mode = "normalize"
+# Table rows cannot wrap: a GFM row is one line, and rumdl never splits a
+# cell. MD060 bounds them instead.
+tables = false
+
+# Align table columns in the source, padded to the widest cell. A table whose
+# aligned rows would pass `max-width` is written compact (`| a | b |`) instead.
+[MD060]
+enabled = true
+style = "aligned"
+max-width = 120

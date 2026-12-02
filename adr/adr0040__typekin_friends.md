@@ -56,17 +56,17 @@ friend whose domain is wholly inside the target's, and nothing covers partial ov
   the friend's value through valid operations, so `Make` adds no power. `Math` and `Bit` imply it unconditionally; that
   `Make` validates the friend's value like any other, and a domain-aware friend skips only what its domain guarantees:
 
-  | Capability                           | Before                      | Now          | Reason                                                                                                                                                                                   |
-  |--------------------------------------|-----------------------------|--------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-  | root `Math` (integral)               | implies `Make` and `Bit`    | keep         | `0 + friend` or `1 * friend` already builds the friend's value; `Make` validates either way                                                                                              |
-  | root `Math` (float)                  | implies `Make`              | keep         | as above                                                                                                                                                                                 |
-  | root `Bit` (integral, bitflag value) | does not                    | imply `Make` | `0 \| friend`, `0 ^ friend` or `!0 & friend` builds it the same way; a bitflag value's domain always contains 0                                                                          |
-  | `Rel`                                | does not                    | do not imply | comparing is not producing: a type that compares against the wrapper need not be one it is built from. ADR 0008: "Do not grant operations merely because a conversion exists"           |
-  | `Within`                             | implies `Make`              | keep         | it only changes how `Make` constructs                                                                                                                                                    |
-  | facet `Math`/`Bit`                   | do not                      | do not imply | `Make` is wrapper-wide while facets are per operator slot (ADR 0010). Facets serve pairs like a point and its offset, where building a point from an offset is the mistake they prevent |
-  | bitflag root `Bit` (enum-left)       | does not                    | do not imply | the enum's values are its variants; building the enum from a friend has no meaning                                                                                                       |
-  | text self-only `Rel`                 | n/a                         | no           | the friend is the type itself                                                                                                                                                            |
-  | the typekin-domain marker            | n/a                         | no           | it is a property of the friend: it changes how `Make` works where a capability provides `Make`                                                                                           |
+  | Capability | Before | Now | Reason |
+  | -------------------------------------- | ----------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | root `Math` (integral) | implies `Make` and `Bit` | keep | `0 + friend` or `1 * friend` already builds the friend's value; `Make` validates either way |
+  | root `Math` (float) | implies `Make` | keep | as above |
+  | root `Bit` (integral, bitflag value) | does not | imply `Make` | `0 \| friend`, `0 ^ friend` or `!0 & friend` builds it the same way; a bitflag value's domain always contains 0 |
+  | `Rel` | does not | do not imply | comparing is not producing: a type that compares against the wrapper need not be one it is built from. ADR 0008: "Do not grant operations merely because a conversion exists" |
+  | `Within` | implies `Make` | keep | it only changes how `Make` constructs |
+  | facet `Math`/`Bit` | do not | do not imply | `Make` is wrapper-wide while facets are per operator slot (ADR 0010). Facets serve pairs like a point and its offset, where building a point from an offset is the mistake they prevent |
+  | bitflag root `Bit` (enum-left) | does not | do not imply | the enum's values are its variants; building the enum from a friend has no meaning |
+  | text self-only `Rel` | n/a | no | the friend is the type itself |
+  | the typekin-domain marker | n/a | no | it is a property of the friend: it changes how `Make` works where a capability provides `Make` |
 
   The identity argument needs the identity (0, 1 or all ones) to be valid in the target's domain; `Math` has implied
   `Make` without that condition since ADR 0008.

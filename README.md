@@ -228,7 +228,7 @@ Two wrapper-wide keys decide what happens on failure. `panic_at` decides which f
 panic; a function never changes its signature, so below `anything` a form that would have to panic is omitted:
 
 | `panic_at`   | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS |
-|--------------|------------|-----------------------|-------------------|------------------------|
+| ------------ | ---------- | --------------------- | ----------------- | ---------------------- |
 | `anything`   | panics     | panics                | panics            | panics                 |
 | `arithmetic` | `Err`      | `Err`                 | panics            | panics                 |
 | `overflow`   | `Err`      | `Err`                 | `Err`             | panics                 |
@@ -236,11 +236,11 @@ panic; a function never changes its signature, so below `anything` a form that w
 
 `enforcement = lax | invariant | strict` (default `invariant`) decides who checks a failure that panics, and when:
 
-| Failure that panics                      | `lax`                        | `invariant`                  | `strict`                   |
-|------------------------------------------|------------------------------|------------------------------|----------------------------|
-| validation, `sequential` overflow        | typekin, debug builds only   | typekin, every build         | typekin, every build       |
-| `/ 0`, `MIN / -1` (class A, §2.1)        | rustc, every build           | rustc, every build           | typekin first, every build |
-| overflow, shift ≥ BITS (class B, §2.1)   | rustc, per `overflow-checks` | rustc, per `overflow-checks` | typekin first, every build |
+| Failure that panics | `lax` | `invariant` | `strict` |
+| ------------------------------------------ | ------------------------------ | ------------------------------ | ---------------------------- |
+| validation, `sequential` overflow | typekin, debug builds only | typekin, every build | typekin, every build |
+| `/ 0`, `MIN / -1` (class A, §2.1) | rustc, every build | rustc, every build | typekin first, every build |
+| overflow, shift ≥ BITS (class B, §2.1) | rustc, per `overflow-checks` | rustc, per `overflow-checks` | typekin first, every build |
 
 Class A panics in every build; class B only with `overflow-checks`, which release builds turn off, so `invariant`
 arithmetic wraps there. `strict` tests every precondition first, in every build, and panics with typekin's message
@@ -629,14 +629,14 @@ use a callback to convert to another. No profile defaults to it: an unsigned poi
 
 Profiles select the ordinary arithmetic policy and default API surface:
 
-| Profile | Arithmetic | Ordering |
-| --- | --- | --- |
-| `int` | Primitive Rust arithmetic | Default `Ord` / `PartialOrd` behavior |
-| `sequential` | Checked; panics on overflow or underflow | Ordinary linear ordering |
-| `wrapping` | `Wrapping` arithmetic | Ordinary linear ordering |
-| `circular` | Primitive `wrapping_*` arithmetic | No `Ord` / `PartialOrd`; serial `precedes` |
-| `delta` | Primitive `wrapping_*` arithmetic | No `Ord` / `PartialOrd`; no `precedes` |
-| `point` | Unchanged; primitive arithmetic when used alone | Unchanged |
+| Profile      | Arithmetic                                      | Ordering                                   |
+| ------------ | ----------------------------------------------- | ------------------------------------------ |
+| `int`        | Primitive Rust arithmetic                       | Default `Ord` / `PartialOrd` behavior      |
+| `sequential` | Checked; panics on overflow or underflow        | Ordinary linear ordering                   |
+| `wrapping`   | `Wrapping` arithmetic                           | Ordinary linear ordering                   |
+| `circular`   | Primitive `wrapping_*` arithmetic               | No `Ord` / `PartialOrd`; serial `precedes` |
+| `delta`      | Primitive `wrapping_*` arithmetic               | No `Ord` / `PartialOrd`; no `precedes`     |
+| `point`      | Unchanged; primitive arithmetic when used alone | Unchanged                                  |
 
 Each profile also has a fixed-profile attribute macro: `#[typekin::int(...)]`, `#[typekin::sequential(...)]`,
 `#[typekin::wrapping(...)]`, `#[typekin::circular(...)]`, `#[typekin::delta(...)]`, and `#[typekin::point(...)]`. Each

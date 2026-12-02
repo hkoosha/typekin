@@ -244,13 +244,13 @@ width; `with = proven` (or `prove = [...]`) raises that to 16, beyond which the 
 `Closure::Unevidenced` for any other, and `prove` reports it. E8 maps a hull through each policy, so every row holds
 under `Checked`, `Wrapping` and `Saturating`:
 
-| `ClosureOp`                                        | Right-hand sides              | Lemmas         |
-|----------------------------------------------------|-------------------------------|----------------|
+| `ClosureOp`                                         | Right-hand sides              | Lemmas         |
+| --------------------------------------------------- | ----------------------------- | -------------- |
 | `Add`, `Sub`, `Mul`, `Div`, `DivEuclid`, `Midpoint` | `SameDomain`, `Full`          | E1-E3, E8      |
-| `Rem`, `RemEuclid`                                 | `SameDomain`, `Full`          | E1, E2, E4, E8 |
-| `BitAnd`, `BitOr`, `BitXor`                        | `SameDomain`, `Full`          | E1, E2, E5, E8 |
-| `Shr`, `UnboundedShr`                              | `Shift`, `SameDomain`, `Full` | E1, E2, E6, E8 |
-| `Neg`, `Not`, `Abs`, `Isqrt`                       | `Unary`                       | E1, E2, E7, E8 |
+| `Rem`, `RemEuclid`                                  | `SameDomain`, `Full`          | E1, E2, E4, E8 |
+| `BitAnd`, `BitOr`, `BitXor`                         | `SameDomain`, `Full`          | E1, E2, E5, E8 |
+| `Shr`, `UnboundedShr`                               | `Shift`, `SameDomain`, `Full` | E1, E2, E6, E8 |
+| `Neg`, `Not`, `Abs`, `Isqrt`                        | `Unary`                       | E1, E2, E7, E8 |
 
 `Within` proofs (ADR 0024) and packed window proofs (ADR 0023) rest on E9-E11; `next`'s skipped validation on E12. The
 exhaustive 8-bit soundness sweeps in `src/unit/t_domain_closure.rs` and the form differential tests stay as regression

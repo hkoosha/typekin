@@ -12,7 +12,14 @@ export RUSTFLAGS := '-Zmacro-backtrace'
 markdown:
   rumdl fmt --deny-config-warnings --no-cache *.md &>/dev/null
   rumdl fmt --deny-config-warnings --no-cache adr/*.md &>/dev/null
-  rumdl fmt --deny-config-warnings --no-cache arena/*.md &>/dev/null || true
+  just arena || true
+
+arena:
+  mkdir -p arena
+  find arena -name '*.md' -exec pandoc --standalone \
+    --from=markdown-smart-fancy_lists \
+    --to=markdown-smart-fancy_lists-simple_tables-pipe_tables-multiline_tables \
+    --columns=120 --lua-filter=.pandoc-arena.lua --output={} {} \;
 
 fmt: markdown
   cargo fmt

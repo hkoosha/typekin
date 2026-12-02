@@ -29,15 +29,15 @@ default (amendment below); "the opt-in" below means `unsafe_code = allow`, now t
 
 - **Forms:**
 
-  | Form                                                                                                                      | Where                                                              | Replaces                                                                                    |
-  |---------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-  | U1 `assert_unchecked(fact)` on every `raw()`/`get_raw` read; pure facts only: the hull, single excluded values, `mul(2^k)` | every validated integer wrapper                                    | enum storage's role for LLVM (ADR 0038), at any hull size; enum storage remains only for niches |
-  | U2 `NonZero::new_unchecked`                                                                                               | construction after validation, or of a proven result               | the safe constructor's zero test (`storage_expression`)                                     |
-  | U3 `unchecked_add`/`sub`/`mul`/`shl`/`shr`                                                                                | operations proven free of overflow, shift amounts proven < BITS    | `wrapping_*`; adds no-wrap facts                                                            |
-  | U4 `assert_unchecked` before signed `/` and `%`                                                                           | divisor proven ≠ 0 and `(MIN, -1)` proven impossible               | rustc's class-A tests, which no safe form removes                                           |
-  | U5 `transmute` from the raw value                                                                                         | enum storage construction after validation                         | the `match`                                                                                 |
-  | U6 pattern-type storage                                                                                                   | an explicit nightly opt-in (the crate's `nightly` Cargo feature it was planned behind is gone, ADR 0015); an incomplete internal rustc feature | enum storage, at any hull size                                                              |
-  | U7 a pointer cast from `&NonZero<T>` to `&T`                                                                              | `AsRef<raw>` on `NonZero` storage, inside `Wrapping` or not        | the missing borrow: `deny` rejects `AsRef<raw>` there                                       |
+  | Form | Where | Replaces |
+  | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+  | U1 `assert_unchecked(fact)` on every `raw()`/`get_raw` read; pure facts only: the hull, single excluded values, `mul(2^k)` | every validated integer wrapper | enum storage's role for LLVM (ADR 0038), at any hull size; enum storage remains only for niches |
+  | U2 `NonZero::new_unchecked` | construction after validation, or of a proven result | the safe constructor's zero test (`storage_expression`) |
+  | U3 `unchecked_add`/`sub`/`mul`/`shl`/`shr` | operations proven free of overflow, shift amounts proven < BITS | `wrapping_*`; adds no-wrap facts |
+  | U4 `assert_unchecked` before signed `/` and `%` | divisor proven ≠ 0 and `(MIN, -1)` proven impossible | rustc's class-A tests, which no safe form removes |
+  | U5 `transmute` from the raw value | enum storage construction after validation | the `match` |
+  | U6 pattern-type storage | an explicit nightly opt-in (the crate's `nightly` Cargo feature it was planned behind is gone, ADR 0015); an incomplete internal rustc feature | enum storage, at any hull size |
+  | U7 a pointer cast from `&NonZero<T>` to `&T` | `AsRef<raw>` on `NonZero` storage, inside `Wrapping` or not | the missing borrow: `deny` rejects `AsRef<raw>` there |
 
 - **U1 assumes only pure, cheap facts, never callbacks**: an assumed expression may not be removed when it contains a
   call (probe: LLVM ignores `x % 3 != 0`).
@@ -47,12 +47,12 @@ default (amendment below); "the opt-in" below means `unsafe_code = allow`, now t
 
 - **Where UB can arise:**
 
-  | Source of an invalid value                                                                                                   | Today                                                                                                                                                                       | With the opt-in                                        |
-  |------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------|
-  | Wrong closure, precheck or `Within` proof (an analyzer bug)                                                                  | debug builds: the `debug_assert!` panics. Release: the invalid value is stored silently; zero into `NonZero` storage panics ("`{Type}`: zero cannot be stored")              | UB in release; debug builds still panic first          |
-  | A friend's value outside its declared domain (possible only through user `unsafe`), taken through a domain-aware friendship | trusted (ADR 0040): the target may store an invalid value; zero into `NonZero` storage still panics                                                                         | UB, at construction (U2, U5) or at the first read (U1) |
-  | `lax` in release (ADR 0036)                                                                                                  | the invalid value is stored; zero into `NonZero` storage panics                                                                                                             | not allowed: `lax` with the opt-in is an error         |
-  | User `unsafe` (`transmute`, FFI, `bytemuck`) of an invalid raw                                                               | primitive storage: an invalid but defined value. `NonZero` storage: zero is already UB (Rust's validity invariant). Enum storage (ADR 0038): any value outside the hull is UB | UB for any invalid value, at the first read (U1)       |
+  | Source of an invalid value | Today | With the opt-in |
+  | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+  | Wrong closure, precheck or `Within` proof (an analyzer bug) | debug builds: the `debug_assert!` panics. Release: the invalid value is stored silently; zero into `NonZero` storage panics ("`{Type}`: zero cannot be stored") | UB in release; debug builds still panic first |
+  | A friend's value outside its declared domain (possible only through user `unsafe`), taken through a domain-aware friendship | trusted (ADR 0040): the target may store an invalid value; zero into `NonZero` storage still panics | UB, at construction (U2, U5) or at the first read (U1) |
+  | `lax` in release (ADR 0036) | the invalid value is stored; zero into `NonZero` storage panics | not allowed: `lax` with the opt-in is an error |
+  | User `unsafe` (`transmute`, FFI, `bytemuck`) of an invalid raw | primitive storage: an invalid but defined value. `NonZero` storage: zero is already UB (Rust's validity invariant). Enum storage (ADR 0038): any value outside the hull is UB | UB for any invalid value, at the first read (U1) |
 
   Zero in `NonZero` storage is UB today only through user `unsafe`; every typekin path panics instead
   (`storage_expression` uses `NonZeroX::new`). ADR 0003's earlier claim that a wrong proof "reaches `new_unchecked`" was

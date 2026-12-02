@@ -42,11 +42,11 @@ upstream names a type the downstream converts through (`_(Foo) via Bar -> Within
   hold) and an exact target (only the values it accepts). Every wrapper publishes only the former, as a source
   (`__TYPEKIN_WITHIN_V1_FORM`, `_TABLE`), and it is deliberately loose:
 
-  | Target has          | It publishes                  | Read as the target's accepted set                                                                                                    |
-  |---------------------|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
-  | `refine` (ADR 0041) | the API domain `domain`       | a source within `domain` but outside `refine` is stored unvalidated: undefined behavior under `unsafe_code = allow` (U1, U2, U5, U6) |
-  | `valid` callbacks   | no form, a reason             | provable only by calling the target's validation, which the 8-bit table tier does for 8-bit sources alone                           |
-  | a visible field     | every raw value               | sound, proves nothing                                                                                                                |
+  | Target has | It publishes | Read as the target's accepted set |
+  | --------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+  | `refine` (ADR 0041) | the API domain `domain` | a source within `domain` but outside `refine` is stored unvalidated: undefined behavior under `unsafe_code = allow` (U1, U2, U5, U6) |
+  | `valid` callbacks | no form, a reason | provable only by calling the target's validation, which the 8-bit table tier does for 8-bit sources alone |
+  | a visible field | every raw value | sound, proves nothing |
 
   The source-side form would need a second published description per wrapper, its exact accepted domain. That reverses
   ADR 0041's choice that dependents see `domain`: `refine` becomes visible to downstream crates, and narrowing it breaks

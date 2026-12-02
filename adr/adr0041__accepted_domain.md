@@ -30,9 +30,9 @@ proof then changes with it.
 
 - **Where each domain applies.**
 
-  | Domain   | Decides                                                                                                                                                                                                                                         |
-  |----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-  | `domain` | the published `__TYPEKIN_WITHIN_V1_*` form and 8-bit table, the bounds of the lossless conversions (`Maker::held`), what `prove = [...]` checks, the "Cannot fail validation" doc lines                                                       |
+  | Domain | Decides |
+  | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `domain` | the published `__TYPEKIN_WITHIN_V1_*` form and 8-bit table, the bounds of the lossless conversions (`Maker::held`), what `prove = [...]` checks, the "Cannot fail validation" doc lines |
   | `refine` | every ingress and result validation (`try_make`, `of`, parsing, Serde, literal macros, operators), failure messages, closure proofs that choose `_proven` or remove checks (`check_free`), `NonZero` inference, enum and narrow storage hulls, U1's assumed hull, `FIRST`, `next`, `successor_closed`, the target side of `Within` and `typekin` friends |
 
   In code, `ValidationCfg`'s accessors (`resolved`, `emit`, `form`, `domain_text`, `verdict`, the zero probes) describe
@@ -169,18 +169,18 @@ already relies on.
 
 - **What `refine`'s callbacks change**, beside ADR 0041's table:
 
-  | Concern                                       | With `refine`'s callbacks                                                                                                                       |
-  |-----------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
-  | validation, `try_make`, `of`, Serde, literals | the accepted validation, `refine`'s callbacks last                                                                                              |
-  | failure messages                              | `not in {set} or rejected by {root's, refine's}` (`Prime: value not in 2..=100 or rejected by is_prime`)                                         |
-  | closure proofs, `check_free`, `Neg`, `next`   | blocked, as any callback blocks them; no "Cannot fail validation" lines                                                                          |
-  | storage (`NonZero`, enum, narrow, U1 hull)    | the `refine` set alone; callbacks are opaque to it                                                                                              |
-  | `FIRST`, `MIN`, `MAX`, `DOMAIN`               | an error as for root callbacks (ADR 0043): `without = first`, `without = domain_consts`                                                         |
-  | published `Within` constants, `held`          | the API validation: `refine`'s callbacks never make the form opaque, and the 8-bit table runs the root's callbacks only, so it is published even where `refine`'s are not const-callable |
-  | `Within` target, `typekin` friend target      | the accepted validation: the form is opaque (the 8-bit table tier or `cannot prove`), and `refine`'s callbacks are implied checks like the root's |
-  | `prove = [...]`                               | the API domain, so `refine`'s callbacks never fail it; they only keep the operation validated                                                    |
-  | `enforcement = lax`                           | the proof still runs; validation is debug-only as before                                                                                        |
-  | `Default`                                     | the callback rules (`with = default_or_panic`)                                                                                                  |
+  | Concern | With `refine`'s callbacks |
+  | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | validation, `try_make`, `of`, Serde, literals | the accepted validation, `refine`'s callbacks last |
+  | failure messages | `not in {set} or rejected by {root's, refine's}` (`Prime: value not in 2..=100 or rejected by is_prime`) |
+  | closure proofs, `check_free`, `Neg`, `next` | blocked, as any callback blocks them; no "Cannot fail validation" lines |
+  | storage (`NonZero`, enum, narrow, U1 hull) | the `refine` set alone; callbacks are opaque to it |
+  | `FIRST`, `MIN`, `MAX`, `DOMAIN` | an error as for root callbacks (ADR 0043): `without = first`, `without = domain_consts` |
+  | published `Within` constants, `held` | the API validation: `refine`'s callbacks never make the form opaque, and the 8-bit table runs the root's callbacks only, so it is published even where `refine`'s are not const-callable |
+  | `Within` target, `typekin` friend target | the accepted validation: the form is opaque (the 8-bit table tier or `cannot prove`), and `refine`'s callbacks are implied checks like the root's |
+  | `prove = [...]` | the API domain, so `refine`'s callbacks never fail it; they only keep the operation validated |
+  | `enforcement = lax` | the proof still runs; validation is debug-only as before |
+  | `Default` | the callback rules (`with = default_or_panic`) |
 
 - **Bitflag value types** prove in their integral impls, which hold all their validated constructors.
 

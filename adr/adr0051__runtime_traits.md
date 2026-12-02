@@ -296,12 +296,12 @@ an assembly case showing the `rt` paths erase.
 `with = rt`. Times are medians of 5 rebuilds after touching `main.rs`, with typekin already built (rustc 1.102.0-nightly
 2026-11-29, x86-64 Linux, 32 threads); the binary is the stripped release build.
 
-| N | variant | `check` s | `build --release` s | binary B | `.text` B | expansion B | expansion lines |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 50 | inline | 0.67 | 0.73 | 339312 | 243427 | 2896005 | 76428 |
-| 50 | rt | 0.48 | 0.55 | 339312 | 243427 | 1981681 | 52346 |
-| 200 | inline | 2.84 | 3.09 | 343008 | 247123 | 11603871 | 305232 |
-| 200 | rt | 2.10 | 2.32 | 343008 | 247123 | 7965581 | 209390 |
+| N   | variant | `check` s | `build --release` s | binary B | `.text` B | expansion B | expansion lines |
+| --- | ------- | --------- | ------------------- | -------- | --------- | ----------- | --------------- |
+| 50  | inline  | 0.67      | 0.73                | 339312   | 243427    | 2896005     | 76428           |
+| 50  | rt      | 0.48      | 0.55                | 339312   | 243427    | 1981681     | 52346           |
+| 200 | inline  | 2.84      | 3.09                | 343008   | 247123    | 11603871    | 305232          |
+| 200 | rt      | 2.10      | 2.32                | 343008   | 247123    | 7965581     | 209390          |
 
 - `rt` cuts `cargo check` by 26 to 28%, the release build by 25%, and the expansion by 31 to 32%; the binaries are
   identical, as the assembly cases show per function.

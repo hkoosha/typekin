@@ -41,13 +41,13 @@ validation, and the fallible results returned the bare raw value (`try_make`, `t
 - **No return type grows.** Where today's error carries a value, the enum carries it in the same size; where it is `()`,
   a zero-sized error with one message takes its place:
 
-  | API | `error = ()` | `error = Name` |
-  |---|---|---|
-  | `try_make`, `try_map`, `try_of`, friend `Make::try_make` | `Result<_, Raw>` | `Result<_, Name>` |
-  | operators, `Sum`, `Product` below `anything` | `Result<_, Option<Raw>>` | `Result<_, Name>` |
-  | `FromStr::Err` | `()` | `{Type}ParseError` |
-  | text `try_*`, `map` | `Result<_, ()>` | `Result<_, Name>` (zero-sized) |
-  | `try_into_*`, `TryInto` | `Result<_, ()>` | unchanged |
+  | API                                                      | `error = ()`             | `error = Name`                 |
+  | -------------------------------------------------------- | ------------------------ | ------------------------------ |
+  | `try_make`, `try_map`, `try_of`, friend `Make::try_make` | `Result<_, Raw>`         | `Result<_, Name>`              |
+  | operators, `Sum`, `Product` below `anything`             | `Result<_, Option<Raw>>` | `Result<_, Name>`              |
+  | `FromStr::Err`                                           | `()`                     | `{Type}ParseError`             |
+  | text `try_*`, `map`                                      | `Result<_, ()>`          | `Result<_, Name>` (zero-sized) |
+  | `try_into_*`, `TryInto`                                  | `Result<_, ()>`          | unchanged                      |
 
 - The enum has `Invalid(Raw)` where there is validation and `Arithmetic` below `panic_at = anything`; which variants
   exist follows the configuration, not a reachability analysis. `message()` is `const` like `try_make` and returns the
@@ -73,14 +73,14 @@ validation, and the fallible results returned the bare raw value (`try_make`, `t
 
 - Binary size, release on stable, before and after Layer 0:
 
-  | Example | `.text` | `.rodata` |
-  |---|---|---|
+  | Example               | `.text`         | `.rodata`     |
+  | --------------------- | --------------- | ------------- |
   | `my_u32_stable_const` | 241795 → 241795 | 21892 → 21892 |
-  | `my_tcp` | 241763 → 241763 | 21940 → 21940 |
-  | `my_packed` | 243363 → 243363 | 22052 → 22052 |
-  | `my_flag` | 247731 → 247731 | 22332 → 22332 |
-  | `my_f64` | 262518 → 262518 | 24780 → 24780 |
-  | `my_text` | 251747 → 251747 | 26940 → 27044 |
+  | `my_tcp`              | 241763 → 241763 | 21940 → 21940 |
+  | `my_packed`           | 243363 → 243363 | 22052 → 22052 |
+  | `my_flag`             | 247731 → 247731 | 22332 → 22332 |
+  | `my_f64`              | 262518 → 262518 | 24780 → 24780 |
+  | `my_text`             | 251747 → 251747 | 26940 → 27044 |
 
   Only literals of panics that survive optimization are linked; `my_text`'s addition panic grows by its longer message.
 
@@ -140,15 +140,15 @@ words had to be escaped wherever a message was embedded in a quoted log or JSON 
      of a bitflag value);
   2. a text callback's reason.
 
-  | Message | Context |
-  |---|---|
-  | panic (any kind), `message()` | none |
-  | `Invalid(raw)`'s `Display` | value |
-  | text error's `Display` (`Rejected(reason)`) | reason (the error does not keep the candidate) |
-  | Serde rejection (integral, float, packed, bitflag value and enum) | value |
-  | Serde rejection (text) | value, then reason |
-  | literal macro | the literal's tokens as written |
-  | `{Type}ParseError` | none (zero-sized) |
+  | Message                                                           | Context                                        |
+  | ----------------------------------------------------------------- | ---------------------------------------------- |
+  | panic (any kind), `message()`                                     | none                                           |
+  | `Invalid(raw)`'s `Display`                                        | value                                          |
+  | text error's `Display` (`Rejected(reason)`)                       | reason (the error does not keep the candidate) |
+  | Serde rejection (integral, float, packed, bitflag value and enum) | value                                          |
+  | Serde rejection (text)                                            | value, then reason                             |
+  | literal macro                                                     | the literal's tokens as written                |
+  | `{Type}ParseError`                                                | none (zero-sized)                              |
 
   The literal macro's error is `{Type}: literal {verdict}: {tokens}`, still a `concat!` of literals; the value cannot be
   formatted in a constant, so the tokens are its context.

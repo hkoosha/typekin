@@ -21,10 +21,10 @@ checked and overflowing methods but not `forward`/`backward`, so core's always-p
 - **Two forms per right-hand-side kind** (same type, raw amount, friend, facet slot), both starting from the
   computation, which gives `T` or a failure:
 
-  | Form           | Returns                                                                                | Behavior                                                                                                                       |
-  |----------------|----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-  | Regular form   | `T` at `panic_at = anything`; below it `Result<T, E>` for operators, or omitted        | The trait impl (`impl Add`) where a trait exists, the named method (`pow()`) otherwise: the computation, then the translation. |
-  | `checked_op()` | `Option<T>`                                                                            | Checks every precondition first and validates, at every setting, and never panics. Named as in core.                           |
+  | Form | Returns | Behavior |
+  | ---------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+  | Regular form | `T` at `panic_at = anything`; below it `Result<T, E>` for operators, or omitted | The trait impl (`impl Add`) where a trait exists, the named method (`pow()`) otherwise: the computation, then the translation. |
+  | `checked_op()` | `Option<T>` | Checks every precondition first and validates, at every setting, and never panics. Named as in core. |
 
   T is the form's value type: `Self`, a type the operator already produces, or the `produce` target for operators; a
   named form keeps its own (`Self` for `pow`, `u32` for `ilog2`, `(Self, bool)` for `overflowing_add`). E is
@@ -55,10 +55,10 @@ checked and overflowing methods but not `forward`/`backward`, so core's always-p
 
 - **The translation** is today's `translate(fails, panic_at, fixed_output)`; `enforcement` does not enter it:
 
-  | Operation                   | `panic_at = anything`  | below `anything`                                                                                     |
-  |-----------------------------|------------------------|------------------------------------------------------------------------------------------------------|
-  | cannot fail (gives `T`)     | `T`                    | `T`                                                                                                  |
-  | can fail                    | `T`, panic on failure  | operators: `Result<T, E>`; forms with a fixed output (named forms, `*Assign`, `Step`, `map`) omitted |
+  | Operation | `panic_at = anything` | below `anything` |
+  | ----------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------ |
+  | cannot fail (gives `T`) | `T` | `T` |
+  | can fail | `T`, panic on failure | operators: `Result<T, E>`; forms with a fixed output (named forms, `*Assign`, `Step`, `map`) omitted |
 
   Traits that fix the output to `T` (`*Assign`, `Step::forward`, `Step::backward`) exist only where the operation cannot
   fail or a failure may panic. Whether a regular form panics or returns an error never depends on what `checked_op`

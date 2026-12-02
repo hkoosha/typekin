@@ -26,7 +26,7 @@ This model was first meant to follow it. The user had it applied first instead, 
   owner in the source:
 
   | Stage | Owner | Varies by |
-  |---|---|---|
+  | --- | --- | --- |
   | Operation | an `OpSpec` row (operators), a `CoreFwd` row (named forms), an ingress constructor | identity, arity, flags, `konst_*` flags, closure op, how it can panic |
   | Right-hand side | a `Slot` of the wrapper's `Slots` | same type, raw amount, friend, facet slot; arithmetic; `produce` |
   | Computation | `Maker::compute(row: OpRef) -> Body { tokens, fails, panics }` (an operator with its slot, a forward row, a `Step`, a fold) | profile arithmetic, `panic_at`, proofs |
@@ -106,7 +106,7 @@ This model was first meant to follow it. The user had it applied first instead, 
 - Where a change lands:
 
   | Change | Before | After |
-  |---|---|---|
+  | --- | --- | --- |
   | A new integral flag | 5 places in `integral_cfg.rs` | a variant and a row (plus category lists) |
   | A new `konst_*` | 4 places in `zz_lib.rs` | a variant and a row |
   | A new wrapper-wide key | 15-18 sites in 6 files | a `Key` row, a `WrapperWide` field and arm, site rows |

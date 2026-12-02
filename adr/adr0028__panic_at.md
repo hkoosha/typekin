@@ -24,11 +24,11 @@ The user wanted wrappers whose generated code does not panic.
 - A wrapper-wide key, `panic_at = anything | arithmetic | overflow | nothing`, names what may still panic. The default
   `anything` is today's expansion.
 
-  | Level | Still panics | Reported as `Err(None)` |
-  |---|---|---|
-  | `arithmetic` | Rust's arithmetic | `sequential` overflow |
-  | `overflow` | Rust's `overflow-checks` | also division by zero, `MIN / -1` |
-  | `nothing` | nothing | also any overflow (`checked_*`) |
+  | Level        | Still panics             | Reported as `Err(None)`           |
+  | ------------ | ------------------------ | --------------------------------- |
+  | `arithmetic` | Rust's arithmetic        | `sequential` overflow             |
+  | `overflow`   | Rust's `overflow-checks` | also division by zero, `MIN / -1` |
+  | `nothing`    | nothing                  | also any overflow (`checked_*`)   |
 
   Wrapping profiles keep wrapping: only division by zero is theirs to report. Floats never panic in arithmetic.
 
