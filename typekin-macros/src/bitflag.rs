@@ -48,6 +48,7 @@ use crate::zz_friend::{
     Protocol,
     ProtocolCapability,
     ProtocolFriend,
+    TryMakeWith,
     upsert_friend,
 };
 use crate::zz_hide::{
@@ -1866,8 +1867,9 @@ impl Maker {
             capability_cfgs: Default::default(),
             doc: None,
             make_with: None,
-            try_make_with: None,
+            try_make_with: TryMakeWith::Target,
             make_panics: false,
+            try_make_panics: false,
             rescale: None,
         };
     }

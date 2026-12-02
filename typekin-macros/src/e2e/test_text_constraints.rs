@@ -692,4 +692,32 @@ mod typekin_friends {
 
         assert_eq!(tint.as_str(), "NOT A HUE!");
     }
+
+    #[test]
+    fn try_of_skips_only_the_declarative_part() {
+        let outside = word_outside("NOT A WORD!");
+
+        let command = Command::try_of(outside);
+
+        assert!(command.is_ok());
+        assert_eq!(command.unwrap().as_str(), "NOT A WORD!");
+    }
+
+    #[test]
+    fn try_of_still_runs_the_callback() {
+        let word = Word::try_from_str("stop").unwrap();
+
+        let command = Command::try_of(word);
+
+        assert!(command.is_err());
+    }
+
+    #[test]
+    fn try_of_validates_what_is_not_implied() {
+        let letters = Letters::try_from_str("ab").unwrap();
+
+        let initials = Initials::try_of(letters);
+
+        assert!(initials.is_err());
+    }
 }

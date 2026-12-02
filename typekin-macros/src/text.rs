@@ -66,10 +66,12 @@ use crate::zz_lib::{
     Output,
     TEXT_LINTS,
     derive_attr,
+    lint_allows,
     lint_scope,
     reject_generics,
     repr_transparent,
 };
+use crate::zz_lit::LitMacro;
 use crate::zz_methods_text::{
     Precheck,
     TextSite,
@@ -114,6 +116,9 @@ pub(crate) enum TextFlag {
     DefaultOrPanic,
     Display,
     Hash,
+    /// The literal macro (`zz_lit`): `name!("lit")`, checked at compile
+    /// time. Its default is `Cfg::lit_macro`'s.
+    LitMacro,
     Repr,
     /// The runtime's traits (ADR 0051): `Typekin`, `Text`, and `TextEdit`
     /// instead of the inherent `String` methods.
@@ -128,6 +133,7 @@ impl Flag for TextFlag {
         FlagRow::off(Self::DefaultOrPanic, "default_or_panic"),
         FlagRow::on(Self::Display, "display"),
         FlagRow::on(Self::Hash, "hash"),
+        FlagRow::off(Self::LitMacro, "lit_macro"),
         FlagRow::on(Self::Repr, "repr"),
         FlagRow::off(Self::Rt, "rt"),
         FlagRow::off(Self::Serde, "serde"),
@@ -196,6 +202,48 @@ impl TextCallback {
             }
         };
     }
+
+    /// [`Self::condition`] in a `const fn`, which cannot drop a reason
+    /// that needs a destructor: the result is forgotten instead (it holds
+    /// nothing on success).
+    fn const_condition(
+        &self,
+        value: &TokenStream,
+    ) -> TokenStream {
+        let path = &self.path;
+        return match self.reason {
+            None => quote! { #path(#value) },
+            Some(_) => quote! {
+                {
+                    let result = #path(#value);
+                    let admitted = ::core::result::Result::is_ok(&result);
+                    ::core::mem::forget(result);
+                    admitted
+                }
+            },
+        };
+    }
+}
+
+/// `const fn same(lhs: &str, rhs: &str) -> bool`: `str`'s `==`, which is
+/// not `const` on stable, as a byte loop.
+fn same_fn() -> TokenStream {
+    return quote! {
+        const fn same(lhs: &str, rhs: &str) -> bool {
+            let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
+            if lhs.len() != rhs.len() {
+                return false;
+            }
+            let mut index = 0;
+            while index < lhs.len() {
+                if lhs[index] != rhs[index] {
+                    return false;
+                }
+                index += 1;
+            }
+            return true;
+        }
+    };
 }
 
 /// `valid = check` or `valid = [a, check -> Reason]`. Every callback that
@@ -427,6 +475,10 @@ pub(crate) struct Cfg {
     pub(crate) enforcement: Option<(Enforcement, Span)>,
     /// `rt_path = PATH`: where `with = rt` finds the runtime traits.
     rt_path: Option<Path>,
+    /// `lit_name = ident`: overrides the literal macro's name.
+    lit_name: Option<Ident>,
+    /// `lit_path = crate::…::Type`: the path the literal macro expands to.
+    lit_path: Option<Path>,
 }
 
 impl Cfg {
@@ -617,6 +669,48 @@ impl Cfg {
         return Ok(());
     }
 
+    /// Whether the literal macro (`zz_lit`) is generated. Its check is a
+    /// `const fn` by `konst_text_access`; by default it is generated
+    /// exactly when the whole validation is typekin's own const code (a
+    /// literal `domain` or declarative constraints): typekin cannot know
+    /// whether a `valid` callback is `const`, and `parsed` calls
+    /// `FromStr`, which is not.
+    fn lit_macro(&self) -> syn::Result<bool> {
+        let konst = self.konst_for(&[Konsts::TextAccess]);
+        let enabled = match self.settings.flag(TextFlag::LitMacro) {
+            Some((true, span)) if !konst => {
+                return span.fail(
+                    "`lit_macro` needs a const literal check \
+                    (`konst_text_access`); remove `konst = none` or add \
+                    `without = lit_macro`",
+                );
+            }
+            Some((true, span)) if self.constraints.parsed.is_some() => {
+                return span.fail(
+                    "`lit_macro` checks the literal in a `const`, and \
+                    `parsed` calls `FromStr`, which is not const; remove \
+                    `with = lit_macro`",
+                );
+            }
+            Some((enabled, _)) => enabled,
+            None => {
+                konst
+                    && self.has_validation()
+                    && self.validation.callbacks().is_empty()
+                    && self.constraints.parsed.is_none()
+            }
+        };
+        if !enabled {
+            if let Some(name) = &self.lit_name {
+                return name.fail("`lit_name` needs the literal macro");
+            }
+            if let Some(path) = &self.lit_path {
+                return path.fail("`lit_path` needs the literal macro");
+            }
+        }
+        return Ok(enabled);
+    }
+
     /// The `Default` typekin generates. `#[derive(Default)]` builds `""`
     /// without a runtime check, so the validation must admit it: no
     /// validation, a domain holding `""`, or declarative constraints whose
@@ -711,6 +805,8 @@ impl Cfg {
             wording: zz::Wording::default(),
             enforcement: None,
             rt_path: None,
+            lit_name: None,
+            lit_path: None,
         };
     }
 }
@@ -783,6 +879,8 @@ impl Parse for Cfg {
                 }
                 Key::HideIn => this.hide_in = rest.parse()?,
                 Key::RtPath => this.rt_path = Some(rest.parse()?),
+                Key::LitName => this.lit_name = Some(rest.parse()?),
+                Key::LitPath => this.lit_path = Some(rest.parse()?),
                 Key::With => this.settings.parse(rest, true, &GRAMMAR)?,
                 Key::Without => this.settings.parse(rest, false, &GRAMMAR)?,
                 _ => return Ok(false),
@@ -829,6 +927,14 @@ pub(crate) enum TextName {
     CharacterScan,
     /// `parsed`: the value as its `parsed = T` (ADR 0046).
     Parsed,
+    /// `__typekin_literal`: the literal macro's hidden const check, which
+    /// returns a proof of the literal's validity.
+    LiteralCheck,
+    /// `__typekin_literal_proven`: the literal macro's hidden runtime
+    /// constructor from that proof, without validation.
+    LiteralProven,
+    /// `__{Type}Literal`: the proof, which only the check builds.
+    LiteralProof,
 }
 
 impl NameKey for TextName {
@@ -854,6 +960,9 @@ impl NameKey for TextName {
             }
             Self::CharacterScan => "__typekin_rejected_character".to_string(),
             Self::Parsed => "parsed".to_string(),
+            Self::LiteralCheck => "__typekin_literal".to_string(),
+            Self::LiteralProven => "__typekin_literal_proven".to_string(),
+            Self::LiteralProof => format!("__{}Literal", owner.unraw()),
         };
     }
 }
@@ -889,7 +998,7 @@ pub(crate) struct TextMaker {
 impl TextMaker {
     pub(crate) fn new(
         mut item: ItemStruct,
-        cfg: Cfg,
+        mut cfg: Cfg,
     ) -> syn::Result<Self> {
         reject_generics(
             &item.generics,
@@ -918,6 +1027,8 @@ impl TextMaker {
             "a `domain`, `len`, `chars`, `forbid`, `case`, `parsed`, or a \
             `valid` callback",
         )?;
+        let lit_macro = cfg.lit_macro()?;
+        cfg.flags.set(TextFlag::LitMacro, lit_macro);
         let mut names = Names::default();
         if let Some(name) = cfg.error.named() {
             names.choose(TextName::Error, name.clone());
@@ -1459,6 +1570,137 @@ impl TextMaker {
         };
     }
 
+    /// The literal macro's hidden check and constructor. The check, a
+    /// `const fn` on a `&'static str`, validates as `try_make` does
+    /// (`domain` membership as a byte loop, then the declarative
+    /// constraints and the callbacks) and returns the proof, which only it
+    /// builds; the constructor builds the `String` from a proof without
+    /// validation, which a `debug_assert!` still checks.
+    fn make_literal(&self) -> TokenStream {
+        if !self.cfg.flags.has(TextFlag::LitMacro) {
+            return TokenStream::new();
+        }
+        let ty_string = &self.ty_string;
+        let check = self.names.get(TextName::LiteralCheck);
+        let proven = self.names.get(TextName::LiteralProven);
+        let proof = self.names.get(TextName::LiteralProof);
+        let value = quote! { value };
+        let (same, conjuncts) = match &self.cfg.validation {
+            TextValidation::Values(values) => {
+                let member = values
+                    .iter()
+                    .map(|it| quote! { same(value, #it) })
+                    .reduce(|left, right| quote! { #left || #right })
+                    .unwrap_or_else(|| quote! { false });
+                (Some(same_fn()), vec![member])
+            }
+            TextValidation::Callbacks(_) | TextValidation::None => {
+                let mut conjuncts = self.declared_conditions(&value);
+                conjuncts.extend(
+                    self.cfg
+                        .validation
+                        .callbacks()
+                        .iter()
+                        .map(|it| it.const_condition(&value)),
+                );
+                (None, conjuncts)
+            }
+        };
+        let checked = zz::Validation::calls(conjuncts).construct(
+            zz::Check::Validate,
+            zz::OnInvalid::None,
+            quote! { #proof(value) },
+        );
+        let violated = "typekin literal proof violated";
+        let assertion = self
+            .cfg
+            .has_validation()
+            .then(|| quote! { Self::is_valid(proof.0) });
+        let made = zz::Validation::calls(assertion.into_iter().collect())
+            .construct(
+                zz::Check::DebugOnly(violated),
+                zz::OnInvalid::Panic(violated.to_string()),
+                quote! { Self(#ty_string::from(proof.0)) },
+            );
+        let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
+        let ty = &self.ty;
+
+        return quote! {
+            impl #ty {
+                /// The literal macro's check: `value`'s proof when
+                /// validation admits it.
+                #[doc(hidden)]
+                #must_use
+                #[inline(always)]
+                pub const fn #check(
+                    value: &'static str,
+                ) -> ::core::option::Option<#proof> {
+                    #same
+                    #checked
+                }
+
+                /// The literal macro's value, built from a proof without
+                /// validation; debug builds still check it.
+                #[doc(hidden)]
+                #must_use
+                #[inline(always)]
+                pub fn #proven(proof: #proof) -> Self {
+                    #made
+                }
+            }
+        };
+    }
+
+    /// The proof the literal macro's check returns, declared with
+    /// `visibility` beside the type, and its name: its `&'static str` field
+    /// is private, so only the check builds one.
+    fn literal_proof(
+        &self,
+        visibility: &syn::Visibility,
+    ) -> Option<(TokenStream, Ident)> {
+        if !self.cfg.flags.has(TextFlag::LitMacro) {
+            return None;
+        }
+        let name = self.names.get(TextName::LiteralProof);
+        let doc = format!(
+            " A literal that [`{}`]'s validation admits; only its literal \
+            check builds one.",
+            self.ty.unraw(),
+        );
+        let allows = lint_allows(TEXT_LINTS);
+        let proof = quote! {
+            #[doc = #doc]
+            #[doc(hidden)]
+            #allows
+            #visibility struct #name(&'static str);
+        };
+        return Some((proof, name));
+    }
+
+    /// The literal macro, when generated: `tag!("draft")` checks the
+    /// literal with the hidden check in a `const` and builds the value at
+    /// runtime from its proof.
+    fn lit_macro(
+        &self,
+        visibility: &syn::Visibility,
+    ) -> syn::Result<Option<LitMacro>> {
+        if !self.cfg.flags.has(TextFlag::LitMacro) {
+            return Ok(None);
+        }
+        let lit = LitMacro::new(
+            &self.ty,
+            &self.item.generics,
+            visibility,
+            self.cfg.lit_name.as_ref(),
+            self.cfg.lit_path.as_ref(),
+            self.messages.head(Failure::Literal),
+        )?;
+        return Ok(Some(lit.building_with(
+            self.names.get(TextName::LiteralCheck),
+            self.names.get(TextName::LiteralProven),
+        )));
+    }
+
     /// `impl #ty { forwards }`, without the `without = fn_*` removals; under
     /// `rt`, nothing: the runtime's `Text` and `TextEdit` provide them.
     fn make_forwards(&self) -> syn::Result<TokenStream> {
@@ -1800,7 +2042,8 @@ impl TextMaker {
         ]);
     }
 
-    /// The `TextMake` trait, its impls for the `Make` friends, and `of`.
+    /// The `TextMake` trait, its impls for the `Make` friends, `of`, and
+    /// `try_of`.
     fn make_friendship(&self) -> TokenStream {
         let makers = self
             .cfg
@@ -1827,10 +2070,14 @@ impl TextMaker {
             .into_iter()
             .map(|friend| self.make_friend_impl(friend));
         let implied = self.typekin_implied();
+        let error = &self.error;
 
         return quote! {
             #konst trait #seal {
                 fn make_text(self) -> #ty;
+                fn try_make_text(
+                    self,
+                ) -> ::core::result::Result<#ty, #error>;
             }
 
             #implied
@@ -1847,6 +2094,17 @@ impl TextMaker {
                     T: #bound,
                 {
                     return #seal::make_text(value);
+                }
+
+                #[allow(private_bounds)]
+                #[inline(always)]
+                pub #konst fn try_of<T>(
+                    value: T,
+                ) -> ::core::result::Result<Self, #error>
+                where
+                    T: #bound,
+                {
+                    return #seal::try_make_text(value);
                 }
             }
         };
@@ -1926,22 +2184,10 @@ impl TextMaker {
             typekin",
             source.to_string().replace(' ', ""),
         ));
+        let same = same_fn();
         let implied = match &self.cfg.validation {
             TextValidation::Values(targets) => quote! {
-                const fn same(lhs: &str, rhs: &str) -> bool {
-                    let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
-                    if lhs.len() != rhs.len() {
-                        return false;
-                    }
-                    let mut index = 0;
-                    while index < lhs.len() {
-                        if lhs[index] != rhs[index] {
-                            return false;
-                        }
-                        index += 1;
-                    }
-                    return true;
-                }
+                #same
                 match <#source>::#source_values {
                     ::core::option::Option::None => false,
                     ::core::option::Option::Some(values) => {
@@ -2052,16 +2298,19 @@ impl TextMaker {
         };
     }
 
-    /// `impl TextMake for #friend`.
+    /// `impl TextMake for #friend`: `make_text` and `try_make_text`.
     fn make_friend_impl(
         &self,
         friend: &Friend,
     ) -> TokenStream {
         let ty = &self.ty;
+        let error = &self.error;
         let konst = Konst::konst(self.is_friendship_konst());
         let seal = self.names.get(TextName::MakeTrait);
         let friend_ty = self.friend_type(friend);
-        let make = self.make_friend_body(friend);
+        let (value, implied) = self.friend_value(friend);
+        let make = self.make_friend_body(&value, implied.as_ref());
+        let try_make = self.try_make_friend_body(&value, implied.as_ref());
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.validation_panics(), Output::Unmarked);
 
@@ -2071,6 +2320,13 @@ impl TextMaker {
                 #track_caller
                 fn make_text(self) -> #ty {
                     #make
+                }
+
+                #[inline(always)]
+                fn try_make_text(
+                    self,
+                ) -> ::core::result::Result<#ty, #error> {
+                    #try_make
                 }
             }
         };
@@ -2113,17 +2369,16 @@ impl TextMaker {
         };
     }
 
-    /// `make_text`: validation that panics on an invalid value. A
-    /// `typekin` friend's `String` skips the part the source's published
-    /// domain implies (`__TYPEKIN_TEXT_IMPLIED_{n}`: a literal domain or
-    /// the declarative constraints) and still checks `parsed` and the
-    /// callbacks.
-    fn make_friend_body(
+    /// A friend's `String`, an expression of `self` (its conversion, or a
+    /// `typekin` friend's `into_inner`), and for a `typekin` friend the
+    /// constant `__TYPEKIN_TEXT_IMPLIED_{n}` saying whether its source's
+    /// published domain implies the literal domain or the declarative
+    /// constraints.
+    fn friend_value(
         &self,
         friend: &Friend,
-    ) -> TokenStream {
-        let ty = &self.ty;
-        let (value, implied) = match &friend.conv {
+    ) -> (TokenStream, Option<Ident>) {
+        return match &friend.conv {
             Some(conv) => (quote! { #conv(self) }, None),
             None => {
                 let source = self.friend_type(friend);
@@ -2136,6 +2391,18 @@ impl TextMaker {
                 (value, Some(name))
             }
         };
+    }
+
+    /// `make_text`: validation that panics on an invalid value. A
+    /// `typekin` friend's `String` skips the part the source's published
+    /// domain implies (`implied`) and still checks `parsed` and the
+    /// callbacks.
+    fn make_friend_body(
+        &self,
+        value: &TokenStream,
+        implied: Option<&Ident>,
+    ) -> TokenStream {
+        let ty = &self.ty;
         if !self.cfg.has_validation() {
             return quote! { return #ty(#value); };
         }
@@ -2161,6 +2428,62 @@ impl TextMaker {
             let value = #value;
             #implied
             return #made;
+        };
+    }
+
+    /// `try_make_text`: `try_make` over the friend's `String`, which it
+    /// drops on a rejection. A `typekin` friend's skips the part `implied`
+    /// covers and still checks `parsed` and the callbacks, reporting them
+    /// as `try_make` does.
+    fn try_make_friend_body(
+        &self,
+        value: &TokenStream,
+        implied: Option<&Ident>,
+    ) -> TokenStream {
+        let ty = &self.ty;
+        if !self.cfg.has_validation() {
+            return quote! { return ::core::result::Result::Ok(#ty(#value)); };
+        }
+        let implied = implied.map(|name| {
+            let text = quote! { value.as_str() };
+            let made = match self.parts_error_name() {
+                Some(error) => {
+                    let parsed =
+                        self.cfg.constraints.parsed_rejection(&text, |it| {
+                            return Self::part_error(
+                                &error,
+                                Part::Constraint(it),
+                            );
+                        });
+                    let callbacks = self.reason_checks(&text, |reason| {
+                        return Self::part_error(
+                            &error,
+                            Part::Callback(reason),
+                        );
+                    });
+                    quote! {
+                        #parsed
+                        #callbacks
+                        return ::core::result::Result::Ok(#ty(value));
+                    }
+                }
+                None => zz::Validation::calls(self.rest_conditions(&text))
+                    .construct(
+                        zz::Check::Validate,
+                        zz::OnInvalid::Err(self.error.clone()),
+                        quote! { #ty(value) },
+                    ),
+            };
+            return quote! {
+                if #ty::#name {
+                    #made
+                }
+            };
+        });
+        return quote! {
+            let value = #value;
+            #implied
+            return #ty::try_make(value);
         };
     }
 
@@ -2308,8 +2631,15 @@ impl TextMaker {
         let mut item = self.item.clone();
         let mut envelope = Envelope::new(&self.cfg.hide_in, &item, &item.vis);
         envelope.prepare(&mut item, self.cfg.tree.as_ref())?;
+        let lit = self.lit_macro(envelope.declared())?;
+        let lit_guard = lit
+            .as_ref()
+            .map(|lit| lit.guard(TokenStream::new(), &self.ty, None::<Ident>));
+        let lit_definition =
+            lit.as_ref().map(|lit| envelope.lit_definition(lit));
         let generated = [
             self.make_core(),
+            self.make_literal(),
             self.make_forwards()?,
             self.make_rt(),
             self.make_str_access(),
@@ -2339,6 +2669,11 @@ impl TextMaker {
                 envelope.export(envelope.declared().clone(), name);
                 return error;
             });
+        let proof =
+            self.literal_proof(&envelope.beside()).map(|(proof, name)| {
+                envelope.export(envelope.declared().clone(), name);
+                return proof;
+            });
         let scope = lint_scope(TEXT_LINTS, generated);
 
         return Ok(envelope.finish(
@@ -2346,6 +2681,9 @@ impl TextMaker {
             item,
             quote! {
                 #error
+                #proof
+                #lit_definition
+                #lit_guard
                 #scope
             },
         ));

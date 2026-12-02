@@ -57,6 +57,8 @@ mod __format_version {
         }
         trait Make: Seal {
             fn make(self) -> FormatVersion;
+
+            fn try_make(self) -> Result<FormatVersion, u16>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -73,6 +75,11 @@ mod __format_version {
                 let raw = <Self as Seal>::conv_format_version(self);
                 return FormatVersion::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<FormatVersion, u16> {
+                let raw = <Self as Seal>::conv_format_version(self);
+                return FormatVersion::_try_make(raw);
+            }
         }
         impl Seal for u16 {
             #[inline(always)]
@@ -86,6 +93,11 @@ mod __format_version {
                 let raw = <Self as Seal>::conv_format_version(self);
                 return FormatVersion::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<FormatVersion, u16> {
+                let raw = <Self as Seal>::conv_format_version(self);
+                return FormatVersion::_try_make(raw);
+            }
         }
         impl Seal for u8 {
             #[inline(always)]
@@ -98,6 +110,11 @@ mod __format_version {
             fn make(self) -> FormatVersion {
                 let raw = <Self as Seal>::conv_format_version(self);
                 return FormatVersion::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<FormatVersion, u16> {
+                let raw = <Self as Seal>::conv_format_version(self);
+                return FormatVersion::_try_make(raw);
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -114,6 +131,11 @@ mod __format_version {
                 let raw = <Self as Seal>::conv_format_version(self);
                 return FormatVersion::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<FormatVersion, u16> {
+                let raw = <Self as Seal>::conv_format_version(self);
+                return FormatVersion::_try_make(raw);
+            }
         }
         impl FormatVersion {
             #[must_use]
@@ -124,6 +146,14 @@ mod __format_version {
                 T: Make,
             {
                 return <T as Make>::make(it);
+            }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<FormatVersion, u16>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -165,6 +195,10 @@ mod __format_version {
             #[inline(always)]
             pub(self) const fn _or_panic(it: u16) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: u16) -> Result<Self, u16> {
+                return Ok(Self::_or_panic(it));
             }
             #[must_use]
             #[inline(always)]

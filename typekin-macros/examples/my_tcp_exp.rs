@@ -36,6 +36,8 @@ mod __seq_point {
         }
         trait Make<D: Direction>: Seal<D> {
             fn make(self) -> SeqPoint<D>;
+
+            fn try_make(self) -> Result<SeqPoint<D>, u32>;
         }
         trait Rel<D: Direction>: Seal<D> {}
         impl<D: Direction> Seal<D> for SeqPoint<D> {
@@ -49,6 +51,11 @@ mod __seq_point {
             fn make(self) -> SeqPoint<D> {
                 let raw = <Self as Seal<D>>::conv_seq_point(self);
                 return <SeqPoint<D>>::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqPoint<D>, u32> {
+                let raw = <Self as Seal<D>>::conv_seq_point(self);
+                return <SeqPoint<D>>::_try_make(raw);
             }
         }
         impl<D: Direction> Rel<D> for SeqPoint<D> {}
@@ -64,6 +71,11 @@ mod __seq_point {
                 let raw = <Self as Seal<D>>::conv_seq_point(self);
                 return <SeqPoint<D>>::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqPoint<D>, u32> {
+                let raw = <Self as Seal<D>>::conv_seq_point(self);
+                return <SeqPoint<D>>::_try_make(raw);
+            }
         }
         impl<D: Direction> Seal<D> for u32 {
             #[inline(always)]
@@ -77,6 +89,11 @@ mod __seq_point {
                 let raw = <Self as Seal<D>>::conv_seq_point(self);
                 return <SeqPoint<D>>::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqPoint<D>, u32> {
+                let raw = <Self as Seal<D>>::conv_seq_point(self);
+                return <SeqPoint<D>>::_try_make(raw);
+            }
         }
         impl<D: Direction> Seal<D> for u8 {
             #[inline(always)]
@@ -89,6 +106,11 @@ mod __seq_point {
             fn make(self) -> SeqPoint<D> {
                 let raw = <Self as Seal<D>>::conv_seq_point(self);
                 return <SeqPoint<D>>::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqPoint<D>, u32> {
+                let raw = <Self as Seal<D>>::conv_seq_point(self);
+                return <SeqPoint<D>>::_try_make(raw);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -104,6 +126,11 @@ mod __seq_point {
             fn make(self) -> SeqPoint<D> {
                 let raw = <Self as Seal<D>>::conv_seq_point(self);
                 return <SeqPoint<D>>::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqPoint<D>, u32> {
+                let raw = <Self as Seal<D>>::conv_seq_point(self);
+                return <SeqPoint<D>>::_try_make(raw);
             }
         }
         #[doc(hidden)]
@@ -133,6 +160,14 @@ mod __seq_point {
                 T: Make<D>,
             {
                 return <T as Make<D>>::make(it);
+            }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<SeqPoint<D>, u32>
+            where
+                T: Make<D>,
+            {
+                return <T as Make<D>>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -375,6 +410,10 @@ mod __seq_point {
                     let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
                     Self(it, core::marker::PhantomData)
                 };
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: u32) -> Result<Self, u32> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u32::BITS);
@@ -793,6 +832,8 @@ mod __seq_offset {
         }
         trait Make<D: Direction>: Seal<D> {
             fn make(self) -> SeqOffset<D>;
+
+            fn try_make(self) -> Result<SeqOffset<D>, i32>;
         }
         trait Math<D: Direction>: Seal<D> {}
         trait Bit<D: Direction>: Seal<D> {}
@@ -809,6 +850,11 @@ mod __seq_offset {
                 let raw = <Self as Seal<D>>::conv_seq_offset(self);
                 return <SeqOffset<D>>::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqOffset<D>, i32> {
+                let raw = <Self as Seal<D>>::conv_seq_offset(self);
+                return <SeqOffset<D>>::_try_make(raw);
+            }
         }
         impl<D: Direction> Math<D> for SeqOffset<D> {}
         impl<D: Direction> Rel<D> for SeqOffset<D> {}
@@ -824,6 +870,11 @@ mod __seq_offset {
                 let raw = <Self as Seal<D>>::conv_seq_offset(self);
                 return <SeqOffset<D>>::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqOffset<D>, i32> {
+                let raw = <Self as Seal<D>>::conv_seq_offset(self);
+                return <SeqOffset<D>>::_try_make(raw);
+            }
         }
         impl<D: Direction> Seal<D> for i32 {
             #[inline(always)]
@@ -837,6 +888,11 @@ mod __seq_offset {
                 let raw = <Self as Seal<D>>::conv_seq_offset(self);
                 return <SeqOffset<D>>::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqOffset<D>, i32> {
+                let raw = <Self as Seal<D>>::conv_seq_offset(self);
+                return <SeqOffset<D>>::_try_make(raw);
+            }
         }
         impl<D: Direction> Seal<D> for i8 {
             #[inline(always)]
@@ -849,6 +905,11 @@ mod __seq_offset {
             fn make(self) -> SeqOffset<D> {
                 let raw = <Self as Seal<D>>::conv_seq_offset(self);
                 return <SeqOffset<D>>::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqOffset<D>, i32> {
+                let raw = <Self as Seal<D>>::conv_seq_offset(self);
+                return <SeqOffset<D>>::_try_make(raw);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -865,6 +926,11 @@ mod __seq_offset {
                 let raw = <Self as Seal<D>>::conv_seq_offset(self);
                 return <SeqOffset<D>>::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqOffset<D>, i32> {
+                let raw = <Self as Seal<D>>::conv_seq_offset(self);
+                return <SeqOffset<D>>::_try_make(raw);
+            }
         }
         impl<D: Direction> Seal<D> for u16 {
             #[inline(always)]
@@ -878,6 +944,11 @@ mod __seq_offset {
                 let raw = <Self as Seal<D>>::conv_seq_offset(self);
                 return <SeqOffset<D>>::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqOffset<D>, i32> {
+                let raw = <Self as Seal<D>>::conv_seq_offset(self);
+                return <SeqOffset<D>>::_try_make(raw);
+            }
         }
         impl<D: Direction> Seal<D> for u8 {
             #[inline(always)]
@@ -890,6 +961,11 @@ mod __seq_offset {
             fn make(self) -> SeqOffset<D> {
                 let raw = <Self as Seal<D>>::conv_seq_offset(self);
                 return <SeqOffset<D>>::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqOffset<D>, i32> {
+                let raw = <Self as Seal<D>>::conv_seq_offset(self);
+                return <SeqOffset<D>>::_try_make(raw);
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -905,6 +981,11 @@ mod __seq_offset {
             fn make(self) -> SeqOffset<D> {
                 let raw = <Self as Seal<D>>::conv_seq_offset(self);
                 return <SeqOffset<D>>::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<SeqOffset<D>, i32> {
+                let raw = <Self as Seal<D>>::conv_seq_offset(self);
+                return <SeqOffset<D>>::_try_make(raw);
             }
         }
         #[doc(hidden)]
@@ -934,6 +1015,14 @@ mod __seq_offset {
                 T: Make<D>,
             {
                 return <T as Make<D>>::make(it);
+            }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<SeqOffset<D>, i32>
+            where
+                T: Make<D>,
+            {
+                return <T as Make<D>>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -1138,6 +1227,10 @@ mod __seq_offset {
                     let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
                     Self(it, core::marker::PhantomData)
                 };
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: i32) -> Result<Self, i32> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (true, i32::BITS);

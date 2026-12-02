@@ -25,6 +25,8 @@ mod __position {
         }
         trait Make: Seal {
             fn make(self) -> Position;
+
+            fn try_make(self) -> Result<Position, f32>;
         }
         trait Math: Seal {}
         trait Rel: Seal {}
@@ -40,6 +42,11 @@ mod __position {
                 let raw = <Self as Seal>::conv_position(self);
                 return Position::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Position, f32> {
+                let raw = <Self as Seal>::conv_position(self);
+                return Position::_try_make(raw);
+            }
         }
         impl Seal for f32 {
             #[inline(always)]
@@ -52,6 +59,11 @@ mod __position {
             fn make(self) -> Position {
                 let raw = <Self as Seal>::conv_position(self);
                 return Position::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Position, f32> {
+                let raw = <Self as Seal>::conv_position(self);
+                return Position::_try_make(raw);
             }
         }
         impl Seal for i16 {
@@ -66,6 +78,11 @@ mod __position {
                 let raw = <Self as Seal>::conv_position(self);
                 return Position::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Position, f32> {
+                let raw = <Self as Seal>::conv_position(self);
+                return Position::_try_make(raw);
+            }
         }
         impl Seal for i8 {
             #[inline(always)]
@@ -78,6 +95,11 @@ mod __position {
             fn make(self) -> Position {
                 let raw = <Self as Seal>::conv_position(self);
                 return Position::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Position, f32> {
+                let raw = <Self as Seal>::conv_position(self);
+                return Position::_try_make(raw);
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -94,6 +116,11 @@ mod __position {
                 let raw = <Self as Seal>::conv_position(self);
                 return Position::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Position, f32> {
+                let raw = <Self as Seal>::conv_position(self);
+                return Position::_try_make(raw);
+            }
         }
         impl Seal for u16 {
             #[inline(always)]
@@ -107,6 +134,11 @@ mod __position {
                 let raw = <Self as Seal>::conv_position(self);
                 return Position::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Position, f32> {
+                let raw = <Self as Seal>::conv_position(self);
+                return Position::_try_make(raw);
+            }
         }
         impl Seal for u8 {
             #[inline(always)]
@@ -119,6 +151,11 @@ mod __position {
             fn make(self) -> Position {
                 let raw = <Self as Seal>::conv_position(self);
                 return Position::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Position, f32> {
+                let raw = <Self as Seal>::conv_position(self);
+                return Position::_try_make(raw);
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -134,6 +171,11 @@ mod __position {
             fn make(self) -> Position {
                 let raw = <Self as Seal>::conv_position(self);
                 return Position::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Position, f32> {
+                let raw = <Self as Seal>::conv_position(self);
+                return Position::_try_make(raw);
             }
         }
         #[doc(hidden)]
@@ -154,6 +196,14 @@ mod __position {
                 T: Make,
             {
                 return <T as Make>::make(it);
+            }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Position, f32>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -390,6 +440,10 @@ mod __position {
             #[inline(always)]
             pub(self) const fn _or_panic(it: f32) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: f32) -> Result<Self, f32> {
+                return Ok(Self::_or_panic(it));
             }
             #[must_use]
             #[inline(always)]

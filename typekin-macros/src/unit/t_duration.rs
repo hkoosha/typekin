@@ -291,4 +291,80 @@ mod expansion {
         assert_eq!(error.to_string(), "`lit_name` needs the literal macro");
         assert_eq!(error.span().start().column, input.find("wait").unwrap());
     }
+
+    #[test]
+    fn domain_consts_need_a_domain_at_the_flag() {
+        let input = "unit = secs, with = domain_consts";
+        let error = expansion_error(input, "struct Timeout(Duration);");
+        assert_eq!(
+            error.to_string(),
+            "`domain_consts` publishes the domain, but there is none; add a \
+            `domain` or remove `with = domain_consts`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("domain_consts").unwrap(),
+        );
+    }
+
+    #[test]
+    fn domain_consts_do_not_publish_the_implicit_bound() {
+        let input = "unit = mins, with = domain_consts";
+        let error = expansion_error(input, "struct Timeout(Duration);");
+        assert_eq!(
+            error.to_string(),
+            "`domain_consts` publishes the domain, but there is none; add a \
+            `domain` or remove `with = domain_consts`",
+        );
+    }
+
+    #[test]
+    fn domain_consts_reject_an_opaque_domain_at_the_domain() {
+        let input = "unit = millis, domain = count_ones in {3}";
+        let error = expansion_error(input, "struct Timeout(Duration);");
+        assert_eq!(
+            error.to_string(),
+            "`MIN` and `MAX` need the smallest and the largest valid value at \
+            expansion time, but the domain uses `count_ones`; add \
+            `without = domain_consts`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("count_ones").unwrap(),
+        );
+    }
+
+    #[test]
+    fn domain_consts_reject_an_opaque_domain_at_the_flag() {
+        let input =
+            "unit = millis, domain = count_ones in {3}, with = domain_consts";
+        let error = expansion_error(input, "struct Timeout(Duration);");
+        assert_eq!(
+            error.to_string(),
+            "`MIN` and `MAX` need the smallest and the largest valid value at \
+            expansion time, but the domain uses `count_ones`; replace \
+            `with = domain_consts` by `without = domain_consts`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("domain_consts").unwrap(),
+        );
+    }
+
+    #[test]
+    fn from_count_clamped_rejects_a_holed_domain_at_the_flag() {
+        let input = "unit = secs, domain = 1..=10 | 20..=30, \
+            with = fn_from_count_clamped";
+        let error = expansion_error(input, "struct Timeout(Duration);");
+        assert_eq!(
+            error.to_string(),
+            "`from_count_clamped` clamps into a domain that is one interval, \
+            but the domain is not one interval; remove \
+            `with = fn_from_count_clamped`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("fn_from_count_clamped").unwrap(),
+        );
+    }
 }

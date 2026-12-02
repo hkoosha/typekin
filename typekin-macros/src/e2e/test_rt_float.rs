@@ -152,6 +152,24 @@ mod inline {
     }
 }
 
+#[cfg(test)]
+mod bounded {
+    use super::*;
+    use crate::fx_rt_int::span;
+
+    #[test]
+    fn publishes_the_domain_through_the_runtime() {
+        let (min, max) = span::<Ratio>();
+        assert_eq!((min, max), (0.0, 1.0));
+        assert_eq!(<Ratio as Bounded>::DOMAIN, "0.0..=1.0");
+    }
+
+    #[test]
+    fn no_domain_is_not_bounded() {
+        assert_not_impl!(Reading: Bounded);
+    }
+}
+
 /// Without the runtime's traits in scope: what remains inherent.
 #[cfg(test)]
 mod inherent {

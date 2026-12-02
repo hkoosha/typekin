@@ -74,6 +74,8 @@ mod __control_revision {
         }
         trait Make: Seal {
             fn make(self) -> ControlRevision;
+
+            fn try_make(self) -> Result<ControlRevision, u64>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -91,6 +93,12 @@ mod __control_revision {
                 let raw = <Self as Seal>::conv_control_revision(self);
                 return ControlRevision::_or_panic(raw);
             }
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<ControlRevision, u64> {
+                let raw = <Self as Seal>::conv_control_revision(self);
+                return ControlRevision::_try_make(raw);
+            }
         }
         impl ControlRevision {
             #[must_use]
@@ -102,6 +110,15 @@ mod __control_revision {
                 T: Make,
             {
                 return <T as Make>::make(it);
+            }
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<ControlRevision, u64>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -486,6 +503,24 @@ mod __control_revision {
                 }
                 else {
                     core::panic!("ControlRevision: value not in 1..")
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn _try_make(it: u64) -> Result<Self, u64> {
+                return if it >= 1 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ControlRevision: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(it)
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]

@@ -157,3 +157,80 @@ mod tests {
         assert_eq!(gauge_value(&gauge), reading, "{reading}");
     }
 }
+
+/// `try_of` beside `of` at the default `panic_at = anything`.
+#[cfg(test)]
+mod try_of {
+    use super::*;
+
+    #[test]
+    fn accepts_a_valid_friend() {
+        let probe = Probe(7);
+
+        let level = Level::try_of(probe);
+
+        assert_eq!(level.map(Level::raw), Ok(7), "{probe:?}");
+    }
+
+    #[test]
+    fn reports_the_rejected_raw_value() {
+        let probe = Probe(11);
+
+        let level = Level::try_of(probe);
+
+        assert_eq!(level.unwrap_err(), 11, "{probe:?}");
+    }
+
+    #[test]
+    #[should_panic(expected = "Level: value not in 1..=10")]
+    fn of_still_panics_on_an_invalid_friend() {
+        let probe = Probe(11);
+
+        let _ = Level::of(probe);
+    }
+
+    #[test]
+    fn reports_the_named_error() {
+        let probe = Probe(0);
+
+        let grade = Grade::try_of(probe);
+
+        assert_eq!(grade.unwrap_err(), GradeError::Invalid(0), "{probe:?}");
+    }
+
+    #[test]
+    fn typekin_friend_reports_the_rejected_raw_value() {
+        let sample = SampleValue::make(200);
+
+        let percent = Percent::try_of(sample);
+
+        assert_eq!(percent.unwrap_err(), 200, "{sample:?}");
+    }
+
+    #[test]
+    fn typekin_friend_accepts_a_valid_value() {
+        let sample = SampleValue::make(42);
+
+        let percent = Percent::try_of(sample);
+
+        assert_eq!(percent.map(Percent::raw), Ok(42), "{sample:?}");
+    }
+
+    #[test]
+    fn float_friend_reports_the_converted_value() {
+        let raw = 2.5f32;
+
+        let ratio = Ratio::try_of(raw);
+
+        assert_eq!(ratio.unwrap_err(), 2.5, "{raw}");
+    }
+
+    #[test]
+    fn float_friend_accepts_a_valid_value() {
+        let raw = 0.5f32;
+
+        let ratio = Ratio::try_of(raw);
+
+        assert_eq!(ratio.map(Ratio::raw), Ok(0.5), "{raw}");
+    }
+}

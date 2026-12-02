@@ -6,6 +6,54 @@ mod __my_tag {
 
     #[allow(unused_imports)]
     use super::*;
+    #[doc = " A literal that [`MyTag`]'s validation admits; only its literal check builds one."]
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    pub struct __MyTagLiteral(&'static str);
+
+    #[doc(hidden)]
+    #[macro_export]
+    macro_rules! __typekin_my_tag_d7124a1c67cda21a {
+        (const $value: expr) => {
+            {
+                let value = MyTag::__typekin_literal_proven(const {
+                    match MyTag::__typekin_literal($value){
+                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                    }
+                });
+                value.__typekin_lit_d7124a1c67cda21a();
+                value
+            }
+        };
+        ($value: expr) => {
+            {
+                const _: () = {
+                    match MyTag::__typekin_literal($value){
+                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                    };
+                };
+                let value = MyTag::__typekin_literal_proven(const {
+                    match MyTag::__typekin_literal($value){
+                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                    }
+                });
+                value.__typekin_lit_d7124a1c67cda21a();
+                value
+            }
+        };
+    }
+    #[doc = " Builds a [`MyTag`] from a constant checked at compile time: an invalid value is a compile error."]
+    #[doc = ""]
+    #[doc = " `my_tag!(value)` checks it in a `const` item, checked by `cargo check`; `my_tag!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc(inline)]
+    #[allow(unused_imports)]
+    pub use __typekin_my_tag_d7124a1c67cda21a as my_tag;
+    impl MyTag {
+        #[doc(hidden)]
+        #[inline(always)]
+        pub const fn __typekin_lit_d7124a1c67cda21a(&self) {}
+    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     const _: () = {
@@ -48,6 +96,57 @@ mod __my_tag {
             #[inline(always)]
             pub fn into_inner(self) -> String {
                 return self.0;
+            }
+        }
+        impl MyTag {
+            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" validation admits it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_literal(
+                value: &'static str
+            ) -> Option<__MyTagLiteral> {
+                const fn same(
+                    lhs: &str,
+                    rhs: &str,
+                ) -> bool {
+                    let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
+                    if lhs.len() != rhs.len() {
+                        return false;
+                    }
+                    let mut index = 0;
+                    while index < lhs.len() {
+                        if lhs[index] != rhs[index] {
+                            return false;
+                        }
+                        index += 1;
+                    }
+                    return true;
+                }
+                return if same(value, "draft")
+                    || same(value, "published")
+                    || same(value, "published-new")
+                    || same(value, "archive")
+                    || same(value, "-")
+                {
+                    Some(__MyTagLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[doc = r" The literal macro's value, built from a proof without"]
+            #[doc = r" validation; debug builds still check it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub fn __typekin_literal_proven(proof: __MyTagLiteral) -> Self {
+                debug_assert!(
+                    Self::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return Self(String::from(proof.0));
             }
         }
         impl MyTag {
@@ -297,6 +396,8 @@ mod __my_tag {
         }
         trait TextMake {
             fn make_text(self) -> MyTag;
+
+            fn try_make_text(self) -> Result<MyTag, ()>;
         }
         impl TextMake for MyHeadline<'_> {
             #[inline(always)]
@@ -312,6 +413,11 @@ mod __my_tag {
                     }
                 };
             }
+            #[inline(always)]
+            fn try_make_text(self) -> Result<MyTag, ()> {
+                let value = into_my_tag(self);
+                return MyTag::try_make(value);
+            }
         }
         impl MyTag {
             #[allow(private_bounds)]
@@ -323,6 +429,14 @@ mod __my_tag {
                 T: TextMake,
             {
                 return TextMake::make_text(value);
+            }
+            #[allow(private_bounds)]
+            #[inline(always)]
+            pub fn try_of<T>(value: T) -> Result<Self, ()>
+            where
+                T: TextMake,
+            {
+                return TextMake::try_make_text(value);
             }
         }
         impl MyTag {
@@ -348,7 +462,11 @@ mod __my_tag {
     };
 }
 #[allow(unused_imports)]
+pub use __my_tag::__MyTagLiteral;
+#[allow(unused_imports)]
 pub use __my_tag::MyTag;
+#[allow(unused_imports)]
+pub use __my_tag::my_tag;
 #[doc(hidden)]
 #[allow(dead_code)]
 #[allow(non_snake_case)]
@@ -432,7 +550,7 @@ fn main() {
         assert!(result.is_err());
     }
 
-    let it = MyTag::try_make("draft".to_string()).unwrap();
+    let it = my_tag!("draft");
     assert_eq!(tag_len(&it), 5);
     let it = it.try_replace_range(.., "published").unwrap();
 
@@ -444,6 +562,8 @@ fn main() {
 
     assert_panics(|| MyTag::of(MyHeadline("draft bad friend")));
     println!("from invalid friend rejected: true");
+    assert!(MyTag::try_of(MyHeadline("draft bad friend")).is_err());
+    println!("try_of invalid friend: Err");
 
     let that = MyHeadline("Archive: something happened");
     println!("from valid friend: {}", MyTag::of(that));

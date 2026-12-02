@@ -100,9 +100,20 @@ pub(crate) struct Tick(Duration);
 #[typekin::duration(unit = secs, hide_in = none, with = serde)]
 pub(crate) struct Visible(Duration);
 
-/// The literal macro under another name.
-#[typekin::duration(unit = secs, domain = 1..=9, lit_name = digit_secs)]
+/// The literal macro under another name; it publishes no domain
+/// constants.
+#[typekin::duration(
+    unit = secs,
+    domain = 1..=9,
+    lit_name = digit_secs,
+    without = domain_consts,
+)]
 pub(crate) struct DigitSecs(Duration);
+
+/// A domain with a hole: `MIN` and `MAX` are its outer ends, and nothing
+/// clamps into it.
+#[typekin::duration(unit = secs, domain = 1..=10 | 20..=30)]
+pub(crate) struct Gapped(Duration);
 
 /// A plain `Duration` field in `Timeout`'s format, as
 /// `#[serde(with = "timeout_serde")]` writes it.

@@ -945,10 +945,10 @@ impl Maker {
         return quote! { #[doc = #doc] };
     }
 
-    /// The constructor a `typekin` friend's `make` calls in place of
-    /// `_or_panic` (or `_try_make`'s `_or_err`, where construction reports
-    /// failure): the type's validation, each check the friend's domain
-    /// implies skipped.
+    /// The constructors a `typekin` friend's `make` and `try_make` call in
+    /// place of `_or_panic` and `_try_make` (or `_or_err`, where
+    /// construction reports failure instead): the type's validation, each
+    /// check the friend's domain implies skipped.
     fn typekin_constructor(
         &self,
         index: usize,
@@ -958,15 +958,16 @@ impl Maker {
         let name = names.get(IntegralName::TypekinFn(index));
         let implied = names.get(IntegralName::TypekinImplied(index));
         let konst = Konst::konst(self.ctx.cfg.helper_konst());
-        let validation = self
-            .ctx
-            .cfg
-            .validation
-            .emit_skipping(&quote! { it }, |i| quote! { Self::#implied[#i] });
+        let validation = || {
+            return self.ctx.cfg.validation.emit_skipping(
+                &quote! { it },
+                |i| quote! { Self::#implied[#i] },
+            );
+        };
         let Some(failure) = &self.ctx.failure
         else {
             let body = self.construction_by(
-                validation,
+                validation(),
                 quote! { it },
                 Check::Validate,
                 OnInvalid::Panic(self.message(Failure::Value)),
@@ -975,6 +976,15 @@ impl Maker {
                 must_use,
                 track_caller,
             } = FnAttrs::of(self.validation_panics(), Output::Value);
+            let try_name = names.get(IntegralName::TypekinTryFn(index));
+            let rejection = self.rejection();
+            let try_body = self.construction_by(
+                validation(),
+                quote! { it },
+                Check::Validate,
+                OnInvalid::Err(self.rejected(quote! { it })),
+            );
+            let try_track_caller = self.track_rejecting_write();
             return quote! {
                 #[doc(hidden)]
                 #must_use
@@ -982,6 +992,15 @@ impl Maker {
                 #track_caller
                 pub(self) #konst fn #name(it: #el) -> Self {
                     #body
+                }
+
+                #[doc(hidden)]
+                #[inline(always)]
+                #try_track_caller
+                pub(self) #konst fn #try_name(
+                    it: #el,
+                ) -> ::core::result::Result<Self, #rejection> {
+                    #try_body
                 }
             };
         };
@@ -991,7 +1010,7 @@ impl Maker {
             None => quote! { ::core::option::Option::Some(it) },
         };
         let body = self.construction_by(
-            validation,
+            validation(),
             quote! { it },
             Check::Validate,
             OnInvalid::Err(invalid),

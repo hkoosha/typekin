@@ -37,7 +37,10 @@ use crate::zz_lib::{
     Output,
 };
 use crate::zz_profile_integral::Slot;
-use crate::zz_rt::BaseParts;
+use crate::zz_rt::{
+    BaseParts,
+    DomainConsts,
+};
 use crate::zz_runner::{
     Merged,
     ToCollection,
@@ -601,6 +604,21 @@ impl Maker {
             #typekin
             #construct
         };
+    }
+
+    /// The runtime's `Bounded` (ADR 0054), where `MIN`, `MAX`, and
+    /// `DOMAIN` are published: the same constants as the inherent ones.
+    pub(crate) fn make_rt_bounded(
+        &self,
+        consts: Option<&DomainConsts>,
+    ) -> TokenStream {
+        let (Some(rt), Some(consts)) = (self.ctx.cfg.rt(), consts)
+        else {
+            return TokenStream::new();
+        };
+        return rt.bounded(consts, |path, items| {
+            return self.impl_trait(false, path, items);
+        });
     }
 
     /// The runtime's `TryMap`, and `Map` where `map` validates in every

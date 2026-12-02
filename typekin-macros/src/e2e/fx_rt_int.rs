@@ -1,9 +1,11 @@
 use typekin::rt::{
+    Bounded,
     CoreAscii,
     CoreInt,
     Counter,
     SignedCoreInt,
     TryIntoPrim,
+    Typekin,
     UnsignedCoreInt,
     UnsignedCoreIntNonConst,
 };
@@ -74,4 +76,10 @@ pub(crate) fn is_counter<T: Counter>() {}
 /// `try_into_u8` through the runtime alone.
 pub(crate) fn to_u8<T: TryIntoPrim>(it: T) -> Result<u8, ()> {
     return it.try_into_u8();
+}
+
+/// The raw ends of any wrapper's published domain, through the runtime
+/// alone.
+pub(crate) fn span<T: Bounded>() -> (T::Raw, T::Raw) {
+    return (Typekin::raw(T::MIN), Typekin::raw(T::MAX));
 }

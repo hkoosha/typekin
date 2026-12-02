@@ -99,3 +99,13 @@ mod refine {
         assert_compiles(&LITERAL, &REFINE_GENERIC_UNINSTANTIATED);
     }
 }
+
+#[cfg(test)]
+mod clippy {
+    use super::*;
+
+    #[test]
+    fn duration_serde_module_passes_clippy() {
+        assert_compiles(&CLIPPY, &DURATION_SERDE_MODULE);
+    }
+}

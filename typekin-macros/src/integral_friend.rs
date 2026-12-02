@@ -35,6 +35,8 @@ use crate::zz_friend::{
     Protocol,
     ProtocolCapability,
     ProtocolFriend,
+    Reporting,
+    TryMakeWith,
     any_friend_has,
     emit_protocol,
     upsert_friend,
@@ -1172,48 +1174,62 @@ impl Maker {
             make_with,
             try_make_with,
             make_panics: self.make_panics(friend),
+            try_make_panics: self.try_make_panics(friend),
             rescale,
         });
     }
 
     /// The `make` doc and the constructors `make` and `try_make` call in
-    /// place of `_or_panic` and `_or_err`: a `Within` friend's `make` calls
-    /// `_within`, a `typekin` friend's both call its own.
+    /// place of `_or_panic` and the target's reporting one: a `Within`
+    /// friend's `make` calls `_within`, which its `try_make` wraps in `Ok`
+    /// where `make` exists beside it; a `typekin` friend's both call its
+    /// own.
     fn friend_constructors(
         &self,
         friend: &Friend,
-    ) -> (
-        Option<TokenStream>,
-        Option<TokenStream>,
-        Option<TokenStream>,
-    ) {
+    ) -> (Option<TokenStream>, Option<TokenStream>, TryMakeWith) {
         let constructor = |name: Ident| {
             return self.target.qualify_path(&parse_quote! { Self::#name });
         };
+        let beside = self.fixed_form().is_some();
         if friend.has(Capability::Within) {
             let within = self.ctx.names.get(IntegralName::WithinFn);
+            let try_make_with = match beside {
+                true => TryMakeWith::Make,
+                false => TryMakeWith::Target,
+            };
             return (
                 Some(self.within_doc(friend)),
                 Some(constructor(within)),
-                None,
+                try_make_with,
             );
         }
         return match self.typekin_index(friend) {
             Some(index) => {
-                let own = constructor(
-                    self.ctx.names.get(IntegralName::TypekinFn(index)),
-                );
-                (Some(self.typekin_doc(friend)), Some(own.clone()), Some(own))
+                let names = &self.ctx.names;
+                let own =
+                    constructor(names.get(IntegralName::TypekinFn(index)));
+                let try_own = match beside {
+                    true => constructor(
+                        names.get(IntegralName::TypekinTryFn(index)),
+                    ),
+                    false => own.clone(),
+                };
+                (
+                    Some(self.typekin_doc(friend)),
+                    Some(own),
+                    TryMakeWith::Own(try_own),
+                )
             }
-            None => (None, None, None),
+            None => (None, None, TryMakeWith::Target),
         };
     }
 
-    /// Whether `friend`'s `make` (or `try_make`) can panic, by the
-    /// constructor it calls. `_or_err` (or a `typekin` friend's own), where
-    /// construction reports failure, can panic only in the storage's write
-    /// test, and the constructor of a `Within` friend only writes the
-    /// storage; every other friend goes through `_or_panic`.
+    /// Whether `friend`'s `make` can panic, by the constructor it calls.
+    /// `_or_err` (or a `typekin` friend's own), where construction reports
+    /// failure, can panic only in the storage's write test, and the
+    /// constructor of a `Within` friend only writes the storage; every
+    /// other friend goes through `_or_panic`.
     fn make_panics(
         &self,
         friend: &Friend,
@@ -1227,8 +1243,22 @@ impl Maker {
         };
     }
 
-    /// Whether `of` (or `try_of`) over the friends holding `capability`
-    /// can panic: some such friend's `make` can.
+    /// Whether `friend`'s `Make::try_make` can panic: as `make` where it
+    /// reports failure instead; beside `make`, only in the storage's write
+    /// test (`_try_make` and a `typekin` friend's own reject what the
+    /// storage refuses, a `Within` friend's builds through `_within`).
+    fn try_make_panics(
+        &self,
+        friend: &Friend,
+    ) -> bool {
+        if self.fixed_form().is_none() || friend.has(Capability::Within) {
+            return self.make_panics(friend);
+        }
+        return self.rejecting_write_panics();
+    }
+
+    /// Whether `of` over the friends holding `capability` can panic: some
+    /// such friend's `make` can.
     pub(crate) fn of_panics(
         &self,
         capability: Capability,
@@ -1238,20 +1268,33 @@ impl Maker {
         });
     }
 
-    /// The target's constructors the `Make` and `Within` impls call.
+    /// Whether `try_of` can panic: some `Make` friend's `try_make` can.
+    pub(crate) fn try_of_panics(&self) -> bool {
+        return self.ctx.cfg.friends.iter().any(|it| {
+            return it.has(Capability::Make) && self.try_make_panics(it);
+        });
+    }
+
+    /// The target's constructors the `Make` and `Within` impls call:
+    /// `_or_panic` for `make`, and for `try_make` `_try_make` beside it or,
+    /// where an invalid value may not panic, `_or_err` instead of it.
     fn protocol_construction(&self) -> Construction {
         let or_panic = self.target.qualify_path(&self.ctx.fp_or_panic);
-        // `make` returns the target itself: where an invalid value may not
-        // panic, `Make` has `try_make` instead, validating through
-        // `_or_err`.
-        let or_err = self.fixed_form().is_none().then(|| {
-            let or_err = self.ctx.names.get(IntegralName::OrErr);
-            return self.target.qualify_path(&parse_quote! { Self::#or_err });
-        });
+        let constructor = |name: Ident| {
+            return self.target.qualify_path(&parse_quote! { Self::#name });
+        };
+        let reporting = match self.fixed_form() {
+            None => Reporting::Instead(constructor(
+                self.ctx.names.get(IntegralName::OrErr),
+            )),
+            Some(_) => Reporting::Beside(constructor(
+                self.ctx.names.get(IntegralName::TryMakeFriendFn),
+            )),
+        };
         let error = self.ctx.error.as_ref().map(|it| quote! { #it });
         return Construction {
             or_panic,
-            or_err,
+            reporting,
             error,
         };
     }

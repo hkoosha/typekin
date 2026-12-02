@@ -1031,18 +1031,27 @@ impl Constraints {
                 }
             };
         });
-        let parsed = self.parsed.as_ref().map(|parsed| {
-            let from_str = parsed.parse_call(value);
-            let fail = fail(Rejection::Parsed {
-                error: quote! { error },
-            });
-            return quote! {
-                if let ::core::result::Result::Err(error) = #from_str {
-                    return #fail;
-                }
-            };
-        });
+        let parsed = self.parsed_rejection(value, &fail);
         return length.into_iter().chain(characters).chain(parsed).collect();
+    }
+
+    /// The statement that checks `parsed` on `value`, a `&str`, and
+    /// returns `fail(rejection)` where it does not parse.
+    pub(crate) fn parsed_rejection(
+        &self,
+        value: &TokenStream,
+        fail: impl Fn(Rejection) -> TokenStream,
+    ) -> Option<TokenStream> {
+        let parsed = self.parsed.as_ref()?;
+        let from_str = parsed.parse_call(value);
+        let fail = fail(Rejection::Parsed {
+            error: quote! { error },
+        });
+        return Some(quote! {
+            if let ::core::result::Result::Err(error) = #from_str {
+                return #fail;
+            }
+        });
     }
 
     /// The inclusive length bounds a text's values have, as published in

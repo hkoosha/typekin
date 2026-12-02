@@ -74,6 +74,8 @@ mod __reply_payload_limit {
         }
         trait Make: Seal {
             fn make(self) -> ReplyPayloadLimit;
+
+            fn try_make(self) -> Result<ReplyPayloadLimit, usize>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -90,6 +92,12 @@ mod __reply_payload_limit {
             fn make(self) -> ReplyPayloadLimit {
                 let raw = <Self as Seal>::conv_reply_payload_limit(self);
                 return ReplyPayloadLimit::_or_panic(raw);
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<ReplyPayloadLimit, usize> {
+                let raw = <Self as Seal>::conv_reply_payload_limit(self);
+                return ReplyPayloadLimit::_try_make(raw);
             }
         }
         impl Seal for usize {
@@ -109,6 +117,15 @@ mod __reply_payload_limit {
                 T: Make,
             {
                 return <T as Make>::make(it);
+            }
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<ReplyPayloadLimit, usize>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -544,6 +561,32 @@ mod __reply_payload_limit {
                 }
                 else {
                     core::panic!("ReplyPayloadLimit: value not in 1..=65535")
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn _try_make(it: usize) -> Result<Self, usize> {
+                return if {
+                    #[cfg(target_pointer_width = "16")]
+                    let __typekin_domain_valid = it >= 1;
+                    #[cfg(target_pointer_width = "32")]
+                    let __typekin_domain_valid = it >= 1 && it <= 65535;
+                    #[cfg(target_pointer_width = "64")]
+                    let __typekin_domain_valid = it >= 1 && it <= 65535;
+                    __typekin_domain_valid
+                } {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ReplyPayloadLimit: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(it)
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]

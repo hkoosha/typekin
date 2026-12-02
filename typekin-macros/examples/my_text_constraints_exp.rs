@@ -68,6 +68,75 @@ mod __display_name {
         }
     }
     impl core::error::Error for DisplayNameError {}
+    #[doc = " A literal that [`DisplayName`]'s validation admits; only its literal check builds one."]
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    pub struct __DisplayNameLiteral(&'static str);
+
+    #[doc(hidden)]
+    #[macro_export]
+    macro_rules! __typekin_display_name_ac86493abc635733 {
+        (const $value: expr) => {{
+            let value = DisplayName::__typekin_literal_proven(
+                const {
+                    match DisplayName::__typekin_literal($value) {
+                        ::core::option::Option::Some(proof) => proof,
+                        ::core::option::Option::None => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "DisplayName: literal rejected by len, chars: ",
+                                ::core::stringify!($value)
+                            ),
+                        ),
+                    }
+                },
+            );
+            value.__typekin_lit_ac86493abc635733();
+            value
+        }};
+        ($value: expr) => {{
+            const _: () = {
+                match DisplayName::__typekin_literal($value) {
+                    ::core::option::Option::Some(proof) => proof,
+                    ::core::option::Option::None => ::core::panic!(
+                        "{}",
+                        ::core::concat!(
+                            "DisplayName: literal rejected by len, chars: ",
+                            ::core::stringify!($value)
+                        ),
+                    ),
+                };
+            };
+            let value = DisplayName::__typekin_literal_proven(
+                const {
+                    match DisplayName::__typekin_literal($value) {
+                        ::core::option::Option::Some(proof) => proof,
+                        ::core::option::Option::None => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "DisplayName: literal rejected by len, chars: ",
+                                ::core::stringify!($value)
+                            ),
+                        ),
+                    }
+                },
+            );
+            value.__typekin_lit_ac86493abc635733();
+            value
+        }};
+    }
+    #[doc = " Builds a [`DisplayName`] from a constant checked at compile time: an invalid value is a compile error."]
+    #[doc = ""]
+    #[doc = " `display_name!(value)` checks it in a `const` item, checked by `cargo check`; `display_name!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc(inline)]
+    #[allow(unused_imports)]
+    pub use __typekin_display_name_ac86493abc635733 as display_name;
+    impl DisplayName {
+        #[doc(hidden)]
+        #[inline(always)]
+        pub const fn __typekin_lit_ac86493abc635733(&self) {}
+    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     const _: () = {
@@ -175,6 +244,41 @@ mod __display_name {
             #[inline(always)]
             pub fn into_inner(self) -> String {
                 return self.0;
+            }
+        }
+        impl DisplayName {
+            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" validation admits it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_literal(
+                value: &'static str
+            ) -> Option<__DisplayNameLiteral> {
+                return if 3 <= value.len()
+                    && value.len() <= 30
+                    && Option::is_none(&Self::__typekin_rejected_character(
+                        value,
+                    )) {
+                    Some(__DisplayNameLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[doc = r" The literal macro's value, built from a proof without"]
+            #[doc = r" validation; debug builds still check it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub fn __typekin_literal_proven(
+                proof: __DisplayNameLiteral
+            ) -> Self {
+                debug_assert!(
+                    Self::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return Self(String::from(proof.0));
             }
         }
         impl DisplayName {
@@ -446,9 +550,13 @@ mod __display_name {
     };
 }
 #[allow(unused_imports)]
+pub use __display_name::__DisplayNameLiteral;
+#[allow(unused_imports)]
 pub use __display_name::DisplayName;
 #[allow(unused_imports)]
 pub use __display_name::DisplayNameError;
+#[allow(unused_imports)]
+pub use __display_name::display_name;
 
 #[doc(hidden)]
 mod __tool_id {
@@ -458,6 +566,54 @@ mod __tool_id {
 
     #[allow(unused_imports)]
     use super::*;
+    #[doc = " A literal that [`ToolId`]'s validation admits; only its literal check builds one."]
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    pub struct __ToolIdLiteral(&'static str);
+
+    #[doc(hidden)]
+    #[macro_export]
+    macro_rules! __typekin_tool_id_681d021f854a390f {
+        (const $value: expr) => {
+            {
+                let value = ToolId::__typekin_literal_proven(const {
+                    match ToolId::__typekin_literal($value){
+                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                    }
+                });
+                value.__typekin_lit_681d021f854a390f();
+                value
+            }
+        };
+        ($value: expr) => {
+            {
+                const _: () = {
+                    match ToolId::__typekin_literal($value){
+                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                    };
+                };
+                let value = ToolId::__typekin_literal_proven(const {
+                    match ToolId::__typekin_literal($value){
+                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                    }
+                });
+                value.__typekin_lit_681d021f854a390f();
+                value
+            }
+        };
+    }
+    #[doc = " Builds a [`ToolId`] from a constant checked at compile time: an invalid value is a compile error."]
+    #[doc = ""]
+    #[doc = " `tool_id!(value)` checks it in a `const` item, checked by `cargo check`; `tool_id!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc(inline)]
+    #[allow(unused_imports)]
+    pub use __typekin_tool_id_681d021f854a390f as tool_id;
+    impl ToolId {
+        #[doc(hidden)]
+        #[inline(always)]
+        pub const fn __typekin_lit_681d021f854a390f(&self) {}
+    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     const _: () = {
@@ -575,6 +731,38 @@ mod __tool_id {
             #[inline(always)]
             pub fn into_inner(self) -> String {
                 return self.0;
+            }
+        }
+        impl ToolId {
+            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" validation admits it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_literal(
+                value: &'static str
+            ) -> Option<__ToolIdLiteral> {
+                return if 1 <= value.len()
+                    && Option::is_none(&Self::__typekin_rejected_character(
+                        value,
+                    )) {
+                    Some(__ToolIdLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[doc = r" The literal macro's value, built from a proof without"]
+            #[doc = r" validation; debug builds still check it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub fn __typekin_literal_proven(proof: __ToolIdLiteral) -> Self {
+                debug_assert!(
+                    Self::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return Self(String::from(proof.0));
             }
         }
         impl ToolId {
@@ -842,7 +1030,11 @@ mod __tool_id {
     };
 }
 #[allow(unused_imports)]
+pub use __tool_id::__ToolIdLiteral;
+#[allow(unused_imports)]
 pub use __tool_id::ToolId;
+#[allow(unused_imports)]
+pub use __tool_id::tool_id;
 
 #[doc(hidden)]
 mod __field_value {
@@ -852,6 +1044,54 @@ mod __field_value {
 
     #[allow(unused_imports)]
     use super::*;
+    #[doc = " A literal that [`FieldValue`]'s validation admits; only its literal check builds one."]
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    pub struct __FieldValueLiteral(&'static str);
+
+    #[doc(hidden)]
+    #[macro_export]
+    macro_rules! __typekin_field_value_224bdce887bda329 {
+        (const $value: expr) => {
+            {
+                let value = FieldValue::__typekin_literal_proven(const {
+                    match FieldValue::__typekin_literal($value){
+                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                    }
+                });
+                value.__typekin_lit_224bdce887bda329();
+                value
+            }
+        };
+        ($value: expr) => {
+            {
+                const _: () = {
+                    match FieldValue::__typekin_literal($value){
+                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                    };
+                };
+                let value = FieldValue::__typekin_literal_proven(const {
+                    match FieldValue::__typekin_literal($value){
+                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                    }
+                });
+                value.__typekin_lit_224bdce887bda329();
+                value
+            }
+        };
+    }
+    #[doc = " Builds a [`FieldValue`] from a constant checked at compile time: an invalid value is a compile error."]
+    #[doc = ""]
+    #[doc = " `field_value!(value)` checks it in a `const` item, checked by `cargo check`; `field_value!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc(inline)]
+    #[allow(unused_imports)]
+    pub use __typekin_field_value_224bdce887bda329 as field_value;
+    impl FieldValue {
+        #[doc(hidden)]
+        #[inline(always)]
+        pub const fn __typekin_lit_224bdce887bda329(&self) {}
+    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     const _: () = {
@@ -925,6 +1165,39 @@ mod __field_value {
             #[inline(always)]
             pub fn into_inner(self) -> String {
                 return self.0;
+            }
+        }
+        impl FieldValue {
+            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" validation admits it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_literal(
+                value: &'static str
+            ) -> Option<__FieldValueLiteral> {
+                return if Option::is_none(&Self::__typekin_rejected_character(
+                    value,
+                )) {
+                    Some(__FieldValueLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[doc = r" The literal macro's value, built from a proof without"]
+            #[doc = r" validation; debug builds still check it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub fn __typekin_literal_proven(
+                proof: __FieldValueLiteral
+            ) -> Self {
+                debug_assert!(
+                    Self::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return Self(String::from(proof.0));
             }
         }
         impl FieldValue {
@@ -1193,7 +1466,11 @@ mod __field_value {
     };
 }
 #[allow(unused_imports)]
+pub use __field_value::__FieldValueLiteral;
+#[allow(unused_imports)]
 pub use __field_value::FieldValue;
+#[allow(unused_imports)]
+pub use __field_value::field_value;
 
 #[doc(hidden)]
 mod __label {
@@ -1204,6 +1481,75 @@ mod __label {
 
     #[allow(unused_imports)]
     use super::*;
+    #[doc = " A literal that [`Label`]'s validation admits; only its literal check builds one."]
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    pub struct __LabelLiteral(&'static str);
+
+    #[doc(hidden)]
+    #[macro_export]
+    macro_rules! __typekin_label_510ae418f352e24e {
+        (const $value: expr) => {{
+            let value = Label::__typekin_literal_proven(
+                const {
+                    match Label::__typekin_literal($value) {
+                        ::core::option::Option::Some(proof) => proof,
+                        ::core::option::Option::None => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Label: literal rejected by len, chars: ",
+                                ::core::stringify!($value)
+                            ),
+                        ),
+                    }
+                },
+            );
+            value.__typekin_lit_510ae418f352e24e();
+            value
+        }};
+        ($value: expr) => {{
+            const _: () = {
+                match Label::__typekin_literal($value) {
+                    ::core::option::Option::Some(proof) => proof,
+                    ::core::option::Option::None => ::core::panic!(
+                        "{}",
+                        ::core::concat!(
+                            "Label: literal rejected by len, chars: ",
+                            ::core::stringify!($value)
+                        ),
+                    ),
+                };
+            };
+            let value = Label::__typekin_literal_proven(
+                const {
+                    match Label::__typekin_literal($value) {
+                        ::core::option::Option::Some(proof) => proof,
+                        ::core::option::Option::None => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Label: literal rejected by len, chars: ",
+                                ::core::stringify!($value)
+                            ),
+                        ),
+                    }
+                },
+            );
+            value.__typekin_lit_510ae418f352e24e();
+            value
+        }};
+    }
+    #[doc = " Builds a [`Label`] from a constant checked at compile time: an invalid value is a compile error."]
+    #[doc = ""]
+    #[doc = " `label!(value)` checks it in a `const` item, checked by `cargo check`; `label!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc(inline)]
+    #[allow(unused_imports)]
+    pub use __typekin_label_510ae418f352e24e as label;
+    impl Label {
+        #[doc(hidden)]
+        #[inline(always)]
+        pub const fn __typekin_lit_510ae418f352e24e(&self) {}
+    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     const _: () = {
@@ -1302,6 +1648,38 @@ mod __label {
             #[inline(always)]
             pub fn into_inner(self) -> String {
                 return self.0;
+            }
+        }
+        impl Label {
+            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" validation admits it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_literal(
+                value: &'static str
+            ) -> Option<__LabelLiteral> {
+                return if value.len() <= 64
+                    && Option::is_none(&Self::__typekin_rejected_character(
+                        value,
+                    )) {
+                    Some(__LabelLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[doc = r" The literal macro's value, built from a proof without"]
+            #[doc = r" validation; debug builds still check it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub fn __typekin_literal_proven(proof: __LabelLiteral) -> Self {
+                debug_assert!(
+                    Self::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return Self(String::from(proof.0));
             }
         }
         impl Label {
@@ -1551,6 +1929,8 @@ mod __label {
         }
         trait TextMake {
             fn make_text(self) -> Label;
+
+            fn try_make_text(self) -> Result<Label, ()>;
         }
         impl Label {
             #[doc(hidden)]
@@ -1636,6 +2016,14 @@ mod __label {
                     }
                 };
             }
+            #[inline(always)]
+            fn try_make_text(self) -> Result<Label, ()> {
+                let value = <DisplayName>::into_inner(self);
+                if Label::__TYPEKIN_TEXT_IMPLIED_0 {
+                    return Ok(Label(value));
+                }
+                return Label::try_make(value);
+            }
         }
         impl Label {
             #[allow(private_bounds)]
@@ -1647,6 +2035,14 @@ mod __label {
                 T: TextMake,
             {
                 return TextMake::make_text(value);
+            }
+            #[allow(private_bounds)]
+            #[inline(always)]
+            pub fn try_of<T>(value: T) -> Result<Self, ()>
+            where
+                T: TextMake,
+            {
+                return TextMake::try_make_text(value);
             }
         }
         impl Label {
@@ -1671,7 +2067,11 @@ mod __label {
     };
 }
 #[allow(unused_imports)]
+pub use __label::__LabelLiteral;
+#[allow(unused_imports)]
 pub use __label::Label;
+#[allow(unused_imports)]
+pub use __label::label;
 
 fn main() {
     let name = DisplayName::try_from_str("Ada Lovelace").unwrap();

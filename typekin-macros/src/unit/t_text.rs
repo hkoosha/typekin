@@ -714,3 +714,77 @@ mod reasons {
         );
     }
 }
+
+#[cfg(test)]
+mod literal_macro {
+    use crate::text::{
+        Cfg,
+        ekran,
+    };
+
+    /// The error of expanding `struct Tag(String);` under `input`.
+    fn expansion_error(input: &str) -> syn::Error {
+        let config = syn::parse_str::<Cfg>(input);
+        assert!(config.is_ok(), "{input}");
+        let item = syn::parse_str::<syn::ItemStruct>("struct Tag(String);");
+        assert!(item.is_ok(), "{input}");
+        let expansion = ekran(config.unwrap(), item.unwrap());
+        assert!(expansion.is_err(), "{input}");
+        return expansion.unwrap_err();
+    }
+
+    #[test]
+    fn parsed_rejects_lit_macro_at_the_flag() {
+        let input = "parsed = u8, with = lit_macro";
+        let error = expansion_error(input);
+
+        assert_eq!(
+            error.to_string(),
+            "`lit_macro` checks the literal in a `const`, and `parsed` calls \
+            `FromStr`, which is not const; remove `with = lit_macro`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("lit_macro").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn konst_none_rejects_lit_macro_at_the_flag() {
+        let input = "len = 1.., konst = none, with = lit_macro";
+        let error = expansion_error(input);
+
+        assert_eq!(
+            error.to_string(),
+            "`lit_macro` needs a const literal check (`konst_text_access`); \
+            remove `konst = none` or add `without = lit_macro`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("lit_macro").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn lit_name_needs_the_macro_beside_a_callback() {
+        let input = "valid = is_tag, lit_name = tag_lit";
+        let error = expansion_error(input);
+
+        assert_eq!(error.to_string(), "`lit_name` needs the literal macro");
+        assert_eq!(
+            error.span().start().column,
+            input.find("tag_lit").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn lit_path_needs_the_macro_without_lit_macro() {
+        let input = "len = 1.., without = lit_macro, lit_path = crate::Tag";
+        let error = expansion_error(input);
+
+        assert_eq!(error.to_string(), "`lit_path` needs the literal macro");
+    }
+}

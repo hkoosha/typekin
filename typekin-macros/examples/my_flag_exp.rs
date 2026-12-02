@@ -41,6 +41,8 @@ mod __my_flag {
         }
         trait Make: Seal {
             fn make(self) -> MyFlags;
+
+            fn try_make(self) -> Result<MyFlags, u128>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -64,12 +66,22 @@ mod __my_flag {
                 let raw = <Self as Seal>::conv_my_flags(self);
                 return MyFlags::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyFlags, u128> {
+                let raw = <Self as Seal>::conv_my_flags(self);
+                return MyFlags::_try_make(raw);
+            }
         }
         impl Make for MyFlags {
             #[inline(always)]
             fn make(self) -> MyFlags {
                 let raw = <Self as Seal>::conv_my_flags(self);
                 return MyFlags::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyFlags, u128> {
+                let raw = <Self as Seal>::conv_my_flags(self);
+                return MyFlags::_try_make(raw);
             }
         }
         impl Seal for u128 {
@@ -84,6 +96,11 @@ mod __my_flag {
             fn make(self) -> MyFlags {
                 let raw = <Self as Seal>::conv_my_flags(self);
                 return MyFlags::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyFlags, u128> {
+                let raw = <Self as Seal>::conv_my_flags(self);
+                return MyFlags::_try_make(raw);
             }
         }
         impl Math for u128 {}
@@ -100,6 +117,11 @@ mod __my_flag {
                 let raw = <Self as Seal>::conv_my_flags(self);
                 return MyFlags::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyFlags, u128> {
+                let raw = <Self as Seal>::conv_my_flags(self);
+                return MyFlags::_try_make(raw);
+            }
         }
         impl Seal for u32 {
             #[inline(always)]
@@ -112,6 +134,11 @@ mod __my_flag {
             fn make(self) -> MyFlags {
                 let raw = <Self as Seal>::conv_my_flags(self);
                 return MyFlags::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyFlags, u128> {
+                let raw = <Self as Seal>::conv_my_flags(self);
+                return MyFlags::_try_make(raw);
             }
         }
         impl Seal for u64 {
@@ -126,6 +153,11 @@ mod __my_flag {
                 let raw = <Self as Seal>::conv_my_flags(self);
                 return MyFlags::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyFlags, u128> {
+                let raw = <Self as Seal>::conv_my_flags(self);
+                return MyFlags::_try_make(raw);
+            }
         }
         impl Seal for u8 {
             #[inline(always)]
@@ -139,6 +171,11 @@ mod __my_flag {
                 let raw = <Self as Seal>::conv_my_flags(self);
                 return MyFlags::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyFlags, u128> {
+                let raw = <Self as Seal>::conv_my_flags(self);
+                return MyFlags::_try_make(raw);
+            }
         }
         impl Seal for usize {
             #[inline(always)]
@@ -151,6 +188,11 @@ mod __my_flag {
             fn make(self) -> MyFlags {
                 let raw = <Self as Seal>::conv_my_flags(self);
                 return MyFlags::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyFlags, u128> {
+                let raw = <Self as Seal>::conv_my_flags(self);
+                return MyFlags::_try_make(raw);
             }
         }
         #[doc(hidden)]
@@ -1245,6 +1287,14 @@ mod __my_flag {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<MyFlags, u128>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u128) -> MyFlags {
@@ -1412,6 +1462,10 @@ mod __my_flag {
             #[inline(always)]
             pub(self) const fn _or_panic(it: u128) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: u128) -> Result<Self, u128> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) =

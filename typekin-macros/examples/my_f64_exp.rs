@@ -24,6 +24,8 @@ mod __meters {
         }
         trait Make: Seal {
             fn make(self) -> Meters;
+
+            fn try_make(self) -> Result<Meters, f64>;
         }
         trait Math: Seal {}
         trait Rel: Seal {}
@@ -39,6 +41,11 @@ mod __meters {
                 let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Meters, f64> {
+                let raw = <Self as Seal>::conv_meters(self);
+                return Meters::_try_make(raw);
+            }
         }
         impl Seal for f32 {
             #[inline(always)]
@@ -52,6 +59,11 @@ mod __meters {
                 let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Meters, f64> {
+                let raw = <Self as Seal>::conv_meters(self);
+                return Meters::_try_make(raw);
+            }
         }
         impl Seal for f64 {
             #[inline(always)]
@@ -64,6 +76,11 @@ mod __meters {
             fn make(self) -> Meters {
                 let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Meters, f64> {
+                let raw = <Self as Seal>::conv_meters(self);
+                return Meters::_try_make(raw);
             }
         }
         impl Math for f64 {}
@@ -80,6 +97,11 @@ mod __meters {
                 let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Meters, f64> {
+                let raw = <Self as Seal>::conv_meters(self);
+                return Meters::_try_make(raw);
+            }
         }
         impl Seal for i32 {
             #[inline(always)]
@@ -93,6 +115,11 @@ mod __meters {
                 let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Meters, f64> {
+                let raw = <Self as Seal>::conv_meters(self);
+                return Meters::_try_make(raw);
+            }
         }
         impl Seal for i8 {
             #[inline(always)]
@@ -105,6 +132,11 @@ mod __meters {
             fn make(self) -> Meters {
                 let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Meters, f64> {
+                let raw = <Self as Seal>::conv_meters(self);
+                return Meters::_try_make(raw);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -121,6 +153,11 @@ mod __meters {
                 let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Meters, f64> {
+                let raw = <Self as Seal>::conv_meters(self);
+                return Meters::_try_make(raw);
+            }
         }
         impl Seal for u16 {
             #[inline(always)]
@@ -133,6 +170,11 @@ mod __meters {
             fn make(self) -> Meters {
                 let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Meters, f64> {
+                let raw = <Self as Seal>::conv_meters(self);
+                return Meters::_try_make(raw);
             }
         }
         impl Seal for u32 {
@@ -147,6 +189,11 @@ mod __meters {
                 let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Meters, f64> {
+                let raw = <Self as Seal>::conv_meters(self);
+                return Meters::_try_make(raw);
+            }
         }
         impl Seal for u8 {
             #[inline(always)]
@@ -159,6 +206,11 @@ mod __meters {
             fn make(self) -> Meters {
                 let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Meters, f64> {
+                let raw = <Self as Seal>::conv_meters(self);
+                return Meters::_try_make(raw);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -174,6 +226,11 @@ mod __meters {
             fn make(self) -> Meters {
                 let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Meters, f64> {
+                let raw = <Self as Seal>::conv_meters(self);
+                return Meters::_try_make(raw);
             }
         }
         #[doc(hidden)]
@@ -413,6 +470,14 @@ mod __meters {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Meters, f64>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: f64) -> Meters {
@@ -620,6 +685,10 @@ mod __meters {
             #[inline(always)]
             pub(self) const fn _or_panic(it: f64) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: f64) -> Result<Self, f64> {
+                return Ok(Self::_or_panic(it));
             }
             #[must_use]
             #[inline(always)]

@@ -2,7 +2,8 @@
 //! validation, because rustc proves at compile time that every value of the
 //! source lies in the target's domain. `of` compiles to a plain cast.
 //! A friend that is no typekin type proves itself `via` a typekin type it
-//! converts into.
+//! converts into. A `typekin` friend validates only what its source's domain
+//! does not imply; `try_of` returns what `of` would panic on.
 
 #[typekin::integral(domain = ..=100)]
 pub struct Percent(u8);
@@ -37,6 +38,10 @@ pub struct Byte(u16);
 #[typekin::integral(domain = 1.., friend = _(Port) -> Within)]
 pub struct Positive(u16);
 
+// `Percent`'s domain implies `..=100`; only `1..` is still checked.
+#[typekin::integral(domain = 1..=100, friend = typekin _(Percent) -> Make)]
+pub struct Score(u8);
+
 fn main() {
     let percent = Percent::try_make(42).unwrap();
     let port = Port::try_make(443).unwrap();
@@ -47,6 +52,10 @@ fn main() {
     let positive = Positive::of(port);
     // Validation is `Percent`'s, inside the user's `From`.
     let from_reading = Byte::of(Reading(180));
+    // Zero is a `Percent` but no `Score`: `try_of` reports it.
+    let zero = Percent::try_make(0).unwrap();
+    assert_eq!(Score::try_of(zero).map(Score::raw), Err(0));
+    assert_eq!(Score::try_of(percent).map(Score::raw), Ok(42));
 
     println!("{} {}", from_percent.raw(), from_u8.raw());
     println!("{} {}", positive.raw(), from_reading.raw());

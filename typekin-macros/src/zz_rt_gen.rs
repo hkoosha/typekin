@@ -125,12 +125,24 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
         ),
     ];
     let construct_fn_doc = doc("`raw` as the wrapper.");
+    let bounded_doc = [
+        doc("The published domain of a wrapper (ADR 0043)."),
+        doc(""),
+        doc(
+            "typekin implements it where the type publishes `MIN`, `MAX`, \
+            and `DOMAIN` (flag `domain_consts`), with the same constants.",
+        ),
+    ];
+    let min_doc = doc("The least valid value.");
+    let max_doc = doc("The greatest valid value.");
+    let domain_doc = doc("The domain as written.");
     let map = map_traits(variant);
     let markers = markers();
     let (wrappers, wrapper_names) = crate::zz_rt_gen_wrap::wrappers(variant);
     let (flags, flag_names) = crate::zz_rt_gen_flags::flag_traits(variant);
     let serde = crate::zz_rt_gen_serde::serde_module();
     let base = [
+        "Bounded",
         "Construct",
         "Map",
         "TryMap",
@@ -198,6 +210,18 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
         pub #konst trait Construct: #typekin_bound {
             #construct_fn_doc
             fn construct(raw: Self::Raw) -> Self;
+        }
+
+        // Constants only: a `const trait` adds nothing, so both modules
+        // declare a plain trait and its impls are never `const impl`.
+        #(#bounded_doc)*
+        pub trait Bounded: Typekin {
+            #min_doc
+            const MIN: Self;
+            #max_doc
+            const MAX: Self;
+            #domain_doc
+            const DOMAIN: &'static str;
         }
 
         #map

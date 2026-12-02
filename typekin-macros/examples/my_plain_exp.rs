@@ -33,6 +33,8 @@ mod __my_plain {
         }
         const trait Make: [const] Seal {
             fn make(self) -> MyPlain;
+
+            fn try_make(self) -> Result<MyPlain, i64>;
         }
         const trait Math: [const] Seal {}
         const trait Bit: [const] Seal {}
@@ -49,6 +51,11 @@ mod __my_plain {
                 let raw = <Self as Seal>::conv_my_plain(self);
                 return MyPlain::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyPlain, i64> {
+                let raw = <Self as Seal>::conv_my_plain(self);
+                return MyPlain::_try_make(raw);
+            }
         }
         const impl Seal for i16 {
             #[inline(always)]
@@ -61,6 +68,11 @@ mod __my_plain {
             fn make(self) -> MyPlain {
                 let raw = <Self as Seal>::conv_my_plain(self);
                 return MyPlain::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyPlain, i64> {
+                let raw = <Self as Seal>::conv_my_plain(self);
+                return MyPlain::_try_make(raw);
             }
         }
         const impl Seal for i32 {
@@ -75,6 +87,11 @@ mod __my_plain {
                 let raw = <Self as Seal>::conv_my_plain(self);
                 return MyPlain::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyPlain, i64> {
+                let raw = <Self as Seal>::conv_my_plain(self);
+                return MyPlain::_try_make(raw);
+            }
         }
         const impl Seal for i64 {
             #[inline(always)]
@@ -88,6 +105,11 @@ mod __my_plain {
             fn make(self) -> MyPlain {
                 let raw = <Self as Seal>::conv_my_plain(self);
                 return MyPlain::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyPlain, i64> {
+                let raw = <Self as Seal>::conv_my_plain(self);
+                return MyPlain::_try_make(raw);
             }
         }
         const impl Math for i64 {}
@@ -104,6 +126,11 @@ mod __my_plain {
                 let raw = <Self as Seal>::conv_my_plain(self);
                 return MyPlain::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyPlain, i64> {
+                let raw = <Self as Seal>::conv_my_plain(self);
+                return MyPlain::_try_make(raw);
+            }
         }
         const impl Seal for isize {
             #[inline(always)]
@@ -116,6 +143,11 @@ mod __my_plain {
             fn make(self) -> MyPlain {
                 let raw = <Self as Seal>::conv_my_plain(self);
                 return MyPlain::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyPlain, i64> {
+                let raw = <Self as Seal>::conv_my_plain(self);
+                return MyPlain::_try_make(raw);
             }
         }
         const impl Seal for u16 {
@@ -130,6 +162,11 @@ mod __my_plain {
                 let raw = <Self as Seal>::conv_my_plain(self);
                 return MyPlain::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyPlain, i64> {
+                let raw = <Self as Seal>::conv_my_plain(self);
+                return MyPlain::_try_make(raw);
+            }
         }
         const impl Seal for u32 {
             #[inline(always)]
@@ -143,6 +180,11 @@ mod __my_plain {
                 let raw = <Self as Seal>::conv_my_plain(self);
                 return MyPlain::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyPlain, i64> {
+                let raw = <Self as Seal>::conv_my_plain(self);
+                return MyPlain::_try_make(raw);
+            }
         }
         const impl Seal for u8 {
             #[inline(always)]
@@ -155,6 +197,11 @@ mod __my_plain {
             fn make(self) -> MyPlain {
                 let raw = <Self as Seal>::conv_my_plain(self);
                 return MyPlain::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyPlain, i64> {
+                let raw = <Self as Seal>::conv_my_plain(self);
+                return MyPlain::_try_make(raw);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -170,6 +217,11 @@ mod __my_plain {
             fn make(self) -> MyPlain {
                 let raw = <Self as Seal>::conv_my_plain(self);
                 return MyPlain::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyPlain, i64> {
+                let raw = <Self as Seal>::conv_my_plain(self);
+                return MyPlain::_try_make(raw);
             }
         }
         #[doc(hidden)]
@@ -1208,6 +1260,14 @@ mod __my_plain {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub const fn try_of<T>(it: T) -> Result<MyPlain, i64>
+            where
+                T: [const] Make + [const] core::marker::Destruct,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: i64) -> MyPlain {
@@ -1395,6 +1455,10 @@ mod __my_plain {
             #[inline(always)]
             pub(self) const fn _or_panic(it: i64) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: i64) -> Result<Self, i64> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (true, i64::BITS);

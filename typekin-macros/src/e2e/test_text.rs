@@ -317,6 +317,25 @@ mod tests {
     }
 
     #[test]
+    fn try_of_reports_an_untrusted_source() {
+        let invalid = "Draft";
+
+        let slug = Slug::try_of(SlugSource(invalid.into()));
+
+        assert!(slug.is_err(), "{invalid}");
+    }
+
+    #[test]
+    fn try_of_accepts_a_valid_source() {
+        let valid = "draft";
+
+        let text = CallbackText::try_of(SlugSource(valid.into()));
+
+        assert!(text.is_ok(), "{valid}");
+        assert_eq!(text.unwrap().as_str(), valid);
+    }
+
+    #[test]
     fn owned_friend_accepts_draft_without_reallocation() {
         let mut raw = String::with_capacity(64);
         raw.push_str("draft");

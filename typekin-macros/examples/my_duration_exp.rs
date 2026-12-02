@@ -19,6 +19,9 @@ mod __timeout {
     use super::*;
     #[doc = " Serde `with` functions that read and write a plain `Duration` as [`Timeout`] does: its count. Serializing fails where `Timeout` would reject the duration. `option` does the same for an `Option<Duration>`."]
     #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
     pub mod timeout_serde {
         #[doc = r" `value` as a valid duration of the type, else the"]
         #[doc = r" rejection with its context."]
@@ -244,6 +247,35 @@ mod __timeout {
             }
         }
         impl Timeout {
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "1..=300_000";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self(Duration::from_millis(1));
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self(Duration::from_millis(300000));
+            #[doc = " The duration of `count` millis clamped into the domain `1..=300_000`: `count` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_count_clamped(count: u64) -> Self {
+                let count = if count < 1 {
+                    1
+                }
+                else if count > 300000 {
+                    300000
+                }
+                else {
+                    count
+                };
+                debug_assert!(
+                    ((count >= (1)) && (count <= (300_000))),
+                    "typekin clamp violated",
+                );
+                return Self(Duration::from_millis(count));
+            }
+        }
+        impl Timeout {
             #[inline(always)]
             #[track_caller]
             fn _or_panic(value: Duration) -> Self {
@@ -348,6 +380,8 @@ mod __timeout {
         }
         trait Make: Seal {
             fn make(self) -> Timeout;
+
+            fn try_make(self) -> Result<Timeout, Duration>;
         }
         trait Rel: Seal {}
         impl Seal for Duration {
@@ -363,6 +397,11 @@ mod __timeout {
                 let raw = <Self as Seal>::conv_timeout(self);
                 return Timeout::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Timeout, Duration> {
+                let raw = <Self as Seal>::conv_timeout(self);
+                return Timeout::try_make(raw);
+            }
         }
         impl Rel for Duration {}
         impl Timeout {
@@ -377,6 +416,17 @@ mod __timeout {
                 T: Make,
             {
                 return <T as Make>::make(it);
+            }
+            #[doc = r" The duration of a `Make` friend, when it is a whole"]
+            #[doc = r" number of units the domain admits; `try_make`'s error"]
+            #[doc = r" otherwise."]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Self, Duration>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
             }
         }
         impl<T> PartialEq<T> for Timeout
@@ -599,6 +649,35 @@ mod __expiry {
                 return Ok(Self(value));
             }
         }
+        impl Expiry {
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "1..=86_400";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self(Duration::from_secs(1));
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self(Duration::from_secs(86400));
+            #[doc = " The duration of `count` secs clamped into the domain `1..=86_400`: `count` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_count_clamped(count: u64) -> Self {
+                let count = if count < 1 {
+                    1
+                }
+                else if count > 86400 {
+                    86400
+                }
+                else {
+                    count
+                };
+                debug_assert!(
+                    ((count >= (1)) && (count <= (86_400))),
+                    "typekin clamp violated",
+                );
+                return Self(Duration::from_secs(count));
+            }
+        }
         impl From<Expiry> for Duration {
             #[inline(always)]
             fn from(value: Expiry) -> Self {
@@ -638,6 +717,13 @@ fn main() {
         "too long rejected: {}",
         Expiry::try_from_count(86_401).is_err()
     );
+
+    assert_eq!(Timeout::MIN.get(), Duration::from_millis(1));
+    assert_eq!(Timeout::MAX.count(), 300_000);
+    assert_eq!(Timeout::DOMAIN, "1..=300_000");
+    let clamped = Timeout::from_count_clamped(400_000);
+    assert_eq!(clamped, Timeout::MAX);
+    println!("400000 clamped into {}: {clamped} ms", Timeout::DOMAIN);
 
     serde_test::assert_tokens(&timeout, &[serde_test::Token::U64(500)]);
     serde_test::assert_de_tokens_error::<Timeout>(

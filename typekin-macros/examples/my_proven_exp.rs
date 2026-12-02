@@ -198,6 +198,8 @@ mod __percent {
         }
         trait Make: Seal {
             fn make(self) -> Percent;
+
+            fn try_make(self) -> Result<Percent, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -214,6 +216,11 @@ mod __percent {
             fn make(self) -> Percent {
                 let raw = <Self as Seal>::conv_percent(self);
                 return Percent::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Percent, u8> {
+                let raw = <Self as Seal>::conv_percent(self);
+                return Percent::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -1720,6 +1727,14 @@ mod __percent {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Percent, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -2026,6 +2041,15 @@ mod __percent {
                     }
                 }
                 core::panic!("Percent: value not in ..=100")
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it <= 100 {
+                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -3399,6 +3423,8 @@ mod __port {
         }
         trait Make: Seal {
             fn make(self) -> Port;
+
+            fn try_make(self) -> Result<Port, u16>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -3415,6 +3441,12 @@ mod __port {
             fn make(self) -> Port {
                 let raw = <Self as Seal>::conv_port(self);
                 return Port::_or_panic(raw);
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<Port, u16> {
+                let raw = <Self as Seal>::conv_port(self);
+                return Port::_try_make(raw);
             }
         }
         impl Seal for u16 {
@@ -4896,6 +4928,15 @@ mod __port {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Port, u16>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
@@ -5181,6 +5222,22 @@ mod __port {
                     core::panic!(
                         "Port: value not in 1..=1023 | 49_152..=65_535"
                     )
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
+                return if it >= 1 && it <= 1023 || it >= 49_152 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(it)
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -6635,6 +6692,8 @@ mod __spread {
         }
         trait Make: Seal {
             fn make(self) -> Spread;
+
+            fn try_make(self) -> Result<Spread, i32>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -6651,6 +6710,11 @@ mod __spread {
             fn make(self) -> Spread {
                 let raw = <Self as Seal>::conv_spread(self);
                 return Spread::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Spread, i32> {
+                let raw = <Self as Seal>::conv_spread(self);
+                return Spread::_try_make(raw);
             }
         }
         impl Seal for i32 {
@@ -8091,6 +8155,14 @@ mod __spread {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Spread, i32>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> i32 {
@@ -8365,6 +8437,15 @@ mod __spread {
                 }
                 else {
                     core::panic!("Spread: value not in abs in ..=1000")
+                };
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: i32) -> Result<Self, i32> {
+                return if it.unsigned_abs() <= 1000 {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]

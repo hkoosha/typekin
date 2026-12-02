@@ -25,6 +25,8 @@ mod __my_u32 {
         }
         trait Make: Seal {
             fn make(self) -> MyU32;
+
+            fn try_make(self) -> Result<MyU32, u32>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -41,6 +43,11 @@ mod __my_u32 {
                 let raw = <Self as Seal>::conv_my_u32(self);
                 return MyU32::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU32, u32> {
+                let raw = <Self as Seal>::conv_my_u32(self);
+                return MyU32::_try_make(raw);
+            }
         }
         impl Seal for u16 {
             #[inline(always)]
@@ -53,6 +60,11 @@ mod __my_u32 {
             fn make(self) -> MyU32 {
                 let raw = <Self as Seal>::conv_my_u32(self);
                 return MyU32::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU32, u32> {
+                let raw = <Self as Seal>::conv_my_u32(self);
+                return MyU32::_try_make(raw);
             }
         }
         impl Seal for u32 {
@@ -67,6 +79,11 @@ mod __my_u32 {
             fn make(self) -> MyU32 {
                 let raw = <Self as Seal>::conv_my_u32(self);
                 return MyU32::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU32, u32> {
+                let raw = <Self as Seal>::conv_my_u32(self);
+                return MyU32::_try_make(raw);
             }
         }
         impl Math for u32 {}
@@ -83,6 +100,11 @@ mod __my_u32 {
                 let raw = <Self as Seal>::conv_my_u32(self);
                 return MyU32::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU32, u32> {
+                let raw = <Self as Seal>::conv_my_u32(self);
+                return MyU32::_try_make(raw);
+            }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         impl Seal for usize {
@@ -97,6 +119,11 @@ mod __my_u32 {
             fn make(self) -> MyU32 {
                 let raw = <Self as Seal>::conv_my_u32(self);
                 return MyU32::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU32, u32> {
+                let raw = <Self as Seal>::conv_my_u32(self);
+                return MyU32::_try_make(raw);
             }
         }
         #[doc(hidden)]
@@ -1191,6 +1218,14 @@ mod __my_u32 {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<MyU32, u32>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u32) -> MyU32 {
@@ -1411,6 +1446,10 @@ mod __my_u32 {
             #[inline(always)]
             pub(self) const fn _or_panic(it: u32) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: u32) -> Result<Self, u32> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u32::BITS);

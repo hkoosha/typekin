@@ -162,6 +162,8 @@ mod __volume {
         }
         trait Make: Seal {
             fn make(self) -> Volume;
+
+            fn try_make(self) -> Result<Volume, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -178,6 +180,11 @@ mod __volume {
             fn make(self) -> Volume {
                 let raw = <Self as Seal>::conv_volume(self);
                 return Volume::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Volume, u8> {
+                let raw = <Self as Seal>::conv_volume(self);
+                return Volume::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -1684,6 +1691,14 @@ mod __volume {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Volume, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -1988,6 +2003,15 @@ mod __volume {
                     }
                 }
                 core::panic!("Volume: value not in ..=63")
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it <= 63 {
+                    if let Some(value) = __VolumeStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -3354,6 +3378,8 @@ mod __level {
         }
         trait Make: Seal {
             fn make(self) -> Level;
+
+            fn try_make(self) -> Result<Level, u16>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -3370,6 +3396,12 @@ mod __level {
             fn make(self) -> Level {
                 let raw = <Self as Seal>::conv_level(self);
                 return Level::_or_panic(raw);
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<Level, u16> {
+                let raw = <Self as Seal>::conv_level(self);
+                return Level::_try_make(raw);
             }
         }
         impl Seal for u16 {
@@ -4851,6 +4883,15 @@ mod __level {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Level, u16>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
@@ -5197,6 +5238,22 @@ mod __level {
                 }
                 else {
                     core::panic!("Level: value not in 1..=1000")
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
+                return if it >= 1 && it <= 1000 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Level: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(it)
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -6738,6 +6795,8 @@ mod __prime {
         }
         trait Make: Seal {
             fn make(self) -> Prime;
+
+            fn try_make(self) -> Result<Prime, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -6754,6 +6813,11 @@ mod __prime {
             fn make(self) -> Prime {
                 let raw = <Self as Seal>::conv_prime(self);
                 return Prime::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Prime, u8> {
+                let raw = <Self as Seal>::conv_prime(self);
+                return Prime::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -8228,6 +8292,14 @@ mod __prime {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Prime, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -8460,6 +8532,15 @@ mod __prime {
                 core::panic!(
                     "Prime: value not in 2..=100 or rejected by is_prime"
                 )
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it >= 2 && it <= 100 && is_prime(it) {
+                    if let Some(value) = __PrimeStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);
@@ -10191,6 +10272,8 @@ mod __small_prime {
         }
         trait Make: Seal {
             fn make(self) -> SmallPrime;
+
+            fn try_make(self) -> Result<SmallPrime, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -10207,6 +10290,11 @@ mod __small_prime {
             fn make(self) -> SmallPrime {
                 let raw = <Self as Seal>::conv_small_prime(self);
                 return SmallPrime::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<SmallPrime, u8> {
+                let raw = <Self as Seal>::conv_small_prime(self);
+                return SmallPrime::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -11681,6 +11769,14 @@ mod __small_prime {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<SmallPrime, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -11919,6 +12015,17 @@ mod __small_prime {
                 core::panic!(
                     "SmallPrime: value not in ..=50 or rejected by is_prime"
                 )
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it <= 50 && is_prime(it) {
+                    if let Some(value) =
+                        __SmallPrimeStorage::__typekin_store(it)
+                    {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc(hidden)]
             const __TYPEKIN_REFINE_PROOF: () = {
@@ -13762,6 +13869,8 @@ mod __percent {
         }
         trait Make: Seal {
             fn make(self) -> Percent;
+
+            fn try_make(self) -> Result<Percent, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -13779,6 +13888,11 @@ mod __percent {
                 let raw = <Self as Seal>::conv_percent(self);
                 return Percent::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Percent, u8> {
+                let raw = <Self as Seal>::conv_percent(self);
+                return Percent::_try_make(raw);
+            }
         }
         impl Seal for Prime {
             #[inline(always)]
@@ -13794,6 +13908,13 @@ mod __percent {
                 let raw = <Self as Seal>::conv_percent(self);
                 return Percent::_within(raw);
             }
+            #[doc = " Cannot fail validation: every value of `Prime` lies in the domain of `Percent` (proven by rustc at compile time)."]
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<Percent, u8> {
+                let raw = <Self as Seal>::conv_percent(self);
+                return Ok(Percent::_within(raw));
+            }
         }
         impl Seal for Volume {
             #[inline(always)]
@@ -13808,6 +13929,13 @@ mod __percent {
             fn make(self) -> Percent {
                 let raw = <Self as Seal>::conv_percent(self);
                 return Percent::_within(raw);
+            }
+            #[doc = " Cannot fail validation: every value of `Volume` lies in the domain of `Percent` (proven by rustc at compile time)."]
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<Percent, u8> {
+                let raw = <Self as Seal>::conv_percent(self);
+                return Ok(Percent::_within(raw));
             }
         }
         impl Seal for u8 {
@@ -15314,6 +15442,15 @@ mod __percent {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Percent, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -15620,6 +15757,15 @@ mod __percent {
                     }
                 }
                 core::panic!("Percent: value not in ..=100")
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it <= 100 {
+                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]

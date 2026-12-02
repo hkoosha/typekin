@@ -394,3 +394,39 @@ const _: () = assert!(VALUE.raw() == 9);
 pub(crate) static DEPENDENT: LazyLock<Checked> = LazyLock::new(|| {
     return check(&DEPENDENT_CONST, &cases(&[&CONST_PARAMETER_TYPES]));
 });
+
+/// Generated code a consumer can reach with Clippy's default lints denied.
+pub(crate) const CLIPPY_CONSUMER: Fixture = Fixture {
+    name: "clippy_consumer",
+    toolchain: Toolchain::Nightly,
+    target: None,
+    header: "
+#![deny(clippy::all)]
+",
+    features: &[],
+    dependencies: r#"serde = { version = "1", features = ["derive"] }"#,
+};
+
+/// The `{type}_serde` module lies outside the lint scope, and its domain
+/// check compares both bounds (`clippy::manual_range_contains`).
+pub(crate) const DURATION_SERDE_MODULE: Case = Case {
+    name: "duration_serde_module_passes_clippy",
+    source: r#"
+use core::time::Duration;
+
+#[typekin::duration(unit = millis, domain = 1..=300_000, with = serde)]
+pub struct Timeout(Duration);
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Settings {
+    #[serde(with = "timeout_serde")]
+    pub timeout: Duration,
+    #[serde(with = "timeout_serde::option")]
+    pub retry: Option<Duration>,
+}
+"#,
+};
+
+pub(crate) static CLIPPY: LazyLock<Checked> = LazyLock::new(|| {
+    return clippy(&CLIPPY_CONSUMER, &cases(&[&DURATION_SERDE_MODULE]));
+});

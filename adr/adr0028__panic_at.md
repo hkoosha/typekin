@@ -51,7 +51,9 @@ The user wanted wrappers whose generated code does not panic.
   `Make` trait has `try_make` instead of `make`), `map` is omitted for
   `try_map`, and `core_int`/`core_float`/`float_math` functions returning a
   validated `Self` are omitted, while `checked_*` and reads stay. `ilog*`, which
-  panic in `core`, are omitted where division is checked.
+  panic in `core`, are omitted where division is checked. Since 2026-12-02 (ADR
+  0052) `try_of` and `Make::try_make` exist at `anything` too, beside `of` and
+  `make`.
 
 - **`of` stays for `Within` friends** (2026-11-28). A downstream crate wanted
   `panic_at = arithmetic` on a counter whose `Within` friend (`MaxFailures`,

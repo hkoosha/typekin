@@ -727,6 +727,24 @@ mod tests {
     }
 
     #[test]
+    fn generated_value_friend_try_of_reports_the_rejected_raw_value() {
+        let raw = 3;
+
+        let value = FlagsValue::try_of(DefaultBits(raw));
+
+        assert_eq!(value.unwrap_err(), raw, "{raw}");
+    }
+
+    #[test]
+    fn generated_value_friend_try_of_accepts_a_valid_value() {
+        let raw = 6;
+
+        let value = FlagsValue::try_of(DefaultBits(raw));
+
+        assert_eq!(value.map(FlagsValue::raw), Ok(raw), "{raw}");
+    }
+
+    #[test]
     fn bit_and_math_friends_validate_results() {
         let root_source = BitOnlyBits(4);
         assert_eq!((Flags::Read | root_source).raw(), 6);

@@ -20,7 +20,8 @@ by default:
   `{Type}Values` struct for `make` and `fields`.
 - `text`: validated `String` newtypes, using `std` or `alloc` paths as
   configured, with literal domains, declarative constraints (`len`, `chars`,
-  `forbid`, `allow`, `case`), and `parsed = T`.
+  `forbid`, `allow`, `case`), `parsed = T`, and a compile-time-checked literal
+  macro.
 - `duration`: a `core::time::Duration` newtype held as a whole number of one
   unit, its domain written in counts of that unit.
 - `bytes`: a `[u8; N]` newtype written as fixed-width hex.
@@ -115,8 +116,10 @@ empty `[workspace]` table so they stay outside the workspace.
   methods, the flag text grammar, and the iterators) serves `bitflag` and the
   runtime's `FlagSet` and `rt::flags`.
 - `src/zz_rt.rs`: the runtime of `with = rt` (ADR 0051): its path (`Rt`), the
-  failure kinds its `Messages` holds (`RUNTIME_FAILURES`), and the base trait
-  impl every family shares (`BaseParts`). `src/zz_rt_rows.rs` places each
+  failure kinds its `Messages` holds (`RUNTIME_FAILURES`), the base trait impl
+  every family shares (`BaseParts`), and the published domain constants
+  (`DomainConsts`) that the inherent `MIN`, `MAX`, and `DOMAIN` and the
+  runtime's `Bounded` are both written from. `src/zz_rt_rows.rs` places each
   forward row in one primitive trait and its wrapper trait (`ROW_TRAITS`);
   `src/zz_rt_engines.rs` names the proof engines' items in the runtime and emits
   an `rt` target's imports of them. `src/zz_rt_gen.rs`, `src/zz_rt_gen_num.rs`
@@ -352,6 +355,17 @@ empty `[workspace]` table so they stay outside the workspace.
   expansion names the type as written unless `lit_path` gives a crate-relative
   path; a hidden guard method rejects a different type of the same name. Names
   that are keywords or shadow prelude macros are rejected.
+- Text gets one too (ADR 0053), by default where its whole validation is
+  typekin's const code (a literal `domain` or declarative constraints) and
+  `konst_text_access` is on; `valid` callbacks leave it off (explicit
+  `with = lit_macro`: rustc reports a non-const callback), and `parsed` or
+  `konst = none` with it is an error. `name!("lit")` is an expression, not a
+  constant: the hidden `const fn` check (`__typekin_literal`, validating as
+  `try_make` does, a reason forgotten rather than dropped) returns
+  `Option<__{Type}Literal>`, a proof with a private field declared beside the
+  type; a `const _` item checks it for `cargo check`, an inline `const` block
+  yields it, and `__typekin_literal_proven` builds the `String` from it at
+  runtime behind a `debug_assert!`.
 - Float domains use float constants (`fNN::MAX`, `fNN::consts::PI`, emitted
   through `::core`). Ranges, rosters, and multiples reject NaN; complement is
   taken within the type, so `!{0.5}` admits NaN. A domain that rejects NaN
@@ -364,8 +378,8 @@ empty `[workspace]` table so they stay outside the workspace.
   sign-and-`FpCategory` class the domain may admit gives the same answer; keep
   that analysis a sound over-approximation and keep the sampled soundness tests.
 - Infallible operators and untrusted friend construction panic on invalid
-  results. Integral `try_make` and `try_map` return the rejected raw value;
-  `try_map` validates only the final mapped value, while `map` panics on
+  results. Integral `try_make`, `try_map`, and `try_of` return the rejected raw
+  value; `try_map` validates only the final mapped value, while `map` panics on
   failure.
 - `text` must not expose `DerefMut`, `AsMut<str>`, `&mut String`, or another
   alias that can leave a live wrapper invalid. Checked mutation consumes the
@@ -466,7 +480,14 @@ empty `[workspace]` table so they stay outside the workspace.
   (`math_add`, `math_sub`, `math_mul`, `math_div`): checked, then validated,
   with `checked_*` forms. Serde writes the count; `with = serde` also emits the
   `{type}_serde` module (and its `option` submodule) beside the type for plain
-  `Duration` fields.
+  `Duration` fields. A written domain publishes `MIN`, `MAX` (the durations of
+  its least and greatest count), and `DOMAIN` as integral does (flag
+  `domain_consts`, ADR 0054; the implicit bound of `mins` and `hours` is no
+  domain, so they publish nothing without one), and `from_count_clamped` (flag
+  `fn_from_count_clamped`, `konst_value`) clamps a count into a domain that is
+  one interval behind a `debug_assert!`: without a domain into the implicit
+  bound, or every count; a domain with holes drops it by default and an explicit
+  `with` is an error.
 - `bytes` (ADR 0048; `hide_in` by default) takes a non-generic tuple struct with
   one `[u8; N]` field; `fmt = hex_lower | hex_upper` chooses what `Debug`,
   `Display`, and human-readable Serde write, and reading accepts either case.
@@ -481,6 +502,13 @@ empty `[workspace]` table so they stay outside the workspace.
 - Friend conversions consume the friend and return the relation by value. Do not
   restore blanket forwarding through `&T` or `&mut T`. Friendship is an
   infallible contract; use Rust's `TryFrom`/`TryInto` for expected rejection.
+- Every type with `Make` friends has `try_of`, and the friend `Make` trait
+  `try_make`, at every `panic_at` level (ADR 0052), reporting what the type's
+  `try_make` reports; at `anything` they sit beside `of` and `make`. The shared
+  protocol emitter owns both (`Construction::reporting`: `_or_err` instead of
+  `make`, or a reporting constructor beside it; `TryMakeWith` per friend: the
+  target's, a `typekin` friend's own so implied checks stay skipped, or `Ok` of
+  a `Within` friend's `make`). `fn_conv_of` removes `of` and `try_of` together.
 - Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, `Within`, and
   `Rescale`, and the `typekin` marker. `Math` implies `Make` and `Bit`, `Bit`
   implies `Make`, and `Rel` enables comparisons with `Copy` friends. `Within`
@@ -506,9 +534,10 @@ empty `[workspace]` table so they stay outside the workspace.
   const) keep comparing with themselves as a `Rel` friend.
 - Text recognizes `Make` and `typekin` `Make` friends; it always compares with
   itself, so a `Rel` friend is an error, and so is a friend without
-  capabilities. Bitflag's root friend protocol controls enum-left operations;
-  its nested integral friends control value operations and use integral
-  capabilities, `Within` included.
+  capabilities. Its `TextMake` trait has `make_text` (for `of`, panicking) and
+  `try_make_text` (for `try_of`, `try_make`'s error). Bitflag's root friend
+  protocol controls enum-left operations; its nested integral friends control
+  value operations and use integral capabilities, `Within` included.
 - Float friends: `Math` implies `Make` only; `Bit`, `Within`, and `Rescale` are
   rejected. Primitive friends convert with `as`, so `Make` may round, while
   `Rel` and `Math` need a lossless source.
@@ -539,15 +568,16 @@ empty `[workspace]` table so they stay outside the workspace.
   signature with `panic_at` (ADR 0037). All three are const by `konst_value`,
   which makes the validating helpers const too.
 - `MIN`, `MAX`, and `DOMAIN` (flag `domain_consts`, on by default; ADR 0043)
-  publish the domain on every integral and float wrapper with one: `DOMAIN` is
-  `ValidationCfg::domain_text()`, `MIN`/`MAX` the smallest and largest valid
-  value, built without validation like `FIRST` (integers from the `Within` form
-  per pointer width, sharing `FIRST`'s emitter; floats from
+  publish the domain on every integral, float, and duration (ADR 0054) wrapper
+  with one: `DOMAIN` is `ValidationCfg::domain_text()`, `MIN`/`MAX` the smallest
+  and largest valid value, built without validation like `FIRST` (integers and
+  duration counts from the `Within` form per pointer width; floats from
   `ResolvedFloatDomain::extremes`: the next representable value at an exclusive
-  bound, infinities at open ends, `+0.0` over `-0.0`, never NaN). Where they
-  cannot be found (callbacks, no form, a float lens or `mul`, NaN only) the flag
-  is an error, as `FIRST`'s is, at the first callback, else the domain, asking
-  for `without = domain_consts`; all three or none are published. An explicit
+  bound, infinities at open ends, `+0.0` over `-0.0`, never NaN). Both families
+  build them as one `zz_rt::DomainConsts`. Where they cannot be found
+  (callbacks, no form, a float lens or `mul`, NaN only) the flag is an error, as
+  `FIRST`'s is, at the first callback, else the domain, asking for
+  `without = domain_consts`; all three or none are published. An explicit
   `with = domain_consts` without a domain is an error at the flag. Bitflag value
   types take them only with `integral = [with = domain_consts]`, and a variant
   of one of those names is then an error.
@@ -589,13 +619,14 @@ empty `[workspace]` table so they stay outside the workspace.
   division from `overflow`, overflow at `nothing`. Every operation result is
   validated (no closure proofs, no `_proven`, no `_or_panic` on validated
   types). A function never changes its signature with the level: one that would
-  have to panic is omitted (`translate` returns `None`: `of` over every friend →
-  `try_of`, `map`, assignments, validated `core_*` and `float_math` forwards,
-  `ilog*` where division is checked), and `Sum`/`Product` are impls on the
-  `Result`. A `Within` friend's `make` cannot fail (a `via` friend's included),
-  so `of` stays for them: the protocol then declares a `Within` trait whose
-  `make` builds through `_within`, while `Make` has `try_make`. Explicit
-  assignments, `proven`/`prove`, and `float_math` are errors.
+  have to panic is omitted (`translate` returns `None`: `of` over every friend,
+  leaving `try_of`, which every level has; `map`, assignments, validated
+  `core_*` and `float_math` forwards, `ilog*` where division is checked), and
+  `Sum`/`Product` are impls on the `Result`. A `Within` friend's `make` cannot
+  fail (a `via` friend's included), so `of` stays for them: the protocol then
+  declares a `Within` trait whose `make` builds through `_within`, while `Make`
+  has `try_make` alone. Explicit assignments, `proven`/`prove`, and `float_math`
+  are errors.
 - `enforcement = lax | invariant | strict` (wrapper-wide, default `invariant`;
   integral, float, text; the bitflag root forwards it, packed accepts it as a
   no-op) says who checks a failure that panics. `invariant`: rustc's checks
@@ -802,6 +833,11 @@ empty `[workspace]` table so they stay outside the workspace.
 - A duration implements `UnitDuration` (every `checked_*` form; its operators
   stay generated) and bytes `HexBytes<N>` (the hex codec of `rt::hex` replaces
   the private helpers); their constructors and accessors stay inherent.
+- `Bounded` (`MIN`, `MAX`, `DOMAIN`; ADR 0054) is implemented wherever the
+  inherent constants are published (integral, float, duration, bitflag value
+  types with `domain_consts`), from the same `DomainConsts` tokens, at the
+  pointer widths that have them; the inherent constants stay. It holds constants
+  only, so it is a plain trait in both runtime modules and never a `const impl`.
 - A bitflag enum implements `FlagEnum` (its `name`, `items`, `from_name`, and
   `raw`, moved from its inherent functions) and its value type `FlagSet`, with
   the text grammar and iterators in `rt::flags`; the value type is then declared

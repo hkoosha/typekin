@@ -33,7 +33,7 @@ fn main() {
         assert!(result.is_err());
     }
 
-    let it = MyTag::try_make("draft".to_string()).unwrap();
+    let it = my_tag!("draft");
     assert_eq!(tag_len(&it), 5);
     let it = it.try_replace_range(.., "published").unwrap();
 
@@ -45,6 +45,8 @@ fn main() {
 
     assert_panics(|| MyTag::of(MyHeadline("draft bad friend")));
     println!("from invalid friend rejected: true");
+    assert!(MyTag::try_of(MyHeadline("draft bad friend")).is_err());
+    println!("try_of invalid friend: Err");
 
     let that = MyHeadline("Archive: something happened");
     println!("from valid friend: {}", MyTag::of(that));

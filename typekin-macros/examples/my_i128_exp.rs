@@ -33,6 +33,8 @@ mod __my_u128 {
         }
         const trait Make: [const] Seal {
             fn make(self) -> MyU128;
+
+            fn try_make(self) -> Result<MyU128, i128>;
         }
         const trait Math: [const] Seal {}
         const trait Bit: [const] Seal {}
@@ -49,6 +51,11 @@ mod __my_u128 {
                 let raw = <Self as Seal>::conv_my_u128(self);
                 return MyU128::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU128, i128> {
+                let raw = <Self as Seal>::conv_my_u128(self);
+                return MyU128::_try_make(raw);
+            }
         }
         const impl Seal for i128 {
             #[inline(always)]
@@ -62,6 +69,11 @@ mod __my_u128 {
             fn make(self) -> MyU128 {
                 let raw = <Self as Seal>::conv_my_u128(self);
                 return MyU128::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU128, i128> {
+                let raw = <Self as Seal>::conv_my_u128(self);
+                return MyU128::_try_make(raw);
             }
         }
         const impl Math for i128 {}
@@ -78,6 +90,11 @@ mod __my_u128 {
                 let raw = <Self as Seal>::conv_my_u128(self);
                 return MyU128::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU128, i128> {
+                let raw = <Self as Seal>::conv_my_u128(self);
+                return MyU128::_try_make(raw);
+            }
         }
         const impl Seal for i32 {
             #[inline(always)]
@@ -90,6 +107,11 @@ mod __my_u128 {
             fn make(self) -> MyU128 {
                 let raw = <Self as Seal>::conv_my_u128(self);
                 return MyU128::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU128, i128> {
+                let raw = <Self as Seal>::conv_my_u128(self);
+                return MyU128::_try_make(raw);
             }
         }
         const impl Seal for i64 {
@@ -104,6 +126,11 @@ mod __my_u128 {
                 let raw = <Self as Seal>::conv_my_u128(self);
                 return MyU128::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU128, i128> {
+                let raw = <Self as Seal>::conv_my_u128(self);
+                return MyU128::_try_make(raw);
+            }
         }
         const impl Seal for i8 {
             #[inline(always)]
@@ -116,6 +143,11 @@ mod __my_u128 {
             fn make(self) -> MyU128 {
                 let raw = <Self as Seal>::conv_my_u128(self);
                 return MyU128::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU128, i128> {
+                let raw = <Self as Seal>::conv_my_u128(self);
+                return MyU128::_try_make(raw);
             }
         }
         const impl Seal for isize {
@@ -130,6 +162,11 @@ mod __my_u128 {
                 let raw = <Self as Seal>::conv_my_u128(self);
                 return MyU128::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU128, i128> {
+                let raw = <Self as Seal>::conv_my_u128(self);
+                return MyU128::_try_make(raw);
+            }
         }
         const impl Seal for u16 {
             #[inline(always)]
@@ -142,6 +179,11 @@ mod __my_u128 {
             fn make(self) -> MyU128 {
                 let raw = <Self as Seal>::conv_my_u128(self);
                 return MyU128::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU128, i128> {
+                let raw = <Self as Seal>::conv_my_u128(self);
+                return MyU128::_try_make(raw);
             }
         }
         const impl Seal for u32 {
@@ -156,6 +198,11 @@ mod __my_u128 {
                 let raw = <Self as Seal>::conv_my_u128(self);
                 return MyU128::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU128, i128> {
+                let raw = <Self as Seal>::conv_my_u128(self);
+                return MyU128::_try_make(raw);
+            }
         }
         const impl Seal for u64 {
             #[inline(always)]
@@ -168,6 +215,11 @@ mod __my_u128 {
             fn make(self) -> MyU128 {
                 let raw = <Self as Seal>::conv_my_u128(self);
                 return MyU128::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU128, i128> {
+                let raw = <Self as Seal>::conv_my_u128(self);
+                return MyU128::_try_make(raw);
             }
         }
         const impl Seal for u8 {
@@ -182,6 +234,11 @@ mod __my_u128 {
                 let raw = <Self as Seal>::conv_my_u128(self);
                 return MyU128::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU128, i128> {
+                let raw = <Self as Seal>::conv_my_u128(self);
+                return MyU128::_try_make(raw);
+            }
         }
         const impl Seal for usize {
             #[inline(always)]
@@ -194,6 +251,11 @@ mod __my_u128 {
             fn make(self) -> MyU128 {
                 let raw = <Self as Seal>::conv_my_u128(self);
                 return MyU128::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU128, i128> {
+                let raw = <Self as Seal>::conv_my_u128(self);
+                return MyU128::_try_make(raw);
             }
         }
         #[doc(hidden)]
@@ -1232,6 +1294,14 @@ mod __my_u128 {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub const fn try_of<T>(it: T) -> Result<MyU128, i128>
+            where
+                T: [const] Make + [const] core::marker::Destruct,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: i128) -> MyU128 {
@@ -1403,6 +1473,10 @@ mod __my_u128 {
             #[inline(always)]
             pub(self) const fn _or_panic(it: i128) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: i128) -> Result<Self, i128> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (true, i128::BITS);

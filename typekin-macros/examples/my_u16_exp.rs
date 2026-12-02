@@ -24,6 +24,8 @@ mod __my_u16 {
         }
         trait Make: Seal {
             fn make(self) -> MyU16;
+
+            fn try_make(self) -> Result<MyU16, u16>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -40,6 +42,11 @@ mod __my_u16 {
                 let raw = <Self as Seal>::conv_my_u16(self);
                 return MyU16::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU16, u16> {
+                let raw = <Self as Seal>::conv_my_u16(self);
+                return MyU16::_try_make(raw);
+            }
         }
         impl Seal for u16 {
             #[inline(always)]
@@ -53,6 +60,11 @@ mod __my_u16 {
             fn make(self) -> MyU16 {
                 let raw = <Self as Seal>::conv_my_u16(self);
                 return MyU16::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU16, u16> {
+                let raw = <Self as Seal>::conv_my_u16(self);
+                return MyU16::_try_make(raw);
             }
         }
         impl Math for u16 {}
@@ -69,6 +81,11 @@ mod __my_u16 {
                 let raw = <Self as Seal>::conv_my_u16(self);
                 return MyU16::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU16, u16> {
+                let raw = <Self as Seal>::conv_my_u16(self);
+                return MyU16::_try_make(raw);
+            }
         }
         #[cfg(target_pointer_width = "16")]
         impl Seal for usize {
@@ -83,6 +100,11 @@ mod __my_u16 {
             fn make(self) -> MyU16 {
                 let raw = <Self as Seal>::conv_my_u16(self);
                 return MyU16::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<MyU16, u16> {
+                let raw = <Self as Seal>::conv_my_u16(self);
+                return MyU16::_try_make(raw);
             }
         }
         #[doc(hidden)]
@@ -1177,6 +1199,14 @@ mod __my_u16 {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<MyU16, u16>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u16) -> MyU16 {
@@ -1391,6 +1421,10 @@ mod __my_u16 {
             #[inline(always)]
             pub(self) const fn _or_panic(it: u16) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: u16) -> Result<Self, u16> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u16::BITS);

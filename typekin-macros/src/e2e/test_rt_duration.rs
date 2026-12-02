@@ -128,6 +128,20 @@ mod messages {
     }
 }
 
+#[cfg(test)]
+mod bounded {
+    use super::*;
+    use crate::fx_rt_int::span;
+
+    #[test]
+    fn publishes_the_domain_through_the_runtime() {
+        let (min, max) = span::<Timeout>();
+        assert_eq!(min, Duration::from_millis(1));
+        assert_eq!(max, Duration::from_millis(300_000));
+        assert_eq!(<Timeout as Bounded>::DOMAIN, "1..=300_000");
+    }
+}
+
 /// Without the runtime's traits in scope: what remains inherent.
 #[cfg(test)]
 mod inherent {

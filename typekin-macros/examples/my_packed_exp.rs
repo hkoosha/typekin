@@ -354,6 +354,8 @@ mod __page_id {
         }
         trait Make: Seal {
             fn make(self) -> PageId;
+
+            fn try_make(self) -> Result<PageId, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -370,6 +372,11 @@ mod __page_id {
             fn make(self) -> PageId {
                 let raw = <Self as Seal>::conv_page_id(self);
                 return PageId::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<PageId, u8> {
+                let raw = <Self as Seal>::conv_page_id(self);
+                return PageId::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -1852,6 +1859,14 @@ mod __page_id {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<PageId, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -2152,6 +2167,15 @@ mod __page_id {
                     }
                 }
                 core::panic!("PageId: value not in 1..")
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it >= 1 {
+                    if let Some(value) = __PageIdStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -3591,6 +3615,8 @@ mod __version {
         }
         trait Make: Seal {
             fn make(self) -> Version;
+
+            fn try_make(self) -> Result<Version, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -3607,6 +3633,11 @@ mod __version {
             fn make(self) -> Version {
                 let raw = <Self as Seal>::conv_version(self);
                 return Version::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Version, u8> {
+                let raw = <Self as Seal>::conv_version(self);
+                return Version::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -5113,6 +5144,14 @@ mod __version {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Version, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -5419,6 +5458,15 @@ mod __version {
                     }
                 }
                 core::panic!("Version: value not in ..64")
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it < 64 {
+                    if let Some(value) = __VersionStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -6765,6 +6813,8 @@ mod __page_state {
         }
         trait Make: Seal {
             fn make(self) -> PageStateValue;
+
+            fn try_make(self) -> Result<PageStateValue, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -6788,12 +6838,22 @@ mod __page_state {
                 let raw = <Self as Seal>::conv_page_state_value(self);
                 return PageStateValue::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<PageStateValue, u8> {
+                let raw = <Self as Seal>::conv_page_state_value(self);
+                return PageStateValue::_try_make(raw);
+            }
         }
         impl Make for PageStateValue {
             #[inline(always)]
             fn make(self) -> PageStateValue {
                 let raw = <Self as Seal>::conv_page_state_value(self);
                 return PageStateValue::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<PageStateValue, u8> {
+                let raw = <Self as Seal>::conv_page_state_value(self);
+                return PageStateValue::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -6808,6 +6868,11 @@ mod __page_state {
             fn make(self) -> PageStateValue {
                 let raw = <Self as Seal>::conv_page_state_value(self);
                 return PageStateValue::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<PageStateValue, u8> {
+                let raw = <Self as Seal>::conv_page_state_value(self);
+                return PageStateValue::_try_make(raw);
             }
         }
         impl Math for u8 {}
@@ -7904,6 +7969,14 @@ mod __page_state {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<PageStateValue, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u8) -> PageStateValue {
@@ -8109,6 +8182,10 @@ mod __page_state {
             #[inline(always)]
             pub(self) const fn _or_panic(it: u8) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: u8) -> Result<Self, u8> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);

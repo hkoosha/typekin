@@ -39,6 +39,17 @@ pub const trait Construct: [const] Typekin {
     /// `raw` as the wrapper.
     fn construct(raw: Self::Raw) -> Self;
 }
+/// The published domain of a wrapper (ADR 0043).
+///
+/// typekin implements it where the type publishes `MIN`, `MAX`, and `DOMAIN` (flag `domain_consts`), with the same constants.
+pub trait Bounded: Typekin {
+    /// The least valid value.
+    const MIN: Self;
+    /// The greatest valid value.
+    const MAX: Self;
+    /// The domain as written.
+    const DOMAIN: &'static str;
+}
 /// A wrapper whose raw value maps through a function.
 pub const trait TryMap: [const] Typekin {
     /// `function` of the raw value, validated: the type's `try_map`.
@@ -6207,6 +6218,7 @@ pub mod prelude {
     #[cfg(feature = "alloc")]
     pub use super::TextEdit;
     pub use super::{
+        Bounded,
         Construct,
         CoreAscii,
         CoreAsciiNonConst,

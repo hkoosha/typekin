@@ -558,7 +558,8 @@ impl FnAttrs {
     }
 }
 
-/// A lint a family allows on the `const _` scope of its generated code.
+/// A lint a family allows on the `const _` scope of its generated code,
+/// and on any generated item it declares outside that scope.
 #[derive(Clone, Copy)]
 pub(crate) enum ScopeLint {
     DeadCode,
@@ -596,14 +597,20 @@ pub(crate) const TEXT_LINTS: &[ScopeLint] = &[
     ScopeLint::UnusedQualifications,
 ];
 
-/// `const _: () = { items };` with one `#[allow(..)]` per lint, in order.
+/// One `#[allow(..)]` per lint, in order.
+pub(crate) fn lint_allows(lints: &[ScopeLint]) -> TokenStream {
+    let lints = lints.iter().map(|it| it.path());
+    return quote! { #(#[allow(#lints)])* };
+}
+
+/// `const _: () = { items };` under `lint_allows(lints)`.
 pub(crate) fn lint_scope(
     lints: &[ScopeLint],
     items: TokenStream,
 ) -> TokenStream {
-    let lints = lints.iter().map(|it| it.path());
+    let allows = lint_allows(lints);
     return quote! {
-        #(#[allow(#lints)])*
+        #allows
         const _: () = {
             #items
         };

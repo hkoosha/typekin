@@ -239,6 +239,30 @@ mod inline {
     }
 }
 
+#[cfg(test)]
+mod bounded {
+    use super::*;
+
+    #[test]
+    fn publishes_the_domain_through_the_runtime() {
+        let (min, max) = span::<Load>();
+        assert_eq!((min, max), (1, 1000));
+        assert_eq!(<Load as Bounded>::DOMAIN, "1..=1000");
+    }
+
+    #[test]
+    fn holds_the_inherent_constants() {
+        assert_eq!(<Offset as Bounded>::MIN, Offset::MIN);
+        assert_eq!(<Offset as Bounded>::MAX, Offset::MAX);
+        assert_eq!(<Offset as Bounded>::DOMAIN, Offset::DOMAIN);
+    }
+
+    #[test]
+    fn no_domain_is_not_bounded() {
+        assert_not_impl!(Count: Bounded);
+    }
+}
+
 /// Without the runtime's traits in scope: what remains inherent.
 #[cfg(test)]
 mod inherent {

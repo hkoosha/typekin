@@ -33,6 +33,10 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &LITERAL_FAILING_CALLBACK,
             &LITERAL_TOKENS_UNQUOTED,
             &LITERAL_NOUN,
+            &TEXT_LITERAL_CONSTRAINT,
+            &TEXT_LITERAL_DOMAIN,
+            &TEXT_LITERAL_CALLBACK,
+            &TEXT_LITERAL_NON_CONST_CALLBACK,
             &SQRT_DOMAIN_NOT_CONST,
             &WITHIN_OUTSIDE_DOMAIN,
             &WITHIN_REFINED_SOURCE,
@@ -330,6 +334,64 @@ pub const FIFTY: RetryLimit = retry_limit!(50);
 "#,
 };
 
+/// `cargo check` evaluates the `const _` item of the plain form.
+pub(crate) const TEXT_LITERAL_CONSTRAINT: Rejection = Rejection {
+    name: "text_literal_rejects_a_text_failing_a_constraint",
+    expected: r#"panicked: ChipName: literal rejected by len, chars: "SMC""#,
+    source: r#"
+#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+pub struct ChipName(String);
+
+pub fn unused() -> ChipName {
+    return chip_name!("SMC");
+}
+"#,
+};
+
+pub(crate) const TEXT_LITERAL_DOMAIN: Rejection = Rejection {
+    name: "text_literal_rejects_a_text_outside_the_domain",
+    expected: r#"panicked: Proto: literal not in {"tcp", "udp"}: "icmp""#,
+    source: r#"
+#[typekin::text(domain = {"tcp", "udp"})]
+pub struct Proto(String);
+
+pub fn unused() -> Proto {
+    return proto!("icmp");
+}
+"#,
+};
+
+pub(crate) const TEXT_LITERAL_CALLBACK: Rejection = Rejection {
+    name: "text_literal_rejects_a_text_failing_a_valid_callback",
+    expected: r#"panicked: EvenText: literal rejected by even_len: "abc""#,
+    source: r#"
+const fn even_len(value: &str) -> bool {
+    return value.len() % 2 == 0;
+}
+
+#[typekin::text(valid = even_len, with = lit_macro)]
+pub struct EvenText(String);
+
+pub fn unused() -> EvenText {
+    return even_text!("abc");
+}
+"#,
+};
+
+/// Typekin cannot see whether a callback is `const`: rustc reports it.
+pub(crate) const TEXT_LITERAL_NON_CONST_CALLBACK: Rejection = Rejection {
+    name: "text_literal_needs_a_const_callback",
+    expected: "is_short_at_runtime` in constant functions",
+    source: r#"
+fn is_short_at_runtime(value: &str) -> bool {
+    return value.len() < 4;
+}
+
+#[typekin::text(valid = is_short_at_runtime, with = lit_macro)]
+pub struct Short(String);
+"#,
+};
+
 // -------------------------------------------------------------------------
 // Constness
 
@@ -531,7 +593,7 @@ pub(crate) const TYPEKIN_TEXT_FRIEND_LAX_SOURCE: Rejection = Rejection {
 pub struct Draft(String);
 
 #[typekin::text(domain = {"a", "b", "c"}, friend = typekin _(Draft) -> Make)]
-pub struct Final(String);
+pub struct Approved(String);
 "#,
 };
 

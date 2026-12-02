@@ -117,3 +117,106 @@ pub(crate) fn other_port() -> other::Port {
 }
 
 pub(crate) const HTTPS: Port = port!(443);
+
+// -------------------------------------------------------------------------
+// Text
+
+pub mod chips {
+    #[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+    pub struct ChipName(String);
+
+    #[typekin::text(domain = {"tcp", "udp"}, lit_path = crate::fx_lit::chips::Proto)]
+    pub struct Proto(String);
+}
+
+pub(crate) const fn even_len(value: &str) -> bool {
+    return value.len() % 2 == 0;
+}
+
+/// Rejects a space, with a reason that needs a destructor.
+pub(crate) const fn no_space(value: &str) -> Result<(), String> {
+    let bytes = value.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b' ' {
+            return Err(String::new());
+        }
+        index += 1;
+    }
+    return Ok(());
+}
+
+#[typekin::text(valid = even_len, with = lit_macro)]
+pub struct EvenText(String);
+
+#[typekin::text(valid = no_space -> String, with = lit_macro)]
+pub struct Word(String);
+
+#[typekin::text(domain = {"on", "off"}, lit_name = switch_state)]
+pub struct Switch(String);
+
+#[typekin::text(std = false, len = 1..=4)]
+pub struct Short(String);
+
+#[typekin::text(with = lit_macro)]
+pub struct Note(String);
+
+#[typekin::text(len = 1..=3, hide_in = none)]
+pub(crate) struct Code(String);
+
+// Each `macro_rules!` below takes its text type's literal macro name, which
+// fails to compile if typekin also generated that macro.
+#[typekin::text(valid = even_len)]
+pub struct EvenRuntime(String);
+
+macro_rules! even_runtime {
+    () => {
+        "caller's even_runtime!"
+    };
+}
+
+pub(crate) use even_runtime;
+
+#[typekin::text(len = 1.., without = lit_macro)]
+pub struct UnlistedText(String);
+
+macro_rules! unlisted_text {
+    () => {
+        "caller's unlisted_text!"
+    };
+}
+
+pub(crate) use unlisted_text;
+
+#[typekin::text(len = 1.., konst = none)]
+pub struct RuntimeText(String);
+
+macro_rules! runtime_text {
+    () => {
+        "caller's runtime_text!"
+    };
+}
+
+pub(crate) use runtime_text;
+
+#[typekin::text(parsed = u8)]
+pub struct ParsedText(String);
+
+macro_rules! parsed_text {
+    () => {
+        "caller's parsed_text!"
+    };
+}
+
+pub(crate) use parsed_text;
+
+#[typekin::text]
+pub struct PlainText(String);
+
+macro_rules! plain_text {
+    () => {
+        "caller's plain_text!"
+    };
+}
+
+pub(crate) use plain_text;

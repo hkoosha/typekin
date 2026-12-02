@@ -84,6 +84,8 @@ mod __reading {
         }
         trait Make: Seal {
             fn make(self) -> Reading;
+
+            fn try_make(self) -> Result<Reading, u32>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -100,6 +102,12 @@ mod __reading {
             fn make(self) -> Reading {
                 let raw = <Self as Seal>::conv_reading(self);
                 return Reading::_or_panic(raw);
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<Reading, u32> {
+                let raw = <Self as Seal>::conv_reading(self);
+                return Reading::_try_make(raw);
             }
         }
         impl Seal for u32 {
@@ -1609,6 +1617,15 @@ mod __reading {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Reading, u32>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
@@ -1993,6 +2010,27 @@ mod __reading {
                 }
                 else {
                     core::panic!("Reading: value not in ..=4_000_000_000")
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn _try_make(it: u32) -> Result<Self, u32> {
+                return if it <= 4_000_000_000 {
+                    Ok(Self({
+                        let value = {
+                            let raw: u32 = it;
+                            !raw
+                        };
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "Reading: value outside the stored range"
+                            )
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(it)
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -3513,6 +3551,8 @@ mod __sample {
         }
         trait Make: Seal {
             fn make(self) -> Sample;
+
+            fn try_make(self) -> Result<Sample, u32>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -3529,6 +3569,12 @@ mod __sample {
             fn make(self) -> Sample {
                 let raw = <Self as Seal>::conv_sample(self);
                 return Sample::_or_panic(raw);
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<Sample, u32> {
+                let raw = <Self as Seal>::conv_sample(self);
+                return Sample::_try_make(raw);
             }
         }
         impl Rel for Sample {}
@@ -5039,6 +5085,15 @@ mod __sample {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Sample, u32>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
@@ -5450,6 +5505,31 @@ mod __sample {
                 }
                 else {
                     core::panic!("Sample: value not in ..=4_000_000_000")
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn _try_make(it: u32) -> Result<Self, u32> {
+                return if it <= 4_000_000_000 {
+                    Ok(Self({
+                        let value: u32 = it;
+                        #[allow(unused_comparisons)]
+                        let held = 0 <= value && value <= 4000000000;
+                        if cfg!(debug_assertions) && !held {
+                            core::panic!(
+                                "Sample: value outside the stored range"
+                            )
+                        }
+                        unsafe {
+                            core::mem::transmute::<
+                                u32,
+                                pattern_type!(u32 is 0..=4000000000),
+                            >(value)
+                        }
+                    }))
+                }
+                else {
+                    Err(it)
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]

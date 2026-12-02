@@ -76,6 +76,7 @@ use crate::zz_names::{
     ResolvedNames,
 };
 use crate::zz_profile_integral::Slot;
+use crate::zz_rt::DomainConsts;
 use crate::zz_runner::MkErr;
 use crate::zz_values::{
     Int,
@@ -2151,11 +2152,14 @@ impl Maker {
 
     /// The inherent items: the `core` constants and forwards in their impl
     /// blocks, the block of everything else, and the bit-access block.
-    fn ekran_items(&self) -> syn::Result<TokenStream> {
+    fn ekran_items(
+        &self,
+        domain_consts: Option<&DomainConsts>,
+    ) -> syn::Result<TokenStream> {
         let core_int = self.make_core_int();
         let core_float = self.make_core_float();
         let forwards = self.make_forwards()?;
-        let domain_consts = self.make_domain_consts()?;
+        let domain_consts = self.make_domain_consts(domain_consts);
         let first = self.make_first()?;
         let version = self.make_version();
         let make_clamped = self.make_make_clamped()?;
@@ -2179,6 +2183,7 @@ impl Maker {
             self.make_fn_make_try(),
             self.make_or_panic(),
             self.make_or_err(),
+            self.make_try_make_friend(),
             self.make_proven(),
             self.make_within(),
             self.make_rescaled(),
@@ -2212,7 +2217,10 @@ impl Maker {
 
     /// The trait impls. The operators follow `OPS`, each row's slots and
     /// each slot's forms.
-    fn ekran_impls(&self) -> TokenStream {
+    fn ekran_impls(
+        &self,
+        domain_consts: Option<&DomainConsts>,
+    ) -> TokenStream {
         return [
             self.make_as_ref(),
             self.make_from_str(),
@@ -2233,6 +2241,7 @@ impl Maker {
             self.make_fmt_exp(),
             self.make_iterator_folds(),
             self.make_rt(),
+            self.make_rt_bounded(domain_consts),
             self.make_rt_map(),
             self.make_rt_forwards(),
             self.make_rt_conversions(),
@@ -2264,10 +2273,11 @@ impl Maker {
         visibility: &Visibility,
     ) -> syn::Result<TokenStream> {
         self.check_prove()?;
+        let domain_consts = self.domain_consts()?;
         let declarations = self.ekran_declarations();
         let protocol = self.ekran_friendship(visibility);
-        let items = self.ekran_items()?;
-        let impls = self.ekran_impls();
+        let items = self.ekran_items(domain_consts.as_ref())?;
+        let impls = self.ekran_impls(domain_consts.as_ref());
 
         return Ok(quote! {
             #declarations

@@ -394,3 +394,35 @@ pub(crate) fn sensor_into_value() -> fn(Sensor) -> u16 {
 pub(crate) fn gauge_value(gauge: &Gauge) -> u16 {
     return gauge.0;
 }
+
+/// A raw reading, converted into its byte.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Probe(pub(crate) u8);
+
+pub(crate) const fn probe_raw(probe: Probe) -> u8 {
+    return probe.0;
+}
+
+/// `of` and `try_of` side by side at the default `panic_at`.
+#[typekin::integral(domain = 1..=10, friend = probe_raw(Probe) -> Make)]
+pub(crate) struct Level(u8);
+
+/// `try_of` reporting `error = Name`.
+#[typekin::integral(
+    domain = 1..=10,
+    error = GradeError,
+    friend = probe_raw(Probe) -> Make,
+)]
+pub(crate) struct Grade(u8);
+
+/// Any byte: a `typekin` friend source whose domain implies nothing.
+#[typekin::int]
+pub(crate) struct SampleValue(u8);
+
+/// A `typekin` friend at the default `panic_at`.
+#[typekin::int(domain = 0..=100, friend = typekin _(SampleValue) -> Make)]
+pub(crate) struct Percent(u8);
+
+/// A float whose primitive friend converts with `as`.
+#[typekin::float(domain = 0.0..=1.0, friend = _(f32) -> Make)]
+pub(crate) struct Ratio(f64);

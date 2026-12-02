@@ -43,11 +43,13 @@ use crate::zz_lib::{
     OnInvalid,
     Output,
 };
+use crate::zz_rt::DomainConsts;
 use crate::zz_values::{
     F,
     Num,
     Op,
     OpSpec,
+    Width,
 };
 
 /// `Sum` and `Product`: each one's flag, the operator it folds, its
@@ -127,7 +129,7 @@ impl Maker {
     /// A float type's `MIN` and `MAX`, the least and the greatest valid
     /// number, built without validation; or why they are not found at
     /// expansion.
-    pub(crate) fn float_bounds(&self) -> Result<TokenStream, String> {
+    pub(crate) fn float_bounds(&self) -> Result<DomainConsts, String> {
         let Num::Float(float) = self.num
         else {
             unreachable!("float bounds are a float's");
@@ -135,16 +137,12 @@ impl Maker {
         let domain = self.ctx.cfg.validation.float_domain();
         let (least, greatest) =
             domain.expect("a float domain is resolved").extremes()?;
-        let min = self.ctx.names.get(IntegralName::MinConst);
-        let max = self.ctx.names.get(IntegralName::MaxConst);
-        let least = self.construct_self(self.float_value(least, float));
-        let greatest = self.construct_self(self.float_value(greatest, float));
-        return Ok(quote! {
-            /// The smallest valid value.
-            pub const #min: Self = #least;
-            /// The largest valid value.
-            pub const #max: Self = #greatest;
-        });
+        return Ok(DomainConsts::new(
+            self.ctx.cfg.validation.domain_text(),
+            [Some(least); Width::COUNT],
+            [Some(greatest); Width::COUNT],
+            |value| self.construct_self(self.float_value(value, float)),
+        ));
     }
 
     /// `value`, a `float` value widened to `f64` exactly: the infinities

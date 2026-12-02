@@ -37,6 +37,7 @@ use crate::zz_lib::{
     OnInvalid,
     Output,
 };
+use crate::zz_rt::DomainConsts;
 use crate::zz_runner::{
     Merged,
     MkErr,
@@ -60,7 +61,7 @@ const BIT_PARTS: [N; 4] = [
 ];
 
 /// The `debug_assert!` message of a clamped value outside the domain.
-const CLAMP_VIOLATED: &str = "typekin clamp violated";
+pub(crate) const CLAMP_VIOLATED: &str = "typekin clamp violated";
 
 /// A lowest or highest value as `FIRST`, `MIN`, and `MAX` spell it: the raw
 /// type's `MIN` or `MAX`, which read the same at every pointer width, or a
@@ -186,23 +187,28 @@ impl Maker {
         };
     }
 
-    /// `of`, over the friends whose `make` cannot fail where a failure may
-    /// not panic: every `Make` friend at `panic_at = anything`, else only
-    /// the `Within` friends, through their own trait. `try_of` takes every
-    /// `Make` friend there.
+    /// `of` and `try_of`. `of` takes the friends whose `make` cannot fail
+    /// where a failure may not panic: every `Make` friend at
+    /// `panic_at = anything`, else only the `Within` friends, through their
+    /// own trait. `try_of` takes every `Make` friend at every level (ADR
+    /// 0052).
     pub(crate) fn make_fn_conv_of(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::FnConvOf) {
             return TokenStream::new();
         }
 
-        if self.fixed_form().is_some() {
-            return self.fn_conv_of(Capability::Make);
-        }
-        let mut stream = self.fn_conv_try_of();
-        if self.has_friend_with(Capability::Within) {
-            stream.extend(self.fn_conv_of(Capability::Within));
-        }
-        return stream;
+        let of = match self.fixed_form() {
+            Some(_) => Some(Capability::Make),
+            None => self
+                .has_friend_with(Capability::Within)
+                .then_some(Capability::Within),
+        };
+        let of = of.map(|capability| self.fn_conv_of(capability));
+        let try_of = self.fn_conv_try_of();
+        return quote! {
+            #of
+            #try_of
+        };
     }
 
     /// `of<T>(it: T) -> Self` over the friends of `capability`'s trait,
@@ -262,7 +268,7 @@ impl Maker {
         let parameter = self.target.fresh_ident("T");
         let fn_try_of = self.ctx.names.get(IntegralName::TryOfFn);
         let FnAttrs { track_caller, .. } =
-            FnAttrs::of(self.of_panics(Capability::Make), Output::MustUseType);
+            FnAttrs::of(self.try_of_panics(), Output::MustUseType);
         return quote! {
             #[inline(always)]
             #track_caller
@@ -625,13 +631,14 @@ impl Maker {
 
     /// `DOMAIN`, the domain as written, and `MIN` and `MAX`, the smallest
     /// and the largest valid value, built without validation (integers at
-    /// each pointer width that has them, as `FIRST`). Where `MIN` and `MAX`
-    /// are not found at expansion (`valid` callbacks, a domain without a
-    /// form or bounds) the flag is an error, as `FIRST` is; an explicit
+    /// each pointer width that has them, as `FIRST`); `None` where the flag
+    /// is off or, by default, there is no domain. Where `MIN` and `MAX` are
+    /// not found at expansion (`valid` callbacks, a domain without a form
+    /// or bounds) the flag is an error, as `FIRST` is; an explicit
     /// `with = domain_consts` is also one on a type without a domain.
-    pub(crate) fn make_domain_consts(&self) -> syn::Result<TokenStream> {
+    pub(crate) fn domain_consts(&self) -> syn::Result<Option<DomainConsts>> {
         if !self.ctx.cfg.flags.has(IntegralFlag::DomainConsts) {
-            return Ok(TokenStream::new());
+            return Ok(None);
         }
 
         let validation = &self.ctx.cfg.validation;
@@ -648,28 +655,38 @@ impl Maker {
                     "`domain_consts` publishes the domain, but there is none; \
                     add a `domain` or remove `with = domain_consts`",
                 ),
-                None => Ok(TokenStream::new()),
+                None => Ok(None),
             };
         }
 
-        let bounds = match (self.num, validation.callbacks.is_empty()) {
+        let consts = match (self.num, validation.callbacks.is_empty()) {
             (Num::Int(_), _) => self.int_bounds(),
             (Num::Float(_), true) => self.float_bounds(),
             (Num::Float(_), false) => {
                 Err(Opaque::callbacks(&validation.callbacks).cause())
             }
         };
-        let bounds = match bounds {
-            Ok(bounds) => bounds,
-            Err(cause) => return self.domain_consts_error(&cause, explicit),
+        return match consts {
+            Ok(consts) => Ok(Some(consts)),
+            Err(cause) => self.domain_consts_error(&cause, explicit),
         };
-        let text = validation.domain_text();
-        let domain = self.ctx.names.get(IntegralName::DomainConst);
-        return Ok(quote! {
-            /// The domain, as written.
-            pub const #domain: &'static str = #text;
-            #bounds
-        });
+    }
+
+    /// The inherent `DOMAIN`, `MIN`, and `MAX` of `consts`.
+    pub(crate) fn make_domain_consts(
+        &self,
+        consts: Option<&DomainConsts>,
+    ) -> TokenStream {
+        let Some(consts) = consts
+        else {
+            return TokenStream::new();
+        };
+        let names = &self.ctx.names;
+        return consts.inherent(
+            &names.get(IntegralName::DomainConst),
+            &names.get(IntegralName::MinConst),
+            &names.get(IntegralName::MaxConst),
+        );
     }
 
     /// `MIN` and `MAX` cannot be found: at an explicit `with`, else at the
@@ -704,19 +721,15 @@ impl Maker {
 
     /// An integer type's `MIN` and `MAX` at each pointer width that has
     /// them, or why validation has no form.
-    fn int_bounds(&self) -> Result<TokenStream, String> {
+    fn int_bounds(&self) -> Result<DomainConsts, String> {
         let lowest = self.extremes(false).map_err(|why| why.cause())?;
         let highest = self.extremes(true).map_err(|why| why.cause())?;
-        let min = self.ctx.names.get(IntegralName::MinConst);
-        let max = self.ctx.names.get(IntegralName::MaxConst);
-        let mut stream =
-            self.per_width_const(&min, " The smallest valid value.", lowest);
-        stream.extend(self.per_width_const(
-            &max,
-            " The largest valid value.",
+        return Ok(DomainConsts::new(
+            self.ctx.cfg.validation.domain_text(),
+            lowest,
             highest,
+            |value| self.construct_self(self.extreme_tokens(value)),
         ));
-        return Ok(stream);
     }
 
     /// `next`, `saturating_next`, and `checked_next` as inherent functions,
@@ -1254,6 +1267,32 @@ impl Maker {
             #[inline(always)]
             #track_caller
             pub(self) #konst fn #or_panic(it: #el) -> Self {
+                #body
+            }
+        };
+    }
+
+    /// `_try_make`: a friend's raw value, validated, its rejection reported
+    /// as `try_make` reports it (the raw value, or `error = Name`), for the
+    /// `Make::try_make` beside a `make` that panics on it. Only where
+    /// validation panics (`panic_at = anything`) and a friend constructs.
+    pub(crate) fn make_try_make_friend(&self) -> TokenStream {
+        if self.fixed_form().is_none()
+            || !self.has_friend_with(Capability::Make)
+        {
+            return TokenStream::new();
+        }
+        let el = &self.el;
+        let rejection = self.rejection();
+        let name = self.ctx.names.get(IntegralName::TryMakeFriendFn);
+        let konst = Konst::konst(self.ctx.cfg.helper_konst());
+        let (track_caller, body) = self.try_make_body();
+        return quote! {
+            #[inline(always)]
+            #track_caller
+            pub(self) #konst fn #name(
+                it: #el,
+            ) -> ::core::result::Result<Self, #rejection> {
                 #body
             }
         };

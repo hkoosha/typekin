@@ -163,11 +163,12 @@ mod unit;
 /// `nothing`). Every operator result is validated; closure proofs are off.
 /// Functions keep their signatures, so those that would have to panic are
 /// left out: assignment operators, `of` for friends that can fail
-/// (`try_of` returns `Result<Self, Raw>` for every friend), `map` (`try_map`
-/// remains), and the `core_int`, `core_float`, and `float_math` functions
-/// returning a validated `Self` (`checked_*` and reads remain). `of` stays
-/// for `Within` friends (`via` friends included), whose values are proven
-/// valid at compile time, and still constructs without a runtime check.
+/// (`try_of`, which every level has, returns `Result<Self, Raw>` for every
+/// friend), `map` (`try_map` remains), and the `core_int`, `core_float`,
+/// and `float_math` functions returning a validated `Self` (`checked_*` and
+/// reads remain). `of` stays for `Within` friends (`via` friends included),
+/// whose values are proven valid at compile time, and still constructs
+/// without a runtime check.
 /// `Sum` and `Product` collect into the operators' `Result`.
 /// `default_or_panic` is an error, and so is `with = range` at
 /// `panic_at = nothing`.
@@ -278,7 +279,9 @@ mod unit;
 /// `valid` callbacks, or for a domain it cannot bound (`count_ones in {3}`,
 /// a float domain admitting only NaN), the wrapper needs
 /// `without = domain_consts`, which removes all three; without it,
-/// expansion fails, as it does for `FIRST`.
+/// expansion fails, as it does for `FIRST`. Under `with = rt` the same
+/// constants also implement `typekin::rt::Bounded`, for code generic over
+/// wrappers.
 ///
 /// ```
 /// #[typekin::integral(domain = 1..=10 | 20..=30)]
@@ -313,7 +316,9 @@ mod unit;
 ///
 /// `FLAG` is an integral generation, operation, friendship, storage, or
 /// `konst_*` flag. `Math` expands to `Make` and `Bit` for integral friends,
-/// and `Bit` implies `Make`; that `Make` validates the friend's value.
+/// and `Bit` implies `Make`; that `Make` validates the friend's value:
+/// `of(friend)` panics on an invalid one and `try_of(friend)` returns it
+/// (`Result<Self, Raw>`, or `error = Name`), at every `panic_at` level.
 /// Where the wrapper compares with its primitive (`self_friend_rel`, on by
 /// default, or a `Rel` friend declared for the primitive), the primitive also
 /// compares with the wrapper: `len > limit` as well as `limit < len`.
@@ -1258,16 +1263,19 @@ pub fn packed(
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `hide_in = MODULE | none`
+/// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal
+///   macro (below)
 ///
 /// `valid` and `domain` are mutually exclusive, and `domain`, which lists
 /// every value, excludes the declarative constraints and `parsed` too.
 /// Text friends accept `Make` only; `Make` needs a conversion callback or
-/// the `typekin` marker. Text always compares with itself, so a `Rel`
-/// friend is an error. Set `std = false` for an `alloc`-backed generated
-/// API. `error = Name` generates the zero-sized `Name`, with a message
-/// naming the type and its validation, in place of `()` in every fallible
-/// result; the rejected candidate is still dropped. A failure message
-/// writes a `domain`'s members in `str`'s `Debug` form
+/// the `typekin` marker. `of` panics on a rejected friend value and
+/// `try_of` returns `try_make`'s error. Text always compares with itself,
+/// so a `Rel` friend is an error. Set `std = false` for an `alloc`-backed
+/// generated API. `error = Name` generates the zero-sized `Name`, with a
+/// message naming the type and its validation, in place of `()` in every
+/// fallible result; the rejected candidate is still dropped. A failure
+/// message writes a `domain`'s members in `str`'s `Debug` form
 /// (`Proto: value not in {"tcp", "udp"}`), and the Serde rejection appends
 /// the rejected string.
 ///
@@ -1327,6 +1335,30 @@ pub fn packed(
 ///     );
 ///     assert!(FieldValue::try_from_str("a\tb").is_ok());
 ///     assert!(FieldValue::try_from_str("a\nb").is_err());
+/// }
+/// ```
+///
+/// # Literal macro
+///
+/// A text whose whole validation is a literal `domain` or declarative
+/// constraints gets a literal macro named after the snake-cased type, as an
+/// [`integral`] type does (`lit_name`, `lit_path`, `without = lit_macro`).
+/// `chip_name!("smc")` checks the literal at compile time, in a `const` item
+/// `cargo check` evaluates (`ChipName: literal rejected by len, chars:
+/// "SMC"`), and builds the `String` at runtime without checking it again:
+/// it is an expression, not a constant. `chip_name!(const "smc")` checks in
+/// an inline `const` block instead, which only a build evaluates. `valid`
+/// callbacks leave it off: `with = lit_macro` turns it on, and each callback
+/// must then be a `const fn`. With `parsed` (`FromStr` is not `const`) or
+/// `konst = none` the flag is an error.
+///
+/// ```
+/// #[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+/// struct ChipName(String);
+///
+/// fn main() {
+///     let chip = chip_name!("smc");
+///     assert_eq!(chip.as_str(), "smc");
 /// }
 /// ```
 ///
@@ -1600,7 +1632,8 @@ pub fn bytes(
 /// - `lit_name = name` and `lit_path = crate::path::Type`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`:
 ///   `serde`, `from_str`, `display`, `math_add`, `math_sub`, `math_mul`,
-///   `math_div`, `lit_macro`, and `repr` (on by default)
+///   `math_div`, `lit_macro`, `rt`, and `repr`, `domain_consts`, and
+///   `fn_from_count_clamped` (on by default)
 /// - `hide_in = MODULE | none`
 ///
 /// The type holds its `Duration`, so `get()` and `From<Self> for Duration`
@@ -1616,6 +1649,15 @@ pub fn bytes(
 /// hours: for `mins` and `hours` a `domain` admitting more is an error, and
 /// without a `domain` the count is validated against that bound
 /// (`..=307445734561825860` minutes).
+///
+/// With a `domain`, `MIN` and `MAX` are the durations of its least and
+/// greatest count and `DOMAIN` is the domain as written (flag
+/// `domain_consts`; a domain typekin cannot bound, such as
+/// `count_ones in {3}`, needs `without = domain_consts`).
+/// `from_count_clamped(u64)` clamps a count into a domain that is one
+/// interval (flag `fn_from_count_clamped`; dropped for a domain with holes);
+/// without a `domain` it clamps `mins` and `hours` to what a `Duration`
+/// holds and keeps every count of the other units.
 ///
 /// ```
 /// use core::time::Duration;
@@ -1637,6 +1679,10 @@ pub fn bytes(
 ///
 ///     let fraction = Duration::from_micros(1500);
 ///     assert_eq!(Timeout::try_make(fraction), Err(fraction));
+///
+///     assert_eq!(Timeout::MIN.count(), 1);
+///     assert_eq!(Timeout::DOMAIN, "1..=300000");
+///     assert_eq!(Timeout::from_count_clamped(400_000), Timeout::MAX);
 /// }
 /// ```
 ///
@@ -1669,7 +1715,8 @@ pub fn bytes(
 ///
 /// `friend = _(Type) -> Make` converts `Type` into a `Duration` (`Into`, or
 /// a `conversion(Type)` function) and builds through `of`, which
-/// **panics** on a rejected duration. `-> Rel` compares with the friend
+/// **panics** on a rejected duration, or `try_of`, which returns
+/// `try_make`'s error. `-> Rel` compares with the friend
 /// (`PartialEq` and `PartialOrd`); `_(Duration) -> Rel` also compares a
 /// `Duration` on the left.
 ///

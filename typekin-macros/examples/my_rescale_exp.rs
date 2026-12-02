@@ -357,6 +357,8 @@ mod __channel {
         }
         trait Make: Seal {
             fn make(self) -> Channel;
+
+            fn try_make(self) -> Result<Channel, u16>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -373,6 +375,11 @@ mod __channel {
             fn make(self) -> Channel {
                 let raw = <Self as Seal>::conv_channel(self);
                 return Channel::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Channel, u16> {
+                let raw = <Self as Seal>::conv_channel(self);
+                return Channel::_try_make(raw);
             }
         }
         impl Seal for u16 {
@@ -1879,6 +1886,14 @@ mod __channel {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Channel, u16>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
@@ -2181,6 +2196,15 @@ mod __channel {
                     }
                 }
                 core::panic!("Channel: value not in ..=255")
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
+                if it <= 255 {
+                    if let Some(value) = __ChannelStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -4195,6 +4219,8 @@ mod __percent {
         }
         trait Make: Seal {
             fn make(self) -> Percent;
+
+            fn try_make(self) -> Result<Percent, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -4247,6 +4273,11 @@ mod __percent {
             fn make(self) -> Percent {
                 let raw = <Self as Seal>::conv_percent(self);
                 return Percent::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Percent, u8> {
+                let raw = <Self as Seal>::conv_percent(self);
+                return Percent::_try_make(raw);
             }
         }
         impl Seal for u64 {
@@ -5786,6 +5817,14 @@ mod __percent {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Percent, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[doc = " The value of a `Rescale` friend mapped linearly from the hull of its domain onto the domain of `Percent` (`..=100`), rounding half away from zero."]
             #[doc = ""]
             #[doc = " Cannot fail validation: both hulls are one interval (proven by typekin at expansion, for wrapper sources by rustc at compile time)."]
@@ -6105,6 +6144,15 @@ mod __percent {
                     }
                 }
                 core::panic!("Percent: value not in ..=100")
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it <= 100 {
+                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -7706,6 +7754,8 @@ mod __digit {
         }
         trait Make: Seal {
             fn make(self) -> Digit;
+
+            fn try_make(self) -> Result<Digit, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -7725,6 +7775,11 @@ mod __digit {
             fn make(self) -> Digit {
                 let raw = <Self as Seal>::conv_digit(self);
                 return Digit::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Digit, u8> {
+                let raw = <Self as Seal>::conv_digit(self);
+                return Digit::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -9249,6 +9304,14 @@ mod __digit {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Digit, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[doc = " The value of a `Rescale` friend mapped linearly from the hull of its domain onto the domain of `Digit` (`..=9`), rounding down (`round = floor`)."]
             #[doc = ""]
             #[doc = " Cannot fail validation: both hulls are one interval (proven by typekin at expansion, for wrapper sources by rustc at compile time)."]
@@ -9566,6 +9629,15 @@ mod __digit {
                     }
                 }
                 core::panic!("Digit: value not in ..=9")
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it <= 9 {
+                    if let Some(value) = __DigitStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -10953,6 +11025,8 @@ mod __unit {
         }
         trait Make: Seal {
             fn make(self) -> Unit;
+
+            fn try_make(self) -> Result<Unit, f64>;
         }
         trait Math: Seal {}
         trait Rel: Seal {}
@@ -10968,6 +11042,11 @@ mod __unit {
             fn make(self) -> Unit {
                 let raw = <Self as Seal>::conv_unit(self);
                 return Unit::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Unit, f64> {
+                let raw = <Self as Seal>::conv_unit(self);
+                return Unit::_try_make(raw);
             }
         }
         impl Seal for f64 {
@@ -11385,6 +11464,14 @@ mod __unit {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Unit, f64>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> f64 {
@@ -11592,9 +11679,9 @@ mod __unit {
             }
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "0.0..=1.0";
-            #[doc = r" The smallest valid value."]
+            #[doc = " The smallest valid value."]
             pub const MIN: Self = Self(0.0);
-            #[doc = r" The largest valid value."]
+            #[doc = " The largest valid value."]
             pub const MAX: Self = Self(1.0);
             #[doc = " `raw` clamped into the domain `0.0..=1.0`: `raw` itself where it is valid, else the nearer end."]
             #[doc = ""]
@@ -11642,6 +11729,15 @@ mod __unit {
                 }
                 else {
                     core::panic!("Unit: value not in 0.0..=1.0")
+                };
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: f64) -> Result<Self, f64> {
+                return if it >= 0.0 && it <= 1.0 {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
                 };
             }
             #[must_use]

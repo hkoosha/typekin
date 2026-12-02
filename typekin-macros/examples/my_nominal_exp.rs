@@ -27,6 +27,8 @@ mod __port {
         }
         trait Make: Seal {
             fn make(self) -> Port;
+
+            fn try_make(self) -> Result<Port, u16>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -43,6 +45,11 @@ mod __port {
                 let raw = <Self as Seal>::conv_port(self);
                 return Port::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Port, u16> {
+                let raw = <Self as Seal>::conv_port(self);
+                return Port::_try_make(raw);
+            }
         }
         impl Seal for u16 {
             #[inline(always)]
@@ -56,6 +63,11 @@ mod __port {
                 let raw = <Self as Seal>::conv_port(self);
                 return Port::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Port, u16> {
+                let raw = <Self as Seal>::conv_port(self);
+                return Port::_try_make(raw);
+            }
         }
         impl Seal for u8 {
             #[inline(always)]
@@ -68,6 +80,11 @@ mod __port {
             fn make(self) -> Port {
                 let raw = <Self as Seal>::conv_port(self);
                 return Port::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Port, u16> {
+                let raw = <Self as Seal>::conv_port(self);
+                return Port::_try_make(raw);
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -84,6 +101,11 @@ mod __port {
                 let raw = <Self as Seal>::conv_port(self);
                 return Port::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Port, u16> {
+                let raw = <Self as Seal>::conv_port(self);
+                return Port::_try_make(raw);
+            }
         }
         impl Port {
             #[must_use]
@@ -94,6 +116,14 @@ mod __port {
                 T: Make,
             {
                 return <T as Make>::make(it);
+            }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Port, u16>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -113,6 +143,10 @@ mod __port {
             #[inline(always)]
             pub(self) const fn _or_panic(it: u16) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: u16) -> Result<Self, u16> {
+                return Ok(Self::_or_panic(it));
             }
             #[must_use]
             #[inline(always)]
@@ -183,6 +217,8 @@ mod __echo_id {
         }
         trait Make: Seal {
             fn make(self) -> EchoId;
+
+            fn try_make(self) -> Result<EchoId, u16>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -199,6 +235,11 @@ mod __echo_id {
                 let raw = <Self as Seal>::conv_echo_id(self);
                 return EchoId::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<EchoId, u16> {
+                let raw = <Self as Seal>::conv_echo_id(self);
+                return EchoId::_try_make(raw);
+            }
         }
         impl Seal for u16 {
             #[inline(always)]
@@ -212,6 +253,11 @@ mod __echo_id {
                 let raw = <Self as Seal>::conv_echo_id(self);
                 return EchoId::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<EchoId, u16> {
+                let raw = <Self as Seal>::conv_echo_id(self);
+                return EchoId::_try_make(raw);
+            }
         }
         impl Seal for u8 {
             #[inline(always)]
@@ -224,6 +270,11 @@ mod __echo_id {
             fn make(self) -> EchoId {
                 let raw = <Self as Seal>::conv_echo_id(self);
                 return EchoId::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<EchoId, u16> {
+                let raw = <Self as Seal>::conv_echo_id(self);
+                return EchoId::_try_make(raw);
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -240,6 +291,11 @@ mod __echo_id {
                 let raw = <Self as Seal>::conv_echo_id(self);
                 return EchoId::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<EchoId, u16> {
+                let raw = <Self as Seal>::conv_echo_id(self);
+                return EchoId::_try_make(raw);
+            }
         }
         impl EchoId {
             #[must_use]
@@ -250,6 +306,14 @@ mod __echo_id {
                 T: Make,
             {
                 return <T as Make>::make(it);
+            }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<EchoId, u16>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -269,6 +333,10 @@ mod __echo_id {
             #[inline(always)]
             pub(self) const fn _or_panic(it: u16) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: u16) -> Result<Self, u16> {
+                return Ok(Self::_or_panic(it));
             }
             #[must_use]
             #[inline(always)]
@@ -408,6 +476,8 @@ mod __header_words {
         }
         trait Make: Seal {
             fn make(self) -> HeaderWords;
+
+            fn try_make(self) -> Result<HeaderWords, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -425,6 +495,11 @@ mod __header_words {
                 let raw = <Self as Seal>::conv_header_words(self);
                 return HeaderWords::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<HeaderWords, u8> {
+                let raw = <Self as Seal>::conv_header_words(self);
+                return HeaderWords::_try_make(raw);
+            }
         }
         impl HeaderWords {
             #[must_use]
@@ -436,6 +511,14 @@ mod __header_words {
                 T: Make,
             {
                 return <T as Make>::make(it);
+            }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<HeaderWords, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -487,6 +570,17 @@ mod __header_words {
                     }
                 }
                 core::panic!("HeaderWords: value not in 5..=15")
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it >= 5 && it <= 15 {
+                    if let Some(value) =
+                        __HeaderWordsStorage::__typekin_store(it)
+                    {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]

@@ -75,6 +75,8 @@ mod __port {
         }
         trait Make: Seal {
             fn make(self) -> Port;
+
+            fn try_make(self) -> Result<Port, u16>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -91,6 +93,12 @@ mod __port {
             fn make(self) -> Port {
                 let raw = <Self as Seal>::conv_port(self);
                 return Port::_or_panic(raw);
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<Port, u16> {
+                let raw = <Self as Seal>::conv_port(self);
+                return Port::_try_make(raw);
             }
         }
         impl Seal for u16 {
@@ -1572,6 +1580,15 @@ mod __port {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Port, u16>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
@@ -1857,6 +1874,22 @@ mod __port {
                     core::panic!(
                         "Port: value not in 1..=1023 | 49_152..=65_535"
                     )
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
+                return if it >= 1 && it <= 1023 || it >= 49_152 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(it)
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -3327,6 +3360,8 @@ mod __packet {
         }
         trait Make<D: Direction>: Seal<D> {
             fn make(self) -> Packet<D>;
+
+            fn try_make(self) -> Result<Packet<D>, u32>;
         }
         trait Math<D: Direction>: Seal<D> {}
         trait Bit<D: Direction>: Seal<D> {}
@@ -3344,6 +3379,12 @@ mod __packet {
             fn make(self) -> Packet<D> {
                 let raw = <Self as Seal<D>>::conv_packet(self);
                 return <Packet<D>>::_or_panic(raw);
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<Packet<D>, u32> {
+                let raw = <Self as Seal<D>>::conv_packet(self);
+                return <Packet<D>>::_try_make(raw);
             }
         }
         impl<D: Direction> Math<D> for Packet<D> {}
@@ -4833,6 +4874,15 @@ mod __packet {
             {
                 return <T as Make<D>>::make(it);
             }
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Packet<D>, u32>
+            where
+                T: Make<D>,
+            {
+                return <T as Make<D>>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
@@ -5244,6 +5294,32 @@ mod __packet {
                 }
                 else {
                     core::panic!("Packet: value not in 1..")
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn _try_make(it: u32) -> Result<Self, u32> {
+                return if it >= 1 {
+                    Ok({
+                        let () = <Packet<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                        Self(
+                            {
+                                let value = it;
+                                if cfg!(debug_assertions) && value == 0 {
+                                    core::panic!(
+                                        "Packet: zero cannot be stored"
+                                    )
+                                }
+                                unsafe {
+                                    core::num::NonZeroU32::new_unchecked(value)
+                                }
+                            },
+                            core::marker::PhantomData,
+                        )
+                    })
+                }
+                else {
+                    Err(it)
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]

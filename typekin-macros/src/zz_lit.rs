@@ -5,6 +5,12 @@
 //! `port!(const 443)` uses an inline `const` block instead, which also works
 //! where the type mentions generic parameters of the enclosing item.
 //!
+//! A text type cannot hold its `String` in a constant: its check returns a
+//! proof of the literal's validity (`Option<Proof>`), checked in a
+//! `const _` item (`cargo check`) and taken from an inline `const` block,
+//! which a hidden runtime constructor turns into the value
+//! (`LitMacro::building_with`).
+//!
 //! The macro is named after the snake-cased type. Below `pub` it is a
 //! `macro_rules!` made path-addressable by a `use`; a `pub` type needs
 //! `#[macro_export]`, under a mangled name re-exported beside the type. A
@@ -157,9 +163,12 @@ pub(crate) struct LitMacro {
     /// The failure message and `: `, which the stringified constant
     /// follows: `Port: literal not in 1..=1023: 0`.
     head: String,
-    /// The const constructor the expansion calls: `try_make`, or a
-    /// duration's `try_from_count`.
+    /// The const constructor the expansion calls: `try_make`, a duration's
+    /// `try_from_count`, or a text's literal check.
     constructor: Ident,
+    /// The runtime constructor that turns the proof `constructor` returns
+    /// into the value; `None` where `constructor` returns the value.
+    build: Option<Ident>,
 }
 
 /// The literal macro's name: `lit_name`, else the snake-cased type name with
@@ -244,6 +253,7 @@ impl LitMacro {
             defaults,
             head,
             constructor: Ident::new("try_make", Span::call_site()),
+            build: None,
         });
     }
 
@@ -253,6 +263,21 @@ impl LitMacro {
         constructor: Ident,
     ) -> Self {
         self.constructor = constructor;
+        return self;
+    }
+
+    /// This macro checking with `check`, a `const fn(&'static str) ->
+    /// Option<Proof>`, and building at runtime with `build`, a `fn(Proof)
+    /// -> Self`: for a type no constant can hold (text). The type is not
+    /// generic.
+    pub(crate) fn building_with(
+        mut self,
+        check: Ident,
+        build: Ident,
+    ) -> Self {
+        assert!(!self.generic, "a built literal's type is not generic");
+        self.constructor = check;
+        self.build = Some(build);
         return self;
     }
 
@@ -331,13 +356,19 @@ impl LitMacro {
             " Builds a [`{ty}`] from a constant checked at compile time: an \
             invalid value is a compile error."
         );
-        let usage = match self.generic {
-            false => format!(
+        let usage = match (self.generic, &self.build) {
+            (false, None) => format!(
                 " `{name}!(value)` uses a `const` item, checked by \
                 `cargo check`; `{name}!(const value)` uses an inline `const` \
                 block."
             ),
-            true => format!(
+            (false, Some(_)) => format!(
+                " `{name}!(value)` checks it in a `const` item, checked by \
+                `cargo check`; `{name}!(const value)` only in an inline \
+                `const` block, which a build evaluates. The value itself is \
+                built at runtime, without a check."
+            ),
+            (true, _) => format!(
                 " `{name}!([Args] value)` uses a `const` item, checked by \
                 `cargo check`; `{name}!(const [Args] value)` uses an inline \
                 `const` block, and `{name}!(const value)` infers the \
@@ -354,6 +385,9 @@ impl LitMacro {
     fn arms(&self) -> TokenStream {
         let ty = &self.path;
         let constructor = &self.constructor;
+        if let Some(build) = &self.build {
+            return self.built_arms(build);
+        }
         let item = |ty_tokens: TokenStream, call: TokenStream| {
             let checked = self.checked(call);
             return quote! {
@@ -407,6 +441,46 @@ impl LitMacro {
         };
     }
 
+    /// The arms of a literal built at runtime from a proof: the proof taken
+    /// from an inline `const` block, beside a `const _` item that checks
+    /// the same call for `cargo check` (an inline `const` block in a
+    /// function body is evaluated only by a build).
+    fn built_arms(
+        &self,
+        build: &Ident,
+    ) -> TokenStream {
+        let ty = &self.path;
+        let constructor = &self.constructor;
+        let guard = &self.guard;
+        let failure = self.failure();
+        let proof = quote! {
+            match #ty::#constructor($value) {
+                ::core::option::Option::Some(proof) => proof,
+                ::core::option::Option::None => #failure,
+            }
+        };
+        let value = quote! {
+            let value = #ty::#build(const { #proof });
+            value.#guard();
+            value
+        };
+        return quote! {
+            (const $value:expr) => {
+                {
+                    #value
+                }
+            };
+            ($value:expr) => {
+                {
+                    const _: () = {
+                        #proof;
+                    };
+                    #value
+                }
+            };
+        };
+    }
+
     /// `call` evaluated, with the guard on success and a panic naming the
     /// type and the validation, then the value's tokens, otherwise.
     fn checked(
@@ -414,18 +488,27 @@ impl LitMacro {
         call: TokenStream,
     ) -> TokenStream {
         let guard = &self.guard;
-        let head = &self.head;
+        let failure = self.failure();
         return quote! {
             match #call {
                 ::core::result::Result::Ok(value) => {
                     value.#guard();
                     value
                 }
-                ::core::result::Result::Err(_) => ::core::panic!(
-                    "{}",
-                    ::core::concat!(#head, ::core::stringify!($value)),
-                ),
+                ::core::result::Result::Err(_) => #failure,
             }
+        };
+    }
+
+    /// The panic of a rejected constant: the type and the validation, then
+    /// the constant's tokens.
+    fn failure(&self) -> TokenStream {
+        let head = &self.head;
+        return quote! {
+            ::core::panic!(
+                "{}",
+                ::core::concat!(#head, ::core::stringify!($value)),
+            )
         };
     }
 }

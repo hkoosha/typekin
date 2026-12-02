@@ -94,6 +94,26 @@ mod literal_macros {
     fn literal_error_uses_the_noun() {
         assert_rejected(&CHECKED, &LITERAL_NOUN);
     }
+
+    #[test]
+    fn text_literal_rejects_a_text_failing_a_constraint() {
+        assert_rejected(&CHECKED, &TEXT_LITERAL_CONSTRAINT);
+    }
+
+    #[test]
+    fn text_literal_rejects_a_text_outside_the_domain() {
+        assert_rejected(&CHECKED, &TEXT_LITERAL_DOMAIN);
+    }
+
+    #[test]
+    fn text_literal_rejects_a_text_failing_a_valid_callback() {
+        assert_rejected(&CHECKED, &TEXT_LITERAL_CALLBACK);
+    }
+
+    #[test]
+    fn text_literal_needs_a_const_callback() {
+        assert_rejected(&CHECKED, &TEXT_LITERAL_NON_CONST_CALLBACK);
+    }
 }
 
 #[cfg(test)]

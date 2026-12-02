@@ -283,11 +283,13 @@ mod konst {
         const COUNT: u64 = timeout!(5).count();
         const DURATION: Duration = timeout!(5).get();
         const SUM: Option<Timeout> = timeout!(5).checked_add(timeout!(6));
+        const CLAMPED: Timeout = Timeout::from_count_clamped(0);
         assert_eq!(BUILT, Ok(timeout!(5)));
         assert_eq!(MADE, Ok(timeout!(5)));
         assert_eq!(COUNT, 5);
         assert_eq!(DURATION, Duration::from_millis(5));
         assert_eq!(SUM, Some(timeout!(11)));
+        assert_eq!(CLAMPED, timeout!(1));
     }
 
     #[test]
@@ -785,6 +787,20 @@ mod friends {
     }
 
     #[test]
+    fn try_of_builds_from_a_duration() {
+        let duration = Duration::from_millis(750);
+        let built = Timeout::try_of(duration);
+        assert_eq!(built.map(Timeout::get), Ok(duration));
+    }
+
+    #[test]
+    fn try_of_reports_a_duration_outside_the_domain() {
+        let duration = Duration::from_secs(301);
+        let built = Timeout::try_of(duration);
+        assert_eq!(built.unwrap_err(), duration);
+    }
+
+    #[test]
     fn compares_with_a_duration() {
         let timeout = timeout!(500);
         let same = Duration::from_millis(500);
@@ -804,5 +820,109 @@ mod friends {
         assert!(shorter != timeout);
         assert!(shorter < timeout);
         assert!(same <= timeout);
+    }
+}
+
+#[cfg(test)]
+mod bounds {
+    use super::*;
+
+    #[test]
+    fn constants_publish_the_domain() {
+        let (min, max) = (Timeout::MIN, Timeout::MAX);
+        assert_eq!(min.get(), Duration::from_millis(1));
+        assert_eq!(max.get(), Duration::from_millis(300_000));
+        assert_eq!(Timeout::DOMAIN, "1..=300_000");
+    }
+
+    #[test]
+    fn constants_are_durations_of_the_unit() {
+        let (min, max) = (Shift::MIN, Shift::MAX);
+        assert_eq!(min.get(), Duration::from_secs(3_600));
+        assert_eq!(max.get(), Duration::from_secs(24 * 3_600));
+        assert_eq!(Shift::DOMAIN, "1..=24");
+    }
+
+    #[test]
+    fn constants_are_the_outer_ends_of_a_holed_domain() {
+        let (min, max) = (Gapped::MIN, Gapped::MAX);
+        assert_eq!(min.count(), 1);
+        assert_eq!(max.count(), 30);
+    }
+
+    #[test]
+    fn clamping_raises_a_count_below_the_domain() {
+        let below = 0;
+        let clamped = Timeout::from_count_clamped(below);
+        assert_eq!(clamped, Timeout::MIN, "{below}");
+    }
+
+    #[test]
+    fn clamping_keeps_a_count_inside_the_domain() {
+        let inside = 250;
+        let clamped = Timeout::from_count_clamped(inside);
+        assert_eq!(clamped.count(), inside);
+    }
+
+    #[test]
+    fn clamping_lowers_a_count_above_the_domain() {
+        let above = 400_000;
+        let clamped = Timeout::from_count_clamped(above);
+        assert_eq!(clamped, Timeout::MAX, "{above}");
+    }
+
+    #[test]
+    fn clamping_without_a_domain_keeps_every_count() {
+        let count = u64::MAX;
+        let clamped = Nanos::from_count_clamped(count);
+        assert_eq!(clamped.count(), count);
+    }
+
+    #[test]
+    fn clamping_without_a_domain_caps_what_a_duration_holds() {
+        let count = u64::MAX;
+        let clamped = Mins::from_count_clamped(count);
+        assert_eq!(clamped.count(), u64::MAX / 60, "{count}");
+    }
+
+    #[test]
+    fn clamping_works_without_konst() {
+        let below = 0;
+        let clamped = Lazy::from_count_clamped(below);
+        assert_eq!(clamped, Lazy::MIN, "{below}");
+    }
+}
+
+#[cfg(test)]
+// The absence checks name constants (`MIN`) where a function would go.
+#[allow(non_snake_case)]
+mod bounds_absence {
+    use super::*;
+    use crate::assert_no_associated_fn;
+
+    #[test]
+    fn no_domain_publishes_no_constants() {
+        assert_no_associated_fn!(Secs, MIN);
+        assert_no_associated_fn!(Secs, MAX);
+        assert_no_associated_fn!(Secs, DOMAIN);
+    }
+
+    #[test]
+    fn the_implicit_bound_publishes_no_constants() {
+        assert_no_associated_fn!(Mins, MIN);
+        assert_no_associated_fn!(Mins, MAX);
+        assert_no_associated_fn!(Mins, DOMAIN);
+    }
+
+    #[test]
+    fn without_domain_consts_publishes_none() {
+        assert_no_associated_fn!(DigitSecs, MIN);
+        assert_no_associated_fn!(DigitSecs, MAX);
+        assert_no_associated_fn!(DigitSecs, DOMAIN);
+    }
+
+    #[test]
+    fn a_holed_domain_has_no_clamping() {
+        assert_no_associated_fn!(Gapped, from_count_clamped);
     }
 }

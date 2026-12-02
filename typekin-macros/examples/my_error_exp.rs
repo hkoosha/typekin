@@ -174,6 +174,8 @@ mod __interval_ms {
         }
         trait Make: Seal {
             fn make(self) -> IntervalMs;
+
+            fn try_make(self) -> Result<IntervalMs, IntervalMsError>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -190,6 +192,12 @@ mod __interval_ms {
             fn make(self) -> IntervalMs {
                 let raw = <Self as Seal>::conv_interval_ms(self);
                 return IntervalMs::_or_panic(raw);
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<IntervalMs, IntervalMsError> {
+                let raw = <Self as Seal>::conv_interval_ms(self);
+                return IntervalMs::_try_make(raw);
             }
         }
         impl Seal for u32 {
@@ -1670,6 +1678,15 @@ mod __interval_ms {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<IntervalMs, IntervalMsError>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
@@ -2029,6 +2046,22 @@ mod __interval_ms {
                 }
                 else {
                     core::panic!("IntervalMs: value not in 200..=60000")
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn _try_make(it: u32) -> Result<Self, IntervalMsError> {
+                return if it >= 200 && it <= 60000 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("IntervalMs: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(IntervalMsError::Invalid(it))
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -3598,6 +3631,8 @@ mod __retry_limit {
         }
         trait Make: Seal {
             fn make(self) -> RetryLimit;
+
+            fn try_make(self) -> Result<RetryLimit, RetryLimitError>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -3614,6 +3649,11 @@ mod __retry_limit {
             fn make(self) -> RetryLimit {
                 let raw = <Self as Seal>::conv_retry_limit(self);
                 return RetryLimit::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<RetryLimit, RetryLimitError> {
+                let raw = <Self as Seal>::conv_retry_limit(self);
+                return RetryLimit::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -5090,6 +5130,14 @@ mod __retry_limit {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<RetryLimit, RetryLimitError>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -5428,6 +5476,17 @@ mod __retry_limit {
                     }
                 }
                 core::panic!("retry limit not in 1..=10")
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, RetryLimitError> {
+                if it >= 1 && it <= 10 {
+                    if let Some(value) =
+                        __RetryLimitStorage::__typekin_store(it)
+                    {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(RetryLimitError::Invalid(it));
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]

@@ -216,6 +216,24 @@ mod text {
     }
 }
 
+#[cfg(test)]
+mod bounded {
+    use super::*;
+    use crate::fx_rt_int::span;
+
+    #[test]
+    fn domain_consts_publish_the_domain_through_the_runtime() {
+        let (min, max) = span::<SmallValue>();
+        assert_eq!((min, max), (0, 3));
+        assert_eq!(<SmallValue as Bounded>::DOMAIN, "0..=3");
+    }
+
+    #[test]
+    fn a_value_type_without_domain_consts_is_not_bounded() {
+        assert_not_impl!(PermValue: Bounded);
+    }
+}
+
 /// Without the runtime's traits in scope: what remains inherent.
 #[cfg(test)]
 mod inherent {

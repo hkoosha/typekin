@@ -39,6 +39,8 @@ use syn::{
     Visibility,
 };
 
+use crate::integral_items::CLAMP_VIOLATED;
+use crate::integral_rescale::interval_hull;
 use crate::marker_tree;
 use crate::zz_domain::Domain;
 use crate::zz_domain_float::MathProvider;
@@ -58,6 +60,8 @@ use crate::zz_friend::{
     Protocol,
     ProtocolCapability,
     ProtocolFriend,
+    Reporting,
+    TryMakeWith,
     VIA_TARGET,
     any_friend_has,
     emit_protocol,
@@ -78,6 +82,7 @@ use crate::zz_lib::{
     Output,
     ValidationCfg,
     derive_attr,
+    lint_allows,
     lint_scope,
     reject_generics,
     repr_transparent,
@@ -92,6 +97,7 @@ use crate::zz_names::{
 };
 use crate::zz_rt::{
     BaseParts,
+    DomainConsts,
     Rt,
 };
 use crate::zz_runner::{
@@ -103,6 +109,7 @@ use crate::zz_values::{
     N,
     Num,
     Width,
+    by_width_grouped,
 };
 
 /// The whole duration expansion: the struct first, then its generated code.
@@ -289,6 +296,8 @@ impl Rejection {
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum DurationFlag {
     Display,
+    DomainConsts,
+    FnFromCountClamped,
     FromStr,
     LitMacro,
     MathAdd,
@@ -303,6 +312,8 @@ pub(crate) enum DurationFlag {
 impl Flag for DurationFlag {
     const ROWS: &'static [FlagRow<Self>] = &[
         FlagRow::off(Self::Display, "display"),
+        FlagRow::on(Self::DomainConsts, "domain_consts"),
+        FlagRow::on(Self::FnFromCountClamped, "fn_from_count_clamped"),
         FlagRow::off(Self::FromStr, "from_str"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
         FlagRow::off(Self::MathAdd, "math_add"),
@@ -370,6 +381,8 @@ pub(crate) enum DurationName {
     Conversion,
     /// `of`: construction from a `Make` friend.
     OfFn,
+    /// `try_of`: construction from a `Make` friend reporting a rejection.
+    TryOfFn,
     /// `count`: the count of units.
     CountFn,
     /// `get`: the `Duration`.
@@ -378,6 +391,15 @@ pub(crate) enum DurationName {
     TryFromCountFn,
     /// `try_make`: validated construction from a `Duration`.
     TryMakeFn,
+    /// `from_count_clamped`: construction from a count clamped into the
+    /// domain.
+    FromCountClampedFn,
+    /// `MIN`: the duration of the least valid count.
+    MinConst,
+    /// `MAX`: the duration of the greatest valid count.
+    MaxConst,
+    /// `DOMAIN`: the domain as written, in counts.
+    DomainConst,
     /// `checked_{op}`: an operation's checked form.
     CheckedFn(MathOp),
     /// `_or_panic`: validation of a friend's `Duration` that panics.
@@ -415,10 +437,15 @@ impl NameKey for DurationName {
             Self::RelTrait => Capability::Rel.name().to_string(),
             Self::Conversion => format!("conv_{snake}"),
             Self::OfFn => "of".to_string(),
+            Self::TryOfFn => "try_of".to_string(),
             Self::CountFn => "count".to_string(),
             Self::GetFn => "get".to_string(),
             Self::TryFromCountFn => "try_from_count".to_string(),
             Self::TryMakeFn => "try_make".to_string(),
+            Self::FromCountClampedFn => "from_count_clamped".to_string(),
+            Self::MinConst => "MIN".to_string(),
+            Self::MaxConst => "MAX".to_string(),
+            Self::DomainConst => "DOMAIN".to_string(),
             Self::CheckedFn(op) => format!("checked_{}", op.name()),
             Self::OrPanic => "_or_panic".to_string(),
             Self::CountOrPanic => "_count_or_panic".to_string(),
@@ -485,6 +512,10 @@ pub(crate) struct Cfg {
     unit: Option<(Unit, Span)>,
     /// `domain = ...` over the count, a `u64`.
     validation: ValidationCfg,
+    /// No `domain` is written: `validation` holds the implicit
+    /// `..=max_count` of `mins` and `hours`, or nothing. `MIN`, `MAX`, and
+    /// `DOMAIN` publish a written domain only.
+    unwritten: bool,
     konst: Konst,
     settings: FlagSettings<DurationFlag>,
     flags: Flags<DurationFlag>,
@@ -632,7 +663,8 @@ impl Cfg {
     ) -> syn::Result<()> {
         let (unit, span) = self.unit.expect("`Cfg::parse` requires a unit");
         let max = unit.max_count();
-        if self.validation.domain.is_none() && max < u64::MAX {
+        self.unwritten = self.validation.domain.is_none();
+        if self.unwritten && max < u64::MAX {
             let max = Literal::u64_unsuffixed(max);
             self.validation.domain =
                 Some(syn::parse2::<Domain>(quote_spanned! { span=> ..=#max })?);
@@ -1042,11 +1074,245 @@ impl DurationMaker {
         };
     }
 
+    /// `DOMAIN`, the written domain in counts, and `MIN` and `MAX`, the
+    /// durations of the least and the greatest valid count, built without
+    /// validation (ADR 0054); `None` where the flag is off or, by default,
+    /// no domain is written (the implicit bound of `mins` and `hours`
+    /// publishes nothing). Where the domain has no form the flag is an
+    /// error, as integral's is; an explicit `with = domain_consts` is also
+    /// one without a written domain.
+    fn domain_consts(&self) -> syn::Result<Option<DomainConsts>> {
+        let flag = DurationFlag::DomainConsts;
+        if !self.cfg.has(flag) {
+            return Ok(None);
+        }
+        let explicit = match self.cfg.settings.flag(flag) {
+            Some((true, span)) => Some(span),
+            _ => None,
+        };
+        if self.cfg.unwritten {
+            return match explicit {
+                Some(span) => span.fail(
+                    "`domain_consts` publishes the domain, but there is none; \
+                    add a `domain` or remove `with = domain_consts`",
+                ),
+                None => Ok(None),
+            };
+        }
+
+        let validation = &self.cfg.validation;
+        let mut least = [None; Width::COUNT];
+        let mut greatest = [None; Width::COUNT];
+        for width in Width::ALL {
+            let found = validation.lowest(N::U064, width).and_then(|lowest| {
+                return Ok((lowest, validation.highest(N::U064, width)?));
+            });
+            (least[width.index()], greatest[width.index()]) = match found {
+                Ok(found) => found,
+                Err(why) => return self.domain_consts_error(&why, explicit),
+            };
+        }
+        return Ok(Some(DomainConsts::new(
+            validation.domain_text(),
+            least,
+            greatest,
+            |count| self.of_count(count_of(count)),
+        )));
+    }
+
+    /// `MIN` and `MAX` cannot be found: at an explicit `with`, else at the
+    /// domain.
+    fn domain_consts_error<T>(
+        &self,
+        why: &Opaque,
+        explicit: Option<Span>,
+    ) -> syn::Result<T> {
+        let remedy = match explicit {
+            Some(_) => {
+                "replace `with = domain_consts` by `without = domain_consts`"
+            }
+            None => "add `without = domain_consts`",
+        };
+        let message = format!(
+            "`MIN` and `MAX` need the smallest and the largest valid value at \
+            expansion time, but {}; {remedy}",
+            why.cause(),
+        );
+        let domain = self.cfg.validation.domain.as_ref();
+        return match (explicit, domain) {
+            (Some(span), _) => span.fail(message),
+            (None, Some(domain)) => domain.span.fail(message),
+            (None, None) => Span::call_site().fail(message),
+        };
+    }
+
+    /// `Self` of a valid `count`, built without validation.
+    fn of_count(
+        &self,
+        count: u64,
+    ) -> TokenStream {
+        let count = Literal::u64_unsuffixed(count);
+        let built = self.unit.duration_of(&quote! { #count });
+        return quote! { Self(#built) };
+    }
+
+    /// `from_count_clamped(count) -> Self` (ADR 0054): `count` clamped
+    /// into the domain, built without validation behind a `debug_assert!`,
+    /// at each pointer width where the domain is one interval. Without a
+    /// written domain it clamps to the implicit bound of `mins` and
+    /// `hours`, and to nothing for the other units. Where the domain is no
+    /// interval, the default flag drops it and an explicit `with` is an
+    /// error.
+    fn make_from_count_clamped(&self) -> syn::Result<TokenStream> {
+        let flag = DurationFlag::FnFromCountClamped;
+        if !self.cfg.has(flag) {
+            return Ok(TokenStream::new());
+        }
+        let name = self.names.get(DurationName::FromCountClampedFn);
+        let hulls = match self.count_hulls() {
+            Ok(hulls) => hulls,
+            Err(cause) => {
+                return match self.cfg.settings.flag(flag) {
+                    Some((true, span)) => span.fail(format!(
+                        "`{name}` clamps into a domain that is one interval, \
+                        but {cause}; remove `with = {}`",
+                        flag.name(),
+                    )),
+                    _ => Ok(TokenStream::new()),
+                };
+            }
+        };
+        let konst = Konst::konst(self.cfg.konst_value());
+        let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
+        let doc = self.clamped_doc();
+        let proof = (!self.cfg.unwritten).then(|| {
+            return quote! {
+                #[doc = ""]
+                #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            };
+        });
+        let count = quote! { count };
+        let built = self.unit.duration_of(&count);
+        let construct = self.validation(&count).construct(
+            zz::Check::DebugOnly(CLAMP_VIOLATED),
+            zz::OnInvalid::Panic(CLAMP_VIOLATED.to_string()),
+            quote! { Self(#built) },
+        );
+        return Ok(by_width_grouped(hulls)
+            .into_iter()
+            .map(|(cfg, (least, greatest))| {
+                let below = (least > 0).then(|| {
+                    let least = Literal::u64_unsuffixed(least);
+                    return quote! {
+                        if #count < #least {
+                            #least
+                        }
+                        else
+                    };
+                });
+                let above = (greatest < u64::MAX).then(|| {
+                    let greatest = Literal::u64_unsuffixed(greatest);
+                    return quote! {
+                        if #count > #greatest {
+                            #greatest
+                        }
+                        else
+                    };
+                });
+                let clamp = (below.is_some() || above.is_some()).then(|| {
+                    return quote! {
+                        let #count = #below #above {
+                            #count
+                        };
+                    };
+                });
+                return quote! {
+                    #cfg
+                    #[doc = #doc]
+                    #proof
+                    #must_use
+                    #[inline(always)]
+                    pub #konst fn #name(#count: u64) -> Self {
+                        #clamp
+                        #construct
+                    }
+                };
+            })
+            .collect());
+    }
+
+    /// The least and the greatest valid count at each pointer width, where
+    /// the domain is one interval; every count without validation.
+    fn count_hulls(&self) -> Result<[(u64, u64); Width::COUNT], String> {
+        let mut hulls = [(0, 0); Width::COUNT];
+        for width in Width::ALL {
+            let form = self
+                .cfg
+                .validation
+                .form(N::U064, width)
+                .map_err(|why| why.cause())?;
+            if form.pieces.is_empty() {
+                return Err("the domain admits no value".to_string());
+            }
+            let (least, greatest) = interval_hull(&form)
+                .ok_or_else(|| "the domain is not one interval".to_string())?;
+            hulls[width.index()] = (count_of(least), count_of(greatest));
+        }
+        return Ok(hulls);
+    }
+
+    /// `from_count_clamped`'s documentation: what it clamps into.
+    fn clamped_doc(&self) -> String {
+        let unit = self.unit.name();
+        if !self.cfg.unwritten {
+            return format!(
+                " The duration of `count` {unit} clamped into the domain \
+                `{}`: `count` itself where it is valid, else the nearer end.",
+                self.cfg.validation.domain_text(),
+            );
+        }
+        return match self.unit.max_count() {
+            u64::MAX => format!(" The duration of `count` {unit}."),
+            max => format!(
+                " The duration of `count` {unit}, at most {max}, the most a \
+                `Duration` holds."
+            ),
+        };
+    }
+
+    /// `DOMAIN`, `MIN`, `MAX`, and `from_count_clamped`.
+    fn make_bounds(
+        &self,
+        consts: Option<&DomainConsts>,
+    ) -> syn::Result<TokenStream> {
+        let constants = consts.map(|consts| {
+            return consts.inherent(
+                &self.names.get(DurationName::DomainConst),
+                &self.names.get(DurationName::MinConst),
+                &self.names.get(DurationName::MaxConst),
+            );
+        });
+        let clamped = self.make_from_count_clamped()?;
+        if constants.is_none() && clamped.is_empty() {
+            return Ok(TokenStream::new());
+        }
+        let ty = &self.ty;
+        return Ok(quote! {
+            impl #ty {
+                #constants
+                #clamped
+            }
+        });
+    }
+
     /// Under `rt`, the runtime's traits: `Typekin`, whose `try_construct`
     /// is `try_make`'s body, and `UnitDuration`, whose `count` and
     /// `try_from_count` are the inherent bodies and whose defaults are the
     /// `checked_*` operations; `const impl` under `konst = nightly`.
-    fn make_rt(&self) -> TokenStream {
+    fn make_rt(
+        &self,
+        consts: Option<&DomainConsts>,
+    ) -> TokenStream {
         let Some(rt) = self.cfg.rt()
         else {
             return TokenStream::new();
@@ -1072,10 +1338,21 @@ impl DurationMaker {
         let unit_duration = rt.item("UnitDuration");
         let stored = self.unit.count_of_valid(&quote! { self.0 });
         let from_count = self.try_from_count_body();
+        let bounded = consts.map(|consts| {
+            return rt.bounded(consts, |path, items| {
+                return quote! {
+                    impl #path for #ty {
+                        #items
+                    }
+                };
+            });
+        });
         return quote! {
             #konst impl #typekin for #ty {
                 #base
             }
+
+            #bounded
 
             #konst impl #unit_duration for #ty {
                 type CountError = #count_error;
@@ -1245,14 +1522,16 @@ impl DurationMaker {
         return any_friend_has(&self.cfg.friends, Capability::Make);
     }
 
-    /// The friend protocol (`Seal`, `Make`, `Rel`), `of`, and the `Rel`
-    /// comparisons.
+    /// The friend protocol (`Seal`, `Make`, `Rel`), `of` and `try_of`, and
+    /// the `Rel` comparisons.
     fn make_friendship(&self) -> TokenStream {
         if self.cfg.friends.is_empty() {
             return TokenStream::new();
         }
         let ty = &self.ty;
         let or_panic = self.names.get(DurationName::OrPanic);
+        let try_make = self.names.get(DurationName::TryMakeFn);
+        let (_, error) = self.errors();
         let capabilities = [
             (Capability::Make, DurationName::MakeTrait),
             (Capability::Rel, DurationName::RelTrait),
@@ -1282,8 +1561,8 @@ impl DurationMaker {
             target_conversion: None,
             construction: Some(Construction {
                 or_panic: quote! { #ty::#or_panic },
-                or_err: None,
-                error: None,
+                reporting: Reporting::Beside(quote! { #ty::#try_make }),
+                error: Some(error),
             }),
             konst: self.cfg.konst_trait(),
         });
@@ -1333,13 +1612,14 @@ impl DurationMaker {
             capability_cfgs: BTreeMap::new(),
             doc: None,
             make_with: None,
-            try_make_with: None,
+            try_make_with: TryMakeWith::Target,
             make_panics: true,
+            try_make_panics: false,
             rescale: None,
         };
     }
 
-    /// `of`, over the `Make` friends.
+    /// `of` and `try_of`, over the `Make` friends.
     fn make_of(&self) -> TokenStream {
         if !self.makes() {
             return TokenStream::new();
@@ -1349,6 +1629,8 @@ impl DurationMaker {
         let konst = Konst::konst(is_konst);
         let make = self.names.get(DurationName::MakeTrait);
         let of = self.names.get(DurationName::OfFn);
+        let try_of = self.names.get(DurationName::TryOfFn);
+        let (_, error) = self.errors();
         let bound = Konst::bound(is_konst, quote! { #make });
         let FnAttrs {
             must_use,
@@ -1368,6 +1650,20 @@ impl DurationMaker {
                     T: #bound,
                 {
                     return <T as #make>::make(it);
+                }
+
+                /// The duration of a `Make` friend, when it is a whole
+                /// number of units the domain admits; `try_make`'s error
+                /// otherwise.
+                #[inline(always)]
+                #[allow(private_bounds)]
+                pub #konst fn #try_of<T>(
+                    it: T,
+                ) -> ::core::result::Result<Self, #error>
+                where
+                    T: #bound,
+                {
+                    return <T as #make>::try_make(it);
                 }
             }
         };
@@ -1587,7 +1883,8 @@ impl DurationMaker {
     /// field (`#[serde(with = "timeout_serde")]`) and an `Option<Duration>`
     /// one (`timeout_serde::option`): the type's format, and serializing
     /// validates as `try_make` does, so what it writes reads back. Declared
-    /// with `visibility` outside the lint scope, which callers cannot name.
+    /// with `visibility` outside the lint scope, which callers cannot name,
+    /// so it carries the scope's lints itself.
     fn make_serde_module(
         &self,
         visibility: &Visibility,
@@ -1610,6 +1907,7 @@ impl DurationMaker {
                 );
             };
         });
+        let allows = lint_allows(NUMERIC_LINTS);
         let doc = format!(
             " Serde `with` functions that read and write a plain `Duration` \
             as [`{ty}`] does: its count. Serializing fails where `{ty}` \
@@ -1620,7 +1918,7 @@ impl DurationMaker {
 
         let tokens = quote! {
             #[doc = #doc]
-            #[allow(dead_code)]
+            #allows
             #visibility mod #module {
                 /// `value` as a valid duration of the type, else the
                 /// rejection with its context.
@@ -1903,9 +2201,11 @@ impl DurationMaker {
             envelope.export(envelope.declared().clone(), name);
             return it;
         });
+        let domain_consts = self.domain_consts()?;
         let generated = [
             self.make_core(),
-            self.make_rt(),
+            self.make_bounds(domain_consts.as_ref())?,
+            self.make_rt(domain_consts.as_ref()),
             self.make_or_panic(),
             self.make_conversions(),
             self.make_math(),
@@ -1942,6 +2242,15 @@ impl DurationMaker {
             },
         ));
     }
+}
+
+/// A count of the resolved `u64` domain.
+fn count_of(value: Int) -> u64 {
+    let Int::NonNegative(value) = value
+    else {
+        unreachable!("a count is unsigned");
+    };
+    return u64::try_from(value).expect("a count fits a u64");
 }
 
 /// A tuple struct with one private field of type `Duration`.

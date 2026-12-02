@@ -177,3 +177,138 @@ mod tests {
         assert_eq!(runtime, "caller's runtime!");
     }
 }
+
+#[cfg(test)]
+mod text {
+    use crate::fx_lit::chips::{
+        ChipName,
+        chip_name,
+    };
+    use crate::fx_lit::*;
+
+    #[test]
+    fn literal_builds_a_text_under_constraints() {
+        let chip = chip_name!("smc");
+
+        assert_eq!(chip.as_str(), "smc");
+    }
+
+    #[test]
+    fn literal_builds_what_try_make_builds() {
+        let text = "smc";
+        let built = chip_name!("smc");
+        let made = ChipName::try_from_str(text);
+        assert!(made.is_ok(), "{text}");
+
+        assert_eq!(built, made.unwrap());
+    }
+
+    #[test]
+    fn literal_accepts_a_constant_expression() {
+        const NAME: &str = "gpu";
+        let chip = chip_name!(NAME);
+
+        assert_eq!(chip.as_str(), NAME);
+    }
+
+    #[test]
+    fn inline_form_builds_the_same_text() {
+        let inline = chip_name!(const "abc");
+        let item = chip_name!("abc");
+
+        assert_eq!(inline, item);
+    }
+
+    #[test]
+    fn literal_builds_a_member_of_the_domain() {
+        let proto = chips::proto!("udp");
+
+        assert_eq!(proto.as_str(), "udp");
+    }
+
+    #[test]
+    fn explicit_literal_runs_a_const_callback() {
+        let even = even_text!("ab");
+
+        assert_eq!(even.as_str(), "ab");
+    }
+
+    #[test]
+    fn explicit_literal_runs_a_const_reason_callback() {
+        let word = word!("hello");
+
+        assert_eq!(word.as_str(), "hello");
+    }
+
+    #[test]
+    fn lit_name_overrides_the_text_literal_name() {
+        let state = switch_state!("on");
+
+        assert_eq!(state.as_str(), "on");
+    }
+
+    #[test]
+    fn alloc_text_gets_the_literal() {
+        let short = short!("abcd");
+
+        assert_eq!(short.as_str(), "abcd");
+    }
+
+    #[test]
+    fn unvalidated_text_gets_the_literal_on_request() {
+        let note = note!("anything at all");
+
+        assert_eq!(note.as_str(), "anything at all");
+    }
+
+    #[test]
+    fn unhidden_text_gets_the_same_literal() {
+        let code = code!("abc");
+
+        assert_eq!(code.as_str(), "abc");
+    }
+
+    #[test]
+    fn literal_check_validates_at_runtime() {
+        let valid = ChipName::__typekin_literal("smc");
+        let invalid = ChipName::__typekin_literal("SMC");
+
+        assert!(valid.is_some());
+        assert!(invalid.is_none());
+    }
+
+    #[test]
+    fn callbacks_leave_the_literal_name_free() {
+        let even_runtime = even_runtime!();
+
+        assert_eq!(even_runtime, "caller's even_runtime!");
+    }
+
+    #[test]
+    fn without_lit_macro_leaves_the_text_literal_name_free() {
+        let unlisted = unlisted_text!();
+
+        assert_eq!(unlisted, "caller's unlisted_text!");
+    }
+
+    #[test]
+    fn konst_none_leaves_the_text_literal_name_free() {
+        let runtime = runtime_text!();
+
+        assert_eq!(runtime, "caller's runtime_text!");
+    }
+
+    #[test]
+    fn parsed_leaves_the_literal_name_free() {
+        let parsed = parsed_text!();
+
+        assert_eq!(parsed, "caller's parsed_text!");
+    }
+
+    #[test]
+    fn unvalidated_text_leaves_its_literal_name_free() {
+        let plain = plain_text!();
+
+        assert_eq!(plain, "caller's plain_text!");
+    }
+}

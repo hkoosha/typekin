@@ -49,7 +49,8 @@ wholly inside the target's, and nothing covers partial overlap.
   `Make` that skips every check the friend's domain guarantees and validates the
   rest. Nothing has to be contained; partial overlap is not an error. Below
   `panic_at = anything` construction through it is `try_of`, and `of` keeps
-  taking `Within` friends only (ADR 0028).
+  taking `Within` friends only (ADR 0028). At `anything` it is both `of` and,
+  since 2026-12-02, `try_of`, whose `try_make` skips the same checks (ADR 0052).
 
 - **Per check (decided 2026-11-28).** The target's validation splits into its
   top-level conjuncts (domain atoms, each callback; `Validation`). For each

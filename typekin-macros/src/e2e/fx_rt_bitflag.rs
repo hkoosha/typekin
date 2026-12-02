@@ -14,8 +14,11 @@ pub(crate) enum Perm {
     Exec = 0b100,
 }
 
-/// Validated values, with Serde.
-#[typekin::bitflag(with = [rt, serde], integral = [domain = 0..=3])]
+/// Validated values that publish their domain, with Serde.
+#[typekin::bitflag(
+    with = [rt, serde],
+    integral = [domain = 0..=3, with = domain_consts],
+)]
 #[repr(u8)]
 pub(crate) enum Small {
     A = 0b01,

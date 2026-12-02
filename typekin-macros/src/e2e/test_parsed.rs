@@ -176,6 +176,28 @@ mod panics {
     }
 
     #[test]
+    fn try_of_reports_the_parse_error() {
+        let text = "localhost";
+        let endpoint = Endpoint::try_from_str(text).unwrap();
+
+        let bind = BindAddress::try_of(endpoint);
+
+        let error = bind.unwrap_err();
+        assert!(matches!(error, BindAddressError::Parse(_)), "{text}");
+    }
+
+    #[test]
+    fn try_of_reports_the_callback() {
+        let text = "[::1]:0";
+        let endpoint = Endpoint::try_from_str(text).unwrap();
+
+        let bind = BindAddress::try_of(endpoint);
+
+        let error = bind.unwrap_err();
+        assert!(matches!(error, BindAddressError::Invalid), "{text}");
+    }
+
+    #[test]
     #[should_panic(expected = "Count: default value not a u8")]
     fn default_or_panic_panics_when_the_empty_text_does_not_parse() {
         let _ = Count::default();

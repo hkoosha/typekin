@@ -87,6 +87,8 @@ mod __port {
         }
         trait Make: Seal {
             fn make(self) -> Port;
+
+            fn try_make(self) -> Result<Port, u16>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -104,6 +106,12 @@ mod __port {
                 let raw = <Self as Seal>::conv_port(self);
                 return Port::_or_panic(raw);
             }
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<Port, u16> {
+                let raw = <Self as Seal>::conv_port(self);
+                return Port::_try_make(raw);
+            }
         }
         impl Port {
             #[must_use]
@@ -115,6 +123,15 @@ mod __port {
                 T: Make,
             {
                 return <T as Make>::make(it);
+            }
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Port, u16>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -177,6 +194,22 @@ mod __port {
                 }
                 else {
                     core::panic!("Port: value not in 1..=1023")
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
+                return if it >= 1 && it <= 1023 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(it)
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -309,6 +342,23 @@ mod __port {
                 };
             }
         }
+        impl Bounded for Port {
+            const DOMAIN: &'static str = "1..=1023";
+            const MIN: Self = Self({
+                let value = 1;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("Port: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+            });
+            const MAX: Self = Self({
+                let value = 1023;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("Port: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+            });
+        }
     };
 }
 #[allow(unused_imports)]
@@ -342,6 +392,8 @@ mod __count {
         }
         trait Make: Seal {
             fn make(self) -> Count;
+
+            fn try_make(self) -> Result<Count, u32>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -358,6 +410,11 @@ mod __count {
                 let raw = <Self as Seal>::conv_count(self);
                 return Count::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Count, u32> {
+                let raw = <Self as Seal>::conv_count(self);
+                return Count::_try_make(raw);
+            }
         }
         impl Seal for u16 {
             #[inline(always)]
@@ -370,6 +427,11 @@ mod __count {
             fn make(self) -> Count {
                 let raw = <Self as Seal>::conv_count(self);
                 return Count::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Count, u32> {
+                let raw = <Self as Seal>::conv_count(self);
+                return Count::_try_make(raw);
             }
         }
         impl Seal for u32 {
@@ -384,6 +446,11 @@ mod __count {
             fn make(self) -> Count {
                 let raw = <Self as Seal>::conv_count(self);
                 return Count::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Count, u32> {
+                let raw = <Self as Seal>::conv_count(self);
+                return Count::_try_make(raw);
             }
         }
         impl Math for u32 {}
@@ -400,6 +467,11 @@ mod __count {
                 let raw = <Self as Seal>::conv_count(self);
                 return Count::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Count, u32> {
+                let raw = <Self as Seal>::conv_count(self);
+                return Count::_try_make(raw);
+            }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         impl Seal for usize {
@@ -414,6 +486,11 @@ mod __count {
             fn make(self) -> Count {
                 let raw = <Self as Seal>::conv_count(self);
                 return Count::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Count, u32> {
+                let raw = <Self as Seal>::conv_count(self);
+                return Count::_try_make(raw);
             }
         }
         #[doc(hidden)]
@@ -624,6 +701,14 @@ mod __count {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Count, u32>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u32) -> Count {
@@ -703,6 +788,10 @@ mod __count {
             #[inline(always)]
             pub(self) const fn _or_panic(it: u32) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: u32) -> Result<Self, u32> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u32::BITS);
@@ -2003,6 +2092,8 @@ mod __retries {
         }
         trait Make: Seal {
             fn make(self) -> Retries;
+
+            fn try_make(self) -> Result<Retries, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -2019,6 +2110,11 @@ mod __retries {
             fn make(self) -> Retries {
                 let raw = <Self as Seal>::conv_retries(self);
                 return Retries::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Retries, u8> {
+                let raw = <Self as Seal>::conv_retries(self);
+                return Retries::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -2038,6 +2134,14 @@ mod __retries {
                 T: Make,
             {
                 return <T as Make>::make(it);
+            }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Retries, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -2259,6 +2363,15 @@ mod __retries {
                     }
                 }
                 core::panic!("Retries: value not in 1..=10")
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it >= 1 && it <= 10 {
+                    if let Some(value) = __RetriesStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -2677,6 +2790,23 @@ mod __retries {
                 return self.0 as u8;
             }
         }
+        impl Bounded for Retries {
+            const DOMAIN: &'static str = "1..=10";
+            const MIN: Self =
+                Self(match __RetriesStorage::__typekin_store(1) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Retries: value outside the stored range")
+                    }
+                });
+            const MAX: Self =
+                Self(match __RetriesStorage::__typekin_store(10) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Retries: value outside the stored range")
+                    }
+                });
+        }
         impl TryMap for Retries {}
         impl Map for Retries {}
     };
@@ -2782,6 +2912,8 @@ mod __ticket {
         }
         trait Make: Seal {
             fn make(self) -> Ticket;
+
+            fn try_make(self) -> Result<Ticket, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -2799,6 +2931,11 @@ mod __ticket {
                 let raw = <Self as Seal>::conv_ticket(self);
                 return Ticket::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<Ticket, u8> {
+                let raw = <Self as Seal>::conv_ticket(self);
+                return Ticket::_try_make(raw);
+            }
         }
         impl Ticket {
             #[must_use]
@@ -2810,6 +2947,14 @@ mod __ticket {
                 T: Make,
             {
                 return <T as Make>::make(it);
+            }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Ticket, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -3039,6 +3184,15 @@ mod __ticket {
                     }
                 }
                 core::panic!("Ticket: value not in 1..=3")
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: u8) -> Result<Self, u8> {
+                if it >= 1 && it <= 3 {
+                    if let Some(value) = __TicketStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -3348,6 +3502,21 @@ mod __ticket {
                 return self.0 as u8;
             }
         }
+        impl Bounded for Ticket {
+            const DOMAIN: &'static str = "1..=3";
+            const MIN: Self = Self(match __TicketStorage::__typekin_store(1) {
+                Some(value) => value,
+                None => {
+                    core::panic!("Ticket: value outside the stored range")
+                }
+            });
+            const MAX: Self = Self(match __TicketStorage::__typekin_store(3) {
+                Some(value) => value,
+                None => {
+                    core::panic!("Ticket: value outside the stored range")
+                }
+            });
+        }
         impl TryMap for Ticket {}
         impl Map for Ticket {}
         impl TryIntoPrim for Ticket {
@@ -3437,6 +3606,8 @@ mod __share {
         }
         trait Make: Seal {
             fn make(self) -> Share;
+
+            fn try_make(self) -> Result<Share, f64>;
         }
         trait Math: Seal {}
         trait Rel: Seal {}
@@ -3452,6 +3623,11 @@ mod __share {
             fn make(self) -> Share {
                 let raw = <Self as Seal>::conv_share(self);
                 return Share::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Share, f64> {
+                let raw = <Self as Seal>::conv_share(self);
+                return Share::_try_make(raw);
             }
         }
         impl Seal for f64 {
@@ -3619,6 +3795,14 @@ mod __share {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Share, f64>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> f64 {
@@ -3633,9 +3817,9 @@ mod __share {
             }
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "0.0..=1.0";
-            #[doc = r" The smallest valid value."]
+            #[doc = " The smallest valid value."]
             pub const MIN: Self = Self(0.0);
-            #[doc = r" The largest valid value."]
+            #[doc = " The largest valid value."]
             pub const MAX: Self = Self(1.0);
             #[doc = " `raw` clamped into the domain `0.0..=1.0`: `raw` itself where it is valid, else the nearer end."]
             #[doc = ""]
@@ -3683,6 +3867,15 @@ mod __share {
                 }
                 else {
                     core::panic!("Share: value not in 0.0..=1.0")
+                };
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: f64) -> Result<Self, f64> {
+                return if it >= 0.0 && it <= 1.0 {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
                 };
             }
             #[must_use]
@@ -4592,6 +4785,11 @@ mod __share {
                 return self.0;
             }
         }
+        impl Bounded for Share {
+            const DOMAIN: &'static str = "0.0..=1.0";
+            const MIN: Self = Self(0.0);
+            const MAX: Self = Self(1.0);
+        }
         impl TryMap for Share {}
         impl Map for Share {}
         impl CoreFloat for Share {
@@ -4643,6 +4841,73 @@ mod __tag {
 
     #[allow(unused_imports)]
     use super::*;
+    #[doc = " A literal that [`Tag`]'s validation admits; only its literal check builds one."]
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    pub(super) struct __TagLiteral(&'static str);
+
+    #[doc = " Builds a [`Tag`] from a constant checked at compile time: an invalid value is a compile error."]
+    #[doc = ""]
+    #[doc = " `tag!(value)` checks it in a `const` item, checked by `cargo check`; `tag!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[allow(unused_macros)]
+    macro_rules! tag {
+        (const $value: expr) => {{
+            let value = Tag::__typekin_literal_proven(
+                const {
+                    match Tag::__typekin_literal($value) {
+                        ::core::option::Option::Some(proof) => proof,
+                        ::core::option::Option::None => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Tag: literal rejected by len: ",
+                                ::core::stringify!($value)
+                            ),
+                        ),
+                    }
+                },
+            );
+            value.__typekin_lit_c2e85b1e09e6dc9c();
+            value
+        }};
+        ($value: expr) => {{
+            const _: () = {
+                match Tag::__typekin_literal($value) {
+                    ::core::option::Option::Some(proof) => proof,
+                    ::core::option::Option::None => ::core::panic!(
+                        "{}",
+                        ::core::concat!(
+                            "Tag: literal rejected by len: ",
+                            ::core::stringify!($value)
+                        ),
+                    ),
+                };
+            };
+            let value = Tag::__typekin_literal_proven(
+                const {
+                    match Tag::__typekin_literal($value) {
+                        ::core::option::Option::Some(proof) => proof,
+                        ::core::option::Option::None => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Tag: literal rejected by len: ",
+                                ::core::stringify!($value)
+                            ),
+                        ),
+                    }
+                },
+            );
+            value.__typekin_lit_c2e85b1e09e6dc9c();
+            value
+        }};
+    }
+    #[allow(unused_imports)]
+    pub(crate) use tag;
+    impl Tag {
+        #[doc(hidden)]
+        #[inline(always)]
+        pub const fn __typekin_lit_c2e85b1e09e6dc9c(&self) {}
+    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     const _: () = {
@@ -4681,6 +4946,35 @@ mod __tag {
             #[inline(always)]
             pub fn into_inner(self) -> String {
                 return self.0;
+            }
+        }
+        impl Tag {
+            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" validation admits it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub const fn __typekin_literal(
+                value: &'static str
+            ) -> Option<__TagLiteral> {
+                return if 1 <= value.len() && value.len() <= 8 {
+                    Some(__TagLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[doc = r" The literal macro's value, built from a proof without"]
+            #[doc = r" validation; debug builds still check it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub fn __typekin_literal_proven(proof: __TagLiteral) -> Self {
+                debug_assert!(
+                    Self::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return Self(String::from(proof.0));
             }
         }
         impl Typekin for Tag {
@@ -4844,7 +5138,11 @@ mod __tag {
     };
 }
 #[allow(unused_imports)]
+use __tag::__TagLiteral;
+#[allow(unused_imports)]
 use __tag::Tag;
+#[allow(unused_imports)]
+use __tag::tag;
 
 #[doc(hidden)]
 mod __window {
@@ -4952,6 +5250,35 @@ mod __window {
                 return Ok(Self(value));
             }
         }
+        impl Window {
+            #[doc = r" The domain, as written."]
+            pub const DOMAIN: &'static str = "1..=60";
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self(Duration::from_secs(1));
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self(Duration::from_secs(60));
+            #[doc = " The duration of `count` secs clamped into the domain `1..=60`: `count` itself where it is valid, else the nearer end."]
+            #[doc = ""]
+            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_count_clamped(count: u64) -> Self {
+                let count = if count < 1 {
+                    1
+                }
+                else if count > 60 {
+                    60
+                }
+                else {
+                    count
+                };
+                debug_assert!(
+                    ((count >= (1)) && (count <= (60))),
+                    "typekin clamp violated",
+                );
+                return Self(Duration::from_secs(count));
+            }
+        }
         impl Typekin for Window {
             type Raw = Duration;
             type Error = Duration;
@@ -4982,6 +5309,11 @@ mod __window {
             fn raw(self) -> Duration {
                 return self.0;
             }
+        }
+        impl Bounded for Window {
+            const DOMAIN: &'static str = "1..=60";
+            const MIN: Self = Self(Duration::from_secs(1));
+            const MAX: Self = Self(Duration::from_secs(60));
         }
         impl UnitDuration for Window {
             type CountError = u64;
@@ -5181,6 +5513,8 @@ mod __perm {
         }
         trait Make: Seal {
             fn make(self) -> PermValue;
+
+            fn try_make(self) -> Result<PermValue, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -5204,12 +5538,22 @@ mod __perm {
                 let raw = <Self as Seal>::conv_perm_value(self);
                 return PermValue::_or_panic(raw);
             }
+            #[inline(always)]
+            fn try_make(self) -> Result<PermValue, u8> {
+                let raw = <Self as Seal>::conv_perm_value(self);
+                return PermValue::_try_make(raw);
+            }
         }
         impl Make for PermValue {
             #[inline(always)]
             fn make(self) -> PermValue {
                 let raw = <Self as Seal>::conv_perm_value(self);
                 return PermValue::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<PermValue, u8> {
+                let raw = <Self as Seal>::conv_perm_value(self);
+                return PermValue::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -5224,6 +5568,11 @@ mod __perm {
             fn make(self) -> PermValue {
                 let raw = <Self as Seal>::conv_perm_value(self);
                 return PermValue::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<PermValue, u8> {
+                let raw = <Self as Seal>::conv_perm_value(self);
+                return PermValue::_try_make(raw);
             }
         }
         impl Math for u8 {}
@@ -5436,6 +5785,14 @@ mod __perm {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<PermValue, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u8) -> PermValue {
@@ -5545,6 +5902,10 @@ mod __perm {
             #[inline(always)]
             pub(self) const fn _or_panic(it: u8) -> Self {
                 return Self(it);
+            }
+            #[inline(always)]
+            pub(self) const fn _try_make(it: u8) -> Result<Self, u8> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc(hidden)]
             pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);

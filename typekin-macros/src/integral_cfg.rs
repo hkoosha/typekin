@@ -2770,6 +2770,9 @@ pub(crate) enum IntegralName {
     OrPanic,
     /// `_or_err`: validates an operation's `Option` of a raw result.
     OrErr,
+    /// `_try_make`: validates a friend's raw value and reports a
+    /// rejection, where `make` panics on it (`Make::try_make`).
+    TryMakeFriendFn,
     /// `into_{type}`: a lossless conversion.
     Into(Num),
     /// `try_into_{type}`: a checked conversion.
@@ -2812,6 +2815,9 @@ pub(crate) enum IntegralName {
     TypekinImplied(usize),
     /// `_typekin_{n}`: the constructor of the `n`th `typekin` friend.
     TypekinFn(usize),
+    /// `_typekin_try_{n}`: its constructor reporting a rejection, where
+    /// `_typekin_{n}` panics on it.
+    TypekinTryFn(usize),
     /// `__TYPEKIN_REFINE_PROOF`: the proof that `refine`'s callbacks reject
     /// every value its set admits outside `domain`.
     RefineProof,
@@ -2886,6 +2892,7 @@ impl NameKey for IntegralName {
             Self::TryOfFn => "try_of".to_string(),
             Self::OrPanic => "_or_panic".to_string(),
             Self::OrErr => "_or_err".to_string(),
+            Self::TryMakeFriendFn => "_try_make".to_string(),
             Self::Into(target) => format!("into_{}", target.name()),
             Self::TryInto(target) => format!("try_into_{}", target.name()),
             Self::BitPart(part, index) => {
@@ -2921,6 +2928,7 @@ impl NameKey for IntegralName {
                 format!("__TYPEKIN_IMPLIED_{index}")
             }
             Self::TypekinFn(index) => format!("_typekin_{index}"),
+            Self::TypekinTryFn(index) => format!("_typekin_try_{index}"),
             Self::RefineProof => "__TYPEKIN_REFINE_PROOF".to_string(),
             Self::FirstConst => "FIRST".to_string(),
             Self::MinConst => "MIN".to_string(),

@@ -38,6 +38,13 @@ fn main() {
         Expiry::try_from_count(86_401).is_err()
     );
 
+    assert_eq!(Timeout::MIN.get(), Duration::from_millis(1));
+    assert_eq!(Timeout::MAX.count(), 300_000);
+    assert_eq!(Timeout::DOMAIN, "1..=300_000");
+    let clamped = Timeout::from_count_clamped(400_000);
+    assert_eq!(clamped, Timeout::MAX);
+    println!("400000 clamped into {}: {clamped} ms", Timeout::DOMAIN);
+
     serde_test::assert_tokens(&timeout, &[serde_test::Token::U64(500)]);
     serde_test::assert_de_tokens_error::<Timeout>(
         &[serde_test::Token::U64(500_000)],

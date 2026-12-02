@@ -23,6 +23,15 @@ mod proven {
     }
 
     #[test]
+    fn try_of_a_proven_source_is_ok() {
+        let percent = Percent::try_make(100).unwrap();
+
+        let byte = Byte::try_of(percent);
+
+        assert_eq!(byte.map(Byte::raw), Ok(100), "{percent:?}");
+    }
+
+    #[test]
     fn every_port_converts_into_a_positive() {
         for raw in u16::MIN..=u16::MAX {
             let Ok(port) = Port::try_make(raw)
@@ -197,6 +206,24 @@ mod typekin_friends {
 
         let _ = BitBuilt::of(raw);
     }
+
+    #[test]
+    fn try_of_reports_a_check_the_friend_does_not_imply() {
+        let three = small(3);
+
+        let sparse = Sparse::try_of(three);
+
+        assert_eq!(sparse.unwrap_err(), 3, "{three:?}");
+    }
+
+    #[test]
+    fn try_of_skips_a_check_the_friend_implies() {
+        let outside = small_outside(200);
+
+        let sparse = Sparse::try_of(outside);
+
+        assert_eq!(sparse.map(Sparse::raw), Ok(200), "{outside:?}");
+    }
 }
 
 /// `typekin` text friends trust the source's published literal domain.
@@ -237,6 +264,25 @@ mod typekin_text_friends {
         let shade = Shade::try_make(String::from("black")).unwrap();
 
         let _ = Pigment::of(shade);
+    }
+
+    #[test]
+    fn try_of_skips_what_the_source_implies() {
+        let outside = color_outside("purple");
+
+        let paint = Paint::try_of(outside);
+
+        assert!(paint.is_ok());
+        assert_eq!(paint.unwrap().as_str(), "purple");
+    }
+
+    #[test]
+    fn try_of_reports_an_invalid_value() {
+        let shade = Shade::try_make(String::from("black")).unwrap();
+
+        let pigment = Pigment::try_of(shade);
+
+        assert!(pigment.is_err());
     }
 }
 
