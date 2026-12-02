@@ -2,1148 +2,809 @@
 
 ## What this repository is
 
-`typekin` is a Rust 2024 workspace around a procedural-macro crate. It generates
-newtypes, capability protocols, and marker hierarchies. Wrappers are transparent
-by default:
+`typekin` is a Rust 2024 workspace around a procedural-macro crate. It generates newtypes, capability protocols, and
+marker hierarchies. Wrappers are transparent by default:
 
-- `integral` and its fixed-profile entry points `int`, `circular`, `delta`,
-  `sequential`, `wrapping`, `point`, `nominal`, `counter`, `limit`,
-  `saturating`, and `version`: integer newtypes, validation, conversions, math,
-  and bitwise operations.
-- `float` (and `point` on an `f32`/`f64` field): float newtypes sharing the
-  integral configuration, with float-correct NaN, totality, and conversion
-  semantics.
-- `bitflag`: a unit enum plus a generated `{Enum}Value` wrapper for combined or
-  unknown bits; the value type's name is configurable.
-- `packed`: a named-field struct as a transparent unsigned integer whose fields
-  are typed bit windows (`#[bits(LO..HI)]`, `#[bit(N)]`), with a generated
-  `{Type}Values` struct for `make` and `fields`.
-- `text`: validated text newtypes over a `String`, `Box<str>`, `Arc<str>`, or
-  `&'static str` (ADR 0056), using `std` or `alloc` paths as configured, with
-  literal domains, declarative constraints (`len`, `chars`, `forbid`, `allow`,
+- `integral` and its fixed-profile entry points `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
+  `nominal`, `counter`, `limit`, `saturating`, and `version`: integer newtypes, validation, conversions, math, and
+  bitwise operations.
+- `float` (and `point` on an `f32`/`f64` field): float newtypes sharing the integral configuration, with float-correct
+  NaN, totality, and conversion semantics.
+- `bitflag`: a unit enum plus a generated `{Enum}Value` wrapper for combined or unknown bits; the value type's name is
+  configurable.
+- `packed`: a named-field struct as a transparent unsigned integer whose fields are typed bit windows
+  (`#[bits(LO..HI)]`, `#[bit(N)]`), with a generated `{Type}Values` struct for `make` and `fields`.
+- `text`: validated text newtypes over a `String`, `Box<str>`, `Arc<str>`, or `&'static str` (ADR 0056), using `std` or
+  `alloc` paths as configured, with literal domains, declarative constraints (`len`, `chars`, `forbid`, `allow`,
   `case`), `parsed = T`, and a compile-time-checked literal macro.
-- `duration`: a `core::time::Duration` newtype held as a whole number of one
-  unit, its domain written in counts of that unit.
+- `duration`: a `core::time::Duration` newtype held as a whole number of one unit, its domain written in counts of that
+  unit.
 - `bytes`: a `[u8; N]` newtype written as fixed-width hex.
-- `tree`: sealed branch traits and zero-sized marker leaves; trees can also be
-  embedded in integral, bitflag, and text declarations.
-- `friends`: capability protocols and a generated `of` constructor that calls
-  the target's `of_parts`.
+- `tree`: sealed branch traits and zero-sized marker leaves; trees can also be embedded in integral, bitflag, and text
+  declarations.
+- `friends`: capability protocols and a generated `of` constructor that calls the target's `of_parts`.
 
-The public contract is the code generated for downstream crates. Treat
-compile-time diagnostics, generated trait implementations, ownership, layout,
-constness, and runtime cost as API behavior.
+The public contract is the code generated for downstream crates. Treat compile-time diagnostics, generated trait
+implementations, ownership, layout, constness, and runtime cost as API behavior.
 
 ## Repository map
 
 The repository is a Cargo workspace of three crates:
 
-- `typekin/`: the crate users depend on. It re-exports every macro of
-  `typekin-macros` and, with its `rt` feature, `typekin-rt` as `typekin::rt`.
-- `typekin-macros/`: the proc-macro crate, with its tests and examples. Every
-  `src/`, `examples/`, and `Cargo.toml` path below is relative to it.
-- `typekin-rt/`: the runtime traits that code generated with `rt` implements
-  (`no_std`).
+- `typekin/`: the crate users depend on. It re-exports every macro of `typekin-macros` and, with its `rt` feature,
+  `typekin-rt` as `typekin::rt`.
+- `typekin-macros/`: the proc-macro crate, with its tests and examples. Every `src/`, `examples/`, and `Cargo.toml` path
+  below is relative to it.
+- `typekin-rt/`: the runtime traits that code generated with `rt` implements (`no_std`).
 
-The workspace root holds the shared manifest and lock file, the docs (`*.md`,
-`adr/`, `arena/`), the `justfile`, and `target/`, with the fixture crates in
-`target/typekin-fixtures/`. Fixture crates depend on `typekin/` and carry an
-empty `[workspace]` table so they stay outside the workspace.
+The workspace root holds the shared manifest and lock file, the docs (`*.md`, `adr/`, `arena/`), the `justfile`, and
+`target/`, with the fixture crates in `target/typekin-fixtures/`. Fixture crates depend on `typekin/` and carry an empty
+`[workspace]` table so they stay outside the workspace.
 
 - `src/lib.rs`: proc-macro entry points.
-- `src/{integral,bitflag,packed,text,duration,bytes,friendship}.rs`: parsing and
-  emission for each macro family (`text_constraints.rs` holds text's declarative
-  constraints: their parsing, character sets, and emitted scan; `text_owner.rs`
-  its owners, `TextOwner`, with every capability that differs between them).
-  `src/integral.rs` holds the integral entry (`ekran`, `ekran_with`), the target
-  and storage model, and the emitter orchestration; its siblings hold the rest:
-  `integral_cfg.rs` (configuration, the wrapper-wide settings `WrapperWide`,
-  flags, resolution, the slot builder, and `translate`), `integral_compute.rs`
-  (`Maker::compute`: the one writer of an operation's computation),
-  `integral_friend.rs` (friend protocol and facet dispatch), `integral_impls.rs`
-  (trait and operator impls), `integral_items.rs` (inherent items),
-  `integral_forward.rs` (the emitter of the `core` forwards, integer and float,
-  from their rows), `integral_proof.rs` (closure-proof use and `prove`),
-  `integral_error.rs` (the error types of `error = Name`), `integral_within.rs`
-  (`Within` friends and the constants sources publish for them), and
-  `integral_rescale.rs` (`Rescale` friends; their map and hull check,
-  `integral_rescale_const.rs`, are compiled and emitted verbatim, as
-  `zz_domain_within_const.rs` is). `src/float.rs` holds the float-only
-  `impl Maker` emitters (the float constants, domain-decided queries, exponent
-  formatting, `Sum`/`Product`, `make_clamped`). `src/packed.rs` holds the packed
-  record: field windows, the `{Type}Values` struct and accessors, the validation
-  callback it hands `integral::ekran_with`, and the fit and `non_zero` proofs.
+- `src/{integral,bitflag,packed,text,duration,bytes,friendship}.rs`: parsing and emission for each macro family
+  (`text_constraints.rs` holds text's declarative constraints: their parsing, character sets, and emitted scan;
+  `text_owner.rs` its owners, `TextOwner`, with every capability that differs between them). `src/integral.rs` holds the
+  integral entry (`ekran`, `ekran_with`), the target and storage model, and the emitter orchestration; its siblings hold
+  the rest: `integral_cfg.rs` (configuration, the wrapper-wide settings `WrapperWide`, flags, resolution, the slot
+  builder, and `translate`), `integral_compute.rs` (`Maker::compute`: the one writer of an operation's computation),
+  `integral_friend.rs` (friend protocol and facet dispatch), `integral_impls.rs` (trait and operator impls),
+  `integral_items.rs` (inherent items), `integral_forward.rs` (the emitter of the `core` forwards, integer and float,
+  from their rows), `integral_proof.rs` (closure-proof use and `prove`), `integral_error.rs` (the error types of
+  `error = Name`), `integral_within.rs` (`Within` friends and the constants sources publish for them), and
+  `integral_rescale.rs` (`Rescale` friends; their map and hull check, `integral_rescale_const.rs`, are compiled and
+  emitted verbatim, as `zz_domain_within_const.rs` is). `src/float.rs` holds the float-only `impl Maker` emitters (the
+  float constants, domain-decided queries, exponent formatting, `Sum`/`Product`, `make_clamped`). `src/packed.rs` holds
+  the packed record: field windows, the `{Type}Values` struct and accessors, the validation callback it hands
+  `integral::ekran_with`, and the fit and `non_zero` proofs.
 - `src/marker_tree.rs`: standalone and embedded marker-tree generation.
 - `src/zz_runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
-- `src/zz_forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables
-  `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`, `CORE_ASCII`, and the float constants
-  `CORE_FLOAT_CONSTS`): every generated function that calls the primitive
-  function of its own name. The forward emitter and the runtime's primitive
-  layer build the functions from them, and `domain` typing reads which functions
-  an expression may apply.
-- `src/zz_cast.rs`: the bodies of the fallible `try_into_*` conversions (round
-  trip, sign, `2^bits` bounds per pointer width), which the integral wrappers
-  and the runtime's `TryIntoPrim` share.
-- `src/zz_flags.rs`: typed `with`/`without` flags: the `Flag` trait each
-  family's hand-written flag enum implements with its `FlagRow` table, the
-  `Flags` bitset, and the per-level `FlagSettings` with their `konst_*` settings
-  (`KonstFlags`) and removals.
-- `src/zz_names.rs`: generated-name tables: the `NameKey` trait each family's
-  key enum implements, the names a user chose (`Names`), and the defaults with
-  today's spans and collision rule (`ResolvedNames`).
-- `src/zz_lib.rs`: shared name tables (`Named`, `parse_choice`), validation and
-  construction emission (`Validation`, `Check`, `OnInvalid`, `unwrap_or_panic`),
-  constness (`Konst`, `Konsts`), list parsing (`Key`, `parse_inner`, and the
-  `Site` table of the keys a site rejects), item-shape, `repr`, and
-  function-removal (`Forward`, `Form`, `Removals`) helpers.
-- `src/zz_friend.rs`: the friend capability model (`Friend`, `Capability`) and
-  protocol emission (`Protocol`, `emit_protocol`) that integral, float, bitflag,
-  text, and `friends` share.
-- `src/zz_profile_integral.rs` and `src/zz_conv.rs`: the integral profile table
-  (`ProfileKind`, `PROFILES`), facet resolution, and operator-output conversion.
-- `src/zz_values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer
-  width (`Width`, `IntTy`, `by_width`, `pointer_width_cfg`), interval-set
-  (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name
-  (`FnName`) metadata.
+- `src/zz_forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`,
+  `CORE_ASCII`, and the float constants `CORE_FLOAT_CONSTS`): every generated function that calls the primitive function
+  of its own name. The forward emitter and the runtime's primitive layer build the functions from them, and `domain`
+  typing reads which functions an expression may apply.
+- `src/zz_cast.rs`: the bodies of the fallible `try_into_*` conversions (round trip, sign, `2^bits` bounds per pointer
+  width), which the integral wrappers and the runtime's `TryIntoPrim` share.
+- `src/zz_flags.rs`: typed `with`/`without` flags: the `Flag` trait each family's hand-written flag enum implements with
+  its `FlagRow` table, the `Flags` bitset, and the per-level `FlagSettings` with their `konst_*` settings (`KonstFlags`)
+  and removals.
+- `src/zz_names.rs`: generated-name tables: the `NameKey` trait each family's key enum implements, the names a user
+  chose (`Names`), and the defaults with today's spans and collision rule (`ResolvedNames`).
+- `src/zz_lib.rs`: shared name tables (`Named`, `parse_choice`), validation and construction emission (`Validation`,
+  `Check`, `OnInvalid`, `unwrap_or_panic`), constness (`Konst`, `Konsts`), list parsing (`Key`, `parse_inner`, and the
+  `Site` table of the keys a site rejects), item-shape, `repr`, and function-removal (`Forward`, `Form`, `Removals`)
+  helpers.
+- `src/zz_friend.rs`: the friend capability model (`Friend`, `Capability`) and protocol emission (`Protocol`,
+  `emit_protocol`) that integral, float, bitflag, text, and `friends` share.
+- `src/zz_profile_integral.rs` and `src/zz_conv.rs`: the integral profile table (`ProfileKind`, `PROFILES`), facet
+  resolution, and operator-output conversion.
+- `src/zz_values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`, `by_width`,
+  `pointer_width_cfg`), interval-set (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name (`FnName`)
+  metadata.
 - `src/zz_hide.rs`: `hide_in` parsing, path re-anchoring, and module wrapping.
-- `src/zz_lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export
-  shape, guard, and arms.
-- `src/zz_methods_text.rs`: text's methods as one table (`TextSite`), in groups
-  (`TextGroup`: every owner's reads, a `String`'s reads, its edits): the inline
-  forwards and the runtime's `Text`, `TextString`, and `TextEdit` defaults are
-  instances of it. `src/zz_methods_duration.rs` (the operations of `duration`
-  and the body of their `checked_*` forms) and `src/zz_hex_bytes.rs` (the hex
-  codec of `bytes`) serve their families and the runtime's `UnitDuration` and
-  `HexBytes` the same way, as `src/zz_methods_bitflag.rs` (the value type's
-  methods, the flag text grammar, and the iterators) serves `bitflag` and the
-  runtime's `FlagSet` and `rt::flags`.
-- `src/zz_rt.rs`: the runtime of `with = rt` (ADR 0051): its path (`Rt`), the
-  failure kinds its `Messages` holds (`RUNTIME_FAILURES`), the base trait impl
-  every family shares (`BaseParts`), and the published domain constants
-  (`DomainConsts`) that the inherent `MIN`, `MAX`, and `DOMAIN` and the
-  runtime's `Bounded` are both written from. `src/zz_rt_rows.rs` places each
-  forward row in one primitive trait and its wrapper trait (`ROW_TRAITS`);
-  `src/zz_rt_engines.rs` names the proof engines' items in the runtime and emits
-  an `rt` target's imports of them. `src/zz_rt_gen.rs`, `src/zz_rt_gen_num.rs`
-  (the primitive layer `typekin::rt::num`), `src/zz_rt_gen_wrap.rs` (the wrapper
-  traits: `CoreInt`, …, `TryIntoPrim`, `Counter`, `Text`, `TextString`,
-  `TextEdit`), `src/zz_rt_gen_engines.rs` (`rt::within`, `rt::rescale`),
-  `src/zz_rt_gen_flags.rs` (`FlagEnum`, `FlagSet`, `rt::flags`), and
-  `src/zz_rt_gen_serde.rs` (`rt::serde`), all test-only, render
-  `typekin-rt/src/zz_gen_*.rs` from typekin's tables and files; the unit test
-  `src/unit/t_rt_gen.rs` fails when they are stale, and `just rt-gen` rewrites
-  them. Never edit the generated modules by hand.
-- `src/zz_domain.rs`: the `domain` expression language: its grammar, syntax, and
-  parser; `src/zz_domain_int.rs` probes zero, types, folds per pointer width,
-  normalizes, evaluates, and emits integer domains; `src/zz_domain_float.rs`
-  types, normalizes, probes, and emits float domains; `src/zz_domain_closure.rs`
-  proves operations closed over integer interval domains (closure proofs);
-  `src/zz_domain_within.rs` reduces integer domains to residue-class forms for
-  `Within` proofs, and `src/zz_domain_within_const.rs` holds their subset check,
-  which typekin both compiles and emits verbatim, so it stays plain stable
-  `const fn` code.
-- `src/unit`: unit tests of what the public surface cannot show (diagnostics,
-  crate-private analysis, and token details; see "Tests and verification").
-- `src/e2e`: the `e2e` integration-test target (`Cargo.toml` `[[test]]`, root
-  `src/e2e/mod.rs`) and the default home for tests; it uses typekin as a
-  downstream crate does. It contains downstream behavior, allocation,
-  compile-time absence, fixture-crate (compile-fail, `no_std`, cross-crate,
-  32-bit, Miri), and assembly tests in `test_*.rs`, their fixtures in the
-  matching `fx_*.rs`, the assembly fixture crate's `asm_case_*.rs` modules, and
-  the shared helpers in `src/e2e/machinery/` (`asserts.rs`, `absent.rs`,
-  `alloc.rs`, `fixture.rs`, `asm.rs`, …).
-- `examples/`: small source examples and checked-in `_exp.rs` expansions. Do not
-  edit `_exp.rs` files directly; regenerate one with its `just <name>-expand`
-  target (`expandem --fix`), then run `cargo +nightly fmt`, because the
-  checked-in files are rustfmt-formatted. Regenerating expansions is slow: do
-  not run `expandem` or the `*-expand` recipes to update `_exp.rs` files until
-  the user confirms that further development is done; until then, list the
+- `src/zz_lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
+- `src/zz_methods_text.rs`: text's methods as one table (`TextSite`), in groups (`TextGroup`: every owner's reads, a
+  `String`'s reads, its edits): the inline forwards and the runtime's `Text`, `TextString`, and `TextEdit` defaults are
+  instances of it. `src/zz_methods_duration.rs` (the operations of `duration` and the body of their `checked_*` forms)
+  and `src/zz_hex_bytes.rs` (the hex codec of `bytes`) serve their families and the runtime's `UnitDuration` and
+  `HexBytes` the same way, as `src/zz_methods_bitflag.rs` (the value type's methods, the flag text grammar, and the
+  iterators) serves `bitflag` and the runtime's `FlagSet` and `rt::flags`.
+- `src/zz_rt.rs`: the runtime of `with = rt` (ADR 0051): its path (`Rt`), the failure kinds its `Messages` holds
+  (`RUNTIME_FAILURES`), the base trait impl every family shares (`BaseParts`), and the published domain constants
+  (`DomainConsts`) that the inherent `MIN`, `MAX`, and `DOMAIN` and the runtime's `Bounded` are both written from.
+  `src/zz_rt_rows.rs` places each forward row in one primitive trait and its wrapper trait (`ROW_TRAITS`);
+  `src/zz_rt_engines.rs` names the proof engines' items in the runtime and emits an `rt` target's imports of them.
+  `src/zz_rt_gen.rs`, `src/zz_rt_gen_num.rs` (the primitive layer `typekin::rt::num`), `src/zz_rt_gen_wrap.rs` (the
+  wrapper traits: `CoreInt`, …, `TryIntoPrim`, `Counter`, `Text`, `TextString`, `TextEdit`), `src/zz_rt_gen_engines.rs`
+  (`rt::within`, `rt::rescale`), `src/zz_rt_gen_flags.rs` (`FlagEnum`, `FlagSet`, `rt::flags`), and
+  `src/zz_rt_gen_serde.rs` (`rt::serde`), all test-only, render `typekin-rt/src/zz_gen_*.rs` from typekin's tables and
+  files; the unit test `src/unit/t_rt_gen.rs` fails when they are stale, and `just rt-gen` rewrites them. Never edit the
+  generated modules by hand.
+- `src/zz_domain.rs`: the `domain` expression language: its grammar, syntax, and parser; `src/zz_domain_int.rs` probes
+  zero, types, folds per pointer width, normalizes, evaluates, and emits integer domains; `src/zz_domain_float.rs`
+  types, normalizes, probes, and emits float domains; `src/zz_domain_closure.rs` proves operations closed over integer
+  interval domains (closure proofs); `src/zz_domain_within.rs` reduces integer domains to residue-class forms for
+  `Within` proofs, and `src/zz_domain_within_const.rs` holds their subset check, which typekin both compiles and emits
+  verbatim, so it stays plain stable `const fn` code.
+- `src/unit`: unit tests of what the public surface cannot show (diagnostics, crate-private analysis, and token details;
+  see "Tests and verification").
+- `src/e2e`: the `e2e` integration-test target (`Cargo.toml` `[[test]]`, root `src/e2e/mod.rs`) and the default home for
+  tests; it uses typekin as a downstream crate does. It contains downstream behavior, allocation, compile-time absence,
+  fixture-crate (compile-fail, `no_std`, cross-crate, 32-bit, Miri), and assembly tests in `test_*.rs`, their fixtures
+  in the matching `fx_*.rs`, the assembly fixture crate's `asm_case_*.rs` modules, and the shared helpers in
+  `src/e2e/machinery/` (`asserts.rs`, `absent.rs`, `alloc.rs`, `fixture.rs`, `asm.rs`, …).
+- `examples/`: small source examples and checked-in `_exp.rs` expansions. Do not edit `_exp.rs` files directly;
+  regenerate one with its `just <name>-expand` target (`expandem --fix`), then run `cargo +nightly fmt`, because the
+  checked-in files are rustfmt-formatted. Regenerating expansions is slow: do not run `expandem` or the `*-expand`
+  recipes to update `_exp.rs` files until the user confirms that further development is done; until then, list the
   expansions a change makes stale.
-- `README.md`: practical public usage documentation. Modify it only when the
-  user explicitly asks to change that README.
+- `README.md`: practical public usage documentation. Modify it only when the user explicitly asks to change that README.
 - `PHILOSOPHY.md`: the project's design principles and intentional tradeoffs.
 - `arena/`: investigations and reference material, not the public API contract.
 - `justfile`: development and expansion recipes; some run mutating formatters.
 
 ## Development rules
 
-- Never change git state, except to merge the work of several sub-agents
-  (below). The user owns the repository's history, index, and branches: they
-  review the working tree and decide what to stage and commit. Agents may query
-  git (`status`, `log`, `diff`, `show`, `blame`, `ls-files`, …) but never run a
-  command that changes the repository, its index, refs, worktrees, stashes,
-  remotes, or configuration: no `add`, `commit`, `rm`, `mv`, `restore`,
-  `checkout`, `switch`, `reset`, `stash`, `merge`, `rebase`, `cherry-pick`,
-  `branch`, `tag`, `worktree`, `config`, `fetch`, `pull`, or `push`. Edit,
-  create, and delete files in the working tree with ordinary file operations,
-  and leave staging and committing to the user.
-- Exception: when changing git state helps merge the work of multiple
-  sub-agents, it is allowed. For example, sub-agents may each work in their own
-  `worktree` or branch, commit there, and the coordinating agent may `merge`,
-  `cherry-pick`, or `rebase` their results to combine them. Never `push` or
-  `fetch`, and never rewrite or discard the user's own commits, branches,
-  stashes, or uncommitted changes. When the merge is done, bring the combined
-  result into the user's working tree as uncommitted changes and remove the
-  temporary worktrees and branches, so staging and committing stay with the
-  user.
+- Never change git state, except to merge the work of several sub-agents (below). The user owns the repository's
+  history, index, and branches: they review the working tree and decide what to stage and commit. Agents may query git
+  (`status`, `log`, `diff`, `show`, `blame`, `ls-files`, …) but never run a command that changes the repository, its
+  index, refs, worktrees, stashes, remotes, or configuration: no `add`, `commit`, `rm`, `mv`, `restore`, `checkout`,
+  `switch`, `reset`, `stash`, `merge`, `rebase`, `cherry-pick`, `branch`, `tag`, `worktree`, `config`, `fetch`, `pull`,
+  or `push`. Edit, create, and delete files in the working tree with ordinary file operations, and leave staging and
+  committing to the user.
+- Exception: when changing git state helps merge the work of multiple sub-agents, it is allowed. For example, sub-agents
+  may each work in their own `worktree` or branch, commit there, and the coordinating agent may `merge`, `cherry-pick`,
+  or `rebase` their results to combine them. Never `push` or `fetch`, and never rewrite or discard the user's own
+  commits, branches, stashes, or uncommitted changes. When the merge is done, bring the combined result into the user's
+  working tree as uncommitted changes and remove the temporary worktrees and branches, so staging and committing stay
+  with the user.
 - Keep public documentation practical, concise, and code-first.
-- Preserve the optimized assembly comparison for changes that claim runtime
-  erasure. The full `e2e` test set includes optimized comparisons and
-  unoptimized negative controls; compilation or `#[inline]` alone is not proof.
-- Favor explicit capabilities, ownership, and constness. Reuse shared parsing
-  and emission machinery rather than adding parallel syntax or generators.
+- Preserve the optimized assembly comparison for changes that claim runtime erasure. The full `e2e` test set includes
+  optimized comparisons and unoptimized negative controls; compilation or `#[inline]` alone is not proof.
+- Favor explicit capabilities, ownership, and constness. Reuse shared parsing and emission machinery rather than adding
+  parallel syntax or generators.
 - Do not create macros solely to reduce repetition.
-- Inspect generated code with `expandem` (from the `expandem` crate; `just init`
-  installs it), not `cargo expand`. `expandem <file> 'typekin::**'` expands only
-  typekin's macros in that source file and leaves Rust's, serde's, and every
-  other macro as written, so the output shows exactly what typekin generates;
-  `--fix` simplifies it for reading, as the `*-expand` recipes do. Items
-  declared inside function bodies stay unexpanded. To show that a change leaves
-  generated code alone, diff the `expandem` output of every `src/e2e` file with
-  a typekin attribute before and after; differences in trailing commas and
-  spacing don't count. Use `cargo expand` only when another macro's expansion
+- Inspect generated code with `expandem` (from the `expandem` crate; `just init` installs it), not `cargo expand`.
+  `expandem <file> 'typekin::**'` expands only typekin's macros in that source file and leaves Rust's, serde's, and
+  every other macro as written, so the output shows exactly what typekin generates; `--fix` simplifies it for reading,
+  as the `*-expand` recipes do. Items declared inside function bodies stay unexpanded. To show that a change leaves
+  generated code alone, diff the `expandem` output of every `src/e2e` file with a typekin attribute before and after;
+  differences in trailing commas and spacing don't count. Use `cargo expand` only when another macro's expansion
   matters.
 
 ## Design rules
 
 ### Preserve invariants on every path
 
-- Generated constructors and transformations must not produce an invalid wrapper
-  through their ordinary safe API. Validate ordinary ingress and value-changing
-  results, including friend construction, operators, parsing, and
+- Generated constructors and transformations must not produce an invalid wrapper through their ordinary safe API.
+  Validate ordinary ingress and value-changing results, including friend construction, operators, parsing, and
   deserialization. An unchanged clone of a valid value need not revalidate.
-- Integral ANDs its `domain` expression (checked first) with its `valid`
-  callbacks; text treats `valid` callbacks and literal `domain` membership as
-  alternatives, and ANDs its declarative constraints (`len`, `chars`,
-  `forbid`/`allow`, `case`; ADR 0045) and `parsed = T` (ADR 0046) with the
-  callbacks, in that order; `domain` excludes them all.
-- Every message typekin generates is `{static}` or `{static}: {context}` (ADR
-  0035). The static part is a literal built at expansion by `zz_lib::Messages`:
-  `{Type}: {subject} {verdict}`, the subject a `zz_lib::Failure` row and the
-  verdict the validation as written (`not in {domain}`,
-  `rejected by {callbacks}`, both, a text set with members in `str` `Debug`
-  form, packed's own). `noun = "..."` replaces `{Type}: value` in the ingress
-  (`Value`) message and `{Type}` in the others; `message = "..."` replaces the
-  whole ingress message. Both are wrapper-wide (integral and its entry points,
-  float, text, packed, duration, bytes, and the bitflag root, which forwards
-  them) and rejected in facets and `integral = [..]`. Every runtime panic is the
-  static part alone, never formatted and never carrying the value; code typekin
-  emits writes it with `zz_lib::panic_with` (braces escaped, typekin's edition),
-  not `panic!("{}", ..)`, which keeps a formatting argument in the code. Code in
-  `typekin-rt` panics with `rt::fail(Self::MESSAGES.kind)`, an `Option::expect`
-  on `None`: core prints the `&str` in its cold `expect_failed`, and the call
-  site holds no `Display` (ADR 0051). Context is only appended after `:`
-  (`Messages::head`): the value, then a text callback's reason. The error's
-  `Display` and typekin's Serde rejection append it, and the literal macro
-  appends the literal's tokens (`{Type}: literal {verdict}: {tokens}`, a
-  `concat!`). Typekin's words never contain `'`, `"`, or a backtick (text set
-  members excepted); a `noun` or `message` holding one is rejected at the key.
-  Proof failures at const evaluation (`Within`, packed fit and `non_zero`, a
-  `lax` `typekin` source) follow the same format
-  (`Byte not within Positive: value not in 1..: 0`). Typekin's internal
-  invariant messages (`typekin … violated`) stay as they are.
-- `error = ()` is the default. `error = Name` (integral, float, the
-  fixed-profile entry points, `text`, `packed`, `duration`, `bytes`, bitflag's
-  `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where
-  there is validation and `Arithmetic` below `panic_at = anything` (variants
-  follow the configuration), replacing `Raw` in `try_make`, `try_map`, `try_of`
-  and the friend `Make::try_make`, and `Option<Raw>` in operator results; a
-  zero-sized `{Type}ParseError` as `FromStr::Err`; text's own `Name` is
-  zero-sized, except beside a `valid = check -> Reason` callback
-  (`fn(&str) -> Result<(), Reason>`, `Reason: Display`), declarative
-  constraints, or `parsed`: then an enum of what failed (`Length`,
-  `Chars`/`Forbid`/`Case` with the character and its offset, `Parse(T::Err)`,
-  `Invalid` beside a `bool` callback, `Rejected(Reason)`), and carrying a reason
-  or `T::Err` is the one exception to "no `Result` may grow". `try_into_*` and
-  `TryInto` keep `()`. No `Result` may grow: a payload is never wider than the
-  raw type, and a payload-free error is zero-sized. Each error has `message()`
-  (const like `try_make`), `Display` (`message()`, then `:` and the value or
-  reason), and `core::error::Error`, and is declared beside the item (outside
-  the lint scope) and re-exported under `hide_in`. A path, another type, or a
-  configuration that rejects nothing is an error.
-- The integral `domain` is a set expression (`(1..12 | 87..) & !{10} & !mul(3)`)
-  with no comparisons and no arithmetic; its EBNF grammar, the source of truth,
-  is the module doc of `zz_domain.rs`. Typekin parses it untyped, resolves it
-  where the value type is known (`integral::ekran`, `ekran_with`,
-  `bitflag::Maker::ekran`), folds out-of-range constants per pointer width, and
-  normalizes without ever adding a comparison. Domains admitting every value or
-  none are errors. NonZero storage is inferred only from an exact zero probe, so
-  validated construction never reaches the zero test of `NonZeroX::new` (or the
-  debug-build zero test before `new_unchecked`); keep the probe and the emitter
-  on the same resolved tree.
-- `refine = SET` (integral, fixed-profile entry points, bitflag's
-  `integral = [..]`; floats, facets, `text`, and `packed` reject it; it needs a
-  `domain`) is the accepted domain, and `domain` is then the API domain (ADR
-  0041). Expansion checks that `refine` lies in `domain` at every pointer width
-  with the shared `Form` subset check (`check_refines`) and fails with a
-  counterexample. `refine = [domain = SET, valid = CALLBACKS]` adds callbacks
-  only the accepted domain runs, after the root's (`SET` defaults to `domain`):
-  its set may then reach outside `domain`, and a hidden constant rustc evaluates
-  (non-generic: `cargo check`; generic: in each constructor) calls those
-  callbacks on each such value (`refine_escapes`, at most 65536 per width) and
-  fails with the first they accept. `ValidationCfg`'s accessors (`callbacks`
-  included) describe the accepted domain: validation, failure messages, closure
-  proofs and `check_free`, storage, `FIRST`, `next`, `MIN`, and `MAX` follow it.
-  `api_view` and the `api_*` accessors describe the API domain: the published
-  `Within` constants, `Maker::held`, `prove`, and the "Cannot fail validation"
-  doc lines follow it (`Maker::on_api`).
-- Closure proofs (`zz_domain_closure`) decide at expansion time that an
-  operation on valid operands always yields a valid result, at every pointer
-  width. Only integer domains whose values are a union of intervals at every
-  width, without `valid` callbacks, qualify: plain intervals, or holes and
-  lenses whose exact form has modulus 1 (ADR 0003 E15; periodic atoms such as
-  `mul` stay ineligible). Every proof step needs written evidence (an
-  unevidenced step is `Closure::Unevidenced`, not proven). The `proven` flag is
-  on by default for every integer; a domain qualifies when it has at most 8
-  intervals at every width (`DEFAULT_BUDGET`), or 16 (`MAX_BUDGET`) with an
-  explicit `with = proven` or `prove = [...]`. `prove = [...]` lists operations
-  that must be proven: expansion fails with a counterexample when one is not
-  (beside `without = proven` it is an error). `Neg`/`abs`'s structural proofs
-  don't depend on the flag. Proven results construct through `_proven`, which
-  skips validation in release builds, and a proof also removes checks the domain
-  makes impossible (`check_free`: `sequential` overflow tests, division by zero
-  when the domain excludes zero), so a wrong proof stores an invalid value, or
-  reaches undefined behavior under `unsafe_code = allow`: keep proofs sound
-  over-approximations, keep the exhaustive `u8`/`i8` soundness tests, and keep
-  `_proven`'s `debug_assert!`. A proof for same-type operands applies only to
-  the same-type impls. Proven items carry a generated "Cannot fail validation"
-  doc line, only where the proof also holds over the API domain (`domain`),
-  which it names.
-- `Within` friends (`_(Source) -> Within`, `zz_domain_within`) construct without
-  validation once a proof shows every source value in the target's domain. Every
-  integral wrapper, bitflag value types included, publishes hidden versioned
-  constants (`__TYPEKIN_WITHIN_V1_*`: raw type, per-width form or why it has
-  none, an 8-bit validation table, all of the API domain `domain`, never
-  `refine`) unless `without = within_source`. A target proves each wrapper
-  source in an associated constant rustc evaluates: the source's table against
-  the target's own validation when both are const-callable, else the two forms
-  with the shared subset check. Non-generic targets force it during
-  `cargo check`; generic ones in the friend's conversion, so where it is
-  instantiated. Primitive sources are decided at expansion. A friend that is no
-  typekin type proves itself through one it converts into:
-  `_(Foo) via Bar -> Within` converts with `Into<Bar>` and reads `Bar`'s raw
-  value; `Bar`'s proof (wrapper or primitive) decides (ADR 0042). Forms must be
-  exact: a source's holds every value it can hold (every raw value with a
-  visible field), a target's only valid ones; keep the forms, the tables, and
-  `contains` agreeing and the differential tests exhaustive. Proven values
-  construct through `_within`, which keeps a `debug_assert!`, so a wrong proof
-  can break the domain invariant.
-- `Rescale` friends (`_(Source) -> Rescale`, ADR 0049) map the source's hull
-  linearly onto the target's and construct through `_rescaled`, which keeps a
-  `debug_assert!`. Both hulls must be one interval at every pointer width: the
-  target's and a primitive source's are decided at expansion, a wrapper source's
-  from its published `Within` form in an associated constant rustc evaluates
-  (forced like a `Within` proof). Rounding is the wrapper-wide `round`
-  (`half_away` by default); the map is exact for every integer type up to
-  `u128`/`i128` (a 256-bit product where a span exceeds 64 bits). A target with
-  `refine`, callbacks, or holes, and float sources and targets are errors.
-  `Rescale` grants no `Make`.
-- `make_clamped` and `from_f64_clamped` (flags `fn_make_clamped`,
-  `fn_from_f64_clamped`, on by default) exist where the accepted domain is one
-  interval at every pointer width (floats: `ResolvedFloatDomain::interval`, NaN
-  excluded; `from_f64_clamped` is integer-only); the default drops them
-  elsewhere and an explicit `with` is an error. `nominal`, circular profiles,
-  and bitflag value types (unless asked) have none. They build without
-  validation behind a `debug_assert!`; float `make_clamped` panics on NaN, so
-  `panic_at` below `anything` leaves it out.
-- Every validated integral, float, and bitflag value type with a const
-  `try_make` gets a literal macro named after the snake-cased type (`lit_name`
-  overrides; `without = lit_macro` removes it). `name!(v)` checks `v` in a
-  block-level `const` item (reported by `cargo check`); `name!(const v)` uses an
-  inline `const` block for generic contexts. Below `pub` the macro is a
-  `macro_rules!` made path-addressable by a `use`; `pub` types export it with
-  `#[macro_export]` under a mangled name and re-export it beside the type
-  (absolute paths to macro-expanded exports are rejected by rustc). The
-  expansion names the type as written unless `lit_path` gives a crate-relative
-  path; a hidden guard method rejects a different type of the same name. Names
-  that are keywords or shadow prelude macros are rejected.
-- Text gets one too (ADR 0053), by default where its whole validation is
-  typekin's const code (a literal `domain` or declarative constraints) and
-  `konst_text_access` is on; `valid` callbacks leave it off (explicit
-  `with = lit_macro`: rustc reports a non-const callback), and `parsed` or
-  `konst = none` with it is an error. `name!("lit")` is an expression, not a
-  constant: the hidden `const fn` check (`__typekin_literal`, validating as
-  `try_make` does, a reason forgotten rather than dropped) returns
-  `Option<__{Type}Literal>`, a proof with a private field declared beside the
-  type; a `const _` item checks it for `cargo check`, an inline `const` block
-  yields it, and `__typekin_literal_proven` builds the owner from it behind a
-  `debug_assert!`: at runtime, or for a `&'static str` text as a `const fn` (by
+- Integral ANDs its `domain` expression (checked first) with its `valid` callbacks; text treats `valid` callbacks and
+  literal `domain` membership as alternatives, and ANDs its declarative constraints (`len`, `chars`, `forbid`/`allow`,
+  `case`; ADR 0045) and `parsed = T` (ADR 0046) with the callbacks, in that order; `domain` excludes them all.
+- Every message typekin generates is `{static}` or `{static}: {context}` (ADR 0035). The static part is a literal built
+  at expansion by `zz_lib::Messages`: `{Type}: {subject} {verdict}`, the subject a `zz_lib::Failure` row and the verdict
+  the validation as written (`not in {domain}`, `rejected by {callbacks}`, both, a text set with members in `str`
+  `Debug` form, packed's own). `noun = "..."` replaces `{Type}: value` in the ingress (`Value`) message and `{Type}` in
+  the others; `message = "..."` replaces the whole ingress message. Both are wrapper-wide (integral and its entry
+  points, float, text, packed, duration, bytes, and the bitflag root, which forwards them) and rejected in facets and
+  `integral = [..]`. Every runtime panic is the static part alone, never formatted and never carrying the value; code
+  typekin emits writes it with `zz_lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which
+  keeps a formatting argument in the code. Code in `typekin-rt` panics with `rt::fail(Self::MESSAGES.kind)`, an
+  `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the call site holds no `Display`
+  (ADR 0051). Context is only appended after `:` (`Messages::head`): the value, then a text callback's reason. The
+  error's `Display` and typekin's Serde rejection append it, and the literal macro appends the literal's tokens
+  (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never contain `'`, `"`, or a backtick (text set
+  members excepted); a `noun` or `message` holding one is rejected at the key. Proof failures at const evaluation
+  (`Within`, packed fit and `non_zero`, a `lax` `typekin` source) follow the same format
+  (`Byte not within Positive: value not in 1..: 0`). Typekin's internal invariant messages (`typekin … violated`) stay
+  as they are.
+- `error = ()` is the default. `error = Name` (integral, float, the fixed-profile entry points, `text`, `packed`,
+  `duration`, `bytes`, bitflag's `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where there is
+  validation and `Arithmetic` below `panic_at = anything` (variants follow the configuration), replacing `Raw` in
+  `try_make`, `try_map`, `try_of` and the friend `Make::try_make`, and `Option<Raw>` in operator results; a zero-sized
+  `{Type}ParseError` as `FromStr::Err`; text's own `Name` is zero-sized, except beside a `valid = check -> Reason`
+  callback (`fn(&str) -> Result<(), Reason>`, `Reason: Display`), declarative constraints, or `parsed`: then an enum of
+  what failed (`Length`, `Chars`/`Forbid`/`Case` with the character and its offset, `Parse(T::Err)`, `Invalid` beside a
+  `bool` callback, `Rejected(Reason)`), and carrying a reason or `T::Err` is the one exception to "no `Result` may
+  grow". `try_into_*` and `TryInto` keep `()`. No `Result` may grow: a payload is never wider than the raw type, and a
+  payload-free error is zero-sized. Each error has `message()` (const like `try_make`), `Display` (`message()`, then `:`
+  and the value or reason), and `core::error::Error`, and is declared beside the item (outside the lint scope) and
+  re-exported under `hide_in`. A path, another type, or a configuration that rejects nothing is an error.
+- The integral `domain` is a set expression (`(1..12 | 87..) & !{10} & !mul(3)`) with no comparisons and no arithmetic;
+  its EBNF grammar, the source of truth, is the module doc of `zz_domain.rs`. Typekin parses it untyped, resolves it
+  where the value type is known (`integral::ekran`, `ekran_with`, `bitflag::Maker::ekran`), folds out-of-range constants
+  per pointer width, and normalizes without ever adding a comparison. Domains admitting every value or none are errors.
+  NonZero storage is inferred only from an exact zero probe, so validated construction never reaches the zero test of
+  `NonZeroX::new` (or the debug-build zero test before `new_unchecked`); keep the probe and the emitter on the same
+  resolved tree.
+- `refine = SET` (integral, fixed-profile entry points, bitflag's `integral = [..]`; floats, facets, `text`, and
+  `packed` reject it; it needs a `domain`) is the accepted domain, and `domain` is then the API domain (ADR 0041).
+  Expansion checks that `refine` lies in `domain` at every pointer width with the shared `Form` subset check
+  (`check_refines`) and fails with a counterexample. `refine = [domain = SET, valid = CALLBACKS]` adds callbacks only
+  the accepted domain runs, after the root's (`SET` defaults to `domain`): its set may then reach outside `domain`, and
+  a hidden constant rustc evaluates (non-generic: `cargo check`; generic: in each constructor) calls those callbacks on
+  each such value (`refine_escapes`, at most 65536 per width) and fails with the first they accept. `ValidationCfg`'s
+  accessors (`callbacks` included) describe the accepted domain: validation, failure messages, closure proofs and
+  `check_free`, storage, `FIRST`, `next`, `MIN`, and `MAX` follow it. `api_view` and the `api_*` accessors describe the
+  API domain: the published `Within` constants, `Maker::held`, `prove`, and the "Cannot fail validation" doc lines
+  follow it (`Maker::on_api`).
+- Closure proofs (`zz_domain_closure`) decide at expansion time that an operation on valid operands always yields a
+  valid result, at every pointer width. Only integer domains whose values are a union of intervals at every width,
+  without `valid` callbacks, qualify: plain intervals, or holes and lenses whose exact form has modulus 1 (ADR 0003 E15;
+  periodic atoms such as `mul` stay ineligible). Every proof step needs written evidence (an unevidenced step is
+  `Closure::Unevidenced`, not proven). The `proven` flag is on by default for every integer; a domain qualifies when it
+  has at most 8 intervals at every width (`DEFAULT_BUDGET`), or 16 (`MAX_BUDGET`) with an explicit `with = proven` or
+  `prove = [...]`. `prove = [...]` lists operations that must be proven: expansion fails with a counterexample when one
+  is not (beside `without = proven` it is an error). `Neg`/`abs`'s structural proofs don't depend on the flag. Proven
+  results construct through `_proven`, which skips validation in release builds, and a proof also removes checks the
+  domain makes impossible (`check_free`: `sequential` overflow tests, division by zero when the domain excludes zero),
+  so a wrong proof stores an invalid value, or reaches undefined behavior under `unsafe_code = allow`: keep proofs sound
+  over-approximations, keep the exhaustive `u8`/`i8` soundness tests, and keep `_proven`'s `debug_assert!`. A proof for
+  same-type operands applies only to the same-type impls. Proven items carry a generated "Cannot fail validation" doc
+  line, only where the proof also holds over the API domain (`domain`), which it names.
+- `Within` friends (`_(Source) -> Within`, `zz_domain_within`) construct without validation once a proof shows every
+  source value in the target's domain. Every integral wrapper, bitflag value types included, publishes hidden versioned
+  constants (`__TYPEKIN_WITHIN_V1_*`: raw type, per-width form or why it has none, an 8-bit validation table, all of the
+  API domain `domain`, never `refine`) unless `without = within_source`. A target proves each wrapper source in an
+  associated constant rustc evaluates: the source's table against the target's own validation when both are
+  const-callable, else the two forms with the shared subset check. Non-generic targets force it during `cargo check`;
+  generic ones in the friend's conversion, so where it is instantiated. Primitive sources are decided at expansion. A
+  friend that is no typekin type proves itself through one it converts into: `_(Foo) via Bar -> Within` converts with
+  `Into<Bar>` and reads `Bar`'s raw value; `Bar`'s proof (wrapper or primitive) decides (ADR 0042). Forms must be exact:
+  a source's holds every value it can hold (every raw value with a visible field), a target's only valid ones; keep the
+  forms, the tables, and `contains` agreeing and the differential tests exhaustive. Proven values construct through
+  `_within`, which keeps a `debug_assert!`, so a wrong proof can break the domain invariant.
+- `Rescale` friends (`_(Source) -> Rescale`, ADR 0049) map the source's hull linearly onto the target's and construct
+  through `_rescaled`, which keeps a `debug_assert!`. Both hulls must be one interval at every pointer width: the
+  target's and a primitive source's are decided at expansion, a wrapper source's from its published `Within` form in an
+  associated constant rustc evaluates (forced like a `Within` proof). Rounding is the wrapper-wide `round` (`half_away`
+  by default); the map is exact for every integer type up to `u128`/`i128` (a 256-bit product where a span exceeds 64
+  bits). A target with `refine`, callbacks, or holes, and float sources and targets are errors. `Rescale` grants no
+  `Make`.
+- `make_clamped` and `from_f64_clamped` (flags `fn_make_clamped`, `fn_from_f64_clamped`, on by default) exist where the
+  accepted domain is one interval at every pointer width (floats: `ResolvedFloatDomain::interval`, NaN excluded;
+  `from_f64_clamped` is integer-only); the default drops them elsewhere and an explicit `with` is an error. `nominal`,
+  circular profiles, and bitflag value types (unless asked) have none. They build without validation behind a
+  `debug_assert!`; float `make_clamped` panics on NaN, so `panic_at` below `anything` leaves it out.
+- Every validated integral, float, and bitflag value type with a const `try_make` gets a literal macro named after the
+  snake-cased type (`lit_name` overrides; `without = lit_macro` removes it). `name!(v)` checks `v` in a block-level
+  `const` item (reported by `cargo check`); `name!(const v)` uses an inline `const` block for generic contexts. Below
+  `pub` the macro is a `macro_rules!` made path-addressable by a `use`; `pub` types export it with `#[macro_export]`
+  under a mangled name and re-export it beside the type (absolute paths to macro-expanded exports are rejected by
+  rustc). The expansion names the type as written unless `lit_path` gives a crate-relative path; a hidden guard method
+  rejects a different type of the same name. Names that are keywords or shadow prelude macros are rejected.
+- Text gets one too (ADR 0053), by default where its whole validation is typekin's const code (a literal `domain` or
+  declarative constraints) and `konst_text_access` is on; `valid` callbacks leave it off (explicit `with = lit_macro`:
+  rustc reports a non-const callback), and `parsed` or `konst = none` with it is an error. `name!("lit")` is an
+  expression, not a constant: the hidden `const fn` check (`__typekin_literal`, validating as `try_make` does, a reason
+  forgotten rather than dropped) returns `Option<__{Type}Literal>`, a proof with a private field declared beside the
+  type; a `const _` item checks it for `cargo check`, an inline `const` block yields it, and `__typekin_literal_proven`
+  builds the owner from it behind a `debug_assert!`: at runtime, or for a `&'static str` text as a `const fn` (by
   `konst_try_make`), so `name!("lit")` is then a constant (ADR 0056).
-- Float domains use float constants (`fNN::MAX`, `fNN::consts::PI`, emitted
-  through `::core`). Ranges, rosters, and multiples reject NaN; complement is
-  taken within the type, so `!{0.5}` admits NaN. A domain that rejects NaN
-  (decided at parse time, type-independently) makes the type NaN-free: only
-  then, and only with a private value field, are `Eq`, `Ord`, and `Hash`
-  generated; explicitly requesting them otherwise is an error. `Hash` hashes
-  `to_bits()` and adds `+ 0.0` only when the domain admits both zeros. Float
-  divisors must be exact decimals. With a private value field, a `core_float`
-  query (`is_nan`, `is_normal`, …) returns a constant when every
-  sign-and-`FpCategory` class the domain may admit gives the same answer; keep
-  that analysis a sound over-approximation and keep the sampled soundness tests.
-- Infallible operators and untrusted friend construction panic on invalid
-  results. Integral `try_make`, `try_map`, and `try_of` return the rejected raw
-  value; `try_map` validates only the final mapped value, while `map` panics on
+- Float domains use float constants (`fNN::MAX`, `fNN::consts::PI`, emitted through `::core`). Ranges, rosters, and
+  multiples reject NaN; complement is taken within the type, so `!{0.5}` admits NaN. A domain that rejects NaN (decided
+  at parse time, type-independently) makes the type NaN-free: only then, and only with a private value field, are `Eq`,
+  `Ord`, and `Hash` generated; explicitly requesting them otherwise is an error. `Hash` hashes `to_bits()` and adds
+  `+ 0.0` only when the domain admits both zeros. Float divisors must be exact decimals. With a private value field, a
+  `core_float` query (`is_nan`, `is_normal`, …) returns a constant when every sign-and-`FpCategory` class the domain may
+  admit gives the same answer; keep that analysis a sound over-approximation and keep the sampled soundness tests.
+- Infallible operators and untrusted friend construction panic on invalid results. Integral `try_make`, `try_map`, and
+  `try_of` return the rejected raw value; `try_map` validates only the final mapped value, while `map` panics on
   failure.
-- `text` must not expose `DerefMut`, `AsMut<str>`, `&mut String`, or another
-  alias that can leave a live wrapper invalid, whatever its owner. Checked
-  mutation (a `String` text only: `map`, `+`, `try_push` …) consumes the
-  wrapper, mutates its `String`, validates, and returns `Result`; on error it
-  drops the candidate rather than returning or restoring the original. String
-  operations can still panic on invalid indices or UTF-8 boundaries.
-- A text's owner (`TextOwner`, ADR 0056) is decided once from the field type,
-  and every capability that differs is a row field or method of it, never a
-  `match` on the field type in an emitter: `Box<str>` and `Arc<str>` have no
-  edits, `capacity`, `into_bytes`, or `EMPTY`; `&'static str` is `Copy` and has
-  no `FromStr`, `try_from_str`, `From<&str>`, or `Deserialize` (Serde generates
-  `Serialize` only). What an owner cannot have is off by default, and an
-  explicit `with` of it (`from_str`, a `konst_*` the owner cannot make `const`:
-  `TextOwner::konst_refusal`) is an error at the flag. A `&'static str` text's
-  `try_make`, `is_valid`, `into_inner`, and literal constructor are `const` by
-  `konst_try_make` (stable, on under `konst = stable`), so its literal macro
-  yields a constant; `parsed` beside it is an error, a non-`const` callback
-  rustc's.
-- A text item's own `#[derive(Default)]` (written below the attribute; bare or
-  `core`/`std::default::Default`) is consumed (`zz_lib::take_derive`): a derive
-  inside the private module would build `""` without validation. typekin
-  generates `Default` as the owner's empty text without a runtime check, and
-  `pub const EMPTY: Self` where that is a constant (`String`, `&'static str`; a
-  `Box<str>` or `Arc<str>` `Default` allocates and is never `const`), decided at
-  expansion: allowed without validation or with a `domain` holding `""`, an
-  error at `Default` otherwise, and always an error with `valid` callbacks. For
-  those, the opt-in `with = default_or_panic` (instead of the derive) generates
-  a `Default` that runs the callbacks on `""` inline and panics on rejection,
-  without `EMPTY`; beside the derive or without callbacks it is an error.
-- An integral or float item's own `#[derive(Default)]` is consumed the same way
-  (`Cfg::derived_default`, checked in `settle_default` once the domain is
-  resolved): typekin generates `Default` from the primitive's default (`0`,
-  `+0.0`) without a runtime check and without bounds on generic parameters,
-  allowed when the domain admits zero at every pointer width and there are no
-  callbacks, an error at `Default` otherwise. With callbacks,
-  `with = default_or_panic` validates zero at runtime and panics; beside the
-  derive, without callbacks, with a domain rejecting zero, or below
-  `panic_at = anything` it is an error. A bitflag value type takes the flag
-  through its nested `integral = [..]`. Neither family gets a zero constant.
-- Every generated `Default` (text, integral, float) is a `const impl` by the
-  nightly-only `konst_default` (integral and text; text falls back to its `text`
-  master), so `konst = nightly` turns it on and the caller needs
-  `const_default`. Its validation is written inline, never through a helper
-  whose constness another flag decides.
-- The generated API cannot prevent direct access to a caller-declared public
-  field. Keep validated value fields private for an external invariant boundary.
-- `hide_in` is on by default for `integral` (and its profile entry points),
-  `text`, and the `bitflag` root: the item and its generated code move into a
-  private module (`__` + snake-cased name, or `hide_in = name`) that holds the
-  item first, then `use super::*` and the generated code, and `$vis use`
-  re-exports the type (bitflag: enum and value type). A private field is then
-  unreachable even from the defining module. The item's visibility is
-  re-anchored one level deeper (private → `pub(super)`), never widened.
-  `self::`/`super::` paths in the configuration and item gain one level, except
-  inside visibilities (`pub(in …)`): those stay as written, and each consumer
-  re-anchors them where its item lands (`inner_visibility`: hidden fields, tree
-  nodes; tree re-exports use them as written). String literals are not
-  rewritten, so non-doc `"super::…"` strings are rejected. `get_raw` and a
-  custom `_or_panic` need field access and are rejected while hidden.
-  `hide_in = none` restores the unhidden expansion exactly. Fn-local
-  declarations cannot see fn-local items from the module; that is rustc's error,
-  not a typekin diagnostic.
-- Integral `typekin` friends (`friend = typekin _(Source) -> Make`, also with
-  `Math` or `Bit`) take a typekin integral source: `Make` skips each conjunct of
-  the target's validation that the source's published domain implies (hidden
-  per-conjunct `__TYPEKIN_IMPLIED_{n}` constants) and validates the rest; with
-  `via Bar` the friend converts into `Bar` with `Into` and `Bar`'s published
-  domain is read. Text `typekin` friends (`-> Make` only, `Source` a typekin
-  text type) convert through `Source::into_inner`, then to the target's owner
-  (the private `TextOwnerInto`: moved for the same owner, else `From` or a copy
-  through `&str`; an owned source of a `&'static str` target fails a `const`
-  check on its published `__TYPEKIN_TEXT_V1_OWNER`), and skip the implied part
-  of validation when every literal of the source's domain
-  (`__TYPEKIN_TEXT_V1_VALUES`) lies in the target's literal domain, or when the
-  source's published length and characters (`__TYPEKIN_TEXT_V1_LENGTH`,
-  `__TYPEKIN_TEXT_V1_CHARS`) or literals satisfy the target's declarative
-  constraints (`__TYPEKIN_TEXT_IMPLIED_{n}`, evaluated by `cargo check`);
-  `parsed` and `valid` callbacks are never implied and still run. A `lax` source
-  fails to compile. A source holding an invalid value (built by the user's own
+- `text` must not expose `DerefMut`, `AsMut<str>`, `&mut String`, or another alias that can leave a live wrapper
+  invalid, whatever its owner. Checked mutation (a `String` text only: `map`, `+`, `try_push` …) consumes the wrapper,
+  mutates its `String`, validates, and returns `Result`; on error it drops the candidate rather than returning or
+  restoring the original. String operations can still panic on invalid indices or UTF-8 boundaries.
+- A text's owner (`TextOwner`, ADR 0056) is decided once from the field type, and every capability that differs is a row
+  field or method of it, never a `match` on the field type in an emitter: `Box<str>` and `Arc<str>` have no edits,
+  `capacity`, `into_bytes`, or `EMPTY`; `&'static str` is `Copy` and has no `FromStr`, `try_from_str`, `From<&str>`, or
+  `Deserialize` (Serde generates `Serialize` only). What an owner cannot have is off by default, and an explicit `with`
+  of it (`from_str`, a `konst_*` the owner cannot make `const`: `TextOwner::konst_refusal`) is an error at the flag. A
+  `&'static str` text's `try_make`, `is_valid`, `into_inner`, and literal constructor are `const` by `konst_try_make`
+  (stable, on under `konst = stable`), so its literal macro yields a constant; `parsed` beside it is an error, a
+  non-`const` callback rustc's.
+- A text item's own `#[derive(Default)]` (written below the attribute; bare or `core`/`std::default::Default`) is
+  consumed (`zz_lib::take_derive`): a derive inside the private module would build `""` without validation. typekin
+  generates `Default` as the owner's empty text without a runtime check, and `pub const EMPTY: Self` where that is a
+  constant (`String`, `&'static str`; a `Box<str>` or `Arc<str>` `Default` allocates and is never `const`), decided at
+  expansion: allowed without validation or with a `domain` holding `""`, an error at `Default` otherwise, and always an
+  error with `valid` callbacks. For those, the opt-in `with = default_or_panic` (instead of the derive) generates a
+  `Default` that runs the callbacks on `""` inline and panics on rejection, without `EMPTY`; beside the derive or
+  without callbacks it is an error.
+- An integral or float item's own `#[derive(Default)]` is consumed the same way (`Cfg::derived_default`, checked in
+  `settle_default` once the domain is resolved): typekin generates `Default` from the primitive's default (`0`, `+0.0`)
+  without a runtime check and without bounds on generic parameters, allowed when the domain admits zero at every pointer
+  width and there are no callbacks, an error at `Default` otherwise. With callbacks, `with = default_or_panic` validates
+  zero at runtime and panics; beside the derive, without callbacks, with a domain rejecting zero, or below
+  `panic_at = anything` it is an error. A bitflag value type takes the flag through its nested `integral = [..]`.
+  Neither family gets a zero constant.
+- Every generated `Default` (text, integral, float) is a `const impl` by the nightly-only `konst_default` (integral and
+  text; text falls back to its `text` master), so `konst = nightly` turns it on and the caller needs `const_default`.
+  Its validation is written inline, never through a helper whose constness another flag decides.
+- The generated API cannot prevent direct access to a caller-declared public field. Keep validated value fields private
+  for an external invariant boundary.
+- `hide_in` is on by default for `integral` (and its profile entry points), `text`, and the `bitflag` root: the item and
+  its generated code move into a private module (`__` + snake-cased name, or `hide_in = name`) that holds the item
+  first, then `use super::*` and the generated code, and `$vis use` re-exports the type (bitflag: enum and value type).
+  A private field is then unreachable even from the defining module. The item's visibility is re-anchored one level
+  deeper (private → `pub(super)`), never widened. `self::`/`super::` paths in the configuration and item gain one level,
+  except inside visibilities (`pub(in …)`): those stay as written, and each consumer re-anchors them where its item
+  lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports use them as written). String literals are not
+  rewritten, so non-doc `"super::…"` strings are rejected. `get_raw` and a custom `_or_panic` need field access and are
+  rejected while hidden. `hide_in = none` restores the unhidden expansion exactly. Fn-local declarations cannot see
+  fn-local items from the module; that is rustc's error, not a typekin diagnostic.
+- Integral `typekin` friends (`friend = typekin _(Source) -> Make`, also with `Math` or `Bit`) take a typekin integral
+  source: `Make` skips each conjunct of the target's validation that the source's published domain implies (hidden
+  per-conjunct `__TYPEKIN_IMPLIED_{n}` constants) and validates the rest; with `via Bar` the friend converts into `Bar`
+  with `Into` and `Bar`'s published domain is read. Text `typekin` friends (`-> Make` only, `Source` a typekin text
+  type) convert through `Source::into_inner`, then to the target's owner (the private `TextOwnerInto`: moved for the
+  same owner, else `From` or a copy through `&str`; an owned source of a `&'static str` target fails a `const` check on
+  its published `__TYPEKIN_TEXT_V1_OWNER`), and skip the implied part of validation when every literal of the source's
+  domain (`__TYPEKIN_TEXT_V1_VALUES`) lies in the target's literal domain, or when the source's published length and
+  characters (`__TYPEKIN_TEXT_V1_LENGTH`, `__TYPEKIN_TEXT_V1_CHARS`) or literals satisfy the target's declarative
+  constraints (`__TYPEKIN_TEXT_IMPLIED_{n}`, evaluated by `cargo check`); `parsed` and `valid` callbacks are never
+  implied and still run. A `lax` source fails to compile. A source holding an invalid value (built by the user's own
   `unsafe`) is trusted and can break the target's invariant.
-- Serde is opt-in with `with = serde` or a bitflag `serde_with_*` mode;
-  consuming crates supply `serde` directly. Deserialization is an ingress and
-  must revalidate. Bitflag's auto, name, and value modes are mutually exclusive;
-  auto uses text for human-readable serializers and raw bits otherwise.
-- Unsupported attributes and combinations must produce a targeted macro
-  diagnostic, not be ignored or silently downgraded.
-- `packed` (and `hide_in` on it by default, exporting the record and its values
-  struct) takes a non-generic named-field struct and an unsigned fixed-width
-  `repr` (no `usize`). Fields are typed: `bool` takes one bit, a primitive
-  integer exactly its width, and a typekin integer type (integral wrapper,
-  bitflag value, packed record) any window that provably holds it. Windows are
-  proven, never masked: each wrapper field gets a constant rustc evaluates
-  during `cargo check` that its raw type is at least as wide as the window and,
-  when wider, that its published form (or 8-bit table) lies in the window's
-  range (signed raw types sign-extend on read). Unclaimed bits are zero, so the
-  representation is canonical and raw `Eq`/`Hash` are field equality. `make` and
-  `with_*` never validate: they build behind a `debug_assert!`, through the same
-  safe storage path as every other constructor. Raw ingress (`try_make`, Serde)
-  validates through one generated callback: unclaimed bits, then each wrapper
-  field's `try_make`. Getters re-check through the field's `try_make` with an
-  unreachable `Err`, which LLVM folds when the window implies validity.
-  `with = non_zero` is opt-in: validation also rejects zero, and a constant
-  proves some field excludes zero, so `make` cannot panic. Encodings are typekin
-  built-ins (v1: natural only); no user codecs. Integral keys and flags are
-  rejected with "`packed` does not support `KEY`".
-- `duration` (ADR 0047; `hide_in` by default) takes a non-generic tuple struct
-  with one private `Duration` field and a required `unit`; `domain` is in counts
-  of that unit over `u64`. For `mins` and `hours` the domain may not admit a
-  count a `Duration` cannot hold, so `count * unit` never overflows.
-  `try_make(Duration)` rejects a duration that is no whole number of units
-  (never rounding); `try_from_count(u64)` validates the count. With
-  `error = Name`, `try_make` returns `Name` and `try_from_count` a separate
-  `{Type}CountError`, so neither `Result` grows. Arithmetic is opt-in
-  (`math_add`, `math_sub`, `math_mul`, `math_div`): checked, then validated,
-  with `checked_*` forms. Serde writes the count; `with = serde` also emits the
-  `{type}_serde` module (and its `option` submodule) beside the type for plain
-  `Duration` fields. A written domain publishes `MIN`, `MAX` (the durations of
-  its least and greatest count), and `DOMAIN` as integral does (flag
-  `domain_consts`, ADR 0054; the implicit bound of `mins` and `hours` is no
-  domain, so they publish nothing without one), and `from_count_clamped` (flag
-  `fn_from_count_clamped`, `konst_value`) clamps a count into a domain that is
-  one interval behind a `debug_assert!`: without a domain into the implicit
-  bound, or every count; a domain with holes drops it by default and an explicit
-  `with` is an error.
-- `bytes` (ADR 0048; `hide_in` by default) takes a non-generic tuple struct with
-  one `[u8; N]` field; `fmt = hex_lower | hex_upper` chooses what `Debug`,
-  `Display`, and human-readable Serde write, and reading accepts either case.
-  Without `valid`, `from_bytes` is infallible; with it, `try_from_bytes` and
-  every ingress (`FromStr`, Serde) run the callbacks. `Display` and `FromStr`
-  never allocate. With `error = Name`, the constructors' error holds only the
-  rejected bytes; parsing's context (length, digit) lives in `{Type}ParseError`,
-  or in `Name` itself where there is no `valid`.
+- Serde is opt-in with `with = serde` or a bitflag `serde_with_*` mode; consuming crates supply `serde` directly.
+  Deserialization is an ingress and must revalidate. Bitflag's auto, name, and value modes are mutually exclusive; auto
+  uses text for human-readable serializers and raw bits otherwise.
+- Unsupported attributes and combinations must produce a targeted macro diagnostic, not be ignored or silently
+  downgraded.
+- `packed` (and `hide_in` on it by default, exporting the record and its values struct) takes a non-generic named-field
+  struct and an unsigned fixed-width `repr` (no `usize`). Fields are typed: `bool` takes one bit, a primitive integer
+  exactly its width, and a typekin integer type (integral wrapper, bitflag value, packed record) any window that
+  provably holds it. Windows are proven, never masked: each wrapper field gets a constant rustc evaluates during
+  `cargo check` that its raw type is at least as wide as the window and, when wider, that its published form (or 8-bit
+  table) lies in the window's range (signed raw types sign-extend on read). Unclaimed bits are zero, so the
+  representation is canonical and raw `Eq`/`Hash` are field equality. `make` and `with_*` never validate: they build
+  behind a `debug_assert!`, through the same safe storage path as every other constructor. Raw ingress (`try_make`,
+  Serde) validates through one generated callback: unclaimed bits, then each wrapper field's `try_make`. Getters
+  re-check through the field's `try_make` with an unreachable `Err`, which LLVM folds when the window implies validity.
+  `with = non_zero` is opt-in: validation also rejects zero, and a constant proves some field excludes zero, so `make`
+  cannot panic. Encodings are typekin built-ins (v1: natural only); no user codecs. Integral keys and flags are rejected
+  with "`packed` does not support `KEY`".
+- `duration` (ADR 0047; `hide_in` by default) takes a non-generic tuple struct with one private `Duration` field and a
+  required `unit`; `domain` is in counts of that unit over `u64`. For `mins` and `hours` the domain may not admit a
+  count a `Duration` cannot hold, so `count * unit` never overflows. `try_make(Duration)` rejects a duration that is no
+  whole number of units (never rounding); `try_from_count(u64)` validates the count. With `error = Name`, `try_make`
+  returns `Name` and `try_from_count` a separate `{Type}CountError`, so neither `Result` grows. Arithmetic is opt-in
+  (`math_add`, `math_sub`, `math_mul`, `math_div`): checked, then validated, with `checked_*` forms. Serde writes the
+  count; `with = serde` also emits the `{type}_serde` module (and its `option` submodule) beside the type for plain
+  `Duration` fields. A written domain publishes `MIN`, `MAX` (the durations of its least and greatest count), and
+  `DOMAIN` as integral does (flag `domain_consts`, ADR 0054; the implicit bound of `mins` and `hours` is no domain, so
+  they publish nothing without one), and `from_count_clamped` (flag `fn_from_count_clamped`, `konst_value`) clamps a
+  count into a domain that is one interval behind a `debug_assert!`: without a domain into the implicit bound, or every
+  count; a domain with holes drops it by default and an explicit `with` is an error.
+- `bytes` (ADR 0048; `hide_in` by default) takes a non-generic tuple struct with one `[u8; N]` field;
+  `fmt = hex_lower | hex_upper` chooses what `Debug`, `Display`, and human-readable Serde write, and reading accepts
+  either case. Without `valid`, `from_bytes` is infallible; with it, `try_from_bytes` and every ingress (`FromStr`,
+  Serde) run the callbacks. `Display` and `FromStr` never allocate. With `error = Name`, the constructors' error holds
+  only the rejected bytes; parsing's context (length, digit) lives in `{Type}ParseError`, or in `Name` itself where
+  there is no `valid`.
 
 ### Make ownership and capability explicit
 
-- Friend conversions consume the friend and return the relation by value. Do not
-  restore blanket forwarding through `&T` or `&mut T`. Friendship is an
-  infallible contract; use Rust's `TryFrom`/`TryInto` for expected rejection.
-- Every type with `Make` friends has `try_of`, and the friend `Make` trait
-  `try_make`, at every `panic_at` level (ADR 0052), reporting what the type's
-  `try_make` reports; at `anything` they sit beside `of` and `make`. The shared
-  protocol emitter owns both (`Construction::reporting`: `_or_err` instead of
-  `make`, or a reporting constructor beside it; `TryMakeWith` per friend: the
-  target's, a `typekin` friend's own so implied checks stay skipped, or `Ok` of
-  a `Within` friend's `make`). `fn_conv_of` removes `of` and `try_of` together.
-- Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, `Within`, and
-  `Rescale`, and the `typekin` marker. `Math` implies `Make` and `Bit`, `Bit`
-  implies `Make`, and `Rel` enables comparisons with `Copy` friends. `Within`
-  implies `Make` and changes how `Make` constructs; it has a protocol trait only
-  below `panic_at = anything`, where it keeps `of`. It converts through the
-  source's raw value (a `via` friend through its `via` type's, after `Into`), so
-  an explicit conversion beside it is an error; so does `Rescale`, whose own
-  trait's `make` rescales instead of using the seal conversion. Facet friends
-  accept only `Math` and `Bit`, without expanding `Math`.
-- When the wrapper's own primitive holds `Rel` (`self_friend_rel`, or a declared
-  friend), the primitive also compares on the left: typekin emits
-  `PartialEq<W> for P` and `PartialOrd<W> for P` beside the friend impls, under
-  the same comparison flags and constness (the orphan rule allows them because
-  `W` is local). Only the raw primitive gets them; another `Rel` friend may be a
-  typekin wrapper whose own friend impls could overlap.
-- Same-type `==` of a non-generic wrapper is a derived `PartialEq`
-  (`Cfg::structural_eq`, `derive_const` where `==` is const), so its constants
-  match as patterns; the wrapper is then not its own `Rel` friend, not even when
-  declared (`_(Self) -> Rel`), since those impls would overlap the derive, and
-  same-type `PartialOrd` is its own hand-written impl. Generic wrappers (a
-  derive would bound the parameters), a bitflag value type the user declares,
-  and `Wrapping` storage under a const `==` (`Wrapping`'s `PartialEq` is not
-  const) keep comparing with themselves as a `Rel` friend.
-- Text recognizes `Make` and `typekin` `Make` friends; it always compares with
-  itself, so a `Rel` friend is an error, and so is a friend without
-  capabilities. Its `TextMake` trait has `make_text` (for `of`, panicking) and
-  `try_make_text` (for `try_of`, `try_make`'s error). Bitflag's root friend
-  protocol controls enum-left operations; its nested integral friends control
-  value operations and use integral capabilities, `Within` included.
-- Float friends: `Math` implies `Make` only; `Bit`, `Within`, and `Rescale` are
-  rejected. Primitive friends convert with `as`, so `Make` may round, while
-  `Rel` and `Math` need a lossless source.
-- Same-type integral arithmetic and bitwise operations are controlled by
-  `self_math` and `self_bit`, not by declaring the wrapper as a friend.
+- Friend conversions consume the friend and return the relation by value. Do not restore blanket forwarding through `&T`
+  or `&mut T`. Friendship is an infallible contract; use Rust's `TryFrom`/`TryInto` for expected rejection.
+- Every type with `Make` friends has `try_of`, and the friend `Make` trait `try_make`, at every `panic_at` level (ADR
+  0052), reporting what the type's `try_make` reports; at `anything` they sit beside `of` and `make`. The shared
+  protocol emitter owns both (`Construction::reporting`: `_or_err` instead of `make`, or a reporting constructor beside
+  it; `TryMakeWith` per friend: the target's, a `typekin` friend's own so implied checks stay skipped, or `Ok` of a
+  `Within` friend's `make`). `fn_conv_of` removes `of` and `try_of` together.
+- Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, `Within`, and `Rescale`, and the `typekin` marker.
+  `Math` implies `Make` and `Bit`, `Bit` implies `Make`, and `Rel` enables comparisons with `Copy` friends. `Within`
+  implies `Make` and changes how `Make` constructs; it has a protocol trait only below `panic_at = anything`, where it
+  keeps `of`. It converts through the source's raw value (a `via` friend through its `via` type's, after `Into`), so an
+  explicit conversion beside it is an error; so does `Rescale`, whose own trait's `make` rescales instead of using the
+  seal conversion. Facet friends accept only `Math` and `Bit`, without expanding `Math`.
+- When the wrapper's own primitive holds `Rel` (`self_friend_rel`, or a declared friend), the primitive also compares on
+  the left: typekin emits `PartialEq<W> for P` and `PartialOrd<W> for P` beside the friend impls, under the same
+  comparison flags and constness (the orphan rule allows them because `W` is local). Only the raw primitive gets them;
+  another `Rel` friend may be a typekin wrapper whose own friend impls could overlap.
+- Same-type `==` of a non-generic wrapper is a derived `PartialEq` (`Cfg::structural_eq`, `derive_const` where `==` is
+  const), so its constants match as patterns; the wrapper is then not its own `Rel` friend, not even when declared
+  (`_(Self) -> Rel`), since those impls would overlap the derive, and same-type `PartialOrd` is its own hand-written
+  impl. Generic wrappers (a derive would bound the parameters), a bitflag value type the user declares, and `Wrapping`
+  storage under a const `==` (`Wrapping`'s `PartialEq` is not const) keep comparing with themselves as a `Rel` friend.
+- Text recognizes `Make` and `typekin` `Make` friends; it always compares with itself, so a `Rel` friend is an error,
+  and so is a friend without capabilities. Its `TextMake` trait has `make_text` (for `of`, panicking) and
+  `try_make_text` (for `try_of`, `try_make`'s error). Bitflag's root friend protocol controls enum-left operations; its
+  nested integral friends control value operations and use integral capabilities, `Within` included.
+- Float friends: `Math` implies `Make` only; `Bit`, `Within`, and `Rescale` are rejected. Primitive friends convert with
+  `as`, so `Make` may round, while `Rel` and `Math` need a lossless source.
+- Same-type integral arithmetic and bitwise operations are controlled by `self_math` and `self_bit`, not by declaring
+  the wrapper as a friend.
 - Prefer consuming transformations over cloning or rollback allocation.
 
 ### Preserve profiles, facets, and storage
 
-- Integral profiles resolve in order, then root `with`/`without` settings apply.
-  `sequential` uses checked arithmetic; `circular` and `delta` wrap; `wrapping`
-  uses `Wrapping` storage. `point` and `nominal` preserve the previously
-  selected arithmetic policy; `nominal` keeps only identity (construction,
-  `raw()`, `Eq`, `Hash`) and cannot be a facet. Fixed-profile entry points do
-  not accept `profile`; only `circular` accepts `precedes` directly.
-- `saturating` (ADR 0055; root and facets, integers only) saturates `+`, `-`,
-  `*`, `/`, their assignments, and `Neg` at the accepted domain's bounds:
-  `Maker::compute` writes the primitive's `saturating_*`, then a clamp to the
-  hull per pointer width (`Maker::saturation`, `clamped_to_domain`; the test of
-  an end that is the raw type's own is left out), and the result builds through
-  `_proven` at every `panic_at` level, so the form is never a `Result` except
-  for a division whose divisor may be 0 (a same-type divisor of a domain without
-  0 may not), which fails as division does. The accepted domain must be one
-  interval at every width without `valid` callbacks (an error at the first
-  callback, else the domain). Its preset turns off `%` and the bitwise operators
-  (`UNSATURATED`), whose explicit request is an error, and what `sequential`
-  turns off besides (`SATURATING_OFF`). `checked_*` forms keep core's checked
-  arithmetic and validate; `range` stops at the raw type's ends.
-- `counter` is `sequential` without `+`, `-`, and `Neg`, and its preset turns on
-  `first`, `fn_next`, `fn_saturating_next`, and `fn_checked_next` (a profile's
-  `preset_on`), which any linear profile may also enable; circular profiles deny
-  them, and `counter` cannot be a facet. `FIRST` is the least value of the
-  validation's `Within` form at each pointer width, built without validation; a
-  validation without a form (callbacks) is an error naming `without = first`.
-  `next` is `self + 1` with checked arithmetic whatever the profile's,
-  validated, and fails as an operator does at each `panic_at` level; it skips
-  validation only when the domain is one interval up to the type's maximum at
-  every width (`successor_closed`, a sound over-approximation with exhaustive
-  `u8`/`i8` tests). `saturating_next` returns `self` and `checked_next` returns
-  `None` where `next` fails; neither panics on a failure nor changes its
-  signature with `panic_at` (ADR 0037). All three are const by `konst_value`,
-  which makes the validating helpers const too.
-- `MIN`, `MAX`, and `DOMAIN` (flag `domain_consts`, on by default; ADR 0043)
-  publish the domain on every integral, float, and duration (ADR 0054) wrapper
-  with one: `DOMAIN` is `ValidationCfg::domain_text()`, `MIN`/`MAX` the smallest
-  and largest valid value, built without validation like `FIRST` (integers and
-  duration counts from the `Within` form per pointer width; floats from
-  `ResolvedFloatDomain::extremes`: the next representable value at an exclusive
-  bound, infinities at open ends, `+0.0` over `-0.0`, never NaN). Both families
-  build them as one `zz_rt::DomainConsts`. Where they cannot be found
-  (callbacks, no form, a float lens or `mul`, NaN only) the flag is an error, as
-  `FIRST`'s is, at the first callback, else the domain, asking for
-  `without = domain_consts`; all three or none are published. An explicit
-  `with = domain_consts` without a domain is an error at the flag. Bitflag value
-  types take them only with `integral = [with = domain_consts]`, and a variant
-  of one of those names is then an error.
-- `limit` is `int` without operators (`ADDITIVE_MATH` beside the restricted
-  math), `Neg`, `core_int`, and the fallible conversions
-  (`FALLIBLE_CONVERSIONS`: `TryInto`, every `try_into_*`). It keeps linear
-  ordering, the lossless conversions, and comparison with its primitive: the
-  restricted math clears `self_friend_rel`, so its `preset_on` sets it again.
-  Like `point` it selects no arithmetic, and it cannot be a facet.
-- `version` (ADR 0050) is `nominal` with linear ordering, only through its own
-  macro (`ProfileSpec::entry_only`: `profile = version` and facets are errors),
-  on an unsigned field. `supported = SET` (domain language, resolved per pointer
-  width) is no validation: every raw value constructs and deserializes.
-  `current = VALUE` must lie in it at every width (checked at expansion). It
-  generates `CURRENT`, `SUPPORTED`, and the `konst_value` `is_supported` and
-  `require_supported`, whose error `{Type}Unsupported(Raw)` (`error = Name`
-  names it; `error = ()` is an error) has the `Failure::Version` message. Keys
-  that validate, compute, or panic, the `ARITHMETIC` and counter flags,
-  `non_zero`, and `Math`/`Bit` friends are errors.
-- Facets inherit root settings and dispatch by operator and exact RHS type.
-  Explicit slots cannot overlap; even `facet = []` enables facet dispatch.
-  Constness, `non_zero`, and `precedes` are wrapper-wide. A slot whose output is
-  `Self` gets a concrete `{Op}Assign<Rhs>` forwarding to its `{Op}Rhs` impl
-  while its owner (facet or root) has the `assign_*` flag on; never a blanket
-  impl. An explicit `assign_*` needs a `Self` output and an owned slot of its
+- Integral profiles resolve in order, then root `with`/`without` settings apply. `sequential` uses checked arithmetic;
+  `circular` and `delta` wrap; `wrapping` uses `Wrapping` storage. `point` and `nominal` preserve the previously
+  selected arithmetic policy; `nominal` keeps only identity (construction, `raw()`, `Eq`, `Hash`) and cannot be a facet.
+  Fixed-profile entry points do not accept `profile`; only `circular` accepts `precedes` directly.
+- `saturating` (ADR 0055; root and facets, integers only) saturates `+`, `-`, `*`, `/`, their assignments, and `Neg` at
+  the accepted domain's bounds: `Maker::compute` writes the primitive's `saturating_*`, then a clamp to the hull per
+  pointer width (`Maker::saturation`, `clamped_to_domain`; the test of an end that is the raw type's own is left out),
+  and the result builds through `_proven` at every `panic_at` level, so the form is never a `Result` except for a
+  division whose divisor may be 0 (a same-type divisor of a domain without 0 may not), which fails as division does. The
+  accepted domain must be one interval at every width without `valid` callbacks (an error at the first callback, else
+  the domain). Its preset turns off `%` and the bitwise operators (`UNSATURATED`), whose explicit request is an error,
+  and what `sequential` turns off besides (`SATURATING_OFF`). `checked_*` forms keep core's checked arithmetic and
+  validate; `range` stops at the raw type's ends.
+- `counter` is `sequential` without `+`, `-`, and `Neg`, and its preset turns on `first`, `fn_next`,
+  `fn_saturating_next`, and `fn_checked_next` (a profile's `preset_on`), which any linear profile may also enable;
+  circular profiles deny them, and `counter` cannot be a facet. `FIRST` is the least value of the validation's `Within`
+  form at each pointer width, built without validation; a validation without a form (callbacks) is an error naming
+  `without = first`. `next` is `self + 1` with checked arithmetic whatever the profile's, validated, and fails as an
+  operator does at each `panic_at` level; it skips validation only when the domain is one interval up to the type's
+  maximum at every width (`successor_closed`, a sound over-approximation with exhaustive `u8`/`i8` tests).
+  `saturating_next` returns `self` and `checked_next` returns `None` where `next` fails; neither panics on a failure nor
+  changes its signature with `panic_at` (ADR 0037). All three are const by `konst_value`, which makes the validating
+  helpers const too.
+- `MIN`, `MAX`, and `DOMAIN` (flag `domain_consts`, on by default; ADR 0043) publish the domain on every integral,
+  float, and duration (ADR 0054) wrapper with one: `DOMAIN` is `ValidationCfg::domain_text()`, `MIN`/`MAX` the smallest
+  and largest valid value, built without validation like `FIRST` (integers and duration counts from the `Within` form
+  per pointer width; floats from `ResolvedFloatDomain::extremes`: the next representable value at an exclusive bound,
+  infinities at open ends, `+0.0` over `-0.0`, never NaN). Both families build them as one `zz_rt::DomainConsts`. Where
+  they cannot be found (callbacks, no form, a float lens or `mul`, NaN only) the flag is an error, as `FIRST`'s is, at
+  the first callback, else the domain, asking for `without = domain_consts`; all three or none are published. An
+  explicit `with = domain_consts` without a domain is an error at the flag. Bitflag value types take them only with
+  `integral = [with = domain_consts]`, and a variant of one of those names is then an error.
+- `limit` is `int` without operators (`ADDITIVE_MATH` beside the restricted math), `Neg`, `core_int`, and the fallible
+  conversions (`FALLIBLE_CONVERSIONS`: `TryInto`, every `try_into_*`). It keeps linear ordering, the lossless
+  conversions, and comparison with its primitive: the restricted math clears `self_friend_rel`, so its `preset_on` sets
+  it again. Like `point` it selects no arithmetic, and it cannot be a facet.
+- `version` (ADR 0050) is `nominal` with linear ordering, only through its own macro (`ProfileSpec::entry_only`:
+  `profile = version` and facets are errors), on an unsigned field. `supported = SET` (domain language, resolved per
+  pointer width) is no validation: every raw value constructs and deserializes. `current = VALUE` must lie in it at
+  every width (checked at expansion). It generates `CURRENT`, `SUPPORTED`, and the `konst_value` `is_supported` and
+  `require_supported`, whose error `{Type}Unsupported(Raw)` (`error = Name` names it; `error = ()` is an error) has the
+  `Failure::Version` message. Keys that validate, compute, or panic, the `ARITHMETIC` and counter flags, `non_zero`, and
+  `Math`/`Bit` friends are errors.
+- Facets inherit root settings and dispatch by operator and exact RHS type. Explicit slots cannot overlap; even
+  `facet = []` enables facet dispatch. Constness, `non_zero`, and `precedes` are wrapper-wide. A slot whose output is
+  `Self` gets a concrete `{Op}Assign<Rhs>` forwarding to its `{Op}Rhs` impl while its owner (facet or root) has the
+  `assign_*` flag on; never a blanket impl. An explicit `assign_*` needs a `Self` output and an owned slot of its
   operator, and a const assignment needs a const operator.
-- `produce = callback(_) -> Type` calls the callback once on the operation's raw
-  result (`fn(Raw) -> Type`), computed with the slot's arithmetic but never
-  validated as `Self`: a point's difference is not a position, so only the
-  target validates. Below `panic_at = anything` it fails only where there is no
-  result. `produce = P`, the wrapper's own primitive, outputs that raw result
-  without a callback (a different primitive is an error); no profile defaults to
-  it. A non-`Self` output disables incompatible assignment operators.
-- `panic_at = anything | arithmetic | overflow | nothing` (wrapper-wide; not in
-  bitflag's `integral = [..]`) names what generated code may still panic on.
-  Below `anything`: operators output `Result<T, Option<Raw>>` (`error = Name`:
-  `Result<T, Name>`) through the private `_or_err(Option<Raw>)` (`Some(raw)`
-  invalid, `None` no result); `Maker::compute` checks `sequential` always,
-  division from `overflow`, overflow at `nothing`. Every operation result is
-  validated (no closure proofs, no `_proven`, no `_or_panic` on validated
-  types), except a `saturating` one, which is never invalid (above). A function
-  never changes its signature with the level: one that would have to panic is
-  omitted (`translate` returns `None`: `of` over every friend, leaving `try_of`,
-  which every level has; `map`, assignments, validated `core_*` and `float_math`
-  forwards, `ilog*` where division is checked), and `Sum`/`Product` are impls on
-  the `Result`. A `Within` friend's `make` cannot fail (a `via` friend's
-  included), so `of` stays for them: the protocol then declares a `Within` trait
-  whose `make` builds through `_within`, while `Make` has `try_make` alone.
-  Explicit assignments, `proven`/`prove`, and `float_math` are errors.
-- `enforcement = lax | invariant | strict` (wrapper-wide, default `invariant`;
-  integral, float, text; the bitflag root forwards it, packed accepts it as a
-  no-op) says who checks a failure that panics. `invariant`: rustc's checks
-  follow the build, typekin's validation always runs. `lax`: typekin's checks
-  that panic run only with debug assertions, so a release build can hold an
-  invalid value; a `lax` type publishes no `Within` form or text domain, and
-  below `panic_at = anything` it is an error. `strict`: typekin prechecks every
-  failure rustc's own checks would catch (overflow, division, text indices), in
-  every build, with its own messages. Failures `panic_at` reports as `Err` are
+- `produce = callback(_) -> Type` calls the callback once on the operation's raw result (`fn(Raw) -> Type`), computed
+  with the slot's arithmetic but never validated as `Self`: a point's difference is not a position, so only the target
+  validates. Below `panic_at = anything` it fails only where there is no result. `produce = P`, the wrapper's own
+  primitive, outputs that raw result without a callback (a different primitive is an error); no profile defaults to it.
+  A non-`Self` output disables incompatible assignment operators.
+- `panic_at = anything | arithmetic | overflow | nothing` (wrapper-wide; not in bitflag's `integral = [..]`) names what
+  generated code may still panic on. Below `anything`: operators output `Result<T, Option<Raw>>` (`error = Name`:
+  `Result<T, Name>`) through the private `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result);
+  `Maker::compute` checks `sequential` always, division from `overflow`, overflow at `nothing`. Every operation result
+  is validated (no closure proofs, no `_proven`, no `_or_panic` on validated types), except a `saturating` one, which is
+  never invalid (above). A function never changes its signature with the level: one that would have to panic is omitted
+  (`translate` returns `None`: `of` over every friend, leaving `try_of`, which every level has; `map`, assignments,
+  validated `core_*` and `float_math` forwards, `ilog*` where division is checked), and `Sum`/`Product` are impls on the
+  `Result`. A `Within` friend's `make` cannot fail (a `via` friend's included), so `of` stays for them: the protocol
+  then declares a `Within` trait whose `make` builds through `_within`, while `Make` has `try_make` alone. Explicit
+  assignments, `proven`/`prove`, and `float_math` are errors.
+- `enforcement = lax | invariant | strict` (wrapper-wide, default `invariant`; integral, float, text; the bitflag root
+  forwards it, packed accepts it as a no-op) says who checks a failure that panics. `invariant`: rustc's checks follow
+  the build, typekin's validation always runs. `lax`: typekin's checks that panic run only with debug assertions, so a
+  release build can hold an invalid value; a `lax` type publishes no `Within` form or text domain, and below
+  `panic_at = anything` it is an error. `strict`: typekin prechecks every failure rustc's own checks would catch
+  (overflow, division, text indices), in every build, with its own messages. Failures `panic_at` reports as `Err` are
   always checked.
-- An integral domain excluding zero selects `NonZero` storage; `wrapping` can
-  select `Wrapping` storage. A private validated integral whose domain hull has
-  at most 256 values at every pointer width and is narrower than the raw type is
-  stored as a generated `__{Type}Storage` enum (same `size_of`; rustc knows the
-  range): on by default under `unsafe_code = allow`, off by default under `deny`
-  and `lax`, opt-in with `with = enum_storage`, off with
-  `without = enum_storage`, opt-in only on bitflag value types (as
-  `domain_consts` is). An explicit `with = as_ref_` keeps the default storage
-  (the primitive, or `NonZero` for a domain without zero), and is an error
-  beside an explicit `with = enum_storage`. `with = narrow_storage` (opt-in,
-  changes `size_of`) stores the narrowest primitive of the same signedness
-  holding the hull; it is rejected on bitflag values. `with = niche_storage`
-  (opt-in, ADR 0034) stores a domain that admits 0 and excludes a value at every
-  pointer width in `NonZero` with an excluded value moved onto 0 (`!raw` for
-  unsigned `MAX` or signed `-1`, `raw ^ MIN` for signed `MIN`, else
-  `raw.wrapping_sub(e)`, per pointer width where that differs); reads decode and
-  writes encode only in `StoragePlan`; bitflag values take it through their
-  nested `integral = [..]`. `with = pattern_storage` (opt-in, U6) stores
-  `core::pat::pattern_type!(raw is lo..=hi)` over the hull (same at every width,
-  any size); it needs `unsafe_code = allow` and the caller's
-  `#![feature(pattern_types)]`, typekin writes its `Copy`/`Clone` and `==` by
-  hand (no structural `PartialEq`), and bitflag values reject it. Explicit
-  narrow, niche, or pattern storage turns default enum storage off; two explicit
-  storages are an error. Rewritten storage (enum, narrow, niche, pattern,
-  `Wrapping`) requires a private field and `raw()` still exposes the primitive;
-  enum, narrow, niche, and pattern storage also reject `Wrapping` storage and
-  `AsRef<raw>`; `NonZero` storage has `AsRef<raw>` only under
-  `unsafe_code = allow` (U7; requesting it under `deny` is an error).
-  `without = non_zero` suppresses the storage choice, not the declared domain's
-  validation.
-- Floats accept only the `int` and `point` profiles (root and facets) and reject
-  integer-only flags (`bit_access`, `core_int`, `core_ascii`, bitwise operators,
-  binary/octal/hex formatting, `range`, `non_zero`, `proven`). `point`
-  dispatches on its field's type. Float-only flags (`core_float`, `float_math`,
-  `math_neg`, `sum`, `product`, and the key `math`) are rejected on integers;
-  `fmt_exp_lower`/`fmt_exp_upper` are opt-in for integers.
-- Float-to-integer `try_into_*` use the `as` round trip alone when the target's
-  `MAX` is exact in the float and add `r < 2^bits` otherwise (per pointer width
-  for `usize`/`isize`); `as` alone would saturate or round. Integer-to-float
-  conversions are `into_*` where every value is exact and otherwise `try_into_*`
-  with the round trip plus `t < 2^bits`, because `MAX` can round up and saturate
-  back. Bounds are emitted as exact decimal literals (`f32::INFINITY` for
+- An integral domain excluding zero selects `NonZero` storage; `wrapping` can select `Wrapping` storage. A private
+  validated integral whose domain hull has at most 256 values at every pointer width and is narrower than the raw type
+  is stored as a generated `__{Type}Storage` enum (same `size_of`; rustc knows the range): on by default under
+  `unsafe_code = allow`, off by default under `deny` and `lax`, opt-in with `with = enum_storage`, off with
+  `without = enum_storage`, opt-in only on bitflag value types (as `domain_consts` is). An explicit `with = as_ref_`
+  keeps the default storage (the primitive, or `NonZero` for a domain without zero), and is an error beside an explicit
+  `with = enum_storage`. `with = narrow_storage` (opt-in, changes `size_of`) stores the narrowest primitive of the same
+  signedness holding the hull; it is rejected on bitflag values. `with = niche_storage` (opt-in, ADR 0034) stores a
+  domain that admits 0 and excludes a value at every pointer width in `NonZero` with an excluded value moved onto 0
+  (`!raw` for unsigned `MAX` or signed `-1`, `raw ^ MIN` for signed `MIN`, else `raw.wrapping_sub(e)`, per pointer width
+  where that differs); reads decode and writes encode only in `StoragePlan`; bitflag values take it through their nested
+  `integral = [..]`. `with = pattern_storage` (opt-in, U6) stores `core::pat::pattern_type!(raw is lo..=hi)` over the
+  hull (same at every width, any size); it needs `unsafe_code = allow` and the caller's `#![feature(pattern_types)]`,
+  typekin writes its `Copy`/`Clone` and `==` by hand (no structural `PartialEq`), and bitflag values reject it. Explicit
+  narrow, niche, or pattern storage turns default enum storage off; two explicit storages are an error. Rewritten
+  storage (enum, narrow, niche, pattern, `Wrapping`) requires a private field and `raw()` still exposes the primitive;
+  enum, narrow, niche, and pattern storage also reject `Wrapping` storage and `AsRef<raw>`; `NonZero` storage has
+  `AsRef<raw>` only under `unsafe_code = allow` (U7; requesting it under `deny` is an error). `without = non_zero`
+  suppresses the storage choice, not the declared domain's validation.
+- Floats accept only the `int` and `point` profiles (root and facets) and reject integer-only flags (`bit_access`,
+  `core_int`, `core_ascii`, bitwise operators, binary/octal/hex formatting, `range`, `non_zero`, `proven`). `point`
+  dispatches on its field's type. Float-only flags (`core_float`, `float_math`, `math_neg`, `sum`, `product`, and the
+  key `math`) are rejected on integers; `fmt_exp_lower`/`fmt_exp_upper` are opt-in for integers.
+- Float-to-integer `try_into_*` use the `as` round trip alone when the target's `MAX` is exact in the float and add
+  `r < 2^bits` otherwise (per pointer width for `usize`/`isize`); `as` alone would saturate or round. Integer-to-float
+  conversions are `into_*` where every value is exact and otherwise `try_into_*` with the round trip plus `t < 2^bits`,
+  because `MAX` can round up and saturate back. Bounds are emitted as exact decimal literals (`f32::INFINITY` for
   `2^128`).
-- Lossless conversions (`into_*`, `Into`, the lossless `try_into_*`) are decided
-  per pointer width against every value the wrapper can hold: the raw type's
-  range, or with a private value field the bounds of the API domain's `Within`
-  form (`Maker::held`; `refine` does not narrow them). A visible field or a
-  domain without a form keeps the raw type's conversions.
-- `with = core_ascii` (opt-in, `u8` only; an error elsewhere) forwards `u8`'s
-  stable ASCII methods from the `CORE_ASCII` rows; the case conversions return a
-  validated `Self`.
-- Signed integers and floats get `Neg` (`math_neg`) by default except under
-  `point`; integer `Neg` follows the profile's arithmetic (primitive, wrapping,
-  or checked). Unsigned integers drop it, and requesting it is an error. Bitflag
-  value types drop it whatever their sign (the complement of a set of flags is
-  `Not`), and requesting it in `integral = [..]` is an error.
-- `Neg` and `abs` skip validation only when the resolved domain proves the
-  result valid: symmetric atoms for `Neg`, and additionally non-negative
-  intervals and positive predicates for `abs`, with no callbacks and the
-  generated `_or_panic`. The proof is structural per atom and must stay
-  conservative.
-- Bitflag takes a non-generic enum with unit variants and exactly one numeric
-  representation from `repr = Type` or `#[repr(Type)]`, not both.
-- Bitflag's nested integral configuration uses only the default profile and
-  rejects facets, non-`Self` output, nested trees, nonzero storage, and
-  `math_neg`. Its declared domain must include zero. `from_bits` and
-  `from_bits_truncate` first validate the retained input and may panic before
-  rejecting or truncating bits.
-- Bitflag text uses an allocation-free retain grammar: names separated by ` | `
-  and hexadecimal unknown bits round-trip subject to nested validation.
+- Lossless conversions (`into_*`, `Into`, the lossless `try_into_*`) are decided per pointer width against every value
+  the wrapper can hold: the raw type's range, or with a private value field the bounds of the API domain's `Within` form
+  (`Maker::held`; `refine` does not narrow them). A visible field or a domain without a form keeps the raw type's
+  conversions.
+- `with = core_ascii` (opt-in, `u8` only; an error elsewhere) forwards `u8`'s stable ASCII methods from the `CORE_ASCII`
+  rows; the case conversions return a validated `Self`.
+- Signed integers and floats get `Neg` (`math_neg`) by default except under `point`; integer `Neg` follows the profile's
+  arithmetic (primitive, wrapping, or checked). Unsigned integers drop it, and requesting it is an error. Bitflag value
+  types drop it whatever their sign (the complement of a set of flags is `Not`), and requesting it in `integral = [..]`
+  is an error.
+- `Neg` and `abs` skip validation only when the resolved domain proves the result valid: symmetric atoms for `Neg`, and
+  additionally non-negative intervals and positive predicates for `abs`, with no callbacks and the generated
+  `_or_panic`. The proof is structural per atom and must stay conservative.
+- Bitflag takes a non-generic enum with unit variants and exactly one numeric representation from `repr = Type` or
+  `#[repr(Type)]`, not both.
+- Bitflag's nested integral configuration uses only the default profile and rejects facets, non-`Self` output, nested
+  trees, nonzero storage, and `math_neg`. Its declared domain must include zero. `from_bits` and `from_bits_truncate`
+  first validate the retained input and may panic before rejecting or truncating bits.
+- Bitflag text uses an allocation-free retain grammar: names separated by ` | ` and hexadecimal unknown bits round-trip
+  subject to nested validation.
 
 ### Keep wrappers zero-cost
 
-- Annotated integral, float, and text tuple structs have exactly one field: a
-  primitive integer, `f32`/`f64`, and an unqualified `String`, `Box<str>`,
-  `Arc<str>`, or `&'static str`, respectively. Generic integral and float
-  declarations require a private value field and gain private zero-sized marker
-  fields in generated code. Preserve their generic identity, bounds, variance,
-  drop checking, and `Send`/`Sync` behavior without imposing extra marker bounds
-  on generated `Copy` or `Clone`.
-- Preserve transparent representation by default and honor `without = repr`.
-  Generated wrappers must add no runtime state.
-- `unsafe_code = allow | deny` (wrapper-wide) decides whether generated code
-  uses `unsafe` where no safe form gives the same code: U1 `assert_unchecked` of
-  the hull on reads of private fields, U2 `NonZero::new_unchecked` after
-  validation, U3 `unchecked_add/sub/mul` for proven operations, U4
-  `assert_unchecked` before proven `/`/`%`, U5 enum storage built by a range
-  test and `transmute`, U6 pattern-type storage written and read by `transmute`
-  after validation (`with = pattern_storage`), U7 `AsRef<raw>` on `NonZero`
-  storage by a pointer cast (to be replaced by `From<&NonZero<T>> for &T` once
-  `rust-version` reaches 1.101). Each form keeps a `debug_assert!` of its
-  assumption. `allow` is the default, except under `enforcement = lax` (default
-  `deny`; explicit `allow` is an error) and for floats, which reject the key, as
-  do facets, text, and bitflag's nested `integral = [..]`; the bitflag root
-  forwards it and packed accepts it as a no-op. `deny` restores fully safe
-  output (`NonZeroX::new`/`get()`, no unchecked arithmetic, no `AsRef<raw>` on
-  `NonZero` storage); validated construction rejects `NonZeroX::new`'s `None`
-  with the invalid values. rustc does not lint `unsafe` from external proc
-  macros, so `#![forbid(unsafe_code)]` consumers still compile. An unsound proof
-  or a wrong storage hull is undefined behavior under `allow`; keep the Miri
-  tests passing.
-- Continue using `#[inline(always)]` on small generated forwarding and
-  conversion paths where the existing generators do. `#[track_caller]` and
-  `#[must_use]` follow one rule (`zz_lib::FnAttrs`), never a per-function
-  choice: `#[track_caller]` on every generated function and trait method whose
-  body can panic (validation that panics, rustc's own checks, the `NonZero` zero
-  test; transitively over generated callers, a proof's `debug_assert!`
-  excluded), and `#[must_use]` on every inherent function that returns a value
-  whose type is not itself `#[must_use]` (`Result`, `impl Iterator`).
-- Use `::core` in generated code where possible, also for prelude names and
-  `derive` (`zz_lib::derive_attr`), which callers can shadow
-  (`fx_shadowed_prelude.rs`). Text chooses `::std` by default and `::alloc` with
-  `std = false`; the latter must remain usable in a `no_std` consumer with
-  `extern crate alloc` and an unqualified `String` in scope.
-- Avoid hidden allocation, copying, and dynamic dispatch. Text may allocate when
-  its underlying `String` operation requires it; caller callbacks and Serde
-  backends are outside generated-code allocation guarantees.
+- Annotated integral, float, and text tuple structs have exactly one field: a primitive integer, `f32`/`f64`, and an
+  unqualified `String`, `Box<str>`, `Arc<str>`, or `&'static str`, respectively. Generic integral and float declarations
+  require a private value field and gain private zero-sized marker fields in generated code. Preserve their generic
+  identity, bounds, variance, drop checking, and `Send`/`Sync` behavior without imposing extra marker bounds on
+  generated `Copy` or `Clone`.
+- Preserve transparent representation by default and honor `without = repr`. Generated wrappers must add no runtime
+  state.
+- `unsafe_code = allow | deny` (wrapper-wide) decides whether generated code uses `unsafe` where no safe form gives the
+  same code: U1 `assert_unchecked` of the hull on reads of private fields, U2 `NonZero::new_unchecked` after validation,
+  U3 `unchecked_add/sub/mul` for proven operations, U4 `assert_unchecked` before proven `/`/`%`, U5 enum storage built
+  by a range test and `transmute`, U6 pattern-type storage written and read by `transmute` after validation
+  (`with = pattern_storage`), U7 `AsRef<raw>` on `NonZero` storage by a pointer cast (to be replaced by
+  `From<&NonZero<T>> for &T` once `rust-version` reaches 1.101). Each form keeps a `debug_assert!` of its assumption.
+  `allow` is the default, except under `enforcement = lax` (default `deny`; explicit `allow` is an error) and for
+  floats, which reject the key, as do facets, text, and bitflag's nested `integral = [..]`; the bitflag root forwards it
+  and packed accepts it as a no-op. `deny` restores fully safe output (`NonZeroX::new`/`get()`, no unchecked arithmetic,
+  no `AsRef<raw>` on `NonZero` storage); validated construction rejects `NonZeroX::new`'s `None` with the invalid
+  values. rustc does not lint `unsafe` from external proc macros, so `#![forbid(unsafe_code)]` consumers still compile.
+  An unsound proof or a wrong storage hull is undefined behavior under `allow`; keep the Miri tests passing.
+- Continue using `#[inline(always)]` on small generated forwarding and conversion paths where the existing generators
+  do. `#[track_caller]` and `#[must_use]` follow one rule (`zz_lib::FnAttrs`), never a per-function choice:
+  `#[track_caller]` on every generated function and trait method whose body can panic (validation that panics, rustc's
+  own checks, the `NonZero` zero test; transitively over generated callers, a proof's `debug_assert!` excluded), and
+  `#[must_use]` on every inherent function that returns a value whose type is not itself `#[must_use]` (`Result`,
+  `impl Iterator`).
+- Use `::core` in generated code where possible, also for prelude names and `derive` (`zz_lib::derive_attr`), which
+  callers can shadow (`fx_shadowed_prelude.rs`). Text chooses `::std` by default and `::alloc` with `std = false`; the
+  latter must remain usable in a `no_std` consumer with `extern crate alloc` and an unqualified `String` in scope.
+- Avoid hidden allocation, copying, and dynamic dispatch. Text may allocate when its underlying `String` operation
+  requires it; caller callbacks and Serde backends are outside generated-code allocation guarantees.
 
 ### Constness is a caller-visible choice
 
-- `integral`, `float`, `bitflag`, and `text` default to `konst = stable`, on
-  every toolchain; typekin has no Cargo feature that changes it. Callers can
-  explicitly choose `none`, `stable`, or `nightly`.
-- Integral and bitflag `stable` enable stable validation and value operations;
-  `nightly` enables const trait implementations and nightly-only integer
-  operations. Text `stable` enables read-only accessors (and a `&'static str`
-  text's `try_make` by `konst_try_make`), while `nightly` enables supported
-  owned operations; an owner's `konst_refusal` turns off what it cannot make
-  `const`. Individual `konst_*` flags override each master.
-- Bitflag forwards its const configuration to its generated integral value.
-  Nested integral `konst = ...` is rejected; matching `konst_*` flags are
-  accepted and conflicting ones are errors at those flags.
-- `math = core | std | nightly` selects float domain functions and the
-  `float_math` API: `std` calls inherent methods, `nightly` calls
-  `::core::fNN::math` (no_std, `core_float_math`). `rust-version` is 1.97, the
-  oldest stable that compiles the default integral output; float constness
-  (rounding family and `mul_add` const, `sqrt` and friends not) follows it.
-- `with = range` emits unstable `Step` even with `konst = none`; it is rejected
-  with validation or circular profiles. Individual const overrides can also
-  require nightly feature gates.
-- Typekin never drops `const` because of what validation calls: only `konst` and
-  `konst_*` decide, and rustc reports a non-const call. The validating helper
-  `_or_panic` is `const` iff a const item consumes it (any non-stable const
-  flag, or bitflag's named values); unvalidated helpers stay `const`, and so do
-  unvalidated `make` and `try_make`, which call `_or_panic` directly rather than
-  through the `Make` friend. Keep stable use independent of nightly-only const
-  support.
-- Names state what happens: `_or_panic` panics, `_make` returns `Option`,
-  `try_make` returns `Result`. `checked_op` (`checked_add`, …) is the fallible
-  form of every operation, as in core, and validates its result. Paths that skip
+- `integral`, `float`, `bitflag`, and `text` default to `konst = stable`, on every toolchain; typekin has no Cargo
+  feature that changes it. Callers can explicitly choose `none`, `stable`, or `nightly`.
+- Integral and bitflag `stable` enable stable validation and value operations; `nightly` enables const trait
+  implementations and nightly-only integer operations. Text `stable` enables read-only accessors (and a `&'static str`
+  text's `try_make` by `konst_try_make`), while `nightly` enables supported owned operations; an owner's `konst_refusal`
+  turns off what it cannot make `const`. Individual `konst_*` flags override each master.
+- Bitflag forwards its const configuration to its generated integral value. Nested integral `konst = ...` is rejected;
+  matching `konst_*` flags are accepted and conflicting ones are errors at those flags.
+- `math = core | std | nightly` selects float domain functions and the `float_math` API: `std` calls inherent methods,
+  `nightly` calls `::core::fNN::math` (no_std, `core_float_math`). `rust-version` is 1.97, the oldest stable that
+  compiles the default integral output; float constness (rounding family and `mul_add` const, `sqrt` and friends not)
+  follows it.
+- `with = range` emits unstable `Step` even with `konst = none`; it is rejected with validation or circular profiles.
+  Individual const overrides can also require nightly feature gates.
+- Typekin never drops `const` because of what validation calls: only `konst` and `konst_*` decide, and rustc reports a
+  non-const call. The validating helper `_or_panic` is `const` iff a const item consumes it (any non-stable const flag,
+  or bitflag's named values); unvalidated helpers stay `const`, and so do unvalidated `make` and `try_make`, which call
+  `_or_panic` directly rather than through the `Make` friend. Keep stable use independent of nightly-only const support.
+- Names state what happens: `_or_panic` panics, `_make` returns `Option`, `try_make` returns `Result`. `checked_op`
+  (`checked_add`, …) is the fallible form of every operation, as in core, and validates its result. Paths that skip
   validation carry a warning word (`_proven`, `_within`), never `trusted`.
 
 ### The runtime is opt-in and public
 
-- `with = rt` (integral, float, text, duration, bytes, bitflag, and packed; ADR
-  0051 lists the phases) implements the traits of `typekin-rt` at
-  `::typekin::rt`, or at `rt_path = PATH`. Both are wrapper-wide (bitflag: on
-  the root, forwarded to the value type); `rt_path` without `with = rt` is an
-  error. Without the flag the expansion stays self-sufficient.
-- The base trait `Typekin` (`Raw`, `Error`, `MESSAGES`, `try_construct`, `raw`)
-  mirrors `try_make` and `raw`; `Construct` exists only where `make` does. Impls
-  write their bodies from the storage (the shared `try_make_body` and
-  `make_body`), never by calling the public functions. `make`, `of`, `try_make`,
-  and `raw` stay inherent `const fn`s.
-- Everything the runtime needs from a type is a public, documented trait item:
-  never `#[doc(hidden)]` or a name that pretends to be internal.
-- `konst_rt` (nightly-only, on under `konst = nightly`) emits `const impl`; the
-  runtime declares `const trait`s under its `nightly` feature (`rt_nightly` on
-  `typekin`). Stable rejects `const trait` even where a `cfg` removes it, so the
-  runtime holds each trait in `zz_gen_stable.rs` and `zz_gen_nightly.rs` and
-  loads one. A group the runtime provides is as `const` as its impls: an
-  explicit `konst_*` of one (`RUNTIME_KONSTS`) that disagrees with `konst_rt` is
-  an error.
-- Under `rt`, a moved function's inherent form is not emitted; its runtime trait
-  (`TryMap`, `Map`, `CoreInt` and the other wrapper row traits of
-  `zz_rt_rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead,
-  with an empty impl unless a body depends on the domain (a closed row, a
-  lossless target, a `successor_closed` counter overrides with its inline body).
-  The runtime builds only through `try_construct` and panics only through
-  `rt::fail(Self::MESSAGES.kind)`, so what it cannot express stays inline: a
-  `lax` `map`, and the forwards and counter outside `enforcement = invariant`
-  with `panic_at = anything` (`Cfg::rt_forwards`, `rt_counter`). A removal of a
+- `with = rt` (integral, float, text, duration, bytes, bitflag, and packed; ADR 0051 lists the phases) implements the
+  traits of `typekin-rt` at `::typekin::rt`, or at `rt_path = PATH`. Both are wrapper-wide (bitflag: on the root,
+  forwarded to the value type); `rt_path` without `with = rt` is an error. Without the flag the expansion stays
+  self-sufficient.
+- The base trait `Typekin` (`Raw`, `Error`, `MESSAGES`, `try_construct`, `raw`) mirrors `try_make` and `raw`;
+  `Construct` exists only where `make` does. Impls write their bodies from the storage (the shared `try_make_body` and
+  `make_body`), never by calling the public functions. `make`, `of`, `try_make`, and `raw` stay inherent `const fn`s.
+- Everything the runtime needs from a type is a public, documented trait item: never `#[doc(hidden)]` or a name that
+  pretends to be internal.
+- `konst_rt` (nightly-only, on under `konst = nightly`) emits `const impl`; the runtime declares `const trait`s under
+  its `nightly` feature (`rt_nightly` on `typekin`). Stable rejects `const trait` even where a `cfg` removes it, so the
+  runtime holds each trait in `zz_gen_stable.rs` and `zz_gen_nightly.rs` and loads one. A group the runtime provides is
+  as `const` as its impls: an explicit `konst_*` of one (`RUNTIME_KONSTS`) that disagrees with `konst_rt` is an error.
+- Under `rt`, a moved function's inherent form is not emitted; its runtime trait (`TryMap`, `Map`, `CoreInt` and the
+  other wrapper row traits of `zz_rt_rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead, with an empty
+  impl unless a body depends on the domain (a closed row, a lossless target, a `successor_closed` counter overrides with
+  its inline body). The runtime builds only through `try_construct` and panics only through
+  `rt::fail(Self::MESSAGES.kind)`, so what it cannot express stays inline: a `lax` `map`, and the forwards and counter
+  outside `enforcement = invariant` with `panic_at = anything` (`Cfg::rt_forwards`, `rt_counter`). A removal of a
   function the runtime provides is an error.
-- The `Within` check and the `Rescale` map exist once in the runtime
-  (`rt::within`, `rt::rescale`, rendered from the same files typekin compiles
-  and emits inline); an `rt` target imports them under the emitted names, so
-  keep those files the single source of both.
-- A row trait (`zz_rt_rows::ROW_TRAITS`) has a gate and a provider: a wrapper
-  implements a gated trait only where its gate holds (`CoreFloatUnordered`
-  without `Ord`, `FloatMathStd` under `math = std`), and float math needs the
-  runtime's `std` feature on stable (`rt_std`) or its `nightly` module, which
-  reads `::core::fNN::math`.
-- Text of every owner implements `Text` (its field as `as_str`; no runtime
-  feature), and a `String` text also `TextString` (its field as `as_string`) and
-  `TextEdit` (`STRICT` under `enforcement = strict`) from the runtime's `alloc`
-  feature (`rt_alloc`); `try_construct` is `try_make`'s body, so the edits
-  validate as the inline ones do. `konst_rt` is off for owners whose reads or
-  destructor are not `const` (`Box<str>`, `Arc<str>`).
-- A duration implements `UnitDuration` (every `checked_*` form; its operators
-  stay generated) and bytes `HexBytes<N>` (the hex codec of `rt::hex` replaces
-  the private helpers); their constructors and accessors stay inherent.
-- `Bounded` (`MIN`, `MAX`, `DOMAIN`; ADR 0054) is implemented wherever the
-  inherent constants are published (integral, float, duration, bitflag value
-  types with `domain_consts`), from the same `DomainConsts` tokens, at the
-  pointer widths that have them; the inherent constants stay. It holds constants
-  only, so it is a plain trait in both runtime modules and never a `const impl`.
-- A bitflag enum implements `FlagEnum` (its `name`, `items`, `from_name`, and
-  `raw`, moved from its inherent functions) and its value type `FlagSet`, with
-  the text grammar and iterators in `rt::flags`; the value type is then declared
-  with the enum's visibility. The variant constants, operators, friend protocol,
-  and literal macro stay generated.
-- A packed record's integral core implements `Typekin` (`Cfg::embed_rt` forwards
-  `rt` into an embedded integral, as for bitflag); everything packed-specific
-  stays generated.
-- With `serde`, the Serde impls of an `rt` type forward to `rt::serde` (the
-  runtime's `serde` feature, `rt_serde`, which the consumer enables beside its
-  own `serde`); a text's `Deserialize` and a duration's `{type}_serde` module
-  stay generated.
+- The `Within` check and the `Rescale` map exist once in the runtime (`rt::within`, `rt::rescale`, rendered from the
+  same files typekin compiles and emits inline); an `rt` target imports them under the emitted names, so keep those
+  files the single source of both.
+- A row trait (`zz_rt_rows::ROW_TRAITS`) has a gate and a provider: a wrapper implements a gated trait only where its
+  gate holds (`CoreFloatUnordered` without `Ord`, `FloatMathStd` under `math = std`), and float math needs the runtime's
+  `std` feature on stable (`rt_std`) or its `nightly` module, which reads `::core::fNN::math`.
+- Text of every owner implements `Text` (its field as `as_str`; no runtime feature), and a `String` text also
+  `TextString` (its field as `as_string`) and `TextEdit` (`STRICT` under `enforcement = strict`) from the runtime's
+  `alloc` feature (`rt_alloc`); `try_construct` is `try_make`'s body, so the edits validate as the inline ones do.
+  `konst_rt` is off for owners whose reads or destructor are not `const` (`Box<str>`, `Arc<str>`).
+- A duration implements `UnitDuration` (every `checked_*` form; its operators stay generated) and bytes `HexBytes<N>`
+  (the hex codec of `rt::hex` replaces the private helpers); their constructors and accessors stay inherent.
+- `Bounded` (`MIN`, `MAX`, `DOMAIN`; ADR 0054) is implemented wherever the inherent constants are published (integral,
+  float, duration, bitflag value types with `domain_consts`), from the same `DomainConsts` tokens, at the pointer widths
+  that have them; the inherent constants stay. It holds constants only, so it is a plain trait in both runtime modules
+  and never a `const impl`.
+- A bitflag enum implements `FlagEnum` (its `name`, `items`, `from_name`, and `raw`, moved from its inherent functions)
+  and its value type `FlagSet`, with the text grammar and iterators in `rt::flags`; the value type is then declared with
+  the enum's visibility. The variant constants, operators, friend protocol, and literal macro stay generated.
+- A packed record's integral core implements `Typekin` (`Cfg::embed_rt` forwards `rt` into an embedded integral, as for
+  bitflag); everything packed-specific stays generated.
+- With `serde`, the Serde impls of an `rt` type forward to `rt::serde` (the runtime's `serde` feature, `rt_serde`, which
+  the consumer enables beside its own `serde`); a text's `Deserialize` and a duration's `{type}_serde` module stay
+  generated.
 
 ## Implementation conventions
 
-- Reuse the shared parsers and emitters before adding macro-specific copies.
-  Keep type-specific grammar in its type module.
-- Parse with `syn`, emit with `quote`, and attach errors to the most relevant
-  input span through the existing `MkErr`/runner machinery.
-- Reject duplicate and unknown configuration explicitly. Preserve accepted
-  syntax unless making an intentional breaking change. Do not add compatibility
-  checks, warnings, failures, migration code, or migration diagnostics for prior
+- Reuse the shared parsers and emitters before adding macro-specific copies. Keep type-specific grammar in its type
+  module.
+- Parse with `syn`, emit with `quote`, and attach errors to the most relevant input span through the existing
+  `MkErr`/runner machinery.
+- Reject duplicate and unknown configuration explicitly. Preserve accepted syntax unless making an intentional breaking
+  change. Do not add compatibility checks, warnings, failures, migration code, or migration diagnostics for prior
   behavior unless explicitly asked.
-- Every generated function that forwards to a `core` function (text: a `String`
-  method) is built as a `zz_lib::Forward` and passes through `Removals::keep`,
-  so `without = fn_<generated name>` removes it (`fn_round_ties_even`,
-  `fn_count_ones`, `fn_try_push`). A removal is keyed by `(Form, FnName)`:
-  `fn_try_push` is the `Try` form of `push`, and a family's `FlagGrammar` lists
-  the forms it has. Removal is opt-out only (`with = fn_…` is an error), applies
-  at the root and in profile bodies but not in facets, and naming a function the
-  configuration does not generate is an error. Generated code never calls these
-  public functions; it uses the raw value or field, so every removal still
+- Every generated function that forwards to a `core` function (text: a `String` method) is built as a `zz_lib::Forward`
+  and passes through `Removals::keep`, so `without = fn_<generated name>` removes it (`fn_round_ties_even`,
+  `fn_count_ones`, `fn_try_push`). A removal is keyed by `(Form, FnName)`: `fn_try_push` is the `Try` form of `push`,
+  and a family's `FlagGrammar` lists the forms it has. Removal is opt-out only (`with = fn_…` is an error), applies at
+  the root and in profile bodies but not in facets, and naming a function the configuration does not generate is an
+  error. Generated code never calls these public functions; it uses the raw value or field, so every removal still
   compiles. Constants (`BITS`, `RADIX`, …) stay with their family flag.
-- `friend` accepts one declaration or a bracketed list. A declaration uses
-  `conversion(SourceType)` or typed `_(SourceType)` (optionally followed by
-  `via Type`, integer root friends only, with `Within` or `typekin`), optionally
-  followed by `-> Capability` or a bracketed capability list. Integral defaults
-  an omitted capability to `Math` and also accepts `self(PrimitiveType)`;
-  bitflag's root defaults to no capabilities. A bare `_` is not a friend
-  declaration.
-- Typed `_` uses implicit conversion in integral and bitflag protocols. Text
-  requires a callback for `Make` (`typekin` friends convert through `into_inner`
-  instead); standalone `friends` requires an explicit conversion when expanded.
-  Do not restore the obsolete `conv`/`cap` argument grammar.
-- `facet` accepts one declaration or a bracketed list; profile and facet bodies
-  are optional when empty. Standalone `tree` uses a safe, empty, non-generic,
-  non-auto root trait without supertraits as a seal. Embedded
-  `tree = NODE | [NODE | without = FLAGS, ...]` generates a private seal and
-  re-exports its nodes; branches are traits, leaves are zero-sized, and omitted
-  visibility inherits from the parent. Node names must be unique and branches
-  must have children. Leaves derive the marker traits (`clone` … `ord`) and
-  top-level branches require them; `without` removes them, and removing a trait
-  another one needs is an error. Nodes accept doc comments only.
-- Tree associated types: branches declare `type N[: BOUNDS]`, leaves bind
-  `type N = T;` for every name their ancestors declare. Undeclared names leaves
-  bind are inferred on their parent, bounded by the deepest common node of the
-  bound leaves (unbounded when a value is not a tree leaf); a name is declared
-  once per path. `type N = A <-> B` is pure sugar: `type N: Branch<N = Self>`
-  plus both leaves. Embedded trees emit their items with the re-anchored
-  declared visibility (E0446 on bindings) and re-anchor binding paths unless
-  `hide_in` already did.
-- Keep emitted names and ordering deterministic. Use the existing primitive
-  metadata and naming helpers rather than duplicating type tables.
-- Names are types, not strings. Strongly prefer an enum for a family of names
-  that logic compares, matches, stores, or looks up: function names (`FnName`),
-  flags (`IntegralFlag`, `TextFlag`, `BitFlag`, each implementing `Flag`),
-  `konst_*` names (`Konsts`), capabilities (`Capability`), profiles
-  (`ProfileKind`), attribute keys (`Key`), primitive types (`N`, `F`), and
-  operators. Its text lives in one row table and nowhere else: `Named::TABLE`
-  rows of `(variant, text)` with the default `name()` and `of()`
-  (`zz_lib::Named`; callers import the trait), `FlagRow` rows for a flag enum
-  (name and default), `KonstRow` rows for `Konsts`. Each table keeps one
-  compile-time assertion that row `i` holds variant `i`, so a new name is a
-  variant plus its row. Convert user input with `of()` (a single-word value:
-  `parse_choice`) once at the parse boundary and work with the enum afterwards;
-  never compare an `Ident`'s `to_string()` or a `&str` against a literal in
-  logic. A lone name used in one or two places is a module-level `const`, not an
-  enum. Text stays inline only for diagnostics, docs, `Debug` output, tokens
-  inside `quote!`, an identifier emitted at a single place, Rust syntax checks
-  (`self`, `super`, `crate`, `Self`), and data tables that are themselves the
-  single boundary table (zz_lit's keyword lists, float constants).
-- Every concept has one owner: a table row, an enum with one name table, or one
-  emitter (ADR 0033). Emitters iterate the tables; never add a per-site list or
-  order array beside one. To add
-  - a flag: a variant and its `FlagRow`, plus the category lists it belongs to
-    (`RESTRICTED_MATH_FLAGS`, `INT_ONLY_FLAGS`, …);
+- `friend` accepts one declaration or a bracketed list. A declaration uses `conversion(SourceType)` or typed
+  `_(SourceType)` (optionally followed by `via Type`, integer root friends only, with `Within` or `typekin`), optionally
+  followed by `-> Capability` or a bracketed capability list. Integral defaults an omitted capability to `Math` and also
+  accepts `self(PrimitiveType)`; bitflag's root defaults to no capabilities. A bare `_` is not a friend declaration.
+- Typed `_` uses implicit conversion in integral and bitflag protocols. Text requires a callback for `Make` (`typekin`
+  friends convert through `into_inner` instead); standalone `friends` requires an explicit conversion when expanded. Do
+  not restore the obsolete `conv`/`cap` argument grammar.
+- `facet` accepts one declaration or a bracketed list; profile and facet bodies are optional when empty. Standalone
+  `tree` uses a safe, empty, non-generic, non-auto root trait without supertraits as a seal. Embedded
+  `tree = NODE | [NODE | without = FLAGS, ...]` generates a private seal and re-exports its nodes; branches are traits,
+  leaves are zero-sized, and omitted visibility inherits from the parent. Node names must be unique and branches must
+  have children. Leaves derive the marker traits (`clone` … `ord`) and top-level branches require them; `without`
+  removes them, and removing a trait another one needs is an error. Nodes accept doc comments only.
+- Tree associated types: branches declare `type N[: BOUNDS]`, leaves bind `type N = T;` for every name their ancestors
+  declare. Undeclared names leaves bind are inferred on their parent, bounded by the deepest common node of the bound
+  leaves (unbounded when a value is not a tree leaf); a name is declared once per path. `type N = A <-> B` is pure
+  sugar: `type N: Branch<N = Self>` plus both leaves. Embedded trees emit their items with the re-anchored declared
+  visibility (E0446 on bindings) and re-anchor binding paths unless `hide_in` already did.
+- Keep emitted names and ordering deterministic. Use the existing primitive metadata and naming helpers rather than
+  duplicating type tables.
+- Names are types, not strings. Strongly prefer an enum for a family of names that logic compares, matches, stores, or
+  looks up: function names (`FnName`), flags (`IntegralFlag`, `TextFlag`, `BitFlag`, each implementing `Flag`),
+  `konst_*` names (`Konsts`), capabilities (`Capability`), profiles (`ProfileKind`), attribute keys (`Key`), primitive
+  types (`N`, `F`), and operators. Its text lives in one row table and nowhere else: `Named::TABLE` rows of
+  `(variant, text)` with the default `name()` and `of()` (`zz_lib::Named`; callers import the trait), `FlagRow` rows for
+  a flag enum (name and default), `KonstRow` rows for `Konsts`. Each table keeps one compile-time assertion that row `i`
+  holds variant `i`, so a new name is a variant plus its row. Convert user input with `of()` (a single-word value:
+  `parse_choice`) once at the parse boundary and work with the enum afterwards; never compare an `Ident`'s `to_string()`
+  or a `&str` against a literal in logic. A lone name used in one or two places is a module-level `const`, not an enum.
+  Text stays inline only for diagnostics, docs, `Debug` output, tokens inside `quote!`, an identifier emitted at a
+  single place, Rust syntax checks (`self`, `super`, `crate`, `Self`), and data tables that are themselves the single
+  boundary table (zz_lit's keyword lists, float constants).
+- Every concept has one owner: a table row, an enum with one name table, or one emitter (ADR 0033). Emitters iterate the
+  tables; never add a per-site list or order array beside one. To add
+  - a flag: a variant and its `FlagRow`, plus the category lists it belongs to (`RESTRICTED_MATH_FLAGS`,
+    `INT_ONLY_FLAGS`, …);
   - a `konst_*` name: a `Konsts` variant and its `KonstRow`;
-  - a wrapper-wide key: a `Key` row, a `WrapperWide` field with its `parse_attr`
-    arm, and a `REJECTIONS` row for each site that must reject it (a rejection
-    is reported at the key);
-  - an operator: an `OpSpec` row in `OPS`, its `IntegralFlag::of_op` arm, and
-    its flag and `konst_*` variants;
+  - a wrapper-wide key: a `Key` row, a `WrapperWide` field with its `parse_attr` arm, and a `REJECTIONS` row for each
+    site that must reject it (a rejection is reported at the key);
+  - an operator: an `OpSpec` row in `OPS`, its `IntegralFlag::of_op` arm, and its flag and `konst_*` variants;
   - an integral or float forward: a `CoreFwd` row, not a new `quote!` block;
   - a profile: a `ProfileKind` variant with its name and `ProfileSpec` rows;
-  - a storage kind: a `Base` arm of `StoragePlan`, the only path that reads or
-    writes the value field;
-  - a constructor: a call of `Maker::construction` (`Validation::construct`)
-    with its `Check` and `OnInvalid`, not a hand-written check.
-- Generated names come from the family's names table (`zz_names`; key enums
-  `IntegralName`, `BitflagName`, `TextName`, `FriendsName`): an emitter that
-  spells a generated public name, or one a user can choose, writes
-  `let seal = names.get(IntegralName::SealTrait);` rather than `format_ident!`
-  or `fresh_ident`. The table keeps today's defaults, spans, and
-  generic-parameter collision rule, and no logic compares a generated name;
-  decisions use the key.
-- Every macro emits the annotated item first; every generated module, type,
-  trait, impl, function, macro, constant, and re-export follows it. Under
-  `hide_in`, the private module comes first and the item is its first item.
-- Follow the family-local entry-point shape: parse configuration and item,
-  validate them, and emit the item and generated code through existing
-  machinery. Integral may rewrite storage and append marker fields.
-- An emitter is a `&self` method that returns one generated trait or impl group,
-  with its flag check as an early return. The orchestrators (integral's `ekran`
-  with its sections `ekran_declarations`, `ekran_items`, and `ekran_impls`;
-  text's and bitflag's `ekran`) are section lists: after the annotated item come
-  declarations, protocol traits, inherent items, and trait impls. Inside a
-  section the order follows the tables: rows in table order (`OPS`, the forward
-  rows), each row's slots in slot order (same type, then friends or the raw
-  amount; facet claims in declaration order, the default facet last), and each
-  slot's forms in form order (regular, then assignment). That order is
-  deterministic but not part of the public output; only "the annotated item
-  comes first" is promised. Keep logic functions under about 100 lines; only
-  data tables and single straight `quote!` impls (`ekran_iter`) are longer.
-- Every generated operation passes through five stages, each with one owner (ADR
-  0033): the operation is a row (`OpSpec`, `CoreFwd`) or an ingress constructor;
-  its right-hand side is a `Slot` of the wrapper's `Slots` (`RhsKind`,
-  arithmetic, `produce`), built once from the root or the facets;
-  `Maker::compute(row)` alone writes the computation (profile arithmetic, the
-  `panic_at` level, `Step`, a forward's call, a fold) and says whether it can
-  fail or panic (`Body`); construction goes through `Maker::construction`; and
-  `integral_cfg::translate(fails, panic_at, fixed_output)` alone decides whether
-  a form exists and whether a failure is passed on or panics. Do not branch on
-  `panic_at`, a proof, or "facets or not" in an emitter; read the slot, the
+  - a storage kind: a `Base` arm of `StoragePlan`, the only path that reads or writes the value field;
+  - a constructor: a call of `Maker::construction` (`Validation::construct`) with its `Check` and `OnInvalid`, not a
+    hand-written check.
+- Generated names come from the family's names table (`zz_names`; key enums `IntegralName`, `BitflagName`, `TextName`,
+  `FriendsName`): an emitter that spells a generated public name, or one a user can choose, writes
+  `let seal = names.get(IntegralName::SealTrait);` rather than `format_ident!` or `fresh_ident`. The table keeps today's
+  defaults, spans, and generic-parameter collision rule, and no logic compares a generated name; decisions use the key.
+- Every macro emits the annotated item first; every generated module, type, trait, impl, function, macro, constant, and
+  re-export follows it. Under `hide_in`, the private module comes first and the item is its first item.
+- Follow the family-local entry-point shape: parse configuration and item, validate them, and emit the item and
+  generated code through existing machinery. Integral may rewrite storage and append marker fields.
+- An emitter is a `&self` method that returns one generated trait or impl group, with its flag check as an early return.
+  The orchestrators (integral's `ekran` with its sections `ekran_declarations`, `ekran_items`, and `ekran_impls`; text's
+  and bitflag's `ekran`) are section lists: after the annotated item come declarations, protocol traits, inherent items,
+  and trait impls. Inside a section the order follows the tables: rows in table order (`OPS`, the forward rows), each
+  row's slots in slot order (same type, then friends or the raw amount; facet claims in declaration order, the default
+  facet last), and each slot's forms in form order (regular, then assignment). That order is deterministic but not part
+  of the public output; only "the annotated item comes first" is promised. Keep logic functions under about 100 lines;
+  only data tables and single straight `quote!` impls (`ekran_iter`) are longer.
+- Every generated operation passes through five stages, each with one owner (ADR 0033): the operation is a row
+  (`OpSpec`, `CoreFwd`) or an ingress constructor; its right-hand side is a `Slot` of the wrapper's `Slots` (`RhsKind`,
+  arithmetic, `produce`), built once from the root or the facets; `Maker::compute(row)` alone writes the computation
+  (profile arithmetic, the `panic_at` level, `Step`, a forward's call, a fold) and says whether it can fail or panic
+  (`Body`); construction goes through `Maker::construction`; and
+  `integral_cfg::translate(fails, panic_at, fixed_output)` alone decides whether a form exists and whether a failure is
+  passed on or panics. Do not branch on `panic_at`, a proof, or "facets or not" in an emitter; read the slot, the
   `Body`, and the `Translation`.
-- Match local style. Explicit `return` is intentional
-  (`needless_return = "allow"`). rustfmt uses an 80-column limit, vertical
-  imports and parameters, and `ClosingNextLine` braces.
-- Share genuinely common grammar and emission rules. Do not force integral
-  ranges and text literal membership through the same parser.
-- Keep the module tree flat: every module of the library is a file directly in
-  `src/`, declared from the crate root. Name a split-off part after its parent
-  with a suffix (`zz_domain_closure.rs` beside `zz_domain.rs`). Never create a
-  new directory, a module file under another module (`src/a/b.rs`), a `mod`
-  declared from a non-root module, or a `#[path]` module without the user's
-  explicit permission. The only exceptions are the existing `src/unit` directory
-  of `t_*.rs` files; `src/e2e`, the root of the `e2e` test target, with its
-  `machinery/` directory of helper modules (tests and fixtures stay directly in
-  `src/e2e`); the inline test modules inside `test_*.rs` files; and inline
-  `mod name { … }` blocks that `fx_*.rs` files use as scopes for declarations
-  under test (privacy, paths, `scope = …`).
-- `zz_` marks machinery, never a macro entry point. A shared `zz_*` file never
-  imports a family module; a `zz_*` file that serves one family ends with that
-  family's name (`zz_profile_integral`) and imports only that family.
+- Match local style. Explicit `return` is intentional (`needless_return = "allow"`). rustfmt uses an 80-column limit,
+  vertical imports and parameters, and `ClosingNextLine` braces.
+- Share genuinely common grammar and emission rules. Do not force integral ranges and text literal membership through
+  the same parser.
+- Keep the module tree flat: every module of the library is a file directly in `src/`, declared from the crate root.
+  Name a split-off part after its parent with a suffix (`zz_domain_closure.rs` beside `zz_domain.rs`). Never create a
+  new directory, a module file under another module (`src/a/b.rs`), a `mod` declared from a non-root module, or a
+  `#[path]` module without the user's explicit permission. The only exceptions are the existing `src/unit` directory of
+  `t_*.rs` files; `src/e2e`, the root of the `e2e` test target, with its `machinery/` directory of helper modules (tests
+  and fixtures stay directly in `src/e2e`); the inline test modules inside `test_*.rs` files; and inline
+  `mod name { … }` blocks that `fx_*.rs` files use as scopes for declarations under test (privacy, paths, `scope = …`).
+- `zz_` marks machinery, never a macro entry point. A shared `zz_*` file never imports a family module; a `zz_*` file
+  that serves one family ends with that family's name (`zz_profile_integral`) and imports only that family.
 
 ## Tests and verification
 
 Test behavior at the layer where it is observable:
 
-- `src/e2e` is the default home for every test. A behavior a downstream crate
-  can observe is tested there, as a consumer sees it, even when a parser or
-  emitter test could reach it more directly: accepted configuration, defaults
-  and flag resolution, construction, ownership, validation and domain
-  membership, generated traits, methods, and their absence, constness, layout
-  and storage, allocation, boundaries, and generated operations. Assert that a
-  trait, method, or associated function is absent with `assert_not_impl!`,
-  `assert_no_method!`, or `assert_no_associated_fn!`
-  (`src/e2e/machinery/absent.rs`) in the fast modules; a violation fails to
-  compile.
-- `src/unit` holds only what the public surface cannot show: typekin's own
-  diagnostics (a typekin rejection fails the consumer's build, and fixture
-  crates are reserved for rustc's rejections), crate-private functions and data
-  with no consumer-visible effect (closure-proof evaluation and its soundness
-  sweeps, domain normalization, float query analysis), token details without a
-  consumer-visible effect (attribute placement, item order, `#[inline]`), and
-  pointer widths other than the host's. Before adding a test there, confirm that
-  no consumer-side assertion can observe the behavior.
-- Only what needs a separate crate goes into a fixture crate
-  (`src/e2e/machinery/fixture.rs`): rejections only rustc reports (privacy, name
-  resolution, bounds on private protocols, borrow checking, constant
-  evaluation), crate-level attributes such as `#![no_std]`, other crates,
-  toolchains, or targets. Add a case to an existing fixture before adding a
-  fixture; compile-pass and rejection cases never share one.
-- Test each behavior at one layer. Do not repeat in a fixture crate what a
-  `src/unit` test or a fast-module assertion already covers.
-- Tests never include or depend on `examples/`; examples are not tests. Declare
-  test-specific types in `src/e2e` instead.
-- Keep fixtures and tests in separate files. A `test_<name>.rs` holds only tests
-  and their imports; everything they share lives in `fx_<name>.rs`: typekin
-  declarations, helper types, functions, traits, constants, statics, and
-  fixture-crate `Fixture`/`Case`/`Rejection` definitions. Fixture items are
-  `pub(crate)` (or `pub` where the declaration under test needs it); validated
-  value fields stay private, and a test that needs defining-module access gets a
-  helper function in the fixture file. Items used by a single test stay in its
-  body. The test file imports them with `use crate::fx_<name>::*;`.
-- Machinery and fixtures are unconditional: they compile in every build. Gate
-  one only when compiling it needs something the environment does not otherwise
-  provide (a pointer width, a target, a binary required at compile time).
-- Gate tests on modules, never on a `#[test]` function. `src/e2e/mod.rs`
-  declares the fast test modules unconditionally and the slow ones (fixture
-  crates, assembly, other targets) under `#[cfg(feature = "default")]`, so
-  `--no-default-features` runs the fast set and a plain `cargo test` runs
-  everything. Every inline test module in a `test_*.rs` file carries
-  `#[cfg(test)]`. A test needing an extra condition moves into an inline module
-  that adds it (`mod pointer_width_64`). Apart from those `cfg`s, its
-  crate-level `#![…]` attributes, and `extern crate alloc` (for
-  `text(std = false)`), `src/e2e/mod.rs` only declares modules and re-exports
-  the machinery.
-- Every test lives in an inline module of its `test_*.rs` file, even a module
-  with a single test; no test function sits at the file's top level. Group tests
-  with modules rather than separator comments: a section that would get a
-  `// ----` heading is a module named after that heading. Prefer few modules; do
-  not split a group that has no distinct subject.
-- A test never passes by skipping. A missing toolchain, target, or tool fails
-  the test.
-- Assembly fixtures may share one crate per target and opt-level, one module per
-  case. What they check runs through `#[inline(always)]` paths, which other
-  cases in the same crate cannot inline differently: `alwaysinline` ignores
-  caller count and cost, so how widely a helper is shared does not matter, and
-  inline items are copied into every codegen unit that uses them, so how the
-  crate is split does not block inlining. LLVM can still merge identical probes
-  of different cases into an alias or a jump, so each case declares its own
-  types and gives its probes distinct bodies; merging is not disabled with
-  compiler flags. Panic locations, anonymous constants, and local labels are
-  numbered across the whole crate, so the comparison normalizes labels and
-  relocations. Effects within one case, such as instruction selection changing
-  below opt-level 2 or the extra `#[inline(always)]` layer of checked float
-  conversions, look the same batched or not. The exception is LLVM's machine
-  outliner, on by default for AArch64 at opt-level z: it moves instruction
-  sequences repeated anywhere in the crate into shared functions, and probes
-  with distinct IR can still compile to the same instructions, so that
-  combination builds one crate per case.
-- Keep assembly fixtures separate from the compile-pass and rejection fixture
-  crates, and do not change them for unrelated work.
-- Changes to `absent.rs` or `fixture.rs` need a negative control showing the
-  assertion fails when the asserted behavior is present.
-- User-facing API changes: update a compact source example and its checked-in
-  expansion when applicable (expansions only once the user confirms further
-  development is done; see `examples/`).
+- `src/e2e` is the default home for every test. A behavior a downstream crate can observe is tested there, as a consumer
+  sees it, even when a parser or emitter test could reach it more directly: accepted configuration, defaults and flag
+  resolution, construction, ownership, validation and domain membership, generated traits, methods, and their absence,
+  constness, layout and storage, allocation, boundaries, and generated operations. Assert that a trait, method, or
+  associated function is absent with `assert_not_impl!`, `assert_no_method!`, or `assert_no_associated_fn!`
+  (`src/e2e/machinery/absent.rs`) in the fast modules; a violation fails to compile.
+- `src/unit` holds only what the public surface cannot show: typekin's own diagnostics (a typekin rejection fails the
+  consumer's build, and fixture crates are reserved for rustc's rejections), crate-private functions and data with no
+  consumer-visible effect (closure-proof evaluation and its soundness sweeps, domain normalization, float query
+  analysis), token details without a consumer-visible effect (attribute placement, item order, `#[inline]`), and pointer
+  widths other than the host's. Before adding a test there, confirm that no consumer-side assertion can observe the
+  behavior.
+- Only what needs a separate crate goes into a fixture crate (`src/e2e/machinery/fixture.rs`): rejections only rustc
+  reports (privacy, name resolution, bounds on private protocols, borrow checking, constant evaluation), crate-level
+  attributes such as `#![no_std]`, other crates, toolchains, or targets. Add a case to an existing fixture before adding
+  a fixture; compile-pass and rejection cases never share one.
+- Test each behavior at one layer. Do not repeat in a fixture crate what a `src/unit` test or a fast-module assertion
+  already covers.
+- Tests never include or depend on `examples/`; examples are not tests. Declare test-specific types in `src/e2e`
+  instead.
+- Keep fixtures and tests in separate files. A `test_<name>.rs` holds only tests and their imports; everything they
+  share lives in `fx_<name>.rs`: typekin declarations, helper types, functions, traits, constants, statics, and
+  fixture-crate `Fixture`/`Case`/`Rejection` definitions. Fixture items are `pub(crate)` (or `pub` where the declaration
+  under test needs it); validated value fields stay private, and a test that needs defining-module access gets a helper
+  function in the fixture file. Items used by a single test stay in its body. The test file imports them with
+  `use crate::fx_<name>::*;`.
+- Machinery and fixtures are unconditional: they compile in every build. Gate one only when compiling it needs something
+  the environment does not otherwise provide (a pointer width, a target, a binary required at compile time).
+- Gate tests on modules, never on a `#[test]` function. `src/e2e/mod.rs` declares the fast test modules unconditionally
+  and the slow ones (fixture crates, assembly, other targets) under `#[cfg(feature = "default")]`, so
+  `--no-default-features` runs the fast set and a plain `cargo test` runs everything. Every inline test module in a
+  `test_*.rs` file carries `#[cfg(test)]`. A test needing an extra condition moves into an inline module that adds it
+  (`mod pointer_width_64`). Apart from those `cfg`s, its crate-level `#![…]` attributes, and `extern crate alloc` (for
+  `text(std = false)`), `src/e2e/mod.rs` only declares modules and re-exports the machinery.
+- Every test lives in an inline module of its `test_*.rs` file, even a module with a single test; no test function sits
+  at the file's top level. Group tests with modules rather than separator comments: a section that would get a `// ----`
+  heading is a module named after that heading. Prefer few modules; do not split a group that has no distinct subject.
+- A test never passes by skipping. A missing toolchain, target, or tool fails the test.
+- Assembly fixtures may share one crate per target and opt-level, one module per case. What they check runs through
+  `#[inline(always)]` paths, which other cases in the same crate cannot inline differently: `alwaysinline` ignores
+  caller count and cost, so how widely a helper is shared does not matter, and inline items are copied into every
+  codegen unit that uses them, so how the crate is split does not block inlining. LLVM can still merge identical probes
+  of different cases into an alias or a jump, so each case declares its own types and gives its probes distinct bodies;
+  merging is not disabled with compiler flags. Panic locations, anonymous constants, and local labels are numbered
+  across the whole crate, so the comparison normalizes labels and relocations. Effects within one case, such as
+  instruction selection changing below opt-level 2 or the extra `#[inline(always)]` layer of checked float conversions,
+  look the same batched or not. The exception is LLVM's machine outliner, on by default for AArch64 at opt-level z: it
+  moves instruction sequences repeated anywhere in the crate into shared functions, and probes with distinct IR can
+  still compile to the same instructions, so that combination builds one crate per case.
+- Keep assembly fixtures separate from the compile-pass and rejection fixture crates, and do not change them for
+  unrelated work.
+- Changes to `absent.rs` or `fixture.rs` need a negative control showing the assertion fails when the asserted behavior
+  is present.
+- User-facing API changes: update a compact source example and its checked-in expansion when applicable (expansions only
+  once the user confirms further development is done; see `examples/`).
 - Bugs should get a regression test that fails for the old behavior.
-- Keep unrelated behavior in separate tests. A test's name and scope should
-  identify the single behavior that can make it fail. This is not a
-  single-assertion rule: use every assertion useful to verify the smallest
-  helpful unit of behavior.
-- Do not use table-driven tests. Every case must be an individually named
-  `#[test]`, even when cases share setup or assertions. Helper functions are
-  allowed; loops over a table of test cases are not.
-- Boundary tests matter: signed/unsigned conversion limits, ranges, invalid
-  operation results, duplicate configuration, generic marker identity, ownership
-  of non-`Copy` friends, and invariant-preserving text mutation.
+- Keep unrelated behavior in separate tests. A test's name and scope should identify the single behavior that can make
+  it fail. This is not a single-assertion rule: use every assertion useful to verify the smallest helpful unit of
+  behavior.
+- Do not use table-driven tests. Every case must be an individually named `#[test]`, even when cases share setup or
+  assertions. Helper functions are allowed; loops over a table of test cases are not.
+- Boundary tests matter: signed/unsigned conversion limits, ranges, invalid operation results, duplicate configuration,
+  generic marker identity, ownership of non-`Copy` friends, and invariant-preserving text mutation.
 
 ### Test conventions
 
-- Give each test a concise, behavior-focused name. Do not encode its complete
-  input or generated case number in the name.
-- Bind meaningful inputs to local variables rather than inlining them in the
-  operation under test. Use the same variable in assertion debug messages.
-- Format multiline fixture strings as ordinary Rust strings, without `\` line
-  continuations. Lay out structured fixture content as it would appear in source
-  code.
-- Extract a fallible operation's result before asserting on it. For example,
-  parser tests should use `let this = syn::parse_str::<Cfg>(it);` followed by
-  `assert!(this.is_err(), "{it}");` or `assert!(this.is_ok(), "{it}");`; do not
-  invoke the fallible operation directly inside `assert!`.
-- Do not use `expect(input)` solely to assert success. Assert that the extracted
-  result is `Ok`; if its value is needed afterward, assert first and then unwrap
-  it.
-- When checking an error, obtain it with `unwrap_err()` and assert its relevant
-  properties. Do not pattern-match a `Result` solely to extract its error.
+- Give each test a concise, behavior-focused name. Do not encode its complete input or generated case number in the
+  name.
+- Bind meaningful inputs to local variables rather than inlining them in the operation under test. Use the same variable
+  in assertion debug messages.
+- Format multiline fixture strings as ordinary Rust strings, without `\` line continuations. Lay out structured fixture
+  content as it would appear in source code.
+- Extract a fallible operation's result before asserting on it. For example, parser tests should use
+  `let this = syn::parse_str::<Cfg>(it);` followed by `assert!(this.is_err(), "{it}");` or
+  `assert!(this.is_ok(), "{it}");`; do not invoke the fallible operation directly inside `assert!`.
+- Do not use `expect(input)` solely to assert success. Assert that the extracted result is `Ok`; if its value is needed
+  afterward, assert first and then unwrap it.
+- When checking an error, obtain it with `unwrap_err()` and assert its relevant properties. Do not pattern-match a
+  `Result` solely to extract its error.
 
 Use these commands from the repository root:
 
@@ -1155,59 +816,43 @@ cargo +nightly test --locked
 cargo +stable run --locked --example my_text
 ```
 
-The `e2e` target requires nightly. `--no-default-features` runs the unit tests
-and the fast `e2e` modules; a plain `cargo test` adds the fixture crates, the
-host assembly comparisons (opt-level z included), and the other targets. A
-fixture crate holds many cases, one module each, and is checked once (`check`),
-or built once (`compile`) for errors only monomorphization reports, such as a
-generic target's `Within` proof; a rejection must report its expected error
-inside its own case module, and every error there must match it. Fixture crates
-and their target directories live in `target/typekin-fixtures/`; they use
-offline Cargo and require cached dependencies, and some use stable. The 32-bit
-pointer-width fixtures require the nightly `wasm32-unknown-unknown` target; they
-fail rather than skip when the target is missing. The Miri fixture
-(`src/e2e/test_miri.rs`, `fixture::miri`) runs `cargo miri test --release` over
-the `unsafe` forms and requires the nightly `miri` component. Assembly cases
-(`asm_case_*.rs`) are the modules of one fixture crate per target and opt-level
-(AArch64 at opt-level z: one per case), built once per test run; each test
-compares its own case's probes symbol by symbol. Host checks run that crate and
-require `nm` and `objdump`; the cross checks compile it as an object for
-`aarch64-unknown-linux-gnu`, `armv7-unknown-linux-gnueabihf`, and
-`i686-unknown-linux-gnu` (nightly targets) and read it with
-`llvm-nm`/`llvm-objdump`. `just init` installs `expandem`, the four targets, and
-`llvm-tools`. Opt-levels 1, 2, 3, and s must match the raw code and level 0 must
-differ; below level 2 checked float conversions compare against the same check
-behind one `#[inline(always)]` layer, which changes instruction selection by
-itself. Opt-level z has its own `opt_level_z` modules: size optimizations such
-as the AArch64 machine outliner move sequences repeated anywhere in a crate,
-hand-written code included, into shared functions, which typekin's erasure
-promise does not cover.
+The `e2e` target requires nightly. `--no-default-features` runs the unit tests and the fast `e2e` modules; a plain
+`cargo test` adds the fixture crates, the host assembly comparisons (opt-level z included), and the other targets. A
+fixture crate holds many cases, one module each, and is checked once (`check`), or built once (`compile`) for errors
+only monomorphization reports, such as a generic target's `Within` proof; a rejection must report its expected error
+inside its own case module, and every error there must match it. Fixture crates and their target directories live in
+`target/typekin-fixtures/`; they use offline Cargo and require cached dependencies, and some use stable. The 32-bit
+pointer-width fixtures require the nightly `wasm32-unknown-unknown` target; they fail rather than skip when the target
+is missing. The Miri fixture (`src/e2e/test_miri.rs`, `fixture::miri`) runs `cargo miri test --release` over the
+`unsafe` forms and requires the nightly `miri` component. Assembly cases (`asm_case_*.rs`) are the modules of one
+fixture crate per target and opt-level (AArch64 at opt-level z: one per case), built once per test run; each test
+compares its own case's probes symbol by symbol. Host checks run that crate and require `nm` and `objdump`; the cross
+checks compile it as an object for `aarch64-unknown-linux-gnu`, `armv7-unknown-linux-gnueabihf`, and
+`i686-unknown-linux-gnu` (nightly targets) and read it with `llvm-nm`/`llvm-objdump`. `just init` installs `expandem`,
+the four targets, and `llvm-tools`. Opt-levels 1, 2, 3, and s must match the raw code and level 0 must differ; below
+level 2 checked float conversions compare against the same check behind one `#[inline(always)]` layer, which changes
+instruction selection by itself. Opt-level z has its own `opt_level_z` modules: size optimizations such as the AArch64
+machine outliner move sequences repeated anywhere in a crate, hand-written code included, into shared functions, which
+typekin's erasure promise does not cover.
 
-Run a relevant example as a smoke test for the changed macro. On stable,
-`my_u32_non_const` exercises `konst = none`, while `my_u32_stable_const`,
-`my_tcp`, `my_text`, `my_flag`, `my_f64`, `my_unit`, `my_f32_point`, and
-`my_packed` exercise stable defaults. Nightly const settings and other unstable
-features require the corresponding feature gates.
+Run a relevant example as a smoke test for the changed macro. On stable, `my_u32_non_const` exercises `konst = none`,
+while `my_u32_stable_const`, `my_tcp`, `my_text`, `my_flag`, `my_f64`, `my_unit`, `my_f32_point`, and `my_packed`
+exercise stable defaults. Nightly const settings and other unstable features require the corresponding feature gates.
 
-Root `just fmt`, `just test`, `just test-fast`, `just build`, `just clippy`,
-`just fix`, `just all`, and example recipes without `-expand` format the root,
-`adr/`, and `arena/` `*.md` files, including README. Do not run them unless that
-README change is explicitly requested. Individual `*-expand` targets avoid that
-formatter. The root `justfile` exports `RUSTFLAGS = -Zmacro-backtrace`,
-requiring nightly for its Cargo commands.
+Root `just fmt`, `just test`, `just test-fast`, `just build`, `just clippy`, `just fix`, `just all`, and example recipes
+without `-expand` format the root, `adr/`, and `arena/` `*.md` files, including README. Do not run them unless that
+README change is explicitly requested. Individual `*-expand` targets avoid that formatter. The root `justfile` exports
+`RUSTFLAGS = -Zmacro-backtrace`, requiring nightly for its Cargo commands.
 
 ## Documentation and change discipline
 
-- Documentation should be practical, concise, and code-first. Do not write
-  advertising copy.
-- Explain catches and deliberate omissions, especially panic-on-invalid
-  operations, `enforcement = lax` release behavior, the `unsafe_code` default
-  and what `deny` restores, `typekin` friends' trust in their source, const
+- Documentation should be practical, concise, and code-first. Do not write advertising copy.
+- Explain catches and deliberate omissions, especially panic-on-invalid operations, `enforcement = lax` release
+  behavior, the `unsafe_code` default and what `deny` restores, `typekin` friends' trust in their source, const
   toolchain requirements, and unavailable mutable text APIs.
 - Keep configuration examples explicit and compilable.
-- Public generated-API changes require coordinated updates to implementation,
-  parser and consumer tests, and source examples and expansions as applicable
-  (expansions only once the user confirms further development is done). Modify
+- Public generated-API changes require coordinated updates to implementation, parser and consumer tests, and source
+  examples and expansions as applicable (expansions only once the user confirms further development is done). Modify
   `README.md` only when the user explicitly asks to change that README.
-- Prefer a clean migration over compatibility aliases or parallel legacy syntax.
-  Remove obsolete parsing and generated paths once callers and tests have moved.
+- Prefer a clean migration over compatibility aliases or parallel legacy syntax. Remove obsolete parsing and generated
+  paths once callers and tests have moved.

@@ -2,47 +2,37 @@
 
 - Status: Implemented (2026-11-29, amendment below)
 - Date: 2026-11-08
-- Related: ADR 0011 (profiles and storage), ADR 0013 (pointer widths), ADR 0016
-  (codegen architecture), ADR 0019 (assembly verification), ADR 0033
-  (`StoragePlan` as the only storage path, bitflag value-type storage), ADR 0038
-  (enum storage), ADR 0039 (U6, pattern-type storage).
+- Related: ADR 0011 (profiles and storage), ADR 0013 (pointer widths), ADR 0016 (codegen architecture), ADR 0019
+  (assembly verification), ADR 0033 (`StoragePlan` as the only storage path, bitflag value-type storage), ADR 0038 (enum
+  storage), ADR 0039 (U6, pattern-type storage).
 
 ## Context
 
-Rust gives `Option<T>` the size of `T` only when `T` has a niche, a bit pattern
-that no valid `T` uses. On stable Rust a library can only borrow the niche of
-`NonZero*`: the value 0. Typekin already stores a wrapper in `NonZero` when its
-domain excludes 0 (ADR 0011). A domain such as `..=u32::MAX - 5` excludes five
-values, but at the top, so rustc sees none of them and `Option<W>` takes 8 bytes
-instead of 4.
+Rust gives `Option<T>` the size of `T` only when `T` has a niche, a bit pattern that no valid `T` uses. On stable Rust a
+library can only borrow the niche of `NonZero*`: the value 0. Typekin already stores a wrapper in `NonZero` when its
+domain excludes 0 (ADR 0011). A domain such as `..=u32::MAX - 5` excludes five values, but at the top, so rustc sees
+none of them and `Option<W>` takes 8 bytes instead of 4.
 
-The question was whether a storage that moves an excluded value onto 0 pays off,
-and which encoding to use. The first proposal shifted the whole gap to the start
-(store `raw + 5`, so `MAX - 4..=MAX` becomes `0..=4`). The alternatives measured
-here keep the niche but re-encode differently, or not at all.
+The question was whether a storage that moves an excluded value onto 0 pays off, and which encoding to use. The first
+proposal shifted the whole gap to the start (store `raw + 5`, so `MAX - 4..=MAX` becomes `0..=4`). The alternatives
+measured here keep the niche but re-encode differently, or not at all.
 
-The rustc-internal `rustc_layout_scalar_valid_range_*` attributes would express
-the real range, but they are rejected in user crates on nightly 1.102
-("attributes starting with `rustc` are reserved"). Nightly pattern types
-(`pattern_type!(u32 is 0..=4294967290)`) do express it; they need `unsafe`
-transmutes and an incomplete feature, so they serve here only as a reference
-(U6, ADR 0039).
+The rustc-internal `rustc_layout_scalar_valid_range_*` attributes would express the real range, but they are rejected in
+user crates on nightly 1.102 ("attributes starting with `rustc` are reserved"). Nightly pattern types
+(`pattern_type!(u32 is 0..=4294967290)`) do express it; they need `unsafe` transmutes and an incomplete feature, so they
+serve here only as a reference (U6, ADR 0039).
 
 ## Decision
 
-- **Opt-in niche storage.** Typekin offers a storage that maps one excluded
-  value onto 0 and stores the result in `NonZero*`. It is off by default,
-  including for bitflag value types (where FFI makes it riskier still, see ADR
-  0033 D0.5). Working name: `with = niche_storage`, beside `enum_storage` (ADR
-  0038).
+- **Opt-in niche storage.** Typekin offers a storage that maps one excluded value onto 0 and stores the result in
+  `NonZero*`. It is off by default, including for bitflag value types (where FFI makes it riskier still, see ADR 0033
+  D0.5). Working name: `with = niche_storage`, beside `enum_storage` (ADR 0038).
 
-- **When it applies:** the domain includes 0 (otherwise plain `NonZero` storage
-  applies, at no cost) and excludes at least one value at every pointer width.
-  Never for a domain that is the whole type.
+- **When it applies:** the domain includes 0 (otherwise plain `NonZero` storage applies, at no cost) and excludes at
+  least one value at every pointer width. Never for a domain that is the whole type.
 
-- **One niche value only.** Stable Rust exposes 0 and nothing else, and LLVM
-  learns only `stored != 0`. Moving the whole gap buys nothing over moving one
-  value: `Option<Option<W>>` keeps its extra word either way.
+- **One niche value only.** Stable Rust exposes 0 and nothing else, and LLVM learns only `stored != 0`. Moving the whole
+  gap buys nothing over moving one value: `Option<Option<W>>` keeps its extra word either way.
 
 - **Typekin chooses the encoding; it is not configurable:**
 
@@ -53,76 +43,59 @@ transmutes and an incomplete feature, so they serve here only as a reference
   | signed `-1`                   | `!raw`                             | free (order reversed)      |
   | otherwise, an excluded value `e`, adjacent to the hull where one exists | `raw.wrapping_sub(e)` | one extra instruction per operand |
 
-  The first three rules are the same at every pointer width. The fourth must
-  pick the same `e` at every width or emit a per-width `cfg` (ADR 0013).
+  The first three rules are the same at every pointer width. The fourth must pick the same `e` at every width or emit a
+  per-width `cfg` (ADR 0013).
 
-- **Precedence** (extends ADR 0038's storage order): enum storage (small hulls,
-  exact range, many niches), then `NonZero` (0 excluded, free), then niche
-  storage (opt-in), then `Wrapping`.
+- **Precedence** (extends ADR 0038's storage order): enum storage (small hulls, exact range, many niches), then
+  `NonZero` (0 excluded, free), then niche storage (opt-in), then `Wrapping`.
 
-- **One storage path.** Reads decode and writes encode only inside
-  `StoragePlan`. Writes keep the safe `NonZero::new` zero test, which folds
-  after validation in every probe below; under `unsafe_code = allow` it becomes
-  U2. Traits, Serde, `Within` forms, packed fields and literal macros go through
-  `raw()`, as for every rewritten storage (private field, no `AsRef<raw>`, no
-  `get_raw` field access).
+- **One storage path.** Reads decode and writes encode only inside `StoragePlan`. Writes keep the safe `NonZero::new`
+  zero test, which folds after validation in every probe below; under `unsafe_code = allow` it becomes U2. Traits,
+  Serde, `Within` forms, packed fields and literal macros go through `raw()`, as for every rewritten storage (private
+  field, no `AsRef<raw>`, no `get_raw` field access).
 
-- **Not "shift", not "swap".** The whole-gap shift and the zero swap are
-  rejected below.
+- **Not "shift", not "swap".** The whole-gap shift and the zero swap are rejected below.
 
-- **Pattern types replace it.** Once pattern types are stable, they give the
-  same gains without any decoding cost (the reference column below) and should
-  supersede this storage.
+- **Pattern types replace it.** Once pattern types are stable, they give the same gains without any decoding cost (the
+  reference column below) and should supersede this storage.
 
 ## Rejected alternatives
 
 - **On by default.**
-  - It changes the stored bit pattern. A `#[repr(transparent)]` wrapper read
-    through FFI, `transmute` or `bytemuck` would see the encoded value, and a
-    stored 0 is UB. Today's `NonZero` storage keeps bits equal to the value.
-  - It costs on code that never stores `Option<W>`: in-cache reductions run at
-    0.55-0.75× of plain, dependent chains lose about one cycle per step
-    (measurements below).
-  - Typekin's erasure promise (ADR 0019) compares generated code against raw
-    code; decoded reads are not free.
-- **Shift the whole gap (`raw + 5`).** No extra niche on stable. Comparisons
-  between two values cost two extra instructions (`add; add; cmp`). `raw + 5`
-  and `raw + 1` measured the same (run 1).
-- **Swap: store `raw`, except store 0 as an excluded value.** It keeps the bits
-  of every value but 0, so FFI is still not safe. It is the slowest encoding on
-  plain values: sorting `u32` at 0.49-0.53×, a chain of `try_make` at 0.25×,
+  - It changes the stored bit pattern. A `#[repr(transparent)]` wrapper read through FFI, `transmute` or `bytemuck`
+    would see the encoded value, and a stored 0 is UB. Today's `NonZero` storage keeps bits equal to the value.
+  - It costs on code that never stores `Option<W>`: in-cache reductions run at 0.55-0.75× of plain, dependent chains
+    lose about one cycle per step (measurements below).
+  - Typekin's erasure promise (ADR 0019) compares generated code against raw code; decoded reads are not free.
+- **Shift the whole gap (`raw + 5`).** No extra niche on stable. Comparisons between two values cost two extra
+  instructions (`add; add; cmp`). `raw + 5` and `raw + 1` measured the same (run 1).
+- **Swap: store `raw`, except store 0 as an excluded value.** It keeps the bits of every value but 0, so FFI is still
+  not safe. It is the slowest encoding on plain values: sorting `u32` at 0.49-0.53×, a chain of `try_make` at 0.25×,
   comparisons with eight to nine instructions instead of two.
-- **`rustc_layout_scalar_valid_range_*`.** Rejected by nightly 1.102 in user
-  crates, needs `unsafe`.
-- **Pattern types now.** Nightly-only, incomplete, construction and reads need
-  `transmute`. Kept as U6 (ADR 0039).
-- **Enum storage for large hulls.** Compile cost grows with the hull (315 ms per
-  type at 4 096 values, opt-level 2, ADR 0038); a `u32` hull is out of reach.
+- **`rustc_layout_scalar_valid_range_*`.** Rejected by nightly 1.102 in user crates, needs `unsafe`.
+- **Pattern types now.** Nightly-only, incomplete, construction and reads need `transmute`. Kept as U6 (ADR 0039).
+- **Enum storage for large hulls.** Compile cost grows with the hull (315 ms per type at 4 096 values, opt-level 2, ADR
+  0038); a `u32` hull is out of reach.
 - **A narrower primitive field.** Changes `size_of`.
 
 ## Measurements
 
 ### Setup
 
-- i9-12900K, one P-core (`taskset -c 8`), `powersave` governor with turbo. L1d
-  48 KiB and L2 1.25 MiB per P-core, L3 30 MiB.
-- rustc 1.99.1 stable (58cf8f9c3 2026-10-13) and 1.102.0-nightly (f5cedb83a
-  2026-11-07). `opt-level = 3`, `codegen-units = 1`, no LTO, default `x86-64`
-  target (SSE2 only; `-C target-cpu=native` was not tested).
-- A throwaway crate outside the repository (`/tmp/typekin_shifted_bench`). Each
-  storage mirrors typekin's generated shape: `#[repr(transparent)]`,
-  `#[inline(always)]` accessors, validation then `NonZero::new` with a panic on
-  zero. Workloads are generic `#[inline(never)]` functions.
-- Every case runs a warm-up call, then 9 samples interleaved across storages;
-  each sample covers about 64 M elements (sort: 16 M; pointer chases: 4 M steps
-  from run 2 on). The tables show the median. Before timing, the harness checks
-  that every storage returns the same result as plain storage; no run reported a
-  mismatch.
-- Values are random and below 2^31. `Option` vectors are 50% `None` at random.
-  Element counts are 4 Ki, 256 Ki, 4 Mi and 32 Mi; with plain `Option<u32>` that
-  is 32 KiB, 2 MiB, 32 MiB and 256 MiB, and half that with a niche.
-- † marks rows where some storage's min-max spread exceeds 15% of its median.
-  Most are at 4 Mi elements, which straddle the 30 MiB L3.
+- i9-12900K, one P-core (`taskset -c 8`), `powersave` governor with turbo. L1d 48 KiB and L2 1.25 MiB per P-core, L3 30
+  MiB.
+- rustc 1.99.1 stable (58cf8f9c3 2026-10-13) and 1.102.0-nightly (f5cedb83a 2026-11-07). `opt-level = 3`,
+  `codegen-units = 1`, no LTO, default `x86-64` target (SSE2 only; `-C target-cpu=native` was not tested).
+- A throwaway crate outside the repository (`/tmp/typekin_shifted_bench`). Each storage mirrors typekin's generated
+  shape: `#[repr(transparent)]`, `#[inline(always)]` accessors, validation then `NonZero::new` with a panic on zero.
+  Workloads are generic `#[inline(never)]` functions.
+- Every case runs a warm-up call, then 9 samples interleaved across storages; each sample covers about 64 M elements
+  (sort: 16 M; pointer chases: 4 M steps from run 2 on). The tables show the median. Before timing, the harness checks
+  that every storage returns the same result as plain storage; no run reported a mismatch.
+- Values are random and below 2^31. `Option` vectors are 50% `None` at random. Element counts are 4 Ki, 256 Ki, 4 Mi and
+  32 Mi; with plain `Option<u32>` that is 32 KiB, 2 MiB, 32 MiB and 256 MiB, and half that with a niche.
+- † marks rows where some storage's min-max spread exceeds 15% of its median. Most are at 4 Mi elements, which straddle
+  the 30 MiB L3.
 
 ### Encodings
 
@@ -165,11 +138,9 @@ Sizes:
 
 ### Headline charts
 
-Speed relative to plain storage; above 1 is faster. The line marks plain.
-x-axis: `sum_opt_map` 32 Mi, `count_roots` 4 Ki, `chase_opt` 4 Mi (†),
-`make_all` 32 Mi, `count_some` 4 Ki, `sum_vals` 4 Ki, `count_lt` 4 Ki, `sort`
-256 Ki, `chase` 4 Ki, `accum`. Values come from run 3 (`u32` from the nightly
-run, which includes the pattern type).
+Speed relative to plain storage; above 1 is faster. The line marks plain. x-axis: `sum_opt_map` 32 Mi, `count_roots` 4
+Ki, `chase_opt` 4 Mi (†), `make_all` 32 Mi, `count_some` 4 Ki, `sum_vals` 4 Ki, `count_lt` 4 Ki, `sort` 256 Ki, `chase`
+4 Ki, `accum`. Values come from run 3 (`u32` from the nightly run, which includes the pattern type).
 
 ```mermaid
 xychart-beta
@@ -290,53 +261,41 @@ xychart-beta
 
 ### Findings
 
-- **The gains do not depend on the encoding.** Every niche encoding halves
-  `Option<W>`, and every one gains the same where `Option<W>` is stored:
+- **The gains do not depend on the encoding.** Every niche encoding halves `Option<W>`, and every one gains the same
+  where `Option<W>` is stored:
   - memory-bound scans and writes: 1.4-1.9×;
-  - working sets that drop below a cache level (`chase_opt` at 256 Ki and 4 Mi,
-    runs 1-3): 1.8-3.2× for 32-bit types, 1.2-1.6× for 64-bit;
+  - working sets that drop below a cache level (`chase_opt` at 256 Ki and 4 Mi, runs 1-3): 1.8-3.2× for 32-bit types,
+    1.2-1.6× for 64-bit;
   - a struct with an `Option<W>` field: 1.46× even in L1 for 32-bit types.
-- **The `if let` sum is a codegen effect.** `sum_opt` runs 2-3× faster with any
-  niche at 4 Ki, where the branch predictor learns the repeating pattern, and
-  7-20× faster at larger sizes. LLVM leaves the plain loop scalar, with an
-  unpredictable branch per element, and vectorizes most niche loops. Written
-  branch-free (`sum_opt_map`), the plain loop compiles to `cmov` (scalar for
-  32-bit types, vectorized for `i64`), and the gap in cache shrinks to
-  0.77-1.63×.
-- **Counting `Some` in L1 is slower with every niche layout**, the pattern type
-  included (0.51-0.82×): a layout effect, not an encoding effect.
+- **The `if let` sum is a codegen effect.** `sum_opt` runs 2-3× faster with any niche at 4 Ki, where the branch
+  predictor learns the repeating pattern, and 7-20× faster at larger sizes. LLVM leaves the plain loop scalar, with an
+  unpredictable branch per element, and vectorizes most niche loops. Written branch-free (`sum_opt_map`), the plain loop
+  compiles to `cmov` (scalar for 32-bit types, vectorized for `i64`), and the gap in cache shrinks to 0.77-1.63×.
+- **Counting `Some` in L1 is slower with every niche layout**, the pattern type included (0.51-0.82×): a layout effect,
+  not an encoding effect.
 - **The encoding decides the cost on plain values:**
-  - in the single-function probes, complement and sign flip compare at no cost.
-    In vectorized loops this holds for `u32` not (`count_lt` 0.99-1.00) and
-    `i64` flip (1.24-1.98), but not for `i32` flip (0.83-0.90) or `u64` not
-    (0.80-0.92). [INFERENCE] The baseline SSE2 instruction set has only a signed
-    32-bit vector compare and no 64-bit one, so the cost depends on which
-    compare each layout needs;
+  - in the single-function probes, complement and sign flip compare at no cost. In vectorized loops this holds for `u32`
+    not (`count_lt` 0.99-1.00) and `i64` flip (1.24-1.98), but not for `i32` flip (0.83-0.90) or `u64` not (0.80-0.92).
+    [INFERENCE] The baseline SSE2 instruction set has only a signed 32-bit vector compare and no 64-bit one, so the cost
+    depends on which compare each layout needs;
   - sorting barely separates them: shift, not and flip all sort at 0.93-1.04×;
-  - shift adds an instruction per operand of every comparison (`count_lt`
-    0.48-0.93);
-  - swap is the slowest on plain values (sorting 0.49-0.92, `count_lt` down to
-    0.28);
-  - plain arithmetic reads cost one instruction with every encoding: `sum_vals`
-    in L1 at 0.55-0.75 (64-bit `not`/`flip` 0.89-1.02), and a dependent `chase`
-    in L1 at 0.75-0.98.
-- **Hazard in register-only fallible chains.** In `accum`, sign flip ran at 0.60
-  (`i32`) and 0.33 (`i64`), and swap at 0.25-0.48; complement ran at 1.00. In
-  the `i64` flip loop LLVM materializes the niche-encoded `Option` result (0
-  meaning `None`) and tests it again instead of reusing the validation's
-  comparison, with branches on the dependency chain. Plain storage carries a
-  separate flag. The operators' `Result` outputs below `panic_at = anything` use
-  the same niche, so implementation must cover this in the assembly tests.
-- **The pattern type has the gains without the costs**: `sum_vals` 0.99-1.12,
-  `count_lt` 1.00-1.03, `sort` 0.98-1.00, `chase` 0.98-1.15, `accum` 0.99.
+  - shift adds an instruction per operand of every comparison (`count_lt` 0.48-0.93);
+  - swap is the slowest on plain values (sorting 0.49-0.92, `count_lt` down to 0.28);
+  - plain arithmetic reads cost one instruction with every encoding: `sum_vals` in L1 at 0.55-0.75 (64-bit `not`/`flip`
+    0.89-1.02), and a dependent `chase` in L1 at 0.75-0.98.
+- **Hazard in register-only fallible chains.** In `accum`, sign flip ran at 0.60 (`i32`) and 0.33 (`i64`), and swap at
+  0.25-0.48; complement ran at 1.00. In the `i64` flip loop LLVM materializes the niche-encoded `Option` result (0
+  meaning `None`) and tests it again instead of reusing the validation's comparison, with branches on the dependency
+  chain. Plain storage carries a separate flag. The operators' `Result` outputs below `panic_at = anything` use the same
+  niche, so implementation must cover this in the assembly tests.
+- **The pattern type has the gains without the costs**: `sum_vals` 0.99-1.12, `count_lt` 1.00-1.03, `sort` 0.98-1.00,
+  `chase` 0.98-1.15, `accum` 0.99.
 
 ### Single-function code (assembly probes)
 
-`u32` probes, x86-64, opt-level 3; instructions excluding `ret`. `add` is
-`W::try_make(a.raw().wrapping_add(b.raw()))` returning `Option<W>`; `lt` is
-`a.raw() < b.raw()`; `eq7` is `a.raw() == 7`; `or0` is
-`o.map_or(0, |w| w.raw())`; `idx` is `table[(a.raw() & 1023) as usize]`. No
-probe kept a panic path for the zero test.
+`u32` probes, x86-64, opt-level 3; instructions excluding `ret`. `add` is `W::try_make(a.raw().wrapping_add(b.raw()))`
+returning `Option<W>`; `lt` is `a.raw() < b.raw()`; `eq7` is `a.raw() == 7`; `or0` is `o.map_or(0, |w| w.raw())`; `idx`
+is `table[(a.raw() & 1023) as usize]`. No probe kept a panic path for the zero test.
 
 | Probe | plain | shift | not | swap | pattern type |
 |-------|-------|-------|-----|------|--------------|
@@ -380,12 +339,10 @@ or      al, cl
 and     al, dl
 ```
 
-Other probes (`raw + 5` storage): `x == 7` folds to `cmp edi, 12`; `x / d`
-merges the zero test into `add esi, -5; je`. With `raw + 1`, `lt` is
-`dec; dec; cmp` as well: LLVM does not use `stored != 0` to drop the decrement.
-Signed `abs` costs two extra instructions under flip. A signed domain
-`-1000..=1000` with flip storage compiles `x < y` to `cmp; setb` and `x == -7`
-to `cmp edi, 2147483641`.
+Other probes (`raw + 5` storage): `x == 7` folds to `cmp edi, 12`; `x / d` merges the zero test into `add esi, -5; je`.
+With `raw + 1`, `lt` is `dec; dec; cmp` as well: LLVM does not use `stored != 0` to drop the decrement. Signed `abs`
+costs two extra instructions under flip. A signed domain `-1000..=1000` with flip storage compiles `x < y` to
+`cmp; setb` and `x == -7` to `cmp edi, 2147483641`.
 
 ### Run 3: all encodings (final)
 
@@ -709,103 +666,78 @@ to `cmp edi, 2147483641`.
 
 ### Unexplained results
 
-- `u64` `add_validated` and `make_all` at 256 Ki: run 3 measured every niche
-  encoding at 0.20-0.33×, while run 2 measured `raw + 5` at 1.18× and 1.15× with
-  the same code and the same plain time (0.507 against 0.502 ns). The spreads
-  are small within each run. [INFERENCE] The placement of the three arrays in
-  memory (4 KiB aliasing between loads and stores) differs between runs. It
-  should be rechecked before relying on this row either way.
-- Rows at 4 Mi elements straddle the L3 and carry most † marks; the pointer
-  chases there are sensitive to page placement.
-- `add_validated` and `make_all` at 4 Mi are slower with a niche (0.77-0.90×)
-  for 32-bit types (`u32` in all three runs), although the niche writes half the
-  bytes.
+- `u64` `add_validated` and `make_all` at 256 Ki: run 3 measured every niche encoding at 0.20-0.33×, while run 2
+  measured `raw + 5` at 1.18× and 1.15× with the same code and the same plain time (0.507 against 0.502 ns). The spreads
+  are small within each run. [INFERENCE] The placement of the three arrays in memory (4 KiB aliasing between loads and
+  stores) differs between runs. It should be rechecked before relying on this row either way.
+- Rows at 4 Mi elements straddle the L3 and carry most † marks; the pointer chases there are sensitive to page
+  placement.
+- `add_validated` and `make_all` at 4 Mi are slower with a niche (0.77-0.90×) for 32-bit types (`u32` in all three
+  runs), although the niche writes half the bytes.
 
 ## Consequences
 
-- Niche storage pays where `Option<W>` (or `Result<W, ()>`, which uses the same
-  niche) sits in memory: collections, struct fields, caches, lookup tables.
-  Elsewhere it costs. Users choose it per type; the documentation must state
-  both sides and the changed bit pattern.
-- An earlier proposal (2026-11-08) recommended `NonZero` holding `raw ^ k` only
-  to remove the signed `MIN / -1` test. This ADR generalizes that storage to
-  every domain that excludes a value; since 2026-11-28 that question is settled
+- Niche storage pays where `Option<W>` (or `Result<W, ()>`, which uses the same niche) sits in memory: collections,
+  struct fields, caches, lookup tables. Elsewhere it costs. Users choose it per type; the documentation must state both
+  sides and the changed bit pattern.
+- An earlier proposal (2026-11-08) recommended `NonZero` holding `raw ^ k` only to remove the signed `MIN / -1` test.
+  This ADR generalizes that storage to every domain that excludes a value; since 2026-11-28 that question is settled
   here.
-- When implemented, the assembly suite (ADR 0019) compares niche storage with
-  hand-written encoded code, not with raw code, and keeps a negative control
-  without it. It must include a register-only chain of fallible operations (the
+- When implemented, the assembly suite (ADR 0019) compares niche storage with hand-written encoded code, not with raw
+  code, and keeps a negative control without it. It must include a register-only chain of fallible operations (the
   `accum` hazard) for each encoding.
-- The e2e suite needs: `size_of::<Option<W>>()`, round trips at both domain
-  edges and at the value mapped to 0, the encoding chosen at every pointer
-  width, generic wrappers, and the panic of a raw value outside the domain
-  through every construction path. Unit tests cover the encoding choice and its
-  diagnostics.
-- Bitflag value types, enum storage and pattern types interact only through the
-  precedence above.
+- The e2e suite needs: `size_of::<Option<W>>()`, round trips at both domain edges and at the value mapped to 0, the
+  encoding chosen at every pointer width, generic wrappers, and the panic of a raw value outside the domain through
+  every construction path. Unit tests cover the encoding choice and its diagnostics.
+- Bitflag value types, enum storage and pattern types interact only through the precedence above.
 
 ## Amendment 2026-11-28: precedence implemented; niche storage not
 
-- Niche storage's place in the storage precedence: enum (ADR 0038), then
-  `NonZero`, then niche storage, then `Wrapping`; one storage type per wrapper.
+- Niche storage's place in the storage precedence: enum (ADR 0038), then `NonZero`, then niche storage, then `Wrapping`;
+  one storage type per wrapper.
 
 ## Amendment 2026-11-29: implementation
 
-- **Flag.** `with = niche_storage` (`IntegralFlag::NicheStorage`, off by
-  default). `Cfg::settle_niche_storage` and `niche_codes`
-  (`src/integral_cfg.rs`) decide it; `Base::Niche` with one `Niche` code per
-  pointer width (`src/integral.rs`) emits it. Reads decode and writes encode in
-  `StoragePlan` alone (`niche_coded`, from `extract`, `storage_expression` and
-  `refusable`).
-- **Encoding, per pointer width** (`niche_code`): unsigned `MAX` excluded →
-  `Not` (`!raw`); signed `MIN` → `Flip` (`raw ^ MIN`); signed `-1` → `Not`;
-  otherwise `Shift(e)` (`raw.wrapping_sub(e)`, decoded by `wrapping_add`) with
-  `e` the value past the hull of the domain's form (above it, else below it),
-  else the excluded neighbor of a piece of the form (`lo - 1`, `hi + 1`,
-  `lo - modulus`, `hi + modulus`) nearest to zero. The rules are tested with the
-  exact `contains` probe, so the first three need no form. Where the codes
-  differ between widths (`usize` with `!{65_535, 4_294_967_295}`: `!raw` at 16
-  and 32 bits, `wrapping_sub(65_535)` at 64), each width's code is a
+- **Flag.** `with = niche_storage` (`IntegralFlag::NicheStorage`, off by default). `Cfg::settle_niche_storage` and
+  `niche_codes` (`src/integral_cfg.rs`) decide it; `Base::Niche` with one `Niche` code per pointer width
+  (`src/integral.rs`) emits it. Reads decode and writes encode in `StoragePlan` alone (`niche_coded`, from `extract`,
+  `storage_expression` and `refusable`).
+- **Encoding, per pointer width** (`niche_code`): unsigned `MAX` excluded → `Not` (`!raw`); signed `MIN` → `Flip`
+  (`raw ^ MIN`); signed `-1` → `Not`; otherwise `Shift(e)` (`raw.wrapping_sub(e)`, decoded by `wrapping_add`) with `e`
+  the value past the hull of the domain's form (above it, else below it), else the excluded neighbor of a piece of the
+  form (`lo - 1`, `hi + 1`, `lo - modulus`, `hi + modulus`) nearest to zero. The rules are tested with the exact
+  `contains` probe, so the first three need no form. Where the codes differ between widths (`usize` with
+  `!{65_535, 4_294_967_295}`: `!raw` at 16 and 32 bits, `wrapping_sub(65_535)` at 64), each width's code is a
   `#[cfg(target_pointer_width)]` statement (`zz_values::by_width`).
-- **Writes.** Under `unsafe_code = allow` validated writes are
-  `NonZero::new_unchecked` of the encoded value with a debug-build zero test
-  (U2); under `deny` they are `NonZero::new`, whose `None` joins validation's
-  invalid branch (`refusable`) as `NonZero` storage's does. Paths without a
-  check in every build panic with `Failure::Unstorable` ("value outside the
-  stored range"). Reads under `allow` assume the domain's hull on the decoded
-  value (U1), as for the other storages.
-- **Requirements and precedence** (diagnostics at the flag,
-  `niche storage needs …`): a domain that admits 0 at every pointer width (a
-  domain without 0, or `with = non_zero`, already has `NonZero` storage: an
-  error), that excludes a value at every width, a private field, generated field
-  access (no `get_raw`, no custom `_or_panic`), and no `Wrapping` storage. An
-  explicit `with = niche_storage` turns default enum storage off; beside an
-  explicit `enum_storage`, `narrow_storage` or `pattern_storage` it is an error
-  (`Cfg::sole_storage`). `enforcement = lax` keeps it: lax's guarded checks skip
-  validation in release builds, but the write's `NonZero::new` still refuses the
-  value that encodes to 0. An explicit `with = as_ref_` is an error.
+- **Writes.** Under `unsafe_code = allow` validated writes are `NonZero::new_unchecked` of the encoded value with a
+  debug-build zero test (U2); under `deny` they are `NonZero::new`, whose `None` joins validation's invalid branch
+  (`refusable`) as `NonZero` storage's does. Paths without a check in every build panic with `Failure::Unstorable`
+  ("value outside the stored range"). Reads under `allow` assume the domain's hull on the decoded value (U1), as for the
+  other storages.
+- **Requirements and precedence** (diagnostics at the flag, `niche storage needs …`): a domain that admits 0 at every
+  pointer width (a domain without 0, or `with = non_zero`, already has `NonZero` storage: an error), that excludes a
+  value at every width, a private field, generated field access (no `get_raw`, no custom `_or_panic`), and no `Wrapping`
+  storage. An explicit `with = niche_storage` turns default enum storage off; beside an explicit `enum_storage`,
+  `narrow_storage` or `pattern_storage` it is an error (`Cfg::sole_storage`). `enforcement = lax` keeps it: lax's
+  guarded checks skip validation in release builds, but the write's `NonZero::new` still refuses the value that encodes
+  to 0. An explicit `with = as_ref_` is an error.
 - **Bitflag value types** take it through `integral = [with = niche_storage]`.
-- **Tests.** `src/e2e/test_niche_storage.rs` (layout per encoding, the stored
-  bits per encoding via `transmute`, round trips at the domain's edges and at
-  the value moved onto 0, decoded operators, ordering, equality, `Hash`,
-  parsing, a generic, a `lax` and a bitflag wrapper); the 32-bit encoding as a
-  constant in `test_pointer_width_compile.rs`; diagnostics and the per-width
-  tokens in `t_integral`; Miri (`MIRI_NICHE_STORAGE`, every `u8`/`i8` value of
-  each encoding); the `STORAGE` assembly case compares a comparison and a
-  register-only chain of fallible constructions (the `accum` hazard) per
-  encoding against hand-written code on the encoded `NonZero`: identical at
-  opt-levels 1, 2, 3, s and z (rustc 1.102.0-nightly 2026-11-28, x86-64). The
-  hand-written chain must build a `Result` as `try_make` does; a direct `match`
-  on the condition compiles differently at opt-levels 1, s and z.
-- **Pattern types** are now available as `with = pattern_storage` (ADR 0039,
-  U6), nightly-only; niche storage stays the stable choice.
+- **Tests.** `src/e2e/test_niche_storage.rs` (layout per encoding, the stored bits per encoding via `transmute`, round
+  trips at the domain's edges and at the value moved onto 0, decoded operators, ordering, equality, `Hash`, parsing, a
+  generic, a `lax` and a bitflag wrapper); the 32-bit encoding as a constant in `test_pointer_width_compile.rs`;
+  diagnostics and the per-width tokens in `t_integral`; Miri (`MIRI_NICHE_STORAGE`, every `u8`/`i8` value of each
+  encoding); the `STORAGE` assembly case compares a comparison and a register-only chain of fallible constructions (the
+  `accum` hazard) per encoding against hand-written code on the encoded `NonZero`: identical at opt-levels 1, 2, 3, s
+  and z (rustc 1.102.0-nightly 2026-11-28, x86-64). The hand-written chain must build a `Result` as `try_make` does; a
+  direct `match` on the condition compiles differently at opt-levels 1, s and z.
+- **Pattern types** are now available as `with = pattern_storage` (ADR 0039, U6), nightly-only; niche storage stays the
+  stable choice.
 
 ## Sources
 
-- Measurements and assembly from 2026-11-08: the throwaway crate
-  `/tmp/typekin_shifted_bench` (results `stable_u32.md`, `nightly_u32.md`,
-  `stable_u64.md`, `r3_*.md`), signed and complement probes in
-  `/tmp/typekin_shifted_signed`, pattern-type probe in `/tmp/pt_probe`. None of
-  them is part of the repository.
+- Measurements and assembly from 2026-11-08: the throwaway crate `/tmp/typekin_shifted_bench` (results `stable_u32.md`,
+  `nightly_u32.md`, `stable_u64.md`, `r3_*.md`), signed and complement probes in `/tmp/typekin_shifted_signed`,
+  pattern-type probe in `/tmp/pt_probe`. None of them is part of the repository.
 - Run commands: `cargo +stable build --release --offline` (pattern type:
   `cargo +nightly build --release --offline --features ranged`), then
   `taskset -c 8 target/release/shifted_bench u32|u64|i32|i64`. Assembly:

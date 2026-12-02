@@ -6,41 +6,35 @@
 
 ## Context
 
-With `#[typekin::packed]` (ADR 0023), a named-field struct becomes a transparent
-unsigned-integer wrapper whose fields are typed bit windows. Typekin emits the
-shifts and masks, proves at compile time that every field fits its window, and
+With `#[typekin::packed]` (ADR 0023), a named-field struct becomes a transparent unsigned-integer wrapper whose fields
+are typed bit windows. Typekin emits the shifts and masks, proves at compile time that every field fits its window, and
 offers Serde on top (`with = serde`).
 
-A consumer who already uses Serde sees two unrelated mechanisms. The question
-was whether the packer could be a Serde data format instead: derive `Serialize`
-and `Deserialize` on a plain struct and let a format pack the fields into an
+A consumer who already uses Serde sees two unrelated mechanisms. The question was whether the packer could be a Serde
+data format instead: derive `Serialize` and `Deserialize` on a plain struct and let a format pack the fields into an
 integer. The stated concerns were the Serde dependency and the performance cost.
 
 Options:
 
-- **A. Hand-rolled (`packed`)**: the record's storage is the packed integer;
-  typekin generates the shifts, masks, and proofs.
-- **B. Serde format**: the record is an ordinary struct; a bit-packing
-  `Serializer`/`Deserializer` converts it to and from an integer at the
-  boundary.
+- **A. Hand-rolled (`packed`)**: the record's storage is the packed integer; typekin generates the shifts, masks, and
+  proofs.
+- **B. Serde format**: the record is an ordinary struct; a bit-packing `Serializer`/`Deserializer` converts it to and
+  from an integer at the boundary.
 
 ## Decision
 
-Keep bit packing hand-rolled in `packed` (option A). Serde stays an encoding
-layered on the packed type through `with = serde`. Typekin does not implement
-packing as a Serde data format and does not depend on Serde for it.
+Keep bit packing hand-rolled in `packed` (option A). Serde stays an encoding layered on the packed type through
+`with = serde`. Typekin does not implement packing as a Serde data format and does not depend on Serde for it.
 
 ## Evidence
 
 ### Experiment
 
-A throwaway crate implemented option B for a `PageHeader` record and compared it
-against hand-written shifts and masks (setup, code, and method in the appendix).
-The hand-written probes stand in for `packed`, which is not implemented yet; its
-`make` and accessors are required to match such code.
+A throwaway crate implemented option B for a `PageHeader` record and compared it against hand-written shifts and masks
+(setup, code, and method in the appendix). The hand-written probes stand in for `packed`, which is not implemented yet;
+its `make` and accessors are required to match such code.
 
-Instructions per probe, including every non-inlined callee, over the number of
-functions:
+Instructions per probe, including every non-inlined callee, over the number of functions:
 
 | opt-level | pack, hand | pack, Serde | unpack, hand | unpack, Serde |
 |-----------|------------|-------------|--------------|---------------|
@@ -51,8 +45,7 @@ functions:
 | s         | 14 / 1     | 80 / 3      | 26 / 1       | 173 / 6       |
 | z         | 14 / 1     | 94 / 6      | 26 / 1       | 187 / 10      |
 
-Best case for option B, with `#[inline(always)]` on every method of the format
-(opt-levels 2 and 3 unchanged):
+Best case for option B, with `#[inline(always)]` on every method of the format (opt-levels 2 and 3 unchanged):
 
 | opt-level | pack, Serde | unpack, Serde |
 |-----------|-------------|---------------|
@@ -62,17 +55,15 @@ Best case for option B, with `#[inline(always)]` on every method of the format
 
 Findings:
 
-- At opt-levels 2 and 3 the Serde path folds to straight-line code. Unpacking is
-  equivalent to the hand-written version. Packing adds exactly one check,
-  `cmp eax, 63; ja`, and an error return: Serde passes `serialize_u8(v)` and
-  cannot know that `Version` is below 64.
-- At opt-levels 1, s, and z calls remain even in the best case. At opt-level z
-  the functions left out of line are serde_derive's `PageHeader::serialize` and
-  `PageHeader::deserialize` and serde_core's `<u8 as Serialize>::serialize`,
-  `<u8 as Deserialize>::deserialize`, `<bool as Deserialize>::deserialize`, and
-  `SeqAccess::next_element`. A format author cannot annotate those.
-- Typekin's erasure contract requires a match with hand-written code at
-  opt-levels 1, 2, 3, and s; option B fails at 1 and s.
+- At opt-levels 2 and 3 the Serde path folds to straight-line code. Unpacking is equivalent to the hand-written version.
+  Packing adds exactly one check, `cmp eax, 63; ja`, and an error return: Serde passes `serialize_u8(v)` and cannot know
+  that `Version` is below 64.
+- At opt-levels 1, s, and z calls remain even in the best case. At opt-level z the functions left out of line are
+  serde_derive's `PageHeader::serialize` and `PageHeader::deserialize` and serde_core's `<u8 as Serialize>::serialize`,
+  `<u8 as Deserialize>::deserialize`, `<bool as Deserialize>::deserialize`, and `SeqAccess::next_element`. A format
+  author cannot annotate those.
+- Typekin's erasure contract requires a match with hand-written code at opt-levels 1, 2, 3, and s; option B fails at 1
+  and s.
 
 ### Semantics
 
@@ -89,39 +80,29 @@ Findings:
 
 Notes:
 
-- **In-memory value**: only option A gives `size_of` of the integer, the
-  `Option` niche with `with = non_zero`, raw `Eq`/`Hash`, atomics on the record,
-  and arrays at the integer's size.
-- **Bit positions**: Serde's data model carries field names and order, not
-  widths or positions. The layout has to live beside the struct. A table keyed
-  by field order silently moves bits when fields are reordered, which ADR 0023
-  rejects; the alternatives are per-field `serialize_with` adapters or magic
-  newtype names.
-- **What the packer sees**: `Serializer::is_human_readable` defaults to `true`,
-  so a bitflag value field with default (auto) Serde emits text such as
-  `"Dirty | Pinned"` into a bit packer unless the format overrides it. Every
-  typekin wrapper field also needs `with = serde`.
-- **Dependencies**: `serde_derive` builds on syn, quote, and proc-macro2, which
-  typekin's build graph already contains, so the added compile cost is mostly
-  Serde itself. Typekin's existing `with = serde` needs `serde` without its
-  `derive` feature.
+- **In-memory value**: only option A gives `size_of` of the integer, the `Option` niche with `with = non_zero`, raw
+  `Eq`/`Hash`, atomics on the record, and arrays at the integer's size.
+- **Bit positions**: Serde's data model carries field names and order, not widths or positions. The layout has to live
+  beside the struct. A table keyed by field order silently moves bits when fields are reordered, which ADR 0023 rejects;
+  the alternatives are per-field `serialize_with` adapters or magic newtype names.
+- **What the packer sees**: `Serializer::is_human_readable` defaults to `true`, so a bitflag value field with default
+  (auto) Serde emits text such as `"Dirty | Pinned"` into a bit packer unless the format overrides it. Every typekin
+  wrapper field also needs `with = serde`.
+- **Dependencies**: `serde_derive` builds on syn, quote, and proc-macro2, which typekin's build graph already contains,
+  so the added compile cost is mostly Serde itself. Typekin's existing `with = serde` needs `serde` without its `derive`
+  feature.
 
 ## Consequences
 
-- Packing adds no runtime or build dependency; consumers without Serde pay
-  nothing.
-- Packed records keep the erasure guarantee at every checked opt-level, and a
-  field that may not fit its window is a compile error.
-- Typekin owns the bit-layout generator, its proofs, and its tests; nothing is
-  reused from the Serde ecosystem.
-- Consumers see two mechanisms with distinct jobs: `packed` decides the
-  in-memory layout and Serde the encoding. They meet through `with = serde` on
-  the packed type: the raw integer. A field-wise or auto mode, which decodes
-  each field through its own `Deserialize` and builds the record through the
-  infallible `make`, remains open.
-- A Serde bit format remains a reasonable consumer-side choice when a record
-  only crosses an I/O boundary, an unpacked in-memory value is acceptable, and
-  fit errors may surface at runtime. Typekin does not provide one.
+- Packing adds no runtime or build dependency; consumers without Serde pay nothing.
+- Packed records keep the erasure guarantee at every checked opt-level, and a field that may not fit its window is a
+  compile error.
+- Typekin owns the bit-layout generator, its proofs, and its tests; nothing is reused from the Serde ecosystem.
+- Consumers see two mechanisms with distinct jobs: `packed` decides the in-memory layout and Serde the encoding. They
+  meet through `with = serde` on the packed type: the raw integer. A field-wise or auto mode, which decodes each field
+  through its own `Deserialize` and builds the record through the infallible `make`, remains open.
+- A Serde bit format remains a reasonable consumer-side choice when a record only crosses an I/O boundary, an unpacked
+  in-memory value is acceptable, and fit errors may surface at runtime. Typekin does not provide one.
 
 ## Appendix: experiment
 
@@ -138,17 +119,16 @@ Notes:
     --emit=asm -Copt-level=L -Cllvm-args=-x86-asm-syntax=intel
   ```
 
-- Count: the probe's instructions plus those of every function in the same
-  assembly file it references, transitively; labels and directives excluded.
+- Count: the probe's instructions plus those of every function in the same assembly file it references, transitively;
+  labels and directives excluded.
 
-- A unit test checked that both pairs of probes agree on the raw values `0`,
-  `0x0100_0000`, `0x0100_0100`, `0xFFFF_FEFF`, `0x1234_5678 & !(1 << 8)`, and
-  `0x8000_0200`.
+- A unit test checked that both pairs of probes agree on the raw values `0`, `0x0100_0000`, `0x0100_0100`,
+  `0xFFFF_FEFF`, `0x1234_5678 & !(1 << 8)`, and `0x8000_0200`.
 
 ### Format
 
-`Error` is a zero-sized type implementing `ser::Error` and `de::Error` that
-discards messages, which favors option B: error paths never allocate.
+`Error` is a zero-sized type implementing `ser::Error` and `de::Error` that discards messages, which favors option B:
+error paths never allocate.
 
 ```rust
 /// (lowest bit, width) per field, in declaration order.
@@ -188,27 +168,23 @@ impl<L: Layout> Unpacker<L> {
 }
 ```
 
-- `&mut Packer<L>` accepts only `serialize_struct`. Its `serialize_field` hands
-  each value to a field serializer whose `serialize_bool`, `serialize_u8`,
-  `serialize_u16`, and `serialize_u32` call `put` with 1, 8, 16, and 32 bits and
-  whose `serialize_newtype_struct` forwards. Every other data-model method
-  returns `Err(Error)` (`ser::Impossible` for compound types).
-- `&mut Unpacker<L>` implements `deserialize_struct` as
-  `visitor.visit_seq(self)`. Its `next_element_seed` returns `None` after the
-  last window and otherwise deserializes through a field deserializer whose
-  `deserialize_bool`, `deserialize_u8`, `deserialize_u16`, and `deserialize_u32`
-  call `take` and the matching `visit_*`. Everything else forwards to a
-  `deserialize_any` that returns `Err(Error)`.
+- `&mut Packer<L>` accepts only `serialize_struct`. Its `serialize_field` hands each value to a field serializer whose
+  `serialize_bool`, `serialize_u8`, `serialize_u16`, and `serialize_u32` call `put` with 1, 8, 16, and 32 bits and whose
+  `serialize_newtype_struct` forwards. Every other data-model method returns `Err(Error)` (`ser::Impossible` for
+  compound types).
+- `&mut Unpacker<L>` implements `deserialize_struct` as `visitor.visit_seq(self)`. Its `next_element_seed` returns
+  `None` after the last window and otherwise deserializes through a field deserializer whose `deserialize_bool`,
+  `deserialize_u8`, `deserialize_u16`, and `deserialize_u32` call `take` and the matching `visit_*`. Everything else
+  forwards to a `deserialize_any` that returns `Err(Error)`.
 - `to_u32::<L, T: Serialize>` serializes and requires every window to be used.
-  `from_u32::<L, T: for<'de> Deserialize<'de>>` rejects unclaimed bits,
-  deserializes, and requires every window to be used.
+  `from_u32::<L, T: for<'de> Deserialize<'de>>` rejects unclaimed bits, deserializes, and requires every window to be
+  used.
 
 ### Record
 
-`PageId` (`domain = 1..`, `NonZeroU8` storage) and `Version` (`domain = ..64`)
-implement Serde by hand with `#[inline(always)]`, as typekin's `with = serde`
-does: serialize the raw `u8`; deserialize a `u8`, then validate (`!= 0`, `< 64`)
-and fail with `custom("invalid value")`. `state` is a plain `u8`.
+`PageId` (`domain = 1..`, `NonZeroU8` storage) and `Version` (`domain = ..64`) implement Serde by hand with
+`#[inline(always)]`, as typekin's `with = serde` does: serialize the raw `u8`; deserialize a `u8`, then validate
+(`!= 0`, `< 64`) and fail with `custom("invalid value")`. `state` is a plain `u8`.
 
 ```rust
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
