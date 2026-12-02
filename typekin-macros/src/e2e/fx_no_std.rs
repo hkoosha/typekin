@@ -402,7 +402,7 @@ pub struct Text(String);
 
 #[typekin::bitflag(
     repr = u8,
-    with = [serde, serde_with_name],
+    serde = name,
 )]
 pub enum Permission {
     Read = 0b001,
@@ -738,8 +738,7 @@ pub(crate) const RUNTIME_BITFLAG: Case = Case {
     source: r#"
 use typekin::rt::prelude::*;
 
-#[typekin::bitflag(with = [rt, display], integral = [with = from_str])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, with = [rt, display], integral = [with = from_str])]
 pub enum Perm {
     Read = 1,
     Write = 2,
@@ -775,8 +774,7 @@ pub struct Uid([u8; 4]);
 #[typekin::duration(unit = secs, domain = 1..=60, with = [rt, serde])]
 pub struct Window(Duration);
 
-#[typekin::bitflag(with = [rt, serde])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, with = rt, serde = auto)]
 pub enum Perm {
     Read = 1,
     Write = 2,

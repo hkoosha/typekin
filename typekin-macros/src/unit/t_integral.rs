@@ -150,9 +150,9 @@ mod tests {
     }
 
     #[test]
-    fn delta_profile_parser_rejects_direct_precedes() {
+    fn circular_profile_parser_treats_precedes_as_unknown() {
         let input = "precedes = true";
-        let this = profile_config(ProfileKind::Delta, input);
+        let this = profile_config(ProfileKind::Circular, input);
         let error = this.unwrap_err();
 
         assert_eq!(error.to_string(), "unknown attribute");
@@ -434,6 +434,18 @@ mod tests {
     }
 
     #[test]
+    fn rejects_enum_storage_for_floats() {
+        let input = "domain = 0.0..=1.0, storage = enum";
+        let this = Cfg::parse_float.parse_str(input);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "storage = enum requires an integer type"
+        );
+    }
+
+    #[test]
     fn core_ascii_rejects_a_type_other_than_u8() {
         let input = "konst = none, with = core_ascii";
         let source = "struct Wide(u16);";
@@ -481,20 +493,33 @@ mod tests {
 
     #[test]
     fn enum_storage_rejects_as_ref() {
-        let input = "domain = ..=100, with = [as_ref_, enum_storage]";
+        let input = "domain = ..=100, storage = enum, with = as_ref_";
         let source = "struct Percent(u8);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
             "as_ref_ cannot borrow the raw value of enum storage; use \
-            `without = enum_storage` to store the primitive",
+            `storage = default` to keep the primitive",
+        );
+    }
+
+    #[test]
+    fn default_enum_storage_rejects_an_explicit_as_ref() {
+        let input = "domain = ..=100, with = as_ref_";
+        let source = "struct Percent(u8);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "as_ref_ cannot borrow the raw value of enum storage; use \
+            `storage = default` to keep the primitive",
         );
     }
 
     #[test]
     fn requested_enum_storage_needs_a_domain() {
-        let input = "with = enum_storage";
+        let input = "storage = enum";
         let source = "struct Percent(u8);";
         let error = item_error(input, source);
 
@@ -506,7 +531,7 @@ mod tests {
 
     #[test]
     fn requested_enum_storage_needs_a_private_field() {
-        let input = "domain = ..=100, with = enum_storage";
+        let input = "domain = ..=100, storage = enum";
         let source = "struct Percent(pub u8);";
         let error = item_error(input, source);
 
@@ -515,7 +540,7 @@ mod tests {
 
     #[test]
     fn requested_enum_storage_needs_a_small_hull() {
-        let input = "domain = ..=5000, with = enum_storage";
+        let input = "domain = ..=5000, storage = enum";
         let source = "struct Large(u16);";
         let error = item_error(input, source);
 
@@ -523,8 +548,41 @@ mod tests {
     }
 
     #[test]
+    fn storage_rejects_an_unknown_kind() {
+        let input = "storage = compact";
+        let this = syn::parse_str::<Cfg>(input);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "expected `default`, `enum`, `narrow`, `niche`, or `pattern`",
+        );
+    }
+
+    #[test]
+    fn storage_is_given_once() {
+        let input = "domain = ..=100, storage = enum, storage = narrow";
+        let this = syn::parse_str::<Cfg>(input);
+        let error = this.unwrap_err();
+
+        assert_eq!(error.to_string(), "duplicated arg");
+    }
+
+    #[test]
+    fn facet_rejects_wrapper_wide_storage_at_the_key() {
+        let input = "konst = none, facet = int { storage = enum }";
+        let this = syn::parse_str::<Cfg>(input);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "`storage` is wrapper-wide and cannot be configured inside a facet",
+        );
+    }
+
+    #[test]
     fn narrow_storage_needs_a_narrower_primitive() {
-        let input = "domain = ..=60_000, with = narrow_storage";
+        let input = "domain = ..=60_000, storage = narrow";
         let source = "struct Meters(u16);";
         let error = item_error(input, source);
 
@@ -536,7 +594,7 @@ mod tests {
 
     #[test]
     fn narrow_storage_needs_a_domain() {
-        let input = "with = narrow_storage";
+        let input = "storage = narrow";
         let source = "struct Meters(u32);";
         let error = item_error(input, source);
 
@@ -548,33 +606,21 @@ mod tests {
     }
 
     #[test]
-    fn narrow_and_enum_storage_are_alternatives() {
-        let input = "domain = ..=100, with = [narrow_storage, enum_storage]";
-        let source = "struct Percent(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "narrow storage and enum storage are alternatives; choose one",
-        );
-    }
-
-    #[test]
     fn narrow_storage_rejects_as_ref() {
-        let input = "domain = ..=100, with = [narrow_storage, as_ref_]";
+        let input = "domain = ..=100, storage = narrow, with = as_ref_";
         let source = "struct Percent(u32);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
             "as_ref_ cannot borrow the raw value of narrow storage; use \
-            `without = narrow_storage` to store the primitive",
+            `storage = default` to keep the primitive",
         );
     }
 
     #[test]
     fn niche_storage_rejects_a_domain_without_zero() {
-        let input = "domain = 1..=100, with = niche_storage";
+        let input = "domain = 1..=100, storage = niche";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -582,13 +628,13 @@ mod tests {
             error,
             "niche storage needs a domain that admits 0; this one excludes \
             0, so `NonZero` storage already gives `Option` its niche; remove \
-            `niche_storage`",
+            `storage = niche`",
         );
     }
 
     #[test]
     fn niche_storage_rejects_a_required_non_zero() {
-        let input = "domain = ..=100, with = [non_zero, niche_storage]";
+        let input = "domain = ..=100, with = non_zero, storage = niche";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -596,13 +642,13 @@ mod tests {
             error,
             "niche storage needs a domain that admits 0; this one excludes \
             0, so `NonZero` storage already gives `Option` its niche; remove \
-            `niche_storage`",
+            `storage = niche`",
         );
     }
 
     #[test]
     fn niche_storage_needs_a_domain() {
-        let input = "with = niche_storage";
+        let input = "storage = niche";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -616,8 +662,7 @@ mod tests {
     #[test]
     fn niche_storage_rejects_a_domain_without_zero_beside_suppressed_non_zero()
     {
-        let input =
-            "domain = 1..=100, without = non_zero, with = niche_storage";
+        let input = "domain = 1..=100, without = non_zero, storage = niche";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -630,7 +675,7 @@ mod tests {
 
     #[test]
     fn niche_storage_needs_a_private_field() {
-        let input = "domain = ..=100, with = niche_storage";
+        let input = "domain = ..=100, storage = niche";
         let source = "struct Code(pub u32);";
         let error = item_error(input, source);
 
@@ -639,8 +684,7 @@ mod tests {
 
     #[test]
     fn niche_storage_rejects_wrapping_storage() {
-        let input = "profile = wrapping {}, domain = ..=100, \
-            with = niche_storage";
+        let input = "profile = wrapping {}, domain = ..=100, storage = niche";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -652,7 +696,7 @@ mod tests {
 
     #[test]
     fn niche_storage_rejects_a_hand_written_field_access() {
-        let input = "domain = ..=100, with = niche_storage, \
+        let input = "domain = ..=100, storage = niche, \
             get_raw = Self::raw_field, hide_in = none";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
@@ -661,45 +705,21 @@ mod tests {
     }
 
     #[test]
-    fn niche_and_enum_storage_are_alternatives() {
-        let input = "domain = ..=100, with = [niche_storage, enum_storage]";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "niche storage and enum storage are alternatives; choose one",
-        );
-    }
-
-    #[test]
-    fn narrow_and_niche_storage_are_alternatives() {
-        let input = "domain = ..=100, with = [narrow_storage, niche_storage]";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "narrow storage and niche storage are alternatives; choose one",
-        );
-    }
-
-    #[test]
     fn niche_storage_rejects_as_ref() {
-        let input = "domain = ..=100, with = [niche_storage, as_ref_]";
+        let input = "domain = ..=100, storage = niche, with = as_ref_";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
             "as_ref_ cannot borrow the raw value of niche storage; use \
-            `without = niche_storage` to store the primitive",
+            `storage = default` to keep the primitive",
         );
     }
 
     #[test]
     fn niche_storage_encodes_per_pointer_width() {
-        let input = "domain = !{65_535, 4_294_967_295}, with = niche_storage";
+        let input = "domain = !{65_535, 4_294_967_295}, storage = niche";
         let source = "struct Slot(usize);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -720,8 +740,7 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_allowed_unsafe_code() {
-        let input = "domain = ..=100, with = pattern_storage, \
-            unsafe_code = deny";
+        let input = "domain = ..=100, storage = pattern, unsafe_code = deny";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -730,8 +749,7 @@ mod tests {
 
     #[test]
     fn pattern_storage_rejects_lax() {
-        let input = "domain = ..=100, with = pattern_storage, \
-            enforcement = lax";
+        let input = "domain = ..=100, storage = pattern, enforcement = lax";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -744,7 +762,7 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_a_domain() {
-        let input = "with = pattern_storage";
+        let input = "storage = pattern";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -757,7 +775,7 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_a_private_field() {
-        let input = "domain = ..=100, with = pattern_storage";
+        let input = "domain = ..=100, storage = pattern";
         let source = "struct Code(pub u32);";
         let error = item_error(input, source);
 
@@ -766,7 +784,7 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_a_domain_narrower_than_the_raw_type() {
-        let input = "domain = !{5}, with = pattern_storage";
+        let input = "domain = !{5}, storage = pattern";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -777,45 +795,21 @@ mod tests {
     }
 
     #[test]
-    fn pattern_and_niche_storage_are_alternatives() {
-        let input = "domain = ..=100, with = [pattern_storage, niche_storage]";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "pattern storage and niche storage are alternatives; choose one",
-        );
-    }
-
-    #[test]
-    fn pattern_and_enum_storage_are_alternatives() {
-        let input = "domain = ..=100, with = [pattern_storage, enum_storage]";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "pattern storage and enum storage are alternatives; choose one",
-        );
-    }
-
-    #[test]
     fn pattern_storage_rejects_as_ref() {
-        let input = "domain = ..=100, with = [pattern_storage, as_ref_]";
+        let input = "domain = ..=100, storage = pattern, with = as_ref_";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
             "as_ref_ cannot borrow the raw value of pattern storage; use \
-            `without = pattern_storage` to store the primitive",
+            `storage = default` to keep the primitive",
         );
     }
 
     #[test]
     fn pattern_storage_writes_clone_and_comparisons_by_hand() {
-        let input = "domain = ..=100, with = pattern_storage";
+        let input = "domain = ..=100, storage = pattern";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -1373,28 +1367,6 @@ mod tests {
     }
 
     #[test]
-    fn point_profile_rejects_precedes_configuration() {
-        let input = "profile = point { precedes = true }";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert!(error.to_string().contains("unknown attribute"), "{input}");
-    }
-
-    #[test]
-    fn delta_profile_treats_precedes_as_unknown() {
-        let input = "
-            profile = delta {
-                precedes = true,
-            }
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown attribute", "{input}");
-    }
-
-    #[test]
     fn wrapping_arithmetic_uses_wrapper_ops_at_runtime() {
         let input = "konst = none, profile = wrapping";
         let expansion = expansion_of(input);
@@ -1559,42 +1531,6 @@ mod tests {
     }
 
     #[test]
-    fn circular_facet_rejects_wrapper_wide_precedes_at_the_key() {
-        let input = "konst = none, facet = circular { precedes = false }";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`precedes` is wrapper-wide and cannot be configured inside a facet",
-        );
-        assert_eq!(error.span().start().line, 1, "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.find("precedes").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn non_circular_facet_rejects_wrapper_wide_precedes_at_the_key() {
-        let input = "konst = none, facet = int { precedes = true }";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`precedes` is wrapper-wide and cannot be configured inside a facet",
-        );
-        assert_eq!(error.span().start().line, 1, "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.find("precedes").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
     fn rejects_wrapper_wide_flags_in_a_facet() {
         let input = "
             konst = none,
@@ -1694,27 +1630,6 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "`assign_xor` needs a `math_xor` slot to assign through",
-        );
-    }
-
-    #[test]
-    fn rejects_const_facet_assignment_of_a_non_const_operator() {
-        let input = "
-            konst = nightly,
-            with = konst_add_assign,
-            without = konst_add,
-            facet = [
-                int {
-                    friend = convert(Source) -> Math,
-                },
-            ]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "a facet assignment forwards to its operator and can be const only when the operator is",
         );
     }
 
@@ -1866,11 +1781,7 @@ mod tests {
             }
         }
 
-        let input = "
-            profile = circular {
-                precedes = true,
-            }
-        ";
+        let input = "profile = circular { without = math_add }";
         let this = syn::parse_str::<Nested>(input);
         assert!(this.is_ok(), "{input}");
         let config = this.unwrap().0;
@@ -1886,45 +1797,6 @@ mod tests {
             .expect_err("unknown profiles should be rejected");
 
         assert_eq!(error.to_string(), "unknown profile");
-    }
-
-    #[test]
-    fn default_profile_treats_precedes_as_unknown() {
-        let input = "
-            profile = int {
-                precedes = true,
-            }
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown attribute", "{input}");
-    }
-
-    #[test]
-    fn sequential_profile_treats_precedes_as_unknown() {
-        let input = "
-            profile = sequential {
-                precedes = true,
-            }
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown attribute", "{input}");
-    }
-
-    #[test]
-    fn wrapping_profile_treats_precedes_as_unknown() {
-        let input = "
-            profile = wrapping {
-                precedes = true,
-            }
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown attribute", "{input}");
     }
 
     #[test]
@@ -2017,6 +1889,48 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "circular profiles do not support linear ordering",
+        );
+    }
+
+    #[test]
+    fn rejects_ord_without_partial_ord() {
+        let input = "without = partial_ord";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(error.to_string(), "`ord` needs `partial_ord`; remove both");
+        assert_eq!(
+            error.span().start().column,
+            input.find("partial_ord").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_eq_without_partial_eq() {
+        let input = "without = partial_eq";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(error.to_string(), "`eq` needs `partial_eq`; remove both");
+        assert_eq!(
+            error.span().start().column,
+            input.find("partial_eq").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn reports_ord_without_partial_ord_at_the_request() {
+        let input = "profile = nominal, with = ord";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(error.to_string(), "`ord` needs `partial_ord`; remove both");
+        assert_eq!(
+            error.span().start().column,
+            input.rfind("ord").unwrap(),
+            "{input}",
         );
     }
 

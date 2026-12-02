@@ -126,7 +126,7 @@ mod __control_revision {
                 return {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 1 <= raw && raw <= 18446744073709551615;
+                    let held = (1 <= raw) & (raw <= 18446744073709551615);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -385,7 +385,7 @@ mod __control_revision {
                 let lhs = {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 1 <= raw && raw <= 18446744073709551615;
+                    let held = (1 <= raw) & (raw <= 18446744073709551615);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -561,7 +561,7 @@ mod __control_revision {
                 return {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 1 <= raw && raw <= 18446744073709551615;
+                    let held = (1 <= raw) & (raw <= 18446744073709551615);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -773,7 +773,7 @@ mod __control_revision {
                     .field(&{
                         let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let held = 1 <= raw && raw <= 18446744073709551615;
+                        let held = (1 <= raw) & (raw <= 18446744073709551615);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -796,7 +796,7 @@ mod __control_revision {
                     &{
                         let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let held = 1 <= raw && raw <= 18446744073709551615;
+                        let held = (1 <= raw) & (raw <= 18446744073709551615);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -933,7 +933,7 @@ mod __retry {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 0 <= raw && raw <= 3 {
+            if (0 <= raw) & (raw <= 3) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;

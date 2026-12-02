@@ -46,8 +46,7 @@ pub(crate) struct Sixes(u32);
 #[typekin::integral(domain = mul(2), friend = _(Sixes) -> Within)]
 pub(crate) struct Even(u32);
 
-#[typekin::bitflag(integral = [domain = ..=0b111])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, integral = [domain = ..=0b111])]
 pub(crate) enum Mode {
     Read = 1,
     Write = 2,
@@ -60,8 +59,7 @@ pub(crate) struct ModeBits(u8);
 #[typekin::integral(domain = ..=15)]
 pub(crate) struct Mask(u8);
 
-#[typekin::bitflag(integral = [friend = _(Mask) -> Within])]
-#[repr(u16)]
+#[typekin::bitflag(repr = u16, integral = [friend = _(Mask) -> Within])]
 pub(crate) enum Lane {
     Low = 1,
     High = 256,
@@ -212,8 +210,7 @@ impl From<Reading> for Mask {
 }
 
 /// A bitflag value's nested `integral = [..]` takes `via` friends too.
-#[typekin::bitflag(integral = [friend = _(Reading) via Mask -> Within])]
-#[repr(u16)]
+#[typekin::bitflag(repr = u16, integral = [friend = _(Reading) via Mask -> Within])]
 pub(crate) enum Wire {
     Low = 1,
     High = 256,

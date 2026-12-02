@@ -481,18 +481,12 @@ impl Cfg {
 
         let mut flags = TreeFlags::default();
         settings.apply(&mut flags);
-        for &(flag, needed) in TreeFlag::REQUIRES {
-            if flags.has(flag) && !flags.has(needed) {
-                let (_, removed) = settings
-                    .flag(needed)
-                    .expect("only `without` turns a tree flag off");
-                return removed.fail(format!(
-                    "`{}` needs `{}`; remove both",
-                    flag.name(),
-                    needed.name(),
-                ));
-            }
-        }
+        flags.check_requires(TreeFlag::REQUIRES, |_, needed| {
+            let (_, removed) = settings
+                .flag(needed)
+                .expect("only `without` turns a tree flag off");
+            return removed;
+        })?;
 
         return Ok(Self { nodes, flags });
     }

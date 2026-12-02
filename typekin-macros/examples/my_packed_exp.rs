@@ -284,7 +284,7 @@ mod __page_id {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 1 <= raw && raw <= 255 {
+            if (1 <= raw) & (raw <= 255) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
@@ -3545,7 +3545,7 @@ mod __version {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 0 <= raw && raw <= 63 {
+            if (0 <= raw) & (raw <= 63) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;

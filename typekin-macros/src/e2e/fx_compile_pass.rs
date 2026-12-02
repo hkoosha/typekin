@@ -245,8 +245,7 @@ pub(crate) const RUNTIME_BITFLAG_CONST: Case = Case {
     source: r#"
 use typekin::rt::prelude::*;
 
-#[typekin::bitflag(konst = nightly, with = rt)]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, konst = nightly, with = rt)]
 pub enum Perm {
     Read = 0b001,
     Write = 0b010,

@@ -8,16 +8,14 @@ use core::time::Duration;
 
 use typekin::rt::prelude::*;
 
-#[typekin::bitflag(unsafe_code = deny, with = rt)]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, unsafe_code = deny, with = rt)]
 pub enum Kind {
     Read = 0b001,
     Write = 0b010,
     Exec = 0b100,
 }
 
-#[typekin::bitflag(unsafe_code = deny, with = rt, integral = [domain = 0..=3])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, unsafe_code = deny, with = rt, integral = [domain = 0..=3])]
 pub enum SmallKind {
     Low = 0b01,
     High = 0b10,

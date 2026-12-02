@@ -328,9 +328,9 @@ fn flag_fns() -> TokenStream {
     let raw = quote! { <F::Value as Typekin>::Raw };
     return quote! {
         /// How a bitflag reads and writes itself: names in human-readable
-        /// formats and the raw value otherwise (`serde`,
-        /// `serde_with_auto`), always names (`serde_with_name`), or always
-        /// the raw value (`serde_with_value`).
+        /// formats and the raw value otherwise (`serde = auto`), always
+        /// names (`serde = name`), or always the raw value
+        /// (`serde = value`).
         #[derive(
             ::core::clone::Clone,
             ::core::marker::Copy,

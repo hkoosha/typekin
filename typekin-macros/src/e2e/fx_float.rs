@@ -256,7 +256,7 @@ pub(crate) fn reading_raw(reading: Reading) -> f64 {
 
 #[typekin::friends(
     relation = f64,
-    mod = gauge_protocol,
+    scope = gauge_protocol,
     friend = reading_raw(Reading) -> Make,
 )]
 pub struct Gauge {

@@ -1,7 +1,7 @@
 //! Storage that gives `Option` a niche where the domain leaves one.
-//! `with = niche_storage` stores the value in `NonZero` with an excluded
-//! value moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable,
-//! one instruction per read and write. `with = pattern_storage` stores a
+//! `storage = niche` stores the value in `NonZero` with an excluded value
+//! moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable, one
+//! instruction per read and write. `storage = pattern` stores a
 //! nightly pattern type over the domain's hull: free reads, every value
 //! past the hull a niche, but it needs `#![feature(pattern_types)]` here,
 //! in the crate that declares the type.
@@ -10,10 +10,10 @@
 
 use core::mem::size_of;
 
-#[typekin::integral(domain = ..=4_000_000_000, with = niche_storage)]
+#[typekin::integral(domain = ..=4_000_000_000, storage = niche)]
 pub struct Reading(u32);
 
-#[typekin::integral(domain = ..=4_000_000_000, with = pattern_storage)]
+#[typekin::integral(domain = ..=4_000_000_000, storage = pattern)]
 pub struct Sample(u32);
 
 fn main() {

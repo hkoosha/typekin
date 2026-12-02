@@ -26,7 +26,6 @@ use syn::{
     Fields,
     ItemStruct,
     Lit,
-    LitInt,
     Path,
     Type,
 };
@@ -200,9 +199,6 @@ impl Parse for BytesCallback {
 #[derive(Clone)]
 pub(crate) struct Cfg {
     konst: Konst,
-    /// `len = N`: redundant with the field's `[u8; N]`, which it must
-    /// match.
-    len: Option<LitInt>,
     fmt: BytesFmt,
     /// `valid = ...`, in declaration order; empty without validation.
     callbacks: Vec<Path>,
@@ -226,7 +222,6 @@ impl Debug for Cfg {
         return formatter
             .debug_struct("BytesCfg")
             .field("konst", &self.konst)
-            .field("len", &self.len.as_ref().map(LitInt::to_string))
             .field("fmt", &self.fmt)
             .field("callbacks", &self.callbacks.len())
             .field("error", &self.error)
@@ -245,7 +240,6 @@ impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut this = Self {
             konst: Konst::default(),
-            len: None,
             fmt: BytesFmt::default(),
             callbacks: Vec::new(),
             error: zz::ErrorChoice::Unit,
@@ -259,7 +253,6 @@ impl Parse for Cfg {
         zz::parse_inner(input, zz::Site::Bytes, |key, rest| {
             match key {
                 Key::Konst => this.konst = rest.parse()?,
-                Key::Len => this.len = Some(rest.parse()?),
                 Key::Fmt => this.fmt = zz::parse_choice(rest)?,
                 Key::Valid => {
                     this.callbacks = zz::one_or_list::<BytesCallback>(rest)?
@@ -416,14 +409,6 @@ impl BytesMaker {
             "bytes does not support generic structs",
         )?;
         let len = array_len(&item)?;
-        if let Some(declared) = &cfg.len {
-            let value = declared.base10_parse::<usize>()?;
-            if value != len {
-                return declared.fail(format!(
-                    "`len = {value}` disagrees with the field, `[u8; {len}]`"
-                ));
-            }
-        }
         let default = zz::take_derive(&mut item.attrs, &zz::DEFAULT_TRAIT)?;
         if let Some(derive) = &default
             && !cfg.callbacks.is_empty()

@@ -39,7 +39,7 @@ pub(crate) fn document_access(document: &Document) -> u8 {
 
 #[typekin::friends(
     relation = (u32, u8),
-    mod = pub declared_document_protocol,
+    scope = pub declared_document_protocol,
     extra_caps = [DocumentDeclared],
 )]
 pub struct DocumentProtocol;
@@ -235,7 +235,7 @@ pub mod inspector_conversions {
 
 #[typekin::friends(
     relation = String,
-    mod = pub inspector_protocol,
+    scope = pub inspector_protocol,
     extra_caps = [ReservedScalar, ReservedFirst, ReservedSecond],
     friend = [
         inspector_conversions::inspector_text(InspectorSource) -> Inspect,
@@ -416,11 +416,11 @@ pub(crate) struct Level(u8);
 pub(crate) struct Grade(u8);
 
 /// Any byte: a `typekin` friend source whose domain implies nothing.
-#[typekin::int]
+#[typekin::integral]
 pub(crate) struct SampleValue(u8);
 
 /// A `typekin` friend at the default `panic_at`.
-#[typekin::int(domain = 0..=100, friend = typekin _(SampleValue) -> Make)]
+#[typekin::integral(domain = 0..=100, friend = typekin _(SampleValue) -> Make)]
 pub(crate) struct Percent(u8);
 
 /// A float whose primitive friend converts with `as`.

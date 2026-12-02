@@ -132,18 +132,11 @@ mod configuration {
     };
 
     #[test]
-    fn accepts_a_len_matching_the_field() {
+    fn rejects_len() {
         let it = "len = 4";
-        let expansion = expansion(it, UID);
-        assert!(expansion.is_ok(), "{it}: {:?}", expansion.err());
-    }
-
-    #[test]
-    fn rejects_a_len_disagreeing_with_the_field() {
-        let it = "len = 6";
         let error = error(it, UID);
         assert_eq!(
-            error, "`len = 6` disagrees with the field, `[u8; 4]`",
+            error, "the length comes from the `[u8; N]` field; remove `len`",
             "{it}"
         );
     }
@@ -185,7 +178,7 @@ mod configuration {
 
     #[test]
     fn rejects_a_duplicated_key() {
-        let it = "len = 4, len = 4";
+        let it = "fmt = hex_lower, fmt = hex_lower";
         let error = error(it, UID);
         assert_eq!(error, "duplicated arg", "{it}");
     }

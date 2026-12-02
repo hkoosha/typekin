@@ -28,7 +28,7 @@ pub(crate) const MIRI_RT: Case = Case {
     source: r#"
 use typekin::rt::prelude::*;
 
-#[typekin::integral(domain = 1..=200, with = [rt, enum_storage])]
+#[typekin::integral(domain = 1..=200, with = rt, storage = enum)]
 pub struct Level(u8);
 
 #[typekin::integral(domain = 1.., with = rt)]
@@ -37,8 +37,7 @@ pub struct Count(u32);
 #[typekin::counter(domain = 1..=100, with = rt)]
 pub struct Ticket(u8);
 
-#[typekin::bitflag(with = rt, integral = [domain = 0..=7, with = enum_storage])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, with = rt, integral = [domain = 0..=7, storage = enum])]
 pub enum Perm {
     Read = 1,
     Write = 2,
@@ -105,16 +104,16 @@ pub(crate) const MIRI_UNDEFINED: Fixture = Fixture {
 pub(crate) const MIRI_NICHE_STORAGE: Case = Case {
     name: "niche_storage",
     source: r#"
-#[typekin::integral(domain = ..=250, with = niche_storage)]
+#[typekin::integral(domain = ..=250, storage = niche)]
 pub struct Capped(u8);
 
-#[typekin::integral(domain = -50..=50, with = niche_storage)]
+#[typekin::integral(domain = -50..=50, storage = niche)]
 pub struct Level(i8);
 
-#[typekin::integral(domain = !{-1}, with = niche_storage)]
+#[typekin::integral(domain = !{-1}, storage = niche)]
 pub struct Handle(i8);
 
-#[typekin::integral(domain = !{7}, with = niche_storage)]
+#[typekin::integral(domain = !{7}, storage = niche)]
 pub struct Gapped(u8);
 
 #[test]
@@ -147,10 +146,10 @@ fn every_signed_value_round_trips() {
 pub(crate) const MIRI_PATTERN_STORAGE: Case = Case {
     name: "pattern_storage",
     source: r#"
-#[typekin::integral(domain = -50..=50 & !{7}, with = pattern_storage)]
+#[typekin::integral(domain = -50..=50 & !{7}, storage = pattern)]
 pub struct Level(i8);
 
-#[typekin::integral(domain = ..=4_294_967_290, with = pattern_storage)]
+#[typekin::integral(domain = ..=4_294_967_290, storage = pattern)]
 pub struct Reading(u32);
 
 #[test]

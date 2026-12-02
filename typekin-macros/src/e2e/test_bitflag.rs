@@ -509,13 +509,6 @@ mod tests {
     }
 
     #[test]
-    fn suffix() {
-        let all = Thingy1Holder::all();
-        assert_eq!(all.raw(), 0b111);
-        assert_eq!(Thingy1Holder::Execute.raw(), Thingy1::Execute.raw());
-    }
-
-    #[test]
     fn value_bitxor_assignment_is_generated_by_default() {
         let rhs = ThingyValue::WritersBlock;
         let mut value = ThingyValue::from_bits_retain(0b011);

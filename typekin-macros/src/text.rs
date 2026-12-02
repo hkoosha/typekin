@@ -2081,7 +2081,6 @@ impl TextMaker {
             return into_raw;
         }
         let konst = Konst::konst(self.konst(&[
-            Konsts::TextFrom,
             Konsts::From,
             Konsts::Text,
         ]));
@@ -2243,7 +2242,6 @@ impl TextMaker {
 
     fn is_friendship_konst(&self) -> bool {
         return self.konst(&[
-            Konsts::TextFriendship,
             Konsts::Friendship,
             Konsts::Text,
         ]);

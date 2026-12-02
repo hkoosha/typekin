@@ -11,7 +11,7 @@ pub(crate) struct Pct(u8);
 #[typekin::integral(
     domain = ..=100,
     refine = 1..=100,
-    without = enum_storage,
+    storage = default,
 )]
 pub(crate) struct PositivePct(u8);
 
@@ -28,8 +28,7 @@ pub(crate) struct Permille(u16);
 pub(crate) struct Ticket(u8);
 
 /// A bitflag value type narrows its accepted bits.
-#[typekin::bitflag(integral = [domain = ..=0b111, refine = ..=0b11])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, integral = [domain = ..=0b111, refine = ..=0b11])]
 pub(crate) enum Access {
     Read = 1,
     Write = 2,
@@ -105,7 +104,8 @@ pub(crate) struct Digit(u8);
 #[typekin::integral(
     domain = ..=100,
     refine = [domain = 1..=100, valid = is_prime],
-    without = [domain_consts, enum_storage],
+    without = domain_consts,
+    storage = default,
 )]
 pub(crate) struct NonZeroPrime(u8);
 
@@ -160,11 +160,10 @@ pub(crate) const fn at_most_one_bit(raw: u8) -> bool {
 }
 
 /// A bitflag value type narrows its accepted bits by a callback.
-#[typekin::bitflag(integral = [
+#[typekin::bitflag(repr = u8, integral = [
     domain = ..=0b111,
     refine = [valid = at_most_one_bit],
 ])]
-#[repr(u8)]
 pub(crate) enum Mode {
     Read = 1,
     Write = 2,

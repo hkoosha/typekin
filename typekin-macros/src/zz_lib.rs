@@ -60,7 +60,6 @@ use crate::zz_runner::{
 use crate::zz_values::{
     FnName,
     Int,
-    N,
     Num,
     Width,
 };
@@ -166,10 +165,11 @@ pub(crate) fn expected_choice<T: Named>() -> String {
     };
 }
 
-/// One name of `T`. Any other name is "expected `a`, `b`, or `c`" at the
-/// name; a token that is no identifier is syn's "expected identifier".
+/// One name of `T`, which may be a keyword (`storage = enum`). Any other
+/// name is "expected `a`, `b`, or `c`" at the name; a token that is no
+/// identifier is syn's "expected identifier".
 pub(crate) fn parse_choice<T: Named>(input: ParseStream) -> syn::Result<T> {
-    let name = input.parse::<Ident>()?;
+    let name = input.call(<Ident as syn::ext::IdentExt>::parse_any)?;
     return match T::of(&name.to_string()) {
         Some(it) => Ok(it),
         None => name.span().fail(expected_choice::<T>()),
@@ -179,10 +179,7 @@ pub(crate) fn parse_choice<T: Named>(input: ParseStream) -> syn::Result<T> {
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Konsts {
     Add,
-    AddAssign,
     And,
-    AndAssign,
-    Assign,
     Bit,
     Comparison,
     Conversion,
@@ -190,7 +187,6 @@ pub(crate) enum Konsts {
     CoreInt,
     Default,
     Div,
-    DivAssign,
     Eq,
     Friendship,
     From,
@@ -199,35 +195,26 @@ pub(crate) enum Konsts {
     Map,
     Math,
     Mul,
-    MulAssign,
     Neg,
     Not,
     Of,
     Or,
-    OrAssign,
     Ord,
     PartialEq,
     PartialOrd,
     Rem,
-    RemAssign,
     /// The impls of the runtime traits (`with = rt`, ADR 0051): `const impl`
     /// needs nightly.
     Rt,
     Shl,
-    ShlAssign,
     Shr,
-    ShrAssign,
     Sub,
-    SubAssign,
     Text,
     TextAccess,
-    TextFriendship,
-    TextFrom,
     TryInto,
     TryMake,
     Value,
     Xor,
-    XorAssign,
 }
 
 /// The families whose `with`/`without` take `konst_*` flags.
@@ -306,10 +293,7 @@ impl Konsts {
     /// `ROWS[i].konst as usize == i`.
     const ROWS: &[KonstRow] = &[
         KonstRow::of(Self::Add, "add").integral(),
-        KonstRow::of(Self::AddAssign, "add_assign").integral(),
         KonstRow::of(Self::And, "and").integral(),
-        KonstRow::of(Self::AndAssign, "and_assign").integral(),
-        KonstRow::of(Self::Assign, "assign").integral(),
         KonstRow::of(Self::Bit, "bit").integral(),
         KonstRow::of(Self::Comparison, "comparison").integral(),
         KonstRow::of(Self::Conversion, "conversion").integral(),
@@ -319,7 +303,6 @@ impl Konsts {
         KonstRow::of(Self::CoreInt, "core_int").integral().stable(),
         KonstRow::of(Self::Default, "default").integral().text(),
         KonstRow::of(Self::Div, "div").integral(),
-        KonstRow::of(Self::DivAssign, "div_assign").integral(),
         KonstRow::of(Self::Eq, "eq").integral(),
         KonstRow::of(Self::Friendship, "friendship")
             .integral()
@@ -330,30 +313,22 @@ impl Konsts {
         KonstRow::of(Self::Map, "map").integral(),
         KonstRow::of(Self::Math, "math").integral(),
         KonstRow::of(Self::Mul, "mul").integral(),
-        KonstRow::of(Self::MulAssign, "mul_assign").integral(),
         KonstRow::of(Self::Neg, "neg").integral(),
         KonstRow::of(Self::Not, "not").integral(),
         KonstRow::of(Self::Of, "of").integral(),
         KonstRow::of(Self::Or, "or").integral(),
-        KonstRow::of(Self::OrAssign, "or_assign").integral(),
         KonstRow::of(Self::Ord, "ord").integral(),
         KonstRow::of(Self::PartialEq, "partial_eq").integral(),
         KonstRow::of(Self::PartialOrd, "partial_ord").integral(),
         KonstRow::of(Self::Rem, "rem").integral(),
-        KonstRow::of(Self::RemAssign, "rem_assign").integral(),
         KonstRow::of(Self::Rt, "rt").integral().text(),
         KonstRow::of(Self::Shl, "shl").integral(),
-        KonstRow::of(Self::ShlAssign, "shl_assign").integral(),
         KonstRow::of(Self::Shr, "shr").integral(),
-        KonstRow::of(Self::ShrAssign, "shr_assign").integral(),
         KonstRow::of(Self::Sub, "sub").integral(),
-        KonstRow::of(Self::SubAssign, "sub_assign").integral(),
         KonstRow::of(Self::Text, "text").text(),
         KonstRow::of(Self::TextAccess, "text_access")
             .text()
             .stable(),
-        KonstRow::of(Self::TextFriendship, "text_friendship").text(),
-        KonstRow::of(Self::TextFrom, "text_from").text(),
         KonstRow::of(Self::TryInto, "try_into").integral(),
         KonstRow::of(Self::TryMake, "try_make")
             .integral()
@@ -361,7 +336,6 @@ impl Konsts {
             .stable(),
         KonstRow::of(Self::Value, "value").integral().stable(),
         KonstRow::of(Self::Xor, "xor").integral(),
-        KonstRow::of(Self::XorAssign, "xor_assign").integral(),
     ];
 
     fn row(self) -> &'static KonstRow {
@@ -2059,35 +2033,6 @@ impl Removals {
     }
 }
 
-pub(crate) fn find_repr_n(
-    attrs: &[Attribute],
-    span: &impl Spanned,
-) -> syn::Result<Option<N>> {
-    let mut repr = None::<N>;
-
-    attrs
-        .iter()
-        .filter(|it| it.path().is_ident("repr"))
-        .try_for_each(|it| {
-            it.parse_nested_meta(|it| {
-                for n in N::items() {
-                    if it.path.is_ident(n.name()) {
-                        if repr.is_some() {
-                            return span.fail("multiple repr matched");
-                        }
-                        else {
-                            repr = Some(n);
-                        }
-                    }
-                }
-
-                return Ok(());
-            })
-        })?;
-
-    return Ok(repr);
-}
-
 /// A configuration argument key, `key = ...`, as read by [`parse_inner`].
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Key {
@@ -2113,11 +2058,9 @@ pub(crate) enum Key {
     LitPath,
     Math,
     Message,
-    Mod,
     Noun,
     PanicAt,
     Parsed,
-    Precedes,
     Produce,
     Profile,
     Prove,
@@ -2128,8 +2071,9 @@ pub(crate) enum Key {
     RtPath,
     Scope,
     Seal,
+    Serde,
     Std,
-    Suffix,
+    Storage,
     Supported,
     Tree,
     Unit,
@@ -2137,7 +2081,6 @@ pub(crate) enum Key {
     Valid,
     Value,
     ValueName,
-    ValuesName,
     With,
     Without,
 }
@@ -2166,11 +2109,9 @@ impl Named for Key {
         (Self::LitPath, "lit_path"),
         (Self::Math, "math"),
         (Self::Message, "message"),
-        (Self::Mod, "mod"),
         (Self::Noun, "noun"),
         (Self::PanicAt, "panic_at"),
         (Self::Parsed, "parsed"),
-        (Self::Precedes, "precedes"),
         (Self::Produce, "produce"),
         (Self::Profile, "profile"),
         (Self::Prove, "prove"),
@@ -2181,8 +2122,9 @@ impl Named for Key {
         (Self::RtPath, "rt_path"),
         (Self::Scope, "scope"),
         (Self::Seal, "seal"),
+        (Self::Serde, "serde"),
         (Self::Std, "std"),
-        (Self::Suffix, "suffix"),
+        (Self::Storage, "storage"),
         (Self::Supported, "supported"),
         (Self::Tree, "tree"),
         (Self::Unit, "unit"),
@@ -2190,7 +2132,6 @@ impl Named for Key {
         (Self::Valid, "valid"),
         (Self::Value, "value"),
         (Self::ValueName, "value_name"),
-        (Self::ValuesName, "values_name"),
         (Self::With, "with"),
         (Self::Without, "without"),
     ];
@@ -2272,11 +2213,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
     ),
     (
         Site::Facet,
-        Key::Precedes,
-        "`precedes` is wrapper-wide and cannot be configured inside a facet",
-    ),
-    (
-        Site::Facet,
         Key::Enforcement,
         "`enforcement` is wrapper-wide and cannot be configured inside a facet",
     ),
@@ -2289,6 +2225,11 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Site::Facet,
         Key::UnsafeCode,
         "`unsafe_code` is wrapper-wide and cannot be configured inside a facet",
+    ),
+    (
+        Site::Facet,
+        Key::Storage,
+        "`storage` is wrapper-wide and cannot be configured inside a facet",
     ),
     (
         Site::Facet,
@@ -2394,6 +2335,21 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         "a version accepts every raw value, so it has no ingress message; \
         `noun` words the message of `require_supported`",
     ),
+    (
+        Site::Bytes,
+        Key::Len,
+        "the length comes from the `[u8; N]` field; remove `len`",
+    ),
+    (
+        Site::Packed,
+        Key::Enforcement,
+        "a packed record has no operations to check; remove `enforcement`",
+    ),
+    (
+        Site::Packed,
+        Key::UnsafeCode,
+        "a packed record generates no `unsafe` code; remove `unsafe_code`",
+    ),
 ];
 
 /// Why `site` rejects `key`, when a rule says it does. [`parse_inner`] asks
@@ -2447,8 +2403,7 @@ impl Site {
 ///
 /// `on_attr` parses the value after `=` and returns `Ok(true)`, or returns
 /// `Ok(false)` to reject the key; it must reject before consuming any
-/// input. `Profile::parse_attr` returns `false` for `precedes` on a
-/// non-circular profile without consuming.
+/// input.
 pub(crate) fn parse_inner(
     stream: ParseStream,
     site: Site,
@@ -2482,9 +2437,9 @@ pub(crate) fn parse_inner(
     return Ok(());
 }
 
-/// [`Key::of`] an identifier or `mod`; `None` for `_`, `in` and other names.
-/// `mod` is a keyword `Ident` rejects; other keywords stay "expected
-/// identifier".
+/// [`Key::of`] an identifier; `None` for `_`, `mod`, `in` and other names.
+/// `mod` and `in` are keywords `Ident` rejects, so they read as unknown
+/// keys; other keywords stay "expected identifier".
 fn parse_key(stream: ParseStream) -> syn::Result<Option<Key>> {
     if stream.peek(Token![_]) {
         let _: Token![_] = stream.parse()?;
@@ -2492,7 +2447,7 @@ fn parse_key(stream: ParseStream) -> syn::Result<Option<Key>> {
     }
     if stream.peek(Token![mod]) {
         let _: Token![mod] = stream.parse()?;
-        return Ok(Some(Key::Mod));
+        return Ok(None);
     }
     if stream.peek(Token![in]) {
         let _: Token![in] = stream.parse()?;

@@ -264,8 +264,7 @@ fn explicit() -> usize {
 pub(crate) const BITFLAG_NO_FIFTH_BYTE: Case = Case {
     name: "wasm32_bitflag_nested_usize_has_no_fifth_byte_accessor",
     source: r#"
-#[typekin::bitflag(konst = none)]
-#[repr(usize)]
+#[typekin::bitflag(repr = usize, konst = none)]
 enum Flag {
     One = 1,
 }
@@ -279,8 +278,7 @@ fn absent() {
 pub(crate) const BITFLAG_U32_CONVERSION: Case = Case {
     name: "wasm32_bitflag_nested_usize_has_infallible_u32_conversion",
     source: r#"
-#[typekin::bitflag(konst = stable)]
-#[repr(usize)]
+#[typekin::bitflag(repr = usize, konst = stable)]
 enum Flag {
     One = 1,
 }
@@ -317,7 +315,7 @@ pub(crate) const USIZE_NICHE_ENCODING: Case = Case {
     source: r#"
 #[typekin::integral(
     domain = !{65_535, 4_294_967_295},
-    with = niche_storage,
+    storage = niche,
 )]
 pub struct Slot(usize);
 
@@ -376,8 +374,7 @@ pub(crate) const BITFLAG_U64_NOT_AUTOMATIC_FRIEND: Rejection = Rejection {
     name: "wasm32_bitflag_nested_usize_has_no_automatic_u64_friend",
     expected: "the trait `__flag::_::Make` is not implemented for `u64`",
     source: r#"
-#[typekin::bitflag(konst = none)]
-#[repr(usize)]
+#[typekin::bitflag(repr = usize, konst = none)]
 enum Flag {
     One = 1,
 }

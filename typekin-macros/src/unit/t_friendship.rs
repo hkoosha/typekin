@@ -146,14 +146,18 @@ mod tests {
     }
 
     #[test]
-    fn rejects_conflicting_mod_and_scope() {
-        let it = "
-            relation = u8,
-            mod = protocol,
-            scope = protocol,
-            friend = _ -> Inspect
-        ";
-        assert!(syn::parse_str::<Cfg>(it).is_err(), "{it}");
+    fn mod_is_an_unknown_key() {
+        let it = "relation = u8, mod = protocol, friend = _ -> Inspect";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        let error = this.unwrap_err();
+        assert_eq!(error.to_string(), "unknown attribute", "{it}");
+        assert_eq!(
+            error.span().start().column,
+            it.find("mod").unwrap(),
+            "{it}"
+        );
     }
 }
 

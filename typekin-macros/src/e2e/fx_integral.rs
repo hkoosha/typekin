@@ -43,24 +43,19 @@ pub(crate) struct ConstAddOnly(u8);
 pub(crate) const CONST_ADD_ONLY: ConstAddOnly =
     ConstAddOnly(20) + ConstAddOnly(3);
 
-#[typekin::integral(
-    hide_in = none,
-    konst = none,
-    with = [konst_add_assign, konst_or_assign],
-    without = [konst_add, konst_or],
-)]
-pub(crate) struct ConstAssignmentOverride(u8);
+#[typekin::integral(hide_in = none, konst = none, with = [konst_add, konst_or])]
+pub(crate) struct ConstAssignmentFollowsOperator(u8);
 
-pub(crate) const CONST_ADD_ASSIGN_ONLY: ConstAssignmentOverride = {
-    let mut lhs = ConstAssignmentOverride(20);
-    let rhs = ConstAssignmentOverride(3);
+pub(crate) const CONST_ADD_ASSIGN: ConstAssignmentFollowsOperator = {
+    let mut lhs = ConstAssignmentFollowsOperator(20);
+    let rhs = ConstAssignmentFollowsOperator(3);
     lhs += rhs;
     lhs
 };
 
-pub(crate) const CONST_OR_ASSIGN_ONLY: ConstAssignmentOverride = {
-    let mut lhs = ConstAssignmentOverride(0b1000);
-    let rhs = ConstAssignmentOverride(0b0011);
+pub(crate) const CONST_OR_ASSIGN: ConstAssignmentFollowsOperator = {
+    let mut lhs = ConstAssignmentFollowsOperator(0b1000);
+    let rhs = ConstAssignmentFollowsOperator(0b0011);
     lhs |= rhs;
     lhs
 };
@@ -265,7 +260,8 @@ pub(crate) struct NonZeroSerde(u8);
 #[typekin::integral(
     konst = none,
     domain = 1..=10,
-    without = [non_zero, enum_storage],
+    without = non_zero,
+    storage = default,
 )]
 pub(crate) struct PrimitivePositive(u8);
 
@@ -510,7 +506,7 @@ impl TargetCheckedSource {
     }
 }
 
-#[typekin::int(
+#[typekin::integral(
     konst = none,
     produce = Self(_) -> Self,
 )]
@@ -524,9 +520,6 @@ pub(crate) struct CircularSigned(i8);
 
 #[typekin::delta(konst = none)]
 pub(crate) struct DeltaSequence(u8);
-
-#[typekin::circular(konst = none, precedes = false)]
-pub(crate) struct CircularWithoutPrecedes(u8);
 
 #[typekin::circular(
     konst = none,
@@ -590,9 +583,8 @@ pub(crate) struct SequentialExtended(u8);
         sequential {
             with = math_mul,
         },
-        circular {
+        delta {
             with = math_mul,
-            precedes = false,
         },
     ],
 )]
@@ -962,6 +954,12 @@ pub(crate) struct WithoutSelfMath(u8);
 #[typekin::integral(konst = none, without = self_bit)]
 pub(crate) struct WithoutSelfBit(u8);
 
+#[typekin::integral(konst = none, without = [partial_ord, ord])]
+pub(crate) struct WithoutOrdering(u8);
+
+#[typekin::integral(konst = none, without = fn_make)]
+pub(crate) struct WithoutFnMake(u8);
+
 pub(crate) struct XorOutput;
 
 #[typekin::integral(
@@ -1156,10 +1154,9 @@ pub(crate) struct ProfileBeforeRootAdd(u8);
             without = math_add,
             with = [math_mul, bit_access],
         },
-        circular {
+        delta {
             with = core_int,
             without = math_sub,
-            precedes = false,
         },
     ],
 )]
@@ -1624,17 +1621,17 @@ pub(crate) struct FromSignedMinimum(i32);
 #[typekin::integral(
     konst = none,
     domain = u32::MIN..=u32::MIN,
-    without = enum_storage,
+    storage = default,
 )]
 pub(crate) struct UnsignedMinimumOnly(u32);
 
-#[typekin::integral(konst = none, domain = -5..=5, without = enum_storage)]
+#[typekin::integral(konst = none, domain = -5..=5, storage = default)]
 pub(crate) struct PointerAroundZero(isize);
 
 #[typekin::integral(
     konst = none,
     domain = usize::MIN..=usize::MIN,
-    without = enum_storage,
+    storage = default,
 )]
 pub(crate) struct PointerMinimumOnly(usize);
 

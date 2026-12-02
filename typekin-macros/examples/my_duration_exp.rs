@@ -64,7 +64,7 @@ mod __timeout {
                     ));
                 }
             };
-            if !(count >= 1 && count <= 300_000) {
+            if !((count >= 1) & (count <= 300_000)) {
                 return Err(<E as serde::ser::Error>::custom(format_args!(
                     "{}{}",
                     "Timeout: millis not in 1..=300_000: ", count
@@ -211,7 +211,7 @@ mod __timeout {
             #[doc = " The duration of `count` millis, when the domain admits the count."]
             #[inline(always)]
             pub const fn try_from_count(count: u64) -> Result<Self, u64> {
-                return if count >= 1 && count <= 300_000 {
+                return if (count >= 1) & (count <= 300_000) {
                     Ok(Self(Duration::from_millis(count)))
                 }
                 else {
@@ -240,7 +240,7 @@ mod __timeout {
                         return Err(value);
                     }
                 };
-                if !(count >= 1 && count <= 300_000) {
+                if !((count >= 1) & (count <= 300_000)) {
                     return Err(value);
                 }
                 return Ok(Self(value));
@@ -269,7 +269,7 @@ mod __timeout {
                     count
                 };
                 debug_assert!(
-                    ((count >= (1)) && (count <= (300_000))),
+                    ((count >= (1)) & (count <= (300_000))),
                     "typekin clamp violated",
                 );
                 return Self(Duration::from_millis(count));
@@ -304,7 +304,7 @@ mod __timeout {
                         );
                     }
                 };
-                if !(count >= 1 && count <= 300_000) {
+                if !((count >= 1) & (count <= 300_000)) {
                     core::panic!("Timeout: millis not in 1..=300_000");
                 }
                 return Self(value);
@@ -312,7 +312,7 @@ mod __timeout {
             #[inline(always)]
             #[track_caller]
             fn _count_or_panic(count: u64) -> Self {
-                return if count >= 1 && count <= 300_000 {
+                return if (count >= 1) & (count <= 300_000) {
                     Self(Duration::from_millis(count))
                 }
                 else {
@@ -521,7 +521,7 @@ mod __timeout {
                 let count = <u64 as serde::Deserialize<'de>>::deserialize(
                     deserializer,
                 )?;
-                return if count >= 1 && count <= 300_000 {
+                return if (count >= 1) & (count <= 300_000) {
                     Ok(Self(Duration::from_millis(count)))
                 }
                 else {
@@ -627,7 +627,7 @@ mod __expiry {
             #[doc = " The duration of `count` secs, when the domain admits the count."]
             #[inline(always)]
             pub const fn try_from_count(count: u64) -> Result<Self, u64> {
-                return if count >= 1 && count <= 86_400 {
+                return if (count >= 1) & (count <= 86_400) {
                     Ok(Self(Duration::from_secs(count)))
                 }
                 else {
@@ -643,7 +643,7 @@ mod __expiry {
                     return Err(value);
                 }
                 let count = secs;
-                if !(count >= 1 && count <= 86_400) {
+                if !((count >= 1) & (count <= 86_400)) {
                     return Err(value);
                 }
                 return Ok(Self(value));
@@ -672,7 +672,7 @@ mod __expiry {
                     count
                 };
                 debug_assert!(
-                    ((count >= (1)) && (count <= (86_400))),
+                    ((count >= (1)) & (count <= (86_400))),
                     "typekin clamp violated",
                 );
                 return Self(Duration::from_secs(count));

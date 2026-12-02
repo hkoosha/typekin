@@ -1,6 +1,6 @@
 #[typekin::bitflag(
     repr = u128,
-    suffix = "s",
+    value_name = MyFlags,
     tree = FlagState {
         Enabled,
         Disabled,

@@ -226,7 +226,7 @@ mod __display_name {
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, DisplayNameError> {
-                return Self::try_make(String::from(value));
+                return Self::try_make(<String as From<&str>>::from(value));
             }
             #[inline(always)]
             pub fn map<F>(
@@ -278,7 +278,7 @@ mod __display_name {
                     Self::is_valid(proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(String::from(proof.0));
+                return Self(<String as From<&str>>::from(proof.0));
             }
         }
         impl DisplayName {
@@ -401,17 +401,17 @@ mod __display_name {
             #[must_use]
             #[inline(always)]
             pub const fn as_bytes(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
             #[must_use]
             #[inline(always)]
             pub const fn len(&self) -> usize {
-                return self.0.len();
+                return self.0.as_str().len();
             }
             #[must_use]
             #[inline(always)]
             pub const fn is_empty(&self) -> bool {
-                return self.0.is_empty();
+                return self.0.as_str().is_empty();
             }
             #[must_use]
             #[inline(always)]
@@ -446,7 +446,7 @@ mod __display_name {
         impl AsRef<[u8]> for DisplayName {
             #[inline(always)]
             fn as_ref(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
         }
         impl core::borrow::Borrow<str> for DisplayName {
@@ -519,6 +519,13 @@ mod __display_name {
                 return value.into_inner();
             }
         }
+        impl core::str::FromStr for DisplayName {
+            type Err = DisplayNameError;
+            #[inline(always)]
+            fn from_str(text: &str) -> Result<Self, DisplayNameError> {
+                return Self::try_make(<String as From<&str>>::from(text));
+            }
+        }
         impl core::fmt::Display for DisplayName {
             #[inline(always)]
             fn fmt(
@@ -546,6 +553,8 @@ mod __display_name {
                 (0x5F, 0x5F),
                 (0x61, 0x7A),
             ];
+            #[doc(hidden)]
+            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
         }
     };
 }
@@ -713,7 +722,7 @@ mod __tool_id {
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return Self::try_make(String::from(value));
+                return Self::try_make(<String as From<&str>>::from(value));
             }
             #[inline(always)]
             pub fn map<F>(
@@ -762,7 +771,7 @@ mod __tool_id {
                     Self::is_valid(proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(String::from(proof.0));
+                return Self(<String as From<&str>>::from(proof.0));
             }
         }
         impl ToolId {
@@ -883,17 +892,17 @@ mod __tool_id {
             #[must_use]
             #[inline(always)]
             pub const fn as_bytes(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
             #[must_use]
             #[inline(always)]
             pub const fn len(&self) -> usize {
-                return self.0.len();
+                return self.0.as_str().len();
             }
             #[must_use]
             #[inline(always)]
             pub const fn is_empty(&self) -> bool {
-                return self.0.is_empty();
+                return self.0.as_str().is_empty();
             }
             #[must_use]
             #[inline(always)]
@@ -928,7 +937,7 @@ mod __tool_id {
         impl AsRef<[u8]> for ToolId {
             #[inline(always)]
             fn as_ref(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
         }
         impl core::borrow::Borrow<str> for ToolId {
@@ -1001,6 +1010,13 @@ mod __tool_id {
                 return value.into_inner();
             }
         }
+        impl core::str::FromStr for ToolId {
+            type Err = ();
+            #[inline(always)]
+            fn from_str(text: &str) -> Result<Self, ()> {
+                return Self::try_make(<String as From<&str>>::from(text));
+            }
+        }
         impl core::fmt::Display for ToolId {
             #[inline(always)]
             fn fmt(
@@ -1026,6 +1042,8 @@ mod __tool_id {
                 (0x23, 0x2E),
                 (0x30, 0x7E),
             ];
+            #[doc(hidden)]
+            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
         }
     };
 }
@@ -1147,7 +1165,7 @@ mod __field_value {
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return Self::try_make(String::from(value));
+                return Self::try_make(<String as From<&str>>::from(value));
             }
             #[inline(always)]
             pub fn map<F>(
@@ -1197,7 +1215,7 @@ mod __field_value {
                     Self::is_valid(proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(String::from(proof.0));
+                return Self(<String as From<&str>>::from(proof.0));
             }
         }
         impl FieldValue {
@@ -1318,17 +1336,17 @@ mod __field_value {
             #[must_use]
             #[inline(always)]
             pub const fn as_bytes(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
             #[must_use]
             #[inline(always)]
             pub const fn len(&self) -> usize {
-                return self.0.len();
+                return self.0.as_str().len();
             }
             #[must_use]
             #[inline(always)]
             pub const fn is_empty(&self) -> bool {
-                return self.0.is_empty();
+                return self.0.as_str().is_empty();
             }
             #[must_use]
             #[inline(always)]
@@ -1363,7 +1381,7 @@ mod __field_value {
         impl AsRef<[u8]> for FieldValue {
             #[inline(always)]
             fn as_ref(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
         }
         impl core::borrow::Borrow<str> for FieldValue {
@@ -1436,6 +1454,13 @@ mod __field_value {
                 return value.into_inner();
             }
         }
+        impl core::str::FromStr for FieldValue {
+            type Err = ();
+            #[inline(always)]
+            fn from_str(text: &str) -> Result<Self, ()> {
+                return Self::try_make(<String as From<&str>>::from(text));
+            }
+        }
         impl core::fmt::Display for FieldValue {
             #[inline(always)]
             fn fmt(
@@ -1462,6 +1487,8 @@ mod __field_value {
                 (0x5B, 0x7E),
                 (0x80, 0x10FFFF),
             ];
+            #[doc(hidden)]
+            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
         }
     };
 }
@@ -1630,7 +1657,7 @@ mod __label {
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return Self::try_make(String::from(value));
+                return Self::try_make(<String as From<&str>>::from(value));
             }
             #[inline(always)]
             pub fn map<F>(
@@ -1679,7 +1706,7 @@ mod __label {
                     Self::is_valid(proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(String::from(proof.0));
+                return Self(<String as From<&str>>::from(proof.0));
             }
         }
         impl Label {
@@ -1800,17 +1827,17 @@ mod __label {
             #[must_use]
             #[inline(always)]
             pub const fn as_bytes(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
             #[must_use]
             #[inline(always)]
             pub const fn len(&self) -> usize {
-                return self.0.len();
+                return self.0.as_str().len();
             }
             #[must_use]
             #[inline(always)]
             pub const fn is_empty(&self) -> bool {
-                return self.0.is_empty();
+                return self.0.as_str().is_empty();
             }
             #[must_use]
             #[inline(always)]
@@ -1845,7 +1872,7 @@ mod __label {
         impl AsRef<[u8]> for Label {
             #[inline(always)]
             fn as_ref(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
         }
         impl core::borrow::Borrow<str> for Label {
@@ -1916,6 +1943,13 @@ mod __label {
             #[inline(always)]
             fn from(value: Label) -> Self {
                 return value.into_inner();
+            }
+        }
+        impl core::str::FromStr for Label {
+            type Err = ();
+            #[inline(always)]
+            fn from_str(text: &str) -> Result<Self, ()> {
+                return Self::try_make(<String as From<&str>>::from(text));
             }
         }
         impl core::fmt::Display for Label {
@@ -1999,11 +2033,39 @@ mod __label {
             };
         }
         const _: bool = Label::__TYPEKIN_TEXT_IMPLIED_0;
+        trait TextOwnerInto {
+            fn into_owner(self) -> String;
+        }
+        impl TextOwnerInto for String {
+            #[inline(always)]
+            fn into_owner(self) -> String {
+                return self;
+            }
+        }
+        impl TextOwnerInto for Box<str> {
+            #[inline(always)]
+            fn into_owner(self) -> String {
+                return <String as From<Box<str>>>::from(self);
+            }
+        }
+        impl TextOwnerInto for std::sync::Arc<str> {
+            #[inline(always)]
+            fn into_owner(self) -> String {
+                return <String as From<&str>>::from(&*self);
+            }
+        }
+        impl TextOwnerInto for &'static str {
+            #[inline(always)]
+            fn into_owner(self) -> String {
+                return <String as From<&str>>::from(self);
+            }
+        }
         impl TextMake for DisplayName {
             #[inline(always)]
             #[track_caller]
             fn make_text(self) -> Label {
-                let value = <DisplayName>::into_inner(self);
+                let value =
+                    TextOwnerInto::into_owner(<DisplayName>::into_inner(self));
                 if Label::__TYPEKIN_TEXT_IMPLIED_0 {
                     return Label(value);
                 }
@@ -2018,7 +2080,8 @@ mod __label {
             }
             #[inline(always)]
             fn try_make_text(self) -> Result<Label, ()> {
-                let value = <DisplayName>::into_inner(self);
+                let value =
+                    TextOwnerInto::into_owner(<DisplayName>::into_inner(self));
                 if Label::__TYPEKIN_TEXT_IMPLIED_0 {
                     return Ok(Label(value));
                 }
@@ -2063,6 +2126,8 @@ mod __label {
                 (0x5F, 0x5F),
                 (0x61, 0x7A),
             ];
+            #[doc(hidden)]
+            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
         }
     };
 }

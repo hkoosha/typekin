@@ -32,6 +32,7 @@ use crate::integral_cfg::{
     Enforcement,
     IntegralFlag,
     IntegralName,
+    Storage,
     UnsafeCode,
 };
 use crate::zz_flags::{
@@ -65,7 +66,7 @@ use crate::zz_lib::{
     Konsts,
     Messages,
     NUMERIC_LINTS,
-    Named as _,
+    Named,
     Output,
     derive_attr,
     lint_scope,
@@ -113,14 +114,15 @@ pub(crate) fn ekran(
 ) -> syn::Result<TokenStream> {
     let attributes = derive_attributes(&attr);
 
-    let attrs = &item.attrs;
-    let span = item.span();
-    let item_repr = zz::find_repr_n(attrs, &span)?;
-    let repr = resolve_repr(attr.repr, item_repr, span)?;
-    let repr_attr = attr.repr.map(|it| {
-        let it = format_ident!("{}", it.name());
+    reject_item_repr(&item)?;
+    let Some(repr) = attr.repr
+    else {
+        return item.span().fail("bitflag requires `repr = <numeric type>`");
+    };
+    let repr_attr = {
+        let it = format_ident!("{}", repr.name());
         quote! { #[repr(#it)] }
-    });
+    };
     let ty = item.ident.clone();
     let items = item.variants.iter().map(|it| it.ident.clone()).vec();
 
@@ -240,22 +242,15 @@ fn lit_macro(
     };
 }
 
-pub(crate) fn resolve_repr(
-    attr_repr: Option<N>,
-    item_repr: Option<N>,
-    span: impl Spanned,
-) -> syn::Result<N> {
-    if attr_repr.is_some() && item_repr.is_some() {
-        return span
-            .fail("repr cannot be specified on both bitflag and the enum");
-    }
-
-    return match attr_repr.or(item_repr) {
-        Some(repr) => Ok(repr),
-        None => span.fail(
-            "bitflag requires `repr = <numeric type>` or \
-             `#[repr(<numeric type>)]` on the enum",
+/// The enum's representation is the `repr = TYPE` key; a `#[repr(..)]` on
+/// the enum fails at that attribute.
+fn reject_item_repr(item: &ItemEnum) -> syn::Result<()> {
+    return match item.attrs.iter().find(|it| it.path().is_ident("repr")) {
+        Some(attribute) => attribute.fail(
+            "bitflag sets the enum's representation from its arguments; \
+            write `repr = TYPE` there instead of `#[repr(..)]`",
         ),
+        None => Ok(()),
     };
 }
 
@@ -322,8 +317,8 @@ pub(crate) struct Maker {
     /// Name`.
     parse_error: Option<Ident>,
     /// The value type's storage: the primitive, or enum or niche storage
-    /// where the nested `integral = [with = enum_storage]` or
-    /// `[with = niche_storage]` asks for it.
+    /// where the nested `integral = [storage = enum]` or
+    /// `[storage = niche]` asks for it.
     storage: integral::StoragePlan,
     /// The value type's declared visibility: `pub`, or under `rt` the
     /// enum's.
@@ -337,19 +332,10 @@ impl Maker {
         mut cfg: Box<Cfg>,
         items: Vec<Ident>,
     ) -> Self {
-        // `value_name` and `suffix` choose the value type's name.
+        // `value_name` chooses the value type's name.
         let mut names = Names::default();
-        match (cfg.value_name.as_str(), cfg.suffix.as_str()) {
-            ("", "") => {}
-            ("", suffix) => names
-                .choose(BitflagName::Value, format_ident!("{}{}", ty, suffix)),
-            (prefix, "") => {
-                names.choose(BitflagName::Value, format_ident!("{}", prefix));
-            }
-            (prefix, suffix) => names.choose(
-                BitflagName::Value,
-                format_ident!("{}{}", prefix, suffix),
-            ),
+        if let Some(name) = &cfg.value_name {
+            names.choose(BitflagName::Value, name.clone());
         }
         let names = names.resolve(ty.clone(), BTreeSet::new());
         let vl = names.get(BitflagName::Value);
@@ -408,8 +394,10 @@ impl Maker {
         // constants (their variants' constants share the namespace) and no
         // clamping constructors (a set of flags has no nearest value),
         // unless the user opts in.
-        let enum_storage =
-            cfg.int.explicit_flag(IntegralFlag::EnumStorage).is_some();
+        cfg.int
+            .wide
+            .storage
+            .get_or_insert((Storage::Default, Span::call_site()));
         let domain_consts =
             cfg.int.explicit_flag(IntegralFlag::DomainConsts).is_some();
         let clamped = IntegralFlag::CLAMPED
@@ -424,9 +412,6 @@ impl Maker {
             IntegralFlag::FromStr,
         ] {
             flags.set(flag, false);
-        }
-        if !enum_storage {
-            flags.set(IntegralFlag::EnumStorage, false);
         }
         if !domain_consts {
             flags.set(IntegralFlag::DomainConsts, false);
@@ -1909,17 +1894,39 @@ enum Message<'a> {
     Rejection(TokenStream),
 }
 
-/// How bitflag serde represents the enum and the value type.
+/// How bitflag serde represents the enum and the value type:
+/// `serde = auto | name | value`.
 #[derive(Clone, Copy, Debug)]
 enum SerdeRepr {
-    /// `serde` or `serde_with_auto`: names in human-readable formats, the
-    /// raw value otherwise.
+    /// `auto`: names in human-readable formats, the raw value otherwise.
     Auto,
-    /// `serde_with_name`.
+    /// `name`: always names.
     Name,
-    /// `serde_with_value`.
+    /// `value`: always the raw value.
     Value,
 }
+
+impl Named for SerdeRepr {
+    const TABLE: &'static [(Self, &'static str)] = &[
+        (Self::Auto, "auto"),
+        (Self::Name, "name"),
+        (Self::Value, "value"),
+    ];
+
+    fn index(self) -> usize {
+        return self as usize;
+    }
+}
+
+// Every row of `TABLE` is at its variant's index.
+const _: () = {
+    let table = <SerdeRepr as Named>::TABLE;
+    let mut index = 0;
+    while index < table.len() {
+        assert!(table[index].0 as usize == index);
+        index += 1;
+    }
+};
 
 impl SerdeRepr {
     /// Whether to use names: `true`, `false`, or the format's choice through
@@ -1940,7 +1947,7 @@ impl SerdeRepr {
 pub(crate) struct Cfg {
     pub(crate) friends: BTreeSet<Friend>,
     pub(crate) bit: BitFlags,
-    /// The serde representation; `None`: no bitflag serde impls.
+    /// `serde = ...`; `None`: no bitflag serde impls.
     serde: Option<SerdeRepr>,
     pub(crate) int: Box<integral_cfg::Cfg>,
     pub(crate) tree: Option<marker_tree::Cfg>,
@@ -1953,10 +1960,8 @@ pub(crate) struct Cfg {
     /// `noun = "..."` and `message = "..."`, forwarded to the value type.
     wording: zz::Wording,
     settings: FlagSettings<BitFlag>,
-    /// `value_name = "..."`: the value type's name, else the enum's.
-    value_name: String,
-    /// `suffix = "..."`: appended to the value type's name.
-    suffix: String,
+    /// `value_name = Ident`: the value type's name.
+    value_name: Option<Ident>,
     pub(crate) hide_in: crate::zz_hide::HideIn,
     /// `rt_path = PATH` (its tokens), forwarded to the value type.
     rt_path: Option<TokenStream>,
@@ -1982,8 +1987,7 @@ impl Parse for Cfg {
             unsafe_code: None,
             wording: zz::Wording::default(),
             settings: FlagSettings::default(),
-            value_name: String::new(),
-            suffix: "Value".to_string(),
+            value_name: None,
             hide_in: Default::default(),
             rt_path: None,
         };
@@ -2000,7 +2004,7 @@ impl Parse for Cfg {
             *this.int = parse_integral.parse2(TokenStream::new())?;
         }
 
-        this.serde = this.serde_repr(input)?;
+        this.reject_nested_serde()?;
 
         let outer = integral_cfg::WrapperWide {
             konst: this.konst,
@@ -2032,30 +2036,18 @@ impl Parse for Cfg {
 }
 
 impl Cfg {
-    /// The serde representation: exactly one `serde_with_*` mode gives that
-    /// mode, even with `without = serde`; none with `serde` gives `Auto`.
-    fn serde_repr(
-        &self,
-        input: ParseStream,
-    ) -> syn::Result<Option<SerdeRepr>> {
-        let mut modes = [
-            (BitFlag::SerdeWithAuto, SerdeRepr::Auto),
-            (BitFlag::SerdeWithName, SerdeRepr::Name),
-            (BitFlag::SerdeWithValue, SerdeRepr::Value),
-        ]
-        .into_iter()
-        .filter(|(flag, _)| self.bit.has(*flag))
-        .map(|(_, repr)| repr);
-
-        return match (modes.next(), modes.next()) {
-            (Some(_), Some(_)) => Err(syn::Error::new(
-                input.span(),
-                "bitflag serde representation flags are mutually exclusive",
-            )),
-            (Some(repr), None) => Ok(Some(repr)),
-            (None, _) => {
-                Ok(self.bit.has(BitFlag::Serde).then_some(SerdeRepr::Auto))
-            }
+    /// A nested `with = serde` beside the root's `serde = ...` would be
+    /// replaced by it; the root key alone serializes the value type.
+    fn reject_nested_serde(&self) -> syn::Result<()> {
+        if self.serde.is_none() {
+            return Ok(());
+        }
+        return match self.int.explicit_flag(IntegralFlag::Serde) {
+            Some((true, span)) => span.fail(
+                "the bitflag root's `serde = ...` already serializes the \
+                value type; remove `serde` from integral = [..]",
+            ),
+            _ => Ok(()),
         };
     }
 
@@ -2089,26 +2081,13 @@ impl Cfg {
             Key::Tree => {
                 self.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
             }
-            Key::Suffix => {
-                let as_str: syn::LitStr = rest.parse()?;
-                if as_str.value().is_empty() {
-                    self.suffix = "".to_string();
-                }
-                else {
-                    let as_idn: Ident = syn::parse_str(&as_str.value())?;
-                    self.suffix = as_idn.to_string();
-                }
-            }
+            Key::Serde => self.serde = Some(zz::parse_choice(rest)?),
             Key::Integral => {
                 let content;
                 let _ = bracketed!(content in rest);
                 *self.int = parse_integral(&content)?;
             }
-            Key::ValueName => {
-                let as_str: syn::LitStr = rest.parse()?;
-                let as_idn: Ident = syn::parse_str(&as_str.value())?;
-                self.value_name = as_idn.to_string();
-            }
+            Key::ValueName => self.value_name = Some(rest.parse()?),
             Key::HideIn => self.hide_in = rest.parse()?,
             Key::RtPath => {
                 let path: syn::Path = rest.parse()?;
@@ -2125,8 +2104,8 @@ impl Cfg {
 }
 
 /// The nested `integral = [..]` configuration (also `[]` when absent): the
-/// default profile, resolved, without facets, `produce`, `non_zero`, narrow
-/// or pattern storage, `Neg` or a domain that excludes zero.
+/// default profile, resolved, without facets, `produce`, `non_zero`,
+/// `storage = narrow | pattern`, `Neg` or a domain that excludes zero.
 fn parse_integral(content: ParseStream) -> syn::Result<integral_cfg::Cfg> {
     let mut int = integral_cfg::Cfg::parse_with_konst_unresolved(content)?;
     if int.facets_present() {
@@ -2161,18 +2140,21 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral_cfg::Cfg> {
             .span()
             .fail("bitflag integral configuration cannot use nonzero storage");
     }
-    if let Some((true, span)) = int.explicit_flag(IntegralFlag::NarrowStorage) {
-        return span.fail(
-            "bitflag value types keep the enum's representation; remove \
-            `narrow_storage`",
-        );
-    }
-    if let Some((true, span)) = int.explicit_flag(IntegralFlag::PatternStorage)
-    {
-        return span.fail(
-            "bitflag value types derive `Clone` and `PartialEq`, which a \
-            pattern-type field does not support; remove `pattern_storage`",
-        );
+    match int.wide.storage {
+        Some((Storage::Narrow, span)) => {
+            return span.fail(
+                "bitflag value types keep the enum's representation; remove \
+                `storage = narrow`",
+            );
+        }
+        Some((Storage::Pattern, span)) => {
+            return span.fail(
+                "bitflag value types derive `Clone` and `PartialEq`, which a \
+                pattern-type field does not support; remove \
+                `storage = pattern`",
+            );
+        }
+        _ => {}
     }
     if let Some((true, span)) = int.explicit_flag(IntegralFlag::Rt) {
         return span
@@ -2201,7 +2183,7 @@ pub(crate) enum BitflagName {
     BitTrait,
     /// `conv_{snake}`: the seal's conversion.
     Conversion,
-    /// `{Enum}Value`: the value type; `value_name` and `suffix` choose it.
+    /// `{Enum}Value`: the value type; `value_name` chooses it.
     Value,
 }
 
@@ -2249,10 +2231,6 @@ pub(crate) enum BitFlag {
     Display,
     Repr,
     Rt,
-    Serde,
-    SerdeWithAuto,
-    SerdeWithName,
-    SerdeWithValue,
 }
 
 impl Flag for BitFlag {
@@ -2266,10 +2244,6 @@ impl Flag for BitFlag {
         FlagRow::off(Self::Display, "display"),
         FlagRow::on(Self::Repr, "repr"),
         FlagRow::off(Self::Rt, "rt"),
-        FlagRow::off(Self::Serde, "serde"),
-        FlagRow::off(Self::SerdeWithAuto, "serde_with_auto"),
-        FlagRow::off(Self::SerdeWithName, "serde_with_name"),
-        FlagRow::off(Self::SerdeWithValue, "serde_with_value"),
     ];
 
     fn index(self) -> u32 {

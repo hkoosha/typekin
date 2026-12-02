@@ -90,7 +90,7 @@ mod __bind_address {
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, BindAddressError> {
-                return Self::try_make(String::from(value));
+                return Self::try_make(<String as From<&str>>::from(value));
             }
             #[inline(always)]
             pub fn map<F>(
@@ -230,17 +230,17 @@ mod __bind_address {
             #[must_use]
             #[inline(always)]
             pub const fn as_bytes(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
             #[must_use]
             #[inline(always)]
             pub const fn len(&self) -> usize {
-                return self.0.len();
+                return self.0.as_str().len();
             }
             #[must_use]
             #[inline(always)]
             pub const fn is_empty(&self) -> bool {
-                return self.0.is_empty();
+                return self.0.as_str().is_empty();
             }
             #[must_use]
             #[inline(always)]
@@ -275,7 +275,7 @@ mod __bind_address {
         impl AsRef<[u8]> for BindAddress {
             #[inline(always)]
             fn as_ref(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
         }
         impl core::borrow::Borrow<str> for BindAddress {
@@ -348,6 +348,13 @@ mod __bind_address {
                 return value.into_inner();
             }
         }
+        impl core::str::FromStr for BindAddress {
+            type Err = BindAddressError;
+            #[inline(always)]
+            fn from_str(text: &str) -> Result<Self, BindAddressError> {
+                return Self::try_make(<String as From<&str>>::from(text));
+            }
+        }
         impl core::fmt::Display for BindAddress {
             #[inline(always)]
             fn fmt(
@@ -386,6 +393,8 @@ mod __bind_address {
             #[doc(hidden)]
             pub const __TYPEKIN_TEXT_V1_CHARS: &'static [(u32, u32)] =
                 &[(0x0, 0x10FFFF)];
+            #[doc(hidden)]
+            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
         }
     };
 }

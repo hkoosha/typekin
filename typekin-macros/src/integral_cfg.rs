@@ -117,7 +117,7 @@ pub(crate) const GRAMMAR: FlagGrammar = FlagGrammar {
 /// The most values enum storage covers by default (ADR 0038, Q21).
 const ENUM_STORAGE_DEFAULT: u128 = 256;
 
-/// The most values enum storage covers with `with = enum_storage`.
+/// The most values enum storage covers with `storage = enum`.
 const ENUM_STORAGE_MAX: u128 = 4096;
 
 /// How many values `lo..=hi` holds, where that fits `u128`.
@@ -368,6 +368,53 @@ const _: () = {
     }
 };
 
+/// `storage = default | enum | narrow | niche | pattern`: what the private
+/// value field holds. Omitted, typekin chooses: enum storage where its
+/// default applies, else `default`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Storage {
+    /// The primitive, or `NonZero` for a domain without zero; never enum
+    /// storage.
+    Default,
+    /// An enum over the domain's hull, so that rustc and LLVM know it: up
+    /// to `ENUM_STORAGE_MAX` values (`ENUM_STORAGE_DEFAULT` when chosen by
+    /// typekin).
+    Enum,
+    /// The narrowest primitive of the raw type's signedness that holds the
+    /// domain's hull: `size_of` changes.
+    Narrow,
+    /// `NonZero` with an excluded value moved onto 0 (ADR 0034): `Option`
+    /// keeps the size, reads decode.
+    Niche,
+    /// A pattern type over the domain's hull (U6): nightly `pattern_types`,
+    /// `unsafe_code = allow`.
+    Pattern,
+}
+
+impl Named for Storage {
+    const TABLE: &'static [(Self, &'static str)] = &[
+        (Self::Default, "default"),
+        (Self::Enum, "enum"),
+        (Self::Narrow, "narrow"),
+        (Self::Niche, "niche"),
+        (Self::Pattern, "pattern"),
+    ];
+
+    fn index(self) -> usize {
+        return self as usize;
+    }
+}
+
+// Every row of `TABLE` is at its variant's index.
+const _: () = {
+    let table = Storage::TABLE;
+    let mut index = 0;
+    while index < table.len() {
+        assert!(table[index].0 as usize == index);
+        index += 1;
+    }
+};
+
 /// What a form does with a body that may fail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Translation {
@@ -402,8 +449,8 @@ pub(crate) fn translate(
 
 /// The settings that hold for a whole wrapper: `konst`, the resolved
 /// `konst_*` settings, `panic_at`, `enforcement`, `error`, `unsafe_code`,
-/// the failure messages' `noun` and `message`, `Rescale`'s `round`, and the
-/// runtime's `rt_path`.
+/// `storage`, the failure messages' `noun` and `message`, `Rescale`'s
+/// `round`, and the runtime's `rt_path`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
@@ -418,6 +465,9 @@ pub(crate) struct WrapperWide {
     /// `unsafe_code = ...` with the span of its value; `None` is the
     /// default (`unsafe_code()`).
     pub(crate) unsafe_code: Option<(UnsafeCode, Span)>,
+    /// `storage = ...` with the span of its value; `None` lets typekin
+    /// choose.
+    pub(crate) storage: Option<(Storage, Span)>,
     /// `noun = "..."` and `message = "..."`.
     pub(crate) wording: zz::Wording,
     /// `round = ...` with the span of its value; `None` is the default,
@@ -448,6 +498,10 @@ impl WrapperWide {
             Key::UnsafeCode => {
                 let span = rest.span();
                 self.unsafe_code = Some((zz::parse_choice(rest)?, span));
+            }
+            Key::Storage => {
+                let span = rest.span();
+                self.storage = Some((zz::parse_choice(rest)?, span));
             }
             Key::Round => {
                 let span = rest.span();
@@ -942,7 +996,7 @@ impl Cfg {
             && !generic
             && !self.user_declared
             && !(konst_eq && self.wrapping_storage)
-            && !self.flags.has(IntegralFlag::PatternStorage);
+            && self.storage_span(Storage::Pattern).is_none();
     }
 
     /// Whether typekin derives `Copy` and `Clone` on the item rather than
@@ -954,7 +1008,7 @@ impl Cfg {
         &self,
         generic: bool,
     ) -> bool {
-        return !generic && !self.flags.has(IntegralFlag::PatternStorage);
+        return !generic && self.storage_span(Storage::Pattern).is_none();
     }
 
     /// `#[derive(PartialEq)]` (`derive_const` where `==` is const) when
@@ -1226,7 +1280,7 @@ impl Cfg {
             let row = row.into_iter().map(|claim| claim.slot).collect();
             self.slots.set(op, row);
         }
-        return self.check_facet_assignment_konst();
+        return Ok(());
     }
 
     /// The root's rows of the slot table, built once its flags are final:
@@ -1321,30 +1375,6 @@ impl Cfg {
                     flag.name(),
                 ));
             }
-        }
-        return Ok(());
-    }
-
-    /// A facet assignment forwards to its operator's dispatch, so it can be
-    /// const only when that dispatch is. Only explicit `konst_*` settings
-    /// can split them; the first one deciding the assignment is reported.
-    fn check_facet_assignment_konst(&self) -> syn::Result<()> {
-        for operator in OPS {
-            if !self.slots.of(operator.op).iter().any(|slot| slot.assign) {
-                continue;
-            }
-            let assign = operator.assign_konsts();
-            if !self.konst_for(&assign) || self.konst_for(&operator.konsts()) {
-                continue;
-            }
-            let span = assign
-                .iter()
-                .find_map(|flag| self.wide.konsts.get(*flag))
-                .map_or_else(Span::call_site, |(_, span)| span);
-            return span.fail(
-                "a facet assignment forwards to its operator and can be \
-                const only when the operator is",
-            );
         }
         return Ok(());
     }
@@ -1444,6 +1474,14 @@ impl Cfg {
                         "non_zero requires an integer type; exclude zero with \
                         domain = !{0.0}",
                     );
+                }
+                if let Some((storage, span)) = self.wide.storage
+                    && storage != Storage::Default
+                {
+                    return span.fail(format!(
+                        "storage = {} requires an integer type",
+                        storage.name()
+                    ));
                 }
                 if let Some((flag, span)) =
                     self.first_explicit_on(IntegralFlag::INT_ONLY_FLAGS)
@@ -1659,32 +1697,57 @@ impl Cfg {
         });
     }
 
+    /// The span of `storage = kind`, when `storage` asks for `kind`.
+    fn storage_span(
+        &self,
+        kind: Storage,
+    ) -> Option<Span> {
+        return match self.wide.storage {
+            Some((it, span)) if it == kind => Some(span),
+            _ => None,
+        };
+    }
+
+    /// Turns `AsRef<raw>` off beside `storage`, which holds no raw value to
+    /// lend; asking for it is an error.
+    fn deny_storage_as_ref(
+        &mut self,
+        storage: Storage,
+    ) -> syn::Result<()> {
+        return self.deny_flags(&[IntegralFlag::AsRef], |flag| {
+            let name = flag.name();
+            let storage = storage.name();
+            return format!(
+                "{name} cannot borrow the raw value of {storage} storage; use \
+                `storage = default` to keep the primitive"
+            );
+        });
+    }
+
     /// The hull `lo..=hi` enum storage covers, or `None` for another
-    /// storage. Enum storage is the default where the domain's hull is the
-    /// same at every pointer width, narrower than the raw type, and holds
-    /// at most `ENUM_STORAGE_DEFAULT` values (`with = enum_storage`:
-    /// `ENUM_STORAGE_MAX`). It needs the field to itself: a private field,
-    /// no `Wrapping` storage, no hand-written field access. `AsRef<raw>`
-    /// then defaults off, and asking for it is an error; an explicit
-    /// `with = as_ref_` keeps the default storage primitive instead. Under
-    /// `unsafe_code = deny` it is off by default: the safe construction's
-    /// `match` can compile to a table. So it is under `enforcement = lax`,
-    /// whose release builds keep values outside the domain, which the
-    /// storage could not hold.
+    /// storage. `storage = enum` asks for it, up to `ENUM_STORAGE_MAX`
+    /// values. Without `storage`, it is chosen where the domain's hull is
+    /// the same at every pointer width, narrower than the raw type, and
+    /// holds at most `ENUM_STORAGE_DEFAULT` values, except under
+    /// `unsafe_code = deny`, where the safe construction's `match` can
+    /// compile to a table, and under `enforcement = lax`, whose release
+    /// builds keep values outside the domain, which the storage could not
+    /// hold. It needs the field to itself: a private field, no `Wrapping`
+    /// storage, no hand-written field access. `AsRef<raw>` is then off, and
+    /// asking for it is an error.
     pub(crate) fn settle_enum_storage(
         &mut self,
         raw: Num,
         private: bool,
     ) -> syn::Result<Option<(Int, Int)>> {
-        let explicit = self.explicit_flag(IntegralFlag::EnumStorage);
-        if !self.flags.has(IntegralFlag::EnumStorage) {
-            return Ok(None);
-        }
-        let as_ref = self.explicit_flag(IntegralFlag::AsRef);
+        let explicit = match self.wide.storage {
+            Some((Storage::Enum, span)) => Some(span),
+            Some(_) => return Ok(None),
+            None => None,
+        };
         let deny = self.wide.unsafe_code() == UnsafeCode::Deny;
         let lax = self.wide.enforcement() == Enforcement::Lax;
-        if explicit.is_none() && (deny || lax || as_ref.is_some_and(|it| it.0))
-        {
+        if explicit.is_none() && (deny || lax) {
             return Ok(None);
         }
         let limit = match explicit {
@@ -1695,20 +1758,14 @@ impl Cfg {
             Ok(hull) => hull,
             Err(reason) => {
                 return match explicit {
-                    Some((_, span)) => {
+                    Some(span) => {
                         span.fail(format!("enum storage needs {reason}"))
                     }
                     None => Ok(None),
                 };
             }
         };
-        self.deny_flags(&[IntegralFlag::AsRef], |flag| {
-            let name = flag.name();
-            return format!(
-                "{name} cannot borrow the raw value of enum storage; use \
-                `without = enum_storage` to store the primitive"
-            );
-        })?;
+        self.deny_storage_as_ref(Storage::Enum)?;
         return Ok(Some(hull));
     }
 
@@ -1732,21 +1789,19 @@ impl Cfg {
         return self.enum_hull(raw, private, u128::MAX).ok();
     }
 
-    /// The narrower primitive `with = narrow_storage` stores the value in:
-    /// the narrowest of the raw type's signedness that holds the domain's
-    /// hull at every pointer width. It needs what enum storage needs, is an
-    /// alternative to it, and turns `AsRef<raw>` off as it does.
+    /// The narrower primitive `storage = narrow` stores the value in: the
+    /// narrowest of the raw type's signedness that holds the domain's hull
+    /// at every pointer width. It needs what enum storage needs and turns
+    /// `AsRef<raw>` off as it does.
     pub(crate) fn settle_narrow_storage(
         &mut self,
         raw: Num,
         private: bool,
     ) -> syn::Result<Option<N>> {
-        let Some((true, span)) =
-            self.explicit_flag(IntegralFlag::NarrowStorage)
+        let Some(span) = self.storage_span(Storage::Narrow)
         else {
             return Ok(None);
         };
-        self.sole_storage(IntegralFlag::NarrowStorage, span)?;
         let hull =
             self.enum_hull(raw, private, u128::MAX).or_else(|reason| {
                 span.fail(format!("narrow storage needs {reason}"))
@@ -1776,55 +1831,23 @@ impl Cfg {
                 "narrow storage needs a hull that fits a narrower primitive",
             );
         };
-        self.flags.set(IntegralFlag::EnumStorage, false);
-        self.deny_flags(&[IntegralFlag::AsRef], |flag| {
-            let name = flag.name();
-            return format!(
-                "{name} cannot borrow the raw value of narrow storage; use \
-                `without = narrow_storage` to store the primitive"
-            );
-        })?;
+        self.deny_storage_as_ref(Storage::Narrow)?;
         return Ok(Some(narrow));
     }
 
-    /// Fails at `span`, where `flag` asks for a storage, when another
-    /// storage of `STORAGE_FLAGS` is asked for too.
-    fn sole_storage(
-        &self,
-        flag: IntegralFlag,
-        span: Span,
-    ) -> syn::Result<()> {
-        let words = |it: IntegralFlag| it.name().replace('_', " ");
-        let other = IntegralFlag::STORAGE_FLAGS.iter().find(|&&it| {
-            return it != flag
-                && matches!(self.explicit_flag(it), Some((true, _)));
-        });
-        return match other {
-            Some(&other) => span.fail(format!(
-                "{} and {} are alternatives; choose one",
-                words(flag),
-                words(other),
-            )),
-            None => Ok(()),
-        };
-    }
-
-    /// The hull `with = pattern_storage` stores the value over, as
+    /// The hull `storage = pattern` stores the value over, as
     /// `pattern_type!(raw is lo..=hi)` (U6): it needs what enum storage
-    /// needs, at any hull size, and `unsafe_code = allow`. It is an
-    /// alternative to the other storages, turns default enum storage off
-    /// and `AsRef<raw>` off as they do.
+    /// needs, at any hull size, and `unsafe_code = allow`, and turns
+    /// `AsRef<raw>` off as enum storage does.
     pub(crate) fn settle_pattern_storage(
         &mut self,
         raw: Num,
         private: bool,
     ) -> syn::Result<Option<(Int, Int)>> {
-        let Some((true, span)) =
-            self.explicit_flag(IntegralFlag::PatternStorage)
+        let Some(span) = self.storage_span(Storage::Pattern)
         else {
             return Ok(None);
         };
-        self.sole_storage(IntegralFlag::PatternStorage, span)?;
         if !self.generates_unsafe(raw) {
             let lax = match self.wide.enforcement() == Enforcement::Lax {
                 true => ", which `enforcement = lax` rules out",
@@ -1838,52 +1861,35 @@ impl Cfg {
             self.enum_hull(raw, private, u128::MAX).or_else(|reason| {
                 span.fail(format!("pattern storage needs {reason}"))
             })?;
-        self.flags.set(IntegralFlag::EnumStorage, false);
-        self.deny_flags(&[IntegralFlag::AsRef], |flag| {
-            let name = flag.name();
-            return format!(
-                "{name} cannot borrow the raw value of pattern storage; use \
-                `without = pattern_storage` to store the primitive"
-            );
-        })?;
+        self.deny_storage_as_ref(Storage::Pattern)?;
         return Ok(Some(hull));
     }
 
-    /// How `with = niche_storage` encodes the value at each pointer width
-    /// (ADR 0034): in `NonZero`, with an excluded value moved onto 0. It
-    /// needs a domain that admits 0 (one that excludes it has `NonZero`
-    /// storage already) and excludes a value at every width, and the field
-    /// to itself as enum storage does. It is an alternative to the other
-    /// storages, turns default enum storage off and `AsRef<raw>` off as
-    /// they do.
+    /// How `storage = niche` encodes the value at each pointer width (ADR
+    /// 0034): in `NonZero`, with an excluded value moved onto 0. It needs a
+    /// domain that admits 0 (one that excludes it has `NonZero` storage
+    /// already) and excludes a value at every width, and the field to
+    /// itself as enum storage does, and turns `AsRef<raw>` off as it does.
     pub(crate) fn settle_niche_storage(
         &mut self,
         raw: Num,
         private: bool,
     ) -> syn::Result<Option<[Niche; Width::COUNT]>> {
-        let Some((true, span)) = self.explicit_flag(IntegralFlag::NicheStorage)
+        let Some(span) = self.storage_span(Storage::Niche)
         else {
             return Ok(None);
         };
-        self.sole_storage(IntegralFlag::NicheStorage, span)?;
         if self.requires_non_zero_storage() {
             return span.fail(
                 "niche storage needs a domain that admits 0; this one \
                 excludes 0, so `NonZero` storage already gives `Option` its \
-                niche; remove `niche_storage`",
+                niche; remove `storage = niche`",
             );
         }
         let codes = self.niche_codes(raw, private).or_else(|reason| {
             span.fail(format!("niche storage needs {reason}"))
         })?;
-        self.flags.set(IntegralFlag::EnumStorage, false);
-        self.deny_flags(&[IntegralFlag::AsRef], |flag| {
-            let name = flag.name();
-            return format!(
-                "{name} cannot borrow the raw value of niche storage; use \
-                `without = niche_storage` to store the primitive"
-            );
-        })?;
+        self.deny_storage_as_ref(Storage::Niche)?;
         return Ok(Some(codes));
     }
 
@@ -1969,7 +1975,7 @@ impl Cfg {
 
     /// Closure proofs (`proven`) are on by default for every integer; the
     /// budget (`Maker::proven`) then decides by the domain's interval
-    /// count, which `with = proven` (implied by `prove = [..]`) raises.
+    /// count, which `max_proof_budget` (implied by `prove = [..]`) raises.
     fn settle_proven(
         &mut self,
         raw: Num,
@@ -1982,7 +1988,7 @@ impl Cfg {
                     `prove`"
                 ));
             }
-            return self.deny_flags(&[IntegralFlag::Proven], |_| {
+            return self.deny_flags(IntegralFlag::PROOFS, |_| {
                 return format!(
                     "panic_at = {level} validates every result and takes no \
                     closure proofs"
@@ -2001,6 +2007,15 @@ impl Cfg {
             Some((value, _)) => value,
             None => true,
         };
+        if !proven
+            && let Some((true, span)) =
+                self.explicit_flag(IntegralFlag::MaxProofBudget)
+        {
+            return span.fail(
+                "`max_proof_budget` needs closure proofs; remove `without = \
+                proven`",
+            );
+        }
         self.flags.set(IntegralFlag::Proven, proven);
         return Ok(());
     }
@@ -2101,7 +2116,8 @@ impl Cfg {
     }
 
     /// What the layered flags rule out: float totality, linear ordering on
-    /// circular profiles, `range`, and assignment under `produce`.
+    /// circular profiles, `ord` without `partial_ord` and `eq` without
+    /// `partial_eq`, `range`, and assignment under `produce`.
     fn settle_flags(&mut self) -> syn::Result<()> {
         if self.kind == Kind::Float {
             self.apply_float_totality()?;
@@ -2127,6 +2143,14 @@ impl Cfg {
                 );
             })?;
         }
+
+        self.flags
+            .check_requires(IntegralFlag::REQUIRES, |flag, needed| {
+                return match self.explicit_flag(needed) {
+                    Some((false, span)) => span,
+                    _ => self.explicit_span(flag),
+                };
+            })?;
 
         if self.profile.arithmetic() == Arithmetic::Saturating {
             self.deny_flags(IntegralFlag::UNSATURATED, unsaturated)?;
@@ -2204,7 +2228,7 @@ impl Cfg {
     fn resolve_facet_layer(&mut self) -> syn::Result<()> {
         self.resolve_facets()?;
         if self.validation.has_validation() {
-            self.flags.set(IntegralFlag::AutoOfRaw, false);
+            self.flags.set(IntegralFlag::FnMake, false);
         }
         self.wrapping_storage = self.profile.requires_wrapping_storage()
             || self.facets.iter().any(FacetCfg::requires_wrapping_storage);
@@ -2322,7 +2346,6 @@ impl Cfg {
         input: ParseStream,
         site: Site,
     ) -> syn::Result<()> {
-        let fixed_profile = site == Site::FixedProfile;
         return zz::parse_inner(input, site, |attr, rest| {
             if let Some(version) = &mut self.version
                 && version.parse_attr(attr, rest)?
@@ -2352,11 +2375,6 @@ impl Cfg {
                 Key::Facet => {
                     self.facets = zz::one_or_list::<FacetCfg>(rest)?.collect();
                     self.facets_present = true;
-                }
-                Key::Precedes if fixed_profile => {
-                    if !self.profile.single_mut().parse_attr(attr, rest)? {
-                        return Ok(false);
-                    }
                 }
                 Key::GetRaw => self.get_raw = Some(rest.parse()?),
                 Key::LitName => self.lit_name = Some(rest.parse()?),
@@ -2572,10 +2590,7 @@ impl IntegralFlag {
         Self::FnFromF64Clamped,
         Self::NonZero,
         Self::Proven,
-        Self::EnumStorage,
-        Self::NarrowStorage,
-        Self::NicheStorage,
-        Self::PatternStorage,
+        Self::MaxProofBudget,
         Self::WithinSource,
         Self::MathAnd,
         Self::MathOr,
@@ -2591,15 +2606,6 @@ impl IntegralFlag {
         Self::SelfBit,
         Self::SelfFriendMathBit,
         Self::FriendzoneFriendMathBit,
-    ];
-
-    /// The storages that replace the field's type, of which a wrapper takes
-    /// one.
-    pub(crate) const STORAGE_FLAGS: &'static [Self] = &[
-        Self::EnumStorage,
-        Self::NarrowStorage,
-        Self::NicheStorage,
-        Self::PatternStorage,
     ];
 
     /// Float-only flags: off for integers, and an error when enabled there.
@@ -2624,6 +2630,20 @@ impl IntegralFlag {
     pub(crate) const ORDERING: &'static [Self] = &[
         Self::Ord,
         Self::PartialOrd,
+    ];
+
+    /// Closure proofs and their raised budget, which operations that
+    /// report failure leave out.
+    pub(crate) const PROOFS: &'static [Self] = &[
+        Self::Proven,
+        Self::MaxProofBudget,
+    ];
+
+    /// `(flag, needed)`: the trait of `flag` requires the trait of
+    /// `needed`.
+    const REQUIRES: &'static [(Self, Self)] = &[
+        (Self::Eq, Self::PartialEq),
+        (Self::Ord, Self::PartialOrd),
     ];
 
     /// What the `counter` preset turns on: the lowest value and the steps
@@ -2819,7 +2839,7 @@ pub(crate) enum IntegralName {
     RhsTrait(Op),
     /// `conv_{snake}`: the seal's conversion.
     Conversion,
-    /// `make`: the value-type constructor `auto_of_raw` generates.
+    /// `make`: the value-type constructor `fn_make` generates.
     MakeFn,
     /// `of`: the friend constructor.
     OfFn,
@@ -3052,7 +3072,7 @@ pub(crate) type IntegralFlags = Flags<IntegralFlag>;
 pub(crate) enum IntegralFlag {
     Range,
     AsRef,
-    AutoOfRaw,
+    FnMake,
     Assertions,
     BitAccess,
     Clone,
@@ -3082,20 +3102,11 @@ pub(crate) enum IntegralFlag {
     TryInto,
     LitMacro,
     NonZero,
+    /// Closure proofs, on by default for every integer.
     Proven,
-    /// Storage as an enum over the domain's hull, so that rustc and LLVM
-    /// know it: on up to `ENUM_STORAGE_DEFAULT` values, `with` raises the
-    /// limit to `ENUM_STORAGE_MAX`.
-    EnumStorage,
-    /// Storage as the narrowest primitive of the raw type's signedness
-    /// that holds the domain's hull: `size_of` changes, so only on request.
-    NarrowStorage,
-    /// `NonZero` storage of the value with an excluded value moved onto 0
-    /// (ADR 0034): `Option` keeps the size, reads decode.
-    NicheStorage,
-    /// Storage as a pattern type over the domain's hull (U6): nightly
-    /// `pattern_types`, `unsafe_code = allow`.
-    PatternStorage,
+    /// The closure-proof budget raised from `DEFAULT_BUDGET` to
+    /// `MAX_BUDGET` intervals at every width.
+    MaxProofBudget,
     /// A checked form (`checked_*`) for every operation, also those that
     /// cannot fail.
     CheckedAll,
@@ -3175,7 +3186,7 @@ impl Flag for IntegralFlag {
     const ROWS: &'static [FlagRow<Self>] = &[
         FlagRow::off(Self::Range, "range"),
         FlagRow::on(Self::AsRef, "as_ref_"),
-        FlagRow::on(Self::AutoOfRaw, "auto_of_raw"),
+        FlagRow::on(Self::FnMake, "fn_make"),
         FlagRow::on(Self::Assertions, "assertions"),
         FlagRow::on(Self::BitAccess, "bit_access"),
         FlagRow::on(Self::Clone, "clone"),
@@ -3203,10 +3214,7 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::LitMacro, "lit_macro"),
         FlagRow::off(Self::NonZero, "non_zero"),
         FlagRow::off(Self::Proven, "proven"),
-        FlagRow::on(Self::EnumStorage, "enum_storage"),
-        FlagRow::off(Self::NarrowStorage, "narrow_storage"),
-        FlagRow::off(Self::NicheStorage, "niche_storage"),
-        FlagRow::off(Self::PatternStorage, "pattern_storage"),
+        FlagRow::off(Self::MaxProofBudget, "max_proof_budget"),
         FlagRow::off(Self::CheckedAll, "checked_all"),
         FlagRow::on(Self::WithinSource, "within_source"),
         FlagRow::off(Self::First, "first"),

@@ -903,6 +903,17 @@ mod tests {
     }
 
     #[test]
+    fn max_proof_budget_is_rejected() {
+        let input = "with = max_proof_budget";
+        let error = config_error(input);
+
+        assert!(
+            error.contains("max_proof_budget requires an integer"),
+            "{error}"
+        );
+    }
+
+    #[test]
     fn fmt_binary_is_rejected() {
         let input = "with = fmt_binary";
         let error = config_error(input);
@@ -1018,18 +1029,6 @@ mod tests {
     // Profiles
 
     #[test]
-    fn int_entry_point_rejects_a_float_field() {
-        let item = quote! { struct Meters(f64); };
-        let kind = crate::profile_kind(ProfileKind::Int, &item);
-        let error = kind.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "use #[typekin::float] for f32/f64 value fields",
-        );
-    }
-
-    #[test]
     fn circular_entry_point_rejects_a_float_field() {
         let item = quote! { struct Angle(f64); };
         let kind = crate::profile_kind(ProfileKind::Circular, &item);
@@ -1074,14 +1073,6 @@ mod tests {
         let error = config_error(input);
 
         assert!(error.contains("only the int and point"), "{error}");
-    }
-
-    #[test]
-    fn precedes_is_rejected() {
-        let input = "precedes = check";
-        let this = syn::parse_str::<FloatCfg>(input);
-
-        assert!(this.is_err(), "{input}");
     }
 
     // -------------------------------------------------------------------------
@@ -1166,6 +1157,14 @@ mod tests {
             error,
             "float_math returns `Self` from results it would have to panic on; panic_at = nothing leaves it out",
         );
+    }
+
+    #[test]
+    fn rejects_eq_without_partial_eq() {
+        let input = "domain = !is_nan, without = partial_eq";
+        let error = config_error(input);
+
+        assert_eq!(error, "`eq` needs `partial_eq`; remove both");
     }
 
     #[test]

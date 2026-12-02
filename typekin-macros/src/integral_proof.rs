@@ -181,18 +181,16 @@ impl Maker {
 
     /// Whether `domain` is small enough for a proof: at most
     /// `DEFAULT_BUDGET` intervals at every width, or `MAX_BUDGET` where the
-    /// user opts in (`with = proven`, `prove = [...]`). Cost grows with the
-    /// interval count, not the value count.
+    /// user opts in (`with = max_proof_budget`, `prove = [...]`). Cost grows
+    /// with the interval count, not the value count.
     fn within_budget(
         &self,
         domain: &ResolvedDomain,
     ) -> bool {
         let cfg = &self.ctx.cfg;
-        let opted_in = !cfg.prove.is_empty()
-            || cfg
-                .explicit_flag(IntegralFlag::Proven)
-                .is_some_and(|it| it.0);
-        let budget = match opted_in {
+        let budget = match !cfg.prove.is_empty()
+            || cfg.flags.has(IntegralFlag::MaxProofBudget)
+        {
             true => MAX_BUDGET,
             false => DEFAULT_BUDGET,
         };

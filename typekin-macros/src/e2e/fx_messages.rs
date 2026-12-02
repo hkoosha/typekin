@@ -63,8 +63,7 @@ pub(crate) struct Proto(String);
 pub(crate) struct Word(String);
 
 /// A bitflag value type with a nested domain.
-#[typekin::bitflag(integral = [domain = ..=3])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, integral = [domain = ..=3])]
 pub(crate) enum Perm {
     Read = 1,
     Write = 2,
@@ -193,8 +192,7 @@ pub(crate) struct Handle(String);
 pub(crate) struct Phrase(String);
 
 /// The bitflag root's `noun`, which the value type takes.
-#[typekin::bitflag(noun = "access", integral = [domain = ..=3, error = AccessError])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, noun = "access", integral = [domain = ..=3, error = AccessError])]
 pub(crate) enum Access {
     Read = 1,
     Write = 2,

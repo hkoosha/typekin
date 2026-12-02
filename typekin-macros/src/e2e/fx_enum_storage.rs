@@ -7,7 +7,8 @@ pub(crate) struct Hulled(u8);
 /// `Hulled` on primitive storage.
 #[typekin::integral(
     domain = 10..=20 & !{15},
-    without = [enum_storage, non_zero],
+    without = non_zero,
+    storage = default,
 )]
 pub(crate) struct Unhulled(u8);
 
@@ -23,17 +24,18 @@ pub(crate) struct Tagged<T>(u32);
 #[typekin::integral(domain = ..=100, hide_in = none)]
 pub(crate) struct Visible(pub(crate) u8);
 
-/// An explicit `with = as_ref_` keeps the default storage primitive.
-#[typekin::integral(domain = ..=100, with = as_ref_)]
+/// `storage = default` keeps the primitive where enum storage would be
+/// chosen, and lends it as `AsRef<u8>`.
+#[typekin::integral(domain = ..=100, storage = default)]
 pub(crate) struct Lent(u8);
 
-/// Beside a domain without zero, an explicit `with = as_ref_` keeps the
-/// default `NonZero` storage, which lends by a pointer cast.
-#[typekin::integral(domain = 1..=100, with = as_ref_)]
+/// Beside a domain without zero, `storage = default` keeps `NonZero`
+/// storage, which lends by a pointer cast.
+#[typekin::integral(domain = 1..=100, storage = default)]
 pub(crate) struct LentNonZero(u8);
 
-/// `with = enum_storage` raises the limit to 4096 values.
-#[typekin::integral(domain = ..=1000, with = enum_storage)]
+/// `storage = enum` raises the limit to 4096 values.
+#[typekin::integral(domain = ..=1000, storage = enum)]
 pub(crate) struct Wide(u16);
 
 /// Past the default limit of 256 values, the primitive.
@@ -88,29 +90,31 @@ pub(crate) fn narrow_outside(raw: u8) -> Narrow {
 }
 
 /// A bitflag value type keeps primitive storage without the opt-in.
-#[typekin::bitflag(integral = [domain = ..=3])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, integral = [domain = ..=3])]
 pub(crate) enum Pair {
     Left = 0b01,
     Right = 0b10,
 }
 
 /// A bitflag value type on enum storage, by the opt-in.
-#[typekin::bitflag(integral = [domain = ..=3, with = enum_storage])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, integral = [domain = ..=3, storage = enum])]
 pub(crate) enum Duo {
     First = 0b01,
     Second = 0b10,
 }
 
 /// Narrow storage: a `u32` domain held in a `u16`.
-#[typekin::integral(domain = ..=60_000, with = narrow_storage)]
+#[typekin::integral(domain = ..=60_000, storage = narrow)]
 pub(crate) struct Meters(u32);
 
 /// Narrow storage of a signed domain, in safe code.
 #[typekin::integral(
     domain = -100..=100,
-    with = narrow_storage,
+    storage = narrow,
     unsafe_code = deny,
 )]
 pub(crate) struct Offset(i64);
+
+/// A float takes `storage = default`, the primitive it always holds.
+#[typekin::float(domain = 0.0..=1.0, storage = default)]
+pub(crate) struct Share(f64);

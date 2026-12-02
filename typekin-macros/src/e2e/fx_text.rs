@@ -275,7 +275,7 @@ pub(crate) struct NightlyKonstText(String);
 
 #[typekin::text(
     konst = nightly,
-    with = [konst_text_access, konst_text_from],
+    with = [konst_text_access, konst_from],
     without = konst_text,
 )]
 pub(crate) struct SpecificKonstText(String);

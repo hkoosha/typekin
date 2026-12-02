@@ -11,7 +11,6 @@ const fn not_zero(bytes: &[u8; 12]) -> bool {
 }
 
 #[typekin::bytes(
-    len = 12,
     fmt = hex_lower,
     valid = not_zero,
     error = DeviceUidError,

@@ -133,7 +133,7 @@ mod __reply_payload_limit {
                 return {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 1 <= raw && raw <= 65535;
+                    let held = (1 <= raw) & (raw <= 65535);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -234,9 +234,11 @@ mod __reply_payload_limit {
                     #[cfg(target_pointer_width = "16")]
                     let __typekin_domain_valid = value >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    let __typekin_domain_valid =
+                        (value >= 1) & (value <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    let __typekin_domain_valid =
+                        (value >= 1) & (value <= 65535);
                     __typekin_domain_valid
                 } {
                     Ok(Self({
@@ -268,9 +270,11 @@ mod __reply_payload_limit {
                     #[cfg(target_pointer_width = "16")]
                     let __typekin_domain_valid = value >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    let __typekin_domain_valid =
+                        (value >= 1) & (value <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    let __typekin_domain_valid =
+                        (value >= 1) & (value <= 65535);
                     __typekin_domain_valid
                 } {
                     Self({
@@ -335,10 +339,10 @@ mod __reply_payload_limit {
                         let __typekin_domain_valid = (raw >= (1));
                         #[cfg(target_pointer_width = "32")]
                         let __typekin_domain_valid =
-                            ((raw >= (1)) && (raw <= (65535)));
+                            ((raw >= (1)) & (raw <= (65535)));
                         #[cfg(target_pointer_width = "64")]
                         let __typekin_domain_valid =
-                            ((raw >= (1)) && (raw <= (65535)));
+                            ((raw >= (1)) & (raw <= (65535)));
                         __typekin_domain_valid
                     },
                     "typekin clamp violated",
@@ -377,10 +381,10 @@ mod __reply_payload_limit {
                         let __typekin_domain_valid = (raw >= (1));
                         #[cfg(target_pointer_width = "32")]
                         let __typekin_domain_valid =
-                            ((raw >= (1)) && (raw <= (65535)));
+                            ((raw >= (1)) & (raw <= (65535)));
                         #[cfg(target_pointer_width = "64")]
                         let __typekin_domain_valid =
-                            ((raw >= (1)) && (raw <= (65535)));
+                            ((raw >= (1)) & (raw <= (65535)));
                         __typekin_domain_valid
                     },
                     "typekin clamp violated",
@@ -430,10 +434,10 @@ mod __reply_payload_limit {
                         let __typekin_domain_valid = (raw >= (1));
                         #[cfg(target_pointer_width = "32")]
                         let __typekin_domain_valid =
-                            ((raw >= (1)) && (raw <= (65535)));
+                            ((raw >= (1)) & (raw <= (65535)));
                         #[cfg(target_pointer_width = "64")]
                         let __typekin_domain_valid =
-                            ((raw >= (1)) && (raw <= (65535)));
+                            ((raw >= (1)) & (raw <= (65535)));
                         __typekin_domain_valid
                     },
                     "typekin clamp violated",
@@ -494,10 +498,10 @@ mod __reply_payload_limit {
                         let __typekin_domain_valid = (raw >= (1));
                         #[cfg(target_pointer_width = "32")]
                         let __typekin_domain_valid =
-                            ((raw >= (1)) && (raw <= (65535)));
+                            ((raw >= (1)) & (raw <= (65535)));
                         #[cfg(target_pointer_width = "64")]
                         let __typekin_domain_valid =
-                            ((raw >= (1)) && (raw <= (65535)));
+                            ((raw >= (1)) & (raw <= (65535)));
                         __typekin_domain_valid
                     },
                     "typekin clamp violated",
@@ -517,9 +521,9 @@ mod __reply_payload_limit {
                     #[cfg(target_pointer_width = "16")]
                     let __typekin_domain_valid = it >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid = it >= 1 && it <= 65535;
+                    let __typekin_domain_valid = (it >= 1) & (it <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid = it >= 1 && it <= 65535;
+                    let __typekin_domain_valid = (it >= 1) & (it <= 65535);
                     __typekin_domain_valid
                 } {
                     Ok(Self({
@@ -544,9 +548,9 @@ mod __reply_payload_limit {
                     #[cfg(target_pointer_width = "16")]
                     let __typekin_domain_valid = it >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid = it >= 1 && it <= 65535;
+                    let __typekin_domain_valid = (it >= 1) & (it <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid = it >= 1 && it <= 65535;
+                    let __typekin_domain_valid = (it >= 1) & (it <= 65535);
                     __typekin_domain_valid
                 } {
                     Self({
@@ -570,9 +574,9 @@ mod __reply_payload_limit {
                     #[cfg(target_pointer_width = "16")]
                     let __typekin_domain_valid = it >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid = it >= 1 && it <= 65535;
+                    let __typekin_domain_valid = (it >= 1) & (it <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid = it >= 1 && it <= 65535;
+                    let __typekin_domain_valid = (it >= 1) & (it <= 65535);
                     __typekin_domain_valid
                 } {
                     Ok(Self({
@@ -601,10 +605,10 @@ mod __reply_payload_limit {
                         let __typekin_domain_valid = (it >= (1));
                         #[cfg(target_pointer_width = "32")]
                         let __typekin_domain_valid =
-                            ((it >= (1)) && (it <= (65535)));
+                            ((it >= (1)) & (it <= (65535)));
                         #[cfg(target_pointer_width = "64")]
                         let __typekin_domain_valid =
-                            ((it >= (1)) && (it <= (65535)));
+                            ((it >= (1)) & (it <= (65535)));
                         __typekin_domain_valid
                     },
                     "typekin closure proof violated",
@@ -638,7 +642,7 @@ mod __reply_payload_limit {
                 return {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 1 <= raw && raw <= 65535;
+                    let held = (1 <= raw) & (raw <= 65535);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -655,9 +659,11 @@ mod __reply_payload_limit {
                     #[cfg(target_pointer_width = "16")]
                     let __typekin_domain_valid = value >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    let __typekin_domain_valid =
+                        (value >= 1) & (value <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    let __typekin_domain_valid =
+                        (value >= 1) & (value <= 65535);
                     __typekin_domain_valid
                 } {
                     Some(Self({
@@ -682,9 +688,11 @@ mod __reply_payload_limit {
                     #[cfg(target_pointer_width = "16")]
                     let __typekin_domain_valid = value >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    let __typekin_domain_valid =
+                        (value >= 1) & (value <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    let __typekin_domain_valid =
+                        (value >= 1) & (value <= 65535);
                     __typekin_domain_valid
                 } {
                     Some(Self({
@@ -743,9 +751,11 @@ mod __reply_payload_limit {
                     #[cfg(target_pointer_width = "16")]
                     let __typekin_domain_valid = value >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    let __typekin_domain_valid =
+                        (value >= 1) & (value <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid = value >= 1 && value <= 65535;
+                    let __typekin_domain_valid =
+                        (value >= 1) & (value <= 65535);
                     __typekin_domain_valid
                 } {
                     Ok(Self({
@@ -840,7 +850,7 @@ mod __reply_payload_limit {
                     .field(&{
                         let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let held = 1 <= raw && raw <= 65535;
+                        let held = (1 <= raw) & (raw <= 65535);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -863,7 +873,7 @@ mod __reply_payload_limit {
                     &{
                         let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let held = 1 <= raw && raw <= 65535;
+                        let held = (1 <= raw) & (raw <= 65535);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"

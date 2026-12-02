@@ -34,7 +34,7 @@ mod layout {
     }
 
     #[test]
-    fn as_ref_keeps_the_primitive() {
+    fn default_storage_keeps_the_primitive() {
         let lent = Lent::try_make(5).unwrap();
 
         assert_eq!(*AsRef::<u8>::as_ref(&lent), 5);
@@ -42,7 +42,7 @@ mod layout {
     }
 
     #[test]
-    fn as_ref_beside_a_domain_without_zero_keeps_non_zero_storage() {
+    fn default_storage_beside_a_domain_without_zero_keeps_non_zero_storage() {
         let raw = 5;
         let lent = LentNonZero::try_make(raw).unwrap();
 
@@ -68,6 +68,15 @@ mod layout {
     #[test]
     fn bitflag_value_opts_in() {
         assert_eq!(size_of::<Option<DuoValue>>(), size_of::<u8>());
+    }
+
+    #[test]
+    fn float_takes_default_storage() {
+        let raw = 0.5;
+        let share = Share::try_make(raw).unwrap();
+
+        assert_eq!(share.raw(), raw);
+        assert_eq!(size_of::<Share>(), size_of::<f64>());
     }
 }
 

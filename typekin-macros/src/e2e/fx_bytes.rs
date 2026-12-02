@@ -21,7 +21,6 @@ pub(crate) const UID_BYTES: [u8; 12] = [
 pub(crate) const UID_TEXT: &str = "00a102030405060708090aff";
 
 #[typekin::bytes(
-    len = 12,
     fmt = hex_lower,
     error = DeviceUidError,
     with = [serde, from_str, display],

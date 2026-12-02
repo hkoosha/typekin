@@ -320,7 +320,7 @@ pub(crate) mod shadowed {
     )]
     pub(crate) struct Offset(i16);
 
-    #[typekin::integral(domain = 1..=200, with = narrow_storage)]
+    #[typekin::integral(domain = 1..=200, storage = narrow)]
     pub(crate) struct Narrowed(u32);
 
     #[typekin::integral(konst = none, hide_in = none, panic_at = arithmetic)]
@@ -406,7 +406,7 @@ pub(crate) mod shadowed {
     #[typekin::wrapping(konst = none, domain = 1..)]
     pub(crate) struct Serial(u32);
 
-    #[typekin::int(konst = none, with = core_ascii)]
+    #[typekin::integral(konst = none, with = core_ascii)]
     pub(crate) struct Ascii(u8);
 
     #[typekin::float(domain = 0.0..=1.0, with = [display, serde])]
@@ -425,7 +425,9 @@ pub(crate) mod shadowed {
     pub(crate) struct Position(f64);
 
     #[typekin::bitflag(
-        with = [serde, display],
+        repr = u8,
+        serde = auto,
+        with = display,
         friend = self(u8) -> Bit,
         tree = FlagState {
             Enabled,
@@ -437,15 +439,13 @@ pub(crate) mod shadowed {
             friend = self(u8) -> [Math, Rel],
         ],
     )]
-    #[repr(u8)]
     pub(crate) enum Access {
         Read = 0b001,
         Write = 0b010,
         Execute = 0b100,
     }
 
-    #[typekin::bitflag(with = serde_with_name)]
-    #[repr(u8)]
+    #[typekin::bitflag(repr = u8, serde = name)]
     pub(crate) enum Named {
         Low = 1,
         High = 2,
@@ -506,7 +506,7 @@ pub(crate) mod shadowed {
 
     #[typekin::friends(
         relation = (u32, u8),
-        mod = declared_protocol,
+        scope = declared_protocol,
         extra_caps = [Declared],
     )]
     pub(crate) struct DeclaredProtocol;

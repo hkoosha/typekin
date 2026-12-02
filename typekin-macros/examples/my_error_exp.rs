@@ -1693,7 +1693,7 @@ mod __interval_ms {
                 return {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 200 <= raw && raw <= 60000;
+                    let held = (200 <= raw) & (raw <= 60000);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -1790,7 +1790,7 @@ mod __interval_ms {
                 F: FnOnce(u32) -> u32,
             {
                 let value = function(Self::raw(self));
-                return if value >= 200 && value <= 60000 {
+                return if (value >= 200) & (value <= 60000) {
                     Ok(Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -1814,7 +1814,7 @@ mod __interval_ms {
                 F: FnOnce(u32) -> u32,
             {
                 let value = function(Self::raw(self));
-                return if value >= 200 && value <= 60000 {
+                return if (value >= 200) & (value <= 60000) {
                     Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -1954,7 +1954,7 @@ mod __interval_ms {
                     raw
                 };
                 debug_assert!(
-                    ((raw >= (200)) && (raw <= (60000))),
+                    ((raw >= (200)) & (raw <= (60000))),
                     "typekin clamp violated",
                 );
                 return Self({
@@ -2004,7 +2004,7 @@ mod __interval_ms {
                     raw
                 };
                 debug_assert!(
-                    ((raw >= (200)) && (raw <= (60000))),
+                    ((raw >= (200)) & (raw <= (60000))),
                     "typekin clamp violated",
                 );
                 return Some(Self({
@@ -2018,7 +2018,7 @@ mod __interval_ms {
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u32) -> Result<Self, IntervalMsError> {
-                return if it >= 200 && it <= 60000 {
+                return if (it >= 200) & (it <= 60000) {
                     Ok(Self({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
@@ -2035,7 +2035,7 @@ mod __interval_ms {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u32) -> Self {
-                return if it >= 200 && it <= 60000 {
+                return if (it >= 200) & (it <= 60000) {
                     Self({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
@@ -2051,7 +2051,7 @@ mod __interval_ms {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _try_make(it: u32) -> Result<Self, IntervalMsError> {
-                return if it >= 200 && it <= 60000 {
+                return if (it >= 200) & (it <= 60000) {
                     Ok(Self({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
@@ -2071,7 +2071,7 @@ mod __interval_ms {
             #[track_caller]
             pub(self) const fn _proven(it: u32) -> Self {
                 debug_assert!(
-                    ((it >= (200)) && (it <= (60000))),
+                    ((it >= (200)) & (it <= (60000))),
                     "typekin closure proof violated",
                 );
                 return Self({
@@ -2102,7 +2102,7 @@ mod __interval_ms {
                 return {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 200 <= raw && raw <= 60000;
+                    let held = (200 <= raw) & (raw <= 60000);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -2113,7 +2113,7 @@ mod __interval_ms {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u32) -> Option<Self> {
-                return if value >= 200 && value <= 60000 {
+                return if (value >= 200) & (value <= 60000) {
                     Some(Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -2130,7 +2130,7 @@ mod __interval_ms {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u32) -> Self {
-                return if value >= 200 && value <= 60000 {
+                return if (value >= 200) & (value <= 60000) {
                     Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -2149,7 +2149,7 @@ mod __interval_ms {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u32) -> Option<Self> {
-                return if value >= 200 && value <= 60000 {
+                return if (value >= 200) & (value <= 60000) {
                     Some(Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -2247,7 +2247,7 @@ mod __interval_ms {
                         return Err(IntervalMsParseError);
                     }
                 };
-                return if value >= 200 && value <= 60000 {
+                return if (value >= 200) & (value <= 60000) {
                     Ok(Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -2367,7 +2367,7 @@ mod __interval_ms {
                     .field(&{
                         let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let held = 200 <= raw && raw <= 60000;
+                        let held = (200 <= raw) & (raw <= 60000);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -2390,7 +2390,7 @@ mod __interval_ms {
                     &{
                         let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let held = 200 <= raw && raw <= 60000;
+                        let held = (200 <= raw) & (raw <= 60000);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -3493,7 +3493,7 @@ mod __retry_limit {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 1 <= raw && raw <= 10 {
+            if (1 <= raw) & (raw <= 10) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
@@ -5250,7 +5250,7 @@ mod __retry_limit {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value >= 1 && value <= 10 {
+                if (value >= 1) & (value <= 10) {
                     if let Some(value) =
                         __RetryLimitStorage::__typekin_store(value)
                     {
@@ -5270,7 +5270,7 @@ mod __retry_limit {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value >= 1 && value <= 10 {
+                if (value >= 1) & (value <= 10) {
                     if let Some(value) =
                         __RetryLimitStorage::__typekin_store(value)
                     {
@@ -5388,7 +5388,7 @@ mod __retry_limit {
                     raw
                 };
                 debug_assert!(
-                    ((raw >= (1)) && (raw <= (10))),
+                    ((raw >= (1)) & (raw <= (10))),
                     "typekin clamp violated",
                 );
                 return Self(match __RetryLimitStorage::__typekin_store(raw) {
@@ -5439,7 +5439,7 @@ mod __retry_limit {
                     raw
                 };
                 debug_assert!(
-                    ((raw >= (1)) && (raw <= (10))),
+                    ((raw >= (1)) & (raw <= (10))),
                     "typekin clamp violated",
                 );
                 return Some(Self(
@@ -5455,7 +5455,7 @@ mod __retry_limit {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, RetryLimitError> {
-                if it >= 1 && it <= 10 {
+                if (it >= 1) & (it <= 10) {
                     if let Some(value) =
                         __RetryLimitStorage::__typekin_store(it)
                     {
@@ -5468,7 +5468,7 @@ mod __retry_limit {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it >= 1 && it <= 10 {
+                if (it >= 1) & (it <= 10) {
                     if let Some(value) =
                         __RetryLimitStorage::__typekin_store(it)
                     {
@@ -5479,7 +5479,7 @@ mod __retry_limit {
             }
             #[inline(always)]
             pub(self) fn _try_make(it: u8) -> Result<Self, RetryLimitError> {
-                if it >= 1 && it <= 10 {
+                if (it >= 1) & (it <= 10) {
                     if let Some(value) =
                         __RetryLimitStorage::__typekin_store(it)
                     {
@@ -5495,7 +5495,7 @@ mod __retry_limit {
             #[track_caller]
             pub(self) const fn _proven(it: u8) -> Self {
                 debug_assert!(
-                    ((it >= (1)) && (it <= (10))),
+                    ((it >= (1)) & (it <= (10))),
                     "typekin closure proof violated",
                 );
                 return Self(match __RetryLimitStorage::__typekin_store(it) {
@@ -5522,7 +5522,7 @@ mod __retry_limit {
                 let mut index = 0;
                 while index < 256 {
                     let value: u8 = index as u8;
-                    table[index] = value >= 1 && value <= 10;
+                    table[index] = (value >= 1) & (value <= 10);
                     index += 1;
                 }
                 Some(table)
@@ -5540,7 +5540,7 @@ mod __retry_limit {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value >= 1 && value <= 10 {
+                if (value >= 1) & (value <= 10) {
                     if let Some(value) =
                         __RetryLimitStorage::__typekin_store(value)
                     {
@@ -5553,7 +5553,7 @@ mod __retry_limit {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value >= 1 && value <= 10 {
+                if (value >= 1) & (value <= 10) {
                     if let Some(value) =
                         __RetryLimitStorage::__typekin_store(value)
                     {
@@ -5566,7 +5566,7 @@ mod __retry_limit {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value >= 1 && value <= 10 {
+                if (value >= 1) & (value <= 10) {
                     if let Some(value) =
                         __RetryLimitStorage::__typekin_store(value)
                     {
@@ -5601,7 +5601,7 @@ mod __retry_limit {
                         return Err(RetryLimitParseError);
                     }
                 };
-                if value >= 1 && value <= 10 {
+                if (value >= 1) & (value <= 10) {
                     if let Some(value) =
                         __RetryLimitStorage::__typekin_store(value)
                     {
@@ -7665,7 +7665,7 @@ mod __gauge {
                 return {
                     let raw = self.0;
                     #[allow(unused_comparisons)]
-                    let held = 0 <= raw && raw <= 1000;
+                    let held = (0 <= raw) & (raw <= 1000);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -7937,7 +7937,7 @@ mod __gauge {
                 return {
                     let raw = self.0;
                     #[allow(unused_comparisons)]
-                    let held = 0 <= raw && raw <= 1000;
+                    let held = (0 <= raw) & (raw <= 1000);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -8135,7 +8135,7 @@ mod __gauge {
                     .field(&{
                         let raw = self.0;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= raw && raw <= 1000;
+                        let held = (0 <= raw) & (raw <= 1000);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -8158,7 +8158,7 @@ mod __gauge {
                     &{
                         let raw = self.0;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= raw && raw <= 1000;
+                        let held = (0 <= raw) & (raw <= 1000);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -9040,7 +9040,7 @@ mod __slug {
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, SlugError> {
-                return Self::try_make(String::from(value));
+                return Self::try_make(<String as From<&str>>::from(value));
             }
             #[inline(always)]
             pub fn map<F>(
@@ -9178,17 +9178,17 @@ mod __slug {
             #[must_use]
             #[inline(always)]
             pub const fn as_bytes(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
             #[must_use]
             #[inline(always)]
             pub const fn len(&self) -> usize {
-                return self.0.len();
+                return self.0.as_str().len();
             }
             #[must_use]
             #[inline(always)]
             pub const fn is_empty(&self) -> bool {
-                return self.0.is_empty();
+                return self.0.as_str().is_empty();
             }
             #[must_use]
             #[inline(always)]
@@ -9223,7 +9223,7 @@ mod __slug {
         impl AsRef<[u8]> for Slug {
             #[inline(always)]
             fn as_ref(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
         }
         impl core::borrow::Borrow<str> for Slug {
@@ -9296,6 +9296,13 @@ mod __slug {
                 return value.into_inner();
             }
         }
+        impl core::str::FromStr for Slug {
+            type Err = SlugError;
+            #[inline(always)]
+            fn from_str(text: &str) -> Result<Self, SlugError> {
+                return Self::try_make(<String as From<&str>>::from(text));
+            }
+        }
         impl core::fmt::Display for Slug {
             #[inline(always)]
             fn fmt(
@@ -9318,6 +9325,8 @@ mod __slug {
             #[doc(hidden)]
             pub const __TYPEKIN_TEXT_V1_CHARS: &'static [(u32, u32)] =
                 &[(0x0, 0x10FFFF)];
+            #[doc(hidden)]
+            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
         }
     };
 }
@@ -9400,7 +9409,7 @@ mod __username {
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, UsernameError> {
-                return Self::try_make(String::from(value));
+                return Self::try_make(<String as From<&str>>::from(value));
             }
             #[inline(always)]
             pub fn map<F>(
@@ -9540,17 +9549,17 @@ mod __username {
             #[must_use]
             #[inline(always)]
             pub const fn as_bytes(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
             #[must_use]
             #[inline(always)]
             pub const fn len(&self) -> usize {
-                return self.0.len();
+                return self.0.as_str().len();
             }
             #[must_use]
             #[inline(always)]
             pub const fn is_empty(&self) -> bool {
-                return self.0.is_empty();
+                return self.0.as_str().is_empty();
             }
             #[must_use]
             #[inline(always)]
@@ -9585,7 +9594,7 @@ mod __username {
         impl AsRef<[u8]> for Username {
             #[inline(always)]
             fn as_ref(&self) -> &[u8] {
-                return self.0.as_bytes();
+                return self.0.as_str().as_bytes();
             }
         }
         impl core::borrow::Borrow<str> for Username {
@@ -9658,6 +9667,13 @@ mod __username {
                 return value.into_inner();
             }
         }
+        impl core::str::FromStr for Username {
+            type Err = UsernameError;
+            #[inline(always)]
+            fn from_str(text: &str) -> Result<Self, UsernameError> {
+                return Self::try_make(<String as From<&str>>::from(text));
+            }
+        }
         impl core::fmt::Display for Username {
             #[inline(always)]
             fn fmt(
@@ -9680,6 +9696,8 @@ mod __username {
             #[doc(hidden)]
             pub const __TYPEKIN_TEXT_V1_CHARS: &'static [(u32, u32)] =
                 &[(0x0, 0x10FFFF)];
+            #[doc(hidden)]
+            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
         }
     };
 }

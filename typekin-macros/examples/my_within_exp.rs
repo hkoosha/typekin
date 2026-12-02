@@ -131,7 +131,7 @@ mod __percent {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 0 <= raw && raw <= 100 {
+            if (0 <= raw) & (raw <= 100) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
@@ -4946,7 +4946,7 @@ mod __port {
                 return {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 1 <= raw && raw <= 65535;
+                    let held = (1 <= raw) & (raw <= 65535);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -5043,7 +5043,7 @@ mod __port {
                 F: FnOnce(u16) -> u16,
             {
                 let value = function(Self::raw(self));
-                return if value >= 1 && value <= 1023 || value >= 49_152 {
+                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
                     Ok(Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -5067,7 +5067,7 @@ mod __port {
                 F: FnOnce(u16) -> u16,
             {
                 let value = function(Self::raw(self));
-                return if value >= 1 && value <= 1023 || value >= 49_152 {
+                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
                     Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -5193,7 +5193,7 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return if it >= 1 && it <= 1023 || it >= 49_152 {
+                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
                     Ok(Self({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
@@ -5210,7 +5210,7 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u16) -> Self {
-                return if it >= 1 && it <= 1023 || it >= 49_152 {
+                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
                     Self({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
@@ -5226,7 +5226,7 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
-                return if it >= 1 && it <= 1023 || it >= 49_152 {
+                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
                     Ok(Self({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
@@ -5246,7 +5246,7 @@ mod __port {
             #[track_caller]
             pub(self) const fn _proven(it: u16) -> Self {
                 debug_assert!(
-                    ((it >= (1)) && (it <= (1023))) || (it >= (49_152)),
+                    ((it >= (1)) & (it <= (1023))) || (it >= (49_152)),
                     "typekin closure proof violated",
                 );
                 return Self({
@@ -5283,7 +5283,7 @@ mod __port {
                 return {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 1 <= raw && raw <= 65535;
+                    let held = (1 <= raw) & (raw <= 65535);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -5294,7 +5294,7 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u16) -> Option<Self> {
-                return if value >= 1 && value <= 1023 || value >= 49_152 {
+                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
                     Some(Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -5311,7 +5311,7 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u16) -> Self {
-                return if value >= 1 && value <= 1023 || value >= 49_152 {
+                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
                     Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -5330,7 +5330,7 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u16) -> Option<Self> {
-                return if value >= 1 && value <= 1023 || value >= 49_152 {
+                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
                     Some(Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -5407,7 +5407,7 @@ mod __port {
                         return Err(());
                     }
                 };
-                return if value >= 1 && value <= 1023 || value >= 49_152 {
+                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
                     Ok(Self({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
@@ -5527,7 +5527,7 @@ mod __port {
                     .field(&{
                         let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let held = 1 <= raw && raw <= 65535;
+                        let held = (1 <= raw) & (raw <= 65535);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -5550,7 +5550,7 @@ mod __port {
                     &{
                         let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let held = 1 <= raw && raw <= 65535;
+                        let held = (1 <= raw) & (raw <= 65535);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -6907,7 +6907,7 @@ mod __byte {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u16) -> Option<Self> {
-            if 0 <= raw && raw <= 255 {
+            if (0 <= raw) & (raw <= 255) {
                 return Some(unsafe { core::mem::transmute::<u16, Self>(raw) });
             }
             return None;
@@ -12672,7 +12672,7 @@ mod __positive {
                 return {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 1 <= raw && raw <= 65535;
+                    let held = (1 <= raw) & (raw <= 65535);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -13146,7 +13146,7 @@ mod __positive {
                 return {
                     let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let held = 1 <= raw && raw <= 65535;
+                    let held = (1 <= raw) & (raw <= 65535);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -13388,7 +13388,7 @@ mod __positive {
                     .field(&{
                         let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let held = 1 <= raw && raw <= 65535;
+                        let held = (1 <= raw) & (raw <= 65535);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -13411,7 +13411,7 @@ mod __positive {
                     &{
                         let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let held = 1 <= raw && raw <= 65535;
+                        let held = (1 <= raw) & (raw <= 65535);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -14609,7 +14609,7 @@ mod __score {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 1 <= raw && raw <= 100 {
+            if (1 <= raw) & (raw <= 100) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
@@ -16668,7 +16668,7 @@ mod __score {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value >= 1 && value <= 100 {
+                if (value >= 1) & (value <= 100) {
                     if let Some(value) = __ScoreStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));
@@ -16687,7 +16687,7 @@ mod __score {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value >= 1 && value <= 100 {
+                if (value >= 1) & (value <= 100) {
                     if let Some(value) = __ScoreStorage::__typekin_store(value)
                     {
                         return Self(value);
@@ -16800,7 +16800,7 @@ mod __score {
                     raw
                 };
                 debug_assert!(
-                    ((raw >= (1)) && (raw <= (100))),
+                    ((raw >= (1)) & (raw <= (100))),
                     "typekin clamp violated",
                 );
                 return Self(match __ScoreStorage::__typekin_store(raw) {
@@ -16849,7 +16849,7 @@ mod __score {
                     raw
                 };
                 debug_assert!(
-                    ((raw >= (1)) && (raw <= (100))),
+                    ((raw >= (1)) & (raw <= (100))),
                     "typekin clamp violated",
                 );
                 return Some(Self(
@@ -16865,7 +16865,7 @@ mod __score {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it >= 1 && it <= 100 {
+                if (it >= 1) & (it <= 100) {
                     if let Some(value) = __ScoreStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
@@ -16876,7 +16876,7 @@ mod __score {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it >= 1 && it <= 100 {
+                if (it >= 1) & (it <= 100) {
                     if let Some(value) = __ScoreStorage::__typekin_store(it) {
                         return Self(value);
                     }
@@ -16885,7 +16885,7 @@ mod __score {
             }
             #[inline(always)]
             pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
-                if it >= 1 && it <= 100 {
+                if (it >= 1) & (it <= 100) {
                     if let Some(value) = __ScoreStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
@@ -16899,7 +16899,7 @@ mod __score {
             #[track_caller]
             pub(self) const fn _proven(it: u8) -> Self {
                 debug_assert!(
-                    ((it >= (1)) && (it <= (100))),
+                    ((it >= (1)) & (it <= (100))),
                     "typekin closure proof violated",
                 );
                 return Self(match __ScoreStorage::__typekin_store(it) {
@@ -16935,7 +16935,7 @@ mod __score {
                                     break;
                                 }
                                 let value = raw as u8;
-                                if !(value >= 1 && value <= 100) {
+                                if !((value >= 1) & (value <= 100)) {
                                     implied[0usize] = false;
                                 }
                             }
@@ -16975,7 +16975,8 @@ mod __score {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _typekin_0(it: u8) -> Self {
-                if Self::__TYPEKIN_IMPLIED_0[0usize] || it >= 1 && it <= 100 {
+                if Self::__TYPEKIN_IMPLIED_0[0usize] || (it >= 1) & (it <= 100)
+                {
                     if let Some(value) = __ScoreStorage::__typekin_store(it) {
                         return Self(value);
                     }
@@ -16985,7 +16986,8 @@ mod __score {
             #[doc(hidden)]
             #[inline(always)]
             pub(self) fn _typekin_try_0(it: u8) -> Result<Self, u8> {
-                if Self::__TYPEKIN_IMPLIED_0[0usize] || it >= 1 && it <= 100 {
+                if Self::__TYPEKIN_IMPLIED_0[0usize] || (it >= 1) & (it <= 100)
+                {
                     if let Some(value) = __ScoreStorage::__typekin_store(it) {
                         return Ok(Self(value));
                     }
@@ -17007,7 +17009,7 @@ mod __score {
                 let mut index = 0;
                 while index < 256 {
                     let value: u8 = index as u8;
-                    table[index] = value >= 1 && value <= 100;
+                    table[index] = (value >= 1) & (value <= 100);
                     index += 1;
                 }
                 Some(table)
@@ -17025,7 +17027,7 @@ mod __score {
             #[inline(always)]
             #[track_caller]
             pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value >= 1 && value <= 100 {
+                if (value >= 1) & (value <= 100) {
                     if let Some(value) = __ScoreStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
@@ -17037,7 +17039,7 @@ mod __score {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value >= 1 && value <= 100 {
+                if (value >= 1) & (value <= 100) {
                     if let Some(value) = __ScoreStorage::__typekin_store(value)
                     {
                         return Self(value);
@@ -17049,7 +17051,7 @@ mod __score {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value >= 1 && value <= 100 {
+                if (value >= 1) & (value <= 100) {
                     if let Some(value) = __ScoreStorage::__typekin_store(value)
                     {
                         return Some(Self(value));
@@ -17083,7 +17085,7 @@ mod __score {
                         return Err(());
                     }
                 };
-                if value >= 1 && value <= 100 {
+                if (value >= 1) & (value <= 100) {
                     if let Some(value) = __ScoreStorage::__typekin_store(value)
                     {
                         return Ok(Self(value));

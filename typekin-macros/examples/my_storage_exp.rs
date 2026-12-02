@@ -1,7 +1,7 @@
 //! Storage that gives `Option` a niche where the domain leaves one.
-//! `with = niche_storage` stores the value in `NonZero` with an excluded
-//! value moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable,
-//! one instruction per read and write. `with = pattern_storage` stores a
+//! `storage = niche` stores the value in `NonZero` with an excluded value
+//! moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable, one
+//! instruction per read and write. `storage = pattern` stores a
 //! nightly pattern type over the domain's hull: free reads, every value
 //! past the hull a niche, but it needs `#![feature(pattern_types)]` here,
 //! in the crate that declares the type.
@@ -1635,7 +1635,7 @@ mod __reading {
                         !raw
                     };
                     #[allow(unused_comparisons)]
-                    let held = 0 <= raw && raw <= 4000000000;
+                    let held = (0 <= raw) & (raw <= 4000000000);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -2077,7 +2077,7 @@ mod __reading {
                         !raw
                     };
                     #[allow(unused_comparisons)]
-                    let held = 0 <= raw && raw <= 4000000000;
+                    let held = (0 <= raw) & (raw <= 4000000000);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -2360,7 +2360,7 @@ mod __reading {
                             !raw
                         };
                         #[allow(unused_comparisons)]
-                        let held = 0 <= raw && raw <= 4000000000;
+                        let held = (0 <= raw) & (raw <= 4000000000);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -2386,7 +2386,7 @@ mod __reading {
                             !raw
                         };
                         #[allow(unused_comparisons)]
-                        let held = 0 <= raw && raw <= 4000000000;
+                        let held = (0 <= raw) & (raw <= 4000000000);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -5179,7 +5179,7 @@ mod __sample {
                     Ok(Self({
                         let value: u32 = value;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= value && value <= 4000000000;
+                        let held = (0 <= value) & (value <= 4000000000);
                         if cfg!(debug_assertions) && !held {
                             core::panic!(
                                 "Sample: value outside the stored range"
@@ -5212,7 +5212,7 @@ mod __sample {
                     Self({
                         let value: u32 = value;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= value && value <= 4000000000;
+                        let held = (0 <= value) & (value <= 4000000000);
                         if cfg!(debug_assertions) && !held {
                             core::panic!(
                                 "Sample: value outside the stored range"
@@ -5354,7 +5354,7 @@ mod __sample {
             pub const MIN: Self = Self({
                 let value: u32 = u32::MIN;
                 #[allow(unused_comparisons)]
-                let held = 0 <= value && value <= 4000000000;
+                let held = (0 <= value) & (value <= 4000000000);
                 if cfg!(debug_assertions) && !held {
                     core::panic!("Sample: value outside the stored range")
                 }
@@ -5369,7 +5369,7 @@ mod __sample {
             pub const MAX: Self = Self({
                 let value: u32 = 4000000000;
                 #[allow(unused_comparisons)]
-                let held = 0 <= value && value <= 4000000000;
+                let held = (0 <= value) & (value <= 4000000000);
                 if cfg!(debug_assertions) && !held {
                     core::panic!("Sample: value outside the stored range")
                 }
@@ -5395,7 +5395,7 @@ mod __sample {
                 return Self({
                     let value: u32 = raw;
                     #[allow(unused_comparisons)]
-                    let held = 0 <= value && value <= 4000000000;
+                    let held = (0 <= value) & (value <= 4000000000);
                     if cfg!(debug_assertions) && !held {
                         core::panic!("Sample: value outside the stored range")
                     }
@@ -5444,7 +5444,7 @@ mod __sample {
                 return Some(Self({
                     let value: u32 = raw;
                     #[allow(unused_comparisons)]
-                    let held = 0 <= value && value <= 4000000000;
+                    let held = (0 <= value) & (value <= 4000000000);
                     if cfg!(debug_assertions) && !held {
                         core::panic!("Sample: value outside the stored range")
                     }
@@ -5463,7 +5463,7 @@ mod __sample {
                     Ok(Self({
                         let value: u32 = it;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= value && value <= 4000000000;
+                        let held = (0 <= value) & (value <= 4000000000);
                         if cfg!(debug_assertions) && !held {
                             core::panic!(
                                 "Sample: value outside the stored range"
@@ -5489,7 +5489,7 @@ mod __sample {
                     Self({
                         let value: u32 = it;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= value && value <= 4000000000;
+                        let held = (0 <= value) & (value <= 4000000000);
                         if cfg!(debug_assertions) && !held {
                             core::panic!(
                                 "Sample: value outside the stored range"
@@ -5514,7 +5514,7 @@ mod __sample {
                     Ok(Self({
                         let value: u32 = it;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= value && value <= 4000000000;
+                        let held = (0 <= value) & (value <= 4000000000);
                         if cfg!(debug_assertions) && !held {
                             core::panic!(
                                 "Sample: value outside the stored range"
@@ -5545,7 +5545,7 @@ mod __sample {
                 return Self({
                     let value: u32 = it;
                     #[allow(unused_comparisons)]
-                    let held = 0 <= value && value <= 4000000000;
+                    let held = (0 <= value) & (value <= 4000000000);
                     if cfg!(debug_assertions) && !held {
                         core::panic!("Sample: value outside the stored range")
                     }
@@ -5590,7 +5590,7 @@ mod __sample {
                     Some(Self({
                         let value: u32 = value;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= value && value <= 4000000000;
+                        let held = (0 <= value) & (value <= 4000000000);
                         if cfg!(debug_assertions) && !held {
                             core::panic!(
                                 "Sample: value outside the stored range"
@@ -5616,7 +5616,7 @@ mod __sample {
                     Self({
                         let value: u32 = value;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= value && value <= 4000000000;
+                        let held = (0 <= value) & (value <= 4000000000);
                         if cfg!(debug_assertions) && !held {
                             core::panic!(
                                 "Sample: value outside the stored range"
@@ -5644,7 +5644,7 @@ mod __sample {
                     Some(Self({
                         let value: u32 = value;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= value && value <= 4000000000;
+                        let held = (0 <= value) & (value <= 4000000000);
                         if cfg!(debug_assertions) && !held {
                             core::panic!(
                                 "Sample: value outside the stored range"
@@ -5734,7 +5734,7 @@ mod __sample {
                     Ok(Self({
                         let value: u32 = value;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= value && value <= 4000000000;
+                        let held = (0 <= value) & (value <= 4000000000);
                         if cfg!(debug_assertions) && !held {
                             core::panic!(
                                 "Sample: value outside the stored range"

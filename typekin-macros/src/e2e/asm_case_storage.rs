@@ -227,7 +227,7 @@ pub extern "C" fn wrapped_storage_quotient_safe(
 }
 
 /// Pattern storage over `1..=1000` (U6).
-#[typekin::integral(domain = 1..=1000, with = pattern_storage)]
+#[typekin::integral(domain = 1..=1000, storage = pattern)]
 pub struct Gauge(u32);
 
 pub static GAUGE_TABLE: [u32; 1001] = {
@@ -294,15 +294,15 @@ pub extern "C" fn wrapped_gauge_halve(gauge: Gauge) -> u32 {
 }
 
 /// Niche storage of an excluded unsigned `MAX`: `!raw`.
-#[typekin::integral(domain = ..=4_294_967_290, with = niche_storage)]
+#[typekin::integral(domain = ..=4_294_967_290, storage = niche)]
 pub struct Tally(u32);
 
 /// Niche storage of an excluded signed `MIN`: `raw ^ MIN`.
-#[typekin::integral(domain = -1000..=1000, with = niche_storage)]
+#[typekin::integral(domain = -1000..=1000, storage = niche)]
 pub struct Drift(i32);
 
 /// Niche storage of the excluded `7`: `raw.wrapping_sub(7)`.
-#[typekin::integral(domain = !{7}, with = niche_storage)]
+#[typekin::integral(domain = !{7}, storage = niche)]
 pub struct Spaced(u32);
 
 /// `Tally`'s raw value of `stored`, with the hull its reads assume.

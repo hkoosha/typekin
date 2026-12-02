@@ -158,7 +158,7 @@ mod accessors {
     }
 
     #[test]
-    fn values_name_renames_the_values_struct() {
+    fn value_name_renames_the_values_struct() {
         let level = Level::try_make(4).unwrap();
         let flag = true;
         let record = Renamed::make(RenamedParts { level, flag });

@@ -298,7 +298,7 @@ impl Maker {
     /// only casts the primitive to itself and builds through an unvalidated
     /// constructor, so `make` calls `_or_panic` directly, `const` like
     /// unvalidated `try_make`.
-    pub(crate) fn make_auto_of_raw(&self) -> TokenStream {
+    pub(crate) fn make_fn_make(&self) -> TokenStream {
         if !self.makes_raw() {
             return TokenStream::new();
         }
@@ -327,7 +327,7 @@ impl Maker {
             .friends
             .get(&Friend::from(&self.el))
             .is_some_and(|it| it.has(Capability::Make));
-        return self.ctx.cfg.flags.has(IntegralFlag::AutoOfRaw) && el_makes;
+        return self.ctx.cfg.flags.has(IntegralFlag::FnMake) && el_makes;
     }
 
     /// `make(it)`'s `#[track_caller]` and body, which the runtime's

@@ -114,10 +114,10 @@ mod tests {
 
     #[test]
     fn hidden_bitflag_module_comes_first_and_starts_with_the_enum() {
-        let config = "konst = none, tree = Kind { Small }";
+        let config = "konst = none, repr = u8, tree = Kind { Small }";
         let config = syn::parse_str::<crate::bitflag::Cfg>(config);
         assert!(config.is_ok(), "{:?}", config.as_ref().err());
-        let source = "#[repr(u8)] pub enum Flag { A, B }";
+        let source = "pub enum Flag { A, B }";
         let item = syn::parse_str::<ItemEnum>(source);
         assert!(item.is_ok(), "{source}");
         let items = items_of(crate::bitflag::ekran(

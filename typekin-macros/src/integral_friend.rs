@@ -508,16 +508,13 @@ impl Maker {
         return self.ctx.names.get(IntegralName::RhsTrait(operator));
     }
 
-    /// Whether `operator`'s `{Op}Rhs` trait and impls are const: the
-    /// operator is, or one of its assignments, which forward to them.
+    /// Whether `operator`'s `{Op}Rhs` trait and impls are const: its
+    /// assignments, which forward to them, are const exactly when it is.
     pub(crate) fn rhs_konst(
         &self,
         operator: &OpSpec,
     ) -> bool {
-        let cfg = &self.ctx.cfg;
-        let assigns = cfg.slots.of(operator.op).iter().any(|it| it.assign);
-        return cfg.konst_for(&operator.konsts())
-            || (assigns && cfg.konst_for(&operator.assign_konsts()));
+        return self.ctx.cfg.konst_for(&operator.konsts());
     }
 
     /// The `{Op}Rhs` trait of `operator`, declared with `visibility`.
@@ -858,7 +855,7 @@ impl Maker {
         let assign_trait = format_ident!("{}Assign", operator.trait_name);
         let assign_method = format_ident!("{}_assign", operator.method);
         let doc = self.slot_proof_doc(operator, slot);
-        let is_konst = self.ctx.cfg.konst_for(&operator.assign_konsts());
+        let is_konst = self.rhs_konst(operator);
         let konst = Konst::konst(is_konst);
         let RhsSide {
             parameters,

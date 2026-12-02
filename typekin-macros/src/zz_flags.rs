@@ -139,6 +139,27 @@ impl<F: Flag> Flags<F> {
             .map(|row| row.flag)
             .filter(move |it| self.has(*it));
     }
+
+    /// `requires` holds `(flag, needed)`: the trait of `flag` requires the
+    /// trait of `needed`. The first `flag` on without its `needed` is
+    /// "`flag` needs `needed`; remove both" at `setting(flag, needed)`, the
+    /// explicit setting that caused it.
+    pub(crate) fn check_requires(
+        self,
+        requires: &[(F, F)],
+        setting: impl Fn(F, F) -> Span,
+    ) -> syn::Result<()> {
+        for &(flag, needed) in requires {
+            if self.has(flag) && !self.has(needed) {
+                return setting(flag, needed).fail(format!(
+                    "`{}` needs `{}`; remove both",
+                    flag.name(),
+                    needed.name(),
+                ));
+            }
+        }
+        return Ok(());
+    }
 }
 
 impl<F: Flag> Default for Flags<F> {

@@ -350,8 +350,8 @@ mod tests {
     fn specific_const_disables_take_precedence_over_text_families() {
         let input = "
             konst = none,
-            with = [konst_text, konst_from],
-            without = [konst_text_access, konst_text_from]
+            with = konst_text,
+            without = [konst_text_access, konst_from]
         ";
         let parsed = syn::parse_str::<Cfg>(input);
         assert!(parsed.is_ok(), "{input}");
@@ -366,15 +366,14 @@ mod tests {
         );
         assert!(
             !config.konst_for(&[
-                Konsts::TextFrom,
                 Konsts::From,
-                Konsts::Text,
+                Konsts::Text
             ]),
             "{input}",
         );
         assert!(
             config.konst_for(&[
-                Konsts::From,
+                Konsts::Friendship,
                 Konsts::Text
             ]),
             "{input}"

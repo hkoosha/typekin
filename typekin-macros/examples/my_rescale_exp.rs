@@ -287,7 +287,7 @@ mod __channel {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u16) -> Option<Self> {
-            if 0 <= raw && raw <= 255 {
+            if (0 <= raw) & (raw <= 255) {
                 return Some(unsafe { core::mem::transmute::<u16, Self>(raw) });
             }
             return None;
@@ -3649,7 +3649,7 @@ mod __percent {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 0 <= raw && raw <= 100 {
+            if (0 <= raw) & (raw <= 100) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
@@ -7530,7 +7530,7 @@ mod __digit {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 0 <= raw && raw <= 9 {
+            if (0 <= raw) & (raw <= 9) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;

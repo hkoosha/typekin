@@ -25,8 +25,7 @@ pub(crate) const fn not_zero(bytes: &[u8; 2]) -> bool {
 pub(crate) struct Tag([u8; 2]);
 
 /// A bitflag written as its value always.
-#[typekin::bitflag(with = [rt, serde_with_value], integral = [domain = 0..=3])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, with = rt, serde = value, integral = [domain = 0..=3])]
 pub(crate) enum Mode {
     Read = 1,
     Write = 2,

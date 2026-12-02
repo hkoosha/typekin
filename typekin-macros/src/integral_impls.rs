@@ -1067,22 +1067,18 @@ impl Maker {
     }
 
     /// A unary operator's impl, or a shift's by a raw amount and its
-    /// assignment, each computing the body itself with its own constness.
+    /// assignment, which is const exactly when the operator is.
     fn make_inline_operator(
         &self,
         operator: &OpSpec,
         slot: &Slot,
     ) -> TokenStream {
-        let cfg = &self.ctx.cfg;
-        let compute = |konst| {
-            return self.compute(OpRef::Operator {
-                spec: operator,
-                slot,
-                konst,
-            });
-        };
-        let is_konst = cfg.konst_for(&operator.konsts());
-        let body = compute(is_konst);
+        let is_konst = self.ctx.cfg.konst_for(&operator.konsts());
+        let body = self.compute(OpRef::Operator {
+            spec: operator,
+            slot,
+            konst: is_konst,
+        });
         let forms = self.slot_forms(slot, &body);
         let mut stream = TokenStream::new();
         if slot.regular {
@@ -1095,12 +1091,11 @@ impl Maker {
             ));
         }
         if let Some(assign) = &forms.assign {
-            let is_konst = cfg.konst_for(&operator.assign_konsts());
             stream.extend(self.inline_assign_impl(
                 operator,
                 slot,
                 assign,
-                &compute(is_konst),
+                &body,
                 is_konst,
             ));
         }

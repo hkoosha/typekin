@@ -174,7 +174,7 @@ mod __format_version {
             #[inline(always)]
             pub const fn is_supported(self) -> bool {
                 let value = self.0;
-                return value >= 1 && value <= 2;
+                return (value >= 1) & (value <= 2);
             }
             #[doc = " This version where this build reads it (it lies in `1..=2`), else the error carrying it."]
             #[inline(always)]
@@ -182,7 +182,7 @@ mod __format_version {
                 self
             ) -> Result<Self, FormatVersionUnsupported> {
                 let value = self.0;
-                if value >= 1 && value <= 2 {
+                if (value >= 1) & (value <= 2) {
                     return Ok(self);
                 }
                 return Err(FormatVersionUnsupported(value));

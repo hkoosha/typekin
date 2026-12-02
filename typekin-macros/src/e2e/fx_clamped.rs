@@ -38,8 +38,7 @@ pub(crate) struct Degrees(u16);
 #[typekin::integral(domain = ..=100, without = fn_make_clamped)]
 pub(crate) struct Unclamped(u8);
 
-#[typekin::bitflag(integral = [domain = ..=0b111])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, integral = [domain = ..=0b111])]
 pub(crate) enum Mode {
     Read = 1,
     Write = 2,

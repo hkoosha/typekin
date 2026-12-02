@@ -124,6 +124,8 @@ mod unit;
 /// - `panic_at = anything | arithmetic | overflow | nothing`
 /// - `enforcement = lax | invariant | strict`
 /// - `unsafe_code = allow | deny`
+/// - `storage = default | enum | narrow | niche | pattern`: what the private
+///   value field holds (below)
 /// - `round = half_away | floor | ceil`: how `Rescale` friends round
 /// - `prove = OP | [OP, ...]`: operations that must be proven closed over the
 ///   domain, each an operator flag (`math_add`, `math_add(Rhs)`) or a
@@ -135,9 +137,8 @@ mod unit;
 ///
 /// `PROFILE` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
 /// `nominal`, `counter`, `limit`, or `saturating` ([`version`] is a macro of
-/// its own only). A profile body accepts `with` and `without`; only
-/// `circular` also accepts `precedes = bool`. `FACET` is one profile other
-/// than `nominal`, `counter`, and `limit`, with an optional body
+/// its own only). A profile body accepts `with` and `without`. `FACET` is one
+/// profile other than `nominal`, `counter`, and `limit`, with an optional body
 /// that accepts `with`, `without`, `friend`, and `produce`. A facet slot whose
 /// output is `Self` also gets its assignment operator (`+=` for a `math_add`
 /// slot) while its facet has the `assign_*` flag on; facets inherit the
@@ -454,9 +455,10 @@ mod unit;
 /// impossible to fail, and drops it: validation of a closed result, and
 /// the overflow or division-by-zero test the domain rules out. A proof
 /// needs written evidence for the operation and runs when each domain has
-/// at most 8 intervals at every width; `with = proven` raises that to 16,
-/// `without = proven` turns proofs off. `prove = [..]` lists operations
-/// that must be proven and fails expansion with a counterexample otherwise.
+/// at most 8 intervals at every width; `with = max_proof_budget` raises that
+/// to 16, `without = proven` turns proofs off. `prove = [..]` lists
+/// operations that must be proven (and raises the budget to 16 too) and
+/// fails expansion with a counterexample otherwise.
 /// Below `panic_at = anything` and under `lax` nothing is proven.
 ///
 /// `refine` narrows what a type accepts without changing what other types
@@ -540,25 +542,32 @@ mod unit;
 ///
 /// Storage: the private field is `NonZero` when the domain excludes zero
 /// (`with = non_zero` adds that constraint, `without = non_zero` keeps the
-/// primitive), and `Wrapping` under the `wrapping` profile. A private
-/// validated field whose domain hull holds at most 256 values at every
-/// pointer width, narrower than the raw type, is stored as a generated
-/// `__{Type}Storage` enum by default, so rustc knows the range; `size_of`
-/// is unchanged. `without = enum_storage` turns it off; under
-/// `unsafe_code = deny` or `lax` it is off unless `with = enum_storage`
-/// asks for it (up to 4096 values). An explicit `with = as_ref_` keeps the
-/// primitive, or `NonZero` beside a domain without zero.
-/// `with = narrow_storage` instead stores the narrowest primitive of the
-/// same signedness that holds the hull, which changes `size_of`. `raw()`
-/// always returns the declared primitive. `AsRef<raw>` exists on primitive
-/// storage, and on `NonZero` storage only under `unsafe_code = allow`.
+/// primitive), and `Wrapping` under the `wrapping` profile. Without a
+/// `storage` key, a private validated field whose domain hull holds at most
+/// 256 values at every pointer width, narrower than the raw type, is stored
+/// as a generated `__{Type}Storage` enum, so rustc knows the range;
+/// `size_of` is unchanged. Under `unsafe_code = deny` or `lax` that default
+/// is off. `storage` chooses instead:
+///
+/// - `storage = default`: the primitive, or `NonZero` for a domain without
+///   zero; never an enum.
+/// - `storage = enum`: the enum, also under `unsafe_code = deny` and `lax`,
+///   up to 4096 values.
+/// - `storage = narrow`: the narrowest primitive of the same signedness that
+///   holds the hull, which changes `size_of`.
+/// - `storage = niche` and `storage = pattern` (below).
+///
+/// `raw()` always returns the declared primitive. `AsRef<raw>` exists on
+/// primitive storage, and on `NonZero` storage only under
+/// `unsafe_code = allow`; an explicit `with = as_ref_` beside any other
+/// storage, the default enum included, is an error: `storage = default`
+/// keeps the primitive.
 ///
 /// Two opt-in storages give `Option<W>` the size of `W` where the domain
-/// leaves a value out, each an alternative to enum and narrow storage that
-/// turns default enum storage off, needs a private field and generated
-/// field access, and has no `AsRef<raw>`:
+/// leaves a value out; each needs a private field and generated field
+/// access, and has no `AsRef<raw>`:
 ///
-/// - `with = niche_storage`: a domain that admits 0 and excludes some value
+/// - `storage = niche`: a domain that admits 0 and excludes some value
 ///   at every pointer width (one without 0 is `NonZero` already) is stored
 ///   in `NonZero` with an excluded value moved onto 0: `!raw` when unsigned
 ///   `MAX` or signed `-1` is excluded, `raw ^ MIN` when signed `MIN` is,
@@ -567,9 +576,9 @@ mod unit;
 ///   writes encode, one instruction each (comparisons are free under `!`
 ///   and `^ MIN`); `Option<Option<W>>` stays wider. Under `unsafe_code =
 ///   deny` writes test `NonZero::new`. Bitflag value types take it through
-///   their nested `integral = [with = niche_storage]`; `Wrapping` storage
+///   their nested `integral = [storage = niche]`; `Wrapping` storage
 ///   rejects it.
-/// - `with = pattern_storage`: the field is
+/// - `storage = pattern`: the field is
 ///   `core::pat::pattern_type!(raw is lo..=hi)` over the domain's hull (one
 ///   hull at every pointer width, narrower than the raw type, any size), so
 ///   rustc and LLVM know the range with no decoding, and every value past
@@ -590,7 +599,7 @@ mod unit;
 /// and `Within` all go through the decoded value.
 ///
 /// ```
-/// #[typekin::integral(domain = ..=4_000_000_000, with = niche_storage)]
+/// #[typekin::integral(domain = ..=4_000_000_000, storage = niche)]
 /// struct Reading(u32);
 ///
 /// fn main() {
@@ -732,7 +741,8 @@ pub fn integral(
 /// - `profile` and facets take only `int` and `point`.
 /// - `prove` is rejected, and so are the integer-only flags (`proven`,
 ///   `non_zero`, `range`, `core_int`, `core_ascii`, `bit_access`, the bitwise
-///   operators, binary/octal/hex formatting).
+///   operators, binary/octal/hex formatting), and `storage` other than
+///   `default`.
 /// - `domain` uses float constants (`0.0..=1.0 & !{0.5} & is_finite`).
 ///   Ranges, rosters, and multiples reject NaN; their complements (`!{0.5}`)
 ///   admit it. A domain that rejects NaN makes the type NaN-free: it then gets
@@ -823,24 +833,10 @@ pub fn float(
     });
 }
 
-/// Generates an integral newtype with the fixed `int` profile.
-///
-/// Equivalent to `#[typekin::integral(profile = int, ...)]`: it takes the item
-/// and every configuration argument of [`integral`] except `profile`.
-#[proc_macro_attribute]
-pub fn int(
-    attr: proc_macro::TokenStream,
-    item: proc_macro::TokenStream,
-) -> proc_macro::TokenStream {
-    return profiled_integral(ProfileKind::Int, attr, item);
-}
-
 /// Generates an integral newtype with the fixed `circular` profile.
 ///
 /// Equivalent to `#[typekin::integral(profile = circular, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `profile`,
-/// plus `precedes = bool`, which configures the selected circular profile
-/// directly.
+/// item and every configuration argument of [`integral`] except `profile`.
 #[proc_macro_attribute]
 pub fn circular(
     attr: proc_macro::TokenStream,
@@ -1170,14 +1166,19 @@ pub fn tree(
 /// # Inputs
 ///
 /// - **Required item:** a non-generic enum with only unit variants.
-/// - **Required representation:** exactly one numeric representation from
-///   `repr = TYPE` or `#[repr(TYPE)]` on the enum.
+/// - **Required argument:** `repr = TYPE`, the enum's numeric
+///   representation; typekin writes the enum's `#[repr(TYPE)]`, so the enum
+///   carries no `#[repr(..)]` of its own.
 /// - All other configuration arguments are optional.
 ///
 /// # Configuration
 ///
 /// - `konst = none | stable | nightly`
-/// - `repr = TYPE`, `suffix = "Ident"`, and `value_name = "Ident"`
+/// - `value_name = Ident` (default `{Enum}Value`)
+/// - `serde = auto | name | value`: `Serialize` and `Deserialize` for the
+///   enum and the value type, as names, hexadecimal unknown bits included,
+///   for human-readable formats and the raw value otherwise (`auto`), always
+///   names (`name`), or always the raw value (`value`)
 /// - `friend = SPEC | [SPEC, ...]`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 /// - `integral = [INTEGRAL_CONFIGURATION]`
@@ -1192,9 +1193,10 @@ pub fn tree(
 /// included), friend, flag, and accessor settings; it rejects `profile`,
 /// `facet`, `produce`, `tree`, nonzero storage, and `math_neg`: the value
 /// type has no `Neg`, since the complement of a set of flags is `!`. Its
-/// `error = Name` names the value type's error enum, and the value type's
-/// `FromStr` fails with `{Value}ParseError`; the enum's `FromStr` keeps
-/// `()`.
+/// `storage` is `default` unless `storage = enum` or `storage = niche` asks
+/// otherwise; `narrow` and `pattern` are errors. Its `error = Name` names
+/// the value type's error enum, and the value type's `FromStr` fails with
+/// `{Value}ParseError`; the enum's `FromStr` keeps `()`.
 /// Pointer-sized conversions follow the target width, as with [`integral`].
 /// The value type publishes `MIN`, `MAX`, and `DOMAIN` only with
 /// `with = domain_consts` in `integral = [..]`, since the variants'
@@ -1229,7 +1231,7 @@ pub fn bitflag(
 ///
 /// - `konst = none | stable | nightly`
 /// - `hide_in = MODULE | none`
-/// - `values_name = Ident` (default `{Type}Values`)
+/// - `value_name = Ident` (default `{Type}Values`)
 /// - `error = () | Name`: `Name` replaces the raw value in `try_make`'s error
 ///   with a generated enum, as in [`integral`]
 /// - `noun = "words"` and `message = "words"`: the failure messages' words,
@@ -1251,9 +1253,6 @@ pub fn bitflag(
 /// ingress (`try_make`, deserialization) checks every field and the unclaimed
 /// bits. `with = non_zero` selects `NonZero` storage once rustc proves that
 /// some field excludes zero.
-///
-/// `enforcement` and `unsafe_code` are accepted and change nothing: a record
-/// has no operations to check, and its generated code has no `unsafe` form.
 #[proc_macro_attribute]
 pub fn packed(
     attr: proc_macro::TokenStream,
@@ -1608,7 +1607,6 @@ pub fn text(
 ///
 /// # Configuration
 ///
-/// - `len = N`: redundant with the field; when given it must match it
 /// - `fmt = hex_lower | hex_upper`: the case `Debug`, `Display`, and Serde
 ///   write, `hex_lower` by default; reading accepts either case
 /// - `valid = PATH | [PATH, ...]`, each a `fn(&[u8; N]) -> bool`
@@ -1672,7 +1670,6 @@ pub fn text(
 /// }
 ///
 /// #[typekin::bytes(
-///     len = 12,
 ///     valid = not_zero,
 ///     error = DeviceUidError,
 ///     with = [display, from_str],
@@ -1852,11 +1849,9 @@ pub fn duration(
 /// - `friend = SPEC | [SPEC, ...]`
 /// - `extra_caps = Ident | [Ident, ...]`
 /// - `scope = self | _ | [visibility] module_name`
-/// - `mod = _ | [visibility] module_name`
 ///
-/// `SPEC` is `conversion(Source) -> Capability | [Capability, ...]`. `scope`
-/// and `mod` are mutually exclusive; omitting both emits the protocol in an
-/// anonymous `const` scope.
+/// `SPEC` is `conversion(Source) -> Capability | [Capability, ...]`.
+/// Omitting `scope` emits the protocol in an anonymous `const` scope.
 #[proc_macro_attribute]
 pub fn friends(
     attr: proc_macro::TokenStream,
@@ -1903,17 +1898,13 @@ fn profile_kind(
 ) -> syn::Result<integral_cfg::Kind> {
     return match (float_field(item), profile) {
         (None, _) => Ok(integral_cfg::Kind::Int),
-        (Some(span), profile) if !profile.spec().float => Err(syn::Error::new(
+        (Some(_), ProfileKind::Point) => Ok(integral_cfg::Kind::Float),
+        (Some(span), profile) => Err(syn::Error::new(
             span,
             format!(
                 "the {} profile requires an integer value field",
                 profile.name()
             ),
-        )),
-        (Some(_), ProfileKind::Point) => Ok(integral_cfg::Kind::Float),
-        (Some(span), _) => Err(syn::Error::new(
-            span,
-            "use #[typekin::float] for f32/f64 value fields",
         )),
     };
 }

@@ -250,8 +250,8 @@ fn value_type(
     return Ok((raw, el));
 }
 
-/// The storage of the value: narrow, pattern or niche storage where asked
-/// for (`Cfg::settle_narrow_storage`, `settle_pattern_storage`,
+/// The storage of the value: what `storage = narrow | pattern | niche`
+/// asks for (`Cfg::settle_narrow_storage`, `settle_pattern_storage`,
 /// `settle_niche_storage`), else enum storage where
 /// `Cfg::settle_enum_storage` chooses it, else `NonZero` or the primitive,
 /// inside `Wrapping` or not. Under `unsafe_code = allow` its writes skip
@@ -894,14 +894,14 @@ pub(crate) enum Base {
     /// be stored (ADR 0038).
     Enum { lo: Int, hi: Int, name: Ident },
     /// The narrower primitive `ty` of the raw type's signedness, which
-    /// holds the hull (`with = narrow_storage`): `size_of` shrinks.
+    /// holds the hull (`storage = narrow`): `size_of` shrinks.
     Narrow(N),
     /// `::core::num::NonZero*` holding the raw value encoded per pointer
-    /// width so that an excluded value lands on 0 (`with =
-    /// niche_storage`, ADR 0034): `Option` takes that niche.
+    /// width so that an excluded value lands on 0 (`storage = niche`, ADR
+    /// 0034): `Option` takes that niche.
     Niche([Niche; Width::COUNT]),
-    /// `pattern_type!(raw is lo..=hi)` (`with = pattern_storage`, U6 of
-    /// ADR 0039): rustc and LLVM know the hull at any size.
+    /// `pattern_type!(raw is lo..=hi)` (`storage = pattern`, U6 of ADR
+    /// 0039): rustc and LLVM know the hull at any size.
     Pattern { lo: Int, hi: Int },
 }
 
@@ -2182,7 +2182,7 @@ impl Maker {
         let items = [
             self.make_fn_conv_of(),
             self.make_rescale(),
-            self.make_auto_of_raw(),
+            self.make_fn_make(),
             self.make_fn_conv_raw(),
             self.make_fn_conv_into(),
             self.make_map(),

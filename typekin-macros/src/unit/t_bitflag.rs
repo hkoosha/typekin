@@ -7,13 +7,11 @@ mod tests {
         BitFlag,
         Cfg,
         ekran,
-        resolve_repr,
     };
     use crate::zz_lib::Konsts;
-    use crate::zz_values::N;
 
     fn expand(source: &str) -> syn::Result<TokenStream> {
-        let configuration = syn::parse_str::<Cfg>("konst = none")?;
+        let configuration = syn::parse_str::<Cfg>("konst = none, repr = u8")?;
         let item = syn::parse_str::<ItemEnum>(source)?;
         return ekran(Box::new(configuration), item);
     }
@@ -100,6 +98,15 @@ mod tests {
     }
 
     #[test]
+    fn rejects_ord_without_partial_ord_in_integral() {
+        let it = "integral = [without = partial_ord]";
+        let this = syn::parse_str::<Cfg>(it);
+        let error = this.unwrap_err();
+
+        assert_eq!(error.to_string(), "`ord` needs `partial_ord`; remove both");
+    }
+
+    #[test]
     fn rejects_unknown_root_capability_at_its_span() {
         let it = "friend = convert(Source) -> Inspector";
         let this = syn::parse_str::<Cfg>(it);
@@ -116,8 +123,8 @@ mod tests {
 
     #[test]
     fn domain_consts_reject_a_variant_of_the_same_name() {
-        let it = "integral = [domain = ..=3, with = domain_consts]";
-        let source = "#[repr(u8)] enum Level { Low = 1, MAX = 2 }";
+        let it = "repr = u8, integral = [domain = ..=3, with = domain_consts]";
+        let source = "enum Level { Low = 1, MAX = 2 }";
         let configuration = syn::parse_str::<Cfg>(it);
         assert!(configuration.is_ok(), "{it}");
         let item = syn::parse_str::<ItemEnum>(source);
@@ -251,27 +258,27 @@ mod tests {
 
     #[test]
     fn rejects_narrow_storage_in_nested_integral_configuration() {
-        let it = "integral = [domain = ..=3, with = narrow_storage]";
+        let it = "integral = [domain = ..=3, storage = narrow]";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
 
         assert_eq!(
             this.unwrap_err().to_string(),
             "bitflag value types keep the enum's representation; remove \
-            `narrow_storage`",
+            `storage = narrow`",
         );
     }
 
     #[test]
     fn rejects_pattern_storage_in_nested_integral_configuration() {
-        let it = "integral = [domain = ..=3, with = pattern_storage]";
+        let it = "integral = [domain = ..=3, storage = pattern]";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
 
         assert_eq!(
             this.unwrap_err().to_string(),
             "bitflag value types derive `Clone` and `PartialEq`, which a \
-            pattern-type field does not support; remove `pattern_storage`",
+            pattern-type field does not support; remove `storage = pattern`",
         );
     }
 
@@ -522,44 +529,87 @@ mod tests {
     }
 
     #[test]
-    fn rejects_matching_repr_on_both_bitflag_and_enum() {
-        let error = resolve_repr(
-            Some(N::U008),
-            Some(N::U008),
-            proc_macro2::Span::call_site(),
-        )
-        .expect_err("matching repr values must not be specified twice");
+    fn rejects_a_repr_attribute_on_the_enum() {
+        let source = "#[repr(u8)] pub enum Flag { Read = 1 }";
+        let this = expand(source);
+        let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "repr cannot be specified on both bitflag and the enum",
+            "bitflag sets the enum's representation from its arguments; \
+            write `repr = TYPE` there instead of `#[repr(..)]`",
+            "{source}",
+        );
+        assert_eq!(error.span().start().column, 0, "{source}");
+    }
+
+    #[test]
+    fn requires_the_repr_key() {
+        let input = "konst = none";
+        let source = "pub enum Flag { Read = 1 }";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "bitflag requires `repr = <numeric type>`",
+            "{input}",
         );
     }
 
     #[test]
-    fn rejects_multiple_serde_representation_modes() {
-        let it = "
-            with = [serde_with_name, serde_with_value]
-        ";
-
-        let error = syn::parse_str::<Cfg>(it)
-            .expect_err("serde representations are mutually exclusive");
+    fn rejects_an_unknown_serde_mode() {
+        let it = "serde = compact";
+        let this = syn::parse_str::<Cfg>(it);
+        let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "bitflag serde representation flags are mutually exclusive",
+            "expected `auto`, `name`, or `value`",
+            "{it}",
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.find("compact").unwrap(),
+            "{it}",
         );
     }
 
     #[test]
-    fn rejects_unknown_serde_representation_flags() {
-        let it = "
-            with = [serde_with_compact]
-        ";
+    fn rejects_nested_serde_beside_the_root_serde() {
+        let it = "serde = auto, integral = [with = serde]";
+        let this = syn::parse_str::<Cfg>(it);
+        let error = this.unwrap_err();
 
-        let this = syn::parse_str::<Cfg>(it)
-            .expect_err("unknown serde representation flags must fail");
-        assert_eq!(this.to_string(), "unknown flag");
+        assert_eq!(
+            error.to_string(),
+            "the bitflag root's `serde = ...` already serializes the value \
+            type; remove `serde` from integral = [..]",
+            "{it}",
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.rfind("serde").unwrap(),
+            "{it}",
+        );
+    }
+
+    #[test]
+    fn rejects_nested_serde_before_the_root_serde() {
+        let it = "integral = [with = serde], serde = value";
+        let this = syn::parse_str::<Cfg>(it);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "the bitflag root's `serde = ...` already serializes the value \
+            type; remove `serde` from integral = [..]",
+            "{it}",
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.find("serde").unwrap(),
+            "{it}",
+        );
     }
 
     #[test]
@@ -624,8 +674,8 @@ mod tests {
 
     #[test]
     fn error_rejects_a_value_type_without_validation() {
-        let input = "konst = none, integral = [error = PermError]";
-        let source = "#[repr(u8)] enum Perm { Read = 1 }";
+        let input = "konst = none, repr = u8, integral = [error = PermError]";
+        let source = "enum Perm { Read = 1 }";
         let error = expansion_error(input, source);
 
         assert_eq!(
@@ -639,10 +689,11 @@ mod tests {
     fn error_rejects_a_value_type_without_integral_impls() {
         let input = "
             konst = none,
+            repr = u8,
             without = impl_value,
             integral = [domain = ..=3, error = PermError]
         ";
-        let source = "#[repr(u8)] enum Perm { Read = 1 }";
+        let source = "enum Perm { Read = 1 }";
         let error = expansion_error(input, source);
 
         assert_eq!(
@@ -652,15 +703,15 @@ mod tests {
         );
         assert_eq!(
             error.span().start().column,
-            input.lines().nth(3).unwrap().find("PermError").unwrap(),
+            input.lines().nth(4).unwrap().find("PermError").unwrap(),
             "{input}",
         );
     }
 
     #[test]
     fn value_type_of_the_whole_type_never_takes_enum_storage() {
-        let input = "konst = none, integral = [with = enum_storage]";
-        let source = "#[repr(u8)] enum Perm { Read = 1, Write = 2 }";
+        let input = "konst = none, repr = u8, integral = [storage = enum]";
+        let source = "enum Perm { Read = 1, Write = 2 }";
         let error = expansion_error(input, source);
 
         assert_eq!(
@@ -780,7 +831,7 @@ mod tests {
 
     #[test]
     fn rejects_generic_enum_at_its_parameters() {
-        let source = "#[repr(u8)] pub enum Flag<T> { Read = 1 }";
+        let source = "pub enum Flag<T> { Read = 1 }";
         let this = expand(source);
         let error = this.unwrap_err();
 
@@ -798,7 +849,7 @@ mod tests {
 
     #[test]
     fn rejects_generic_enum_at_its_where_clause() {
-        let source = "#[repr(u8)] pub enum Flag where u8: Copy { Read = 1 }";
+        let source = "pub enum Flag where u8: Copy { Read = 1 }";
         let this = expand(source);
         let error = this.unwrap_err();
 
@@ -816,7 +867,7 @@ mod tests {
 
     #[test]
     fn iterator_functions_carry_no_must_use() {
-        let source = "#[repr(u8)] pub enum Flag { Read = 1 }";
+        let source = "pub enum Flag { Read = 1 }";
         let this = expand(source);
         assert!(this.is_ok(), "{source}");
         let expansion = this.unwrap().to_string();

@@ -76,15 +76,13 @@ pub(crate) struct NormalPositive(f32);
 #[typekin::float(domain = is_sign_negative & -1.0..=0.0)]
 pub(crate) struct NegativeZeroToMinusOne(f64);
 
-#[typekin::bitflag(integral = [domain = 0..=3])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, integral = [domain = 0..=3])]
 pub(crate) enum Access {
     Read = 0b01,
     Write = 0b10,
 }
 
-#[typekin::bitflag(integral = [domain = 0..=3, with = domain_consts])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, integral = [domain = 0..=3, with = domain_consts])]
 pub(crate) enum Mode {
     Fast = 0b01,
     Safe = 0b10,

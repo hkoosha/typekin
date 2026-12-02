@@ -21,7 +21,7 @@ pub struct NotZero(u16);
 #[typekin::integral(domain = is_positive)]
 pub struct Positive(i32);
 
-#[typekin::integral(domain = mul(2) | 100..=200, without = enum_storage)]
+#[typekin::integral(domain = mul(2) | 100..=200, storage = default)]
 pub struct EvenOrBand(u8);
 
 #[typekin::integral(domain = (abs in ..=100) & !mul(7))]

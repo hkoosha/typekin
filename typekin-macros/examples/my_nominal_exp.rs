@@ -408,7 +408,7 @@ mod __header_words {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 5 <= raw && raw <= 15 {
+            if (5 <= raw) & (raw <= 15) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
@@ -549,7 +549,7 @@ mod __header_words {
                 });
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it >= 5 && it <= 15 {
+                if (it >= 5) & (it <= 15) {
                     if let Some(value) =
                         __HeaderWordsStorage::__typekin_store(it)
                     {
@@ -562,7 +562,7 @@ mod __header_words {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it >= 5 && it <= 15 {
+                if (it >= 5) & (it <= 15) {
                     if let Some(value) =
                         __HeaderWordsStorage::__typekin_store(it)
                     {
@@ -573,7 +573,7 @@ mod __header_words {
             }
             #[inline(always)]
             pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
-                if it >= 5 && it <= 15 {
+                if (it >= 5) & (it <= 15) {
                     if let Some(value) =
                         __HeaderWordsStorage::__typekin_store(it)
                     {
@@ -589,7 +589,7 @@ mod __header_words {
             #[track_caller]
             pub(self) const fn _proven(it: u8) -> Self {
                 debug_assert!(
-                    ((it >= (5)) && (it <= (15))),
+                    ((it >= (5)) & (it <= (15))),
                     "typekin closure proof violated",
                 );
                 return Self(match __HeaderWordsStorage::__typekin_store(it) {
@@ -605,7 +605,7 @@ mod __header_words {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u8) -> Option<Self> {
-                if value >= 5 && value <= 15 {
+                if (value >= 5) & (value <= 15) {
                     if let Some(value) =
                         __HeaderWordsStorage::__typekin_store(value)
                     {

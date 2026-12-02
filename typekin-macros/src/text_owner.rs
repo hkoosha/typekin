@@ -236,7 +236,6 @@ impl TextOwner {
             }
             Konsts::TryMake
             | Konsts::Text
-            | Konsts::TextFriendship
             | Konsts::Friendship
             | Konsts::Default
             | Konsts::Rt

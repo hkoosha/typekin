@@ -9,7 +9,7 @@
 #[typekin::integral(domain = ..=255)]
 pub struct Channel(u16);
 
-#[typekin::int(
+#[typekin::integral(
     domain = ..=100,
     friend = [
         _(Channel) -> Rescale,
@@ -19,7 +19,7 @@ pub struct Channel(u16);
 pub struct Percent(u8);
 
 /// `round = floor`: only the greatest `u8` reaches 9.
-#[typekin::int(domain = ..=9, round = floor, friend = _(u8) -> Rescale)]
+#[typekin::integral(domain = ..=9, round = floor, friend = _(u8) -> Rescale)]
 pub struct Digit(u8);
 
 #[typekin::float(domain = 0.0..=1.0)]

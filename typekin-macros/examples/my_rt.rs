@@ -39,8 +39,7 @@ struct Window(Duration);
 #[typekin::bytes(with = [rt, display])]
 struct Uid([u8; 4]);
 
-#[typekin::bitflag(with = [rt, display])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, with = [rt, display])]
 enum Perm {
     Read = 0b001,
     Write = 0b010,

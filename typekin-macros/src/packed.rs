@@ -48,12 +48,10 @@ use syn::{
 
 use crate::integral::StoragePlan;
 use crate::integral_cfg::{
-    Enforcement,
     IntegralFlag,
     IntegralFlags,
     IntegralName,
     NonZeroPolicy,
-    UnsafeCode,
 };
 use crate::zz_domain_within::{
     Opaque,
@@ -91,7 +89,6 @@ use crate::zz_lib::{
     derive_attr,
     lint_scope,
     one_or_list,
-    parse_choice,
     parse_error,
     parse_inner,
     reject_generics,
@@ -581,7 +578,7 @@ impl Maker {
             fields: fields.iter().map(|it| it.name.clone()).collect(),
         };
         let mut names = Names::default();
-        if let Some(name) = &cfg.values_name {
+        if let Some(name) = &cfg.value_name {
             names.choose(PackedName::Values, name.clone());
         }
         let names = names.resolve(owner, BTreeSet::new());
@@ -1370,8 +1367,8 @@ pub(crate) struct Cfg {
     repr: Option<N>,
     konst: Konst,
     pub(crate) hide_in: HideIn,
-    /// `values_name = Ident`: the values struct's name.
-    values_name: Option<Ident>,
+    /// `value_name = Ident`: the values struct's name.
+    value_name: Option<Ident>,
     /// `error = Name`: the error enum of `try_make`.
     error: ErrorChoice,
     /// `noun = "..."` and `message = "..."`.
@@ -1394,7 +1391,7 @@ impl Parse for Cfg {
             repr: None,
             konst: Konst::default(),
             hide_in: HideIn::default(),
-            values_name: None,
+            value_name: None,
             error: ErrorChoice::Unit,
             wording: Wording::default(),
             settings: FlagSettings::default(),
@@ -1424,7 +1421,7 @@ impl Cfg {
             Key::Repr => self.repr = Some(parse_repr(rest)?),
             Key::Konst => self.konst = rest.parse()?,
             Key::HideIn => self.hide_in = rest.parse()?,
-            Key::ValuesName => self.values_name = Some(rest.parse()?),
+            Key::ValueName => self.value_name = Some(rest.parse()?),
             Key::Error => self.error = parse_error(rest)?,
             Key::RtPath => {
                 let path: syn::Path = rest.parse()?;
@@ -1432,15 +1429,6 @@ impl Cfg {
             }
             Key::Noun | Key::Message => {
                 return self.wording.parse_attr(key, rest);
-            }
-            // Accepted and ignored: a record has no operations to check.
-            Key::Enforcement => {
-                let _: Enforcement = parse_choice(rest)?;
-            }
-            // Accepted and ignored: a record's generated code has no
-            // `unsafe` form.
-            Key::UnsafeCode => {
-                let _: UnsafeCode = parse_choice(rest)?;
             }
             Key::With | Key::Without => {
                 reject_integral_flags(rest)?;
@@ -1517,7 +1505,7 @@ pub(crate) struct PackedOwner {
 /// A name `packed` generates.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum PackedName {
-    /// `{Type}Values`: the values struct; `values_name` chooses it.
+    /// `{Type}Values`: the values struct; `value_name` chooses it.
     Values,
     /// `make`: the constructor from the values struct.
     MakeFn,

@@ -5,9 +5,9 @@
 `typekin` is a Rust 2024 workspace around a procedural-macro crate. It generates newtypes, capability protocols, and
 marker hierarchies. Wrappers are transparent by default:
 
-- `integral` and its fixed-profile entry points `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
-  `nominal`, `counter`, `limit`, `saturating`, and `version`: integer newtypes, validation, conversions, math, and
-  bitwise operations.
+- `integral` and its fixed-profile entry points `circular`, `delta`, `sequential`, `wrapping`, `point`, `nominal`,
+  `counter`, `limit`, `saturating`, and `version`: integer newtypes, validation, conversions, math, and bitwise
+  operations.
 - `float` (and `point` on an `f32`/`f64` field): float newtypes sharing the integral configuration, with float-correct
   NaN, totality, and conversion semantics.
 - `bitflag`: a unit enum plus a generated `{Enum}Value` wrapper for combined or unknown bits; the value type's name is
@@ -214,7 +214,7 @@ The workspace root holds the shared manifest and lock file, the docs (`*.md`, `a
   without `valid` callbacks, qualify: plain intervals, or holes and lenses whose exact form has modulus 1 (ADR 0003 E15;
   periodic atoms such as `mul` stay ineligible). Every proof step needs written evidence (an unevidenced step is
   `Closure::Unevidenced`, not proven). The `proven` flag is on by default for every integer; a domain qualifies when it
-  has at most 8 intervals at every width (`DEFAULT_BUDGET`), or 16 (`MAX_BUDGET`) with an explicit `with = proven` or
+  has at most 8 intervals at every width (`DEFAULT_BUDGET`), or 16 (`MAX_BUDGET`) with `with = max_proof_budget` or
   `prove = [...]`. `prove = [...]` lists operations that must be proven: expansion fails with a counterexample when one
   is not (beside `without = proven` it is an error). `Neg`/`abs`'s structural proofs don't depend on the flag. Proven
   results construct through `_proven`, which skips validation in release builds, and a proof also removes checks the
@@ -326,9 +326,9 @@ The workspace root holds the shared manifest and lock file, the docs (`*.md`, `a
   constraints (`__TYPEKIN_TEXT_IMPLIED_{n}`, evaluated by `cargo check`); `parsed` and `valid` callbacks are never
   implied and still run. A `lax` source fails to compile. A source holding an invalid value (built by the user's own
   `unsafe`) is trusted and can break the target's invariant.
-- Serde is opt-in with `with = serde` or a bitflag `serde_with_*` mode; consuming crates supply `serde` directly.
-  Deserialization is an ingress and must revalidate. Bitflag's auto, name, and value modes are mutually exclusive; auto
-  uses text for human-readable serializers and raw bits otherwise.
+- Serde is opt-in with `with = serde`, or on a bitflag root with `serde = auto | name | value`; consuming crates supply
+  `serde` directly. Deserialization is an ingress and must revalidate. A bitflag's `auto` uses text for human-readable
+  serializers and raw bits otherwise.
 - Unsupported attributes and combinations must produce a targeted macro diagnostic, not be ignored or silently
   downgraded.
 - `packed` (and `hide_in` on it by default, exporting the record and its values struct) takes a non-generic named-field
@@ -402,7 +402,7 @@ The workspace root holds the shared manifest and lock file, the docs (`*.md`, `a
 - Integral profiles resolve in order, then root `with`/`without` settings apply. `sequential` uses checked arithmetic;
   `circular` and `delta` wrap; `wrapping` uses `Wrapping` storage. `point` and `nominal` preserve the previously
   selected arithmetic policy; `nominal` keeps only identity (construction, `raw()`, `Eq`, `Hash`) and cannot be a facet.
-  Fixed-profile entry points do not accept `profile`; only `circular` accepts `precedes` directly.
+  Fixed-profile entry points do not accept `profile`. `circular` always has `precedes`; `delta` never does.
 - `saturating` (ADR 0055; root and facets, integers only) saturates `+`, `-`, `*`, `/`, their assignments, and `Neg` at
   the accepted domain's bounds: `Maker::compute` writes the primitive's `saturating_*`, then a clamp to the hull per
   pointer width (`Maker::saturation`, `clamped_to_domain`; the test of an end that is the raw type's own is left out),
@@ -443,10 +443,10 @@ The workspace root holds the shared manifest and lock file, the docs (`*.md`, `a
   `Failure::Version` message. Keys that validate, compute, or panic, the `ARITHMETIC` and counter flags, `non_zero`, and
   `Math`/`Bit` friends are errors.
 - Facets inherit root settings and dispatch by operator and exact RHS type. Explicit slots cannot overlap; even
-  `facet = []` enables facet dispatch. Constness, `non_zero`, and `precedes` are wrapper-wide. A slot whose output is
+  `facet = []` enables facet dispatch. Constness, `non_zero`, and `storage` are wrapper-wide. A slot whose output is
   `Self` gets a concrete `{Op}Assign<Rhs>` forwarding to its `{Op}Rhs` impl while its owner (facet or root) has the
   `assign_*` flag on; never a blanket impl. An explicit `assign_*` needs a `Self` output and an owned slot of its
-  operator, and a const assignment needs a const operator.
+  operator. An assignment is `const` exactly when its operator is (no `konst_*` flag of its own).
 - `produce = callback(_) -> Type` calls the callback once on the operation's raw result (`fn(Raw) -> Type`), computed
   with the slot's arithmetic but never validated as `Self`: a point's difference is not a position, so only the target
   validates. Below `panic_at = anything` it fails only where there is no result. `produce = P`, the wrapper's own
@@ -464,35 +464,36 @@ The workspace root holds the shared manifest and lock file, the docs (`*.md`, `a
   then declares a `Within` trait whose `make` builds through `_within`, while `Make` has `try_make` alone. Explicit
   assignments, `proven`/`prove`, and `float_math` are errors.
 - `enforcement = lax | invariant | strict` (wrapper-wide, default `invariant`; integral, float, text; the bitflag root
-  forwards it, packed accepts it as a no-op) says who checks a failure that panics. `invariant`: rustc's checks follow
-  the build, typekin's validation always runs. `lax`: typekin's checks that panic run only with debug assertions, so a
-  release build can hold an invalid value; a `lax` type publishes no `Within` form or text domain, and below
+  forwards it; packed rejects it) says who checks a failure that panics. `invariant`: rustc's checks follow the build,
+  typekin's validation always runs. `lax`: typekin's checks that panic run only with debug assertions, so a release
+  build can hold an invalid value; a `lax` type publishes no `Within` form or text domain, and below
   `panic_at = anything` it is an error. `strict`: typekin prechecks every failure rustc's own checks would catch
   (overflow, division, text indices), in every build, with its own messages. Failures `panic_at` reports as `Err` are
   always checked.
-- An integral domain excluding zero selects `NonZero` storage; `wrapping` can select `Wrapping` storage. A private
-  validated integral whose domain hull has at most 256 values at every pointer width and is narrower than the raw type
-  is stored as a generated `__{Type}Storage` enum (same `size_of`; rustc knows the range): on by default under
-  `unsafe_code = allow`, off by default under `deny` and `lax`, opt-in with `with = enum_storage`, off with
-  `without = enum_storage`, opt-in only on bitflag value types (as `domain_consts` is). An explicit `with = as_ref_`
-  keeps the default storage (the primitive, or `NonZero` for a domain without zero), and is an error beside an explicit
-  `with = enum_storage`. `with = narrow_storage` (opt-in, changes `size_of`) stores the narrowest primitive of the same
-  signedness holding the hull; it is rejected on bitflag values. `with = niche_storage` (opt-in, ADR 0034) stores a
-  domain that admits 0 and excludes a value at every pointer width in `NonZero` with an excluded value moved onto 0
-  (`!raw` for unsigned `MAX` or signed `-1`, `raw ^ MIN` for signed `MIN`, else `raw.wrapping_sub(e)`, per pointer width
-  where that differs); reads decode and writes encode only in `StoragePlan`; bitflag values take it through their nested
-  `integral = [..]`. `with = pattern_storage` (opt-in, U6) stores `core::pat::pattern_type!(raw is lo..=hi)` over the
-  hull (same at every width, any size); it needs `unsafe_code = allow` and the caller's `#![feature(pattern_types)]`,
-  typekin writes its `Copy`/`Clone` and `==` by hand (no structural `PartialEq`), and bitflag values reject it. Explicit
-  narrow, niche, or pattern storage turns default enum storage off; two explicit storages are an error. Rewritten
-  storage (enum, narrow, niche, pattern, `Wrapping`) requires a private field and `raw()` still exposes the primitive;
-  enum, narrow, niche, and pattern storage also reject `Wrapping` storage and `AsRef<raw>`; `NonZero` storage has
-  `AsRef<raw>` only under `unsafe_code = allow` (U7; requesting it under `deny` is an error). `without = non_zero`
-  suppresses the storage choice, not the declared domain's validation.
+- `storage = default | enum | narrow | niche | pattern` (wrapper-wide; integral, its entry points, bitflag's nested
+  `integral = [..]`; facets reject it, floats take only `default`) chooses how a private field is stored. Omitted, it is
+  automatic: an integral domain excluding zero selects `NonZero` storage, `wrapping` can select `Wrapping` storage, and
+  a private validated integral whose domain hull has at most 256 values at every pointer width and is narrower than the
+  raw type is stored as a generated `__{Type}Storage` enum (same `size_of`; rustc knows the range) under
+  `unsafe_code = allow`, never under `deny` or `lax`, never on bitflag value types. `default` keeps the primitive (or
+  `NonZero` for a domain without zero), never enum. `enum` asks for enum storage (also under `deny` and `lax`, up to
+  4096 values). `narrow` (changes `size_of`) stores the narrowest primitive of the same signedness holding the hull; it
+  is rejected on bitflag values. `niche` (ADR 0034) stores a domain that admits 0 and excludes a value at every pointer
+  width in `NonZero` with an excluded value moved onto 0 (`!raw` for unsigned `MAX` or signed `-1`, `raw ^ MIN` for
+  signed `MIN`, else `raw.wrapping_sub(e)`, per pointer width where that differs); reads decode and writes encode only
+  in `StoragePlan`. `pattern` (U6) stores `core::pat::pattern_type!(raw is lo..=hi)` over the hull (same at every width,
+  any size); it needs `unsafe_code = allow` and the caller's `#![feature(pattern_types)]`, typekin writes its
+  `Copy`/`Clone` and `==` by hand (no structural `PartialEq`), and bitflag values reject it. Rewritten storage (enum,
+  narrow, niche, pattern, `Wrapping`) requires a private field and `raw()` still exposes the primitive; enum, narrow,
+  niche, and pattern storage also reject `Wrapping` storage and `AsRef<raw>` (an explicit `with = as_ref_` beside them,
+  automatic enum storage included, is an error naming `storage = default`); `NonZero` storage has `AsRef<raw>` only
+  under `unsafe_code = allow` (U7; requesting it under `deny` is an error). `without = non_zero` suppresses the
+  `NonZero` choice, not the declared domain's validation.
 - Floats accept only the `int` and `point` profiles (root and facets) and reject integer-only flags (`bit_access`,
-  `core_int`, `core_ascii`, bitwise operators, binary/octal/hex formatting, `range`, `non_zero`, `proven`). `point`
-  dispatches on its field's type. Float-only flags (`core_float`, `float_math`, `math_neg`, `sum`, `product`, and the
-  key `math`) are rejected on integers; `fmt_exp_lower`/`fmt_exp_upper` are opt-in for integers.
+  `core_int`, `core_ascii`, bitwise operators, binary/octal/hex formatting, `range`, `non_zero`, `proven`,
+  `max_proof_budget`; `storage` other than `default`). `point` dispatches on its field's type. Float-only flags
+  (`core_float`, `float_math`, `math_neg`, `sum`, `product`, and the key `math`) are rejected on integers;
+  `fmt_exp_lower`/`fmt_exp_upper` are opt-in for integers.
 - Float-to-integer `try_into_*` use the `as` round trip alone when the target's `MAX` is exact in the float and add
   `r < 2^bits` otherwise (per pointer width for `usize`/`isize`); `as` alone would saturate or round. Integer-to-float
   conversions are `into_*` where every value is exact and otherwise `try_into_*` with the round trip plus `t < 2^bits`,
@@ -511,8 +512,8 @@ The workspace root holds the shared manifest and lock file, the docs (`*.md`, `a
 - `Neg` and `abs` skip validation only when the resolved domain proves the result valid: symmetric atoms for `Neg`, and
   additionally non-negative intervals and positive predicates for `abs`, with no callbacks and the generated
   `_or_panic`. The proof is structural per atom and must stay conservative.
-- Bitflag takes a non-generic enum with unit variants and exactly one numeric representation from `repr = Type` or
-  `#[repr(Type)]`, not both.
+- Bitflag takes a non-generic enum with unit variants; its numeric representation is the required `repr = Type`, and a
+  `#[repr(..)]` on the enum is an error (typekin writes it).
 - Bitflag's nested integral configuration uses only the default profile and rejects facets, non-`Self` output, nested
   trees, nonzero storage, and `math_neg`. Its declared domain must include zero. `from_bits` and `from_bits_truncate`
   first validate the retained input and may panic before rejecting or truncating bits.
@@ -532,14 +533,14 @@ The workspace root holds the shared manifest and lock file, the docs (`*.md`, `a
   same code: U1 `assert_unchecked` of the hull on reads of private fields, U2 `NonZero::new_unchecked` after validation,
   U3 `unchecked_add/sub/mul` for proven operations, U4 `assert_unchecked` before proven `/`/`%`, U5 enum storage built
   by a range test and `transmute`, U6 pattern-type storage written and read by `transmute` after validation
-  (`with = pattern_storage`), U7 `AsRef<raw>` on `NonZero` storage by a pointer cast (to be replaced by
+  (`storage = pattern`), U7 `AsRef<raw>` on `NonZero` storage by a pointer cast (to be replaced by
   `From<&NonZero<T>> for &T` once `rust-version` reaches 1.101). Each form keeps a `debug_assert!` of its assumption.
   `allow` is the default, except under `enforcement = lax` (default `deny`; explicit `allow` is an error) and for
-  floats, which reject the key, as do facets, text, and bitflag's nested `integral = [..]`; the bitflag root forwards it
-  and packed accepts it as a no-op. `deny` restores fully safe output (`NonZeroX::new`/`get()`, no unchecked arithmetic,
-  no `AsRef<raw>` on `NonZero` storage); validated construction rejects `NonZeroX::new`'s `None` with the invalid
-  values. rustc does not lint `unsafe` from external proc macros, so `#![forbid(unsafe_code)]` consumers still compile.
-  An unsound proof or a wrong storage hull is undefined behavior under `allow`; keep the Miri tests passing.
+  floats, which reject the key, as do facets, text, packed, and bitflag's nested `integral = [..]`; the bitflag root
+  forwards it. `deny` restores fully safe output (`NonZeroX::new`/`get()`, no unchecked arithmetic, no `AsRef<raw>` on
+  `NonZero` storage); validated construction rejects `NonZeroX::new`'s `None` with the invalid values. rustc does not
+  lint `unsafe` from external proc macros, so `#![forbid(unsafe_code)]` consumers still compile. An unsound proof or a
+  wrong storage hull is undefined behavior under `allow`; keep the Miri tests passing.
 - Continue using `#[inline(always)]` on small generated forwarding and conversion paths where the existing generators
   do. `#[track_caller]` and `#[must_use]` follow one rule (`zz_lib::FnAttrs`), never a per-function choice:
   `#[track_caller]` on every generated function and trait method whose body can panic (validation that panics, rustc's

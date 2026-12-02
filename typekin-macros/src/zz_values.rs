@@ -841,9 +841,6 @@ pub(crate) struct OpSpec {
     /// The family's `konst_*` flag: `Math` or `Bit`.
     pub(crate) family: Konsts,
     pub(crate) konst: Konsts,
-    /// The assignment's own `konst_*` flag; unary operators have no
-    /// assignment.
-    pub(crate) konst_assign: Option<Konsts>,
     /// What a closure proof asks about; `<<` is never proven.
     pub(crate) closure: Option<ClosureOp>,
     /// `+`: the operator token, also shown by `prove` diagnostics.
@@ -859,22 +856,11 @@ impl OpSpec {
         return self.symbol.parse().expect("an operator symbol is a token");
     }
 
-    /// The `konst_*` flags of the operator, first decisive: `[X, family]`.
+    /// The `konst_*` flags of the operator and its assignment, first
+    /// decisive: `[X, family]`.
     pub(crate) fn konsts(&self) -> [Konsts; 2] {
         return [
             self.konst,
-            self.family,
-        ];
-    }
-
-    /// The `konst_*` flags of the assignment operator, first decisive:
-    /// `[XAssign, X, Assign, family]`.
-    pub(crate) fn assign_konsts(&self) -> [Konsts; 4] {
-        return [
-            self.konst_assign
-                .expect("a binary operator has an assignment"),
-            self.konst,
-            Konsts::Assign,
             self.family,
         ];
     }
@@ -890,7 +876,6 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Add,
-        konst_assign: Some(Konsts::AddAssign),
         closure: Some(ClosureOp::Add),
         symbol: "+",
         checked: FnName::CheckedAdd,
@@ -902,7 +887,6 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Sub,
-        konst_assign: Some(Konsts::SubAssign),
         closure: Some(ClosureOp::Sub),
         symbol: "-",
         checked: FnName::CheckedSub,
@@ -914,7 +898,6 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Mul,
-        konst_assign: Some(Konsts::MulAssign),
         closure: Some(ClosureOp::Mul),
         symbol: "*",
         checked: FnName::CheckedMul,
@@ -926,7 +909,6 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Div,
-        konst_assign: Some(Konsts::DivAssign),
         closure: Some(ClosureOp::Div),
         symbol: "/",
         checked: FnName::CheckedDiv,
@@ -938,7 +920,6 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Arith,
         family: Konsts::Math,
         konst: Konsts::Rem,
-        konst_assign: Some(Konsts::RemAssign),
         closure: Some(ClosureOp::Rem),
         symbol: "%",
         checked: FnName::CheckedRem,
@@ -950,7 +931,6 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Bitwise,
         family: Konsts::Bit,
         konst: Konsts::And,
-        konst_assign: Some(Konsts::AndAssign),
         closure: Some(ClosureOp::BitAnd),
         symbol: "&",
         checked: FnName::CheckedBitAnd,
@@ -962,7 +942,6 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Bitwise,
         family: Konsts::Bit,
         konst: Konsts::Or,
-        konst_assign: Some(Konsts::OrAssign),
         closure: Some(ClosureOp::BitOr),
         symbol: "|",
         checked: FnName::CheckedBitOr,
@@ -974,7 +953,6 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Bitwise,
         family: Konsts::Bit,
         konst: Konsts::Xor,
-        konst_assign: Some(Konsts::XorAssign),
         closure: Some(ClosureOp::BitXor),
         symbol: "^",
         checked: FnName::CheckedBitXor,
@@ -986,7 +964,6 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Shift,
         family: Konsts::Math,
         konst: Konsts::Shl,
-        konst_assign: Some(Konsts::ShlAssign),
         closure: None,
         symbol: "<<",
         checked: FnName::CheckedShl,
@@ -998,7 +975,6 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Shift,
         family: Konsts::Math,
         konst: Konsts::Shr,
-        konst_assign: Some(Konsts::ShrAssign),
         closure: Some(ClosureOp::Shr),
         symbol: ">>",
         checked: FnName::CheckedShr,
@@ -1010,7 +986,6 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Unary,
         family: Konsts::Math,
         konst: Konsts::Neg,
-        konst_assign: None,
         closure: Some(ClosureOp::Neg),
         symbol: "-",
         checked: FnName::CheckedNeg,
@@ -1022,7 +997,6 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Unary,
         family: Konsts::Bit,
         konst: Konsts::Not,
-        konst_assign: None,
         closure: Some(ClosureOp::Not),
         symbol: "!",
         checked: FnName::CheckedNot,

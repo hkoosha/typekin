@@ -275,15 +275,13 @@ pub(crate) struct PlainSlug(String);
 #[typekin::text(domain = {"tcp", "udp"}, error = ProtoError)]
 pub(crate) struct Proto(String);
 
-#[typekin::bitflag(integral = [domain = ..=3, error = PermError])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, integral = [domain = ..=3, error = PermError])]
 pub(crate) enum Perm {
     Read = 1,
     Write = 2,
 }
 
-#[typekin::bitflag(integral = [domain = ..=3])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, integral = [domain = ..=3])]
 pub(crate) enum PlainPerm {
     Read = 1,
     Write = 2,

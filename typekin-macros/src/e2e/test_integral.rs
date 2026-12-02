@@ -488,15 +488,6 @@ mod tests {
     }
 
     #[test]
-    fn circular_shorthand_can_disable_precedes() {
-        let maximum = CircularWithoutPrecedes::make(u8::MAX);
-        let one = CircularWithoutPrecedes::make(1);
-        let zero = maximum + one;
-
-        assert_eq!(zero.raw(), 0);
-    }
-
-    #[test]
     fn circular_profile_applies_wrapping_policy_to_reenabled_operations() {
         assert_eq!(
             (CircularExtended::make(200) * CircularExtended::make(2)).raw(),
@@ -681,14 +672,14 @@ mod tests {
     }
 
     #[test]
-    fn add_assignment_const_override_takes_precedence() {
-        let result = CONST_ADD_ASSIGN_ONLY;
+    fn add_assignment_is_const_with_its_operator() {
+        let result = CONST_ADD_ASSIGN;
         assert_eq!(result.raw(), 23);
     }
 
     #[test]
-    fn or_assignment_const_override_takes_precedence() {
-        let result = CONST_OR_ASSIGN_ONLY;
+    fn or_assignment_is_const_with_its_operator() {
+        let result = CONST_OR_ASSIGN;
         assert_eq!(result.raw(), 0b1011);
     }
 
@@ -2307,6 +2298,23 @@ mod tests {
     }
 
     #[test]
+    fn without_removes_ordering() {
+        let value = WithoutOrdering::make(3);
+
+        assert_eq!(value, WithoutOrdering::make(3));
+        assert_not_impl!(WithoutOrdering: PartialOrd);
+        assert_not_impl!(WithoutOrdering: Ord);
+    }
+
+    #[test]
+    fn without_removes_make() {
+        let value = WithoutFnMake::try_make(3);
+
+        assert_eq!(value.map(WithoutFnMake::raw), Ok(3));
+        assert_no_associated_fn!(WithoutFnMake, make);
+    }
+
+    #[test]
     fn output_type_removes_bitxor_assignment() {
         assert_not_impl!(
             OutputWithoutXorAssign: core::ops::BitXorAssign<OutputWithoutXorAssign>
@@ -2374,11 +2382,6 @@ mod tests {
     #[test]
     fn point_profile_has_no_core_integer_helpers() {
         assert_no_method!(PointOnly, count_ones);
-    }
-
-    #[test]
-    fn circular_profile_without_precedes_has_no_precedes_method() {
-        assert_no_method!(CircularWithoutPrecedes, precedes);
     }
 
     #[test]
@@ -3174,23 +3177,21 @@ mod profiles {
 
     #[test]
     fn circular_profile_wraps_subtraction_assignment() {
-        let mut assigned = CircularWithoutPrecedes::make(0);
-        assigned -= CircularWithoutPrecedes::make(1);
+        let mut assigned = CircularSequence::make(0);
+        assigned -= CircularSequence::make(1);
 
         assert_eq!(assigned.raw(), u8::MAX);
     }
 
     #[test]
     fn circular_profile_has_no_multiplication() {
-        assert_not_impl!(
-            CircularWithoutPrecedes: core::ops::Mul<CircularWithoutPrecedes>
-        );
+        assert_not_impl!(CircularSequence: core::ops::Mul<CircularSequence>);
     }
 
     #[test]
     fn circular_profile_has_no_bitwise_operations() {
         assert_not_impl!(
-            CircularWithoutPrecedes: core::ops::BitAnd<CircularWithoutPrecedes>
+            CircularSequence: core::ops::BitAnd<CircularSequence>
         );
     }
 

@@ -6,8 +6,7 @@ use typekin::rt::{
 };
 
 /// Unvalidated, with value `Display` and `FromStr`.
-#[typekin::bitflag(with = [rt, display], integral = [with = from_str])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, with = [rt, display], integral = [with = from_str])]
 pub(crate) enum Perm {
     Read = 0b001,
     Write = 0b010,
@@ -16,18 +15,18 @@ pub(crate) enum Perm {
 
 /// Validated values that publish their domain, with Serde.
 #[typekin::bitflag(
-    with = [rt, serde],
+    repr = u8,
+    with = rt,
+    serde = auto,
     integral = [domain = 0..=3, with = domain_consts],
 )]
-#[repr(u8)]
 pub(crate) enum Small {
     A = 0b01,
     B = 0b10,
 }
 
 /// A signed representation.
-#[typekin::bitflag(with = [rt, display])]
-#[repr(i8)]
+#[typekin::bitflag(repr = i8, with = [rt, display])]
 pub(crate) enum Signed {
     Low = 1,
     High = -128,
@@ -45,8 +44,7 @@ pub(crate) fn count_known<V: FlagSet>(value: V) -> usize {
 }
 
 /// A private enum: its value type is exported no wider than the enum.
-#[typekin::bitflag(with = rt)]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, with = rt)]
 enum Mode {
     Fast = 1,
     Safe = 2,

@@ -90,7 +90,6 @@ pub(crate) struct Cfg {
     value: Option<Type>,
     /// `seal` and `conversion`.
     names: Names<FriendsName>,
-    module: Option<ModuleCfg>,
     scope: Option<Scope>,
     friends: BTreeSet<Friend>,
     /// Per friend, the conversion each capability was declared with:
@@ -106,8 +105,7 @@ struct Declared {
     conversions: BTreeMap<Ident, Path>,
 }
 
-/// `mod = [visibility] name`: the module the protocol's items go into.
-#[derive(Clone)]
+/// `scope = [visibility] name`: the module the protocol's items go into.
 struct ModuleCfg {
     visibility: syn::Visibility,
     name: Ident,
@@ -124,7 +122,6 @@ impl Parse for ModuleCfg {
 
 /// Where the protocol's items go: `self` (beside the item), `_` (an
 /// anonymous `const` scope) or a module.
-#[derive(Clone)]
 enum Scope {
     Self_,
     Const,
@@ -303,7 +300,6 @@ impl Parse for Cfg {
             relation: None,
             value: None,
             names: Names::default(),
-            module: None,
             scope: None,
             friends: BTreeSet::new(),
             conversions: BTreeMap::new(),
@@ -320,14 +316,6 @@ impl Parse for Cfg {
                 Key::Conversion => {
                     this.names.choose(FriendsName::Conversion, stream.parse()?);
                 }
-                Key::Mod => {
-                    if stream.peek(Token![_]) {
-                        let _: Token![_] = stream.parse()?;
-                    }
-                    else {
-                        this.module = Some(stream.parse()?);
-                    }
-                }
                 Key::Scope => this.scope = Some(stream.parse()?),
                 Key::Friend => {
                     for declared in one_or_list(stream)? {
@@ -340,12 +328,6 @@ impl Parse for Cfg {
 
             return Ok(true);
         })?;
-
-        if this.module.is_some() && this.scope.is_some() {
-            return input
-                .span()
-                .fail("`mod` and `scope` cannot be used together");
-        }
 
         return Ok(this);
     }
@@ -399,10 +381,7 @@ pub(crate) fn ekran(
     let (target, visibility) = zz::get_concrete_type(&item)?;
     let target = target.clone();
     let visibility = visibility.clone();
-    let scope = match &friendship.module {
-        Some(module) => Scope::Module(module.clone()),
-        None => friendship.scope.clone().unwrap_or(Scope::Const),
-    };
+    let scope = friendship.scope.take().unwrap_or(Scope::Const);
 
     if friendship.relation.is_none() {
         return item.fail("missing required argument: `relation`");

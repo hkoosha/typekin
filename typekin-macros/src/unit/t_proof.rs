@@ -209,11 +209,18 @@ mod tests {
     }
 
     #[test]
-    fn opting_in_raises_the_budget() {
-        let body = strict_add("with = proven,", NINE_INTERVALS);
+    fn max_proof_budget_raises_the_budget() {
+        let body = strict_add("with = max_proof_budget,", NINE_INTERVALS);
 
         assert!(body.contains("wrapping_add"), "{body}");
         assert!(!body.contains("checked_add"), "{body}");
+    }
+
+    #[test]
+    fn explicit_proven_keeps_the_default_budget() {
+        let body = strict_add("with = proven,", NINE_INTERVALS);
+
+        assert!(body.contains("checked_add"), "{body}");
     }
 
     #[test]
@@ -350,6 +357,38 @@ mod tests {
         assert_eq!(
             expansion.unwrap_err().to_string(),
             "`prove` needs closure proofs; remove `without = proven`"
+        );
+    }
+
+    #[test]
+    fn rejects_max_proof_budget_without_proofs() {
+        let input =
+            "without = proven, with = max_proof_budget, domain = ..=100";
+        let expansion = expansion_of(input, N::U008);
+        assert!(expansion.is_err(), "{input}");
+        let error = expansion.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "`max_proof_budget` needs closure proofs; remove `without = proven`"
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("max_proof_budget").unwrap(),
+            "{input}"
+        );
+    }
+
+    #[test]
+    fn rejects_max_proof_budget_when_operations_report_failure() {
+        let input =
+            "panic_at = nothing, with = max_proof_budget, domain = ..=100";
+        let expansion = expansion_of(input, N::U008);
+        assert!(expansion.is_err(), "{input}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "panic_at = nothing validates every result and takes no closure proofs"
         );
     }
 

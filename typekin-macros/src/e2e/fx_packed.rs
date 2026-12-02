@@ -84,8 +84,7 @@ pub(crate) struct Inner {
     pub(crate) flag: bool,
 }
 
-#[typekin::bitflag(integral = [domain = ..=0b111])]
-#[repr(u8)]
+#[typekin::bitflag(repr = u8, integral = [domain = ..=0b111])]
 pub(crate) enum Access {
     Read = 1,
     Write = 2,
@@ -145,7 +144,7 @@ pub(crate) struct Ordered {
     pub(crate) low: u8,
 }
 
-#[typekin::packed(repr = u8, values_name = RenamedParts)]
+#[typekin::packed(repr = u8, value_name = RenamedParts)]
 pub(crate) struct Renamed {
     #[bits(0..3)]
     pub(crate) level: Level,

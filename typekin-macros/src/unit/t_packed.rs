@@ -255,47 +255,41 @@ mod configuration {
         let error = error(it, RECORD);
         assert_eq!(error, "`rt_path` needs `with = rt`", "{it}");
     }
-}
-
-/// `enforcement` and `unsafe_code` are accepted and leave the expansion
-/// alone.
-#[cfg(test)]
-mod enforcement {
-    use super::expand::{
-        RECORD,
-        expanded,
-    };
-
-    const CONFIG: &str = "repr = u32";
 
     #[test]
-    fn lax_leaves_the_expansion_unchanged() {
-        let it = "repr = u32, enforcement = lax";
-        assert_eq!(expanded(it, RECORD), expanded(CONFIG, RECORD), "{it}");
-    }
-
-    #[test]
-    fn invariant_leaves_the_expansion_unchanged() {
-        let it = "repr = u32, enforcement = invariant";
-        assert_eq!(expanded(it, RECORD), expanded(CONFIG, RECORD), "{it}");
-    }
-
-    #[test]
-    fn strict_leaves_the_expansion_unchanged() {
+    fn rejects_enforcement_at_the_key() {
         let it = "repr = u32, enforcement = strict";
-        assert_eq!(expanded(it, RECORD), expanded(CONFIG, RECORD), "{it}");
+        let this = syn::parse_str::<crate::packed::Cfg>(it);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "a packed record has no operations to check; remove `enforcement`",
+            "{it}",
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.find("enforcement").unwrap(),
+            "{it}",
+        );
     }
 
     #[test]
-    fn allowed_unsafe_code_leaves_the_expansion_unchanged() {
-        let it = "repr = u32, unsafe_code = allow";
-        assert_eq!(expanded(it, RECORD), expanded(CONFIG, RECORD), "{it}");
-    }
-
-    #[test]
-    fn denied_unsafe_code_leaves_the_expansion_unchanged() {
+    fn rejects_unsafe_code_at_the_key() {
         let it = "repr = u32, unsafe_code = deny";
-        assert_eq!(expanded(it, RECORD), expanded(CONFIG, RECORD), "{it}");
+        let this = syn::parse_str::<crate::packed::Cfg>(it);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "a packed record generates no `unsafe` code; remove `unsafe_code`",
+            "{it}",
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.find("unsafe_code").unwrap(),
+            "{it}",
+        );
     }
 }
 

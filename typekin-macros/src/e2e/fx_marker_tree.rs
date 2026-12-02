@@ -10,8 +10,8 @@ use crate::*;
 )]
 pub struct TreeIntegral(u8);
 
-#[repr(u8)]
 #[typekin::bitflag(
+    repr = u8,
     konst = none,
     tree = BitflagDirection {
         BitflagIn,
