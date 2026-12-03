@@ -88,14 +88,14 @@ z-new it file:
     '[[example]]\nname = "my_%s"\npath = "examples/my_%s.rs"\n[[example]]\nname = "my_%s_exp"\npath = "examples/my_%s_exp.rs"\n' \
     '{{ file }}' '{{ file }}' '{{ file }}' '{{ file }}' \
     >> '{{ macros }}/Cargo.toml'
-  sed -i '/^expandem:/ s/$/ {{ it }}-expand/' justfile;
+  sed -i '/^all:/ s/$/ {{ it }}-expand/' justfile;
   printf \
     "\n[group(\"example\")]\n%s-expand: (z-expand 'my_%s')\n[group(\"example\")]\n%s: %s-expand fmt\n" \
     '{{ it }}' '{{ file }}' '{{ it }}' '{{ it }}' \
     >> justfile
 
 [parallel]
-all: u32-expand u16-expand non-expand sequence-expand tcp-expand plain-expand i128-expand flag-expand friend-expand friendship-expand friendships-expand text-expand u32-stable-const-expand f64-expand unit-expand f32-point-expand lit-expand proven-expand within-expand packed-expand nominal-expand counter-expand limit-expand error-expand refine-expand storage-expand version-expand bytes-expand text-constraints-expand parsed-expand duration-expand rescale-expand rt-expand saturating-expand
+all: u32-expand u16-expand non-expand sequence-expand tcp-expand plain-expand i128-expand flag-expand friend-expand friendship-expand friendships-expand text-expand u32-stable-const-expand f64-expand unit-expand f32-point-expand lit-expand proven-expand within-expand packed-expand nominal-expand panic-at-expand counter-expand limit-expand error-expand refine-expand storage-expand version-expand bytes-expand text-constraints-expand parsed-expand duration-expand rescale-expand rt-expand saturating-expand
   @just fmt
 
 [group("example")]

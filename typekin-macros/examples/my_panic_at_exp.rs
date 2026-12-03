@@ -123,7 +123,7 @@ mod __percent {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 1 <= raw && raw <= 100 {
+            if (1 <= raw) & (raw <= 100) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
@@ -1085,12 +1085,12 @@ mod __percent {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value >= 1
-                    && value <= 100
-                    && let Some(value) =
+                if (value >= 1) & (value <= 100) {
+                    if let Some(value) =
                         __PercentStorage::__typekin_store(value)
-                {
-                    return Ok(Self(value));
+                    {
+                        return Ok(Self(value));
+                    }
                 }
                 return Err(value);
             }
@@ -1199,7 +1199,7 @@ mod __percent {
                     raw
                 };
                 debug_assert!(
-                    ((raw >= (1)) && (raw <= (100))),
+                    ((raw >= (1)) & (raw <= (100))),
                     "typekin clamp violated",
                 );
                 return Self(match __PercentStorage::__typekin_store(raw) {
@@ -1248,7 +1248,7 @@ mod __percent {
                     raw
                 };
                 debug_assert!(
-                    ((raw >= (1)) && (raw <= (100))),
+                    ((raw >= (1)) & (raw <= (100))),
                     "typekin clamp violated",
                 );
                 return Some(Self(
@@ -1264,11 +1264,10 @@ mod __percent {
             }
             #[inline(always)]
             pub fn try_make(it: u8) -> Result<Self, u8> {
-                if it >= 1
-                    && it <= 100
-                    && let Some(value) = __PercentStorage::__typekin_store(it)
-                {
-                    return Ok(Self(value));
+                if (it >= 1) & (it <= 100) {
+                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
                 }
                 return Err(it);
             }
@@ -1278,11 +1277,10 @@ mod __percent {
                 else {
                     return Err(None);
                 };
-                if it >= 1
-                    && it <= 100
-                    && let Some(value) = __PercentStorage::__typekin_store(it)
-                {
-                    return Ok(Self(value));
+                if (it >= 1) & (it <= 100) {
+                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
                 }
                 return Err(Some(it));
             }
@@ -1301,7 +1299,7 @@ mod __percent {
                 let mut index = 0;
                 while index < 256 {
                     let value: u8 = index as u8;
-                    table[index] = value >= 1 && value <= 100;
+                    table[index] = (value >= 1) & (value <= 100);
                     index += 1;
                 }
                 Some(table)
@@ -1319,12 +1317,12 @@ mod __percent {
             #[inline(always)]
             #[track_caller]
             pub fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value >= 1
-                    && value <= 100
-                    && let Some(value) =
+                if (value >= 1) & (value <= 100) {
+                    if let Some(value) =
                         __PercentStorage::__typekin_store(value)
-                {
-                    return Some(Self(value));
+                    {
+                        return Some(Self(value));
+                    }
                 }
                 return None;
             }
@@ -1332,12 +1330,12 @@ mod __percent {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _make(value: u8) -> Option<Self> {
-                if value >= 1
-                    && value <= 100
-                    && let Some(value) =
+                if (value >= 1) & (value <= 100) {
+                    if let Some(value) =
                         __PercentStorage::__typekin_store(value)
-                {
-                    return Some(Self(value));
+                    {
+                        return Some(Self(value));
+                    }
                 }
                 return None;
             }
@@ -1347,7 +1345,7 @@ mod __percent {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) & 0xFF as u8) as u8;
+                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
             }
         }
         impl core::str::FromStr for Percent {
@@ -1361,98 +1359,98 @@ mod __percent {
                         return Err(());
                     }
                 };
-                if value >= 1
-                    && value <= 100
-                    && let Some(value) =
+                if (value >= 1) & (value <= 100) {
+                    if let Some(value) =
                         __PercentStorage::__typekin_store(value)
-                {
-                    return Ok(Self(value));
+                    {
+                        return Ok(Self(value));
+                    }
                 }
                 return Err(());
             }
         }
-        impl From<Percent> for usize {
+        impl Into<usize> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_usize(val);
+            fn into(self) -> usize {
+                return Self::into_usize(self);
             }
         }
-        impl From<Percent> for isize {
+        impl Into<isize> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_isize(val);
+            fn into(self) -> isize {
+                return Self::into_isize(self);
             }
         }
-        impl From<Percent> for u8 {
+        impl Into<u8> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_u8(val);
+            fn into(self) -> u8 {
+                return Self::into_u8(self);
             }
         }
-        impl From<Percent> for u16 {
+        impl Into<u16> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_u16(val);
+            fn into(self) -> u16 {
+                return Self::into_u16(self);
             }
         }
-        impl From<Percent> for u32 {
+        impl Into<u32> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_u32(val);
+            fn into(self) -> u32 {
+                return Self::into_u32(self);
             }
         }
-        impl From<Percent> for u64 {
+        impl Into<u64> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_u64(val);
+            fn into(self) -> u64 {
+                return Self::into_u64(self);
             }
         }
-        impl From<Percent> for u128 {
+        impl Into<u128> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_u128(val);
+            fn into(self) -> u128 {
+                return Self::into_u128(self);
             }
         }
-        impl From<Percent> for i8 {
+        impl Into<i8> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_i8(val);
+            fn into(self) -> i8 {
+                return Self::into_i8(self);
             }
         }
-        impl From<Percent> for i16 {
+        impl Into<i16> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_i16(val);
+            fn into(self) -> i16 {
+                return Self::into_i16(self);
             }
         }
-        impl From<Percent> for i32 {
+        impl Into<i32> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_i32(val);
+            fn into(self) -> i32 {
+                return Self::into_i32(self);
             }
         }
-        impl From<Percent> for i64 {
+        impl Into<i64> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_i64(val);
+            fn into(self) -> i64 {
+                return Self::into_i64(self);
             }
         }
-        impl From<Percent> for i128 {
+        impl Into<i128> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_i128(val);
+            fn into(self) -> i128 {
+                return Self::into_i128(self);
             }
         }
-        impl From<Percent> for f32 {
+        impl Into<f32> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_f32(val);
+            fn into(self) -> f32 {
+                return Self::into_f32(self);
             }
         }
-        impl From<Percent> for f64 {
+        impl Into<f64> for Percent {
             #[inline(always)]
-            fn from(val: Percent) -> Self {
-                return Percent::into_f64(val);
+            fn into(self) -> f64 {
+                return Self::into_f64(self);
             }
         }
         impl core::fmt::Debug for Percent {
@@ -3075,7 +3073,7 @@ mod __count {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) & 0xFF as u8) as u8;
+                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
             }
         }
         impl AsRef<u8> for Count {
@@ -3097,82 +3095,82 @@ mod __count {
                 return Ok(Self(value));
             }
         }
-        impl From<Count> for usize {
+        impl Into<usize> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_usize(val);
+            fn into(self) -> usize {
+                return Self::into_usize(self);
             }
         }
-        impl From<Count> for isize {
+        impl Into<isize> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_isize(val);
+            fn into(self) -> isize {
+                return Self::into_isize(self);
             }
         }
-        impl From<Count> for u8 {
+        impl Into<u8> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_u8(val);
+            fn into(self) -> u8 {
+                return Self::into_u8(self);
             }
         }
-        impl From<Count> for u16 {
+        impl Into<u16> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_u16(val);
+            fn into(self) -> u16 {
+                return Self::into_u16(self);
             }
         }
-        impl From<Count> for u32 {
+        impl Into<u32> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_u32(val);
+            fn into(self) -> u32 {
+                return Self::into_u32(self);
             }
         }
-        impl From<Count> for u64 {
+        impl Into<u64> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_u64(val);
+            fn into(self) -> u64 {
+                return Self::into_u64(self);
             }
         }
-        impl From<Count> for u128 {
+        impl Into<u128> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_u128(val);
+            fn into(self) -> u128 {
+                return Self::into_u128(self);
             }
         }
-        impl From<Count> for i16 {
+        impl Into<i16> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_i16(val);
+            fn into(self) -> i16 {
+                return Self::into_i16(self);
             }
         }
-        impl From<Count> for i32 {
+        impl Into<i32> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_i32(val);
+            fn into(self) -> i32 {
+                return Self::into_i32(self);
             }
         }
-        impl From<Count> for i64 {
+        impl Into<i64> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_i64(val);
+            fn into(self) -> i64 {
+                return Self::into_i64(self);
             }
         }
-        impl From<Count> for i128 {
+        impl Into<i128> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_i128(val);
+            fn into(self) -> i128 {
+                return Self::into_i128(self);
             }
         }
-        impl From<Count> for f32 {
+        impl Into<f32> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_f32(val);
+            fn into(self) -> f32 {
+                return Self::into_f32(self);
             }
         }
-        impl From<Count> for f64 {
+        impl Into<f64> for Count {
             #[inline(always)]
-            fn from(val: Count) -> Self {
-                return Count::into_f64(val);
+            fn into(self) -> f64 {
+                return Self::into_f64(self);
             }
         }
         impl TryInto<i8> for Count {
@@ -5112,6 +5110,15 @@ mod __permille {
             }
         }
         impl Permille {
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn of<T>(it: T) -> Permille
+            where
+                T: Within,
+            {
+                return <T as Within>::make(it);
+            }
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn try_of<T>(it: T) -> Result<Permille, u16>
@@ -5122,20 +5129,11 @@ mod __permille {
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn of<T>(it: T) -> Permille
-            where
-                T: Within,
-            {
-                return <T as Within>::make(it);
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn raw(self) -> u16 {
                 return {
                     let raw = self.0;
                     #[allow(unused_comparisons)]
-                    let held = 0 <= raw && raw <= 1000;
+                    let held = (0 <= raw) & (raw <= 1000);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -5485,7 +5483,7 @@ mod __permille {
                 return {
                     let raw = self.0;
                     #[allow(unused_comparisons)]
-                    let held = 0 <= raw && raw <= 1000;
+                    let held = (0 <= raw) & (raw <= 1000);
                     debug_assert!(held, "typekin storage invariant violated");
                     unsafe { core::hint::assert_unchecked(held) };
                     raw
@@ -5528,17 +5526,17 @@ mod __permille {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) & 0xFF as u16) as u8;
+                return (Self::raw(self) >> 8 * 0usize & 0xFF as u16) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn byte1(self) -> u8 {
-                return (Self::raw(self) >> 8 & 0xFF as u16) as u8;
+                return (Self::raw(self) >> 8 * 1usize & 0xFF as u16) as u8;
             }
             #[must_use]
             #[inline(always)]
             pub const fn word0(self) -> u16 {
-                return (Self::raw(self) & 0xFFFF as u16) as u16;
+                return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
             }
         }
         impl AsRef<u16> for Permille {
@@ -5566,76 +5564,76 @@ mod __permille {
                 };
             }
         }
-        impl From<Permille> for usize {
+        impl Into<usize> for Permille {
             #[inline(always)]
-            fn from(val: Permille) -> Self {
-                return Permille::into_usize(val);
+            fn into(self) -> usize {
+                return Self::into_usize(self);
             }
         }
-        impl From<Permille> for isize {
+        impl Into<isize> for Permille {
             #[inline(always)]
-            fn from(val: Permille) -> Self {
-                return Permille::into_isize(val);
+            fn into(self) -> isize {
+                return Self::into_isize(self);
             }
         }
-        impl From<Permille> for u16 {
+        impl Into<u16> for Permille {
             #[inline(always)]
-            fn from(val: Permille) -> Self {
-                return Permille::into_u16(val);
+            fn into(self) -> u16 {
+                return Self::into_u16(self);
             }
         }
-        impl From<Permille> for u32 {
+        impl Into<u32> for Permille {
             #[inline(always)]
-            fn from(val: Permille) -> Self {
-                return Permille::into_u32(val);
+            fn into(self) -> u32 {
+                return Self::into_u32(self);
             }
         }
-        impl From<Permille> for u64 {
+        impl Into<u64> for Permille {
             #[inline(always)]
-            fn from(val: Permille) -> Self {
-                return Permille::into_u64(val);
+            fn into(self) -> u64 {
+                return Self::into_u64(self);
             }
         }
-        impl From<Permille> for u128 {
+        impl Into<u128> for Permille {
             #[inline(always)]
-            fn from(val: Permille) -> Self {
-                return Permille::into_u128(val);
+            fn into(self) -> u128 {
+                return Self::into_u128(self);
             }
         }
-        impl From<Permille> for i16 {
+        impl Into<i16> for Permille {
             #[inline(always)]
-            fn from(val: Permille) -> Self {
-                return Permille::into_i16(val);
+            fn into(self) -> i16 {
+                return Self::into_i16(self);
             }
         }
-        impl From<Permille> for i32 {
+        impl Into<i32> for Permille {
             #[inline(always)]
-            fn from(val: Permille) -> Self {
-                return Permille::into_i32(val);
+            fn into(self) -> i32 {
+                return Self::into_i32(self);
             }
         }
-        impl From<Permille> for i64 {
+        impl Into<i64> for Permille {
             #[inline(always)]
-            fn from(val: Permille) -> Self {
-                return Permille::into_i64(val);
+            fn into(self) -> i64 {
+                return Self::into_i64(self);
             }
         }
-        impl From<Permille> for i128 {
+        impl Into<i128> for Permille {
             #[inline(always)]
-            fn from(val: Permille) -> Self {
-                return Permille::into_i128(val);
+            fn into(self) -> i128 {
+                return Self::into_i128(self);
             }
         }
-        impl From<Permille> for f32 {
+        impl Into<f32> for Permille {
             #[inline(always)]
-            fn from(val: Permille) -> Self {
-                return Permille::into_f32(val);
+            fn into(self) -> f32 {
+                return Self::into_f32(self);
             }
         }
-        impl From<Permille> for f64 {
+        impl Into<f64> for Permille {
             #[inline(always)]
-            fn from(val: Permille) -> Self {
-                return Permille::into_f64(val);
+            fn into(self) -> f64 {
+                return Self::into_f64(self);
             }
         }
         impl TryInto<u8> for Permille {
@@ -5662,7 +5660,7 @@ mod __permille {
                     .field(&{
                         let raw = self.0;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= raw && raw <= 1000;
+                        let held = (0 <= raw) & (raw <= 1000);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -5685,7 +5683,7 @@ mod __permille {
                     &{
                         let raw = self.0;
                         #[allow(unused_comparisons)]
-                        let held = 0 <= raw && raw <= 1000;
+                        let held = (0 <= raw) & (raw <= 1000);
                         debug_assert!(
                             held,
                             "typekin storage invariant violated"
@@ -6632,7 +6630,7 @@ mod __strict {
         #[inline(always)]
         #[allow(unused_comparisons)]
         const fn __typekin_store(raw: u8) -> Option<Self> {
-            if 0 <= raw && raw <= 100 {
+            if (0 <= raw) & (raw <= 100) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
@@ -6654,6 +6652,8 @@ mod __strict {
         }
         trait Make: Seal {
             fn make(self) -> Strict;
+
+            fn try_make(self) -> Result<Strict, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -6670,6 +6670,11 @@ mod __strict {
             fn make(self) -> Strict {
                 let raw = <Self as Seal>::conv_strict(self);
                 return Strict::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Strict, u8> {
+                let raw = <Self as Seal>::conv_strict(self);
+                return Strict::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -8364,6 +8369,14 @@ mod __strict {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Strict, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -8476,10 +8489,11 @@ mod __strict {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value <= 100
-                    && let Some(value) = __StrictStorage::__typekin_store(value)
-                {
-                    return Ok(Self(value));
+                if value <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
                 return Err(value);
             }
@@ -8494,10 +8508,11 @@ mod __strict {
                 F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
-                if value <= 100
-                    && let Some(value) = __StrictStorage::__typekin_store(value)
-                {
-                    return Self(value);
+                if value <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(value)
+                    {
+                        return Self(value);
+                    }
                 }
                 core::panic!("Strict: map result not in ..=100")
             }
@@ -8649,10 +8664,10 @@ mod __strict {
             }
             #[inline(always)]
             pub fn try_make(it: u8) -> Result<Self, u8> {
-                if it <= 100
-                    && let Some(value) = __StrictStorage::__typekin_store(it)
-                {
-                    return Ok(Self(value));
+                if it <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
                 }
                 return Err(it);
             }
@@ -8660,12 +8675,21 @@ mod __strict {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
-                if it <= 100
-                    && let Some(value) = __StrictStorage::__typekin_store(it)
-                {
-                    return Self(value);
+                if it <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(it) {
+                        return Self(value);
+                    }
                 }
                 core::panic!("Strict: value not in ..=100")
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -8714,10 +8738,11 @@ mod __strict {
             #[inline(always)]
             #[track_caller]
             pub fn __typekin_within_v1_read(value: u8) -> Option<Self> {
-                if value <= 100
-                    && let Some(value) = __StrictStorage::__typekin_store(value)
-                {
-                    return Some(Self(value));
+                if value <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
                 return None;
             }
@@ -8725,10 +8750,11 @@ mod __strict {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _result_or_panic(value: u8) -> Self {
-                if value <= 100
-                    && let Some(value) = __StrictStorage::__typekin_store(value)
-                {
-                    return Self(value);
+                if value <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(value)
+                    {
+                        return Self(value);
+                    }
                 }
                 core::panic!("Strict: operation result not in ..=100")
             }
@@ -8736,10 +8762,11 @@ mod __strict {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _make(value: u8) -> Option<Self> {
-                if value <= 100
-                    && let Some(value) = __StrictStorage::__typekin_store(value)
-                {
-                    return Some(Self(value));
+                if value <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(value)
+                    {
+                        return Some(Self(value));
+                    }
                 }
                 return None;
             }
@@ -8755,7 +8782,7 @@ mod __strict {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) & 0xFF as u8) as u8;
+                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
             }
         }
         impl core::str::FromStr for Strict {
@@ -8769,96 +8796,97 @@ mod __strict {
                         return Err(());
                     }
                 };
-                if value <= 100
-                    && let Some(value) = __StrictStorage::__typekin_store(value)
-                {
-                    return Ok(Self(value));
+                if value <= 100 {
+                    if let Some(value) = __StrictStorage::__typekin_store(value)
+                    {
+                        return Ok(Self(value));
+                    }
                 }
                 return Err(());
             }
         }
-        impl From<Strict> for usize {
+        impl Into<usize> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_usize(val);
+            fn into(self) -> usize {
+                return Self::into_usize(self);
             }
         }
-        impl From<Strict> for isize {
+        impl Into<isize> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_isize(val);
+            fn into(self) -> isize {
+                return Self::into_isize(self);
             }
         }
-        impl From<Strict> for u8 {
+        impl Into<u8> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_u8(val);
+            fn into(self) -> u8 {
+                return Self::into_u8(self);
             }
         }
-        impl From<Strict> for u16 {
+        impl Into<u16> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_u16(val);
+            fn into(self) -> u16 {
+                return Self::into_u16(self);
             }
         }
-        impl From<Strict> for u32 {
+        impl Into<u32> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_u32(val);
+            fn into(self) -> u32 {
+                return Self::into_u32(self);
             }
         }
-        impl From<Strict> for u64 {
+        impl Into<u64> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_u64(val);
+            fn into(self) -> u64 {
+                return Self::into_u64(self);
             }
         }
-        impl From<Strict> for u128 {
+        impl Into<u128> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_u128(val);
+            fn into(self) -> u128 {
+                return Self::into_u128(self);
             }
         }
-        impl From<Strict> for i8 {
+        impl Into<i8> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_i8(val);
+            fn into(self) -> i8 {
+                return Self::into_i8(self);
             }
         }
-        impl From<Strict> for i16 {
+        impl Into<i16> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_i16(val);
+            fn into(self) -> i16 {
+                return Self::into_i16(self);
             }
         }
-        impl From<Strict> for i32 {
+        impl Into<i32> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_i32(val);
+            fn into(self) -> i32 {
+                return Self::into_i32(self);
             }
         }
-        impl From<Strict> for i64 {
+        impl Into<i64> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_i64(val);
+            fn into(self) -> i64 {
+                return Self::into_i64(self);
             }
         }
-        impl From<Strict> for i128 {
+        impl Into<i128> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_i128(val);
+            fn into(self) -> i128 {
+                return Self::into_i128(self);
             }
         }
-        impl From<Strict> for f32 {
+        impl Into<f32> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_f32(val);
+            fn into(self) -> f32 {
+                return Self::into_f32(self);
             }
         }
-        impl From<Strict> for f64 {
+        impl Into<f64> for Strict {
             #[inline(always)]
-            fn from(val: Strict) -> Self {
-                return Strict::into_f64(val);
+            fn into(self) -> f64 {
+                return Self::into_f64(self);
             }
         }
         impl core::fmt::Debug for Strict {
@@ -10099,6 +10127,8 @@ mod __lax {
         }
         trait Make: Seal {
             fn make(self) -> Lax;
+
+            fn try_make(self) -> Result<Lax, u8>;
         }
         trait Math: Seal {}
         trait Bit: Seal {}
@@ -10115,6 +10145,11 @@ mod __lax {
             fn make(self) -> Lax {
                 let raw = <Self as Seal>::conv_lax(self);
                 return Lax::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Lax, u8> {
+                let raw = <Self as Seal>::conv_lax(self);
+                return Lax::_try_make(raw);
             }
         }
         impl Seal for u8 {
@@ -11575,6 +11610,14 @@ mod __lax {
             {
                 return <T as Make>::make(it);
             }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<T>(it: T) -> Result<Lax, u8>
+            where
+                T: Make,
+            {
+                return <T as Make>::try_make(it);
+            }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -11837,6 +11880,10 @@ mod __lax {
                 }
                 return Self(it);
             }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                return if it <= 100 { Ok(Self(it)) } else { Err(it) };
+            }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
             #[must_use]
@@ -11903,7 +11950,7 @@ mod __lax {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
-                return (Self::raw(self) & 0xFF as u8) as u8;
+                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
             }
         }
         impl AsRef<u8> for Lax {
@@ -11930,82 +11977,82 @@ mod __lax {
                 };
             }
         }
-        impl From<Lax> for usize {
+        impl Into<usize> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_usize(val);
+            fn into(self) -> usize {
+                return Self::into_usize(self);
             }
         }
-        impl From<Lax> for isize {
+        impl Into<isize> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_isize(val);
+            fn into(self) -> isize {
+                return Self::into_isize(self);
             }
         }
-        impl From<Lax> for u8 {
+        impl Into<u8> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_u8(val);
+            fn into(self) -> u8 {
+                return Self::into_u8(self);
             }
         }
-        impl From<Lax> for u16 {
+        impl Into<u16> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_u16(val);
+            fn into(self) -> u16 {
+                return Self::into_u16(self);
             }
         }
-        impl From<Lax> for u32 {
+        impl Into<u32> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_u32(val);
+            fn into(self) -> u32 {
+                return Self::into_u32(self);
             }
         }
-        impl From<Lax> for u64 {
+        impl Into<u64> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_u64(val);
+            fn into(self) -> u64 {
+                return Self::into_u64(self);
             }
         }
-        impl From<Lax> for u128 {
+        impl Into<u128> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_u128(val);
+            fn into(self) -> u128 {
+                return Self::into_u128(self);
             }
         }
-        impl From<Lax> for i16 {
+        impl Into<i16> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_i16(val);
+            fn into(self) -> i16 {
+                return Self::into_i16(self);
             }
         }
-        impl From<Lax> for i32 {
+        impl Into<i32> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_i32(val);
+            fn into(self) -> i32 {
+                return Self::into_i32(self);
             }
         }
-        impl From<Lax> for i64 {
+        impl Into<i64> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_i64(val);
+            fn into(self) -> i64 {
+                return Self::into_i64(self);
             }
         }
-        impl From<Lax> for i128 {
+        impl Into<i128> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_i128(val);
+            fn into(self) -> i128 {
+                return Self::into_i128(self);
             }
         }
-        impl From<Lax> for f32 {
+        impl Into<f32> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_f32(val);
+            fn into(self) -> f32 {
+                return Self::into_f32(self);
             }
         }
-        impl From<Lax> for f64 {
+        impl Into<f64> for Lax {
             #[inline(always)]
-            fn from(val: Lax) -> Self {
-                return Lax::into_f64(val);
+            fn into(self) -> f64 {
+                return Self::into_f64(self);
             }
         }
         impl TryInto<i8> for Lax {
