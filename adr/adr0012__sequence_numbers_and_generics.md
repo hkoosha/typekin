@@ -4,14 +4,16 @@
 - Date: 2026-11-04
 - Related: `examples/my_tcp.rs`, `examples/my_sequence.rs`, `make_precedes` (`src/integral_items.rs`),
   `src/zz_profile_integral.rs` (`circular`, `delta`, `point`), `src/integral.rs` (phantom fields), README (generics
-  around line 362, profiles around line 575, TCP example around line 699), `arena/TEXT.md`, ADR 0008, ADR 0010, ADR 0011
+  around line 362, profiles around line 575, TCP example around line 699), Kawaguchi's article (see Sources), ADR 0008,
+  ADR 0010, ADR 0011
 
 ## Context
 
 The requirements come from Noah Kawaguchi's article "Encoding TCP in Rust's Type System"
-([Typenet](https://github.com/noahkawaguchi/typenet); copy in `arena/TEXT.md`). It builds up TCP sequence numbers in
-stages. A comparison of the article with typekin found: "Typekin starts by giving wrappers integer-like behavior; the
-article progressively removes integer behavior and replaces it with a specific algebra." Measured gaps at the time:
+(<https://noahkawaguchi.com/blog/typenet-post-1/>, on [Typenet](https://github.com/noahkawaguchi/typenet)). It builds up
+TCP sequence numbers in stages. A comparison of the article with typekin found: "Typekin starts by giving wrappers
+integer-like behavior; the article progressively removes integer behavior and replaces it with a specific algebra."
+Measured gaps at the time:
 
 - generated `+`/`-` did not wrap TCP-style;
 - `Point - Point -> Offset` had to be written by hand;
@@ -76,6 +78,5 @@ article progressively removes integer behavior and replaces it with a specific a
 
 ## Sources
 
-- `arena/TEXT.md` (Kawaguchi, Typenet)
-- `6a9e880:prev.md`; omp sessions 01a178e8 (2026-10-26), 01a1737e (2026-10-25)
-- omp sessions 01a1752b (2026-10-25), 01a16f65 (2026-10-24)
+- Noah Kawaguchi, "Encoding TCP in Rust's Type System, Part 1: A Sequence Number Is Not a u32" (2026-10-17),
+  <https://noahkawaguchi.com/blog/typenet-post-1/>; Typenet, <https://github.com/noahkawaguchi/typenet>

@@ -216,7 +216,3 @@ words had to be escaped wherever a message was embedded in a quoted log or JSON 
   their context.
 - Messages and their tests changed: `Display` (`Delay: value not in 200..=60000: 70000`), Serde rejections (`…: 3`), the
   literal macro, and a text set's verdict where a member needs escaping.
-
-## Sources
-
-- omp session 2026-11-28 (the design, its implementation and the measurements above)

@@ -56,7 +56,7 @@ exposing internal plumbing.
 
 - No proc-macro forwarding protocol is exposed, and the protocol's declarations and impls always share one scope.
 - `constructor` remains `#[doc(hidden)] // Experimental AND unfinished!`. No reason for hiding it was recorded. The
-  `doc(hidden)` rationale in the sessions applied only to the rejected `__constructor` macro.
+  `doc(hidden)` rationale recorded at the time applied only to the rejected `__constructor` macro.
 - Supporting tooling: the forwarding experiment led to `expandem` recursively expanding attributes produced by an
   earlier selected expansion, with `--max-expansion-depth` (default 128) as a guard against self-reproducing macros. The
   final design no longer depends on it.
@@ -77,7 +77,4 @@ exposing internal plumbing.
 
 ## Sources
 
-- omp session 01a10215 (2026-10-03) (forwarding macro, private module, scoped composition, expandem, doc-hidden)
-- omp sessions 01a0be5d, 01a0bdfa (2026-09-20) (separate attribute, syntax, hardcoded `Make`, argument renames)
-- omp sessions 01a10666 → 01a10857 (2026-10-04) (`Seal` marker, `friends` generates `of`)
 - commits e48d253, 5d21fb1

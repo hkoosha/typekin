@@ -48,11 +48,10 @@ generics, and print usefully. These choices look like simplifiable boilerplate; 
 - **Explicit methods for floats only.** "One shape; protects ints from future LLVM changes".
 - **`#[derive(Eq)]`.** Not const-capable; adds generic bounds.
 - **`Debug` printing only the raw value** (text printed `"abc"`). Rejected by the user rule above.
-- **Display opt-in for text too.** Text flipped to default-on with an opt-out (session 01a11d13); no further reason
-  recorded.
+- **Display opt-in for text too.** Text flipped to default-on with an opt-out; no further reason recorded.
 - **Bitflag value Display "EXACTLY as the underlying type"** (padding, `#x`, `b`, `o`, checked on all 12 reprs; user
-  request in 01a0fb72). **Reversed later**: values now display flag names plus hex leftovers, tests were updated to
-  match. No reason recorded for the reversal.
+  request). **Reversed later**: values now display flag names plus hex leftovers, tests were updated to match. No reason
+  recorded for the reversal.
 
 ## Consequences
 
@@ -70,9 +69,4 @@ generics, and print usefully. These choices look like simplifiable boilerplate; 
 
 ## Sources
 
-- `6a9e880:prev.md` (Copilot session transcript, 2026-10-31)
 - `src/integral_impls.rs:600` (`make_eq`)
-- omp session 01a16f65 (2026-10-24)
-- omp session 01a15048 (2026-10-18)
-- omp session 01a14f4f (2026-10-18)
-- omp sessions 01a11d13 (2026-10-08), 01a0fb72 (2026-10-02)

@@ -287,4 +287,3 @@ modulus 1. Holes (`!{c}`, `!(a..b)`, the `!= 0` of `with = non_zero`) and lenses
 ## Sources
 
 - commit `5d14cb7` ("proven: closure proofs default on for u8/i8, opt-in for wider integers")
-- omp sessions 01a1a37f (2026-11-03), 01a1a64e (2026-11-04)

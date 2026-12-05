@@ -157,8 +157,3 @@ These parts of the model have no subject until the check-levels work is implemen
 dispatch), ADR 0038 (enum storage), ADR 0039 (`unsafe_code`) and ADR 0040 (friends with a typekin domain), and every
 item is implemented. Generated `unsafe` is opt-out, not opt-in (ADR 0039 amendment); the bitflag value type's enum
 storage stays opt-in (D0.5).
-
-## Sources
-
-- The omp session of 2026-11-09 that applied this model (the user's choices: apply to the current tree, include the
-  intended output changes, no commits)

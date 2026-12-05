@@ -80,9 +80,6 @@ behind the caller's back.
 
 ## Sources
 
-- omp session 01a148ff (2026-10-17)
-- omp sessions 01a14166 (2026-10-15), 01a16f69 (2026-10-24), 01a17ef7 (2026-10-27), 01a14f2a (2026-10-18); 01a14d75
-  (2026-10-18), 01a0f766 (2026-10-01); 01a11d13 (2026-10-08)
 - `8d41b61:PHILOSOPHY.md`, `bfd34d0:crates/typekin/README.md`; commits da5904a, 5a5424d
 - Commits 5cb75a7, 184d932, 8deb1e7, df99e66
 - `bfd34d0:crates/typekin/README.md` ("Const mode"), `5d21fb1:NUTYPE.md` (Surface table, "Const" row)

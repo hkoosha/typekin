@@ -84,9 +84,6 @@ chosen, which friendship and integral features apply to flags, and how values pr
 
 ## Sources
 
-- omp session 01a15048 (2026-10-18)
-- omp session 01a0b451 (2026-09-18)
-- omp session 01a0f766 (2026-10-01)
-- omp session 01a14b3f (2026-10-17); `my_thingy`: arena git commits `ef7c6e9`, `455cb27`
+- `my_thingy`: commits `ef7c6e9` (added), `455cb27` (removed)
 - commits `10abfea`, `404be48`
 - `src/bitflag.rs` `resolve_repr`, `parse_integral`, `complemented`

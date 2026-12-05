@@ -116,9 +116,5 @@ that invariant, and mutation that can fail has to decide what happens to the val
 
 ## Sources
 
-- omp sessions 01a14b74 (2026-10-17), 01a14d75 (2026-10-18), 01a0f766 (2026-10-01)
-- omp session 01a14b3f (2026-10-17)
-- omp sessions 01a11d13 (2026-10-08), 01a0fb72 (2026-10-02)
-- omp session 01a1a5e0 (2026-11-04) (enum warning)
 - commit `184d932`
 - `8d41b61:PHILOSOPHY.md`; PHILOSOPHY.md (rejected-text rationale)

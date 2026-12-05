@@ -37,9 +37,9 @@ The repository is a Cargo workspace of three crates:
   below is relative to it.
 - `typekin-rt/`: the runtime traits that code generated with `rt` implements (`no_std`).
 
-The workspace root holds the shared manifest and lock file, the docs (`*.md`, `adr/`, `arena/`), the `justfile`, and
-`target/`, with the fixture crates in `target/typekin-fixtures/`. Fixture crates depend on `typekin/` and carry an empty
-`[workspace]` table so they stay outside the workspace.
+The workspace root holds the shared manifest and lock file, the docs (`*.md`, `adr/`, `arena/`), `xscript/`, the
+`justfile`, and `target/`, with the fixture crates in `target/typekin-fixtures/`. Fixture crates depend on `typekin/`
+and carry an empty `[workspace]` table so they stay outside the workspace.
 
 - `src/lib.rs`: proc-macro entry points.
 - `src/{integral,bitflag,packed,text,duration,bytes,friendship}.rs`: parsing and emission for each macro family
@@ -120,7 +120,8 @@ The workspace root holds the shared manifest and lock file, the docs (`*.md`, `a
   expansions a change makes stale.
 - `README.md`: practical public usage documentation. Modify it only when the user explicitly asks to change that README.
 - `PHILOSOPHY.md`: the project's design principles and intentional tradeoffs.
-- `arena/`: investigations and reference material, not the public API contract.
+- `arena/`: investigations and reference material, not the public API contract. It is gitignored.
+- `xscript/`: scripts that ADRs rely on, such as `rt_bench/bench.py` (the measurement gate of ADR 0051).
 - `justfile`: development and expansion recipes; some run mutating formatters.
 
 ## Development rules
@@ -857,3 +858,7 @@ README change is explicitly requested. Individual `*-expand` targets avoid that 
   `README.md` only when the user explicitly asks to change that README.
 - Prefer a clean migration over compatibility aliases or parallel legacy syntax. Remove obsolete parsing and generated
   paths once callers and tests have moved.
+- An ADR references only what is or will be checked into git: this repository's files and commits (`commit:path` for a
+  removed file) and public URLs. Never a gitignored path such as `arena/` or `target/`, a local path such as `/tmp`, an
+  agent session or transcript (even one in git history), or a commit of another local repository. A script or data an
+  ADR rests on is committed with it, under `xscript/` or beside the ADR (`adr/adr0027__pg_case_study/`).

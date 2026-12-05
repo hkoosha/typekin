@@ -95,10 +95,6 @@ proof then changes with it.
 - `refine` takes a domain expression only: a `valid` callback cannot narrow the accepted domain, since expansion cannot
   check a callback against `domain`. (Superseded by the amendment below: rustc checks it in a constant.)
 
-## Sources
-
-- omp session 2026-11-29: the implementation, and the user's choice that dependents see `domain`.
-
 ## Amendment 2026-11-29: `valid` callbacks in `refine` (implemented)
 
 Related: `src/zz_lib.rs` (`Refine`, `ValidationCfg::callbacks`, `refine_callbacks`, `escapes`, `Site::Refine`),

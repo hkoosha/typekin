@@ -37,8 +37,7 @@ truncating conversions and wrong domain checks.
   avoids runtime comparisons."
 - **Hand-written lossless-cast tables.** They had an independent bug: `SAFE_I016_32` classed `i16 → u16` as safe, so
   `-1i16` converted to `65535`. The DEDUP cleanup first kept the tables deliberately ("correcting them changes the
-  generated API and behavior"); they were later replaced by range inclusion. `arena/fin/DEDUP.md` §3 is out of date on
-  this.
+  generated API and behavior"); they were later replaced by range inclusion.
 
 ## Consequences
 
@@ -57,6 +56,4 @@ truncating conversions and wrong domain checks.
 
 ## Sources
 
-- omp session 01a17f6a (2026-10-27); commit lead `abfef808` "fix corss compiling" [INFERENCE: association unconfirmed]
-- `arena/fin/DEDUP.md` §3
-- omp session 01a17f3e (2026-10-27)
+- Commit `abfef808` ("fix corss compiling") [INFERENCE: probably the change this ADR records]

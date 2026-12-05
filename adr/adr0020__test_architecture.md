@@ -78,10 +78,3 @@ passed on any failure or by skipping, and failures did not say what broke.
 
 - Miri runs over the generated `unsafe` forms (`unsafe_code = allow`, the default) as their own feature-gated module set
   (`src/e2e/test_miri.rs`); a missing Miri fails the run (ADR 0039).
-
-## Sources
-
-- omp session 01a1a5e0 (2026-11-04) (fx_/test_ split, gating, cross features, nextest)
-- omp session 01a1a37f (2026-11-03) (layer move, deleted proof tests)
-- omp session 01a1a328 (2026-11-03) (absence macros, rejection matching, no skipping, build dirs)
-- omp sessions 01a14915 (2026-10-17), 01a152d3 (2026-10-19), 01a17312 (2026-10-25)

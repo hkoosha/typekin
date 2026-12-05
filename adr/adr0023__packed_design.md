@@ -82,7 +82,3 @@ looks, which alternatives were rejected while designing it, and where the implem
 - A window holding a `lax` field must be as wide as the field's raw type (ADR 0040).
 - A `lax` field is read back through a path whose check `lax` guards, so in release the stored value comes back
   unchanged (ADR 0036).
-
-## Sources
-
-- omp session 01a14b3e (2026-10-17)

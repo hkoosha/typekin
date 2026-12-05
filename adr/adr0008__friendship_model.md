@@ -100,7 +100,7 @@ the wrapper's value. Integral and bitflag each had their own copy of this machin
   For two local wrappers, an automatic reverse "would pick the wrong owner and the wrong meaning".
 - **Text `Math`/`Add<ValidatedText>`.** Concatenation is not an implied relation. Mutation goes through `map`.
 - **One configurable protocol emitter.** "A single configurable emitter would create a mode matrix over observable
-  expanded code. That is more fragile than the duplication it would remove." (`arena/fin/DEDUP.md`)
+  expanded code. That is more fragile than the duplication it would remove."
 
 ## Consequences
 
@@ -111,8 +111,7 @@ the wrapper's value. Integral and bitflag each had their own copy of this machin
 - The integral/bitflag protocol and the standalone `friends` protocol differ in where the conversion lives. Any change
   to one has to be checked against the others.
 - Several syntax reversals have no recorded reason (`_(T)`, `Self(T)`). Do not re-open them without new evidence. The fn
-  form does: user, omp session 01a0fb72: "I want this: `inspector_text(InspectorSource) -> [Inspect, Trust]`, as if
-  defining an fn."
+  form does; the user: "I want this: `inspector_text(InspectorSource) -> [Inspect, Trust]`, as if defining an fn."
 
 ## Amendment 2026-11-28: `{Op}Rhs`, typekin friends (implemented)
 
@@ -143,13 +142,6 @@ the wrapper's value. Integral and bitflag each had their own copy of this machin
 
 ## Sources
 
-- omp sessions 01a0be5d, 01a0bdfa (2026-09-20), 01a0b441 (2026-09-18): marker trait → protocol, `make`, safe-widening.
-- omp sessions 01a10a9f (2026-10-05), 01a10666 → 01a10857 (2026-10-04), 01a0fb72 (2026-10-02): Numeric/Rel,
-  per-capability conversion, fn syntax.
-- omp sessions 01a12c31 (2026-10-11, `self_math`), 01a15306 (2026-10-19, `unsafe` ⇒ `Make`).
-- omp session 01a150a9 (2026-10-18): `_(T)` not `Self(T)`.
-- omp sessions 01a14b74 (2026-10-17), 01a0f766 (2026-10-01): `From` dropped; consuming friends.
 - Commits `4200870`, `5cb75a7`, `40139a0`, `97b850a`, `fb7ec18`, `3e4b0f1`, `048618f`, `5d21fb1`, `6c7405e`, `3beaaef`,
   `0892e78`, `d1640cd`, `9021592`, `da5904a`, `f36e8d5`, `38bf76f`, `83131e7`, `7471731`, `200af1a`.
-- omp sessions 01a14b3f / 01a14b3e (2026-10-17): `try_of`, `From`, Project, split, reverse ops, text Math.
-- Three emitters: `arena/fin/DEDUP.md`. History: `8d41b61:PHILOSOPHY.md`, `bfd34d0:crates/typekin/README.md`.
+- History: `8d41b61:PHILOSOPHY.md`, `bfd34d0:crates/typekin/README.md`.

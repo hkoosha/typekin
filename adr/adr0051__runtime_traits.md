@@ -291,7 +291,7 @@ an assembly case showing the `rt` paths erase.
 
 ### Gate (measured after phase 4)
 
-`arena/rt_bench/bench.py` writes N wrappers cycling through 13 shapes (`int` with and without domains, `sequential`,
+`xscript/rt_bench/bench.py` writes N wrappers cycling through 13 shapes (`int` with and without domains, `sequential`,
 `wrapping`, `circular`, `delta`, `point`, `counter`) and a `main` that uses every type, twice: inline and with
 `with = rt`. Times are medians of 5 rebuilds after touching `main.rs`, with typekin already built (rustc 1.102.0-nightly
 2026-11-29, x86-64 Linux, 32 threads); the binary is the stripped release build.

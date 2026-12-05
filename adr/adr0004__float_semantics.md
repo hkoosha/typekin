@@ -90,7 +90,5 @@ asm. This ADR records those per-feature decisions; the entry point and the `math
 
 ## Sources
 
-- `6a9e880:prev.md` (Copilot session transcript, 2026-10-31); omp session 01a1a328 (2026-11-03) (const forwarding, query
-  folding)
 - `8d41b61:PHILOSOPHY.md`, `bfd34d0:crates/typekin/README.md`
 - `8f83c7f:PHILOSOPHY.md`

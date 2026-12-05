@@ -70,6 +70,4 @@ the type's own field.
 
 ## Sources
 
-- `prev.md` at `6a9e880`: the user's decision.
-- Early `const _` sealing and `mod =`: omp session 01a0be5d (2026-09-20).
 - `bfd34d0:crates/typekin/README.md`.

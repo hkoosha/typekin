@@ -71,8 +71,4 @@ code typekin itself generates.
 
 ## Sources
 
-- omp session 01a1a5e0 (2026-11-04)
-- omp session 01a1a37f (2026-11-03)
 - Commits 404be48, 2f0ccb7
-- omp session 01a14f36 (2026-10-18)
-- omp session 01a17f3f (2026-10-27; `examples/my_u32_exp.rs`)

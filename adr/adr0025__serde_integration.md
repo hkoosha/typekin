@@ -41,6 +41,4 @@ invariant.
 
 ## Sources
 
-- omp session 01a14b3f (2026-10-17)
-- omp session 01a14d75 (2026-10-18) (README claims)
 - PHILOSOPHY.md lines 218–264; README.md §Serde

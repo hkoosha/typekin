@@ -121,7 +121,5 @@ that analysis.
 ## Sources
 
 - Commit `13703fb` "domain syntax".
-- omp session 01a1a64c (2026-11-04): set-notation session, turns 1–7.
 - `bfd34d0:crates/typekin/README.md`.
-- omp session 01a107be (2026-10-04): `+` removal, const-only bounds, sign+magnitude.
 - Commits `6a9e880`, `13703fb`, `c819096`, `5d21fb1`, `e9b5728`.

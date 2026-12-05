@@ -106,7 +106,3 @@ upstream names a type the downstream converts through (`_(Foo) via Bar -> Within
   `_(Foo) via Bar -> Within` (ADR 0042) gives an infallible, proven conversion declared on the target.
 - No wrapper publishes an accepted-domain form or an unchecked constructor; ADR 0041's promise (dependents see `domain`;
   narrowing `refine` never breaks them) stands.
-
-## Sources
-
-- omp session 2026-11-29: the consequences of a source-side `Within`, and the user's decision not to implement it.

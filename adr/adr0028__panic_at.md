@@ -104,7 +104,3 @@ A friend that is neither a typekin type nor a primitive used to lose `of` below 
 `_(Foo) via Bar -> Within`, it converts into the typekin type `Bar` with `Into` and is proven through `Bar`'s `Within`
 proof, so it implements the `Within` trait and keeps `of`, constructing through `_within`. Friends without `via` or
 `Within` still go through `try_of` only.
-
-## Sources
-
-- omp session 2026-11-06 (this design; the user's choices are quoted)

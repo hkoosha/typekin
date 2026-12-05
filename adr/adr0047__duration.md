@@ -179,7 +179,3 @@ and Serde `with` functions, and use it through `#[serde(with = "...")]` on every
 - `LitMacro` gained `constructing_with`; integral and bitflag expansions are unchanged.
 - `Key::Unit` is a new key: every other family reports it as before (unknown attribute, or `packed`'s "does not
   support").
-
-## Sources
-
-- omp session 2026-11-29 (PLAN.md §2 P3: design, implementation, tests)

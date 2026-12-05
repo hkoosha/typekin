@@ -74,5 +74,4 @@ would.
 
 ## Sources
 
-- omp session 2026-11-04 (this investigation; the benchmark crate was deleted after measuring)
 - `examples/my_u32_exp.rs:1700-1846`, `1963-1998`

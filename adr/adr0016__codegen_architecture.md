@@ -57,11 +57,11 @@ organised. Several of them were tried the other way first.
 ## Rejected alternatives
 
 - **Typed code model ("lang" DSL).** `lang/{def,block,generate}.rs` and `value_ops.rs` (`Konst`, `Inline`, `Func`,
-  `Trait`, `Where`, `BinOp`, `Merge` fold), plus `Generator*`/`Impl*` objects in the arena repository's `dumpster`
-  (`arena@1847020:dumpster`). Added in `455cb27`, deleted in `3468e9a` "cleanup". No reason recorded. [INFERENCE] It
-  cost more than direct templates; it was half-commented-out from the start and has a copy-paste bug (`ImplPartialOrd`
-  emits `PartialEq`). Copies remain as `arena@1847020:block.rs`, `arena@1847020:def.rs` and `arena@1847020:value_ops.rs`
-  (`git -C arena show 1847020:block.rs`).
+  `Trait`, `Where`, `BinOp`, `Merge` fold), plus `Generator*`/`Impl*` objects in `src/dumpster`. Added in `455cb27`,
+  deleted in `3468e9a` "cleanup". No reason recorded. [INFERENCE] It cost more than direct templates; it was
+  half-commented-out from the start and has a copy-paste bug (`ImplPartialOrd` emits `PartialEq`). The files remain in
+  history under `455cb27:crates/typekin/src/` (`lang/block.rs`, `lang/def.rs`, `lang/generate.rs`, `value_ops.rs`,
+  `dumpster`).
 - **Full/manual macro split** (`ty_integral`, `ty_bitflag`, `ty_text` beside manual versions). Lost to default-on
   generation plus `without`. Flags compose with profiles, facets, konst and hiding; an all-or-nothing entry point does
   not. Two more problems: plain derives impose bounds on generics, so generic integrals get hand-written `Copy`/`Clone`;
@@ -89,7 +89,7 @@ organised. Several of them were tried the other way first.
   is a tie-break that feeds the zero probe and therefore `NonZero` storage. Not worth it." The emitters must also stay
   token-identical. Stage split: "Split by kind rather than by stage, because floats are already split that way."
 - **One configurable protocol emitter.** It "would create a mode matrix over observable expanded code. That is more
-  fragile than the duplication it would remove" (`arena/fin/DEDUP.md`).
+  fragile than the duplication it would remove" (ADR 0008).
 - **Shared serde skeleton (`zz_serde.rs`).** It failed its own acceptance test: it saved 54 caller lines but cost at
   least 66. See ADR 0025.
 - **Other sharing refused** to keep the output identical or readable: a central flag-check table (a closure per entry),
@@ -125,13 +125,6 @@ organised. Several of them were tried the other way first.
 
 ## Sources
 
-- Commits `455cb27`, `3468e9a` (lang DSL); `arena/fin/DEDUP.md` ("Deliberate non-candidate", protocol emitters)
-- omp sessions 01a14f36, 01a14d66 (2026-10-18); 01a14f4f (2026-10-18)
-- omp session 01a1a57b (2026-11-04)
-- omp session 01a1a37f (2026-11-03)
-- omp session 01a1a328 (2026-11-03)
-- Claude Code sessions 93ccc8e4 (2026-10-28; prelude, tokens, `rhs: String`, `mk_flags!`), 354a3b22 (2026-11-03; `other`
-  → `that`)
-- omp session 01a0f766 (2026-10-01; trailing impl block); omp session 01a173f8 (2026-10-25; no migration)
+- Commits `455cb27`, `3468e9a` (lang DSL); ADR 0008 (protocol emitters)
 - Commits `2f0ccb7`, `7f20e09`
 - AGENTS.md lines 101, 302, 351–353, 381–433

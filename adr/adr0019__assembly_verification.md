@@ -16,9 +16,9 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
 - **Proof is assembly.** Each probe of a typekin operation is compared against a hand-written probe on the raw
   primitive. Opt-levels 1, 2, 3 and s must match; opt-level 0 must differ (negative control). "Compilation or
   `#[inline]` alone is not proof" (AGENTS.md, PHILOSOPHY.md).
-- **O0 control per fixture.** `#[inline(always)]` makes 6 of 9 float domain pairs byte-identical even at O0
-  (`6a9e880:prev.md`), so a global "O0 differs" assumption is false; each fixture must show its own O0 difference,
-  otherwise the comparison has not shown it can detect anything.
+- **O0 control per fixture.** `#[inline(always)]` makes 6 of 9 float domain pairs byte-identical even at O0, so a global
+  "O0 differs" assumption is false; each fixture must show its own O0 difference, otherwise the comparison has not shown
+  it can detect anything.
 - **Origin.** Originally three crates from the user's prompts: `typekin_perf_types` (definitions), `typekin_perf_ok`
   (opt-level 3, must match) and `typekin_perf_must_fail` (unoptimized, "We expect the assembly to differ"). Folded into
   one test crate in `a2c7f6c`, since moved to `src/e2e`.
@@ -83,8 +83,5 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
 
 ## Sources
 
-- omp session 01a1a596 (2026-11-04; batching, outliner options, z opt-in, drift)
 - `5cb75a7:PROMPTS.md` (same text in `fb7ec18:README_PROMPTS.md`); commit `a2c7f6c` (fold-in)
-- omp session 01a1a5e0 (2026-11-04; `RUSTFLAGS` stripping)
-- `6a9e880:prev.md` L28942 (Copilot session transcript, 2026-10-31; O0 control per fixture)
 - AGENTS.md (assembly rule text)

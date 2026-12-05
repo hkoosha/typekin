@@ -70,8 +70,3 @@ Such a friend often already converts into a typekin type: a sensor reading into 
   without `via` losing it), `src/unit/t_integral_within.rs` `via` (each diagnostic, the conversion, proof, and doc
   tokens) and one diagnostic each in `t_bitflag`, `t_friendship`, `t_text`, and the compile-fail case
   `WITHIN_VIA_OUTSIDE_DOMAIN`.
-
-## Sources
-
-- omp session 2026-11-29: the user's choice of `_(Foo) via Bar -> Within` for friends that are neither typekin types nor
-  primitives.

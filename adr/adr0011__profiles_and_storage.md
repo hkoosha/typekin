@@ -148,8 +148,5 @@ system.
 
 ## Sources
 
-- omp sessions 01a173b7 (2026-10-25), 01a178e8 (2026-10-26)
-- omp session 01a16f65 (2026-10-24)
-- omp sessions 01a173f8 (2026-10-25), 01a15306 (2026-10-19), 01a179dd (2026-10-26)
 - commits f36e8d5 (singular keys, optional bodies), 05ab17b (`produce`), 3cf8dc1, c790a42 ("profiles accepts list"),
   e9b5728/74f88d8 (`preset_off`)

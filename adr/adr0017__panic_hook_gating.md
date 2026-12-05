@@ -25,10 +25,10 @@ pub(crate) fn typekin_catch_panics() -> bool { return TYPEKIN_MACHINERY_DEBUG; }
 - Both branches are compiled and type-checked in every build. The tests have no cfg gates (`t_runner.rs`).
 - The user's reasons: keep the switch out of Cargo, no build script, and keep the machinery and tests unconditional with
   one switch point.
-- At the end of the session the switch was `cfg!(typekin_hidden)` inside `typekin_catch_panics()`. Someone later
-  replaced it with the hard-coded const. No reason recorded. [INFERENCE] The const drops the `unexpected_cfgs` allowance
-  and the `RUSTFLAGS` traps (enabling the cfg rebuilt every dependency; `justfile` exports its own `RUSTFLAGS`; with
-  `--target`, `RUSTFLAGS` doesn't reach proc macros).
+- As first decided, the switch was `cfg!(typekin_hidden)` inside `typekin_catch_panics()`. Someone later replaced it
+  with the hard-coded const. No reason recorded. [INFERENCE] The const drops the `unexpected_cfgs` allowance and the
+  `RUSTFLAGS` traps (enabling the cfg rebuilt every dependency; `justfile` exports its own `RUSTFLAGS`; with `--target`,
+  `RUSTFLAGS` doesn't reach proc macros).
 
 ## Rejected alternatives
 
@@ -47,7 +47,7 @@ pub(crate) fn typekin_catch_panics() -> bool { return TYPEKIN_MACHINERY_DEBUG; }
 
 - Off by default. No reason recorded. [INFERENCE] The panic hook is global to the whole compiler process, and
   `take_hook()` restores the default hook rather than the previous one. rustc already reports proc-macro panics, so the
-  wrapper is mainly a backtrace aid for typekin developers. `arena/fin/JUDGED.md` later called a global hook inside the
+  wrapper is mainly a backtrace aid for typekin developers. A later review of the code called a global hook inside the
   compiler "a hacky pattern".
 - By default, a panic inside typekin reaches rustc as a plain proc-macro panic, without typekin's `compile_error!` or
   backtrace. This change is undocumented.
@@ -60,5 +60,4 @@ pub(crate) fn typekin_catch_panics() -> bool { return TYPEKIN_MACHINERY_DEBUG; }
 
 ## Sources
 
-- omp session 01a179b2 (2026-10-26)
 - `src/zz_runner.rs:16-22` (current const)

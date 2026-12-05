@@ -1,6 +1,6 @@
 [package]
 name = "typekin-rt"
-description = "Runtime traits of typekin; reached as `typekin::rt` with the `rt` feature"
+description = "runtime traits of typekin; reached as `typekin::rt` with the `rt` feature"
 authors.workspace = true
 version.workspace = true
 edition.workspace = true

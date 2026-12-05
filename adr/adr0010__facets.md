@@ -62,7 +62,7 @@ A type-wide output policy (`out_type`, now `produce`) cannot express "`A + B` an
   considered too. An early plural `facets` became singular `facet` with one-or-list syntax.
 - **Moving the root syntax into an explicit `self` facet.** The user first asked for it, then reversed: "Actually
   changed my mind. You were right. Syntax stays the same, at resolution time it goes into default facet." Public syntax
-  stays unchanged; root config becomes the implicit default facet during resolution (omp session 01a173b7, 2026-10-25).
+  stays unchanged; root config becomes the implicit default facet during resolution.
 - **Blanket assignment operators on facets.** "A dispatcher may return a different associated type, so a blanket
   `AddAssign<T>` is not sound." Facets first generated no assignments at all, which also dropped the root's `+=` once
   facets were on, and users wrote `AddAssign` by hand. Concrete per-slot impls, emitted only where the output is known
@@ -86,8 +86,3 @@ A type-wide output policy (`out_type`, now `produce`) cannot express "`A + B` an
 
 - Every wrapper dispatches through `{Op}Rhs`, facets or not, and each impl also holds `checked_op`'s body (ADR 0037).
 - `enforcement` and `unsafe_code` are wrapper-wide; facets reject them (ADR 0036, ADR 0039).
-
-## Sources
-
-- omp session 01a1737e (2026-10-25)
-- omp sessions 01a173f8 (2026-10-25), 01a16f65 (2026-10-24), 01a173b7 (2026-10-25)

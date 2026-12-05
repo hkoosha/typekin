@@ -86,9 +86,5 @@ domain, and without spreading error types or generics through the API.
 
 ## Sources
 
-- omp sessions 01a11d13 (2026-10-08), 01a0fb72 (2026-10-02)
-- omp sessions 01a0bdfa (2026-09-20), 01a0b441, 01a0b559 (2026-09-18)
-- omp session 01a14b3f (2026-10-17)
-- omp sessions 01a14b74 (2026-10-17), 01a14d75 (2026-10-18)
 - `bfd34d0:crates/typekin/README.md` "The Catch"
 - `8d41b61:PHILOSOPHY.md`, `bfd34d0:crates/typekin/README.md`
