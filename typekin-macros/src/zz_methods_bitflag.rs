@@ -780,6 +780,140 @@ impl FlagSite {
     }
 }
 
+/// One instance of the flag enum's functions that build its value type:
+/// the inline enum's, or the runtime `FlagEnum`'s defaults.
+pub(crate) struct EnumSite {
+    /// `pub` inline, nothing in a trait.
+    pub(crate) visibility: Option<TokenStream>,
+    pub(crate) konst: Option<TokenStream>,
+    /// `#[track_caller]` on the functions, which build through
+    /// `from_bits_retain`.
+    pub(crate) track_caller: Option<TokenStream>,
+    /// Whether each function carries its documentation (the runtime's).
+    pub(crate) docs: bool,
+    /// Where the value type's functions are: its name, or `<Self::Value as
+    /// FlagSet>`.
+    pub(crate) value: TokenStream,
+    /// The value type: its name, or `Self::Value`.
+    pub(crate) output: TokenStream,
+    /// The bits' type: the repr, or `<Self::Value as Typekin>::Raw`.
+    pub(crate) raw: TokenStream,
+    /// `all()`'s statements: the variants' bits ORed, or `FlagSet::all()`.
+    pub(crate) all: TokenStream,
+    /// `all_unknown()`'s value.
+    pub(crate) all_unknown: TokenStream,
+}
+
+impl EnumSite {
+    /// One function of `signature`, documented by `doc` where the site
+    /// documents.
+    fn function(
+        &self,
+        doc: TokenStream,
+        signature: TokenStream,
+        body: TokenStream,
+    ) -> TokenStream {
+        let (visibility, konst, track_caller) =
+            (&self.visibility, &self.konst, &self.track_caller);
+        let doc = self.docs.then_some(doc);
+        return quote! {
+            #doc
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn #signature {
+                #body
+            }
+        };
+    }
+
+    /// `all()`: every variant.
+    pub(crate) fn all(&self) -> TokenStream {
+        let output = &self.output;
+        return self.function(
+            quote! {
+                /// Every variant.
+            },
+            quote! { all() -> #output },
+            self.all.clone(),
+        );
+    }
+
+    /// `inserted`: both variants.
+    pub(crate) fn inserted(&self) -> TokenStream {
+        let output = &self.output;
+        return self.function(
+            quote! {
+                /// Both variants.
+            },
+            quote! { inserted(self, that: Self) -> #output },
+            quote! { return self.into_value().inserted(that.into_value()); },
+        );
+    }
+
+    /// The value type's constructors, delegated: `from_bits_retain`,
+    /// `empty`, the `all*` values, `from_bits`, and `from_bits_truncate`.
+    pub(crate) fn delegates(&self) -> TokenStream {
+        let (value, output, raw) = (&self.value, &self.output, &self.raw);
+        let all_unknown = &self.all_unknown;
+        return [
+            self.function(
+                quote! {
+                    /// `Value::from_bits_retain`.
+                },
+                quote! { from_bits_retain(bits: #raw) -> #output },
+                quote! { return #value::from_bits_retain(bits); },
+            ),
+            self.function(
+                quote! {
+                    /// `Value::empty`.
+                },
+                quote! { empty() -> #output },
+                quote! { return #value::empty(); },
+            ),
+            self.function(
+                quote! {
+                    /// `Value::all`.
+                },
+                quote! { all_named() -> #output },
+                quote! { return #value::all(); },
+            ),
+            self.function(
+                quote! {
+                    /// `Value::all`.
+                },
+                quote! { all_known() -> #output },
+                quote! { return #value::all(); },
+            ),
+            self.function(
+                quote! {
+                    /// `Value::all_unknown`.
+                },
+                quote! { all_unknown() -> #output },
+                quote! { return #all_unknown; },
+            ),
+            self.function(
+                quote! {
+                    /// `Value::from_bits`.
+                },
+                quote! {
+                    from_bits(bits: #raw) -> ::core::option::Option<#output>
+                },
+                quote! { return #value::from_bits(bits); },
+            ),
+            self.function(
+                quote! {
+                    /// `Value::from_bits_truncate`.
+                },
+                quote! { from_bits_truncate(bits: #raw) -> #output },
+                quote! { return #value::from_bits_truncate(bits); },
+            ),
+        ]
+        .into_iter()
+        .collect();
+    }
+}
+
 /// The body of a `Display` for flag bits `bits`: the names of the set
 /// flags of `flag` joined by ` | `, then the remaining bits in hexadecimal,
 /// `hex(remaining)` (a `LowerHex` value of the unsigned bits).
@@ -873,6 +1007,72 @@ impl ParseFailure {
             Self::UnknownName => "UnknownName",
         };
         return format_ident!("{name}");
+    }
+}
+
+/// What a flag's `Deserialize` expects: its name.
+pub(crate) const SERDE_FLAG_EXPECTED: &str = "a declared flag name";
+/// A name no flag has, before the name read (a format string).
+pub(crate) const SERDE_UNKNOWN_NAME: &str = "unknown flag name: {}";
+/// A raw value no flag has, before the value read (a format string).
+pub(crate) const SERDE_UNDECLARED_RAW: &str =
+    "raw value is not a declared flag: {}";
+/// What a value's `Deserialize` expects.
+pub(crate) const SERDE_FLAGS_EXPECTED: &str =
+    "a string of flag names and hexadecimal bits separated by |";
+
+/// How bitflag serde represents the enum and the value type:
+/// `serde = auto | name | value`, the runtime's `FlagRepr`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum SerdeRepr {
+    /// `auto`: names in human-readable formats, the raw value otherwise.
+    Auto,
+    /// `name`: always names.
+    Name,
+    /// `value`: always the raw value.
+    Value,
+}
+
+impl Named for SerdeRepr {
+    const TABLE: &'static [(Self, &'static str)] = &[
+        (Self::Auto, "auto"),
+        (Self::Name, "name"),
+        (Self::Value, "value"),
+    ];
+
+    fn index(self) -> usize {
+        return self as usize;
+    }
+}
+
+// Every row of `TABLE` is at its variant's index.
+const _: () = {
+    let table = <SerdeRepr as Named>::TABLE;
+    let mut index = 0;
+    while index < table.len() {
+        assert!(table[index].0 as usize == index);
+        index += 1;
+    }
+};
+
+impl SerdeRepr {
+    /// The runtime's `FlagRepr` variant: the name, capitalized.
+    pub(crate) fn variant(self) -> Ident {
+        let name = self.name();
+        let (first, rest) = name.split_at(1);
+        return format_ident!("{}{rest}", first.to_uppercase());
+    }
+
+    /// Whether to use names, where a format's `human_readable` tells.
+    pub(crate) fn names(
+        self,
+        human_readable: TokenStream,
+    ) -> TokenStream {
+        return match self {
+            Self::Auto => human_readable,
+            Self::Name => quote! { true },
+            Self::Value => quote! { false },
+        };
     }
 }
 

@@ -28,14 +28,10 @@ use crate::zz_forward::{
     CORE_FLOAT_CONSTS,
     CoreFwd,
     Plain,
-    Recv,
     Ret,
-    RetEl,
 };
 use crate::zz_lib::Named as _;
 use crate::zz_values::{
-    F,
-    N,
     Num,
     OPS,
     Op,
@@ -115,26 +111,13 @@ impl Assoc {
         return format_ident!("{name}");
     }
 
-    /// The type it is for `prim`.
-    fn value(
-        self,
-        prim: Num,
-    ) -> TokenStream {
-        let it = match (self, prim) {
-            (Self::Unsigned, Num::Int(int)) => int.unsigned().name(),
-            (Self::Unsigned, Num::Float(F::F032)) => N::U032.name(),
-            (Self::Unsigned, Num::Float(F::F064)) => N::U064.name(),
-            (Self::Signed, Num::Int(int)) => int.signed().name(),
-            (Self::Signed, Num::Float(_)) => {
-                unreachable!("no float row names a signed type")
-            }
-            (Self::Bytes, _) => {
-                let prim = format_ident!("{}", prim.name());
-                return quote! { [u8; ::core::mem::size_of::<#prim>()] };
-            }
+    /// The type it stands for.
+    fn plain(self) -> Plain {
+        return match self {
+            Self::Unsigned => Plain::Unsigned,
+            Self::Signed => Plain::Signed,
+            Self::Bytes => Plain::Bytes,
         };
-        let it = format_ident!("{it}");
-        return quote! { #it };
     }
 }
 
@@ -151,27 +134,15 @@ fn row_assocs(row: &CoreFwd) -> Vec<Assoc> {
     return args.chain(ret).collect();
 }
 
-/// A plain type as the trait names it.
+/// A plain type as the trait names it: one that follows the primitive by
+/// its associated type.
 pub(crate) fn plain(it: Plain) -> TokenStream {
-    return match it {
-        Plain::Bool => quote! { bool },
-        Plain::U32 => quote! { u32 },
-        Plain::I32 => quote! { i32 },
-        Plain::OptionU32 => quote! { ::core::option::Option<u32> },
-        Plain::Bytes => quote! { Self::Bytes },
-        Plain::Unsigned => quote! { Self::Unsigned },
-        Plain::Signed => quote! { Self::Signed },
-        Plain::Category => quote! { ::core::num::FpCategory },
-        Plain::Ordering => quote! { ::core::cmp::Ordering },
-        Plain::AsciiEscape => quote! { ::core::ascii::EscapeDefault },
-    };
-}
-
-fn ret_el(it: RetEl) -> TokenStream {
-    return match it {
-        RetEl::Wrap(_) => quote! { Self },
-        RetEl::Bool(_) => quote! { bool },
-    };
+    if let Some(fixed) = it.fixed() {
+        return fixed;
+    }
+    let assoc = Assoc::of(it).expect("a type that follows the primitive");
+    let ident = assoc.ident();
+    return quote! { Self::#ident };
 }
 
 /// A method: its signature, and the arguments its impl passes on.
@@ -186,42 +157,11 @@ struct Method {
 
 impl Method {
     fn of_row(row: &CoreFwd) -> Self {
-        let receiver = match row.recv {
-            Recv::Value => Some(quote! { self }),
-            Recv::Ref => Some(quote! { &self }),
-            Recv::Assoc => None,
-        };
-        let params = row
-            .args
-            .iter()
-            .map(|it| {
-                return match it {
-                    Arg::Wrapped(name) => {
-                        (format_ident!("{name}"), quote! { Self })
-                    }
-                    Arg::Ref(name) => {
-                        (format_ident!("{name}"), quote! { &Self })
-                    }
-                    Arg::Plain(name, it) => {
-                        (format_ident!("{name}"), plain(*it))
-                    }
-                };
-            })
-            .collect();
-        let ret = match row.ret {
-            Ret::Raw(it) => plain(it),
-            Ret::Wrap => quote! { Self },
-            Ret::Opt => quote! { ::core::option::Option<Self> },
-            Ret::Pair(first, second) => {
-                let (first, second) = (ret_el(first), ret_el(second));
-                quote! { (#first, #second) }
-            }
-        };
         return Self {
             name: format_ident!("{}", row.name.name()),
-            receiver,
-            params,
-            ret,
+            receiver: row.recv.receiver(),
+            params: row.params(plain),
+            ret: row.ret.output(plain),
             body: None,
         };
     }
@@ -497,7 +437,7 @@ fn prim_trait(
         let ty = format_ident!("{}", prim.name());
         let assoc_values = assocs.iter().map(|it| {
             let ident = it.ident();
-            let value = it.value(prim);
+            let value = it.plain().concrete(prim);
             return quote! { type #ident = #value; };
         });
         let consts = consts.iter().map(|it| it.definition(prim));

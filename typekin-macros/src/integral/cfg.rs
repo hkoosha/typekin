@@ -84,6 +84,7 @@ use crate::zz_lib::{
     Site,
     ValidationCfg,
 };
+use crate::zz_lit::LitCfg;
 use crate::zz_names::NameKey;
 use crate::zz_runner::{
     MkErr,
@@ -158,8 +159,7 @@ fn niche_code(
             list at every pointer width"
             .to_string();
     })?;
-    let lo = form.pieces.iter().map(|it| it.lo).min();
-    let hi = form.pieces.iter().map(|it| it.hi).max();
+    let (lo, hi) = form.hull().unzip();
     if let Some(past) = hi.filter(|it| *it < max).and_then(Int::successor) {
         return Ok(Niche::Shift(past));
     }
@@ -488,25 +488,19 @@ impl WrapperWide {
             Key::Konst => self.konst = rest.parse()?,
             Key::PanicAt => self.panic_at = zz::parse_choice(rest)?,
             Key::Enforcement => {
-                let span = rest.span();
-                self.enforcement = Some((zz::parse_choice(rest)?, span));
+                self.enforcement = Some(zz::parse_spanned_choice(rest)?);
             }
             Key::Error => self.error = zz::parse_error(rest)?,
             Key::Noun | Key::Message => {
                 return self.wording.parse_attr(attr, rest);
             }
             Key::UnsafeCode => {
-                let span = rest.span();
-                self.unsafe_code = Some((zz::parse_choice(rest)?, span));
+                self.unsafe_code = Some(zz::parse_spanned_choice(rest)?);
             }
             Key::Storage => {
-                let span = rest.span();
-                self.storage = Some((zz::parse_choice(rest)?, span));
+                self.storage = Some(zz::parse_spanned_choice(rest)?)
             }
-            Key::Round => {
-                let span = rest.span();
-                self.round = Some((zz::parse_choice(rest)?, span));
-            }
+            Key::Round => self.round = Some(zz::parse_spanned_choice(rest)?),
             Key::RtPath => self.rt_path = Some(rest.parse()?),
             _ => return Ok(false),
         }
@@ -804,10 +798,8 @@ pub(crate) struct Cfg {
     /// make_value`): typekin cannot add a derive to it.
     pub(crate) user_declared: bool,
     pub(crate) hide_in: crate::zz_hide::HideIn,
-    /// `lit_name = ident`: overrides the literal macro's name.
-    pub(crate) lit_name: Option<Ident>,
-    /// `lit_path = crate::…::Type`: the path the literal macro expands to.
-    pub(crate) lit_path: Option<Path>,
+    /// `lit_name` and `lit_path`.
+    pub(crate) lit: LitCfg,
     /// `prove = [...]`: operations that must be proven closed.
     pub(crate) prove: Vec<ProveItem>,
     pub(crate) kind: Kind,
@@ -826,6 +818,9 @@ pub(crate) struct Cfg {
     /// `#[typekin::version]`'s own settings; `None` for every other entry
     /// point.
     pub(crate) version: Option<VersionCfg>,
+    /// The runtime this wrapper implements (`with = rt`, ADR 0051), at
+    /// `rt_path` or `::typekin::rt`.
+    pub(crate) rt: Option<Rt>,
 }
 
 impl Cfg {
@@ -865,14 +860,6 @@ impl Cfg {
         };
     }
 
-    /// The runtime this wrapper implements (`with = rt`, ADR 0051).
-    pub(crate) fn rt(&self) -> Option<Rt> {
-        return self
-            .flags
-            .has(IntegralFlag::Rt)
-            .then(|| Rt::new(self.wide.rt_path.as_ref()));
-    }
-
     /// An integral another family embeds (a bitflag's value type, a packed
     /// record) takes the outer `rt` and `rt_path`. The outer `konst`
     /// reaches every integral group (`WrapperWide::embed`), so a group the
@@ -893,19 +880,17 @@ impl Cfg {
                 self.wide.konsts.insert(*konst, konst_rt, Span::call_site());
             }
         }
-        return self.check_rt();
+        return self.settle_rt();
     }
 
+    /// The runtime this wrapper implements (`with = rt`, ADR 0051).
     /// `rt_path` only says where `with = rt` finds the runtime; under `rt`,
     /// a group the runtime provides is as `const` as its impls (`konst_rt`),
     /// so its own `konst_*` may not say otherwise.
-    fn check_rt(&self) -> syn::Result<()> {
-        if let Some(path) = &self.wide.rt_path
-            && !self.flags.has(IntegralFlag::Rt)
-        {
-            return path.fail("`rt_path` needs `with = rt`");
-        }
-        if !self.flags.has(IntegralFlag::Rt) {
+    fn settle_rt(&mut self) -> syn::Result<()> {
+        let enabled = self.flags.has(IntegralFlag::Rt);
+        self.rt = Rt::of(enabled, self.wide.rt_path.as_ref())?;
+        if !enabled {
             return Ok(());
         }
         check_runtime_konsts(&self.wide.konsts, self.konst_for(&[Konsts::Rt]))?;
@@ -1899,19 +1884,7 @@ impl Cfg {
         raw: Num,
         private: bool,
     ) -> Result<[Niche; Width::COUNT], String> {
-        let Num::Int(int) = raw
-        else {
-            return Err("an integer type".to_string());
-        };
-        if !private {
-            return Err("a private value field".to_string());
-        }
-        if self.wrapping_storage {
-            return Err("a field outside `Wrapping` storage".to_string());
-        }
-        if self.get_raw.is_some() || !self.flags.has(IntegralFlag::FnOrPanic) {
-            return Err("generated field access only".to_string());
-        }
+        let int = self.owns_field(raw, private)?;
         let excluding = "a domain that excludes a value at every pointer width";
         let domain = self.validation.resolved().ok_or(excluding)?;
         let zero = Int::NonNegative(0);
@@ -1925,13 +1898,14 @@ impl Cfg {
         return Ok(codes);
     }
 
-    /// The hull enum storage would cover, or what it lacks.
-    fn enum_hull(
+    /// The integer type of a field that rewritten storage (enum, narrow,
+    /// niche, pattern) has to itself, or what it lacks: a private field,
+    /// no `Wrapping` storage, no hand-written field access.
+    fn owns_field(
         &self,
         raw: Num,
         private: bool,
-        limit: u128,
-    ) -> Result<(Int, Int), String> {
+    ) -> Result<N, String> {
         let Num::Int(int) = raw
         else {
             return Err("an integer type".to_string());
@@ -1940,19 +1914,25 @@ impl Cfg {
             return Err("a private value field".to_string());
         }
         if self.wrapping_storage {
-            return Err("the primitive inside `Wrapping` storage".to_string());
+            return Err("a field outside `Wrapping` storage".to_string());
         }
         if self.get_raw.is_some() || !self.flags.has(IntegralFlag::FnOrPanic) {
             return Err("generated field access only".to_string());
         }
+        return Ok(int);
+    }
+
+    /// The hull enum storage would cover, or what it lacks.
+    fn enum_hull(
+        &self,
+        raw: Num,
+        private: bool,
+        limit: u128,
+    ) -> Result<(Int, Int), String> {
+        let int = self.owns_field(raw, private)?;
         let same = "a domain with one hull at every pointer width";
         let domain = self.validation.resolved().ok_or(same)?;
-        let hulls = Width::ALL.map(|width| {
-            let form = domain.values(width).ok()?;
-            let lo = form.pieces.iter().map(|it| it.lo).min()?;
-            let hi = form.pieces.iter().map(|it| it.hi).max()?;
-            return Some((lo, hi));
-        });
+        let hulls = Width::ALL.map(|width| domain.values(width).ok()?.hull());
         let Some(hull) = hulls[0]
         else {
             return Err(same.to_string());
@@ -2068,7 +2048,7 @@ impl Cfg {
         self.resolve_non_zero();
         self.resolve_layers();
         self.settle_flags()?;
-        self.check_rt()?;
+        self.settle_rt()?;
         self.check_version()?;
         self.resolve_facet_layer()?;
         return Ok(());
@@ -2281,36 +2261,13 @@ impl Cfg {
         let const_try_make = self.flags.has(IntegralFlag::FnTryMake)
             && (!self.validation.has_validation()
                 || self.konst_for(&[Konsts::TryMake]));
-        let enabled = match self.explicit_flag(IntegralFlag::LitMacro) {
-            Some((true, span)) if !const_try_make => {
-                return span.fail(
-                    "`lit_macro` needs a const `try_make`; remove \
-                    `konst = none` or add `without = lit_macro`",
-                );
-            }
-            Some((enabled, _)) => enabled,
-            None => const_try_make && self.validation.has_validation(),
-        };
-        if !enabled {
-            if let Some(name) = &self.lit_name {
-                return name.fail("`lit_name` needs the literal macro");
-            }
-            if let Some(path) = &self.lit_path {
-                return path.fail("`lit_path` needs the literal macro");
-            }
-        }
-        return Ok(enabled);
-    }
-
-    /// The span of an explicit request for the literal macro: `with =
-    /// lit_macro`, `lit_name`, or `lit_path`.
-    pub(crate) fn lit_requested(&self) -> Option<Span> {
-        if let Some((true, span)) = self.explicit_flag(IntegralFlag::LitMacro) {
-            return Some(span);
-        }
-        return self.lit_name.as_ref().map(Ident::span).or_else(|| {
-            self.lit_path.as_ref().map(syn::spanned::Spanned::span)
-        });
+        return self.lit.resolve(
+            self.explicit_flag(IntegralFlag::LitMacro),
+            const_try_make,
+            "`lit_macro` needs a const `try_make`; remove `konst = none` or \
+            add `without = lit_macro`",
+            const_try_make && self.validation.has_validation(),
+        );
     }
 
     /// Root friends: `Math` also grants `Make`, and `Bit` for integers;
@@ -2377,8 +2334,9 @@ impl Cfg {
                     self.facets_present = true;
                 }
                 Key::GetRaw => self.get_raw = Some(rest.parse()?),
-                Key::LitName => self.lit_name = Some(rest.parse()?),
-                Key::LitPath => self.lit_path = Some(rest.parse()?),
+                Key::LitName | Key::LitPath => {
+                    return self.lit.parse_attr(attr, rest);
+                }
                 Key::Prove => {
                     self.prove = zz::one_or_list::<ProveItem>(rest)?.collect();
                 }
@@ -2502,13 +2460,10 @@ fn unsaturated(flag: IntegralFlag) -> String {
 // =============================================================================
 
 impl IntegralFlag {
-    pub(crate) const RESTRICTED_MATH_FLAGS: &'static [Self] = &[
-        Self::SelfFriendMathOps,
-        Self::SelfFriendMathBit,
-        Self::SelfFriendRel,
-        Self::SelfBit,
-        Self::BitAccess,
-        Self::CoreInt,
+    /// The operators restricted math turns off: all but `+`, `-`, their
+    /// assignments, and `Neg` (`ADDITIVE_MATH`). The restricted profiles
+    /// turn them off beside `SATURATING_OFF`.
+    pub(crate) const RESTRICTED_OPERATORS: &'static [Self] = &[
         Self::MathAnd,
         Self::MathDiv,
         Self::MathMul,
@@ -2547,9 +2502,9 @@ impl IntegralFlag {
         Self::AssignShr,
     ];
 
-    /// What the `saturating` preset turns off beyond `UNSATURATED`: the
-    /// surface `RESTRICTED_MATH_FLAGS` turns off besides operators, as
-    /// `sequential` has it.
+    /// What restricted math turns off besides operators
+    /// (`RESTRICTED_OPERATORS`), as `sequential` has it; the `saturating`
+    /// preset turns it off beyond `UNSATURATED`.
     pub(crate) const SATURATING_OFF: &'static [Self] = &[
         Self::SelfFriendMathOps,
         Self::SelfFriendMathBit,
@@ -2696,7 +2651,7 @@ impl IntegralFlag {
         Self::FnFromF64Clamped,
     ];
 
-    /// The arithmetic `RESTRICTED_MATH_FLAGS` leaves on: `+`, `-`, their
+    /// The arithmetic `RESTRICTED_OPERATORS` leaves on: `+`, `-`, their
     /// assignments, and `Neg`. Counters only step by one; limits and
     /// nominal values are never computed.
     pub(crate) const ADDITIVE_MATH: &'static [Self] = &[
@@ -2868,6 +2823,9 @@ pub(crate) enum IntegralName {
     /// `checked_{name}`: a forward's checked form where core has none,
     /// keyed as `without = fn_checked_*` is.
     CheckedFn(FnName),
+    /// `_proven`: the constructor of results a closure proof, or saturation
+    /// into the domain, shows valid.
+    ProvenFn,
     /// `_within`: the constructor for proven `Within` sources.
     WithinFn,
     /// `__TYPEKIN_WITHIN_PROOF_{n}`: the `n`th `Within` friend's proof.
@@ -2992,6 +2950,7 @@ impl NameKey for IntegralName {
             }
             Self::Fn(function) => function.name().to_string(),
             Self::CheckedFn(function) => format!("checked_{}", function.name()),
+            Self::ProvenFn => "_proven".to_string(),
             Self::WithinFn => "_within".to_string(),
             Self::WithinProof(index) => {
                 format!("__TYPEKIN_WITHIN_PROOF_{index}")

@@ -584,22 +584,25 @@ mod __header_words {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u8) -> Self {
+            pub(self) const fn _proven(raw: u8) -> Self {
                 debug_assert!(
-                    ((it >= (5)) & (it <= (15))),
+                    ((raw >= (5)) & (raw <= (15))),
                     "typekin closure proof violated",
                 );
-                return Self(match __HeaderWordsStorage::__typekin_store(it) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!(
-                            "HeaderWords: value outside the stored range"
-                        )
-                    }
-                });
+                return Self(
+                    match __HeaderWordsStorage::__typekin_store(raw) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!(
+                                "HeaderWords: value outside the stored range"
+                            )
+                        }
+                    },
+                );
             }
             #[must_use]
             #[inline(always)]

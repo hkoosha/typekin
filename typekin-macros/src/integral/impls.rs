@@ -20,6 +20,7 @@ use crate::integral::compute::{
     arithmetic_panics,
 };
 use crate::integral::forward::Site;
+use crate::integral::items::Miss;
 use crate::integral::maker::Maker;
 use crate::integral::profile::Slot;
 use crate::rt::base::{
@@ -268,7 +269,7 @@ impl Maker {
             }
             None => quote! { () },
         };
-        let body = match self.ctx.cfg.rt() {
+        let body = match self.ctx.cfg.rt.as_ref() {
             Some(rt) => {
                 let parse = rt.item("parse");
                 quote! {
@@ -332,7 +333,7 @@ impl Maker {
         let serializer = self.target.fresh_ident("S");
         let deserializer = self.target.fresh_ident("D");
         let de = self.target.fresh_lifetime("de");
-        let (serialized, deserialized) = match self.ctx.cfg.rt() {
+        let (serialized, deserialized) = match self.ctx.cfg.rt.as_ref() {
             Some(rt) => {
                 let serde = rt.item("serde");
                 (
@@ -386,7 +387,8 @@ impl Maker {
         let track_caller = self
             .ctx
             .cfg
-            .rt()
+            .rt
+            .as_ref()
             .is_none()
             .then(|| self.track_write())
             .flatten();
@@ -443,7 +445,7 @@ impl Maker {
 
         // Under `rt` the runtime's `TryIntoPrim` has the conversions, and
         // `TryInto` is as `const` as its impl.
-        let rt = self.ctx.cfg.rt().filter(|_| {
+        let rt = self.ctx.cfg.rt.as_ref().filter(|_| {
             return !safe && self.ctx.cfg.rt_conversions();
         });
         let is_konst = match rt {
@@ -570,7 +572,7 @@ impl Maker {
     /// The runtime's base traits (`with = rt`, ADR 0051): `Typekin`, and
     /// `Construct` where `make` exists; `const impl` by `konst_rt`.
     pub(crate) fn make_rt(&self) -> TokenStream {
-        let Some(rt) = self.ctx.cfg.rt()
+        let Some(rt) = self.ctx.cfg.rt.as_ref()
         else {
             return TokenStream::new();
         };
@@ -617,7 +619,7 @@ impl Maker {
         &self,
         consts: Option<&DomainConsts>,
     ) -> TokenStream {
-        let (Some(rt), Some(consts)) = (self.ctx.cfg.rt(), consts)
+        let (Some(rt), Some(consts)) = (self.ctx.cfg.rt.as_ref(), consts)
         else {
             return TokenStream::new();
         };
@@ -629,7 +631,7 @@ impl Maker {
     /// The runtime's `TryMap`, and `Map` where `map` validates in every
     /// build (`rt_map`): their default methods are `try_map` and `map`.
     pub(crate) fn make_rt_map(&self) -> TokenStream {
-        let Some(rt) = self.ctx.cfg.rt()
+        let Some(rt) = self.ctx.cfg.rt.as_ref()
         else {
             return TokenStream::new();
         };
@@ -654,7 +656,7 @@ impl Maker {
     /// lossless that the raw type is not, at a pointer width, the method
     /// is overridden there with the plain cast.
     pub(crate) fn make_rt_conversions(&self) -> TokenStream {
-        let Some(rt) = self.ctx.cfg.rt()
+        let Some(rt) = self.ctx.cfg.rt.as_ref()
         else {
             return TokenStream::new();
         };
@@ -690,7 +692,7 @@ impl Maker {
     /// and validate `self + 1`. Where the domain's shape proves the sum
     /// valid, the inline bodies override all three.
     pub(crate) fn make_rt_counter(&self) -> TokenStream {
-        let Some(rt) = self.ctx.cfg.rt()
+        let Some(rt) = self.ctx.cfg.rt.as_ref()
         else {
             return TokenStream::new();
         };
@@ -703,10 +705,16 @@ impl Maker {
             let name =
                 |it: &str| Ident::new(it, proc_macro2::Span::call_site());
             let next = self.next_tokens(&name("next"), Site::Trait);
-            let saturating = self
-                .saturating_next_tokens(&name("saturating_next"), Site::Trait);
-            let checked =
-                self.checked_next_tokens(&name("checked_next"), Site::Trait);
+            let saturating = self.bounded_next_tokens(
+                &name("saturating_next"),
+                Site::Trait,
+                Miss::Saturate,
+            );
+            let checked = self.bounded_next_tokens(
+                &name("checked_next"),
+                Site::Trait,
+                Miss::Check,
+            );
             return quote! {
                 #next
                 #saturating
@@ -914,7 +922,7 @@ impl Maker {
         slot: &Slot,
         name: &proc_macro2::Ident,
     ) -> TokenStream {
-        let is_konst = self.ctx.cfg.konst_for(&operator.konsts());
+        let is_konst = self.rhs_konst(operator);
         let body = self.compute(OpRef::Checked {
             spec: operator,
             slot,
@@ -1073,7 +1081,7 @@ impl Maker {
         operator: &OpSpec,
         slot: &Slot,
     ) -> TokenStream {
-        let is_konst = self.ctx.cfg.konst_for(&operator.konsts());
+        let is_konst = self.rhs_konst(operator);
         let body = self.compute(OpRef::Operator {
             spec: operator,
             slot,

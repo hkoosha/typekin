@@ -91,9 +91,9 @@ Every key must matter; each error is at the member or key value:
   `Length { length }`, `Chars`, `Forbid`, `Case` each `{ character, offset }` (the byte offset is a field, never in the
   message), then ADR 0046's `Parse`, then `Invalid` and `Rejected(Reason)` as before; only the variants the
   configuration can produce. `message()` is per variant; `Display` appends the variant's context. Without a foreign
-  payload it derives `Clone`, `Copy`, `Debug`, `PartialEq`, `Eq`, and `Hash`, as the zero-sized error does; with one (a
-  reason, a `FromStr` error) it keeps ADR 0035's hand-written `Debug` by `Display` and derives nothing. A variant holds
-  at most a `char` and a `usize`, and `Result<Self, Name>` keeps `String`'s size (a test pins it): no `Result` grows.
+  payload it derives `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq`, as the zero-sized error does; with one (a reason,
+  a `FromStr` error) it keeps ADR 0035's hand-written `Debug` by `Display` and derives nothing. A variant holds at most
+  a `char` and a `usize`, and `Result<Self, Name>` keeps `String`'s size (a test pins it): no `Result` grows.
   Bool-callback-only and `domain` types keep the zero-sized error.
 - `error = ()` stays `()` everywhere. The Serde rejection names the part either way: a constraint rejection is the
   error's `Display` text (`DisplayName: length not in 3..=30: 42`), a callback rejection keeps

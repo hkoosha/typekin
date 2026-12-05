@@ -25,7 +25,7 @@ mod __timeout {
     pub mod timeout_serde {
         #[doc = r" `value` as a valid duration of the type, else the"]
         #[doc = r" rejection with its context."]
-        #[inline]
+        #[inline(always)]
         fn checked<E>(value: &core::time::Duration) -> Result<super::Timeout, E>
         where
             E: serde::ser::Error,
@@ -73,7 +73,7 @@ mod __timeout {
             return Ok(super::Timeout(value));
         }
         #[doc = r" Writes the count of `value`."]
-        #[inline]
+        #[inline(always)]
         pub fn serialize<S>(
             value: &core::time::Duration,
             serializer: S,
@@ -88,7 +88,7 @@ mod __timeout {
             );
         }
         #[doc = r" Reads a count and validates it."]
-        #[inline]
+        #[inline(always)]
         pub fn deserialize<'de, D>(
             deserializer: D
         ) -> Result<core::time::Duration, D::Error>
@@ -104,7 +104,7 @@ mod __timeout {
         #[doc = r" The same format for an `Option<Duration>`."]
         pub mod option {
             #[doc = r" Writes the count of a duration, or none."]
-            #[inline]
+            #[inline(always)]
             pub fn serialize<S>(
                 value: &Option<core::time::Duration>,
                 serializer: S,
@@ -121,7 +121,7 @@ mod __timeout {
                 };
             }
             #[doc = r" Reads a count and validates it, or none."]
-            #[inline]
+            #[inline(always)]
             pub fn deserialize<'de, D>(
                 deserializer: D
             ) -> Result<Option<core::time::Duration>, D::Error>

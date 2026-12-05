@@ -139,8 +139,7 @@ impl Maker {
             domain.expect("a float domain is resolved").extremes()?;
         return Ok(DomainConsts::new(
             self.ctx.cfg.validation.domain_text(),
-            [Some(least); Width::COUNT],
-            [Some(greatest); Width::COUNT],
+            [Some((least, greatest)); Width::COUNT],
             |value| self.construct_self(self.float_value(value, float)),
         ));
     }

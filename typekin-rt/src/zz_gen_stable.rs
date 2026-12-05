@@ -3969,6 +3969,7 @@ pub trait UnitDuration: Typekin<Raw = ::core::time::Duration> {
         count: u64
     ) -> ::core::result::Result<Self, Self::CountError>;
     /// `add`, or `None` where the count operation has no result or the domain rejects it.
+    #[must_use]
     #[inline(always)]
     fn checked_add(
         self,
@@ -3989,6 +3990,7 @@ pub trait UnitDuration: Typekin<Raw = ::core::time::Duration> {
         };
     }
     /// `sub`, or `None` where the count operation has no result or the domain rejects it.
+    #[must_use]
     #[inline(always)]
     fn checked_sub(
         self,
@@ -4009,6 +4011,7 @@ pub trait UnitDuration: Typekin<Raw = ::core::time::Duration> {
         };
     }
     /// `mul`, or `None` where the count operation has no result or the domain rejects it.
+    #[must_use]
     #[inline(always)]
     fn checked_mul(
         self,
@@ -4029,6 +4032,7 @@ pub trait UnitDuration: Typekin<Raw = ::core::time::Duration> {
         };
     }
     /// `div`, or `None` where the count operation has no result or the domain rejects it.
+    #[must_use]
     #[inline(always)]
     fn checked_div(
         self,
@@ -4939,7 +4943,7 @@ pub mod serde {
         hex,
     };
     /// `value` as its raw value.
-    #[inline]
+    #[inline(always)]
     pub fn serialize_raw<T, S>(
         value: &T,
         serializer: S,
@@ -4956,7 +4960,7 @@ pub mod serde {
     }
     /// A raw value, validated through `try_construct`; a rejection is
     /// `MESSAGES.value` and the value.
-    #[inline]
+    #[inline(always)]
     pub fn deserialize_raw<'de, T, D>(
         deserializer: D
     ) -> ::core::result::Result<T, D::Error>
@@ -4971,17 +4975,13 @@ pub mod serde {
             <T::Raw as ::serde::Deserialize<'de>>::deserialize(deserializer)?;
         return match T::try_construct(value) {
             ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
-            ::core::result::Result::Err(_) => ::core::result::Result::Err(
-                <D::Error as ::serde::de::Error>::custom(::core::format_args!(
-                    "{}: {}",
-                    T::MESSAGES.value,
-                    value,
-                )),
-            ),
+            ::core::result::Result::Err(_) => {
+                ::core::result::Result::Err(rejected(T::MESSAGES.value, value))
+            }
         };
     }
     /// A duration as its count.
-    #[inline]
+    #[inline(always)]
     pub fn serialize_count<T, S>(
         value: &T,
         serializer: S,
@@ -4997,7 +4997,7 @@ pub mod serde {
     }
     /// A count, validated through `try_from_count`; a rejection is
     /// `MESSAGES.value` and the count.
-    #[inline]
+    #[inline(always)]
     pub fn deserialize_count<'de, T, D>(
         deserializer: D
     ) -> ::core::result::Result<T, D::Error>
@@ -5009,17 +5009,25 @@ pub mod serde {
             <u64 as ::serde::Deserialize<'de>>::deserialize(deserializer)?;
         return match T::try_from_count(count) {
             ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
-            ::core::result::Result::Err(_) => ::core::result::Result::Err(
-                <D::Error as ::serde::de::Error>::custom(::core::format_args!(
-                    "{}: {}",
-                    T::MESSAGES.value,
-                    count,
-                )),
-            ),
+            ::core::result::Result::Err(_) => {
+                ::core::result::Result::Err(rejected(T::MESSAGES.value, count))
+            }
         };
     }
+    /// A rejection (ADR 0035): the static `message`, then `: ` and the
+    /// `context` read.
+    #[inline(always)]
+    fn rejected<E>(
+        message: &str,
+        context: impl ::core::fmt::Display,
+    ) -> E
+    where
+        E: ::serde::de::Error,
+    {
+        return E::custom(::core::format_args!("{}: {}", message, context));
+    }
     /// `value` as `str`.
-    #[inline]
+    #[inline(always)]
     pub fn serialize_text<T, S>(
         value: &T,
         serializer: S,
@@ -5034,7 +5042,7 @@ pub mod serde {
         );
     }
     /// `value` as its hex digits, or a tuple of its bytes.
-    #[inline]
+    #[inline(always)]
     pub fn serialize_hex<const N: usize, T, S>(
         value: &T,
         serializer: S,
@@ -5065,7 +5073,7 @@ pub mod serde {
     }
     /// Hex digits of either case, or `N` bytes, validated through
     /// `try_construct`.
-    #[inline]
+    #[inline(always)]
     pub fn deserialize_hex<'de, const N: usize, T, D>(
         deserializer: D
     ) -> ::core::result::Result<T, D::Error>
@@ -5091,6 +5099,7 @@ pub mod serde {
         for HexVisitor<N, T>
     {
         type Value = T;
+        #[inline(always)]
         fn expecting(
             &self,
             formatter: &mut ::core::fmt::Formatter<'_>,
@@ -5098,6 +5107,7 @@ pub mod serde {
             return formatter
                 .write_fmt(::core::format_args!("{} hex digits", 2 * N));
         }
+        #[inline(always)]
         fn visit_str<E>(
             self,
             text: &str,
@@ -5108,23 +5118,17 @@ pub mod serde {
             let bytes = match T::decode(text) {
                 ::core::result::Result::Ok(bytes) => bytes,
                 ::core::result::Result::Err(hex::Rejection::Length(count)) => {
-                    return ::core::result::Result::Err(E::custom(
-                        ::core::format_args!(
-                            "{}: {}",
-                            T::MESSAGES.syntax,
-                            count,
-                        ),
+                    return ::core::result::Result::Err(rejected(
+                        T::MESSAGES.syntax,
+                        count,
                     ));
                 }
                 ::core::result::Result::Err(hex::Rejection::Digit(
                     character,
                 )) => {
-                    return ::core::result::Result::Err(E::custom(
-                        ::core::format_args!(
-                            "{}: {}",
-                            T::MESSAGES.hex_digit,
-                            character,
-                        ),
+                    return ::core::result::Result::Err(rejected(
+                        T::MESSAGES.hex_digit,
+                        character,
                     ));
                 }
             };
@@ -5132,11 +5136,9 @@ pub mod serde {
                 ::core::result::Result::Ok(it) => {
                     ::core::result::Result::Ok(it)
                 }
-                ::core::result::Result::Err(_) => {
-                    ::core::result::Result::Err(E::custom(
-                        ::core::format_args!("{}: {}", T::MESSAGES.value, text,),
-                    ))
-                }
+                ::core::result::Result::Err(_) => ::core::result::Result::Err(
+                    rejected(T::MESSAGES.value, text),
+                ),
             };
         }
     }
@@ -5147,12 +5149,14 @@ pub mod serde {
         for BytesVisitor<N, T>
     {
         type Value = T;
+        #[inline(always)]
         fn expecting(
             &self,
             formatter: &mut ::core::fmt::Formatter<'_>,
         ) -> ::core::fmt::Result {
             return formatter.write_fmt(::core::format_args!("{} bytes", N));
         }
+        #[inline(always)]
         fn visit_seq<A>(
             self,
             mut sequence: A,
@@ -5178,6 +5182,7 @@ pub mod serde {
             }
             return admit(bytes);
         }
+        #[inline(always)]
         fn visit_bytes<E>(
             self,
             value: &[u8],
@@ -5197,7 +5202,7 @@ pub mod serde {
     }
     /// Validates bytes read without text; a rejection appends them as
     /// hex.
-    #[inline]
+    #[inline(always)]
     fn admit<const N: usize, T, E>(
         bytes: [u8; N]
     ) -> ::core::result::Result<T, E>
@@ -5207,13 +5212,9 @@ pub mod serde {
     {
         return match T::try_construct(bytes) {
             ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
-            ::core::result::Result::Err(_) => {
-                ::core::result::Result::Err(E::custom(::core::format_args!(
-                    "{}: {}",
-                    T::MESSAGES.value,
-                    hex::HexText(T::encode(&bytes)),
-                )))
-            }
+            ::core::result::Result::Err(_) => ::core::result::Result::Err(
+                rejected(T::MESSAGES.value, hex::HexText(T::encode(&bytes))),
+            ),
         };
     }
     /// How a bitflag reads and writes itself: names in human-readable
@@ -5236,7 +5237,7 @@ pub mod serde {
         /// Whether to use names, in a format that is `human_readable`
         /// or not.
         #[must_use]
-        #[inline]
+        #[inline(always)]
         pub const fn names(
             self,
             human_readable: bool,
@@ -5249,7 +5250,7 @@ pub mod serde {
         }
     }
     /// A flag as its name or its raw value.
-    #[inline]
+    #[inline(always)]
     pub fn serialize_flag<F, S>(
         flag: &F,
         serializer: S,
@@ -5266,7 +5267,7 @@ pub mod serde {
         return ::serde::Serialize::serialize(&flag.raw(), serializer);
     }
     /// A flag by its name, or a raw value that is a flag's.
-    #[inline]
+    #[inline(always)]
     pub fn deserialize_flag<'de, F, D>(
         deserializer: D,
         repr: FlagRepr,
@@ -5300,7 +5301,7 @@ pub mod serde {
         );
     }
     /// A value as its names and hexadecimal bits, or its bits.
-    #[inline]
+    #[inline(always)]
     pub fn serialize_flags<V, S>(
         value: &V,
         serializer: S,
@@ -5321,7 +5322,7 @@ pub mod serde {
     }
     /// A value by its names and hexadecimal bits, or its bits,
     /// validated through `try_construct`.
-    #[inline]
+    #[inline(always)]
     pub fn deserialize_flags<'de, V, D>(
         deserializer: D,
         repr: FlagRepr,
@@ -5342,6 +5343,7 @@ pub mod serde {
     /// A value's names and bits, as `flags::format` writes them.
     struct FlagText<V>(V);
     impl<V: FlagSet> ::core::fmt::Display for FlagText<V> {
+        #[inline(always)]
         fn fmt(
             &self,
             formatter: &mut ::core::fmt::Formatter<'_>,
@@ -5353,12 +5355,14 @@ pub mod serde {
     struct FlagVisitor<F>(::core::marker::PhantomData<F>);
     impl<'de, F: FlagEnum> ::serde::de::Visitor<'de> for FlagVisitor<F> {
         type Value = F;
+        #[inline(always)]
         fn expecting(
             &self,
             formatter: &mut ::core::fmt::Formatter<'_>,
         ) -> ::core::fmt::Result {
             return formatter.write_str("a declared flag name");
         }
+        #[inline(always)]
         fn visit_str<E>(
             self,
             value: &str,
@@ -5382,6 +5386,7 @@ pub mod serde {
     struct FlagsVisitor<V>(::core::marker::PhantomData<V>);
     impl<'de, V: FlagSet> ::serde::de::Visitor<'de> for FlagsVisitor<V> {
         type Value = V;
+        #[inline(always)]
         fn expecting(
             &self,
             formatter: &mut ::core::fmt::Formatter<'_>,
@@ -5390,6 +5395,7 @@ pub mod serde {
                 "a string of flag names and hexadecimal bits separated by |",
             );
         }
+        #[inline(always)]
         fn visit_str<E>(
             self,
             source: &str,
@@ -5401,12 +5407,9 @@ pub mod serde {
             let bits = match flags::parse::<V::Flag>(source) {
                 ::core::result::Result::Ok(bits) => bits,
                 ::core::result::Result::Err(rejection) => {
-                    return ::core::result::Result::Err(E::custom(
-                        ::core::format_args!(
-                            "{}: {}",
-                            rejection.message(),
-                            source,
-                        ),
+                    return ::core::result::Result::Err(rejected(
+                        rejection.message(),
+                        source,
                     ));
                 }
             };
@@ -5415,11 +5418,7 @@ pub mod serde {
                     ::core::result::Result::Ok(it)
                 }
                 ::core::result::Result::Err(_) => ::core::result::Result::Err(
-                    E::custom(::core::format_args!(
-                        "{}: {}",
-                        V::MESSAGES.value,
-                        source,
-                    )),
+                    rejected(V::MESSAGES.value, source),
                 ),
             };
         }

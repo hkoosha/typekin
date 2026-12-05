@@ -21,6 +21,7 @@ use crate::zz_lib::Named as _;
 use crate::zz_methods_bitflag::{
     self,
     BitOps,
+    EnumSite,
     FlagSite,
     FlagTrait,
     IterKind,
@@ -51,6 +52,19 @@ fn flag_enum(variant: Variant) -> TokenStream {
         the set of flags it builds, `Value`.");
     let non_const_doc =
         doc("The iterators over a bitflag enum's variants and values.");
+    let site = EnumSite {
+        visibility: None,
+        konst: None,
+        track_caller: Some(quote! { #[track_caller] }),
+        docs: true,
+        value: quote! { <Self::Value as FlagSet> },
+        output: quote! { Self::Value },
+        raw: raw.clone(),
+        all: quote! { return <Self::Value as FlagSet>::all(); },
+        all_unknown: quote! { <Self::Value as FlagSet>::all_unknown() },
+    };
+    let (all, inserted, delegates) =
+        (site.all(), site.inserted(), site.delegates());
     return quote! {
         #trait_doc
         pub #konst trait FlagEnum: ::core::marker::Copy + 'static
@@ -79,77 +93,11 @@ fn flag_enum(variant: Variant) -> TokenStream {
                 return <Self::Value as FlagSet>::from_bits_retain(self.raw());
             }
 
-            /// Every variant.
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            fn all() -> Self::Value {
-                return <Self::Value as FlagSet>::all();
-            }
+            #all
 
-            /// Both variants.
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            fn inserted(self, that: Self) -> Self::Value {
-                return self.into_value().inserted(that.into_value());
-            }
+            #inserted
 
-            /// `Value::from_bits_retain`.
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            fn from_bits_retain(bits: #raw) -> Self::Value {
-                return <Self::Value as FlagSet>::from_bits_retain(bits);
-            }
-
-            /// `Value::empty`.
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            fn empty() -> Self::Value {
-                return <Self::Value as FlagSet>::empty();
-            }
-
-            /// `Value::all`.
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            fn all_named() -> Self::Value {
-                return <Self::Value as FlagSet>::all();
-            }
-
-            /// `Value::all`.
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            fn all_known() -> Self::Value {
-                return <Self::Value as FlagSet>::all();
-            }
-
-            /// `Value::all_unknown`.
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            fn all_unknown() -> Self::Value {
-                return <Self::Value as FlagSet>::all_unknown();
-            }
-
-            /// `Value::from_bits`.
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            fn from_bits(bits: #raw) -> ::core::option::Option<Self::Value> {
-                return <Self::Value as FlagSet>::from_bits(bits);
-            }
-
-            /// `Value::from_bits_truncate`.
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            fn from_bits_truncate(bits: #raw) -> Self::Value {
-                return <Self::Value as FlagSet>::from_bits_truncate(bits);
-            }
+            #delegates
         }
 
         #non_const_doc

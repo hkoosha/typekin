@@ -595,26 +595,27 @@ mod __reply_payload_limit {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: usize) -> Self {
+            pub(self) const fn _proven(raw: usize) -> Self {
                 debug_assert!(
                     {
                         #[cfg(target_pointer_width = "16")]
-                        let __typekin_domain_valid = (it >= (1));
+                        let __typekin_domain_valid = (raw >= (1));
                         #[cfg(target_pointer_width = "32")]
                         let __typekin_domain_valid =
-                            ((it >= (1)) & (it <= (65535)));
+                            ((raw >= (1)) & (raw <= (65535)));
                         #[cfg(target_pointer_width = "64")]
                         let __typekin_domain_valid =
-                            ((it >= (1)) & (it <= (65535)));
+                            ((raw >= (1)) & (raw <= (65535)));
                         __typekin_domain_valid
                     },
                     "typekin closure proof violated",
                 );
                 return Self({
-                    let value = it;
+                    let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
                         core::panic!("ReplyPayloadLimit: zero cannot be stored")
                     }

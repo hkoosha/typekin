@@ -301,7 +301,7 @@ const fn __typekin_within_residue(
     return rest;
 }
 
-const fn __typekin_within_gcd(
+pub(crate) const fn __typekin_within_gcd(
     left: u128,
     right: u128,
 ) -> u128 {

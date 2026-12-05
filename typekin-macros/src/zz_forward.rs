@@ -3,14 +3,31 @@
 //! functions from the rows; `domain` typing (`domain::int`,
 //! `domain::float`) reads which of them an expression may apply.
 
+use proc_macro2::{
+    Ident,
+    TokenStream,
+};
+use quote::{
+    format_ident,
+    quote,
+};
+
 use crate::domain::closure::{
     ClosureOp,
     Policy,
     Rhs,
 };
 use crate::domain::int::LensKind;
-use crate::zz_lib::ValidationCfg;
-use crate::zz_values::FnName;
+use crate::zz_lib::{
+    Named as _,
+    ValidationCfg,
+};
+use crate::zz_values::{
+    F,
+    FnName,
+    N,
+    Num,
+};
 
 /// One of the forward tables, by name: rows are compared within a table.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -80,6 +97,31 @@ impl CoreFwd {
             _ => Rhs::Shift,
         };
     }
+
+    /// The parameters after the receiver, each a name and a type: `Self`,
+    /// `&Self`, or a type passed through, as `plain` writes it.
+    pub(crate) fn params(
+        &self,
+        plain: impl Fn(Plain) -> TokenStream,
+    ) -> Vec<(Ident, TokenStream)> {
+        return self
+            .args
+            .iter()
+            .map(|it| {
+                return match *it {
+                    Arg::Wrapped(name) => {
+                        (format_ident!("{name}"), quote! { Self })
+                    }
+                    Arg::Ref(name) => {
+                        (format_ident!("{name}"), quote! { &Self })
+                    }
+                    Arg::Plain(name, ty) => {
+                        (format_ident!("{name}"), plain(ty))
+                    }
+                };
+            })
+            .collect();
+    }
 }
 
 /// The functions of `rows` a `domain` applies as lenses, or those it tests
@@ -108,6 +150,17 @@ pub(crate) enum Recv {
     Ref,
     /// Nothing: an associated function, calling the primitive's.
     Assoc,
+}
+
+impl Recv {
+    /// The receiver as a signature declares it; none for `Assoc`.
+    pub(crate) fn receiver(self) -> Option<TokenStream> {
+        return match self {
+            Self::Value => Some(quote! { self }),
+            Self::Ref => Some(quote! { &self }),
+            Self::Assoc => None,
+        };
+    }
 }
 
 /// A parameter after the receiver.
@@ -143,6 +196,48 @@ pub(crate) enum Plain {
     AsciiEscape,
 }
 
+impl Plain {
+    /// The type where every primitive has the same; `None` for those that
+    /// follow the primitive: `Unsigned`, `Signed`, `Bytes`.
+    pub(crate) fn fixed(self) -> Option<TokenStream> {
+        return match self {
+            Self::Bool => Some(quote! { bool }),
+            Self::U32 => Some(quote! { u32 }),
+            Self::I32 => Some(quote! { i32 }),
+            Self::OptionU32 => Some(quote! { ::core::option::Option<u32> }),
+            Self::Category => Some(quote! { ::core::num::FpCategory }),
+            Self::Ordering => Some(quote! { ::core::cmp::Ordering }),
+            Self::AsciiEscape => Some(quote! { ::core::ascii::EscapeDefault }),
+            Self::Unsigned | Self::Signed | Self::Bytes => None,
+        };
+    }
+
+    /// The type for the primitive `prim`.
+    pub(crate) fn concrete(
+        self,
+        prim: Num,
+    ) -> TokenStream {
+        if let Some(fixed) = self.fixed() {
+            return fixed;
+        }
+        let name = match (self, prim) {
+            (Self::Unsigned, Num::Int(int)) => int.unsigned().name(),
+            (Self::Unsigned, Num::Float(F::F032)) => N::U032.name(),
+            (Self::Unsigned, Num::Float(F::F064)) => N::U064.name(),
+            (Self::Signed, Num::Int(int)) => int.signed().name(),
+            (Self::Signed, Num::Float(_)) => {
+                unreachable!("no float row names a signed type")
+            }
+            _ => {
+                let prim = format_ident!("{}", prim.name());
+                return quote! { [u8; ::core::mem::size_of::<#prim>()] };
+            }
+        };
+        let name = format_ident!("{name}");
+        return quote! { #name };
+    }
+}
+
 /// What a forward returns.
 #[derive(Clone, Copy)]
 pub(crate) enum Ret {
@@ -155,6 +250,28 @@ pub(crate) enum Ret {
     Opt,
     /// A tuple of two results, at least one a validated `Self`.
     Pair(RetEl, RetEl),
+}
+
+impl Ret {
+    /// The output type, a type passed through as `plain` writes it.
+    pub(crate) fn output(
+        self,
+        plain: impl Fn(Plain) -> TokenStream,
+    ) -> TokenStream {
+        let el = |it: RetEl| match it {
+            RetEl::Wrap(_) => quote! { Self },
+            RetEl::Bool(_) => quote! { bool },
+        };
+        return match self {
+            Self::Raw(it) => plain(it),
+            Self::Wrap => quote! { Self },
+            Self::Opt => quote! { ::core::option::Option<Self> },
+            Self::Pair(first, second) => {
+                let (first, second) = (el(first), el(second));
+                quote! { (#first, #second) }
+            }
+        };
+    }
 }
 
 /// One result of a `Ret::Pair`, with the name the generated code binds it

@@ -132,9 +132,8 @@ pub(crate) fn ekran(
             &item.ident,
             &item.generics,
             envelope.declared(),
-            attr.lit_name.as_ref(),
-            attr.lit_path.as_ref(),
-            attr.messages(&item.ident, raw).head(Failure::Literal),
+            &attr.lit,
+            &attr.messages(&item.ident, raw),
         )?),
         false => None,
     };
@@ -1869,7 +1868,8 @@ impl Maker {
                     Some(panicking)
                 }
                 else if self.has_proven() {
-                    Some(parse_quote! { Self::_proven })
+                    let proven = self.ctx.names.get(IntegralName::ProvenFn);
+                    Some(parse_quote! { Self::#proven })
                 }
                 else {
                     None
@@ -2017,6 +2017,37 @@ impl Maker {
         return self.construction_by(validation, raw, check, on_invalid);
     }
 
+    /// A constructor named `name` that a proof spares validation
+    /// (`_proven`, `_within`, `_rescaled`): debug builds still check it and
+    /// panic with `violated`, the proof's "typekin … violated" message.
+    /// `doc` explains the proof, and `konst` makes it `const`.
+    pub(crate) fn debug_checked_constructor(
+        &self,
+        name: &Ident,
+        violated: &'static str,
+        doc: TokenStream,
+        konst: bool,
+    ) -> TokenStream {
+        let el = &self.el;
+        let body = self.construction(
+            quote! { raw },
+            Check::DebugOnly(violated),
+            OnInvalid::Panic(violated.to_string()),
+        );
+        let konst = Konst::konst(konst);
+        let track_caller = self.track_write();
+        return quote! {
+            #doc
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            pub(self) #konst fn #name(raw: #el) -> Self {
+                #body
+            }
+        };
+    }
+
     /// `construction`, checking `validation` in place of the type's own:
     /// a `typekin` friend's, which skips what its domain implies. Where the
     /// storage may refuse the value (`StoragePlan::refusable`) and the
@@ -2144,10 +2175,7 @@ impl Maker {
                 return None;
             }
             let domain = self.ctx.cfg.validation.api_resolved()?;
-            let form = domain.values(width).ok()?;
-            let lo = form.pieces.iter().map(|it| it.lo).min()?;
-            let hi = form.pieces.iter().map(|it| it.hi).max()?;
-            return Some((lo, hi));
+            return domain.values(width).ok()?.hull();
         });
     }
 

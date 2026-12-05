@@ -33,7 +33,6 @@ mod __device_uid {
         ::core::fmt::Debug,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
-        ::core::hash::Hash,
     )]
     pub enum DeviceUidError {
         #[doc = r" A `valid` callback rejected these bytes."]
@@ -77,7 +76,6 @@ mod __device_uid {
         ::core::fmt::Debug,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
-        ::core::hash::Hash,
     )]
     pub enum DeviceUidParseError {
         #[doc = " The text has this many characters, all hex digits, not 24."]
@@ -275,7 +273,7 @@ mod __device_uid {
             }
         }
         impl serde::Serialize for DeviceUid {
-            #[inline]
+            #[inline(always)]
             fn serialize<S>(
                 &self,
                 serializer: S,
@@ -306,7 +304,7 @@ mod __device_uid {
             }
         }
         impl<'de> serde::Deserialize<'de> for DeviceUid {
-            #[inline]
+            #[inline(always)]
             fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
             where
                 D: serde::Deserializer<'de>,
@@ -328,12 +326,14 @@ mod __device_uid {
 
         impl<'de> serde::de::Visitor<'de> for HexVisitor {
             type Value = DeviceUid;
+            #[inline(always)]
             fn expecting(
                 &self,
                 formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
                 return formatter.write_str("24 hex digits");
             }
+            #[inline(always)]
             fn visit_str<E>(
                 self,
                 text: &str,
@@ -376,12 +376,14 @@ mod __device_uid {
 
         impl<'de> serde::de::Visitor<'de> for BytesVisitor {
             type Value = DeviceUid;
+            #[inline(always)]
             fn expecting(
                 &self,
                 formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
                 return formatter.write_str("12 bytes");
             }
+            #[inline(always)]
             fn visit_seq<A>(
                 self,
                 mut sequence: A,
@@ -407,6 +409,7 @@ mod __device_uid {
                 }
                 return admit(bytes);
             }
+            #[inline(always)]
             fn visit_bytes<E>(
                 self,
                 value: &[u8],
@@ -423,7 +426,7 @@ mod __device_uid {
                 };
             }
         }
-        #[inline]
+        #[inline(always)]
         fn admit<E>(bytes: [u8; 12]) -> Result<DeviceUid, E>
         where
             E: serde::de::Error,

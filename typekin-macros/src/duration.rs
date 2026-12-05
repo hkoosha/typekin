@@ -32,7 +32,6 @@ use syn::parse::{
     ParseStream,
 };
 use syn::{
-    Fields,
     ItemStruct,
     Path,
     Type,
@@ -43,7 +42,6 @@ use crate::domain::float::MathProvider;
 use crate::domain::syntax::Domain;
 use crate::domain::within::Opaque;
 use crate::integral::items::CLAMP_VIOLATED;
-use crate::integral::rescale::interval_hull;
 use crate::marker_tree;
 use crate::rt::base::{
     BaseParts,
@@ -91,9 +89,11 @@ use crate::zz_lib::{
     lint_scope,
     reject_generics,
     repr_transparent,
-    unit_error,
 };
-use crate::zz_lit::LitMacro;
+use crate::zz_lit::{
+    LitCfg,
+    LitMacro,
+};
 use crate::zz_methods_duration::MathOp;
 use crate::zz_names::{
     NameKey,
@@ -525,10 +525,10 @@ pub(crate) struct Cfg {
     error: zz::ErrorChoice,
     /// `noun = "..."` and `message = "..."`.
     wording: zz::Wording,
-    lit_name: Option<Ident>,
-    lit_path: Option<Path>,
-    /// `rt_path = PATH`: where `with = rt` finds the runtime traits.
-    rt_path: Option<Path>,
+    /// `lit_name` and `lit_path`.
+    lit: LitCfg,
+    /// The runtime of `with = rt`, at `rt_path = PATH` or `::typekin::rt`.
+    rt: Option<Rt>,
 }
 
 impl Debug for Cfg {
@@ -556,13 +556,11 @@ impl HideCfg for Cfg {
 impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut this = Self::default();
+        let mut rt_path = None;
 
         zz::parse_inner(input, zz::Site::Duration, |key, rest| {
             match key {
-                Key::Unit => {
-                    let span = rest.span();
-                    this.unit = Some((zz::parse_choice(rest)?, span));
-                }
+                Key::Unit => this.unit = Some(zz::parse_spanned_choice(rest)?),
                 Key::Domain => this.validation.domain = Some(rest.parse()?),
                 Key::Konst => this.konst = rest.parse()?,
                 Key::Error => this.error = zz::parse_error(rest)?,
@@ -571,9 +569,10 @@ impl Parse for Cfg {
                 }
                 Key::Friend => this.friends = parse_friends(rest)?,
                 Key::HideIn => this.hide_in = rest.parse()?,
-                Key::LitName => this.lit_name = Some(rest.parse()?),
-                Key::LitPath => this.lit_path = Some(rest.parse()?),
-                Key::RtPath => this.rt_path = Some(rest.parse()?),
+                Key::LitName | Key::LitPath => {
+                    return this.lit.parse_attr(key, rest);
+                }
+                Key::RtPath => rt_path = Some(rest.parse::<Path>()?),
                 Key::With => this.settings.parse(rest, true, &GRAMMAR)?,
                 Key::Without => this.settings.parse(rest, false, &GRAMMAR)?,
                 _ => return Ok(false),
@@ -587,11 +586,7 @@ impl Parse for Cfg {
             ));
         }
         this.settings.apply(&mut this.flags);
-        if let Some(path) = &this.rt_path
-            && !this.flags.has(DurationFlag::Rt)
-        {
-            return path.fail("`rt_path` needs `with = rt`");
-        }
+        this.rt = Rt::of(this.flags.has(DurationFlag::Rt), rt_path.as_ref())?;
 
         return Ok(this);
     }
@@ -634,14 +629,6 @@ impl Cfg {
         return self.konst == Konst::Nightly;
     }
 
-    /// The runtime of `with = rt`, at `rt_path` or `::typekin::rt`.
-    fn rt(&self) -> Option<Rt> {
-        return self
-            .flags
-            .has(DurationFlag::Rt)
-            .then(|| Rt::new(self.rt_path.as_ref()));
-    }
-
     fn has(
         &self,
         flag: DurationFlag,
@@ -676,8 +663,10 @@ impl Cfg {
         }
 
         let domain = self.validation.domain.as_ref().expect("resolved above");
-        return match self.validation.highest(N::U064, Width::W64) {
-            Ok(Some(Int::NonNegative(highest))) if highest <= max.into() => {
+        return match self.validation.hull(N::U064, Width::W64) {
+            Ok(Some((_, Int::NonNegative(highest))))
+                if highest <= max.into() =>
+            {
                 Ok(())
             }
             Ok(None) => Ok(()),
@@ -700,25 +689,13 @@ impl Cfg {
     /// generated exactly when the count is validated.
     fn lit_macro(&self) -> syn::Result<bool> {
         let konst = self.konst_value();
-        let enabled = match self.settings.flag(DurationFlag::LitMacro) {
-            Some((true, span)) if !konst => {
-                return span.fail(
-                    "`lit_macro` needs a const `try_from_count`; remove \
-                    `konst = none` or add `without = lit_macro`",
-                );
-            }
-            Some((enabled, _)) => enabled,
-            None => konst && self.validation.has_validation(),
-        };
-        if !enabled {
-            if let Some(name) = &self.lit_name {
-                return name.fail("`lit_name` needs the literal macro");
-            }
-            if let Some(path) = &self.lit_path {
-                return path.fail("`lit_path` needs the literal macro");
-            }
-        }
-        return Ok(enabled);
+        return self.lit.resolve(
+            self.settings.flag(DurationFlag::LitMacro),
+            konst,
+            "`lit_macro` needs a const `try_from_count`; remove `konst = \
+            none` or add `without = lit_macro`",
+            konst && self.validation.has_validation(),
+        );
     }
 
     /// Whether the count is validated: a `domain`, or the implicit bound of
@@ -804,22 +781,19 @@ impl DurationMaker {
 
     /// The static message of `rejection` (ADR 0035): the ingress message
     /// for the count, `{Type}: duration not a whole number of {unit}`, or
-    /// `{Type}: duration longer than u64::MAX {unit}`.
+    /// `{Type}: duration longer than u64::MAX {unit}`; `message = ".."`
+    /// replaces each, as it replaces every ingress rejection.
     fn message(
         &self,
         rejection: Rejection,
     ) -> String {
-        let lead = self.messages.lead();
         let unit = self.unit.name();
-        return match rejection {
-            Rejection::Invalid => self.messages.panic(Failure::Value),
-            Rejection::NotWhole => {
-                format!("{lead}: duration not a whole number of {unit}")
-            }
-            Rejection::TooLong => {
-                format!("{lead}: duration longer than u64::MAX {unit}")
-            }
+        let verdict = match rejection {
+            Rejection::Invalid => return self.messages.panic(Failure::Value),
+            Rejection::NotWhole => format!("not a whole number of {unit}"),
+            Rejection::TooLong => format!("longer than u64::MAX {unit}"),
         };
+        return self.messages.rejection(Failure::Duration, &verdict);
     }
 
     /// `message` and `: `, which the context follows.
@@ -1092,30 +1066,22 @@ impl DurationMaker {
         };
         if self.cfg.unwritten {
             return match explicit {
-                Some(span) => span.fail(
-                    "`domain_consts` publishes the domain, but there is none; \
-                    add a `domain` or remove `with = domain_consts`",
-                ),
+                Some(span) => span.fail(DomainConsts::NO_DOMAIN),
                 None => Ok(None),
             };
         }
 
         let validation = &self.cfg.validation;
-        let mut least = [None; Width::COUNT];
-        let mut greatest = [None; Width::COUNT];
+        let mut hulls = [None; Width::COUNT];
         for width in Width::ALL {
-            let found = validation.lowest(N::U064, width).and_then(|lowest| {
-                return Ok((lowest, validation.highest(N::U064, width)?));
-            });
-            (least[width.index()], greatest[width.index()]) = match found {
-                Ok(found) => found,
+            hulls[width.index()] = match validation.hull(N::U064, width) {
+                Ok(hull) => hull,
                 Err(why) => return self.domain_consts_error(&why, explicit),
             };
         }
         return Ok(Some(DomainConsts::new(
             validation.domain_text(),
-            least,
-            greatest,
+            hulls,
             |count| self.of_count(count_of(count)),
         )));
     }
@@ -1127,22 +1093,10 @@ impl DurationMaker {
         why: &Opaque,
         explicit: Option<Span>,
     ) -> syn::Result<T> {
-        let remedy = match explicit {
-            Some(_) => {
-                "replace `with = domain_consts` by `without = domain_consts`"
-            }
-            None => "add `without = domain_consts`",
-        };
-        let message = format!(
-            "`MIN` and `MAX` need the smallest and the largest valid value at \
-            expansion time, but {}; {remedy}",
-            why.cause(),
-        );
-        let domain = self.cfg.validation.domain.as_ref();
-        return match (explicit, domain) {
-            (Some(span), _) => span.fail(message),
-            (None, Some(domain)) => domain.span.fail(message),
-            (None, None) => Span::call_site().fail(message),
+        let message = DomainConsts::refusal(&why.cause(), explicit.is_some());
+        return match explicit {
+            Some(span) => span.fail(message),
+            None => self.cfg.validation.fail_at(message),
         };
     }
 
@@ -1244,21 +1198,10 @@ impl DurationMaker {
     /// The least and the greatest valid count at each pointer width, where
     /// the domain is one interval; every count without validation.
     fn count_hulls(&self) -> Result<[(u64, u64); Width::COUNT], String> {
-        let mut hulls = [(0, 0); Width::COUNT];
-        for width in Width::ALL {
-            let form = self
-                .cfg
-                .validation
-                .form(N::U064, width)
-                .map_err(|why| why.cause())?;
-            if form.pieces.is_empty() {
-                return Err("the domain admits no value".to_string());
-            }
-            let (least, greatest) = interval_hull(&form)
-                .ok_or_else(|| "the domain is not one interval".to_string())?;
-            hulls[width.index()] = (count_of(least), count_of(greatest));
-        }
-        return Ok(hulls);
+        let hulls = self.cfg.validation.interval_hulls(N::U064, None)?;
+        return Ok(hulls.map(|(least, greatest)| {
+            return (count_of(least), count_of(greatest));
+        }));
     }
 
     /// `from_count_clamped`'s documentation: what it clamps into.
@@ -1313,7 +1256,7 @@ impl DurationMaker {
         &self,
         consts: Option<&DomainConsts>,
     ) -> TokenStream {
-        let Some(rt) = self.cfg.rt()
+        let Some(rt) = self.cfg.rt.as_ref()
         else {
             return TokenStream::new();
         };
@@ -1471,7 +1414,7 @@ impl DurationMaker {
         let konst_value = Konst::konst(self.cfg.konst_value());
         let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
         // Under `rt`, the runtime's `UnitDuration` has every checked form.
-        let checked = self.cfg.rt().is_none().then(|| {
+        let checked = self.cfg.rt.as_ref().is_none().then(|| {
             let doc = op.checked_doc();
             let body =
                 op.checked_body(&count, &quote! { Self::#try_from_count });
@@ -1810,7 +1753,7 @@ impl DurationMaker {
             return TokenStream::new();
         }
         let ty = &self.ty;
-        let (serialized, deserialized) = match self.cfg.rt() {
+        let (serialized, deserialized) = match self.cfg.rt.as_ref() {
             Some(rt) => {
                 let serde = rt.item("serde");
                 (
@@ -1821,32 +1764,7 @@ impl DurationMaker {
             None => self.serde_bodies(),
         };
 
-        return quote! {
-            impl ::serde::Serialize for #ty {
-                #[inline(always)]
-                fn serialize<S>(
-                    &self,
-                    serializer: S,
-                ) -> ::core::result::Result<S::Ok, S::Error>
-                where
-                    S: ::serde::Serializer,
-                {
-                    #serialized
-                }
-            }
-
-            impl<'de> ::serde::Deserialize<'de> for #ty {
-                #[inline(always)]
-                fn deserialize<D>(
-                    deserializer: D,
-                ) -> ::core::result::Result<Self, D::Error>
-                where
-                    D: ::serde::Deserializer<'de>,
-                {
-                    #deserialized
-                }
-            }
-        };
+        return zz::serde_impls(ty, &serialized, Some(&deserialized));
     }
 
     /// The inline bodies of `serialize` and `deserialize`.
@@ -1922,7 +1840,7 @@ impl DurationMaker {
             #visibility mod #module {
                 /// `value` as a valid duration of the type, else the
                 /// rejection with its context.
-                #[inline]
+                #[inline(always)]
                 fn #checked<E>(
                     value: &::core::time::Duration,
                 ) -> ::core::result::Result<super::#ty, E>
@@ -1935,7 +1853,7 @@ impl DurationMaker {
                 }
 
                 /// Writes the count of `value`.
-                #[inline]
+                #[inline(always)]
                 pub fn serialize<S>(
                     value: &::core::time::Duration,
                     serializer: S,
@@ -1951,7 +1869,7 @@ impl DurationMaker {
                 }
 
                 /// Reads a count and validates it.
-                #[inline]
+                #[inline(always)]
                 pub fn deserialize<'de, D>(
                     deserializer: D,
                 ) -> ::core::result::Result<::core::time::Duration, D::Error>
@@ -1968,7 +1886,7 @@ impl DurationMaker {
                 /// The same format for an `Option<Duration>`.
                 pub mod #option {
                     /// Writes the count of a duration, or none.
-                    #[inline]
+                    #[inline(always)]
                     pub fn serialize<S>(
                         value: &::core::option::Option<::core::time::Duration>,
                         serializer: S,
@@ -1991,7 +1909,7 @@ impl DurationMaker {
                     }
 
                     /// Reads a count and validates it, or none.
-                    #[inline]
+                    #[inline(always)]
                     pub fn deserialize<'de, D>(
                         deserializer: D,
                     ) -> ::core::result::Result<
@@ -2049,15 +1967,11 @@ impl DurationMaker {
         let parse = self.cfg.has(DurationFlag::FromStr).then(|| {
             let name = self.names.get(DurationName::ParseError);
             names.push(name.clone());
-            let doc = format!(
-                " Why text did not parse as a [`{}`].",
-                self.ty.unraw()
-            );
-            return unit_error(
+            return zz::unit_parse_error(
                 &name,
                 visibility,
-                &doc,
-                &self.messages.panic(Failure::Parse),
+                &self.ty,
+                &self.messages,
                 self.cfg.konst_value(),
             );
         });
@@ -2080,22 +1994,8 @@ impl DurationMaker {
         visibility: &Visibility,
         rejections: &[Rejection],
     ) -> TokenStream {
-        let derive = derive_attr(quote! {
-            ::core::clone::Clone,
-            ::core::marker::Copy,
-            ::core::fmt::Debug,
-            ::core::cmp::PartialEq,
-            ::core::cmp::Eq
-        });
-        let konst = Konst::konst(self.cfg.konst_value());
-        let doc = format!(" Why a [`{}`] could not be built.", self.ty.unraw());
-        let mut variants = TokenStream::new();
-        let mut messages = TokenStream::new();
-        let mut displays = TokenStream::new();
-        for &rejection in rejections {
+        let arms = rejections.iter().map(|&rejection| {
             let variant = rejection.variant();
-            let message = self.message(rejection);
-            let head = self.head(rejection);
             let (payload, doc, format) = match rejection {
                 Rejection::NotWhole => (
                     quote! { ::core::time::Duration },
@@ -2113,51 +2013,33 @@ impl DurationMaker {
                     quote! { "{}" },
                 ),
             };
-            variants.extend(quote! {
-                #[doc = #doc]
-                #variant(#payload),
-            });
-            messages.extend(quote! { Self::#variant(_) => #message, });
-            displays.extend(quote! {
-                Self::#variant(value) => {
-                    formatter.write_str(#head)?;
+            return zz::ErrorArm {
+                declaration: quote! {
+                    #[doc = #doc]
+                    #variant(#payload),
+                },
+                pattern: quote! { Self::#variant(_) },
+                message: self.message(rejection),
+                display: quote! { Self::#variant(value) },
+                context: Some(quote! {
                     ::core::write!(formatter, #format, value)
-                }
-            });
-        }
-
-        return quote! {
-            #[doc = #doc]
-            #derive
-            #visibility enum #name {
-                #variants
-            }
-
-            impl #name {
+                }),
+            };
+        });
+        return zz::ErrorEnum {
+            name,
+            visibility,
+            doc: &format!(" Why a [`{}`] could not be built.", self.ty.unraw()),
+            derive: Some(zz::error_derive(true)),
+            konst: self.cfg.konst_value(),
+            message_doc: quote! {
                 /// What failed, naming the type and its validation.
-                #[must_use]
-                #[inline(always)]
-                pub #konst fn message(&self) -> &'static str {
-                    return match *self {
-                        #messages
-                    };
-                }
-            }
-
-            impl ::core::fmt::Display for #name {
-                #[inline]
-                fn fmt(
-                    &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
-                ) -> ::core::fmt::Result {
-                    return match *self {
-                        #displays
-                    };
-                }
-            }
-
-            impl ::core::error::Error for #name {}
-        };
+            },
+            debug: None,
+            deref: true,
+            arms: arms.collect(),
+        }
+        .tokens();
     }
 
     /// The literal macro, when generated: `timeout!(500)` checks the count
@@ -2173,9 +2055,8 @@ impl DurationMaker {
             &self.ty,
             &self.item.generics,
             visibility,
-            self.cfg.lit_name.as_ref(),
-            self.cfg.lit_path.as_ref(),
-            self.messages.head(Failure::Literal),
+            &self.cfg.lit,
+            &self.messages,
         )?;
         return Ok(Some(
             lit.constructing_with(self.names.get(DurationName::TryFromCountFn)),
@@ -2257,13 +2138,7 @@ fn count_of(value: Int) -> u64 {
 fn check_field(item: &ItemStruct) -> syn::Result<()> {
     let shape =
         "expected a tuple struct with exactly one `core::time::Duration` field";
-    let field = match &item.fields {
-        Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
-            &fields.unnamed[0]
-        }
-        Fields::Unit => return item.ident.fail(shape),
-        fields => return fields.fail(shape),
-    };
+    let field = zz::sole_field(item, shape)?;
     if !matches!(&field.ty, Type::Path(path) if path.qself.is_none() && is_duration(&path.path))
     {
         return field.ty.fail(shape);

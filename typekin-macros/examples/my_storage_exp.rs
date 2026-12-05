@@ -2035,17 +2035,18 @@ mod __reading {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u32) -> Self {
+            pub(self) const fn _proven(raw: u32) -> Self {
                 debug_assert!(
-                    (it <= (4_000_000_000)),
+                    (raw <= (4_000_000_000)),
                     "typekin closure proof violated",
                 );
                 return Self({
                     let value = {
-                        let raw: u32 = it;
+                        let raw: u32 = raw;
                         !raw
                     };
                     if cfg!(debug_assertions) && value == 0 {
@@ -5534,16 +5535,17 @@ mod __sample {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u32) -> Self {
+            pub(self) const fn _proven(raw: u32) -> Self {
                 debug_assert!(
-                    (it <= (4_000_000_000)),
+                    (raw <= (4_000_000_000)),
                     "typekin closure proof violated",
                 );
                 return Self({
-                    let value: u32 = it;
+                    let value: u32 = raw;
                     #[allow(unused_comparisons)]
                     let held = (0 <= value) & (value <= 4000000000);
                     if cfg!(debug_assertions) && !held {

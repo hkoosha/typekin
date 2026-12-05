@@ -41,6 +41,7 @@ use crate::zz_lib::{
 use crate::zz_runner::{
     MkErr,
     ToCollection,
+    spelled,
 };
 use crate::zz_values::{
     Num,
@@ -448,6 +449,22 @@ impl Friend {
         return self.via.as_ref().unwrap_or_else(|| self.ty.path());
     }
 
+    /// The primitive number `domain_source` names, if any: its domain is
+    /// its whole type.
+    pub(crate) fn domain_primitive(&self) -> Option<Num> {
+        return primitive(self.domain_source());
+    }
+
+    /// The friend as messages name it, without token spacing: its source
+    /// type, followed by `via` and the `via` type where it has one.
+    pub(crate) fn spelled(&self) -> String {
+        let source = spelled(self.ty.path());
+        return match &self.via {
+            Some(via) => format!("{source} via {}", spelled(via)),
+            None => source,
+        };
+    }
+
     /// A friend declared with a conversion and no capability: generated
     /// code only checks that the conversion exists.
     pub(crate) fn is_check_only(&self) -> bool {
@@ -544,17 +561,9 @@ fn parse_via(input: ParseStream) -> syn::Result<Option<Path>> {
     return input.parse::<Path>().map(Some);
 }
 
-/// A path as written, without token spacing.
-fn written(path: &Path) -> String {
-    return path.to_token_stream().to_string().replace(' ', "");
-}
-
-/// Whether `path` names a primitive number type.
-fn is_primitive(path: &Path) -> bool {
-    return path
-        .get_ident()
-        .and_then(|it| Num::of(it.to_string()))
-        .is_some();
+/// The primitive number type `path` names, if any.
+pub(crate) fn primitive(path: &Path) -> Option<Num> {
+    return path.get_ident().and_then(|it| Num::of(it.to_string()));
 }
 
 /// Takes `key`'s friend out of `friends` (else `key` itself), edits it, and
@@ -592,12 +601,12 @@ pub(crate) fn check_via(friends: &BTreeSet<Friend>) -> syn::Result<()> {
             return conversion.fail(format!(
                 "`via` names the conversion: the friend converts into `{}` \
                 with `Into`; write `_({}) via {}`",
-                written(via),
-                written(path),
-                written(via),
+                spelled(via),
+                spelled(path),
+                spelled(via),
             ));
         }
-        if is_primitive(path) {
+        if primitive(path).is_some() {
             return via.fail(
                 "a primitive friend has a domain of its own; remove `via`",
             );
@@ -633,11 +642,10 @@ pub(crate) fn check_within(friends: &BTreeSet<Friend>) -> syn::Result<()> {
             continue;
         };
         if let Some(conversion) = &friend.conv {
-            let source = friend.ty.path().to_token_stream().to_string();
             return conversion.fail(format!(
                 "`{}` converts through the source's raw value; write `_({})`",
                 capability.name(),
-                source.replace(' ', "")
+                spelled(friend.ty.path())
             ));
         }
     }
@@ -655,8 +663,7 @@ pub(crate) fn check_typekin(friends: &BTreeSet<Friend>) -> syn::Result<()> {
         else {
             continue;
         };
-        let path = friend.domain_source();
-        if is_primitive(path) {
+        if friend.domain_primitive().is_some() {
             return marker.fail(
                 "a primitive friend's domain is its whole type; remove \
                 `typekin`",
@@ -666,7 +673,7 @@ pub(crate) fn check_typekin(friends: &BTreeSet<Friend>) -> syn::Result<()> {
             return conversion.fail(format!(
                 "a `typekin` friend converts through the source's raw value; \
                 write `_({})`",
-                written(friend.ty.path())
+                spelled(friend.ty.path())
             ));
         }
         if friend.has(Capability::Within) {

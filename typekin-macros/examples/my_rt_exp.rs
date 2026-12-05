@@ -214,16 +214,17 @@ mod __port {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u16) -> Self {
+            pub(self) const fn _proven(raw: u16) -> Self {
                 debug_assert!(
-                    ((it >= (1)) & (it <= (1023))),
+                    ((raw >= (1)) & (raw <= (1023))),
                     "typekin closure proof violated",
                 );
                 return Self({
-                    let value = it;
+                    let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Port: zero cannot be stored")
                     }
@@ -2375,15 +2376,16 @@ mod __retries {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u8) -> Self {
+            pub(self) const fn _proven(raw: u8) -> Self {
                 debug_assert!(
-                    ((it >= (1)) & (it <= (10))),
+                    ((raw >= (1)) & (raw <= (10))),
                     "typekin closure proof violated",
                 );
-                return Self(match __RetriesStorage::__typekin_store(it) {
+                return Self(match __RetriesStorage::__typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Retries: value outside the stored range")
@@ -3196,15 +3198,16 @@ mod __ticket {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u8) -> Self {
+            pub(self) const fn _proven(raw: u8) -> Self {
                 debug_assert!(
-                    ((it >= (1)) & (it <= (3))),
+                    ((raw >= (1)) & (raw <= (3))),
                     "typekin closure proof violated",
                 );
-                return Self(match __TicketStorage::__typekin_store(it) {
+                return Self(match __TicketStorage::__typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Ticket: value outside the stored range")

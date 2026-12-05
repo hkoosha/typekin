@@ -21,7 +21,6 @@ use syn::parse::{
 };
 use syn::spanned::Spanned;
 use syn::{
-    Fields,
     ItemStruct,
     LitBool,
     LitStr,
@@ -85,7 +84,10 @@ use crate::zz_lib::{
     reject_generics,
     repr_transparent,
 };
-use crate::zz_lit::LitMacro;
+use crate::zz_lit::{
+    LitCfg,
+    LitMacro,
+};
 use crate::zz_names::{
     NameKey,
     Names,
@@ -94,6 +96,7 @@ use crate::zz_names::{
 use crate::zz_runner::{
     MkErr,
     ToCollection,
+    spelled,
 };
 use crate::zz_values::FnName;
 use crate::{
@@ -312,11 +315,7 @@ impl TextValidation {
         return match self {
             Self::None => None,
             Self::Callbacks(callbacks) => {
-                let paths = callbacks
-                    .iter()
-                    .map(|it| it.path.clone())
-                    .collect::<Vec<_>>();
-                Some(format!("rejected by {}", zz::callback_names(&paths)))
+                Some(zz::rejected_by(callbacks.iter().map(|it| &it.path)))
             }
             Self::Values(values) => {
                 let values = values
@@ -397,32 +396,33 @@ impl ErrorVariant {
         };
     }
 
-    /// The `Display` arm: the message, then `: ` and the context.
-    fn display(&self) -> TokenStream {
-        let (name, message) = (&self.name, &self.message);
-        let head = format!("{message}: ");
-        return match &self.payload {
-            Payload::Length => quote! {
-                Self::#name { length } => {
-                    formatter.write_str(#head)?;
-                    ::core::fmt::Display::fmt(length, formatter)
-                }
-            },
-            Payload::Character => quote! {
-                Self::#name { character, .. } => {
-                    formatter.write_str(#head)?;
+    /// The variant as the shared error emitter takes it: `Display` writes
+    /// the message, then `: ` and the context.
+    fn arm(&self) -> zz::ErrorArm {
+        let name = &self.name;
+        let (display, context) = match &self.payload {
+            Payload::Length => (
+                quote! { Self::#name { length } },
+                Some(quote! { ::core::fmt::Display::fmt(length, formatter) }),
+            ),
+            Payload::Character => (
+                quote! { Self::#name { character, .. } },
+                Some(quote! {
                     ::core::fmt::Display::fmt(&character.escape_debug(), formatter)
-                }
-            },
-            Payload::Foreign(_) => quote! {
-                Self::#name(inner) => {
-                    formatter.write_str(#head)?;
-                    ::core::write!(formatter, "{}", inner)
-                }
-            },
-            Payload::None => quote! {
-                Self::#name => formatter.write_str(#message),
-            },
+                }),
+            ),
+            Payload::Foreign(_) => (
+                quote! { Self::#name(inner) },
+                Some(quote! { ::core::write!(formatter, "{}", inner) }),
+            ),
+            Payload::None => (quote! { Self::#name }, None),
+        };
+        return zz::ErrorArm {
+            declaration: self.declaration(),
+            pattern: quote! { Self::#name { .. } },
+            message: self.message.clone(),
+            display,
+            context,
         };
     }
 
@@ -481,12 +481,10 @@ pub(crate) struct Cfg {
     /// assertions, `strict` checks index arguments before a `String`
     /// operation would panic on them; `None` is `invariant`.
     pub(crate) enforcement: Option<(Enforcement, Span)>,
-    /// `rt_path = PATH`: where `with = rt` finds the runtime traits.
-    rt_path: Option<Path>,
-    /// `lit_name = ident`: overrides the literal macro's name.
-    lit_name: Option<Ident>,
-    /// `lit_path = crate::…::Type`: the path the literal macro expands to.
-    lit_path: Option<Path>,
+    /// The runtime of `with = rt`, at `rt_path = PATH` or `::typekin::rt`.
+    rt: Option<Rt>,
+    /// `lit_name` and `lit_path`.
+    lit: LitCfg,
 }
 
 impl Cfg {
@@ -611,14 +609,10 @@ impl Cfg {
             .into_iter()
             .map(|it| it.name().to_string())
             .collect::<Vec<_>>();
-        let callbacks = self
-            .validation
-            .callbacks()
-            .iter()
-            .map(|it| it.path.clone())
-            .collect::<Vec<_>>();
+        let callbacks = self.validation.callbacks();
         if !callbacks.is_empty() {
-            rejecting.push(zz::callback_names(&callbacks));
+            rejecting
+                .push(zz::callback_names(callbacks.iter().map(|it| &it.path)));
         }
         let rejecting = (!rejecting.is_empty())
             .then(|| format!("rejected by {}", rejecting.join(", ")));
@@ -633,24 +627,15 @@ impl Cfg {
             .map_or(Enforcement::Invariant, |(it, _)| it);
     }
 
-    /// The runtime of `with = rt`, at `rt_path` or `::typekin::rt`.
-    pub(crate) fn rt(&self) -> Option<Rt> {
-        return self
-            .flags
-            .has(TextFlag::Rt)
-            .then(|| Rt::new(self.rt_path.as_ref()));
-    }
-
-    /// `rt_path` only says where `with = rt` finds the runtime; under `rt`,
-    /// the reads are as `const` as `Text`'s impl (`konst_rt`). Removals are
-    /// `TextMaker::make_forwards`'s, which knows the owner.
-    fn check_rt(&self) -> syn::Result<()> {
-        if let Some(path) = &self.rt_path
-            && !self.flags.has(TextFlag::Rt)
-        {
-            return path.fail("`rt_path` needs `with = rt`");
-        }
-        if !self.flags.has(TextFlag::Rt) {
+    /// `rt_path` (`path`) only says where `with = rt` finds the runtime;
+    /// under `rt`, the reads are as `const` as `Text`'s impl (`konst_rt`).
+    /// Removals are `TextMaker::make_forwards`'s, which knows the owner.
+    fn settle_rt(
+        &mut self,
+        path: Option<&Path>,
+    ) -> syn::Result<()> {
+        self.rt = Rt::of(self.flags.has(TextFlag::Rt), path)?;
+        if self.rt.is_none() {
             return Ok(());
         }
         return check_runtime_konsts(
@@ -667,38 +652,27 @@ impl Cfg {
     /// `FromStr`, which is not.
     fn lit_macro(&self) -> syn::Result<bool> {
         let konst = self.konst_for(&[Konsts::TextAccess]);
-        let enabled = match self.settings.flag(TextFlag::LitMacro) {
-            Some((true, span)) if !konst => {
-                return span.fail(
-                    "`lit_macro` needs a const literal check \
-                    (`konst_text_access`); remove `konst = none` or add \
-                    `without = lit_macro`",
-                );
-            }
-            Some((true, span)) if self.constraints.parsed.is_some() => {
-                return span.fail(
-                    "`lit_macro` checks the literal in a `const`, and \
-                    `parsed` calls `FromStr`, which is not const; remove \
-                    `with = lit_macro`",
-                );
-            }
-            Some((enabled, _)) => enabled,
-            None => {
-                konst
-                    && self.has_validation()
-                    && self.validation.callbacks().is_empty()
-                    && self.constraints.parsed.is_none()
-            }
-        };
-        if !enabled {
-            if let Some(name) = &self.lit_name {
-                return name.fail("`lit_name` needs the literal macro");
-            }
-            if let Some(path) = &self.lit_path {
-                return path.fail("`lit_path` needs the literal macro");
-            }
+        let explicit = self.settings.flag(TextFlag::LitMacro);
+        if let Some((true, span)) = explicit
+            && konst
+            && self.constraints.parsed.is_some()
+        {
+            return span.fail(
+                "`lit_macro` checks the literal in a `const`, and `parsed` \
+                calls `FromStr`, which is not const; remove `with = \
+                lit_macro`",
+            );
         }
-        return Ok(enabled);
+        return self.lit.resolve(
+            explicit,
+            konst,
+            "`lit_macro` needs a const literal check (`konst_text_access`); \
+            remove `konst = none` or add `without = lit_macro`",
+            konst
+                && self.has_validation()
+                && self.validation.callbacks().is_empty()
+                && self.constraints.parsed.is_none(),
+        );
     }
 
     /// The `Default` typekin generates. `#[derive(Default)]` builds `""`
@@ -794,9 +768,8 @@ impl Cfg {
             error: zz::ErrorChoice::Unit,
             wording: zz::Wording::default(),
             enforcement: None,
-            rt_path: None,
-            lit_name: None,
-            lit_path: None,
+            rt: None,
+            lit: LitCfg::default(),
         };
     }
 }
@@ -828,6 +801,7 @@ impl HideCfg for Cfg {
 impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut this = Self::new(Konst::default(), true);
+        let mut rt_path = None;
 
         zz::parse_inner(input, zz::Site::Text, |attr, rest| {
             match attr {
@@ -840,8 +814,7 @@ impl Parse for Cfg {
                     return this.wording.parse_attr(attr, rest);
                 }
                 Key::Enforcement => {
-                    let span = rest.span();
-                    this.enforcement = Some((zz::parse_choice(rest)?, span));
+                    this.enforcement = Some(zz::parse_spanned_choice(rest)?);
                 }
                 Key::Valid => {
                     this.check_no_validation(rest)?;
@@ -868,9 +841,10 @@ impl Parse for Cfg {
                     this.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
                 }
                 Key::HideIn => this.hide_in = rest.parse()?,
-                Key::RtPath => this.rt_path = Some(rest.parse()?),
-                Key::LitName => this.lit_name = Some(rest.parse()?),
-                Key::LitPath => this.lit_path = Some(rest.parse()?),
+                Key::RtPath => rt_path = Some(rest.parse::<Path>()?),
+                Key::LitName | Key::LitPath => {
+                    return this.lit.parse_attr(attr, rest);
+                }
                 Key::With => this.settings.parse(rest, true, &GRAMMAR)?,
                 Key::Without => this.settings.parse(rest, false, &GRAMMAR)?,
                 _ => return Ok(false),
@@ -880,7 +854,7 @@ impl Parse for Cfg {
         })?;
         this.settings.apply(&mut this.flags);
         this.constraints.check()?;
-        this.check_rt()?;
+        this.settle_rt(rt_path.as_ref())?;
 
         return Ok(this);
     }
@@ -1010,13 +984,7 @@ impl TextMaker {
         )?;
         let shape_error = "expected a tuple struct with exactly one String, \
             Box<str>, Arc<str>, or &'static str field";
-        let field = match &item.fields {
-            Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
-                &fields.unnamed[0]
-            }
-            Fields::Unit => return item.ident.fail(shape_error),
-            fields => return fields.fail(shape_error),
-        };
+        let field = zz::sole_field(&item, shape_error)?;
         let Some(owner) = TextOwner::of(&field.ty)
         else {
             return field.ty.fail(shape_error);
@@ -1234,14 +1202,8 @@ impl TextMaker {
     /// `Username: value rejected by check`: the callbacks' own message,
     /// beside the other parts of a validation.
     fn callbacks_message(&self) -> String {
-        let paths = self
-            .cfg
-            .validation
-            .callbacks()
-            .iter()
-            .map(|it| it.path.clone())
-            .collect::<Vec<_>>();
-        let verdict = format!("rejected by {}", zz::callback_names(&paths));
+        let callbacks = self.cfg.validation.callbacks();
+        let verdict = zz::rejected_by(callbacks.iter().map(|it| &it.path));
         return self.messages.rejection(Failure::Value, &verdict);
     }
 
@@ -1258,17 +1220,10 @@ impl TextMaker {
         visibility: &syn::Visibility,
         doc: &str,
     ) -> TokenStream {
-        let konst = Konst::konst(self.ingress_konst());
         let variants = self.error_variants();
         let foreign = variants
             .iter()
             .any(|it| matches!(it.payload, Payload::Foreign(_)));
-        let declarations = variants.iter().map(ErrorVariant::declaration);
-        let messages = variants.iter().map(|it| {
-            let (variant, message) = (&it.name, &it.message);
-            return quote! { Self::#variant { .. } => #message, };
-        });
-        let displays = variants.iter().map(ErrorVariant::display);
         let debug = foreign.then(|| {
             let arms = variants.iter().map(ErrorVariant::debug);
             return quote! {
@@ -1284,53 +1239,21 @@ impl TextMaker {
                 }
             };
         });
-        let derive = (!foreign).then(|| {
-            return quote! {
-                #[::core::prelude::v1::derive(
-                    ::core::clone::Clone,
-                    ::core::marker::Copy,
-                    ::core::fmt::Debug,
-                    ::core::cmp::PartialEq,
-                    ::core::cmp::Eq,
-                    ::core::hash::Hash,
-                )]
-            };
-        });
-        return quote! {
-            #[doc = #doc]
-            #derive
-            #visibility enum #name {
-                #(#declarations)*
-            }
-
-            impl #name {
+        return zz::ErrorEnum {
+            name,
+            visibility,
+            doc,
+            derive: (!foreign).then(|| zz::error_derive(true)),
+            konst: self.ingress_konst(),
+            message_doc: quote! {
                 /// What failed, naming the type and the part of its
                 /// validation that rejected the text.
-                #[must_use]
-                #[inline(always)]
-                pub #konst fn message(&self) -> &'static str {
-                    return match self {
-                        #(#messages)*
-                    };
-                }
-            }
-
-            #debug
-
-            impl ::core::fmt::Display for #name {
-                #[inline]
-                fn fmt(
-                    &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
-                ) -> ::core::fmt::Result {
-                    return match self {
-                        #(#displays)*
-                    };
-                }
-            }
-
-            impl ::core::error::Error for #name {}
-        };
+            },
+            debug,
+            deref: false,
+            arms: variants.iter().map(ErrorVariant::arm).collect(),
+        }
+        .tokens();
     }
 
     /// The generated error when it is an enum of what failed.
@@ -1548,7 +1471,7 @@ impl TextMaker {
     /// `TextEdit`, whose `STRICT` says whether its edits test an index
     /// first.
     fn make_rt(&self) -> TokenStream {
-        let Some(rt) = self.cfg.rt()
+        let Some(rt) = self.cfg.rt.as_ref()
         else {
             return TokenStream::new();
         };
@@ -1811,9 +1734,8 @@ impl TextMaker {
             &self.ty,
             &self.item.generics,
             visibility,
-            self.cfg.lit_name.as_ref(),
-            self.cfg.lit_path.as_ref(),
-            self.messages.head(Failure::Literal),
+            &self.cfg.lit,
+            &self.messages,
         )?;
         return Ok(Some(lit.building_with(
             self.names.get(TextName::LiteralCheck),
@@ -1827,7 +1749,7 @@ impl TextMaker {
     /// removal of one is an error naming its trait.
     fn make_forwards(&self) -> syn::Result<TokenStream> {
         let removals = self.cfg.settings.removals();
-        if self.cfg.rt().is_some() && removals.first_span().is_none() {
+        if self.cfg.rt.as_ref().is_some() && removals.first_span().is_none() {
             return Ok(TokenStream::new());
         }
         let ty = &self.ty;
@@ -1843,7 +1765,7 @@ impl TextMaker {
                 .find(|it| (it.form, it.name) == (form, function))
                 .map(|it| (form, function, span, it.group));
         });
-        if self.cfg.rt().is_some()
+        if self.cfg.rt.as_ref().is_some()
             && let Some((form, function, span, group)) = held
         {
             return span.fail(format!(
@@ -2335,7 +2257,7 @@ impl TextMaker {
             .typekin_friends()
             .map(|friend| {
                 let source = self.friend_type(friend);
-                let written = source.to_string().replace(' ', "");
+                let written = spelled(&source);
                 let arms = TextOwner::all()
                     .filter(|it| !it.converts_to(self.owner))
                     .map(|owner| {
@@ -2430,7 +2352,7 @@ impl TextMaker {
         let lax = zz::panic_with(&format!(
             "{} uses enforcement = lax and publishes no domain; remove \
             typekin",
-            source.to_string().replace(' ', ""),
+            spelled(&source),
         ));
         let same = same_fn();
         let implied = match &self.cfg.validation {
@@ -2789,7 +2711,7 @@ impl TextMaker {
 
     /// `Serialize` as `str`; for an owner built from a `&str`,
     /// `Deserialize`, which reads a `String`, validates it, and converts it
-    /// to the owner (`make_deserialize`).
+    /// to the owner (`deserialize_body`).
     fn make_serde(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::Serde) {
             return TokenStream::new();
@@ -2798,7 +2720,7 @@ impl TextMaker {
         let as_str = self.owner.as_str(&quote! { self.0 });
         // Under `rt`, writing is the runtime's; reading stays here, which
         // validates the `String` before it gives it away.
-        let serialized = match self.cfg.rt() {
+        let serialized = match self.cfg.rt.as_ref() {
             Some(rt) => {
                 let serde = rt.item("serde");
                 quote! { return #serde::serialize_text(self, serializer); }
@@ -2810,37 +2732,20 @@ impl TextMaker {
                 );
             },
         };
-        let deserialize = self.make_deserialize();
-
-        return quote! {
-            impl ::serde::Serialize for #ty {
-                #[inline(always)]
-                fn serialize<S>(
-                    &self,
-                    serializer: S,
-                ) -> ::core::result::Result<S::Ok, S::Error>
-                where
-                    S: ::serde::Serializer,
-                {
-                    #serialized
-                }
-            }
-
-            #deserialize
-        };
+        let deserialized = self.deserialize_body();
+        return zz::serde_impls(ty, &serialized, deserialized.as_ref());
     }
 
-    /// `Deserialize`, for an owner built from a `&str`: it reads a `String`
-    /// (never borrowing, so Serde's `rc` feature is not needed), validates
-    /// it, and converts it to the owner. A rejection by a `valid` callback
-    /// or a literal domain is the type's `Value` message, the string, and
-    /// a callback's reason, in that order (ADR 0035); one by a declarative
-    /// constraint or `parsed` is the error's `Display`: that part's
-    /// message, then the length, the character, or the `FromStr` error
-    /// (ADR 0045, ADR 0046).
-    fn make_deserialize(&self) -> Option<TokenStream> {
+    /// `Deserialize`'s body, for an owner built from a `&str`: it reads a
+    /// `String` (never borrowing, so Serde's `rc` feature is not needed),
+    /// validates it, and converts it to the owner. A rejection by a `valid`
+    /// callback or a literal domain is the type's `Value` message, the
+    /// string, and a callback's reason, in that order (ADR 0035); one by a
+    /// declarative constraint or `parsed` is the error's `Display`: that
+    /// part's message, then the length, the character, or the `FromStr`
+    /// error (ADR 0045, ADR 0046).
+    fn deserialize_body(&self) -> Option<TokenStream> {
         let owned = self.owner.of_string(self.cfg.std, &quote! { value })?;
-        let ty = &self.ty;
         let ty_string = &self.ty_string;
         let custom = quote! { <D::Error as ::serde::de::Error>::custom };
         let deserialized = match self.cfg.reports_parts() {
@@ -2909,21 +2814,11 @@ impl TextMaker {
         };
 
         return Some(quote! {
-            impl<'de> ::serde::Deserialize<'de> for #ty {
-                #[inline(always)]
-                fn deserialize<D>(
-                    deserializer: D,
-                ) -> ::core::result::Result<Self, D::Error>
-                where
-                    D: ::serde::Deserializer<'de>,
-                {
-                    let value =
-                        <#ty_string as ::serde::Deserialize<'de>>::
-                            deserialize(deserializer)?;
+            let value =
+                <#ty_string as ::serde::Deserialize<'de>>::
+                    deserialize(deserializer)?;
 
-                    #deserialized
-                }
-            }
+            #deserialized
         });
     }
 

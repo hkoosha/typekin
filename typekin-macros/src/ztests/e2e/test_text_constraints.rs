@@ -472,10 +472,10 @@ mod messages {
     }
 
     #[test]
-    fn error_without_foreign_payload_is_copy_and_hash() {
+    fn error_without_foreign_payload_is_copy_and_eq_without_hash() {
         accepts_copy::<DisplayNameError>();
-        accepts_hash::<DisplayNameError>();
         accepts_eq::<DisplayNameError>();
+        assert_not_impl!(DisplayNameError: core::hash::Hash);
     }
 
     #[test]

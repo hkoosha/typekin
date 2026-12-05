@@ -2208,12 +2208,13 @@ mod __channel {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u16) -> Self {
-                debug_assert!((it <= (255)), "typekin closure proof violated",);
-                return Self(match __ChannelStorage::__typekin_store(it) {
+            pub(self) const fn _proven(raw: u16) -> Self {
+                debug_assert!((raw <= (255)), "typekin closure proof violated",);
+                return Self(match __ChannelStorage::__typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Channel: value outside the stored range")
@@ -3954,7 +3955,7 @@ mod __percent {
             }
             return rest;
         }
-        const fn __typekin_within_gcd(
+        pub(crate) const fn __typekin_within_gcd(
             left: u128,
             right: u128,
         ) -> u128 {
@@ -6156,12 +6157,13 @@ mod __percent {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u8) -> Self {
-                debug_assert!((it <= (100)), "typekin closure proof violated",);
-                return Self(match __PercentStorage::__typekin_store(it) {
+            pub(self) const fn _proven(raw: u8) -> Self {
+                debug_assert!((raw <= (100)), "typekin closure proof violated",);
+                return Self(match __PercentStorage::__typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
@@ -9641,12 +9643,13 @@ mod __digit {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u8) -> Self {
-                debug_assert!((it <= (9)), "typekin closure proof violated",);
-                return Self(match __DigitStorage::__typekin_store(it) {
+            pub(self) const fn _proven(raw: u8) -> Self {
+                debug_assert!((raw <= (9)), "typekin closure proof violated",);
+                return Self(match __DigitStorage::__typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Digit: value outside the stored range")

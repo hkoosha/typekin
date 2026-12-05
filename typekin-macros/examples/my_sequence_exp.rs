@@ -5947,13 +5947,14 @@ mod __non_zero_serial {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u32) -> Self {
-                debug_assert!((it >= (1)), "typekin closure proof violated",);
+            pub(self) const fn _proven(raw: u32) -> Self {
+                debug_assert!((raw >= (1)), "typekin closure proof violated",);
                 return Self(core::num::Wrapping({
-                    let value = it;
+                    let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
                         core::panic!("NonZeroSerial: zero cannot be stored")
                     }

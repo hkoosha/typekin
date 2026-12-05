@@ -117,6 +117,7 @@ pub(crate) const RUNTIME_FAILURES: &[RuntimeFailure] = &[
 
 /// The runtime a wrapper implements: `rt_path`, else `typekin`'s
 /// re-export of `typekin-rt`.
+#[derive(Clone)]
 pub(crate) struct Rt {
     path: TokenStream,
 }
@@ -148,16 +149,38 @@ pub(crate) struct DomainConsts {
 }
 
 impl DomainConsts {
-    /// The constants of `domain`, with the `least` and the `greatest`
-    /// valid value at each pointer width (`None` where the domain admits
-    /// nothing there), each written by `build` once per distinct value.
-    pub(crate) fn new<T: PartialEq>(
+    /// Why an explicit `with = domain_consts` has nothing to publish.
+    pub(crate) const NO_DOMAIN: &str = "`domain_consts` publishes the \
+        domain, but there is none; add a `domain` or remove `with = \
+        domain_consts`";
+
+    /// Why `MIN` and `MAX` cannot be found: `cause`, then the remedy for
+    /// the flag as set (`explicit`: `with = domain_consts`).
+    pub(crate) fn refusal(
+        cause: &str,
+        explicit: bool,
+    ) -> String {
+        let remedy = match explicit {
+            true => {
+                "replace `with = domain_consts` by `without = domain_consts`"
+            }
+            false => "add `without = domain_consts`",
+        };
+        return format!(
+            "`MIN` and `MAX` need the smallest and the largest valid value at \
+            expansion time, but {cause}; {remedy}"
+        );
+    }
+
+    /// The constants of `domain`, with the least and the greatest valid
+    /// value at each pointer width (`None` where the domain admits nothing
+    /// there), each written by `build` once per distinct value.
+    pub(crate) fn new<T: Copy + PartialEq>(
         domain: String,
-        least: [Option<T>; Width::COUNT],
-        greatest: [Option<T>; Width::COUNT],
+        hulls: [Option<(T, T)>; Width::COUNT],
         build: impl Fn(T) -> TokenStream,
     ) -> Self {
-        let widths = pointer_width_cfg(|width| least[width.index()].is_some());
+        let widths = pointer_width_cfg(|width| hulls[width.index()].is_some());
         let grouped = |values| {
             return by_width_grouped(values)
                 .into_iter()
@@ -166,8 +189,8 @@ impl DomainConsts {
         };
         return Self {
             domain,
-            least: grouped(least),
-            greatest: grouped(greatest),
+            least: grouped(hulls.map(|it| it.map(|(least, _)| least))),
+            greatest: grouped(hulls.map(|it| it.map(|(_, greatest)| greatest))),
             widths,
         };
     }
@@ -233,12 +256,26 @@ impl DomainConsts {
 }
 
 impl Rt {
-    pub(crate) fn new(path: Option<&Path>) -> Self {
+    fn new(path: Option<&Path>) -> Self {
         let path = match path {
             Some(path) => quote! { #path },
             None => quote! { ::typekin::rt },
         };
         return Self { path };
+    }
+
+    /// The runtime of `with = rt` (`enabled`), at `path` (`rt_path`) or
+    /// `::typekin::rt`; `rt_path` without `with = rt` is an error at it.
+    pub(crate) fn of(
+        enabled: bool,
+        path: Option<&Path>,
+    ) -> syn::Result<Option<Self>> {
+        if let Some(path) = path
+            && !enabled
+        {
+            return path.fail("`rt_path` needs `with = rt`");
+        }
+        return Ok(enabled.then(|| Self::new(path)));
     }
 
     /// `{path}::{name}`.

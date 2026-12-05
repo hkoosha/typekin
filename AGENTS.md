@@ -188,8 +188,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `bool` callback, `Rejected(Reason)`), and carrying a reason or `T::Err` is the one exception to "no `Result` may
   grow". `try_into_*` and `TryInto` keep `()`. No `Result` may grow: a payload is never wider than the raw type, and a
   payload-free error is zero-sized. Each error has `message()` (const like `try_make`), `Display` (`message()`, then `:`
-  and the value or reason), and `core::error::Error`, and is declared beside the item (outside the lint scope) and
-  re-exported under `hide_in`. A path, another type, or a configuration that rejects nothing is an error.
+  and the value or reason), and `core::error::Error`, derives `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` as far as
+  its payload allows (a float drops `Eq`, a foreign payload drops them all) and never `Hash`, and is declared beside the
+  item (outside the lint scope) and re-exported under `hide_in`. A path, another type, or a configuration that rejects
+  nothing is an error.
 - The integral `domain` is a set expression (`(1..12 | 87..) & !{10} & !mul(3)`) with no comparisons and no arithmetic;
   its EBNF grammar, the source of truth, is the module doc of `domain/syntax.rs`. Typekin parses it untyped, resolves it
   where the value type is known (`integral::maker::ekran`, `ekran_with`, `bitflag::Maker::ekran`), folds out-of-range
@@ -630,8 +632,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Parse with `syn`, emit with `quote`, and attach errors to the most relevant input span through the existing
   `MkErr`/runner machinery.
 - Reject duplicate and unknown configuration explicitly. Preserve accepted syntax unless making an intentional breaking
-  change. Do not add compatibility checks, warnings, failures, migration code, or migration diagnostics for prior
-  behavior unless explicitly asked.
+  change, which needs no compatibility of any kind (see "Documentation and change discipline").
 - Every generated function that forwards to a `core` function (text: a `String` method) is built as a `zz_lib::Forward`
   and passes through `Removals::keep`, so `without = fn_<generated name>` removes it (`fn_round_ties_even`,
   `fn_count_ones`, `fn_try_push`). A removal is keyed by `(Form, FnName)`: `fn_try_push` is the `Try` form of `push`,
@@ -673,7 +674,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   boundary table (zz_lit's keyword lists, float constants).
 - Every concept has one owner: a table row, an enum with one name table, or one emitter (ADR 0033). Emitters iterate the
   tables; never add a per-site list or order array beside one. To add
-  - a flag: a variant and its `FlagRow`, plus the category lists it belongs to (`RESTRICTED_MATH_FLAGS`,
+  - a flag: a variant and its `FlagRow`, plus the category lists it belongs to (`RESTRICTED_OPERATORS`,
     `INT_ONLY_FLAGS`, …);
   - a `konst_*` name: a `Konsts` variant and its `KonstRow`;
   - a wrapper-wide key: a `Key` row, a `WrapperWide` field with its `parse_attr` arm, and a `REJECTIONS` row for each
@@ -861,8 +862,12 @@ README change is explicitly requested. Individual `*-expand` targets avoid that 
 - Public generated-API changes require coordinated updates to implementation, parser and consumer tests, and source
   examples and expansions as applicable (expansions only once the user confirms further development is done). Modify
   `README.md` only when the user explicitly asks to change that README.
-- Prefer a clean migration over compatibility aliases or parallel legacy syntax. Remove obsolete parsing and generated
-  paths once callers and tests have moved.
+- Before 1.0.0, typekin offers no backward compatibility, not even between minor releases: assume the crates have no
+  users. Any release may rename or remove syntax, generated items, traits, and messages, or change behavior. Add no code
+  or machinery that detects, diagnoses, or explains such a break, and produce or keep no diagnostic that hints at what
+  changed (former syntax is unknown syntax, not "renamed to …" or "no longer supported"). Migrate cleanly: no
+  compatibility aliases or parallel legacy syntax; remove obsolete parsing and generated paths once callers and tests
+  have moved.
 - An ADR references only what is or will be checked into git: this repository's files and commits (`commit:path` for a
   removed file) and public URLs. Never a gitignored path such as `arena/` or `target/`, a local path such as `/tmp`, an
   agent session or transcript (even one in git history), or a commit of another local repository. A script or data an

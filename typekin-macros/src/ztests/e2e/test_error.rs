@@ -563,3 +563,14 @@ mod unchanged_without_error {
         assert_eq!(narrowed, Err(()));
     }
 }
+
+/// The traits a generated error derives.
+#[cfg(test)]
+mod derives {
+    use super::*;
+
+    #[test]
+    fn zero_sized_error_has_no_hash() {
+        assert_not_impl!(DelayParseError: core::hash::Hash);
+    }
+}

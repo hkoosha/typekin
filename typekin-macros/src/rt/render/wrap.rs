@@ -123,36 +123,11 @@ impl RowMethod<'_> {
         return quote! { <Self::Raw as crate::num::#owner>::#assoc };
     }
 
-    fn receiver(&self) -> Option<TokenStream> {
-        return match self.row.recv {
-            Recv::Value => Some(quote! { self }),
-            Recv::Ref => Some(quote! { &self }),
-            Recv::Assoc => None,
-        };
-    }
-
     fn params(&self) -> Vec<TokenStream> {
-        return self
-            .row
-            .args
-            .iter()
-            .map(|it| {
-                return match it {
-                    Arg::Wrapped(name) => {
-                        let name = format_ident!("{name}");
-                        quote! { #name: Self }
-                    }
-                    Arg::Ref(name) => {
-                        let name = format_ident!("{name}");
-                        quote! { #name: &Self }
-                    }
-                    Arg::Plain(name, it) => {
-                        let name = format_ident!("{name}");
-                        let ty = self.plain(*it);
-                        quote! { #name: #ty }
-                    }
-                };
-            })
+        let params = self.row.params(|it| self.plain(it));
+        return params
+            .into_iter()
+            .map(|(name, ty)| quote! { #name: #ty })
             .collect();
     }
 
@@ -212,19 +187,7 @@ impl RowMethod<'_> {
     }
 
     fn output(&self) -> TokenStream {
-        let el = |it: RetEl| match it {
-            RetEl::Wrap(_) => quote! { Self },
-            RetEl::Bool(_) => quote! { bool },
-        };
-        return match self.row.ret {
-            Ret::Raw(it) => self.plain(it),
-            Ret::Wrap => quote! { Self },
-            Ret::Opt => quote! { ::core::option::Option<Self> },
-            Ret::Pair(first, second) => {
-                let (first, second) = (el(first), el(second));
-                quote! { (#first, #second) }
-            }
-        };
+        return self.row.ret.output(|it| self.plain(it));
     }
 
     fn body(&self) -> TokenStream {
@@ -312,7 +275,7 @@ impl RowMethod<'_> {
         panics: bool,
         body: TokenStream,
     ) -> TokenStream {
-        let receiver = self.receiver().into_iter();
+        let receiver = self.row.recv.receiver().into_iter();
         let params = self.params();
         let bindings = self.bindings();
         let konst = self.variant.nightly() && self.owner.konst;
@@ -531,6 +494,7 @@ fn unit_duration(variant: Variant) -> TokenStream {
         let body = op.checked_body(&count, &try_from_count);
         return quote! {
             #[doc = #doc]
+            #[must_use]
             #[inline(always)]
             fn #name(
                 self,

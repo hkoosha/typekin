@@ -43,6 +43,7 @@ use crate::zz_friend::{
     TryMakeWith,
     any_friend_has,
     emit_protocol,
+    primitive,
     upsert_friend,
 };
 use crate::zz_lib::{
@@ -169,8 +170,7 @@ impl Maker {
         }
 
         let relation = &self.el;
-        let primitive = ty.get_ident().and_then(|it| Num::of(it.to_string()));
-        if let Some(primitive) = primitive
+        if let Some(primitive) = primitive(ty)
             && (matches!(primitive, Num::Int(_))
                 || matches!(self.num, Num::Float(_)))
         {
@@ -508,8 +508,8 @@ impl Maker {
         return self.ctx.names.get(IntegralName::RhsTrait(operator));
     }
 
-    /// Whether `operator`'s `{Op}Rhs` trait and impls are const: its
-    /// assignments, which forward to them, are const exactly when it is.
+    /// Whether `operator` is const: its `{Op}Rhs` trait and impls, its
+    /// checked forms, and its assignments, which forward to them.
     pub(crate) fn rhs_konst(
         &self,
         operator: &OpSpec,
@@ -769,7 +769,7 @@ impl Maker {
         let trait_name = self.rhs_trait(operator.op);
         let checked = format_ident!("{}", operator.checked.name());
         let rhs = self.target.fresh_ident("T");
-        let is_konst = self.ctx.cfg.konst_for(&operator.konsts());
+        let is_konst = self.rhs_konst(operator);
         let konst = Konst::konst(is_konst);
         let bound = Konst::bound(is_konst, quote! { #trait_name #arguments });
         let FnAttrs {
@@ -809,7 +809,7 @@ impl Maker {
         let method = format_ident!("{}", operator.method);
         let operation = format_ident!("{}", operator.trait_name);
         let rhs = self.target.fresh_ident("T");
-        let is_konst = self.ctx.cfg.konst_for(&operator.konsts());
+        let is_konst = self.rhs_konst(operator);
         let konst = Konst::konst(is_konst);
         let bound = Konst::bound(is_konst, quote! { #trait_name #arguments });
         let (impl_generics, where_clause) = self.target.impl_header(
@@ -1100,11 +1100,7 @@ impl Maker {
             return None;
         }
 
-        let make_cfg = friend
-            .ty
-            .path()
-            .get_ident()
-            .and_then(|ident| Num::of(ident.to_string()))
+        let make_cfg = primitive(friend.ty.path())
             .and_then(|source| self.conditional_make.get(&source));
         let seal_cfg = if capabilities.len() == 1 {
             make_cfg.cloned().unwrap_or_default()

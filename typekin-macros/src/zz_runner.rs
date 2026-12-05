@@ -10,6 +10,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
+use quote::ToTokens;
 use syn::Error;
 use syn::spanned::Spanned;
 
@@ -89,6 +90,11 @@ pub(crate) fn snake_case_of(it: &str) -> String {
     }
 
     result
+}
+
+/// Tokens as written, without token spacing: `Option<u8>`, `a::B`.
+pub(crate) fn spelled(tokens: impl ToTokens) -> String {
+    return tokens.to_token_stream().to_string().replace(' ', "");
 }
 
 // ============================================================================

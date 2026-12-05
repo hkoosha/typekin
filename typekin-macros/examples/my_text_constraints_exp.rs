@@ -13,7 +13,6 @@ mod __display_name {
         ::core::fmt::Debug,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
-        ::core::hash::Hash,
     )]
     pub enum DisplayNameError {
         #[doc = " The byte length lies outside `len`."]

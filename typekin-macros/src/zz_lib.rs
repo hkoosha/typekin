@@ -176,6 +176,15 @@ pub(crate) fn parse_choice<T: Named>(input: ParseStream) -> syn::Result<T> {
     };
 }
 
+/// `parse_choice` with the span of its name, for diagnostics at the key's
+/// value.
+pub(crate) fn parse_spanned_choice<T: Named>(
+    input: ParseStream
+) -> syn::Result<(T, Span)> {
+    let span = input.span();
+    return Ok((parse_choice(input)?, span));
+}
+
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Konsts {
     Add,
@@ -496,6 +505,48 @@ pub(crate) fn repr_transparent(enabled: bool) -> Option<TokenStream> {
     return enabled.then(|| quote! { #[repr(transparent)] });
 }
 
+/// `Serialize` for `ty` around `serialize`'s body (of `self` and
+/// `serializer`), and `Deserialize` around `deserialize`'s (of
+/// `deserializer`) where there is one. Every Serde function typekin
+/// generates is `#[inline(always)]`.
+pub(crate) fn serde_impls(
+    ty: &impl ToTokens,
+    serialize: &TokenStream,
+    deserialize: Option<&TokenStream>,
+) -> TokenStream {
+    let deserialize = deserialize.map(|body| {
+        return quote! {
+            impl<'de> ::serde::Deserialize<'de> for #ty {
+                #[inline(always)]
+                fn deserialize<D>(
+                    deserializer: D,
+                ) -> ::core::result::Result<Self, D::Error>
+                where
+                    D: ::serde::Deserializer<'de>,
+                {
+                    #body
+                }
+            }
+        };
+    });
+    return quote! {
+        impl ::serde::Serialize for #ty {
+            #[inline(always)]
+            fn serialize<S>(
+                &self,
+                serializer: S,
+            ) -> ::core::result::Result<S::Ok, S::Error>
+            where
+                S: ::serde::Serializer,
+            {
+                #serialize
+            }
+        }
+
+        #deserialize
+    };
+}
+
 /// What a generated function returns, as far as `#[must_use]` goes.
 #[derive(Clone, Copy)]
 pub(crate) enum Output {
@@ -690,6 +741,9 @@ pub(crate) enum Failure {
     /// A text does not parse as its `parsed = T` (ADR 0046); the verdict
     /// names `T`.
     TextParsed,
+    /// A `Duration` is no whole number of a duration's unit, or holds more
+    /// of them than a `u64` counts (ADR 0047); the verdict says which.
+    Duration,
 }
 
 impl Named for Failure {
@@ -719,6 +773,7 @@ impl Named for Failure {
         (Self::TextLength, "length"),
         (Self::TextCharacter, "character"),
         (Self::TextParsed, "text"),
+        (Self::Duration, "duration"),
     ];
 
     fn index(self) -> usize {
@@ -1013,6 +1068,20 @@ pub(crate) fn reject_needless_error(
     };
 }
 
+/// What a generated error derives as far as its payload allows (ADR
+/// 0035): `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` where `eq` (a
+/// float payload has no `Eq`); never `Hash`.
+pub(crate) fn error_derive(eq: bool) -> TokenStream {
+    let eq = eq.then(|| quote! { ::core::cmp::Eq, });
+    return derive_attr(quote! {
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::fmt::Debug,
+        ::core::cmp::PartialEq,
+        #eq
+    });
+}
+
 /// A zero-sized error with one fixed message (ADR 0035): the layout of
 /// `()`, plus `message()`, `Display` and `core::error::Error`.
 pub(crate) fn unit_error(
@@ -1023,16 +1092,10 @@ pub(crate) fn unit_error(
     konst: bool,
 ) -> TokenStream {
     let konst = Konst::konst(konst);
+    let derive = error_derive(true);
     return quote! {
         #[doc = #doc]
-        #[::core::prelude::v1::derive(
-            ::core::clone::Clone,
-            ::core::marker::Copy,
-            ::core::fmt::Debug,
-            ::core::cmp::PartialEq,
-            ::core::cmp::Eq,
-            ::core::hash::Hash,
-        )]
+        #derive
         #visibility struct #name;
 
         impl #name {
@@ -1056,6 +1119,131 @@ pub(crate) fn unit_error(
 
         impl ::core::error::Error for #name {}
     };
+}
+
+/// `{Type}ParseError`, `FromStr`'s zero-sized error under `error = Name`:
+/// why text did not parse as `ty`, with its `Parse` message.
+pub(crate) fn unit_parse_error(
+    name: &Ident,
+    visibility: &impl ToTokens,
+    ty: &Ident,
+    messages: &Messages,
+    konst: bool,
+) -> TokenStream {
+    let ty = syn::ext::IdentExt::unraw(ty);
+    let doc = format!(" Why text did not parse as a [`{ty}`].");
+    let message = messages.panic(Failure::Parse);
+    return unit_error(name, visibility, &doc, &message, konst);
+}
+
+/// One variant of a generated error enum.
+#[derive(Clone)]
+pub(crate) struct ErrorArm {
+    /// The variant as declared, with its documentation.
+    pub(crate) declaration: TokenStream,
+    /// The pattern `message()` matches it by: `Self::Invalid(_)`.
+    pub(crate) pattern: TokenStream,
+    /// What `message()` returns for it.
+    pub(crate) message: String,
+    /// The pattern `Display` matches it by, binding what `context` reads:
+    /// `Self::Invalid(value)`.
+    pub(crate) display: TokenStream,
+    /// What `Display` writes after the message and `: `; `None` writes the
+    /// message alone.
+    pub(crate) context: Option<TokenStream>,
+}
+
+/// An error enum of `arms` (ADR 0035): `message()`, `Display` (the
+/// message, then `: ` and the arm's context), and `core::error::Error`.
+pub(crate) struct ErrorEnum<'a> {
+    pub(crate) name: &'a Ident,
+    pub(crate) visibility: &'a Visibility,
+    pub(crate) doc: &'a str,
+    /// `error_derive`'s, `None` where the payload allows none.
+    pub(crate) derive: Option<TokenStream>,
+    /// Whether `message()` is `const`.
+    pub(crate) konst: bool,
+    /// The documentation of `message()`.
+    pub(crate) message_doc: TokenStream,
+    /// A hand-written `Debug` impl where nothing is derived.
+    pub(crate) debug: Option<TokenStream>,
+    /// Whether the impls match on `*self` rather than `self`.
+    pub(crate) deref: bool,
+    pub(crate) arms: Vec<ErrorArm>,
+}
+
+impl ErrorEnum<'_> {
+    pub(crate) fn tokens(&self) -> TokenStream {
+        let Self {
+            name,
+            visibility,
+            doc,
+            derive,
+            konst,
+            message_doc,
+            debug,
+            deref,
+            arms,
+        } = self;
+        let konst = Konst::konst(*konst);
+        let scrutinee = match deref {
+            true => quote! { *self },
+            false => quote! { self },
+        };
+        let declarations = arms.iter().map(|it| &it.declaration);
+        let messages = arms.iter().map(|it| {
+            let (pattern, message) = (&it.pattern, &it.message);
+            return quote! { #pattern => #message, };
+        });
+        let displays = arms.iter().map(|it| {
+            let (display, message) = (&it.display, &it.message);
+            let Some(context) = &it.context
+            else {
+                return quote! { #display => formatter.write_str(#message), };
+            };
+            let head = format!("{message}: ");
+            return quote! {
+                #display => {
+                    formatter.write_str(#head)?;
+                    #context
+                }
+            };
+        });
+        return quote! {
+            #[doc = #doc]
+            #derive
+            #visibility enum #name {
+                #(#declarations)*
+            }
+
+            impl #name {
+                #message_doc
+                #[must_use]
+                #[inline(always)]
+                pub #konst fn message(&self) -> &'static str {
+                    return match #scrutinee {
+                        #(#messages)*
+                    };
+                }
+            }
+
+            #debug
+
+            impl ::core::fmt::Display for #name {
+                #[inline]
+                fn fmt(
+                    &self,
+                    formatter: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    return match #scrutinee {
+                        #(#displays)*
+                    };
+                }
+            }
+
+            impl ::core::error::Error for #name {}
+        };
+    }
 }
 
 /// When a constructor evaluates its validation.
@@ -1593,22 +1781,32 @@ impl ValidationCfg {
     /// `None` without validation.
     pub(crate) fn verdict(&self) -> Option<String> {
         let domain = self.domain_text();
-        let callbacks = callback_names(&self.callbacks);
-        return match (domain.is_empty(), callbacks.is_empty()) {
+        let callbacks = self.callbacks.is_empty();
+        return match (domain.is_empty(), callbacks) {
             (true, true) => None,
             (false, true) => Some(format!("not in {domain}")),
-            (true, false) => Some(format!("rejected by {callbacks}")),
-            (false, false) => {
-                Some(format!("not in {domain} or rejected by {callbacks}"))
-            }
+            (true, false) => Some(rejected_by(&self.callbacks)),
+            (false, false) => Some(format!(
+                "not in {domain} or {}",
+                rejected_by(&self.callbacks)
+            )),
         };
     }
 }
 
+/// `rejected by is_even, is_small`: the verdict of `valid` callbacks.
+pub(crate) fn rejected_by<'a>(
+    callbacks: impl IntoIterator<Item = &'a Path>
+) -> String {
+    return format!("rejected by {}", callback_names(callbacks));
+}
+
 /// `is_even, is_small`: each callback by its last segment.
-pub(crate) fn callback_names(callbacks: &[Path]) -> String {
+pub(crate) fn callback_names<'a>(
+    callbacks: impl IntoIterator<Item = &'a Path>
+) -> String {
     return callbacks
-        .iter()
+        .into_iter()
         .filter_map(|it| it.segments.last())
         .map(|it| it.ident.to_string())
         .collect::<Vec<_>>()
@@ -1637,13 +1835,28 @@ impl ValidationCfg {
             || self.non_zero;
     }
 
+    /// Fails with `message` about the validation: at its first callback,
+    /// else at the accepted domain.
+    pub(crate) fn fail_at<T>(
+        &self,
+        message: String,
+    ) -> syn::Result<T> {
+        if let Some(callback) = self.callbacks.first() {
+            return callback.fail(message);
+        }
+        return match self.accepted_domain() {
+            Some(domain) => domain.span.fail(message),
+            None => Span::call_site().fail(message),
+        };
+    }
+
     /// Zero is rejected at every pointer width: exact once resolved; before
     /// that, only when the untyped probe of `refine` or `domain` is
     /// definite.
     pub(crate) fn domain_excludes_zero(&self) -> bool {
         match &self.resolved {
             Some(Resolved::Int(it)) => {
-                return it.excludes(Int::NonNegative(0));
+                return it.excludes_in(|_| Int::NonNegative(0));
             }
             Some(Resolved::Float(_)) => return false,
             None => {}
@@ -1742,6 +1955,21 @@ pub(crate) fn reject_generics(
         return clause.fail(message);
     }
     return Ok(());
+}
+
+/// The one field of a tuple struct, else `shape` (the expected shape) at
+/// the item's name or fields.
+pub(crate) fn sole_field<'a>(
+    item: &'a syn::ItemStruct,
+    shape: &str,
+) -> syn::Result<&'a syn::Field> {
+    return match &item.fields {
+        syn::Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
+            Ok(&fields.unnamed[0])
+        }
+        syn::Fields::Unit => item.ident.fail(shape),
+        fields => fields.fail(shape),
+    };
 }
 
 pub(crate) fn get_concrete_type(

@@ -1,6 +1,5 @@
 use proc_macro2::{
     Ident,
-    Span,
     TokenStream,
 };
 use quote::{
@@ -35,7 +34,6 @@ use crate::zz_lib::{
     fail_on_none,
     panic_with,
 };
-use crate::zz_runner::MkErr;
 use crate::zz_values::{
     Int,
     IntTy,
@@ -404,17 +402,10 @@ impl Maker {
             },
             false => Opaque::callbacks(&validation.callbacks).cause(),
         };
-        let message = format!(
+        return validation.fail_at(format!(
             "`{}` clamps into the domain, but {cause}",
             ProfileKind::Saturating.name(),
-        );
-        if let Some(callback) = validation.callbacks.first() {
-            return callback.fail(message);
-        }
-        return match validation.accepted_domain() {
-            Some(domain) => domain.span.fail(message),
-            None => Span::call_site().fail(message),
-        };
+        ));
     }
 
     /// `spec` on the raw operands under `arithmetic`, panicking where that

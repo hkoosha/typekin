@@ -37,6 +37,7 @@ use crate::zz_lib::{
     Named as _,
     OnInvalid,
     Output,
+    Validation,
 };
 use crate::zz_runner::{
     Merged,
@@ -83,6 +84,60 @@ impl Extreme {
             it if it == ty.min => Self::Min,
             it if it == ty.max => Self::Max,
             it => Self::Value(it),
+        };
+    }
+}
+
+/// What `saturating_next` and `checked_next` return where `next` fails.
+#[derive(Clone, Copy)]
+pub(crate) enum Miss {
+    /// `saturating_next`: `self`.
+    Saturate,
+    /// `checked_next`: `None`.
+    Check,
+}
+
+impl Miss {
+    /// What an invalid successor gives.
+    fn invalid(self) -> OnInvalid {
+        return match self {
+            Self::Saturate => OnInvalid::Else(quote! { self }),
+            Self::Check => OnInvalid::None,
+        };
+    }
+
+    /// The statement that returns the successor, `constructed`.
+    fn found(
+        self,
+        constructed: TokenStream,
+    ) -> TokenStream {
+        return match self {
+            Self::Saturate => quote! { return #constructed; },
+            Self::Check => {
+                quote! { return ::core::option::Option::Some(#constructed); }
+            }
+        };
+    }
+
+    /// The form's documentation, its output, and what a miss returns.
+    fn parts(self) -> (TokenStream, TokenStream, TokenStream) {
+        return match self {
+            Self::Saturate => (
+                quote! {
+                    /// The value after this one, or this one where there is none:
+                    /// at the type's maximum or before a value validation rejects.
+                },
+                quote! { Self },
+                quote! { self },
+            ),
+            Self::Check => (
+                quote! {
+                    /// The value after this one, or `None` where there is none: at
+                    /// the type's maximum or before a value validation rejects.
+                },
+                quote! { ::core::option::Option<Self> },
+                quote! { ::core::option::Option::None },
+            ),
         };
     }
 }
@@ -203,7 +258,14 @@ impl Maker {
                 .has_friend_with(Capability::Within)
                 .then_some(Capability::Within),
         };
-        let of = of.map(|capability| self.fn_conv_of(capability));
+        let of = of.map(|capability| {
+            return self.fn_conv_of(
+                capability,
+                &self.ctx.names.get(IntegralName::OfFn),
+                TokenStream::new(),
+                self.of_panics(capability),
+            );
+        });
         let try_of = self.fn_conv_try_of();
         return quote! {
             #of
@@ -211,11 +273,15 @@ impl Maker {
         };
     }
 
-    /// `of<T>(it: T) -> Self` over the friends of `capability`'s trait,
-    /// whose `make` it calls.
-    fn fn_conv_of(
+    /// `of<T>(it: T) -> Self`, named `name` and documented by `docs`, over
+    /// the friends of `capability`'s trait, whose `make` it calls and may
+    /// panic where `panics`: `of`, and `rescale` over `Rescale`.
+    pub(crate) fn fn_conv_of(
         &self,
         capability: Capability,
+        name: &Ident,
+        docs: TokenStream,
+        panics: bool,
     ) -> TokenStream {
         let ty = &self.ctx.ty;
         let arguments = &self.ctx.arguments;
@@ -228,18 +294,18 @@ impl Maker {
             .expect("integral capabilities have protocol traits");
         let bound = Konst::bound(is_konst, quote! { #what #arguments });
         let parameter = self.target.fresh_ident("T");
-        let fn_of = self.ctx.names.get(IntegralName::OfFn);
         let FnAttrs {
             must_use,
             track_caller,
-        } = FnAttrs::of(self.of_panics(capability), Output::Value);
+        } = FnAttrs::of(panics, Output::Value);
 
         return quote! {
+            #docs
             #must_use
             #[inline(always)]
             #track_caller
             #[allow(private_bounds)]
-            pub #konst fn #fn_of<#parameter>(
+            pub #konst fn #name<#parameter>(
                 it: #parameter,
             ) -> #ty
             where
@@ -396,7 +462,7 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let rt = self.ctx.cfg.rt().is_some();
+        let rt = self.ctx.cfg.rt.as_ref().is_some();
         let el = &self.el;
         let get_raw = &self.ctx.get_raw;
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Map]);
@@ -554,41 +620,38 @@ impl Maker {
             return Ok(TokenStream::new());
         }
 
-        let lowest = match self.extremes(false) {
-            Ok(lowest) => lowest,
+        let lowest = match self.extremes() {
+            Ok(extremes) => extremes.map(|it| it.map(|(lowest, _)| lowest)),
             Err(why) => return self.first_error(&why),
         };
         let name = self.ctx.names.get(IntegralName::FirstConst);
-        return Ok(self.per_width_const(
+        return Ok(self.per_width_self_const(
             &name,
             " The lowest valid value.",
             lowest,
         ));
     }
 
-    /// The lowest (or `highest`) value validation admits at each pointer
+    /// The lowest and the highest value validation admits at each pointer
     /// width, `None` where it admits none; or why it has no form.
     fn extremes(
-        &self,
-        highest: bool,
-    ) -> Result<[Option<Extreme>; Width::COUNT], Opaque> {
+        &self
+    ) -> Result<[Option<(Extreme, Extreme)>; Width::COUNT], Opaque> {
         let repr = self.repr();
         let validation = &self.ctx.cfg.validation;
         let mut extremes = [None; Width::COUNT];
         for width in Width::ALL {
-            let value = match highest {
-                true => validation.highest(repr, width)?,
-                false => validation.lowest(repr, width)?,
-            };
-            extremes[width.index()] =
-                value.map(|it| Extreme::of(it, repr.at(width)));
+            let ty = repr.at(width);
+            extremes[width.index()] = validation
+                .hull(repr, width)?
+                .map(|(lo, hi)| (Extreme::of(lo, ty), Extreme::of(hi, ty)));
         }
         return Ok(extremes);
     }
 
     /// `pub const {name}: Self`, one per distinct value of `values`, behind
     /// the pointer widths that have it, built without validation.
-    fn per_width_const(
+    fn per_width_self_const(
         &self,
         name: &Ident,
         doc: &str,
@@ -614,19 +677,11 @@ impl Maker {
         &self,
         why: &Opaque,
     ) -> syn::Result<T> {
-        let validation = &self.ctx.cfg.validation;
-        let message = format!(
+        return self.ctx.cfg.validation.fail_at(format!(
             "`FIRST` needs the lowest valid value at expansion time, but {}; \
             add `without = first`",
             why.cause(),
-        );
-        if let Some(callback) = validation.callbacks.first() {
-            return callback.fail(message);
-        }
-        return match validation.accepted_domain() {
-            Some(domain) => domain.span.fail(message),
-            None => Span::call_site().fail(message),
-        };
+        ));
     }
 
     /// `DOMAIN`, the domain as written, and `MIN` and `MAX`, the smallest
@@ -651,10 +706,7 @@ impl Maker {
             && validation.float_domain().is_none()
         {
             return match explicit {
-                Some(span) => span.fail(
-                    "`domain_consts` publishes the domain, but there is none; \
-                    add a `domain` or remove `with = domain_consts`",
-                ),
+                Some(span) => span.fail(DomainConsts::NO_DOMAIN),
                 None => Ok(None),
             };
         }
@@ -696,38 +748,20 @@ impl Maker {
         cause: &str,
         explicit: Option<Span>,
     ) -> syn::Result<T> {
-        let validation = &self.ctx.cfg.validation;
-        let remedy = match explicit {
-            Some(_) => {
-                "replace `with = domain_consts` by `without = domain_consts`"
-            }
-            None => "add `without = domain_consts`",
-        };
-        let message = format!(
-            "`MIN` and `MAX` need the smallest and the largest valid value at \
-            expansion time, but {cause}; {remedy}"
-        );
-        if let Some(span) = explicit {
-            return span.fail(message);
-        }
-        if let Some(callback) = validation.callbacks.first() {
-            return callback.fail(message);
-        }
-        return match validation.accepted_domain() {
-            Some(domain) => domain.span.fail(message),
-            None => Span::call_site().fail(message),
+        let message = DomainConsts::refusal(cause, explicit.is_some());
+        return match explicit {
+            Some(span) => span.fail(message),
+            None => self.ctx.cfg.validation.fail_at(message),
         };
     }
 
     /// An integer type's `MIN` and `MAX` at each pointer width that has
     /// them, or why validation has no form.
     fn int_bounds(&self) -> Result<DomainConsts, String> {
-        let lowest = self.extremes(false).map_err(|why| why.cause())?;
-        let highest = self.extremes(true).map_err(|why| why.cause())?;
+        let extremes = self.extremes().map_err(|why| why.cause())?;
         return Ok(DomainConsts::new(
             self.ctx.cfg.validation.domain_text(),
-            lowest,
-            highest,
+            extremes,
             |value| self.construct_self(self.extreme_tokens(value)),
         ));
     }
@@ -747,11 +781,19 @@ impl Maker {
         let saturating =
             cfg.flags.has(IntegralFlag::FnSaturatingNext).then(|| {
                 let name = names.get(IntegralName::SaturatingNextFn);
-                return self.saturating_next_tokens(&name, Site::Inherent);
+                return self.bounded_next_tokens(
+                    &name,
+                    Site::Inherent,
+                    Miss::Saturate,
+                );
             });
         let checked = cfg.flags.has(IntegralFlag::FnCheckedNext).then(|| {
             let name = names.get(IntegralName::CheckedNextFn);
-            return self.checked_next_tokens(&name, Site::Inherent);
+            return self.bounded_next_tokens(
+                &name,
+                Site::Inherent,
+                Miss::Check,
+            );
         });
         return quote! {
             #next
@@ -807,24 +849,27 @@ impl Maker {
         };
     }
 
-    /// `saturating_next`, named `name`: `next`, or `self` where `next`
-    /// would fail. It reads the field, so `self` stays whole for that case.
-    pub(crate) fn saturating_next_tokens(
+    /// `saturating_next` or `checked_next` (`miss`), named `name`: `next`,
+    /// else what `miss` returns where `next` would fail. Its sum is checked
+    /// at every `panic_at` level and an invalid successor is a miss, so it
+    /// never panics on either.
+    pub(crate) fn bounded_next_tokens(
         &self,
         name: &Ident,
         site: Site,
+        miss: Miss,
     ) -> TokenStream {
         let body = self.compute(OpRef::Next { saturating: true });
         let result = match body.fails {
             true => self.construction(
                 quote! { it },
                 Check::Validate,
-                OnInvalid::Else(quote! { self }),
+                miss.invalid(),
             ),
             false => {
                 let constructed =
                     self.constructed(false, Translation::Pass, quote! { it });
-                quote! { return #constructed; }
+                miss.found(constructed)
             }
         };
         let FnAttrs {
@@ -840,78 +885,30 @@ impl Maker {
         );
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
-        let raw = &self.ctx.self_raw;
+        // `saturating_next` reads the field, so `self` stays whole for its
+        // miss.
+        let lhs = match miss {
+            Miss::Saturate => self.ctx.self_raw.clone(),
+            Miss::Check => {
+                let get_raw = &self.ctx.get_raw;
+                quote! { #get_raw(self) }
+            }
+        };
         let el = &self.el;
         let expression = &body.tokens;
+        let (lead, output, missed) = miss.parts();
         return quote! {
-            /// The value after this one, or this one where there is none:
-            /// at the type's maximum or before a value validation rejects.
+            #lead
             #doc
             #must_use
             #[inline(always)]
             #track_caller
-            #visibility #konst fn #name(self) -> Self {
-                let lhs = #raw;
+            #visibility #konst fn #name(self) -> #output {
+                let lhs = #lhs;
                 let rhs: #el = 1;
                 let ::core::option::Option::Some(it) = #expression
                 else {
-                    return self;
-                };
-                #result
-            }
-        };
-    }
-
-    /// `checked_next`, named `name`: `next` as an `Option`, `None` where
-    /// `next` would fail. Its sum is checked at every `panic_at` level and
-    /// an invalid successor is `None`, so it never panics on either.
-    pub(crate) fn checked_next_tokens(
-        &self,
-        name: &Ident,
-        site: Site,
-    ) -> TokenStream {
-        let body = self.compute(OpRef::Next { saturating: true });
-        let result = match body.fails {
-            true => self.construction(
-                quote! { it },
-                Check::Validate,
-                OnInvalid::None,
-            ),
-            false => {
-                let constructed =
-                    self.constructed(false, Translation::Pass, quote! { it });
-                quote! { return ::core::option::Option::Some(#constructed); }
-            }
-        };
-        let FnAttrs {
-            must_use,
-            track_caller,
-        } = FnAttrs::of(
-            self.form_panics(body.panics, body.fails, Translation::Pass),
-            Output::Value,
-        );
-        let doc = self.proof_doc(
-            self.ctx.cfg.validation.has_validation() && !body.fails,
-            || self.next_proven(),
-        );
-        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
-        let (visibility, konst, must_use) = site.decorations(konst, must_use);
-        let get_raw = &self.ctx.get_raw;
-        let el = &self.el;
-        let expression = &body.tokens;
-        return quote! {
-            /// The value after this one, or `None` where there is none: at
-            /// the type's maximum or before a value validation rejects.
-            #doc
-            #must_use
-            #[inline(always)]
-            #track_caller
-            #visibility #konst fn #name(self) -> ::core::option::Option<Self> {
-                let lhs = #get_raw(self);
-                let rhs: #el = 1;
-                let ::core::option::Option::Some(it) = #expression
-                else {
-                    return ::core::option::Option::None;
+                    return #missed;
                 };
                 #result
             }
@@ -1243,6 +1240,17 @@ impl Maker {
     /// `try_make(it)`'s `#[track_caller]` and body, which the runtime's
     /// `Typekin::try_construct` shares.
     pub(crate) fn try_make_body(&self) -> (Option<TokenStream>, TokenStream) {
+        return self.try_make_body_by(|| {
+            return self.ctx.cfg.validation.emit(&quote! { it });
+        });
+    }
+
+    /// `try_make_body`, checking `validation` in place of the type's own
+    /// (`construction_by`).
+    fn try_make_body_by(
+        &self,
+        validation: impl FnOnce() -> Validation,
+    ) -> (Option<TokenStream>, TokenStream) {
         if !self.ctx.cfg.validation.has_validation() {
             let fp_or_panic = &self.ctx.fp_or_panic;
             let FnAttrs { track_caller, .. } =
@@ -1255,7 +1263,8 @@ impl Maker {
             );
         }
 
-        let body = self.construction(
+        let body = self.construction_by(
+            validation(),
             quote! { it },
             Check::Validate,
             OnInvalid::Err(self.rejected(quote! { it })),
@@ -1281,8 +1290,24 @@ impl Maker {
             return TokenStream::new();
         }
 
+        let name = self.ctx.names.get(IntegralName::OrPanic);
+        return self.or_panic_fn(
+            &name,
+            || self.ctx.cfg.validation.emit(&quote! { it }),
+            false,
+        );
+    }
+
+    /// `_or_panic`'s form, named `name`, checking `validation`: the type's
+    /// own, or a `typekin` friend's, which skips what its domain implies
+    /// and is `hidden`.
+    pub(crate) fn or_panic_fn(
+        &self,
+        name: &Ident,
+        validation: impl FnOnce() -> Validation,
+        hidden: bool,
+    ) -> TokenStream {
         let el = &self.el;
-        let or_panic = self.ctx.names.get(IntegralName::OrPanic);
         let konst = Konst::konst(self.ctx.cfg.helper_konst());
         let fails = self.ctx.cfg.validation.has_validation();
         let Some(translation) =
@@ -1291,7 +1316,8 @@ impl Maker {
             return TokenStream::new();
         };
         let body = match translation {
-            Translation::Unwrap => self.construction(
+            Translation::Unwrap => self.construction_by(
+                validation(),
                 quote! { it },
                 Check::Validate,
                 OnInvalid::Panic(self.message(Failure::Value)),
@@ -1308,11 +1334,13 @@ impl Maker {
             self.form_panics(false, fails, translation),
             Output::Value,
         );
+        let hidden = hidden.then(|| quote! { #[doc(hidden)] });
         return quote! {
+            #hidden
             #must_use
             #[inline(always)]
             #track_caller
-            pub(self) #konst fn #or_panic(it: #el) -> Self {
+            pub(self) #konst fn #name(it: #el) -> Self {
                 #body
             }
         };
@@ -1328,12 +1356,29 @@ impl Maker {
         {
             return TokenStream::new();
         }
+        let name = self.ctx.names.get(IntegralName::TryMakeFriendFn);
+        return self.try_make_friend_fn(
+            &name,
+            || self.ctx.cfg.validation.emit(&quote! { it }),
+            false,
+        );
+    }
+
+    /// `_try_make`'s form, named `name`, checking `validation`, `hidden`
+    /// as `or_panic_fn`'s.
+    pub(crate) fn try_make_friend_fn(
+        &self,
+        name: &Ident,
+        validation: impl FnOnce() -> Validation,
+        hidden: bool,
+    ) -> TokenStream {
         let el = &self.el;
         let rejection = self.rejection();
-        let name = self.ctx.names.get(IntegralName::TryMakeFriendFn);
         let konst = Konst::konst(self.ctx.cfg.helper_konst());
-        let (track_caller, body) = self.try_make_body();
+        let (track_caller, body) = self.try_make_body_by(validation);
+        let hidden = hidden.then(|| quote! { #[doc(hidden)] });
         return quote! {
+            #hidden
             #[inline(always)]
             #track_caller
             pub(self) #konst fn #name(
@@ -1349,28 +1394,46 @@ impl Maker {
     /// none (`error = Name`: `Invalid(raw)` and `Arithmetic`). Only emitted
     /// where a failing operator passes its `Result` on.
     pub(crate) fn make_or_err(&self) -> TokenStream {
+        let name = self.ctx.names.get(IntegralName::OrErr);
+        return self.or_err_fn(
+            &name,
+            || self.ctx.cfg.validation.emit(&quote! { it }),
+            false,
+        );
+    }
+
+    /// `_or_err`'s form, named `name`, checking `validation`, `hidden` as
+    /// `or_panic_fn`'s; none where failures are not passed on.
+    pub(crate) fn or_err_fn(
+        &self,
+        name: &Ident,
+        validation: impl FnOnce() -> Validation,
+        hidden: bool,
+    ) -> TokenStream {
         let Some(failure) = &self.ctx.failure
         else {
             return TokenStream::new();
         };
         let el = &self.el;
-        let or_err = self.ctx.names.get(IntegralName::OrErr);
         let konst = Konst::konst(self.ctx.cfg.helper_konst());
         let none = self.no_result();
         let invalid = match &self.ctx.error {
             Some(error) => quote! { #error::Invalid(it) },
             None => quote! { ::core::option::Option::Some(it) },
         };
-        let body = self.construction(
+        let body = self.construction_by(
+            validation(),
             quote! { it },
             Check::Validate,
             OnInvalid::Err(invalid),
         );
         let track_caller = self.track_rejecting_write();
+        let hidden = hidden.then(|| quote! { #[doc(hidden)] });
         return quote! {
+            #hidden
             #[inline(always)]
             #track_caller
-            pub(self) #konst fn #or_err(
+            pub(self) #konst fn #name(
                 it: ::core::option::Option<#el>,
             ) -> ::core::result::Result<Self, #failure> {
                 let ::core::option::Option::Some(it) = it
@@ -1389,24 +1452,15 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let el = &self.el;
-        let violated = "typekin closure proof violated";
-        let body = self.construction(
-            quote! { it },
-            Check::DebugOnly(violated),
-            OnInvalid::Panic(violated.to_string()),
+        return self.debug_checked_constructor(
+            &self.ctx.names.get(IntegralName::ProvenFn),
+            "typekin closure proof violated",
+            quote! {
+                /// Builds a result that an expansion-time closure proof
+                /// shows valid; debug builds still check it.
+            },
+            true,
         );
-        let track_caller = self.track_write();
-        return quote! {
-            /// Builds a result that an expansion-time closure proof
-            /// shows valid; debug builds still check it.
-            #[must_use]
-            #[inline(always)]
-            #track_caller
-            pub(self) const fn _proven(it: #el) -> Self {
-                #body
-            }
-        };
     }
 
     /// A version's API (ADR 0050): `CURRENT`, built without a check (it
@@ -1420,7 +1474,7 @@ impl Maker {
         };
         let repr = self.repr();
         let values = version.current();
-        let current = self.per_width_const(
+        let current = self.per_width_self_const(
             &self.ctx.names.get(IntegralName::CurrentConst),
             " The version this build writes.",
             Width::ALL.map(|width| {

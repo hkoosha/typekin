@@ -45,10 +45,10 @@ version it found ("unsupported version 7; this build reads 1..=2") or fall back 
   - `is_supported(self) -> bool` and `require_supported(self) -> Result<Self, {Type}Unsupported>`, both `const` by
     `konst_value` (like `precedes` and `next`): the set's emitted condition on the raw value, no callback.
 - **The error** (`unsupported_error`): `pub struct {Type}Unsupported(pub Raw)`, the version found as its raw value (ADR
-  0035: payloads are raw types, never wider, none generic), deriving `Clone`, `Copy`, `Debug`, `PartialEq`, `Eq`,
-  `Hash`, with `message()` (`const` like `require_supported`), `Display` (`message()`, then `:` and the version), and
-  `core::error::Error`. It is declared beside the item, outside the lint scope, and re-exported under `hide_in`
-  (`error_names`), as the errors of `error = Name` are.
+  0035: payloads are raw types, never wider, none generic), deriving `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` (no
+  generated error derives `Hash`), with `message()` (`const` like `require_supported`), `Display` (`message()`, then `:`
+  and the version), and `core::error::Error`. It is declared beside the item, outside the lint scope, and re-exported
+  under `hide_in` (`error_names`), as the errors of `error = Name` are.
 - **`error = Name` names that error** (`IntegralName::Unsupported`), default `{Type}Unsupported`. On `integral`,
   `error = Name` names the error of `try_make` and is an error where nothing is rejected; a version rejects nothing on
   ingress, so the key's only possible meaning here is the error a version does return. `try_make` keeps `nominal`'s

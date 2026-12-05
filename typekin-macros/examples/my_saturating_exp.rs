@@ -690,15 +690,16 @@ mod __volume {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u8) -> Self {
+            pub(self) const fn _proven(raw: u8) -> Self {
                 debug_assert!(
-                    ((it >= (1)) & (it <= (100))),
+                    ((raw >= (1)) & (raw <= (100))),
                     "typekin closure proof violated",
                 );
-                return Self(match __VolumeStorage::__typekin_store(it) {
+                return Self(match __VolumeStorage::__typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Volume: value outside the stored range")
@@ -2173,15 +2174,16 @@ mod __balance {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: i16) -> Self {
+            pub(self) const fn _proven(raw: i16) -> Self {
                 debug_assert!(
-                    ((it >= (-50)) & (it <= (50))),
+                    ((raw >= (-50)) & (raw <= (50))),
                     "typekin closure proof violated",
                 );
-                return Self(match __BalanceStorage::__typekin_store(it) {
+                return Self(match __BalanceStorage::__typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Balance: value outside the stored range")

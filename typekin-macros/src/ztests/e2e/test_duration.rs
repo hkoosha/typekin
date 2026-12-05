@@ -501,6 +501,17 @@ mod messages {
     }
 
     #[test]
+    fn message_replaces_the_fraction_rejection() {
+        let duration = Duration::from_millis(1_500);
+        let error = Pause::try_make(duration).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "a pause must be 1 to 60 seconds: 1.5s",
+            "{duration:?}",
+        );
+    }
+
+    #[test]
     fn friend_panics_on_a_fraction() {
         let duration = Duration::from_micros(1_500);
         let message = panic_message(|| {

@@ -2179,12 +2179,13 @@ mod __page_id {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u8) -> Self {
-                debug_assert!((it >= (1)), "typekin closure proof violated",);
-                return Self(match __PageIdStorage::__typekin_store(it) {
+            pub(self) const fn _proven(raw: u8) -> Self {
+                debug_assert!((raw >= (1)), "typekin closure proof violated",);
+                return Self(match __PageIdStorage::__typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("PageId: value outside the stored range")
@@ -5470,12 +5471,13 @@ mod __version {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u8) -> Self {
-                debug_assert!((it < (64)), "typekin closure proof violated",);
-                return Self(match __VersionStorage::__typekin_store(it) {
+            pub(self) const fn _proven(raw: u8) -> Self {
+                debug_assert!((raw < (64)), "typekin closure proof violated",);
+                return Self(match __VersionStorage::__typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Version: value outside the stored range")
@@ -10667,7 +10669,7 @@ mod __page_header {
             }
             return rest;
         }
-        const fn __typekin_within_gcd(
+        pub(crate) const fn __typekin_within_gcd(
             left: u128,
             right: u128,
         ) -> u128 {

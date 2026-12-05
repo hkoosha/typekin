@@ -258,4 +258,9 @@ mod absent {
         assert_no_method!(FormatVersion, map);
         assert_no_method!(FormatVersion, try_map);
     }
+
+    #[test]
+    fn error_has_no_hash() {
+        assert_not_impl!(WireRejected: core::hash::Hash);
+    }
 }

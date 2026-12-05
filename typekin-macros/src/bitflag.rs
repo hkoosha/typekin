@@ -9,7 +9,6 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::{
-    ToTokens as _,
     format_ident,
     quote,
 };
@@ -73,14 +72,19 @@ use crate::zz_lib::{
     lint_scope,
     reject_generics,
     repr_transparent,
-    unit_error,
 };
 use crate::zz_lit::LitMacro;
 use crate::zz_methods_bitflag::{
     self,
     BitOps,
+    EnumSite,
     FlagSite,
     IterKind,
+    SERDE_FLAG_EXPECTED,
+    SERDE_FLAGS_EXPECTED,
+    SERDE_UNDECLARED_RAW,
+    SERDE_UNKNOWN_NAME,
+    SerdeRepr,
 };
 use crate::zz_names::{
     NameKey,
@@ -227,17 +231,17 @@ fn lit_macro(
             &maker.vl,
             &syn::Generics::default(),
             declared,
-            int.lit_name.as_ref(),
-            int.lit_path.as_ref(),
-            maker.messages.head(Failure::Literal),
+            &int.lit,
+            &maker.messages,
         )?)),
         true => Ok(None),
-        false => match int.lit_requested() {
-            Some(span) => {
-                span.fail("the literal macro needs the generated value type")
+        false => {
+            match int.lit.requested(int.explicit_flag(IntegralFlag::LitMacro)) {
+                Some(span) => span
+                    .fail("the literal macro needs the generated value type"),
+                None => Ok(None),
             }
-            None => Ok(None),
-        },
+        }
     };
 }
 
@@ -518,7 +522,8 @@ impl Maker {
                 `without = impl_value` removes",
             );
         }
-        if self.cfg.int.rt().is_some() && !self.cfg.bit.has(BitFlag::ImplValue)
+        if self.cfg.int.rt.as_ref().is_some()
+            && !self.cfg.bit.has(BitFlag::ImplValue)
         {
             return self.ty.fail(
                 "`rt` implements the runtime's traits beside the value type's \
@@ -648,7 +653,7 @@ impl Maker {
     fn ekran_vl_impl(&self) -> TokenStream {
         let vl = &self.vl;
         let named = self.vl_named_values();
-        let methods = match self.cfg.int.rt() {
+        let methods = match self.cfg.int.rt.as_ref() {
             Some(_) => Vec::new(),
             None => self.inline_site().methods(),
         };
@@ -751,7 +756,7 @@ impl Maker {
         bits: TokenStream,
     ) -> TokenStream {
         let ty = &self.ty;
-        if let Some(rt) = self.cfg.int.rt() {
+        if let Some(rt) = self.cfg.int.rt.as_ref() {
             let flags = rt.item("flags");
             return quote! {
                 return #flags::format::<#ty>(#bits, formatter);
@@ -788,7 +793,7 @@ impl Maker {
             ))),
             ok,
         );
-        let parts = match self.cfg.int.rt() {
+        let parts = match self.cfg.int.rt.as_ref() {
             Some(rt) => {
                 let flags = rt.item("flags");
                 let rejected =
@@ -898,12 +903,11 @@ impl Maker {
             }
         };
         let parse_error = self.parse_error.as_ref().map(|name| {
-            let doc = format!(" Why text did not parse as a [`{vl}`].");
-            let error = unit_error(
+            let error = zz::unit_parse_error(
                 name,
-                &self.value_vis.to_token_stream(),
-                &doc,
-                &self.messages.panic(Failure::Parse),
+                &self.value_vis,
+                vl,
+                &self.messages,
                 self.cfg.int.konst_for(&[Konsts::TryMake]),
             );
             return (error, name.clone());
@@ -922,73 +926,59 @@ impl Maker {
         else {
             return TokenStream::new();
         };
-        if let Some(rt) = self.cfg.int.rt() {
-            return self.rt_serde(&rt, repr);
-        }
-
-        let flag_value = self.serde_flag_value();
-        let visitors = self.serde_visitors(validation);
-        let ty_impls = self.serde_ty_impls(repr);
-        let vl_impls = self.serde_vl_impls(repr, validation);
+        let (bodies, helpers) = match self.cfg.int.rt.as_ref() {
+            Some(rt) => (self.rt_serde_bodies(rt, repr), TokenStream::new()),
+            None => {
+                let flag_value = self.serde_flag_value();
+                let visitors = self.serde_visitors(validation);
+                (
+                    [
+                        self.serde_ty_bodies(repr),
+                        self.serde_vl_bodies(repr, validation),
+                    ],
+                    quote! {
+                        #flag_value
+                        #visitors
+                    },
+                )
+            }
+        };
+        let [
+            (ty_serialized, ty_deserialized),
+            (vl_serialized, vl_deserialized),
+        ] = bodies;
+        let ty_impls =
+            zz::serde_impls(&self.ty, &ty_serialized, Some(&ty_deserialized));
+        let vl_impls =
+            zz::serde_impls(&self.vl, &vl_serialized, Some(&vl_deserialized));
 
         return quote! {
-            #flag_value
-            #visitors
+            #helpers
             #ty_impls
             #vl_impls
         };
     }
 
-    /// Under `rt`, `Serialize` and `Deserialize` for the enum and the value
-    /// type, through `rt::serde` with the representation `repr`.
-    fn rt_serde(
+    /// Under `rt`, the bodies of `serialize` and `deserialize` for the enum
+    /// and the value type: `rt::serde` with the representation `repr`.
+    fn rt_serde_bodies(
         &self,
         rt: &Rt,
         repr: SerdeRepr,
-    ) -> TokenStream {
-        let ty = &self.ty;
-        let vl = &self.vl;
+    ) -> [(TokenStream, TokenStream); 2] {
         let serde = rt.item("serde");
-        let variant = format_ident!(
-            "{}",
-            match repr {
-                SerdeRepr::Auto => "Auto",
-                SerdeRepr::Name => "Name",
-                SerdeRepr::Value => "Value",
-            }
-        );
+        let variant = repr.variant();
         let repr = quote! { #serde::FlagRepr::#variant };
-        let impls = [
-            (ty, quote! { serialize_flag }, quote! { deserialize_flag }),
-            (vl, quote! { serialize_flags }, quote! { deserialize_flags }),
+        return [
+            (quote! { serialize_flag }, quote! { deserialize_flag }),
+            (quote! { serialize_flags }, quote! { deserialize_flags }),
         ]
-        .map(|(it, serialize, deserialize)| {
-            return quote! {
-                impl ::serde::Serialize for #it {
-                    fn serialize<S>(
-                        &self,
-                        serializer: S,
-                    ) -> ::core::result::Result<S::Ok, S::Error>
-                    where
-                        S: ::serde::Serializer,
-                    {
-                        return #serde::#serialize(self, serializer, #repr);
-                    }
-                }
-
-                impl<'de> ::serde::Deserialize<'de> for #it {
-                    fn deserialize<D>(
-                        deserializer: D,
-                    ) -> ::core::result::Result<Self, D::Error>
-                    where
-                        D: ::serde::Deserializer<'de>,
-                    {
-                        return #serde::#deserialize(deserializer, #repr);
-                    }
-                }
-            };
+        .map(|(serialize, deserialize)| {
+            return (
+                quote! { return #serde::#serialize(self, serializer, #repr); },
+                quote! { return #serde::#deserialize(deserializer, #repr); },
+            );
         });
-        return quote! { #(#impls)* };
     }
 
     /// `SerdeFlagValue`: a value type's names, through `Display`.
@@ -1000,6 +990,7 @@ impl Maker {
             struct SerdeFlagValue(#vl);
 
             impl ::core::fmt::Display for SerdeFlagValue {
+                #[inline(always)]
                 fn fmt(
                     &self,
                     formatter: &mut ::core::fmt::Formatter<'_>,
@@ -1041,13 +1032,15 @@ impl Maker {
             impl<'de> ::serde::de::Visitor<'de> for SerdeFlagVisitor {
                 type Value = #ty;
 
+                #[inline(always)]
                 fn expecting(
                     &self,
                     formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return formatter.write_str("a declared flag name");
+                    return formatter.write_str(#SERDE_FLAG_EXPECTED);
                 }
 
+                #[inline(always)]
                 fn visit_str<E>(
                     self,
                     value: &str,
@@ -1057,7 +1050,7 @@ impl Maker {
                 {
                     return #ty::from_name(value).ok_or_else(|| {
                         E::custom(::core::format_args!(
-                            "unknown flag name: {}",
+                            #SERDE_UNKNOWN_NAME,
                             value,
                         ))
                     });
@@ -1069,15 +1062,17 @@ impl Maker {
             impl<'de> ::serde::de::Visitor<'de> for SerdeFlagValueVisitor {
                 type Value = #vl;
 
+                #[inline(always)]
                 fn expecting(
                     &self,
                     formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
                     return formatter.write_str(
-                        "a string of flag names and hexadecimal bits separated by |",
+                        #SERDE_FLAGS_EXPECTED,
                     );
                 }
 
+                #[inline(always)]
                 fn visit_str<E>(
                     self,
                     source: &str,
@@ -1091,83 +1086,68 @@ impl Maker {
         };
     }
 
-    /// `Serialize` and `Deserialize` for the enum: its name or its raw value.
-    fn serde_ty_impls(
+    /// The bodies of `serialize` and `deserialize` for the enum: its name
+    /// or its raw value.
+    fn serde_ty_bodies(
         &self,
         repr: SerdeRepr,
-    ) -> TokenStream {
-        let ty = &self.ty;
+    ) -> (TokenStream, TokenStream) {
         let el = &self.el;
-        let serialize_as_name = repr.as_name(quote! { serializer });
-        let deserialize_as_name = repr.as_name(quote! { deserializer });
-
-        return quote! {
-            impl ::serde::Serialize for #ty {
-                fn serialize<S>(
-                    &self,
-                    serializer: S,
-                ) -> ::core::result::Result<S::Ok, S::Error>
-                where
-                    S: ::serde::Serializer,
-                {
-                    if #serialize_as_name {
-                        return serializer.serialize_str(self.name());
-                    }
-                    return <#el as ::serde::Serialize>::serialize(
-                        &self.raw(),
-                        serializer,
-                    );
-                }
+        let serialize_as_name =
+            repr.names(quote! { serializer.is_human_readable() });
+        let deserialize_as_name =
+            repr.names(quote! { deserializer.is_human_readable() });
+        let serialized = quote! {
+            if #serialize_as_name {
+                return serializer.serialize_str(self.name());
             }
-
-            impl<'de> ::serde::Deserialize<'de> for #ty {
-                fn deserialize<D>(
-                    deserializer: D,
-                ) -> ::core::result::Result<Self, D::Error>
-                where
-                    D: ::serde::Deserializer<'de>,
-                {
-                    if #deserialize_as_name {
-                        return deserializer.deserialize_str(SerdeFlagVisitor);
-                    }
-
-                    let bits =
-                        <#el as ::serde::Deserialize<'de>>::deserialize(
-                            deserializer,
-                        )?;
-                    let items = Self::items();
-                    let mut index = 0;
-                    while index < items.len() {
-                        let flag = items[index];
-                        if flag.raw() == bits {
-                            return ::core::result::Result::Ok(flag);
-                        }
-                        index += 1;
-                    }
-                    return ::core::result::Result::Err(
-                        <D::Error as ::serde::de::Error>::custom(
-                            ::core::format_args!(
-                                "raw value is not a declared flag: {}",
-                                bits,
-                            ),
-                        ),
-                    );
-                }
-            }
+            return <#el as ::serde::Serialize>::serialize(
+                &self.raw(),
+                serializer,
+            );
         };
+        let deserialized = quote! {
+            if #deserialize_as_name {
+                return deserializer.deserialize_str(SerdeFlagVisitor);
+            }
+
+            let bits =
+                <#el as ::serde::Deserialize<'de>>::deserialize(
+                    deserializer,
+                )?;
+            let items = Self::items();
+            let mut index = 0;
+            while index < items.len() {
+                let flag = items[index];
+                if flag.raw() == bits {
+                    return ::core::result::Result::Ok(flag);
+                }
+                index += 1;
+            }
+            return ::core::result::Result::Err(
+                <D::Error as ::serde::de::Error>::custom(
+                    ::core::format_args!(
+                        #SERDE_UNDECLARED_RAW,
+                        bits,
+                    ),
+                ),
+            );
+        };
+        return (serialized, deserialized);
     }
 
-    /// `Serialize` and `Deserialize` for the value type: its names or its
-    /// bits.
-    fn serde_vl_impls(
+    /// The bodies of `serialize` and `deserialize` for the value type: its
+    /// names or its bits.
+    fn serde_vl_bodies(
         &self,
         repr: SerdeRepr,
         validation: &zz::Validation,
-    ) -> TokenStream {
-        let vl = &self.vl;
+    ) -> (TokenStream, TokenStream) {
         let el = &self.el;
-        let serialize_as_name = repr.as_name(quote! { serializer });
-        let deserialize_as_name = repr.as_name(quote! { deserializer });
+        let serialize_as_name =
+            repr.names(quote! { serializer.is_human_readable() });
+        let deserialize_as_name =
+            repr.names(quote! { deserializer.is_human_readable() });
         let head = self.messages.head(Failure::Value);
         let deserialized = validation.construct(
             zz::Check::Validate,
@@ -1178,47 +1158,29 @@ impl Maker {
             }),
             self.vl_of_bits(quote! { Self }),
         );
-
-        return quote! {
-            impl ::serde::Serialize for #vl {
-                fn serialize<S>(
-                    &self,
-                    serializer: S,
-                ) -> ::core::result::Result<S::Ok, S::Error>
-                where
-                    S: ::serde::Serializer,
-                {
-                    if #serialize_as_name {
-                        return serializer.collect_str(&SerdeFlagValue(*self));
-                    }
-                    return <#el as ::serde::Serialize>::serialize(
-                        &self.bits(),
-                        serializer,
-                    );
-                }
+        let serialized = quote! {
+            if #serialize_as_name {
+                return serializer.collect_str(&SerdeFlagValue(*self));
             }
-
-            impl<'de> ::serde::Deserialize<'de> for #vl {
-                fn deserialize<D>(
-                    deserializer: D,
-                ) -> ::core::result::Result<Self, D::Error>
-                where
-                    D: ::serde::Deserializer<'de>,
-                {
-                    if #deserialize_as_name {
-                        return deserializer.deserialize_str(
-                            SerdeFlagValueVisitor,
-                        );
-                    }
-
-                    let bits =
-                        <#el as ::serde::Deserialize<'de>>::deserialize(
-                            deserializer,
-                        )?;
-                    #deserialized
-                }
-            }
+            return <#el as ::serde::Serialize>::serialize(
+                &self.bits(),
+                serializer,
+            );
         };
+        let deserialized = quote! {
+            if #deserialize_as_name {
+                return deserializer.deserialize_str(
+                    SerdeFlagValueVisitor,
+                );
+            }
+
+            let bits =
+                <#el as ::serde::Deserialize<'de>>::deserialize(
+                    deserializer,
+                )?;
+            #deserialized
+        };
+        return (serialized, deserialized);
     }
 
     fn ekran_vl_impls(&self) -> TokenStream {
@@ -1251,67 +1213,16 @@ impl Maker {
     // ---------------------------------
 
     fn ekran_ty_delegate(&self) -> TokenStream {
-        if self.cfg.int.rt().is_some() {
+        if self.cfg.int.rt.as_ref().is_some() {
             return TokenStream::new();
         }
         let ty = &self.ty;
         let vl = &self.vl;
-        let el = &self.el;
-        let konst = &self.konst.value;
-        let track_caller = self.track_retain();
+        let delegates = self.enum_site().delegates();
 
         return quote! {
             impl #ty {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                pub #konst fn from_bits_retain(bits: #el) -> #vl {
-                    return #vl::from_bits_retain(bits);
-                }
-
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                pub #konst fn empty() -> #vl {
-                    return #vl::empty();
-                }
-
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                pub #konst fn all_named() -> #vl {
-                    return #vl::all();
-                }
-
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                pub #konst fn all_known() -> #vl {
-                    return #vl::all();
-                }
-
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                pub #konst fn all_unknown() -> #vl {
-                    return #vl::from_bits_retain(!#vl::all().bits());
-                }
-
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                pub #konst fn from_bits(
-                    bits: #el,
-                ) -> ::core::option::Option<#vl> {
-                    return #vl::from_bits(bits);
-                }
-
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                pub #konst fn from_bits_truncate(bits: #el) -> #vl {
-                    return #vl::from_bits_truncate(bits);
-                }
+                #delegates
 
                 #[inline(always)]
                 pub fn iter_defined_names(
@@ -1319,6 +1230,26 @@ impl Maker {
                     return #vl::iter_defined_names();
                 }
             }
+        };
+    }
+
+    /// The enum's functions that build its value type, inline.
+    fn enum_site(&self) -> EnumSite {
+        let (vl, el) = (&self.vl, &self.el);
+        let all_bits = self.all_bits();
+        return EnumSite {
+            visibility: Some(quote! { pub }),
+            konst: self.konst.value.clone(),
+            track_caller: self.track_retain(),
+            docs: false,
+            value: quote! { #vl },
+            output: quote! { #vl },
+            raw: quote! { #el },
+            all: quote! {
+                #[allow(clippy::unnecessary_cast)]
+                return #vl::from_bits_retain(#all_bits);
+            },
+            all_unknown: quote! { #vl::from_bits_retain(!#vl::all().bits()) },
         };
     }
 
@@ -1402,7 +1333,7 @@ impl Maker {
     }
 
     fn ekran_ty_impl(&self) -> TokenStream {
-        if self.cfg.int.rt().is_some() {
+        if self.cfg.int.rt.as_ref().is_some() {
             return TokenStream::new();
         }
         let ty = &self.ty;
@@ -1416,7 +1347,8 @@ impl Maker {
             self.konst.conversion.as_ref(),
             Some(quote! { #[must_use] }),
         );
-        let all_bits = self.all_bits();
+        let site = self.enum_site();
+        let (all, inserted) = (site.all(), site.inserted());
 
         return quote! {
             impl #ty {
@@ -1429,13 +1361,7 @@ impl Maker {
                     return #vl::from_bits_retain(self.raw());
                 }
 
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                pub #konst fn all() -> #vl {
-                    #[allow(clippy::unnecessary_cast)]
-                    return #vl::from_bits_retain(#all_bits);
-                }
+                #all
 
                 #[inline(always)]
                 pub #iterator_konst fn iter(
@@ -1450,12 +1376,7 @@ impl Maker {
                     return #vl::all().iter();
                 }
 
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                pub #konst fn inserted(self, that: Self) -> #vl {
-                    return self.into_value().inserted(that.into_value());
-                }
+                #inserted
             }
         };
     }
@@ -1648,7 +1569,7 @@ impl Maker {
     // ---------------------------------
 
     fn ekran_iter(&self) -> TokenStream {
-        if self.cfg.int.rt().is_some() {
+        if self.cfg.int.rt.as_ref().is_some() {
             return TokenStream::new();
         }
         let ty = &self.ty;
@@ -1718,7 +1639,7 @@ impl Maker {
     /// `FlagSetNonConst`); the value type's integral impls bring
     /// `Typekin`. `FlagEnum` and `FlagSet` are `const impl` by `konst_rt`.
     fn make_rt_flags(&self) -> TokenStream {
-        let Some(rt) = self.cfg.int.rt()
+        let Some(rt) = self.cfg.int.rt.as_ref()
         else {
             return TokenStream::new();
         };
@@ -1763,7 +1684,7 @@ impl Maker {
     /// Under `rt`, the runtime's flag traits in scope for the generated
     /// code, which calls their methods.
     fn rt_imports(&self) -> TokenStream {
-        let Some(rt) = self.cfg.int.rt()
+        let Some(rt) = self.cfg.int.rt.as_ref()
         else {
             return TokenStream::new();
         };
@@ -1894,55 +1815,6 @@ enum Message<'a> {
     Rejection(TokenStream),
 }
 
-/// How bitflag serde represents the enum and the value type:
-/// `serde = auto | name | value`.
-#[derive(Clone, Copy, Debug)]
-enum SerdeRepr {
-    /// `auto`: names in human-readable formats, the raw value otherwise.
-    Auto,
-    /// `name`: always names.
-    Name,
-    /// `value`: always the raw value.
-    Value,
-}
-
-impl Named for SerdeRepr {
-    const TABLE: &'static [(Self, &'static str)] = &[
-        (Self::Auto, "auto"),
-        (Self::Name, "name"),
-        (Self::Value, "value"),
-    ];
-
-    fn index(self) -> usize {
-        return self as usize;
-    }
-}
-
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = <SerdeRepr as Named>::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
-
-impl SerdeRepr {
-    /// Whether to use names: `true`, `false`, or the format's choice through
-    /// `#receiver.is_human_readable()`.
-    fn as_name(
-        self,
-        receiver: TokenStream,
-    ) -> TokenStream {
-        return match self {
-            Self::Auto => quote! { #receiver.is_human_readable() },
-            Self::Name => quote! { true },
-            Self::Value => quote! { false },
-        };
-    }
-}
-
 #[derive(Debug)]
 pub(crate) struct Cfg {
     pub(crate) friends: BTreeSet<Friend>,
@@ -2021,13 +1893,9 @@ impl Parse for Cfg {
         // The nested integral emits into the root's module, hidden or not.
         this.int.hide_in = this.hide_in.clone();
         // The root's `rt` and `rt_path` are the value type's.
-        let rt_path = match this.rt_path.take() {
-            Some(path) => Some(syn::parse2(path)?),
-            None => None,
-        };
         this.int.embed_rt(
             this.bit.has(BitFlag::Rt),
-            rt_path,
+            this.rt_path.take().map(syn::parse2).transpose()?,
             this.settings.konsts(),
         )?;
 
@@ -2061,12 +1929,10 @@ impl Cfg {
                 self.konst = rest.parse()?;
             }
             Key::Enforcement => {
-                let span = rest.span();
-                self.enforcement = Some((zz::parse_choice(rest)?, span));
+                self.enforcement = Some(zz::parse_spanned_choice(rest)?);
             }
             Key::UnsafeCode => {
-                let span = rest.span();
-                self.unsafe_code = Some((zz::parse_choice(rest)?, span));
+                self.unsafe_code = Some(zz::parse_spanned_choice(rest)?);
             }
             Key::Repr => {
                 let repr: Ident = rest.parse()?;

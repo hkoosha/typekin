@@ -13,59 +13,32 @@ use proc_macro2::{
     Literal,
     TokenStream,
 };
-use quote::{
-    ToTokens,
-    quote,
-};
+use quote::quote;
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
 
-use crate::domain::within::Form;
 use crate::integral::cfg::{
     IntegralFlag,
     IntegralName,
     Round,
 };
 use crate::integral::maker::Maker;
-use crate::integral::rescale_const::{
-    __TypekinRescaleHull,
-    __typekin_rescale_hull,
-};
+use crate::integral::within::per_width_const;
 use crate::rt::engines::RESCALE;
 use crate::zz_friend::{
     Capability,
     Friend,
     RescaleMake,
 };
-use crate::zz_lib::{
-    Check,
-    FnAttrs,
-    Konst,
-    Konsts,
-    OnInvalid,
-    Output,
+use crate::zz_runner::{
+    MkErr,
+    spelled,
 };
-use crate::zz_runner::MkErr;
 use crate::zz_values::{
     Int,
     Num,
     Width,
-    by_width,
 };
-
-/// The least and the greatest member of `form` when its members are one
-/// interval (a single member included); `None` with holes or no member.
-pub(crate) fn interval_hull(form: &Form) -> Option<(Int, Int)> {
-    let lo = form.pieces.iter().map(|it| it.lo).min()?;
-    let hi = form.pieces.iter().map(|it| it.hi).max()?;
-    let data = form.data();
-    return match __typekin_rescale_hull(Some((form.modulus, &data))) {
-        __TypekinRescaleHull::Interval(..) | __TypekinRescaleHull::Point => {
-            Some((lo, hi))
-        }
-        __TypekinRescaleHull::Holes | __TypekinRescaleHull::Opaque => None,
-    };
-}
 
 /// `(least bits, span)` of the hull `lo..=hi`, as the map takes it.
 fn hull_tokens((lo, hi): (Int, Int)) -> (Literal, Literal) {
@@ -74,26 +47,6 @@ fn hull_tokens((lo, hi): (Int, Int)) -> (Literal, Literal) {
         Literal::u128_suffixed(lo.pattern()),
         Literal::u128_suffixed(span),
     );
-}
-
-/// A path as written, without token spacing.
-fn spelled(path: &syn::Path) -> String {
-    return path.to_token_stream().to_string().replace(' ', "");
-}
-
-/// A friend as messages name it: its source type, followed by `via` and
-/// the `via` type where it has one.
-fn spelled_friend(friend: &Friend) -> String {
-    let source = spelled(friend.ty.path());
-    return match &friend.via {
-        Some(via) => format!("{source} via {}", spelled(via)),
-        None => source,
-    };
-}
-
-/// The primitive integer `path` names, if any.
-fn primitive(path: &syn::Path) -> Option<Num> {
-    return path.get_ident().and_then(|it| Num::of(it.to_string()));
 }
 
 impl Maker {
@@ -162,7 +115,7 @@ impl Maker {
                 another type",
             );
         }
-        if let Some(Num::Float(_)) = primitive(path) {
+        if let Some(Num::Float(_)) = friend.domain_primitive() {
             return path.fail("`Rescale` supports integer sources only");
         }
         return Ok(());
@@ -175,30 +128,9 @@ impl Maker {
         &self
     ) -> Result<[(Int, Int); Width::COUNT], String> {
         let cfg = &self.ctx.cfg;
-        let repr = self.repr();
-        let hulls = Width::ALL.map(|width| {
-            let form = cfg
-                .validation
-                .form(repr, width)
-                .map_err(|it| cfg.opaque.clone().unwrap_or(it).cause())?;
-            if form.pieces.is_empty() {
-                return Err("the domain admits no value".to_string());
-            }
-            return interval_hull(&form)
-                .ok_or_else(|| "the domain is not one interval".to_string());
-        });
-        let Some(position) = hulls.iter().position(Result::is_err)
-        else {
-            return Ok(hulls.map(|it| it.expect("every hull is found")));
-        };
-        let cause = hulls[position].clone().expect_err("a missing hull");
-        return match hulls.iter().all(|it| *it == hulls[position]) {
-            true => Err(cause),
-            false => Err(format!(
-                "{cause} at {}-bit pointer width",
-                Width::ALL[position]
-            )),
-        };
+        return cfg
+            .validation
+            .interval_hulls(self.repr(), cfg.opaque.as_ref());
     }
 
     /// Whether a `Rescale` source is a wrapper, whose hull rustc reads from
@@ -207,7 +139,7 @@ impl Maker {
         return self
             .rescale
             .iter()
-            .any(|it| primitive(it.domain_source()).is_none());
+            .any(|it| it.domain_primitive().is_none());
     }
 
     /// The number of `friend` among the `Rescale` friends.
@@ -233,8 +165,8 @@ impl Maker {
         if self.rescale.is_empty() {
             return TokenStream::new();
         }
-        let helpers = match self.ctx.cfg.rt() {
-            Some(rt) => RESCALE.imports(&rt),
+        let helpers = match self.ctx.cfg.rt.as_ref() {
+            Some(rt) => RESCALE.imports(rt),
             None => include_str!("rescale_const.rs")
                 .parse()
                 .expect("the rescale helpers are valid Rust"),
@@ -245,7 +177,7 @@ impl Maker {
                 .rescale
                 .iter()
                 .enumerate()
-                .filter(|(_, it)| primitive(it.domain_source()).is_none())
+                .filter(|(_, it)| it.domain_primitive().is_none())
                 .map(|(index, _)| {
                     self.ctx.names.get(IntegralName::RescaleHulls(index))
                 });
@@ -274,20 +206,19 @@ impl Maker {
             .rescale
             .iter()
             .enumerate()
-            .flat_map(|(index, friend)| {
+            .map(|(index, friend)| {
                 let name = self.ctx.names.get(IntegralName::RescaleHulls(index));
                 let values = Width::ALL.map(|width| {
                     let (lo, span) = hull_tokens(targets[width.index()]);
                     let source = self.rescale_source_hull(friend, width);
                     return quote! { { let (lo, span) = #source; (lo, span, #lo, #span) } };
                 });
-                return by_width(values).into_iter().map(move |(cfg, value)| {
-                    return quote! {
-                        #cfg
-                        #[doc(hidden)]
-                        const #name: (u128, u128, u128, u128) = #value;
-                    };
-                });
+                return per_width_const(
+                    &TokenStream::new(),
+                    &name,
+                    &quote! { (u128, u128, u128, u128) },
+                    values,
+                );
             })
             .collect();
     }
@@ -302,7 +233,7 @@ impl Maker {
         width: Width,
     ) -> TokenStream {
         let path = friend.domain_source();
-        if let Some(Num::Int(source)) = primitive(path) {
+        if let Some(Num::Int(source)) = friend.domain_primitive() {
             let (lo, span) =
                 hull_tokens(source.bounds_for_pointer_width(width));
             return quote! { (#lo, #span) };
@@ -312,8 +243,7 @@ impl Maker {
         let why = names.get(IntegralName::WithinWhy);
         let ty = self.target.ident.unraw();
         let domain = spelled(path);
-        let cannot =
-            format!("cannot rescale {} onto {ty}: ", spelled_friend(friend));
+        let cannot = format!("cannot rescale {} onto {ty}: ", friend.spelled());
         let holes = format!("the domain of {domain} is not one interval");
         let point = format!("the domain of {domain} holds a single value");
         return quote! {
@@ -345,21 +275,7 @@ impl Maker {
         let index = self.rescale_index(friend);
         let names = &self.ctx.names;
         let hulls = names.get(IntegralName::RescaleHulls(index));
-        let path = friend.domain_source();
-        let source = self.target.external_type(&parse_quote! { #path });
-        let friend_value = match &friend.via {
-            Some(_) => {
-                quote! { <Self as ::core::convert::Into<#source>>::into(self) }
-            }
-            None => quote! { self },
-        };
-        let value = match primitive(path) {
-            Some(_) => quote! { #friend_value as u128 },
-            None => {
-                let raw = names.get(IntegralName::WithinRawFn);
-                quote! { <#source>::#raw(#friend_value) as u128 }
-            }
-        };
+        let value = self.domain_source_raw(friend, quote! { u128 });
         let signed = self.repr().is_signed();
         let round = match self.round() {
             Round::HalfAway => quote! { __TypekinRescaleRound::HalfAway },
@@ -408,7 +324,7 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let by = match primitive(friend.domain_source()) {
+        let by = match friend.domain_primitive() {
             Some(_) => "typekin at expansion",
             None => "rustc at compile time",
         };
@@ -436,25 +352,7 @@ impl Maker {
         {
             return TokenStream::new();
         }
-        let ty = &self.ctx.ty;
-        let arguments = &self.ctx.arguments;
-        let is_konst = self.ctx.cfg.konst_for(&[
-            Konsts::Of,
-            Konsts::Conversion,
-        ]);
-        let konst = Konst::konst(is_konst);
-        let what = self
-            .ctx
-            .friends
-            .of(Capability::Rescale)
-            .expect("integral capabilities have protocol traits");
-        let bound = Konst::bound(is_konst, quote! { #what #arguments });
-        let parameter = self.target.fresh_ident("T");
         let name = self.ctx.names.get(IntegralName::RescaleFn);
-        let FnAttrs {
-            must_use,
-            track_caller,
-        } = FnAttrs::of(self.storage.write_panics(), Output::Value);
         let round = match self.round() {
             Round::HalfAway => "half away from zero",
             Round::Floor => "down (`round = floor`)",
@@ -468,23 +366,16 @@ impl Maker {
         let proven = " Cannot fail validation: both hulls are one interval \
             (proven by typekin at expansion, for wrapper sources by rustc at \
             compile time).";
-        return quote! {
-            #[doc = #maps]
-            #[doc = ""]
-            #[doc = #proven]
-            #must_use
-            #[inline(always)]
-            #track_caller
-            #[allow(private_bounds)]
-            pub #konst fn #name<#parameter>(
-                it: #parameter,
-            ) -> #ty
-            where
-                #parameter: #bound,
-            {
-                return <#parameter as #what #arguments>::make(it);
-            }
-        };
+        return self.fn_conv_of(
+            Capability::Rescale,
+            &name,
+            quote! {
+                #[doc = #maps]
+                #[doc = ""]
+                #[doc = #proven]
+            },
+            self.storage.write_panics(),
+        );
     }
 
     /// The constructor of rescaled values (`_rescaled`): no validation,
@@ -493,26 +384,15 @@ impl Maker {
         if self.rescale.is_empty() {
             return TokenStream::new();
         }
-        let el = &self.el;
-        let name = self.ctx.names.get(IntegralName::RescaledFn);
-        let violated = "typekin rescale proof violated";
-        let body = self.construction(
-            quote! { raw },
-            Check::DebugOnly(violated),
-            OnInvalid::Panic(violated.to_string()),
+        return self.debug_checked_constructor(
+            &self.ctx.names.get(IntegralName::RescaledFn),
+            "typekin rescale proof violated",
+            quote! {
+                /// Builds a value a `Rescale` friend mapped onto the domain's
+                /// hull, which is one interval (proven); debug builds still
+                /// check it.
+            },
+            true,
         );
-        let track_caller = self.track_write();
-        return quote! {
-            /// Builds a value a `Rescale` friend mapped onto the domain's
-            /// hull, which is one interval (proven); debug builds still
-            /// check it.
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            #track_caller
-            pub(self) const fn #name(raw: #el) -> Self {
-                #body
-            }
-        };
     }
 }

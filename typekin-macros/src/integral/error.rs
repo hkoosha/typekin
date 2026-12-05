@@ -17,11 +17,13 @@ use crate::integral::cfg::{
 };
 use crate::integral::maker::Maker;
 use crate::zz_lib::{
+    ErrorArm,
+    ErrorEnum,
     Failure,
     Konst,
     Konsts,
-    derive_attr,
-    unit_error,
+    error_derive,
+    unit_parse_error,
 };
 use crate::zz_values::Num;
 
@@ -55,16 +57,11 @@ impl Maker {
         };
         let enumeration = self.error_enum(error, visibility);
         let parse = self.ctx.cfg.flags.has(IntegralFlag::FromStr).then(|| {
-            let name = self.ctx.names.get(IntegralName::ParseError);
-            let doc = format!(
-                " Why text did not parse as a [`{}`].",
-                self.target.ident.unraw(),
-            );
-            return unit_error(
-                &name,
+            return unit_parse_error(
+                &self.ctx.names.get(IntegralName::ParseError),
                 visibility,
-                &doc,
-                &self.message(Failure::Parse),
+                &self.target.ident,
+                &self.ctx.messages,
                 self.ctx.cfg.konst_for(&[Konsts::TryMake]),
             );
         });
@@ -84,88 +81,51 @@ impl Maker {
         visibility: &Visibility,
     ) -> TokenStream {
         let el = &self.el;
-        let derive = derive_attr(match self.num {
-            Num::Int(_) => quote! {
-                ::core::clone::Clone,
-                ::core::marker::Copy,
-                ::core::fmt::Debug,
-                ::core::cmp::PartialEq,
-                ::core::cmp::Eq
-            },
-            Num::Float(_) => quote! {
-                ::core::clone::Clone,
-                ::core::marker::Copy,
-                ::core::fmt::Debug,
-                ::core::cmp::PartialEq
-            },
-        });
-        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::TryMake]));
-        let doc = format!(
-            " Why a [`{}`] could not be built.",
-            self.target.ident.unraw()
-        );
-        let mut variants = TokenStream::new();
-        let mut messages = TokenStream::new();
-        let mut displays = TokenStream::new();
+        let mut arms = Vec::new();
         if self.ctx.cfg.validation.has_validation() {
-            let message = self.message(Failure::Value);
-            let head = self.ctx.messages.head(Failure::Value);
-            variants.extend(quote! {
-                /// Validation rejected the raw value.
-                Invalid(#el),
-            });
-            messages.extend(quote! { Self::Invalid(_) => #message, });
-            displays.extend(quote! {
-                Self::Invalid(value) => {
-                    formatter.write_str(#head)?;
-                    ::core::write!(formatter, "{}", value)
-                }
+            arms.push(ErrorArm {
+                declaration: quote! {
+                    /// Validation rejected the raw value.
+                    Invalid(#el),
+                },
+                pattern: quote! { Self::Invalid(_) },
+                message: self.message(Failure::Value),
+                display: quote! { Self::Invalid(value) },
+                context: Some(
+                    quote! { ::core::write!(formatter, "{}", value) },
+                ),
             });
         }
         if self.ctx.cfg.wide.panic_at.fallible() {
-            let message = self.message(Failure::Arithmetic);
-            variants.extend(quote! {
-                /// The operation has no result: overflow or division by
-                /// zero.
-                Arithmetic,
-            });
-            messages.extend(quote! { Self::Arithmetic => #message, });
-            displays.extend(quote! {
-                Self::Arithmetic => formatter.write_str(#message),
+            arms.push(ErrorArm {
+                declaration: quote! {
+                    /// The operation has no result: overflow or division by
+                    /// zero.
+                    Arithmetic,
+                },
+                pattern: quote! { Self::Arithmetic },
+                message: self.message(Failure::Arithmetic),
+                display: quote! { Self::Arithmetic },
+                context: None,
             });
         }
-        return quote! {
-            #[doc = #doc]
-            #derive
-            #visibility enum #error {
-                #variants
-            }
-
-            impl #error {
+        return ErrorEnum {
+            name: error,
+            visibility,
+            doc: &format!(
+                " Why a [`{}`] could not be built.",
+                self.target.ident.unraw()
+            ),
+            derive: Some(error_derive(matches!(self.num, Num::Int(_)))),
+            konst: self.ctx.cfg.konst_for(&[Konsts::TryMake]),
+            message_doc: quote! {
                 /// What failed, naming the type and its validation.
-                #[must_use]
-                #[inline(always)]
-                pub #konst fn message(&self) -> &'static str {
-                    return match self {
-                        #messages
-                    };
-                }
-            }
-
-            impl ::core::fmt::Display for #error {
-                #[inline]
-                fn fmt(
-                    &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
-                ) -> ::core::fmt::Result {
-                    return match self {
-                        #displays
-                    };
-                }
-            }
-
-            impl ::core::error::Error for #error {}
-        };
+            },
+            debug: None,
+            deref: false,
+            arms,
+        }
+        .tokens();
     }
 
     /// A version's error (ADR 0050): the version `require_supported`
@@ -180,14 +140,7 @@ impl Maker {
         }
         let name = self.ctx.names.get(IntegralName::Unsupported);
         let el = &self.el;
-        let derive = derive_attr(quote! {
-            ::core::clone::Clone,
-            ::core::marker::Copy,
-            ::core::fmt::Debug,
-            ::core::cmp::PartialEq,
-            ::core::cmp::Eq,
-            ::core::hash::Hash
-        });
+        let derive = error_derive(true);
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let doc = format!(
             " A [`{}`] this build does not read: the version found.",

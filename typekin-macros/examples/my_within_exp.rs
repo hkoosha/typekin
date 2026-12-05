@@ -2056,12 +2056,13 @@ mod __percent {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u8) -> Self {
-                debug_assert!((it <= (100)), "typekin closure proof violated",);
-                return Self(match __PercentStorage::__typekin_store(it) {
+            pub(self) const fn _proven(raw: u8) -> Self {
+                debug_assert!((raw <= (100)), "typekin closure proof violated",);
+                return Self(match __PercentStorage::__typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
@@ -5241,16 +5242,17 @@ mod __port {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u16) -> Self {
+            pub(self) const fn _proven(raw: u16) -> Self {
                 debug_assert!(
-                    ((it >= (1)) & (it <= (1023))) || (it >= (49_152)),
+                    ((raw >= (1)) & (raw <= (1023))) || (raw >= (49_152)),
                     "typekin closure proof violated",
                 );
                 return Self({
-                    let value = it;
+                    let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Port: zero cannot be stored")
                     }
@@ -7212,7 +7214,7 @@ mod __byte {
             }
             return rest;
         }
-        const fn __typekin_within_gcd(
+        pub(crate) const fn __typekin_within_gcd(
             left: u128,
             right: u128,
         ) -> u128 {
@@ -9238,12 +9240,13 @@ mod __byte {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u16) -> Self {
-                debug_assert!((it <= (255)), "typekin closure proof violated",);
-                return Self(match __ByteStorage::__typekin_store(it) {
+            pub(self) const fn _proven(raw: u16) -> Self {
+                debug_assert!((raw <= (255)), "typekin closure proof violated",);
+                return Self(match __ByteStorage::__typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Byte: value outside the stored range")
@@ -11013,7 +11016,7 @@ mod __positive {
             }
             return rest;
         }
-        const fn __typekin_within_gcd(
+        pub(crate) const fn __typekin_within_gcd(
             left: u128,
             right: u128,
         ) -> u128 {
@@ -13023,13 +13026,14 @@ mod __positive {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u16) -> Self {
-                debug_assert!((it >= (1)), "typekin closure proof violated",);
+            pub(self) const fn _proven(raw: u16) -> Self {
+                debug_assert!((raw >= (1)), "typekin closure proof violated",);
                 return Self({
-                    let value = it;
+                    let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Positive: zero cannot be stored")
                     }
@@ -14914,7 +14918,7 @@ mod __score {
             }
             return rest;
         }
-        const fn __typekin_within_gcd(
+        pub(crate) const fn __typekin_within_gcd(
             left: u128,
             right: u128,
         ) -> u128 {
@@ -16894,15 +16898,16 @@ mod __score {
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(it: u8) -> Self {
+            pub(self) const fn _proven(raw: u8) -> Self {
                 debug_assert!(
-                    ((it >= (1)) & (it <= (100))),
+                    ((raw >= (1)) & (raw <= (100))),
                     "typekin closure proof violated",
                 );
-                return Self(match __ScoreStorage::__typekin_store(it) {
+                return Self(match __ScoreStorage::__typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Score: value outside the stored range")

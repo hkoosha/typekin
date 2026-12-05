@@ -315,8 +315,8 @@ impl Parse for Member {
         if input.peek(LitChar) {
             return Ok(Self::Char(input.parse()?));
         }
-        let span = input.span();
-        return Ok(Self::Class(zz::parse_choice(input)?, span));
+        let (class, span) = zz::parse_spanned_choice(input)?;
+        return Ok(Self::Class(class, span));
     }
 }
 
@@ -635,10 +635,7 @@ impl Constraints {
             Key::Chars => self.chars = Some(CharList::parse(key, input)?),
             Key::Forbid => self.forbid = Some(CharList::parse(key, input)?),
             Key::Allow => self.allow = Some(CharList::parse(key, input)?),
-            Key::Case => {
-                let span = input.span();
-                self.case = Some((zz::parse_choice(input)?, span));
-            }
+            Key::Case => self.case = Some(zz::parse_spanned_choice(input)?),
             Key::Parsed => self.parsed = Some(input.parse()?),
             _ => return Ok(false),
         }

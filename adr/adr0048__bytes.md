@@ -84,8 +84,8 @@ accepts either case, and Serde through the string.
     rejects `error = Name` without validation although its `FromStr` can fail: the plan's own example (`DeviceUid`, no
     `valid`) must report `DeviceUid: text not 24 hex digits: 23` from `FromStr`, and a `{Type}ParseError` beside an
     otherwise empty `Name` would generate a type nothing returns.
-  - Each derives `Clone`, `Copy`, `Debug`, `PartialEq`, `Eq`, `Hash`; has `message()` (`const` unless `konst = none`),
-    `Display` (`message()`, `: `, the context; `Invalid` appends the bytes in the type's case), and
+  - Each derives `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` (not `Hash`); has `message()` (`const` unless
+    `konst = none`), `Display` (`message()`, `: `, the context; `Invalid` appends the bytes in the type's case), and
     `core::error::Error`; and is declared beside the item and re-exported under `hide_in`. No `From<Name>` for the parse
     error: generated code does not need it, and `FromStr` builds `Invalid` itself.
   - **The recorded exception to "no `Result` may grow".** The parse error carries its context (the length found, the

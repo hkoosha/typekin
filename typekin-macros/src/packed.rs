@@ -98,7 +98,10 @@ use crate::zz_names::{
     Names,
     ResolvedNames,
 };
-use crate::zz_runner::MkErr;
+use crate::zz_runner::{
+    MkErr,
+    spelled,
+};
 use crate::zz_values::{
     F,
     N,
@@ -1292,7 +1295,7 @@ impl FitTexts {
         maker: &Maker,
         field: &Field,
     ) -> Self {
-        let ty = field.ty.to_token_stream().to_string().replace(' ', "");
+        let ty = spelled(&field.ty);
         let place = format!("{} of {}", field.window.text(), maker.ty.unraw());
         let width = field.window.width();
         let refuted = format!("{ty} does not fit {place}: ");
@@ -1347,13 +1350,9 @@ fn integral_cfg(
     int.hide_in = cfg.hide_in.clone();
     // `rt` implements the runtime's base trait on the record: its
     // `try_construct` is the integral core's `try_make`.
-    let rt_path = match &cfg.rt_path {
-        Some(path) => Some(syn::parse2(path.clone())?),
-        None => None,
-    };
     int.embed_rt(
         cfg.flags.has(PackedFlag::Rt),
-        rt_path,
+        cfg.rt_path.clone().map(syn::parse2).transpose()?,
         &KonstFlags::default(),
     )?;
     return Ok(Box::new(int));

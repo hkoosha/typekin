@@ -283,6 +283,12 @@ mod traits {
         assert_not_impl!(Bare: ::serde::Serialize);
         assert_not_impl!(Bare: ::serde::Deserialize<'static>);
     }
+
+    #[test]
+    fn errors_have_no_hash() {
+        assert_not_impl!(TagError: core::hash::Hash);
+        assert_not_impl!(TagParseError: core::hash::Hash);
+    }
 }
 
 #[cfg(test)]

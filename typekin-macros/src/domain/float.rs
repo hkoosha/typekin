@@ -203,14 +203,7 @@ fn type_lens(
     let (row, provided) = float_function(lens, subject, math)?;
     let function = row.name;
 
-    let expected = row.args.len();
-    if lens.args.len() != expected {
-        return lens.name.fail(format!(
-            "{} takes {expected} argument{}",
-            lens.name,
-            if expected == 1 { "" } else { "s" }
-        ));
-    }
+    lens.check_arity(row.args.len())?;
 
     let values = float_args(lens, function, subject)?;
     let args = lens
@@ -662,10 +655,8 @@ fn type_predicate(
     lens: &Lens,
     subject: F,
 ) -> syn::Result<FNode> {
+    lens.check_arity(0)?;
     let name = lens.name.to_string();
-    if !lens.args.is_empty() {
-        return lens.name.fail(format!("{name} takes no arguments"));
-    }
     let Some(row) = domain_row(CORE_FLOAT, lens, InDomain::Predicate)
     else {
         return lens.name.fail(format!(
@@ -1154,10 +1145,8 @@ impl ResolvedFloatDomain {
     /// constant, so these values stand for every number. Function lenses
     /// and `mul` are not constant there.
     fn candidates(&self) -> Result<Vec<f64>, String> {
-        let (max, min_positive) = match self.subject {
-            F::F032 => (f64::from(f32::MAX), f64::from(f32::MIN_POSITIVE)),
-            F::F064 => (f64::MAX, f64::MIN_POSITIVE),
-        };
+        let limit = |name| bound_value(self.subject, name).expect("a limit");
+        let (max, min_positive) = (limit("MAX"), limit("MIN_POSITIVE"));
         let mut breakpoints = vec![
             0.0,
             min_positive,

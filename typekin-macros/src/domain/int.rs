@@ -113,12 +113,22 @@ fn const_value_untyped(
     return match &constant.kind {
         ConstKind::Int { value, .. } => Some(*value),
         ConstKind::Bound { ty, max, negated } => {
-            let (min, maximum) = ty.bounds_for_pointer_width(width);
-            let value = if *max { maximum } else { min };
-            Some(if *negated { value.negate() } else { value })
+            Some(bound_at(*ty, *max, *negated, width))
         }
         ConstKind::Float { .. } | ConstKind::FloatPath { .. } => None,
     };
+}
+
+/// `ty::MAX` (or `ty::MIN`), negated where written so, at `width`.
+fn bound_at(
+    ty: N,
+    max: bool,
+    negated: bool,
+    width: Width,
+) -> Int {
+    let (min, maximum) = ty.bounds_for_pointer_width(width);
+    let value = if max { maximum } else { min };
+    return if negated { value.negate() } else { value };
 }
 
 fn predicate_at_zero(function: Option<FnName>) -> Option<bool> {
@@ -286,14 +296,7 @@ fn type_lens(
     };
     check_sign(lens, row.name, subject)?;
 
-    let arity = row.args.len();
-    if lens.args.len() != arity {
-        return lens.name.fail(format!(
-            "{} takes {arity} argument{}",
-            lens.name,
-            if arity == 1 { "" } else { "s" }
-        ));
-    }
+    lens.check_arity(row.args.len())?;
 
     let args = type_lens_args(lens, subject)?;
     if matches!(kind, LensKind::RemEuclid | LensKind::DivEuclid) {
@@ -369,10 +372,8 @@ fn predicate_operand_check(
     lens: &Lens,
     subject: N,
 ) -> syn::Result<FnName> {
+    lens.check_arity(0)?;
     let name = lens.name.to_string();
-    if !lens.args.is_empty() {
-        return lens.name.fail(format!("{name} takes no arguments"));
-    }
     let row = lens.function.and_then(|it| CoreFwd::of(CORE_INT, it));
     return match row.map(|it| (it.name, it.lens)) {
         Some((FnName::IsPowerOfTwo, _)) if subject.is_signed() => lens
@@ -446,11 +447,7 @@ fn type_const(
                     if *max { MAX } else { MIN }
                 )));
             }
-            Ok(Width::ALL.map(|width| {
-                let (min, maximum) = bound.bounds_for_pointer_width(width);
-                let value = if *max { maximum } else { min };
-                if *negated { value.negate() } else { value }
-            }))
+            Ok(Width::ALL.map(|width| bound_at(ty, *max, *negated, width)))
         }
         ConstKind::Float { .. } | ConstKind::FloatPath { .. } => constant
             .span
@@ -1411,14 +1408,6 @@ impl ResolvedDomain {
         width: Width,
     ) -> bool {
         return eval(&self.per_width[width.index()], value, width);
-    }
-
-    /// `at` is rejected at every pointer width.
-    pub(crate) fn excludes(
-        &self,
-        at: Int,
-    ) -> bool {
-        return Width::ALL.into_iter().all(|it| !self.contains(at, it));
     }
 
     /// Every valid `x` has a valid `-x` at every width. Proven structurally:

@@ -18,7 +18,6 @@ mod __format_version {
         ::core::fmt::Debug,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
-        ::core::hash::Hash,
     )]
     pub struct FormatVersionUnsupported(pub u16);
 

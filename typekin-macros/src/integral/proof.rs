@@ -30,7 +30,10 @@ use crate::integral::profile::{
 };
 use crate::zz_flags::Flag;
 use crate::zz_forward::Structural;
-use crate::zz_friend::Friend;
+use crate::zz_friend::{
+    Friend,
+    primitive,
+};
 use crate::zz_lib::{
     Konsts,
     Named as _,
@@ -490,11 +493,8 @@ impl Maker {
                 item.name,
             ));
         }
-        let primitive = path
-            .get_ident()
-            .and_then(|it| Num::of(it.to_string()))
-            .is_some_and(|it| matches!(it, Num::Int(_)));
-        if !primitive && !self.ctx.cfg.friends.contains(&Friend::from(path)) {
+        let integer = matches!(primitive(path), Some(Num::Int(_)));
+        if !integer && !self.ctx.cfg.friends.contains(&Friend::from(path)) {
             return path.fail(format!(
                 "`{}` is not a primitive integer or a friend of `{ty}`",
                 path.to_token_stream(),

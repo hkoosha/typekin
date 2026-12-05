@@ -110,9 +110,10 @@ and Serde `with` functions, and use it through `#[serde(with = "...")]` on every
     `Display`;
   - `Timeout: duration longer than u64::MAX millis`, context the `Debug` form.
 - `noun` replaces `{Type}: millis` in the ingress message and `{Type}` in the others
-  (`expiry: duration not a whole number of secs: 1.5s`); `message` replaces the ingress message. Both are checked at the
-  key as for integral. The domain is written as given: `domain = 1..=300_000` says `1..=300_000`, as integral's messages
-  and `DOMAIN` do; PLAN's `300000` came from writing it without separators.
+  (`expiry: duration not a whole number of secs: 1.5s`); `message` replaces all three, since each rejects an ingress
+  (`a pause must be 1 to 60 seconds: 1.5s`), as it replaces each of a text's rejections (ADR 0045). Both are checked at
+  the key as for integral. The domain is written as given: `domain = 1..=300_000` says `1..=300_000`, as integral's
+  messages and `DOMAIN` do; PLAN's `300000` came from writing it without separators.
 - `error = Name` generates `Name`, an enum with `NotWhole(Duration)` where a duration can be fractional (every unit but
   `nanos`), `TooLong(Duration)` where it can hold more units than a `u64` counts (`nanos`, `micros`, `millis`), and
   `Invalid(u64)` where the count is validated: variants follow the configuration, not reachability, as in ADR 0035.

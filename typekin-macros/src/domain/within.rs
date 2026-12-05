@@ -24,10 +24,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::{
-    ToTokens,
-    quote,
-};
+use quote::quote;
 
 use crate::domain::int::{
     LensKind,
@@ -41,13 +38,17 @@ use crate::domain::within_const::{
     __TYPEKIN_WITHIN_BUDGET,
     __TypekinWithin,
     __TypekinWithinPiece,
+    __typekin_within_gcd,
     __typekin_within_subset,
 };
 use crate::zz_lib::{
     Named as _,
     ValidationCfg,
 };
-use crate::zz_runner::MkErr;
+use crate::zz_runner::{
+    MkErr,
+    spelled,
+};
 use crate::zz_values::{
     FnName,
     Int,
@@ -113,10 +114,7 @@ pub(crate) enum Opaque {
 impl Opaque {
     /// `valid` callbacks as written: `is_odd`, `[is_odd, is_small]`.
     pub(crate) fn callbacks(callbacks: &[syn::Path]) -> Self {
-        let callbacks = callbacks
-            .iter()
-            .map(|it| it.to_token_stream().to_string().replace(' ', ""))
-            .collect::<Vec<_>>();
+        let callbacks = callbacks.iter().map(spelled).collect::<Vec<_>>();
         return Self::Callbacks(match callbacks.as_slice() {
             [callback] => callback.clone(),
             _ => format!("[{}]", callbacks.join(", ")),
@@ -258,6 +256,32 @@ impl Form {
     ) -> u128 {
         let span = piece.hi.checked_sub(piece.lo).expect("type values fit");
         return (span.magnitude() / self.modulus).saturating_add(1);
+    }
+
+    /// The least and the greatest member; `None` without members. Pieces
+    /// end in members, so the least start and the greatest end are.
+    pub(crate) fn hull(&self) -> Option<(Int, Int)> {
+        let lo = self.pieces.iter().map(|it| it.lo).min()?;
+        let hi = self.pieces.iter().map(|it| it.hi).max()?;
+        return Some((lo, hi));
+    }
+
+    /// The hull where the members are one interval (a single member
+    /// included), which the pieces then fill with exactly `hi - lo + 1`
+    /// members; `None` with holes or no member.
+    fn interval(&self) -> Option<(Int, Int)> {
+        let (lo, hi) = self.hull()?;
+        // The members less one, so that a full `u128` range fits.
+        let steps = self
+            .pieces
+            .iter()
+            .try_fold(0u128, |steps, it| {
+                let gap = it.hi.checked_sub(it.lo).expect("type values fit");
+                return steps.checked_add(gap.magnitude() / self.modulus);
+            })?
+            .checked_add(self.pieces.len() as u128 - 1)?;
+        let span = hi.checked_sub(lo).expect("type values fit").magnitude();
+        return (steps == span).then_some((lo, hi));
     }
 }
 
@@ -440,27 +464,42 @@ impl ValidationCfg {
         return self.api_view().form(subject, width);
     }
 
-    /// The least value this validation admits at `width`; `None` where it
-    /// admits none. A form's pieces end in members, so the least start is.
-    pub(crate) fn lowest(
+    /// The least and the greatest value this validation admits at `width`;
+    /// `None` where it admits none.
+    pub(crate) fn hull(
         &self,
         subject: N,
         width: Width,
-    ) -> Result<Option<Int>, Opaque> {
-        let form = self.form(subject, width)?;
-        return Ok(form.pieces.iter().map(|it| it.lo).min());
+    ) -> Result<Option<(Int, Int)>, Opaque> {
+        return Ok(self.form(subject, width)?.hull());
     }
 
-    /// The greatest value this validation admits at `width`; `None` where
-    /// it admits none. A form's pieces end in members, so the greatest end
-    /// is.
-    pub(crate) fn highest(
+    /// The hull `lo..=hi` this validation (the accepted domain) admits at
+    /// each pointer width, every raw value without validation; or why it is
+    /// not one interval at some width (the first such, named where others
+    /// are). `opaque`, a generated validation's own reason, replaces why a
+    /// form is missing.
+    pub(crate) fn interval_hulls(
         &self,
         subject: N,
-        width: Width,
-    ) -> Result<Option<Int>, Opaque> {
-        let form = self.form(subject, width)?;
-        return Ok(form.pieces.iter().map(|it| it.hi).max());
+        opaque: Option<&Opaque>,
+    ) -> Result<[(Int, Int); Width::COUNT], String> {
+        let hulls = Width::ALL.map(|width| {
+            let form = self
+                .form(subject, width)
+                .map_err(|it| opaque.unwrap_or(&it).cause())?;
+            if form.pieces.is_empty() {
+                return Err("the domain admits no value".to_string());
+            }
+            return form
+                .interval()
+                .ok_or_else(|| "the domain is not one interval".to_string());
+        });
+        let verdicts = hulls.each_ref().map(|it| it.as_ref().err().cloned());
+        return match first_failure(&verdicts) {
+            Some(cause) => Err(cause),
+            None => Ok(hulls.map(|it| it.expect("every hull is found"))),
+        };
     }
 }
 
@@ -563,11 +602,8 @@ impl Shape {
         if period > MAX_MODULUS {
             return Err(Opaque::Modulus(period));
         }
-        let mut divisor = (self.period, period);
-        while divisor.1 != 0 {
-            divisor = (divisor.1, divisor.0 % divisor.1);
-        }
-        self.period = self.period / divisor.0 * period;
+        let divisor = __typekin_within_gcd(self.period, period);
+        self.period = self.period / divisor * period;
         if self.period > MAX_MODULUS {
             return Err(Opaque::Modulus(self.period));
         }

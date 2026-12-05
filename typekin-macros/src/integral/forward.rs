@@ -14,6 +14,7 @@ use syn::{
 use crate::domain::float::MathProvider;
 use crate::integral::cfg::{
     IntegralFlag,
+    IntegralName,
     Kind,
     Translation,
     translate,
@@ -52,10 +53,7 @@ use crate::zz_lib::{
     OnInvalid,
     Output,
 };
-use crate::zz_values::{
-    FnName,
-    Num,
-};
+use crate::zz_values::FnName;
 
 /// The forward tables, each with the flag that generates its rows.
 const FORWARDS: [(IntegralFlag, Table); 4] = [
@@ -232,29 +230,10 @@ impl Maker {
         body: &Body,
         site: Site,
     ) -> TokenStream {
-        let receiver = match row.recv {
-            Recv::Value => Some(quote! { self }),
-            Recv::Ref => Some(quote! { &self }),
-            Recv::Assoc => None,
-        };
-        let declared = row.args.iter().map(|it| self.core_fwd_parameter(*it));
+        let receiver = row.recv.receiver();
+        let declared = self.core_fwd_parameters(row);
         let parameters = receiver.into_iter().chain(declared);
-        let output = match row.ret {
-            Ret::Raw(ty) => self.core_plain(ty),
-            Ret::Wrap => quote! { Self },
-            Ret::Opt => quote! { ::core::option::Option<Self> },
-            Ret::Pair(first, second) => {
-                let types = [
-                    first,
-                    second,
-                ]
-                .map(|it| match it {
-                    RetEl::Wrap(_) => quote! { Self },
-                    RetEl::Bool(_) => quote! { bool },
-                });
-                quote! { (#(#types),*) }
-            }
-        };
+        let output = row.ret.output(|it| it.concrete(self.num));
         let konst = self.fwd_konst(row);
         let panics = match row.ret {
             Ret::Raw(_) => body.panics,
@@ -297,26 +276,13 @@ impl Maker {
         };
     }
 
-    /// A parameter's declaration.
-    fn core_fwd_parameter(
+    /// The parameters' declarations after the receiver.
+    fn core_fwd_parameters(
         &self,
-        arg: Arg,
-    ) -> TokenStream {
-        return match arg {
-            Arg::Wrapped(name) => {
-                let name = format_ident!("{}", name);
-                quote! { #name: Self }
-            }
-            Arg::Ref(name) => {
-                let name = format_ident!("{}", name);
-                quote! { #name: &Self }
-            }
-            Arg::Plain(name, ty) => {
-                let name = format_ident!("{}", name);
-                let ty = self.core_plain(ty);
-                quote! { #name: #ty }
-            }
-        };
+        row: &CoreFwd,
+    ) -> impl Iterator<Item = TokenStream> {
+        let params = row.params(|it| it.concrete(self.num));
+        return params.into_iter().map(|(name, ty)| quote! { #name: #ty });
     }
 
     /// The argument a forward passes on for a parameter.
@@ -338,38 +304,6 @@ impl Maker {
                 let name = format_ident!("{}", name);
                 quote! { #name }
             }
-        };
-    }
-
-    /// A type a forward passes through.
-    fn core_plain(
-        &self,
-        ty: Plain,
-    ) -> TokenStream {
-        let el = &self.el;
-        return match ty {
-            Plain::Bool => quote! { bool },
-            Plain::U32 => quote! { u32 },
-            Plain::I32 => quote! { i32 },
-            Plain::OptionU32 => quote! { ::core::option::Option<u32> },
-            Plain::Bytes => quote! { [u8; ::core::mem::size_of::<#el>()] },
-            Plain::Unsigned => {
-                let unsigned = match self.num {
-                    Num::Float(it) => format_ident!("u{}", it.bits()),
-                    Num::Int(it) if it.is_signed() => {
-                        format_ident!("{}", it.unsigned().name())
-                    }
-                    Num::Int(_) => el.clone(),
-                };
-                quote! { #unsigned }
-            }
-            Plain::Signed => {
-                let signed = format_ident!("{}", self.repr().signed().name());
-                quote! { #signed }
-            }
-            Plain::Category => quote! { ::core::num::FpCategory },
-            Plain::Ordering => quote! { ::core::cmp::Ordering },
-            Plain::AsciiEscape => quote! { ::core::ascii::EscapeDefault },
         };
     }
 
@@ -599,7 +533,7 @@ impl Maker {
     /// result; a row closed over the domain overrides its method and its
     /// checked form with the inline bodies, which skip validation.
     pub(crate) fn make_rt_forwards(&self) -> TokenStream {
-        let Some(rt) = self.ctx.cfg.rt()
+        let Some(rt) = self.ctx.cfg.rt.as_ref()
         else {
             return TokenStream::new();
         };
@@ -694,12 +628,11 @@ impl Maker {
         site: Site,
     ) -> TokenStream {
         let body = self.compute(OpRef::CheckedForward { row, flag });
-        let receiver = match row.recv {
-            Recv::Value => quote! { self },
-            Recv::Ref => quote! { &self },
-            Recv::Assoc => unreachable!("a constructor has no checked form"),
+        let Some(receiver) = row.recv.receiver()
+        else {
+            unreachable!("a constructor has no checked form");
         };
-        let declared = row.args.iter().map(|it| self.core_fwd_parameter(*it));
+        let declared = self.core_fwd_parameters(row);
         let konst = self.fwd_konst(row);
         let FnAttrs {
             must_use,
@@ -805,6 +738,7 @@ impl Maker {
             }
         };
         if self.proofs_available() {
+            let proven = self.ctx.names.get(IntegralName::ProvenFn);
             stream.extend(quote! {
                 #must_use
                 #[inline(always)]
@@ -813,7 +747,7 @@ impl Maker {
                     value: #el,
                 ) -> ::core::option::Option<Self> {
                     return ::core::option::Option::Some(
-                        Self::_proven(value),
+                        Self::#proven(value),
                     );
                 }
             });

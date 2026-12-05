@@ -32,6 +32,7 @@ use quote::{
     quote,
 };
 use syn::ext::IdentExt;
+use syn::parse::ParseStream;
 use syn::{
     GenericParam,
     Generics,
@@ -39,6 +40,11 @@ use syn::{
     Visibility,
 };
 
+use crate::zz_lib::{
+    Failure,
+    Key,
+    Messages,
+};
 use crate::zz_names::{
     NameKey,
     Names,
@@ -194,20 +200,88 @@ impl NameKey for LitMacroName {
     }
 }
 
+/// `lit_name` and `lit_path`: the literal macro's name and the path its
+/// expansion names the type by.
+#[derive(Clone, Default)]
+pub(crate) struct LitCfg {
+    /// `lit_name = ident`: overrides the literal macro's name.
+    name: Option<Ident>,
+    /// `lit_path = crate::…::Type`: the path the literal macro expands to.
+    path: Option<Path>,
+}
+
+impl LitCfg {
+    /// `lit_name` or `lit_path` (`key`); `false` for any other key.
+    pub(crate) fn parse_attr(
+        &mut self,
+        key: Key,
+        input: ParseStream,
+    ) -> syn::Result<bool> {
+        match key {
+            Key::LitName => self.name = Some(input.parse()?),
+            Key::LitPath => self.path = Some(input.parse()?),
+            _ => return Ok(false),
+        }
+        return Ok(true);
+    }
+
+    /// Whether the macro is generated: as `explicit` (`with` or `without =
+    /// lit_macro`, at its span) says, an explicit `with` failing with
+    /// `refusal` where the check cannot be `const` (`!konst`); else
+    /// `default`. `lit_name` and `lit_path` need the macro.
+    pub(crate) fn resolve(
+        &self,
+        explicit: Option<(bool, Span)>,
+        konst: bool,
+        refusal: &str,
+        default: bool,
+    ) -> syn::Result<bool> {
+        let enabled = match explicit {
+            Some((true, span)) if !konst => return span.fail(refusal),
+            Some((enabled, _)) => enabled,
+            None => default,
+        };
+        if !enabled {
+            if let Some(name) = &self.name {
+                return name.fail("`lit_name` needs the literal macro");
+            }
+            if let Some(path) = &self.path {
+                return path.fail("`lit_path` needs the literal macro");
+            }
+        }
+        return Ok(enabled);
+    }
+
+    /// The span of a request for the macro: an explicit `with =
+    /// lit_macro` (`explicit`), `lit_name`, or `lit_path`.
+    pub(crate) fn requested(
+        &self,
+        explicit: Option<(bool, Span)>,
+    ) -> Option<Span> {
+        if let Some((true, span)) = explicit {
+            return Some(span);
+        }
+        return self
+            .name
+            .as_ref()
+            .map(Ident::span)
+            .or_else(|| self.path.as_ref().map(syn::spanned::Spanned::span));
+    }
+}
+
 impl LitMacro {
-    /// `name` and `path` are the `lit_name` and `lit_path` settings;
-    /// `head` is the failure message the constant's tokens follow.
+    /// The macro of `ty` under `lit`'s settings; `messages` gives the
+    /// failure message the constant's tokens follow.
     pub(crate) fn new(
         ty: &Ident,
         generics: &Generics,
         visibility: &Visibility,
-        name: Option<&Ident>,
-        path: Option<&Path>,
-        head: String,
+        lit: &LitCfg,
+        messages: &Messages,
     ) -> syn::Result<Self> {
         let type_name = ty.unraw().to_string();
         let mut names = Names::default();
-        match name {
+        match &lit.name {
             Some(name) => names.choose(LitMacroName, name.clone()),
             None => {
                 let derived = LitMacroName.default_name(ty);
@@ -233,7 +307,7 @@ impl LitMacro {
         let exported = matches!(visibility, Visibility::Public(_))
             .then(|| format_ident!("__typekin_{}_{}", name, hash));
         let guard = format_ident!("__typekin_lit_{}", hash);
-        let path = match path {
+        let path = match &lit.path {
             Some(path) => crate_path(path)?,
             None => ty.to_token_stream(),
         };
@@ -251,7 +325,7 @@ impl LitMacro {
             path,
             generic: !generics.params.is_empty(),
             defaults,
-            head,
+            head: messages.head(Failure::Literal),
             constructor: Ident::new("try_make", Span::call_site()),
             build: None,
         });

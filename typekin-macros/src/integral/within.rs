@@ -46,7 +46,6 @@ use crate::zz_friend::{
 };
 use crate::zz_lib::{
     Check,
-    Failure,
     FnAttrs,
     Konst,
     Konsts,
@@ -55,7 +54,10 @@ use crate::zz_lib::{
     Validation,
     callback_names,
 };
-use crate::zz_runner::MkErr;
+use crate::zz_runner::{
+    MkErr,
+    spelled,
+};
 use crate::zz_values::{
     Int,
     N,
@@ -115,7 +117,9 @@ impl Maker {
             let why = it.err().map(|it| it.describe(&ty)).unwrap_or_default();
             return why.into_token_stream();
         });
+        let public = quote! { pub };
         let form = per_width_const(
+            &public,
             &form,
             &quote! {
                 ::core::option::Option<(
@@ -125,7 +129,12 @@ impl Maker {
             },
             form_values,
         );
-        let why = per_width_const(&why, &quote! { &'static str }, why_values);
+        let why = per_width_const(
+            &public,
+            &why,
+            &quote! { &'static str },
+            why_values,
+        );
         let table_value = self.within_table();
         let raw_fn = self.within_raw_fn();
         let read_fn = self.within_read_fn();
@@ -308,9 +317,7 @@ impl Maker {
                     type",
                 );
             }
-            let primitive =
-                path.get_ident().and_then(|it| Num::of(it.to_string()));
-            let proof = match primitive {
+            let proof = match friend.domain_primitive() {
                 Some(Num::Float(_)) => {
                     return path.fail("`Within` supports integer sources only");
                 }
@@ -352,6 +359,28 @@ impl Maker {
         return self.repr().bounds_for_pointer_width(width);
     }
 
+    /// The target's raw range as the 8-bit table tiers test it: `i16`
+    /// bounds clamped to the table's `-128..=255`.
+    fn table_bounds(&self) -> (Literal, Literal) {
+        let (min, max) = self.target_bounds(Width::W16);
+        let clamp = |it: Int| it.to_i128().clamp(-128, 255) as i16;
+        return (
+            Literal::i16_unsuffixed(clamp(min)),
+            Literal::i16_unsuffixed(clamp(max)),
+        );
+    }
+
+    /// The raw type's `MIN` and `MAX` as the shared check takes them:
+    /// `(negative, magnitude)`.
+    fn raw_extremes(&self) -> (TokenStream, TokenStream) {
+        let el = &self.el;
+        let min = match self.repr().is_signed() {
+            true => quote! { (true, (#el::MIN as i128).unsigned_abs()) },
+            false => quote! { (false, 0u128) },
+        };
+        return (min, quote! { (false, #el::MAX as u128) });
+    }
+
     /// A primitive domain source at every width: `true` when proven,
     /// `false` when rustc proves it from the table (an 8-bit source, a
     /// target opaque at some width), an error when refuted at some width or
@@ -361,7 +390,7 @@ impl Maker {
         friend: &Friend,
         source: N,
     ) -> syn::Result<bool> {
-        let label = spelled(friend);
+        let label = friend.spelled();
         let verdicts = Width::ALL
             .map(|width| self.primitive_verdict(source, &label, width));
         if verdicts.iter().all(|it| *it == Verdict::Proven) {
@@ -456,55 +485,26 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let el = &self.el;
-        let name = self.ctx.names.get(IntegralName::WithinFn);
-        let konst = Konst::konst(self.ctx.cfg.helper_konst());
-        let violated = "typekin within proof violated";
-        let body = self.construction(
-            quote! { raw },
-            Check::DebugOnly(violated),
-            OnInvalid::Panic(violated.to_string()),
+        return self.debug_checked_constructor(
+            &self.ctx.names.get(IntegralName::WithinFn),
+            "typekin within proof violated",
+            quote! {
+                /// Builds a value from a `Within` friend, whose every value
+                /// lies in the domain (proven at compile time); debug builds
+                /// still check it.
+            },
+            self.ctx.cfg.helper_konst(),
         );
-        let track_caller = self.track_write();
-        return quote! {
-            /// Builds a value from a `Within` friend, whose every value
-            /// lies in the domain (proven at compile time); debug builds
-            /// still check it.
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            #track_caller
-            pub(self) #konst fn #name(raw: #el) -> Self {
-                #body
-            }
-        };
     }
 
     /// The seal conversion of a `Within` friend: the raw value of its
-    /// domain source, cast losslessly once proven; a `via` friend converts
-    /// into its `via` type with `Into` first. A generic target's proof runs
-    /// where the conversion is instantiated.
+    /// domain source, cast losslessly once proven. A generic target's proof
+    /// runs where the conversion is instantiated.
     pub(crate) fn within_conversion(
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let el = &self.el;
-        let path = friend.domain_source();
-        let source = self.target.external_type(&parse_quote! { #path });
-        let friend_value = match &friend.via {
-            Some(_) => {
-                quote! { <Self as ::core::convert::Into<#source>>::into(self) }
-            }
-            None => quote! { self },
-        };
-        let value =
-            match path.get_ident().and_then(|it| Num::of(it.to_string())) {
-                Some(_) => quote! { #friend_value as #el },
-                None => {
-                    let raw = self.ctx.names.get(IntegralName::WithinRawFn);
-                    quote! { <#source>::#raw(#friend_value) as #el }
-                }
-            };
+        let value = self.domain_source_raw(friend, &self.el);
         let force = match self.within_proof(friend) {
             WithinProof::Compiled { index, .. }
                 if self.target.has_generics() =>
@@ -522,12 +522,38 @@ impl Maker {
         };
     }
 
+    /// The raw value of `friend`'s domain source (a `Within` or `Rescale`
+    /// friend's), `as cast`: a primitive's own value, else what its
+    /// `WithinRawFn` reads; a `via` friend converts into its `via` type
+    /// with `Into` first.
+    pub(crate) fn domain_source_raw(
+        &self,
+        friend: &Friend,
+        cast: impl ToTokens,
+    ) -> TokenStream {
+        let path = friend.domain_source();
+        let source = self.target.external_type(&parse_quote! { #path });
+        let friend_value = match &friend.via {
+            Some(_) => {
+                quote! { <Self as ::core::convert::Into<#source>>::into(self) }
+            }
+            None => quote! { self },
+        };
+        return match friend.domain_primitive() {
+            Some(_) => quote! { #friend_value as #cast },
+            None => {
+                let raw = self.ctx.names.get(IntegralName::WithinRawFn);
+                quote! { <#source>::#raw(#friend_value) as #cast }
+            }
+        };
+    }
+
     /// The doc line on a `Within` friend's `make`.
     pub(crate) fn within_doc(
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let source = spelled_path(friend.ty.path());
+        let source = spelled(friend.ty.path());
         let ty = self.target.ident.unraw();
         let by = match self.within_proof(friend) {
             WithinProof::Expanded => "typekin at expansion",
@@ -536,7 +562,7 @@ impl Maker {
         let values = match &friend.via {
             Some(via) => format!(
                 "`{source}` converts into `{}`, and every value of it",
-                spelled_path(via)
+                spelled(via)
             ),
             None => format!("every value of `{source}`"),
         };
@@ -600,8 +626,8 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let engine = match self.ctx.cfg.rt() {
-            Some(rt) => WITHIN.imports(&rt),
+        let engine = match self.ctx.cfg.rt.as_ref() {
+            Some(rt) => WITHIN.imports(rt),
             None => {
                 let check = emit_check();
                 let messages = emit_messages();
@@ -773,10 +799,7 @@ impl Maker {
     ) -> TokenStream {
         let el = &self.el;
         let validation = &self.ctx.validation;
-        let (min, max) = self.target_bounds(Width::W16);
-        let clamp = |it: Int| it.to_i128().clamp(-128, 255) as i16;
-        let lo = Literal::i16_unsuffixed(clamp(min));
-        let hi = Literal::i16_unsuffixed(clamp(max));
+        let (lo, hi) = self.table_bounds();
         let ProofTexts { range, domain, .. } = texts;
         return quote! {
             let signed: bool = #signed;
@@ -817,12 +840,7 @@ impl Maker {
             cannot,
             budget,
         } = texts;
-        let el = &self.el;
-        let min = match self.repr().is_signed() {
-            true => quote! { (true, (#el::MIN as i128).unsigned_abs()) },
-            false => quote! { (false, 0u128) },
-        };
-        let max = quote! { (false, #el::MAX as u128) };
+        let (min, max) = self.raw_extremes();
         let checks = Width::ALL.map(|width| {
             return match self.target_form(width) {
                 Ok(target) => {
@@ -933,7 +951,7 @@ impl Maker {
         friend: &Friend,
     ) -> TokenStream {
         let ty = self.target.ident.unraw();
-        let domain = spelled_path(friend.domain_source());
+        let domain = spelled(friend.domain_source());
         let converts = match &friend.via {
             Some(_) => format!("Converts into `{domain}`, then skips"),
             None => "Skips".to_string(),
@@ -953,82 +971,24 @@ impl Maker {
         &self,
         index: usize,
     ) -> TokenStream {
-        let el = &self.el;
         let names = &self.ctx.names;
         let name = names.get(IntegralName::TypekinFn(index));
         let implied = names.get(IntegralName::TypekinImplied(index));
-        let konst = Konst::konst(self.ctx.cfg.helper_konst());
         let validation = || {
             return self.ctx.cfg.validation.emit_skipping(
                 &quote! { it },
                 |i| quote! { Self::#implied[#i] },
             );
         };
-        let Some(failure) = &self.ctx.failure
-        else {
-            let body = self.construction_by(
-                validation(),
-                quote! { it },
-                Check::Validate,
-                OnInvalid::Panic(self.message(Failure::Value)),
-            );
-            let FnAttrs {
-                must_use,
-                track_caller,
-            } = FnAttrs::of(self.validation_panics(), Output::Value);
-            let try_name = names.get(IntegralName::TypekinTryFn(index));
-            let rejection = self.rejection();
-            let try_body = self.construction_by(
-                validation(),
-                quote! { it },
-                Check::Validate,
-                OnInvalid::Err(self.rejected(quote! { it })),
-            );
-            let try_track_caller = self.track_rejecting_write();
-            return quote! {
-                #[doc(hidden)]
-                #must_use
-                #[inline(always)]
-                #track_caller
-                pub(self) #konst fn #name(it: #el) -> Self {
-                    #body
-                }
-
-                #[doc(hidden)]
-                #[inline(always)]
-                #try_track_caller
-                pub(self) #konst fn #try_name(
-                    it: #el,
-                ) -> ::core::result::Result<Self, #rejection> {
-                    #try_body
-                }
-            };
-        };
-        let none = self.no_result();
-        let invalid = match &self.ctx.error {
-            Some(error) => quote! { #error::Invalid(it) },
-            None => quote! { ::core::option::Option::Some(it) },
-        };
-        let body = self.construction_by(
-            validation(),
-            quote! { it },
-            Check::Validate,
-            OnInvalid::Err(invalid),
-        );
-        let track_caller = self.track_rejecting_write();
+        if self.ctx.failure.is_some() {
+            return self.or_err_fn(&name, validation, true);
+        }
+        let try_name = names.get(IntegralName::TypekinTryFn(index));
+        let or_panic = self.or_panic_fn(&name, validation, true);
+        let try_make = self.try_make_friend_fn(&try_name, validation, true);
         return quote! {
-            #[doc(hidden)]
-            #[inline(always)]
-            #track_caller
-            pub(self) #konst fn #name(
-                it: ::core::option::Option<#el>,
-            ) -> ::core::result::Result<Self, #failure> {
-                let ::core::option::Option::Some(it) = it
-                else {
-                    return ::core::result::Result::Err(#none);
-                };
-                #body
-            }
+            #or_panic
+            #try_make
         };
     }
 
@@ -1047,7 +1007,7 @@ impl Maker {
         let message = format!(
             "{} uses enforcement = lax and publishes no domain; remove \
             typekin",
-            spelled_path(path)
+            spelled(path)
         );
         let values = Width::ALL.map(|width| {
             let tiers = self.typekin_tiers(path, width);
@@ -1060,14 +1020,12 @@ impl Maker {
                 }
             };
         });
-        let items = by_width(values).into_iter().map(|(cfg, value)| {
-            return quote! {
-                #cfg
-                #[doc(hidden)]
-                const #name: &'static [bool] = #value;
-            };
-        });
-        return quote! { #(#items)* };
+        return per_width_const(
+            &TokenStream::new(),
+            &name,
+            &quote! { &'static [bool] },
+            values,
+        );
     }
 
     /// The implied checks at `width`, as an array: exact from an 8-bit
@@ -1134,10 +1092,7 @@ impl Maker {
         raw: &proc_macro2::Ident,
     ) -> TokenStream {
         let el = &self.el;
-        let (min, max) = self.target_bounds(Width::W16);
-        let clamp = |it: Int| it.to_i128().clamp(-128, 255) as i16;
-        let lo = Literal::i16_unsuffixed(clamp(min));
-        let hi = Literal::i16_unsuffixed(clamp(max));
+        let (lo, hi) = self.table_bounds();
         let start = checks.iter().map(|(index, _)| {
             return quote! { implied[#index] = true; };
         });
@@ -1180,12 +1135,7 @@ impl Maker {
         callbacks: usize,
         width: Width,
     ) -> TokenStream {
-        let el = &self.el;
-        let min = match self.repr().is_signed() {
-            true => quote! { (true, (#el::MIN as i128).unsigned_abs()) },
-            false => quote! { (false, 0u128) },
-        };
-        let max = quote! { (false, #el::MAX as u128) };
+        let (min, max) = self.raw_extremes();
         let forms = self
             .ctx
             .cfg
@@ -1228,7 +1178,7 @@ impl ProofTexts {
         maker: &Maker,
         friend: &Friend,
     ) -> Self {
-        return Self::of(maker, &spelled(friend));
+        return Self::of(maker, &friend.spelled());
     }
 
     /// The texts of a proof that `source`, as messages name it, lies in
@@ -1260,21 +1210,6 @@ impl ProofTexts {
     }
 }
 
-/// A friend as its proofs name it, without token spacing: its source type,
-/// followed by `via` and the `via` type where it has one.
-fn spelled(friend: &Friend) -> String {
-    let source = spelled_path(friend.ty.path());
-    return match &friend.via {
-        Some(via) => format!("{source} via {}", spelled_path(via)),
-        None => source,
-    };
-}
-
-/// A path as written, without token spacing.
-fn spelled_path(path: &syn::Path) -> String {
-    return path.to_token_stream().to_string().replace(' ', "");
-}
-
 /// `head`, then `value` in decimal, as the generated proofs write them.
 fn message(
     head: &str,
@@ -1286,9 +1221,10 @@ fn message(
     return text.as_str().to_string();
 }
 
-/// `#[doc(hidden)] pub const #name: #ty = #value;`, once, or once per
+/// `#[doc(hidden)] #vis const #name: #ty = #value;`, once, or once per
 /// pointer width when the values differ.
-fn per_width_const(
+pub(crate) fn per_width_const(
+    vis: &TokenStream,
     name: &proc_macro2::Ident,
     ty: &TokenStream,
     values: [TokenStream; Width::COUNT],
@@ -1297,7 +1233,7 @@ fn per_width_const(
         return quote! {
             #cfg
             #[doc(hidden)]
-            pub const #name: #ty = #value;
+            #vis const #name: #ty = #value;
         };
     });
     return quote! { #(#items)* };

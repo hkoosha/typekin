@@ -9,7 +9,14 @@ mod tests {
 
     use crate::integral::cfg::Cfg;
     use crate::integral::maker::ekran;
-    use crate::zz_lit::LitMacro;
+    use crate::zz_lib::{
+        Messages,
+        Wording,
+    };
+    use crate::zz_lit::{
+        LitCfg,
+        LitMacro,
+    };
 
     fn expand(
         config: &str,
@@ -20,14 +27,27 @@ mod tests {
         return ekran(Box::new(config), item).map(|it| it.to_string());
     }
 
-    fn private_lit(ty: &str) -> syn::Result<LitMacro> {
+    fn lit_of(
+        ty: &syn::Ident,
+        generics: &Generics,
+        visibility: &Visibility,
+    ) -> syn::Result<LitMacro> {
+        let messages =
+            Messages::new(ty, None, String::new(), &Wording::default());
         return LitMacro::new(
+            ty,
+            generics,
+            visibility,
+            &LitCfg::default(),
+            &messages,
+        );
+    }
+
+    fn private_lit(ty: &str) -> syn::Result<LitMacro> {
+        return lit_of(
             &format_ident!("{}", ty),
             &Generics::default(),
             &Visibility::Inherited,
-            None,
-            None,
-            String::new(),
         );
     }
 
@@ -35,14 +55,7 @@ mod tests {
         let item = syn::parse_str::<ItemStruct>(source);
         assert!(item.is_ok(), "{source}");
         let item = item.unwrap();
-        let lit = LitMacro::new(
-            &item.ident,
-            &item.generics,
-            &item.vis,
-            None,
-            None,
-            String::new(),
-        );
+        let lit = lit_of(&item.ident, &item.generics, &item.vis);
         assert!(lit.is_ok(), "{source}");
 
         return lit.unwrap().definition(&item.vis, false).to_string();

@@ -188,6 +188,24 @@ pub(crate) struct Lens {
     pub(crate) args: Vec<Const>,
 }
 
+impl Lens {
+    /// The lens takes `expected` arguments, else an error at its name.
+    pub(crate) fn check_arity(
+        &self,
+        expected: usize,
+    ) -> syn::Result<()> {
+        if self.args.len() == expected {
+            return Ok(());
+        }
+        let name = &self.name;
+        return name.fail(match expected {
+            0 => format!("{name} takes no arguments"),
+            1 => format!("{name} takes 1 argument"),
+            _ => format!("{name} takes {expected} arguments"),
+        });
+    }
+}
+
 #[derive(Clone)]
 pub(crate) enum Test {
     Range {

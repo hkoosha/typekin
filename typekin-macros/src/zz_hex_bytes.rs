@@ -78,3 +78,70 @@ pub(crate) fn pad_body(
         };
     };
 }
+
+/// The body of `Serialize::serialize` for bytes: the hex digits `encode`
+/// writes into `text` (which `digits` reads as `&[u8]`) in human-readable
+/// formats, else a tuple of the `n` bytes `bytes` iterates.
+pub(crate) fn serialize_body(
+    encode: &TokenStream,
+    digits: &TokenStream,
+    n: &TokenStream,
+    bytes: &TokenStream,
+) -> TokenStream {
+    return quote! {
+        if ::serde::Serializer::is_human_readable(&serializer) {
+            let text = #encode;
+            return match ::core::str::from_utf8(#digits) {
+                ::core::result::Result::Ok(text) => {
+                    ::serde::Serializer::serialize_str(serializer, text)
+                }
+                ::core::result::Result::Err(_) => ::core::result::Result::Err(
+                    <S::Error as ::serde::ser::Error>::custom(
+                        "typekin hex encoding violated",
+                    ),
+                ),
+            };
+        }
+        let mut tuple = ::serde::Serializer::serialize_tuple(serializer, #n)?;
+        for byte in #bytes {
+            ::serde::ser::SerializeTuple::serialize_element(&mut tuple, byte)?;
+        }
+        return ::serde::ser::SerializeTuple::end(tuple);
+    };
+}
+
+/// The body of a bytes visitor's `visit_seq`: `n` bytes from `sequence`,
+/// handed to `admit`.
+pub(crate) fn visit_seq_body(n: &TokenStream) -> TokenStream {
+    return quote! {
+        let mut bytes = [0u8; #n];
+        for (index, byte) in bytes.iter_mut().enumerate() {
+            *byte = match ::serde::de::SeqAccess::next_element::<u8>(&mut sequence)? {
+                ::core::option::Option::Some(byte) => byte,
+                ::core::option::Option::None => {
+                    return ::core::result::Result::Err(
+                        <A::Error as ::serde::de::Error>::invalid_length(index, &self),
+                    );
+                }
+            };
+        }
+        return admit(bytes);
+    };
+}
+
+/// The body of a bytes visitor's `visit_bytes`: `value` as an `array`,
+/// handed to `admit`, else a length rejected through `error` (the
+/// visitor's `E` as `serde::de::Error`).
+pub(crate) fn visit_bytes_body(
+    array: &TokenStream,
+    error: &TokenStream,
+) -> TokenStream {
+    return quote! {
+        return match <#array as ::core::convert::TryFrom<&[u8]>>::try_from(value) {
+            ::core::result::Result::Ok(bytes) => admit(bytes),
+            ::core::result::Result::Err(_) => ::core::result::Result::Err(
+                #error::invalid_length(value.len(), &self),
+            ),
+        };
+    };
+}

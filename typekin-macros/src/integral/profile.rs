@@ -116,7 +116,8 @@ const PROFILES: [ProfileSpec; 11] = [
         kind: ProfileKind::Circular,
         arithmetic: Some(Arithmetic::PrimitiveWrapping),
         preset_off: &[
-            IntegralFlag::RESTRICTED_MATH_FLAGS,
+            IntegralFlag::SATURATING_OFF,
+            IntegralFlag::RESTRICTED_OPERATORS,
             IntegralFlag::ORDERING,
         ],
         preset_on: &[],
@@ -132,7 +133,8 @@ const PROFILES: [ProfileSpec; 11] = [
         kind: ProfileKind::Delta,
         arithmetic: Some(Arithmetic::PrimitiveWrapping),
         preset_off: &[
-            IntegralFlag::RESTRICTED_MATH_FLAGS,
+            IntegralFlag::SATURATING_OFF,
+            IntegralFlag::RESTRICTED_OPERATORS,
             IntegralFlag::ORDERING,
         ],
         preset_on: &[],
@@ -146,7 +148,10 @@ const PROFILES: [ProfileSpec; 11] = [
     ProfileSpec {
         kind: ProfileKind::Sequential,
         arithmetic: Some(Arithmetic::Checked),
-        preset_off: &[IntegralFlag::RESTRICTED_MATH_FLAGS],
+        preset_off: &[
+            IntegralFlag::SATURATING_OFF,
+            IntegralFlag::RESTRICTED_OPERATORS,
+        ],
         preset_on: &[],
         float: false,
         facet: true,
@@ -171,7 +176,8 @@ const PROFILES: [ProfileSpec; 11] = [
         kind: ProfileKind::Point,
         arithmetic: None,
         preset_off: &[
-            IntegralFlag::RESTRICTED_MATH_FLAGS,
+            IntegralFlag::SATURATING_OFF,
+            IntegralFlag::RESTRICTED_OPERATORS,
             IntegralFlag::POINT_OFF,
         ],
         preset_on: &[],
@@ -186,7 +192,8 @@ const PROFILES: [ProfileSpec; 11] = [
         kind: ProfileKind::Nominal,
         arithmetic: None,
         preset_off: &[
-            IntegralFlag::RESTRICTED_MATH_FLAGS,
+            IntegralFlag::SATURATING_OFF,
+            IntegralFlag::RESTRICTED_OPERATORS,
             IntegralFlag::ORDERING,
             IntegralFlag::ADDITIVE_MATH,
             IntegralFlag::FALLIBLE_CONVERSIONS,
@@ -205,7 +212,8 @@ const PROFILES: [ProfileSpec; 11] = [
         kind: ProfileKind::Counter,
         arithmetic: Some(Arithmetic::Checked),
         preset_off: &[
-            IntegralFlag::RESTRICTED_MATH_FLAGS,
+            IntegralFlag::SATURATING_OFF,
+            IntegralFlag::RESTRICTED_OPERATORS,
             IntegralFlag::ADDITIVE_MATH,
         ],
         preset_on: IntegralFlag::COUNTER,
@@ -223,7 +231,8 @@ const PROFILES: [ProfileSpec; 11] = [
         kind: ProfileKind::Limit,
         arithmetic: None,
         preset_off: &[
-            IntegralFlag::RESTRICTED_MATH_FLAGS,
+            IntegralFlag::SATURATING_OFF,
+            IntegralFlag::RESTRICTED_OPERATORS,
             IntegralFlag::ADDITIVE_MATH,
             IntegralFlag::FALLIBLE_CONVERSIONS,
         ],
@@ -241,7 +250,8 @@ const PROFILES: [ProfileSpec; 11] = [
         kind: ProfileKind::Version,
         arithmetic: None,
         preset_off: &[
-            IntegralFlag::RESTRICTED_MATH_FLAGS,
+            IntegralFlag::SATURATING_OFF,
+            IntegralFlag::RESTRICTED_OPERATORS,
             IntegralFlag::ADDITIVE_MATH,
             IntegralFlag::FALLIBLE_CONVERSIONS,
             IntegralFlag::NOMINAL_OFF,
