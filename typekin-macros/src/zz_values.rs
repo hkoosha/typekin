@@ -7,7 +7,7 @@ use std::fmt::{
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::zz_domain_closure::ClosureOp;
+use crate::domain::closure::ClosureOp;
 use crate::zz_lib::{
     Konsts,
     Named,

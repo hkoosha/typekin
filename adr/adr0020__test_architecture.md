@@ -2,8 +2,8 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/e2e` (`test_*.rs`, `fx_*.rs`, `machinery/`, `mod.rs`), `src/unit`, `.config/nextest.toml`, `justfile`
-  (`test`, `test-fast`), AGENTS.md (test rules); ADR 0019
+- Related: `src/ztests/e2e` (`test_*.rs`, `fx_*.rs`, `machinery/`, `main.rs`), `src/ztests/unit`,
+  `.config/nextest.toml`, `justfile` (`test`, `test-fast`), AGENTS.md (test rules); ADR 0019
 
 ## Context
 
@@ -12,10 +12,10 @@ passed on any failure or by skipping, and failures did not say what broke.
 
 ## Decision
 
-- **Test at the layer where the behavior is observable.** Default: `src/e2e` (formerly a separate test crate), as a
-  downstream consumer. `src/unit` keeps only diagnostics, crate-private analysis (closure proofs, domain normalization,
-  float query analysis), token details and non-host pointer widths. Separate fixture crates only for what needs rustc to
-  reject code, crate attributes, or another target.
+- **Test at the layer where the behavior is observable.** Default: `src/ztests/e2e` (formerly a separate test crate), as
+  a downstream consumer. `src/ztests/unit` keeps only diagnostics, crate-private analysis (closure proofs, domain
+  normalization, float query analysis), token details and non-host pointer widths. Separate fixture crates only for what
+  needs rustc to reject code, crate attributes, or another target.
 - **Absence via macros, not crates:** `assert_not_impl!`, `assert_no_method!`, `assert_no_associated_fn!`
   (`machinery/absent.rs`). About 45 slow tests became fast. Changes to `absent.rs`/`fixture.rs` need a negative control.
 - **Rejection fixtures match their own message:** a rejection passes only if rustc reports an error inside that case's
@@ -24,11 +24,11 @@ passed on any failure or by skipping, and failures did not say what broke.
 - **Never pass by skipping.** A missing target or tool fails the test.
 - **A feature per environment requirement** (each cross target, wasm32, opt-level z, and an umbrella slow feature) was
   the first design. Superseded: these features are gone; the slow modules (asm, cross, compile-pass/fail, Miri,
-  `no_std`, pointer widths) are gated on `feature = "default"` in `src/e2e/mod.rs`, and `--no-default-features`
+  `no_std`, pointer widths) are gated on `feature = "default"` in `src/ztests/e2e/main.rs`, and `--no-default-features`
   (`just test-fast`) runs the fast set.
 - **Fixtures and machinery always compile;** only tests are gated, and only whole modules (`mod opt_level_z`,
   `mod pointer_width_64`), never single `#[test]` fns. `lib.rs` stays attribute-free; `cfg`s live on modules in the test
-  files, `#[global_allocator]` in `machinery/alloc.rs`. Helpers live in `src/e2e/machinery/` (exception to the
+  files, `#[global_allocator]` in `machinery/alloc.rs`. Helpers live in `src/ztests/e2e/machinery/` (exception to the
   flat-module rule).
 - **`test_<name>.rs` holds tests, `fx_<name>.rs` the shared fixtures.** Validated fields stay private; fixtures provide
   helper fns instead of widening visibility.
@@ -77,4 +77,4 @@ passed on any failure or by skipping, and failures did not say what broke.
 ## Amendment 2026-11-28 (implemented)
 
 - Miri runs over the generated `unsafe` forms (`unsafe_code = allow`, the default) as their own feature-gated module set
-  (`src/e2e/test_miri.rs`); a missing Miri fails the run (ADR 0039).
+  (`src/ztests/e2e/test_miri.rs`); a missing Miri fails the run (ADR 0039).

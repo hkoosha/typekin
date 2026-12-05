@@ -2,8 +2,8 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/zz_lib.rs` (`Konst`, `Konsts::is_stable`), `src/zz_flags.rs` (`konst_for`), `src/integral_cfg.rs`
-  (`helper_konst`, `embed_konst`), `src/integral_forward.rs`, `Cargo.toml`, PHILOSOPHY.md "Constness Is Public API", ADR
+- Related: `src/zz_lib.rs` (`Konst`, `Konsts::is_stable`), `src/zz_flags.rs` (`konst_for`), `src/integral/cfg.rs`
+  (`helper_konst`, `embed_konst`), `src/integral/forward.rs`, `Cargo.toml`, PHILOSOPHY.md "Constness Is Public API", ADR
   0002, ADR 0009, ADR 0021
 
 ## Context

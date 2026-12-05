@@ -1,14 +1,14 @@
 //! The `core` forwards as rows: every generated function that calls the
-//! primitive function of its own name. `integral_forward` builds the
-//! functions from the rows; `domain` typing (`zz_domain_int`,
-//! `zz_domain_float`) reads which of them an expression may apply.
+//! primitive function of its own name. `integral::forward` builds the
+//! functions from the rows; `domain` typing (`domain::int`,
+//! `domain::float`) reads which of them an expression may apply.
 
-use crate::zz_domain_closure::{
+use crate::domain::closure::{
     ClosureOp,
     Policy,
     Rhs,
 };
-use crate::zz_domain_int::LensKind;
+use crate::domain::int::LensKind;
 use crate::zz_lib::ValidationCfg;
 use crate::zz_values::FnName;
 

@@ -2,12 +2,12 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-29
-- Related: `src/integral_rescale.rs` (`plan_rescale`, `interval_hulls`, `rescale_make`, `make_rescale`, `make_rescaled`,
-  `make_rescale_hulls`, `ekran_rescale`), `src/integral_rescale_const.rs` (`__typekin_rescale`,
+- Related: `src/integral/rescale.rs` (`plan_rescale`, `interval_hulls`, `rescale_make`, `make_rescale`, `make_rescaled`,
+  `make_rescale_hulls`, `ekran_rescale`), `src/integral/rescale_const.rs` (`__typekin_rescale`,
   `__typekin_rescale_muldiv`, `__typekin_rescale_hull`), `src/zz_friend.rs` (`Capability::Rescale`, `RescaleMake`,
-  `check_within`, `check_via`), `src/integral_friend.rs` (`protocol_capabilities`, `protocol_friend`),
-  `src/integral_items.rs` (`make_make_clamped`, `make_from_f64_clamped`, `clamped_items`), `src/float.rs`
-  (`float_make_clamped`), `src/zz_domain_float.rs` (`ResolvedFloatDomain::interval`), `src/integral_cfg.rs` (`Round`,
+  `check_within`, `check_via`), `src/integral/friend.rs` (`protocol_capabilities`, `protocol_friend`),
+  `src/integral/items.rs` (`make_make_clamped`, `make_from_f64_clamped`, `clamped_items`), `src/integral/float.rs`
+  (`float_make_clamped`), `src/domain/float.rs` (`ResolvedFloatDomain::interval`), `src/integral/cfg.rs` (`Round`,
   `WrapperWide::round`, `IntegralFlag::FnMakeClamped`, `FnFromF64Clamped`, `CLAMPED`, `IntegralName::Rescale*`,
   `MakeClampedFn`, `FromF64ClampedFn`), `src/zz_lib.rs` (`Key::Round`), `examples/my_rescale.rs`; PLAN.md P5; ADR 0008
   (friendship), ADR 0015 (constness), ADR 0024 (`Within`), ADR 0028 (`panic_at`), ADR 0035 (messages), ADR 0036
@@ -130,10 +130,11 @@ and a typekin wrapper's API domain through the `Within` constants it publishes (
   a user item of either name conflicts and needs `without = fn_…`. Every checked-in expansion of such a type is stale.
 - A wrong hull proof or a wrong map stores an invalid value in release builds (undefined behavior under
   `unsafe_code = allow`), as for `Within`; the `debug_assert!`s, the exhaustive 8-bit e2e sweeps against an `f64`
-  reference, the wide boundary tests, and the 256-bit division sweep in `src/unit/t_integral_rescale.rs` guard it.
-- Tests: `src/e2e/test_rescale.rs` (each rounding mode over every 8-bit source value, unsigned and signed, primitive and
-  wrapper sources; `u64`, `i64`, `u128`, `i128`, `usize` sources; a `u128` target; `via`, `Within` beside `Rescale`, a
-  generic target, a bitflag value, `panic_at = nothing`, `lax`), `src/e2e/test_clamped.rs` (both ends, `refine`,
-  `panic_at`, constness, NaN and infinities, floats, absence on holes, callbacks, no domain, `nominal`, circular,
-  bitflag values, `without`), compile-fail cases for a source with holes, of one value, `lax`, no `Make`, and a generic
-  target, a `no_std` case, and the diagnostics in `src/unit/t_integral_rescale.rs`.
+  reference, the wide boundary tests, and the 256-bit division sweep in `src/ztests/unit/t_integral_rescale.rs` guard
+  it.
+- Tests: `src/ztests/e2e/test_rescale.rs` (each rounding mode over every 8-bit source value, unsigned and signed,
+  primitive and wrapper sources; `u64`, `i64`, `u128`, `i128`, `usize` sources; a `u128` target; `via`, `Within` beside
+  `Rescale`, a generic target, a bitflag value, `panic_at = nothing`, `lax`), `src/ztests/e2e/test_clamped.rs` (both
+  ends, `refine`, `panic_at`, constness, NaN and infinities, floats, absence on holes, callbacks, no domain, `nominal`,
+  circular, bitflag values, `without`), compile-fail cases for a source with holes, of one value, `lax`, no `Make`, and
+  a generic target, a `no_std` case, and the diagnostics in `src/ztests/unit/t_integral_rescale.rs`.

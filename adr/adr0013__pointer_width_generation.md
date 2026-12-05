@@ -2,10 +2,10 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/integral.rs` (`pointer_width_cfg`, `cast_targets`), `src/zz_values.rs` (`can_safe_cast_to`),
-  `src/integral_items.rs`, `src/integral_friend.rs`, `src/zz_domain_int.rs`, `src/unit`,
-  `src/e2e/fx_pointer_width_compile.rs`, `src/lib.rs` cross-compilation docs; ADR 0006 (domain), ADR 0011 (NonZero
-  storage), ADR 0022 (integral API)
+- Related: `src/integral/maker.rs` (`pointer_width_cfg`, `cast_targets`), `src/zz_values.rs` (`can_safe_cast_to`),
+  `src/integral/items.rs`, `src/integral/friend.rs`, `src/domain/int.rs`, `src/ztests/unit`,
+  `src/ztests/e2e/fx_pointer_width_compile.rs`, `src/lib.rs` cross-compilation docs; ADR 0006 (domain), ADR 0011
+  (NonZero storage), ADR 0022 (integral API)
 
 ## Context
 
@@ -48,7 +48,7 @@ truncating conversions and wrong domain checks.
   widths), downstream slow suite 461 passed (historical, not rerun).
 - Expansions are larger (up to three cfg'd copies); code that compiles on one target may not have the same conversion
   traits on another.
-- wasm32 fixtures need the wasm32 target and run in the slow set (default features, `src/e2e/mod.rs`).
+- wasm32 fixtures need the wasm32 target and run in the slow set (default features, `src/ztests/e2e/main.rs`).
 
 ## Amendment 2026-11-28 (implemented)
 

@@ -2,11 +2,11 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/zz_profile_integral.rs`, `src/integral_cfg.rs` (`resolve_layers`, `resolve_facet_layer`,
-  `NonZeroPolicy`, `settle_flags`), `src/integral.rs` (`StoragePlan`), `src/zz_conv.rs` (`Produce`),
-  `src/integral_impls.rs` (`Step`), README "Integral production and profiles", AGENTS "Preserve profiles, facets, and
-  storage"; ADR 0006 (domain), ADR 0010 (facets), ADR 0012 (point/offset, `precedes`), ADR 0013 (zero exclusion across
-  widths), ADR 0015 (const)
+- Related: `src/integral/profile.rs`, `src/integral/cfg.rs` (`resolve_layers`, `resolve_facet_layer`, `NonZeroPolicy`,
+  `settle_flags`), `src/integral/maker.rs` (`StoragePlan`), `src/integral/conv.rs` (`Produce`), `src/integral/impls.rs`
+  (`Step`), README "Integral production and profiles", AGENTS "Preserve profiles, facets, and storage"; ADR 0006
+  (domain), ADR 0010 (facets), ADR 0012 (point/offset, `precedes`), ADR 0013 (zero exclusion across widths), ADR 0015
+  (const)
 
 ## Context
 

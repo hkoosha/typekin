@@ -35,16 +35,16 @@ use syn::{
     parenthesized,
 };
 
-use crate::zz_domain::{
-    Domain,
-    Tri,
-};
-use crate::zz_domain_float::{
+use crate::domain::float::{
     MathProvider,
     ResolvedFloatDomain,
 };
-use crate::zz_domain_int::ResolvedDomain;
-use crate::zz_domain_within::{
+use crate::domain::int::ResolvedDomain;
+use crate::domain::syntax::{
+    Domain,
+    Tri,
+};
+use crate::domain::within::{
     Form as Values,
     check_refines,
     refine_escapes,
@@ -1405,10 +1405,10 @@ impl ValidationCfg {
     /// Types the domains (and `non_zero`) for the value type. Called where
     /// the type is first known; repeated calls re-resolve. With `refine`,
     /// both domains resolve, and the `refine` set must lie in `domain` at
-    /// every pointer width (`zz_domain_within::check_refines`); beside
+    /// every pointer width (`domain::within::check_refines`); beside
     /// `refine`'s callbacks, the values it admits outside `domain` are
     /// kept for the proof that those callbacks reject them
-    /// (`zz_domain_within::refine_escapes`).
+    /// (`domain::within::refine_escapes`).
     pub(crate) fn resolve(
         &mut self,
         subject: Num,

@@ -42,29 +42,33 @@ The workspace root holds the shared manifest and lock file, the docs (`*.md`, `a
 and carry an empty `[workspace]` table so they stay outside the workspace.
 
 - `src/lib.rs`: proc-macro entry points.
-- `src/{integral,bitflag,packed,text,duration,bytes,friendship}.rs`: parsing and emission for each macro family
-  (`text_constraints.rs` holds text's declarative constraints: their parsing, character sets, and emitted scan;
-  `text_owner.rs` its owners, `TextOwner`, with every capability that differs between them). `src/integral.rs` holds the
-  integral entry (`ekran`, `ekran_with`), the target and storage model, and the emitter orchestration; its siblings hold
-  the rest: `integral_cfg.rs` (configuration, the wrapper-wide settings `WrapperWide`, flags, resolution, the slot
-  builder, and `translate`), `integral_compute.rs` (`Maker::compute`: the one writer of an operation's computation),
-  `integral_friend.rs` (friend protocol and facet dispatch), `integral_impls.rs` (trait and operator impls),
-  `integral_items.rs` (inherent items), `integral_forward.rs` (the emitter of the `core` forwards, integer and float,
-  from their rows), `integral_proof.rs` (closure-proof use and `prove`), `integral_error.rs` (the error types of
-  `error = Name`), `integral_within.rs` (`Within` friends and the constants sources publish for them), and
-  `integral_rescale.rs` (`Rescale` friends; their map and hull check, `integral_rescale_const.rs`, are compiled and
-  emitted verbatim, as `zz_domain_within_const.rs` is). `src/float.rs` holds the float-only `impl Maker` emitters (the
-  float constants, domain-decided queries, exponent formatting, `Sum`/`Product`, `make_clamped`). `src/packed.rs` holds
-  the packed record: field windows, the `{Type}Values` struct and accessors, the validation callback it hands
-  `integral::ekran_with`, and the fit and `non_zero` proofs.
+- `src/{bitflag,packed,duration,bytes,friendship}.rs`, `src/integral/`, and `src/text/`: parsing and emission for each
+  macro family.
+- `src/integral/`: `maker.rs` holds the integral entry (`ekran`, `ekran_with`), the target and storage model, and the
+  emitter orchestration; its siblings hold the rest: `cfg.rs` (configuration, the wrapper-wide settings `WrapperWide`,
+  flags, resolution, the slot builder, and `translate`), `compute.rs` (`Maker::compute`: the one writer of an
+  operation's computation), `friend.rs` (friend protocol and facet dispatch), `impls.rs` (trait and operator impls),
+  `items.rs` (inherent items), `forward.rs` (the emitter of the `core` forwards, integer and float, from their rows),
+  `proof.rs` (closure-proof use and `prove`), `error.rs` (the error types of `error = Name`), `within.rs` (`Within`
+  friends and the constants sources publish for them), `rescale.rs` (`Rescale` friends; their map and hull check,
+  `rescale_const.rs`, are compiled and emitted verbatim, as `src/domain/within_const.rs` is), `float.rs` (the float-only
+  `impl Maker` emitters: the float constants, domain-decided queries, exponent formatting, `Sum`/`Product`,
+  `make_clamped`), `profile.rs` and `conv.rs` (the integral profile table `ProfileKind` and `PROFILES`, facet
+  resolution, and operator-output conversion), and `cast.rs` (the bodies of the fallible `try_into_*` conversions: round
+  trip, sign, `2^bits` bounds per pointer width; the integral wrappers and the runtime's `TryIntoPrim` share them).
+- `src/text/`: `maker.rs` holds the text entry (`ekran`), its configuration, and its emitter (`TextMaker`);
+  `constraints.rs` its declarative constraints (their parsing, character sets, and emitted scan); `owner.rs` its owners,
+  `TextOwner`, with every capability that differs between them; and `methods.rs` its methods as one table (`TextSite`),
+  in groups (`TextGroup`: every owner's reads, a `String`'s reads, its edits): the inline forwards and the runtime's
+  `Text`, `TextString`, and `TextEdit` defaults are instances of it.
+- `src/packed.rs`: the packed record: field windows, the `{Type}Values` struct and accessors, the validation callback it
+  hands `integral::maker::ekran_with`, and the fit and `non_zero` proofs.
 - `src/marker_tree.rs`: standalone and embedded marker-tree generation.
 - `src/zz_runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
 - `src/zz_forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`,
   `CORE_ASCII`, and the float constants `CORE_FLOAT_CONSTS`): every generated function that calls the primitive function
   of its own name. The forward emitter and the runtime's primitive layer build the functions from them, and `domain`
   typing reads which functions an expression may apply.
-- `src/zz_cast.rs`: the bodies of the fallible `try_into_*` conversions (round trip, sign, `2^bits` bounds per pointer
-  width), which the integral wrappers and the runtime's `TryIntoPrim` share.
 - `src/zz_flags.rs`: typed `with`/`without` flags: the `Flag` trait each family's hand-written flag enum implements with
   its `FlagRow` table, the `Flags` bitset, and the per-level `FlagSettings` with their `konst_*` settings (`KonstFlags`)
   and removals.
@@ -76,43 +80,37 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   helpers.
 - `src/zz_friend.rs`: the friend capability model (`Friend`, `Capability`) and protocol emission (`Protocol`,
   `emit_protocol`) that integral, float, bitflag, text, and `friends` share.
-- `src/zz_profile_integral.rs` and `src/zz_conv.rs`: the integral profile table (`ProfileKind`, `PROFILES`), facet
-  resolution, and operator-output conversion.
 - `src/zz_values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`, `by_width`,
   `pointer_width_cfg`), interval-set (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name (`FnName`)
   metadata.
 - `src/zz_hide.rs`: `hide_in` parsing, path re-anchoring, and module wrapping.
 - `src/zz_lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
-- `src/zz_methods_text.rs`: text's methods as one table (`TextSite`), in groups (`TextGroup`: every owner's reads, a
-  `String`'s reads, its edits): the inline forwards and the runtime's `Text`, `TextString`, and `TextEdit` defaults are
-  instances of it. `src/zz_methods_duration.rs` (the operations of `duration` and the body of their `checked_*` forms)
-  and `src/zz_hex_bytes.rs` (the hex codec of `bytes`) serve their families and the runtime's `UnitDuration` and
-  `HexBytes` the same way, as `src/zz_methods_bitflag.rs` (the value type's methods, the flag text grammar, and the
-  iterators) serves `bitflag` and the runtime's `FlagSet` and `rt::flags`.
-- `src/zz_rt.rs`: the runtime of `with = rt` (ADR 0051): its path (`Rt`), the failure kinds its `Messages` holds
-  (`RUNTIME_FAILURES`), the base trait impl every family shares (`BaseParts`), and the published domain constants
-  (`DomainConsts`) that the inherent `MIN`, `MAX`, and `DOMAIN` and the runtime's `Bounded` are both written from.
-  `src/zz_rt_rows.rs` places each forward row in one primitive trait and its wrapper trait (`ROW_TRAITS`);
-  `src/zz_rt_engines.rs` names the proof engines' items in the runtime and emits an `rt` target's imports of them.
-  `src/zz_rt_gen.rs`, `src/zz_rt_gen_num.rs` (the primitive layer `typekin::rt::num`), `src/zz_rt_gen_wrap.rs` (the
-  wrapper traits: `CoreInt`, …, `TryIntoPrim`, `Counter`, `Text`, `TextString`, `TextEdit`), `src/zz_rt_gen_engines.rs`
-  (`rt::within`, `rt::rescale`), `src/zz_rt_gen_flags.rs` (`FlagEnum`, `FlagSet`, `rt::flags`), and
-  `src/zz_rt_gen_serde.rs` (`rt::serde`), all test-only, render `typekin-rt/src/zz_gen_*.rs` from typekin's tables and
-  files; the unit test `src/unit/t_rt_gen.rs` fails when they are stale, and `just rt-gen` rewrites them. Never edit the
-  generated modules by hand.
-- `src/zz_domain.rs`: the `domain` expression language: its grammar, syntax, and parser; `src/zz_domain_int.rs` probes
-  zero, types, folds per pointer width, normalizes, evaluates, and emits integer domains; `src/zz_domain_float.rs`
-  types, normalizes, probes, and emits float domains; `src/zz_domain_closure.rs` proves operations closed over integer
-  interval domains (closure proofs); `src/zz_domain_within.rs` reduces integer domains to residue-class forms for
-  `Within` proofs, and `src/zz_domain_within_const.rs` holds their subset check, which typekin both compiles and emits
-  verbatim, so it stays plain stable `const fn` code.
-- `src/unit`: unit tests of what the public surface cannot show (diagnostics, crate-private analysis, and token details;
-  see "Tests and verification").
-- `src/e2e`: the `e2e` integration-test target (`Cargo.toml` `[[test]]`, root `src/e2e/mod.rs`) and the default home for
-  tests; it uses typekin as a downstream crate does. It contains downstream behavior, allocation, compile-time absence,
-  fixture-crate (compile-fail, `no_std`, cross-crate, 32-bit, Miri), and assembly tests in `test_*.rs`, their fixtures
-  in the matching `fx_*.rs`, the assembly fixture crate's `asm_case_*.rs` modules, and the shared helpers in
-  `src/e2e/machinery/` (`asserts.rs`, `absent.rs`, `alloc.rs`, `fixture.rs`, `asm.rs`, …).
+- `src/zz_methods_duration.rs` (the operations of `duration` and the body of their `checked_*` forms),
+  `src/zz_hex_bytes.rs` (the hex codec of `bytes`), and `src/zz_methods_bitflag.rs` (the value type's methods, the flag
+  text grammar, and the iterators) serve their families and the runtime's `UnitDuration`, `HexBytes`, and `FlagSet` and
+  `rt::flags` the way `src/text/methods.rs` serves text and the runtime's text traits.
+- `src/rt/`: the runtime of `with = rt` (ADR 0051). `base.rs` holds its path (`Rt`), the failure kinds its `Messages`
+  holds (`RUNTIME_FAILURES`), the base trait impl every family shares (`BaseParts`), and the published domain constants
+  (`DomainConsts`) that the inherent `MIN`, `MAX`, and `DOMAIN` and the runtime's `Bounded` are both written from;
+  `rows.rs` places each forward row in one primitive trait and its wrapper trait (`ROW_TRAITS`); `engines.rs` names the
+  proof engines' items in the runtime and emits an `rt` target's imports of them. `render/`, test-only, renders
+  `typekin-rt/src/zz_gen_*.rs` from typekin's tables and files: `traits.rs` (the messages and the trait modules),
+  `num.rs` (the primitive layer `typekin::rt::num`), `wrap.rs` (the wrapper traits: `CoreInt`, …, `TryIntoPrim`,
+  `Counter`, `Text`, `TextString`, `TextEdit`), `engines.rs` (`rt::within`, `rt::rescale`), `flags.rs` (`FlagEnum`,
+  `FlagSet`, `rt::flags`), and `serde.rs` (`rt::serde`); the unit test `src/ztests/unit/t_rt_gen.rs` fails when they are
+  stale, and `just rt-gen` rewrites them. Never edit the generated modules by hand.
+- `src/domain/`: the `domain` expression language. `syntax.rs` holds its grammar, syntax, and parser; `int.rs` probes
+  zero, types, folds per pointer width, normalizes, evaluates, and emits integer domains; `float.rs` types, normalizes,
+  probes, and emits float domains; `closure.rs` proves operations closed over integer interval domains (closure proofs);
+  `within.rs` reduces integer domains to residue-class forms for `Within` proofs, and `within_const.rs` holds their
+  subset check, which typekin both compiles and emits verbatim, so it stays plain stable `const fn` code.
+- `src/ztests/unit`: unit tests of what the public surface cannot show (diagnostics, crate-private analysis, and token
+  details; see "Tests and verification").
+- `src/ztests/e2e`: the `e2e` integration-test target (`Cargo.toml` `[[test]]`, root `src/ztests/e2e/main.rs`) and the
+  default home for tests; it uses typekin as a downstream crate does. It contains downstream behavior, allocation,
+  compile-time absence, fixture-crate (compile-fail, `no_std`, cross-crate, 32-bit, Miri), and assembly tests in
+  `test_*.rs`, their fixtures in the matching `fx_*.rs`, the assembly fixture crate's `asm_case_*.rs` modules, and the
+  shared helpers in `src/ztests/e2e/machinery/` (`asserts.rs`, `absent.rs`, `alloc.rs`, `fixture.rs`, `asm.rs`, …).
 - `examples/`: small source examples and checked-in `_exp.rs` expansions. Do not edit `_exp.rs` files directly;
   regenerate one with its `just <name>-expand` target (`expandem --fix`), then run `cargo +nightly fmt`, because the
   checked-in files are rustfmt-formatted. Regenerating expansions is slow: do not run `expandem` or the `*-expand`
@@ -149,8 +147,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `expandem <file> 'typekin::**'` expands only typekin's macros in that source file and leaves Rust's, serde's, and
   every other macro as written, so the output shows exactly what typekin generates; `--fix` simplifies it for reading,
   as the `*-expand` recipes do. Items declared inside function bodies stay unexpanded. To show that a change leaves
-  generated code alone, diff the `expandem` output of every `src/e2e` file with a typekin attribute before and after;
-  differences in trailing commas and spacing don't count. Use `cargo expand` only when another macro's expansion
+  generated code alone, diff the `expandem` output of every `src/ztests/e2e` file with a typekin attribute before and
+  after; differences in trailing commas and spacing don't count. Use `cargo expand` only when another macro's expansion
   matters.
 
 ## Design rules
@@ -193,12 +191,12 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   and the value or reason), and `core::error::Error`, and is declared beside the item (outside the lint scope) and
   re-exported under `hide_in`. A path, another type, or a configuration that rejects nothing is an error.
 - The integral `domain` is a set expression (`(1..12 | 87..) & !{10} & !mul(3)`) with no comparisons and no arithmetic;
-  its EBNF grammar, the source of truth, is the module doc of `zz_domain.rs`. Typekin parses it untyped, resolves it
-  where the value type is known (`integral::ekran`, `ekran_with`, `bitflag::Maker::ekran`), folds out-of-range constants
-  per pointer width, and normalizes without ever adding a comparison. Domains admitting every value or none are errors.
-  NonZero storage is inferred only from an exact zero probe, so validated construction never reaches the zero test of
-  `NonZeroX::new` (or the debug-build zero test before `new_unchecked`); keep the probe and the emitter on the same
-  resolved tree.
+  its EBNF grammar, the source of truth, is the module doc of `domain/syntax.rs`. Typekin parses it untyped, resolves it
+  where the value type is known (`integral::maker::ekran`, `ekran_with`, `bitflag::Maker::ekran`), folds out-of-range
+  constants per pointer width, and normalizes without ever adding a comparison. Domains admitting every value or none
+  are errors. NonZero storage is inferred only from an exact zero probe, so validated construction never reaches the
+  zero test of `NonZeroX::new` (or the debug-build zero test before `new_unchecked`); keep the probe and the emitter on
+  the same resolved tree.
 - `refine = SET` (integral, fixed-profile entry points, bitflag's `integral = [..]`; floats, facets, `text`, and
   `packed` reject it; it needs a `domain`) is the accepted domain, and `domain` is then the API domain (ADR 0041).
   Expansion checks that `refine` lies in `domain` at every pointer width with the shared `Form` subset check
@@ -210,9 +208,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `check_free`, storage, `FIRST`, `next`, `MIN`, and `MAX` follow it. `api_view` and the `api_*` accessors describe the
   API domain: the published `Within` constants, `Maker::held`, `prove`, and the "Cannot fail validation" doc lines
   follow it (`Maker::on_api`).
-- Closure proofs (`zz_domain_closure`) decide at expansion time that an operation on valid operands always yields a
-  valid result, at every pointer width. Only integer domains whose values are a union of intervals at every width,
-  without `valid` callbacks, qualify: plain intervals, or holes and lenses whose exact form has modulus 1 (ADR 0003 E15;
+- Closure proofs (`domain::closure`) decide at expansion time that an operation on valid operands always yields a valid
+  result, at every pointer width. Only integer domains whose values are a union of intervals at every width, without
+  `valid` callbacks, qualify: plain intervals, or holes and lenses whose exact form has modulus 1 (ADR 0003 E15;
   periodic atoms such as `mul` stay ineligible). Every proof step needs written evidence (an unevidenced step is
   `Closure::Unevidenced`, not proven). The `proven` flag is on by default for every integer; a domain qualifies when it
   has at most 8 intervals at every width (`DEFAULT_BUDGET`), or 16 (`MAX_BUDGET`) with `with = max_proof_budget` or
@@ -224,7 +222,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   over-approximations, keep the exhaustive `u8`/`i8` soundness tests, and keep `_proven`'s `debug_assert!`. A proof for
   same-type operands applies only to the same-type impls. Proven items carry a generated "Cannot fail validation" doc
   line, only where the proof also holds over the API domain (`domain`), which it names.
-- `Within` friends (`_(Source) -> Within`, `zz_domain_within`) construct without validation once a proof shows every
+- `Within` friends (`_(Source) -> Within`, `domain::within`) construct without validation once a proof shows every
   source value in the target's domain. Every integral wrapper, bitflag value types included, publishes hidden versioned
   constants (`__TYPEKIN_WITHIN_V1_*`: raw type, per-width form or why it has none, an 8-bit validation table, all of the
   API domain `domain`, never `refine`) unless `without = within_source`. A target proves each wrapper source in an
@@ -427,9 +425,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   float, and duration (ADR 0054) wrapper with one: `DOMAIN` is `ValidationCfg::domain_text()`, `MIN`/`MAX` the smallest
   and largest valid value, built without validation like `FIRST` (integers and duration counts from the `Within` form
   per pointer width; floats from `ResolvedFloatDomain::extremes`: the next representable value at an exclusive bound,
-  infinities at open ends, `+0.0` over `-0.0`, never NaN). Both families build them as one `zz_rt::DomainConsts`. Where
-  they cannot be found (callbacks, no form, a float lens or `mul`, NaN only) the flag is an error, as `FIRST`'s is, at
-  the first callback, else the domain, asking for `without = domain_consts`; all three or none are published. An
+  infinities at open ends, `+0.0` over `-0.0`, never NaN). Both families build them as one `rt::base::DomainConsts`.
+  Where they cannot be found (callbacks, no form, a float lens or `mul`, NaN only) the flag is an error, as `FIRST`'s
+  is, at the first callback, else the domain, asking for `without = domain_consts`; all three or none are published. An
   explicit `with = domain_consts` without a domain is an error at the flag. Bitflag value types take them only with
   `integral = [with = domain_consts]`, and a variant of one of those names is then an error.
 - `limit` is `int` without operators (`ADDITIVE_MATH` beside the restricted math), `Neg`, `core_int`, and the fallible
@@ -594,7 +592,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   runtime holds each trait in `zz_gen_stable.rs` and `zz_gen_nightly.rs` and loads one. A group the runtime provides is
   as `const` as its impls: an explicit `konst_*` of one (`RUNTIME_KONSTS`) that disagrees with `konst_rt` is an error.
 - Under `rt`, a moved function's inherent form is not emitted; its runtime trait (`TryMap`, `Map`, `CoreInt` and the
-  other wrapper row traits of `zz_rt_rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead, with an empty
+  other wrapper row traits of `rt::rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead, with an empty
   impl unless a body depends on the domain (a closed row, a lossless target, a `successor_closed` counter overrides with
   its inline body). The runtime builds only through `try_construct` and panics only through
   `rt::fail(Self::MESSAGES.kind)`, so what it cannot express stays inline: a `lax` `map`, and the forwards and counter
@@ -603,8 +601,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - The `Within` check and the `Rescale` map exist once in the runtime (`rt::within`, `rt::rescale`, rendered from the
   same files typekin compiles and emits inline); an `rt` target imports them under the emitted names, so keep those
   files the single source of both.
-- A row trait (`zz_rt_rows::ROW_TRAITS`) has a gate and a provider: a wrapper implements a gated trait only where its
-  gate holds (`CoreFloatUnordered` without `Ord`, `FloatMathStd` under `math = std`), and float math needs the runtime's
+- A row trait (`rt::rows::ROW_TRAITS`) has a gate and a provider: a wrapper implements a gated trait only where its gate
+  holds (`CoreFloatUnordered` without `Ord`, `FloatMathStd` under `math = std`), and float math needs the runtime's
   `std` feature on stable (`rt_std`) or its `nightly` module, which reads `::core::fNN::math`.
 - Text of every owner implements `Text` (its field as `as_str`; no runtime feature), and a `String` text also
   `TextString` (its field as `as_string`) and `TextEdit` (`STRICT` under `enforcement = strict`) from the runtime's
@@ -707,46 +705,53 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   arithmetic, `produce`), built once from the root or the facets; `Maker::compute(row)` alone writes the computation
   (profile arithmetic, the `panic_at` level, `Step`, a forward's call, a fold) and says whether it can fail or panic
   (`Body`); construction goes through `Maker::construction`; and
-  `integral_cfg::translate(fails, panic_at, fixed_output)` alone decides whether a form exists and whether a failure is
+  `integral::cfg::translate(fails, panic_at, fixed_output)` alone decides whether a form exists and whether a failure is
   passed on or panics. Do not branch on `panic_at`, a proof, or "facets or not" in an emitter; read the slot, the
   `Body`, and the `Translation`.
 - Match local style. Explicit `return` is intentional (`needless_return = "allow"`). rustfmt uses an 80-column limit,
   vertical imports and parameters, and `ClosingNextLine` braces.
 - Share genuinely common grammar and emission rules. Do not force integral ranges and text literal membership through
   the same parser.
-- Keep the module tree flat: every module of the library is a file directly in `src/`, declared from the crate root.
-  Name a split-off part after its parent with a suffix (`zz_domain_closure.rs` beside `zz_domain.rs`). Never create a
-  new directory, a module file under another module (`src/a/b.rs`), a `mod` declared from a non-root module, or a
-  `#[path]` module without the user's explicit permission. The only exceptions are the existing `src/unit` directory of
-  `t_*.rs` files; `src/e2e`, the root of the `e2e` test target, with its `machinery/` directory of helper modules (tests
-  and fixtures stay directly in `src/e2e`); the inline test modules inside `test_*.rs` files; and inline
-  `mod name { … }` blocks that `fx_*.rs` files use as scopes for declarations under test (privacy, paths, `scope = …`).
-- `zz_` marks machinery, never a macro entry point. A shared `zz_*` file never imports a family module; a `zz_*` file
-  that serves one family ends with that family's name (`zz_profile_integral`) and imports only that family.
+- No new code hierarchy level shall be added unless the user approves. For a new family of generators, a new nested
+  module at the root level is allowed (`src/text/`, `src/integral/`, `src/foo/`, …); for anything else, creating any
+  nested module (a directory, a module file under another module, a `mod` declared from a non-root module, or a
+  `#[path]` module) requires the user's approval. The approved levels are `src/integral/`, `src/text/`, `src/domain/`,
+  `src/rt/` with its `render/`, and `src/ztests/`, which holds the tests: `unit/` of `t_*.rs` files, and `e2e/` with its
+  `machinery/` directory of helper modules (tests and fixtures stay directly in `src/ztests/e2e`). Inline test modules
+  inside `test_*.rs` files and inline `mod name { … }` blocks that `fx_*.rs` files use as scopes for declarations under
+  test (privacy, paths, `scope = …`) are not levels of the tree.
+- A `mod.rs` holds only module declarations (with their attributes) and comments. A directory's own code lives in a
+  child named for what it holds (`integral/maker.rs`, `domain/syntax.rs`, `rt/base.rs`), never in `mod.rs` and never in
+  a child named after its parent. A crate root is `lib.rs` or `main.rs` (`src/ztests/e2e/main.rs`). Children drop their
+  parent's prefix (`integral/cfg.rs`); a part split off a file at the root is named after it with a suffix.
+- `zz_` marks machinery at the root, never a macro entry point. Shared machinery (`zz_*` files, `src/domain/`, and
+  `src/rt/` apart from the test-only `render/`) never imports a family module; a `zz_*` file that serves one family ends
+  with that family's name (`zz_methods_bitflag`) and imports only that family. A module that serves one family with a
+  directory lives in that directory.
 
 ## Tests and verification
 
 Test behavior at the layer where it is observable:
 
-- `src/e2e` is the default home for every test. A behavior a downstream crate can observe is tested there, as a consumer
-  sees it, even when a parser or emitter test could reach it more directly: accepted configuration, defaults and flag
-  resolution, construction, ownership, validation and domain membership, generated traits, methods, and their absence,
-  constness, layout and storage, allocation, boundaries, and generated operations. Assert that a trait, method, or
-  associated function is absent with `assert_not_impl!`, `assert_no_method!`, or `assert_no_associated_fn!`
-  (`src/e2e/machinery/absent.rs`) in the fast modules; a violation fails to compile.
-- `src/unit` holds only what the public surface cannot show: typekin's own diagnostics (a typekin rejection fails the
-  consumer's build, and fixture crates are reserved for rustc's rejections), crate-private functions and data with no
-  consumer-visible effect (closure-proof evaluation and its soundness sweeps, domain normalization, float query
+- `src/ztests/e2e` is the default home for every test. A behavior a downstream crate can observe is tested there, as a
+  consumer sees it, even when a parser or emitter test could reach it more directly: accepted configuration, defaults
+  and flag resolution, construction, ownership, validation and domain membership, generated traits, methods, and their
+  absence, constness, layout and storage, allocation, boundaries, and generated operations. Assert that a trait, method,
+  or associated function is absent with `assert_not_impl!`, `assert_no_method!`, or `assert_no_associated_fn!`
+  (`src/ztests/e2e/machinery/absent.rs`) in the fast modules; a violation fails to compile.
+- `src/ztests/unit` holds only what the public surface cannot show: typekin's own diagnostics (a typekin rejection fails
+  the consumer's build, and fixture crates are reserved for rustc's rejections), crate-private functions and data with
+  no consumer-visible effect (closure-proof evaluation and its soundness sweeps, domain normalization, float query
   analysis), token details without a consumer-visible effect (attribute placement, item order, `#[inline]`), and pointer
   widths other than the host's. Before adding a test there, confirm that no consumer-side assertion can observe the
   behavior.
-- Only what needs a separate crate goes into a fixture crate (`src/e2e/machinery/fixture.rs`): rejections only rustc
-  reports (privacy, name resolution, bounds on private protocols, borrow checking, constant evaluation), crate-level
-  attributes such as `#![no_std]`, other crates, toolchains, or targets. Add a case to an existing fixture before adding
-  a fixture; compile-pass and rejection cases never share one.
-- Test each behavior at one layer. Do not repeat in a fixture crate what a `src/unit` test or a fast-module assertion
-  already covers.
-- Tests never include or depend on `examples/`; examples are not tests. Declare test-specific types in `src/e2e`
+- Only what needs a separate crate goes into a fixture crate (`src/ztests/e2e/machinery/fixture.rs`): rejections only
+  rustc reports (privacy, name resolution, bounds on private protocols, borrow checking, constant evaluation),
+  crate-level attributes such as `#![no_std]`, other crates, toolchains, or targets. Add a case to an existing fixture
+  before adding a fixture; compile-pass and rejection cases never share one.
+- Test each behavior at one layer. Do not repeat in a fixture crate what a `src/ztests/unit` test or a fast-module
+  assertion already covers.
+- Tests never include or depend on `examples/`; examples are not tests. Declare test-specific types in `src/ztests/e2e`
   instead.
 - Keep fixtures and tests in separate files. A `test_<name>.rs` holds only tests and their imports; everything they
   share lives in `fx_<name>.rs`: typekin declarations, helper types, functions, traits, constants, statics, and
@@ -756,12 +761,12 @@ Test behavior at the layer where it is observable:
   `use crate::fx_<name>::*;`.
 - Machinery and fixtures are unconditional: they compile in every build. Gate one only when compiling it needs something
   the environment does not otherwise provide (a pointer width, a target, a binary required at compile time).
-- Gate tests on modules, never on a `#[test]` function. `src/e2e/mod.rs` declares the fast test modules unconditionally
-  and the slow ones (fixture crates, assembly, other targets) under `#[cfg(feature = "default")]`, so
+- Gate tests on modules, never on a `#[test]` function. `src/ztests/e2e/main.rs` declares the fast test modules
+  unconditionally and the slow ones (fixture crates, assembly, other targets) under `#[cfg(feature = "default")]`, so
   `--no-default-features` runs the fast set and a plain `cargo test` runs everything. Every inline test module in a
   `test_*.rs` file carries `#[cfg(test)]`. A test needing an extra condition moves into an inline module that adds it
   (`mod pointer_width_64`). Apart from those `cfg`s, its crate-level `#![…]` attributes, and `extern crate alloc` (for
-  `text(std = false)`), `src/e2e/mod.rs` only declares modules and re-exports the machinery.
+  `text(std = false)`), `src/ztests/e2e/main.rs` only declares modules and re-exports the machinery.
 - Every test lives in an inline module of its `test_*.rs` file, even a module with a single test; no test function sits
   at the file's top level. Group tests with modules rather than separator comments: a section that would get a `// ----`
   heading is a module named after that heading. Prefer few modules; do not split a group that has no distinct subject.
@@ -825,7 +830,7 @@ only monomorphization reports, such as a generic target's `Within` proof; a reje
 inside its own case module, and every error there must match it. Fixture crates and their target directories live in
 `target/typekin-fixtures/`; they use offline Cargo and require cached dependencies, and some use stable. The 32-bit
 pointer-width fixtures require the nightly `wasm32-unknown-unknown` target; they fail rather than skip when the target
-is missing. The Miri fixture (`src/e2e/test_miri.rs`, `fixture::miri`) runs `cargo miri test --release` over the
+is missing. The Miri fixture (`src/ztests/e2e/test_miri.rs`, `fixture::miri`) runs `cargo miri test --release` over the
 `unsafe` forms and requires the nightly `miri` component. Assembly cases (`asm_case_*.rs`) are the modules of one
 fixture crate per target and opt-level (AArch64 at opt-level z: one per case), built once per test run; each test
 compares its own case's probes symbol by symbol. Host checks run that crate and require `nm` and `objdump`; the cross

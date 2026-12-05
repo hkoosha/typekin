@@ -2,9 +2,9 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-29
-- Related: `src/zz_lib.rs` (`ValidationCfg`: `refine`, `api_view`, `api_*`, `resolve`), `src/zz_domain_within.rs`
-  (`check_refines`, `api_form`), `src/integral_within.rs` (`source_form`, `within_table`), `src/integral_proof.rs`
-  (`Proving`, `on_api`, `proof_doc`, `prove`), `src/integral.rs` (`Maker::held`), `src/integral_cfg.rs` (float
+- Related: `src/zz_lib.rs` (`ValidationCfg`: `refine`, `api_view`, `api_*`, `resolve`), `src/domain/within.rs`
+  (`check_refines`, `api_form`), `src/integral/within.rs` (`source_form`, `within_table`), `src/integral/proof.rs`
+  (`Proving`, `on_api`, `proof_doc`, `prove`), `src/integral/maker.rs` (`Maker::held`), `src/integral/cfg.rs` (float
   rejection), `examples/my_refine.rs`; ADR 0003 (closure proofs), ADR 0006 (domain language), ADR 0011 and ADR 0038
   (storage), ADR 0024 (`Within`), ADR 0035 (failure messages), ADR 0040 (`typekin` friends)
 
@@ -23,7 +23,7 @@ proof then changes with it.
 
 - **Subset rule.** `refine` must lie in `domain`, equal or proper, at every pointer width. Both resolve for the value
   type (`with = non_zero` folds into both), and expansion checks it with the shared `Form` subset check
-  (`zz_domain_within::subset`, the check primitive `Within` sources use). A violation fails at the `refine` expression
+  (`domain::within::subset`, the check primitive `Within` sources use). A violation fails at the `refine` expression
   with a counterexample (`` `refine` is not within `domain`: 101 is outside `..=100` ``, a width suffix where it holds
   only at some widths); where either domain has no form (`count_ones`, a period above the limit) or the check exceeds
   its budget, a targeted `cannot prove` diagnostic names the reason.
@@ -98,9 +98,9 @@ proof then changes with it.
 ## Amendment 2026-11-29: `valid` callbacks in `refine` (implemented)
 
 Related: `src/zz_lib.rs` (`Refine`, `ValidationCfg::callbacks`, `refine_callbacks`, `escapes`, `Site::Refine`),
-`src/zz_domain_within.rs` (`refine_escapes`, `MAX_ESCAPES`, `Form::count`), `src/integral_within.rs`
-(`make_refine_proof`, `refine_force`, `ekran_within`, `within_table`), `src/integral.rs` (`Maker::construction_by`),
-`src/integral_cfg.rs` (`IntegralName::RefineProof`), `examples/my_refine.rs`; ADR 0015 (constness), ADR 0024 (`Within`),
+`src/domain/within.rs` (`refine_escapes`, `MAX_ESCAPES`, `Form::count`), `src/integral/within.rs` (`make_refine_proof`,
+`refine_force`, `ekran_within`, `within_table`), `src/integral/maker.rs` (`Maker::construction_by`),
+`src/integral/cfg.rs` (`IntegralName::RefineProof`), `examples/my_refine.rs`; ADR 0015 (constness), ADR 0024 (`Within`),
 ADR 0035 (messages), ADR 0043 (`MIN`/`MAX`); PLAN.md L1.
 
 ### Context
@@ -124,7 +124,7 @@ already relies on.
   at the brackets, facets, `text`, and `packed` at the key, and bitflag's `integral = [..]` takes it.
   - Deviation from PLAN.md's sketches (`refine = [SET, valid = cb]`, `refine = SET & valid(cb)`): no list of the
     configuration grammar mixes a positional item with keys, and an atom `valid(cb)` would bring callbacks into the
-    shared domain grammar (`zz_domain.rs`), where `|`, `!`, lenses, and float domains would each need a rule against
+    shared domain grammar (`domain/syntax.rs`), where `|`, `!`, lenses, and float domains would each need a rule against
     them. The key list reuses the root's keys verbatim and reads as the validation it is.
 
 - **Two validations.** The accepted validation is the `refine` set (else `domain`), then the root's callbacks, then

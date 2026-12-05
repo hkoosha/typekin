@@ -2,9 +2,9 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/zz_domain_closure.rs`, `src/integral_proof.rs`, `src/integral_cfg.rs` (`settle_proven`),
-  `src/integral_items.rs` (`_proven` helpers), `../src/unit`, `examples/my_proven.rs`, README "The Catch", ADR 0013
-  (pointer widths), ADR 0024 (`Within`, cross-type proofs)
+- Related: `src/domain/closure.rs`, `src/integral/proof.rs`, `src/integral/cfg.rs` (`settle_proven`),
+  `src/integral/items.rs` (`_proven` helpers), `../src/ztests/unit`, `examples/my_proven.rs`, README "The Catch", ADR
+  0013 (pointer widths), ADR 0024 (`Within`, cross-type proofs)
 
 ## Context
 
@@ -14,8 +14,8 @@ to know that the result is in range.
 
 ## Decision
 
-- typekin proves closure itself at expansion time: interval arithmetic over the resolved domain
-  (`zz_domain_closure.rs`). A proven operation calls a `_proven` helper that skips validation and documents it.
+- typekin proves closure itself at expansion time: interval arithmetic over the resolved domain (`domain/closure.rs`). A
+  proven operation calls a `_proven` helper that skips validation and documents it.
 - `_proven` keeps `::core::debug_assert!(validation, "typekin closure proof violated")` and builds through the normal
   storage path. Free in release.
 - Overflow policy per operation (`closure_policy`): checked profiles and `checked_*`/`strict_*` → `Checked`;
@@ -56,11 +56,11 @@ to know that the result is in range.
 - **Dropping the check entirely on proven paths.** Kept `debug_assert!` as a "safety net for analyzer bugs, as std
   debug-checks unchecked preconditions; free in release". The 2026-11-04 text said that with `NonZero` storage a wrong
   proof reaches `new_unchecked`, i.e. UB, and held proof code "to the same bar as the zero probe". Corrected 2026-11-28:
-  generated code builds `NonZero` storage with `NonZeroX::new` (`storage_expression`, `src/integral.rs`), so a wrong
-  proof panics there under `unsafe_code = deny`. Under `unsafe_code = allow`, the default since 2026-11-29 (ADR 0039), a
-  wrong proof can become UB in release through U3 (`unchecked_*`) and U4 (`assert_unchecked` before `/`, `%`); debug
-  builds still panic first at the `debug_assert!` each form carries. `Within` chose a safe storage path too: it uses no
-  `new_unchecked` after its proof, so a wrong proof cannot become undefined behavior (ADR 0024).
+  generated code builds `NonZero` storage with `NonZeroX::new` (`storage_expression`, `src/integral/maker.rs`), so a
+  wrong proof panics there under `unsafe_code = deny`. Under `unsafe_code = allow`, the default since 2026-11-29 (ADR
+  0039), a wrong proof can become UB in release through U3 (`unchecked_*`) and U4 (`assert_unchecked` before `/`, `%`);
+  debug builds still panic first at the `debug_assert!` each form carries. `Within` chose a safe storage path too: it
+  uses no `new_unchecked` after its proof, so a wrong proof cannot become undefined behavior (ADR 0024).
 - **One proof per operator / per single width.** Per RHS because "`Percent / Percent` may be proven while `Percent / u8`
   is not"; every width as the "same rule as domain folding and zero probes".
 - **Proofs on by default for every integer** ("Proofs apply automatically; `prove` only adds the requirement", reason
@@ -105,13 +105,13 @@ to know that the result is in range.
 
 ## Amendment 2026-11-29: written evidence
 
-The 2026-11-28 amendment chose written proofs. Each lemma below states what one rule of `src/zz_domain_closure.rs`,
-`src/zz_domain_within.rs` or `src/zz_domain_within_const.rs` computes and why it is sound. Integers are mathematical
-integers (`Int` is a sign and a `u128` magnitude, so every value of every type up to `i128`/`u128`, and every sum,
-difference and quotient of two such values, is representable or reported as `Ext::Below`/`Above`). One pointer width at
-a time: the type is `T = [m, M]` with `m = ty.min`, `M = ty.max`, `n = ty.bits`; a proof holds at a width when it holds
-for that width's `T` and domain `D ⊆ T`, and `closure` requires every width. Values of `T` are read as two's complement
-bit patterns where bit operations apply.
+The 2026-11-28 amendment chose written proofs. Each lemma below states what one rule of `src/domain/closure.rs`,
+`src/domain/within.rs` or `src/domain/within_const.rs` computes and why it is sound. Integers are mathematical integers
+(`Int` is a sign and a `u128` magnitude, so every value of every type up to `i128`/`u128`, and every sum, difference and
+quotient of two such values, is representable or reported as `Ext::Below`/`Above`). One pointer width at a time: the
+type is `T = [m, M]` with `m = ty.min`, `M = ty.max`, `n = ty.bits`; a proof holds at a width when it holds for that
+width's `T` and domain `D ⊆ T`, and `closure` requires every width. Values of `T` are read as two's complement bit
+patterns where bit operations apply.
 
 The obligation of a closure proof of `op` under `policy` with right-hand side `R` (`D` for `SameDomain`, `T` for `Full`,
 every non-negative integer for `Shift`, nothing for `Unary`) is: for every `a ∈ D` and `b ∈ R`, if `policy`'s semantics
@@ -240,7 +240,7 @@ width; `with = proven` (or `prove = [...]`) raises that to 16, beyond which the 
 
 ### Evidence table
 
-`src/zz_domain_closure.rs` `EVIDENCE` lists the combinations this evidence covers; `ResolvedDomain::closure` answers
+`src/domain/closure.rs` `EVIDENCE` lists the combinations this evidence covers; `ResolvedDomain::closure` answers
 `Closure::Unevidenced` for any other, and `prove` reports it. E8 maps a hull through each policy, so every row holds
 under `Checked`, `Wrapping` and `Saturating`:
 
@@ -253,14 +253,14 @@ under `Checked`, `Wrapping` and `Saturating`:
 | `Neg`, `Not`, `Abs`, `Isqrt`                        | `Unary`                       | E1, E2, E7, E8 |
 
 `Within` proofs (ADR 0024) and packed window proofs (ADR 0023) rest on E9-E11; `next`'s skipped validation on E12. The
-exhaustive 8-bit soundness sweeps in `src/unit/t_domain_closure.rs` and the form differential tests stay as regression
-checks; they are not the evidence.
+exhaustive 8-bit soundness sweeps in `src/ztests/unit/t_domain_closure.rs` and the form differential tests stay as
+regression checks; they are not the evidence.
 
 ## Amendment 2026-11-29: wider eligibility (ADR 0033 D0.7)
 
 Where the domain is not a union of plain intervals on the value at some width, `ResolvedDomain::intervals`
-(`src/zz_domain_closure.rs`) now reads its exact value set from `ResolvedDomain::values(width)` when that form has
-modulus 1. Holes (`!{c}`, `!(a..b)`, the `!= 0` of `with = non_zero`) and lenses with breakpoints only (`abs`,
+(`src/domain/closure.rs`) now reads its exact value set from `ResolvedDomain::values(width)` when that form has a
+modulus of 1. Holes (`!{c}`, `!(a..b)`, the `!= 0` of `with = non_zero`) and lenses with breakpoints only (`abs`,
 `abs_diff`, `div_euclid`, `isqrt`, `leading_zeros`, `is_power_of_two`, …) become eligible; periodic atoms (`mul`,
 `rem_euclid`, `trailing_zeros`), lenses without a shape (`count_ones`) and forms over the caps (`MAX_EVALUATIONS`,
 `MAX_PIECES`) stay ineligible, reported with their atom as before.
@@ -280,9 +280,10 @@ modulus 1. Holes (`!{c}`, `!(a..b)`, the `!= 0` of `with = non_zero`) and lenses
   counterexample or the reachable results: `domain = ..=100 & !{50}, prove = math_div` reports that `100 / 2 = 50` lies
   outside the domain.
 - **Cost.** Only a modulus of 1 is sampled, one evaluation per segment between breakpoints, under `MAX_EVALUATIONS`.
-- **Tests.** The exhaustive 8-bit soundness sweeps (and the 128-bit samples) in `src/unit/t_domain_closure.rs` include
-  domains with holes and lenses (`SHAPED`); `src/unit/t_proof.rs` checks a wide lens domain's proven expansion and a
-  hole's counterexample; `src/e2e/test_domain.rs` uses `prove` lists over a lens domain and a domain with a hole.
+- **Tests.** The exhaustive 8-bit soundness sweeps (and the 128-bit samples) in `src/ztests/unit/t_domain_closure.rs`
+  include domains with holes and lenses (`SHAPED`); `src/ztests/unit/t_proof.rs` checks a wide lens domain's proven
+  expansion and a hole's counterexample; `src/ztests/e2e/test_domain.rs` uses `prove` lists over a lens domain and a
+  domain with a hole.
 
 ## Sources
 

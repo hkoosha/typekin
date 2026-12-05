@@ -2,8 +2,8 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/zz_domain.rs` (EBNF module doc), `src/zz_domain_int.rs`, `src/zz_domain_float.rs`, `src/zz_lib.rs`
-  (`set`, check order), `src/text.rs`, README domain section, AGENTS.md:121-132; ADR 0002 (literals), ADR 0003 (closure
+- Related: `src/domain/syntax.rs` (EBNF module doc), `src/domain/int.rs`, `src/domain/float.rs`, `src/zz_lib.rs` (`set`,
+  check order), `src/text/maker.rs`, README domain section, AGENTS.md:121-132; ADR 0002 (literals), ADR 0003 (closure
   proofs), ADR 0004 (floats), ADR 0021 (text), ADR 0041 (`refine`)
 
 ## Context
@@ -35,7 +35,7 @@ that analysis.
   `pow`, `ilog*`, signed `isqrt`, `checked_*`/`wrapping_*`/ `saturating_*`, `powi`, transcendentals and arbitrary calls
   are rejected; use `valid = path`.
 - Float divisors (`mul`, `rem_euclid`, `div_euclid`) must be exactly the written decimal; `mul(0.1)` is an error.
-- The grammar is an EBNF in the `//!` module doc of `zz_domain.rs`. It is the source of truth; the "In plain words"
+- The grammar is an EBNF in the `//!` module doc of `domain/syntax.rs`. It is the source of truth; the "In plain words"
   section after it may lag behind.
 - Text domains use braces too (`{"a", "b"}`) but keep their own parser (`zz::set`). They never go through the integral
   parser.
@@ -111,7 +111,7 @@ that analysis.
   validation, proofs, and storage follow.
 - `refine` must be a subset of `domain`, equal or proper, at every pointer width. Both are resolved (with
   `with = non_zero` folded into each), reduced to `Within` forms, and compared with the shared subset check
-  (`zz_domain_within::check_refines`); a violation fails at the `refine` expression with a counterexample, and a domain
+  (`domain::within::check_refines`); a violation fails at the `refine` expression with a counterexample, and a domain
   without a form or a check over budget fails with the reason. A `refine` that admits every value or none is an error on
   its own too.
 - `refine` needs a `domain` beside it, is integral only (floats, `text`, facets, and `packed` reject it), and is checked

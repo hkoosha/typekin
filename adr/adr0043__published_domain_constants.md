@@ -2,10 +2,11 @@
 
 - Status: Implemented
 - Date: 2026-11-29
-- Related: `src/integral_items.rs` (`make_domain_consts`, `make_first`, `Extreme`), `src/float.rs` (`float_bounds`),
-  `src/zz_domain_float.rs` (`ResolvedFloatDomain::extremes`), `src/zz_domain_within.rs` (`ValidationCfg::lowest`,
-  `highest`), `src/integral_cfg.rs` (`IntegralFlag::DomainConsts`, `IntegralName::MinConst`, `MaxConst`, `DomainConst`),
-  `src/bitflag.rs` (`check_domain_consts`); ADR 0004, ADR 0006, ADR 0009, ADR 0013, ADR 0024, ADR 0035, ADR 0041
+- Related: `src/integral/items.rs` (`make_domain_consts`, `make_first`, `Extreme`), `src/integral/float.rs`
+  (`float_bounds`), `src/domain/float.rs` (`ResolvedFloatDomain::extremes`), `src/domain/within.rs`
+  (`ValidationCfg::lowest`, `highest`), `src/integral/cfg.rs` (`IntegralFlag::DomainConsts`, `IntegralName::MinConst`,
+  `MaxConst`, `DomainConst`), `src/bitflag.rs` (`check_domain_consts`); ADR 0004, ADR 0006, ADR 0009, ADR 0013, ADR
+  0024, ADR 0035, ADR 0041
 
 ## Context
 

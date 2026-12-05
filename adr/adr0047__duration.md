@@ -40,8 +40,9 @@ and Serde `with` functions, and use it through `#[serde(with = "...")]` on every
 ### `unit` and `domain`
 
 - `unit = nanos | micros | millis | secs | mins | hours` (required; `Unit`, a `Named` table; a new `Key::Unit` row).
-  `domain` is the integral domain language, resolved for `u64` through `ValidationCfg` (`zz_domain`, `zz_domain_int`):
-  ranges, holes, unions, `mul`, lenses. Domains admitting every `u64` or none are errors, as for integral.
+  `domain` is the integral domain language, resolved for `u64` through `ValidationCfg` (`domain::syntax`,
+  `domain::int`): ranges, holes, unions, `mul`, lenses. Domains admitting every `u64` or none are errors, as for
+  integral.
 - **An omitted domain** means every count a `Duration` can hold: no validation for `nanos` to `secs`, and
   `..=u64::MAX / 60` (`..=307445734561825860`) or `..=u64::MAX / 3600` (`..=5124095576030431`) for `mins` and `hours`.
   That implicit domain is an ordinary resolved domain spanned at `unit`: it appears in messages

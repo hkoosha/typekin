@@ -3,10 +3,10 @@
 - Status: Implemented
 - Date: 2026-11-28
 - Related: `src/zz_friend.rs` (`Capability`, per-site tables, `check_within`, protocol emission), `src/friendship.rs`,
-  `src/integral_friend.rs` (friend `Make`), `src/integral_items.rs` (`_blind_trust`), `src/text.rs` (`_blind_trust`),
-  `src/zz_hide.rs` (`blind_trust_visibility`), `src/integral_within.rs` (`make_within_source`),
-  `src/zz_domain_within.rs` (`Opaque`), `src/zz_lib.rs` (`Validation`), `examples/my_blind_trust.rs`; ADR 0005, ADR
-  0008, ADR 0009, ADR 0014, ADR 0021, ADR 0024, ADR 0028, ADR 0036, ADR 0039
+  `src/integral/friend.rs` (friend `Make`), `src/integral/items.rs` (`_blind_trust`), `src/text/maker.rs`
+  (`_blind_trust`), `src/zz_hide.rs` (`blind_trust_visibility`), `src/integral/within.rs` (`make_within_source`),
+  `src/domain/within.rs` (`Opaque`), `src/zz_lib.rs` (`Validation`), `examples/my_blind_trust.rs`; ADR 0005, ADR 0008,
+  ADR 0009, ADR 0014, ADR 0021, ADR 0024, ADR 0028, ADR 0036, ADR 0039
 
 ## Context
 
@@ -101,9 +101,9 @@ friend whose domain is wholly inside the target's, and nothing covers partial ov
   check becomes `(IMPLIED[i] || check)`, evaluated in the usual order. The friend's `make` (or `try_make`) calls it
   (`ProtocolFriend::make_with`, `try_make_with`) and carries a doc line saying so.
 - The integral root policy adds `(Bit, [Make])` to `implies`.
-- Tests: `src/e2e/test_within.rs` `typekin_friends` (a friend `1..4` into `1..10 & !{3}` rejects 3; a transmuted friend
-  value 200 passes unchecked; without the marker it panics; `Bit` implies `Make`, which validates),
-  `src/unit/t_integral_within.rs` `typekin_diagnostics` and one diagnostic each in `t_bitflag`, `t_friendship`,
+- Tests: `src/ztests/e2e/test_within.rs` `typekin_friends` (a friend `1..4` into `1..10 & !{3}` rejects 3; a transmuted
+  friend value 200 passes unchecked; without the marker it panics; `Bit` implies `Make`, which validates),
+  `src/ztests/unit/t_integral_within.rs` `typekin_diagnostics` and one diagnostic each in `t_bitflag`, `t_friendship`,
   `t_text`, compile-fail `TYPEKIN_FRIEND_UNPUBLISHED` and `TYPEKIN_FRIEND_LAX_SOURCE`, and the `WITHIN` assembly case
   (`typekin friend implied`, with `unmarked typekin friend` as its negative control).
 

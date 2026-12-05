@@ -1,0 +1,297 @@
+use crate::fx_friendship::*;
+use crate::*;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn standalone_marker_gates_owned_document_construction() {
+        let _ = DocumentProtocol;
+        let document = construct_declared(Reader { id: 5 });
+        assert_eq!(
+            (document_id(&document), document_access(&document)),
+            (5, 0b001)
+        );
+    }
+
+    #[test]
+    fn constructs_from_friend_with_constructor_capability() {
+        let document = Document::of(Reader { id: 7 });
+
+        assert_eq!(document_id(&document), 7);
+        assert_eq!(document_access(&document), 0b001);
+
+        let document = Document::of(Writer { id: 13 });
+
+        assert_eq!(document_id(&document), 13);
+        assert_eq!(document_access(&document), 0b010);
+    }
+
+    #[test]
+    fn constructs_from_its_relation() {
+        let document = Document::of(DocumentParts {
+            id: 11,
+            access: 0b100,
+        });
+
+        assert_eq!(
+            (document_id(&document), document_access(&document)),
+            (11, 0b100)
+        );
+    }
+
+    #[test]
+    fn constructor_self_alias_grants_target() {
+        let document = Document::of(make_document(17, 0b011));
+
+        assert_eq!(
+            (document_id(&document), document_access(&document)),
+            (17, 0b011)
+        );
+    }
+
+    #[test]
+    fn friendship_consumes_its_friend() {
+        let reader = Reader { id: 23 };
+
+        let document = Document::of(reader);
+
+        assert_eq!(
+            (document_id(&document), document_access(&document)),
+            (23, 0b001)
+        );
+    }
+
+    #[test]
+    fn capabilities_use_their_own_conversions() {
+        assert_eq!(capability_specific_bit(CapabilitySpecificSource(12)), 6,);
+        assert_eq!(
+            capability_specific_value(&CapabilitySpecificTarget::of(
+                CapabilitySpecificSource(12)
+            )),
+            3,
+        );
+    }
+
+    #[test]
+    fn qualified_friend_capabilities_share_source_identity() {
+        let value = 4;
+        let source = qualified_sources::Source(value);
+        let constructed = QualifiedTarget::of(source);
+        assert_eq!(qualified_value(&constructed), value + 1);
+
+        let source = qualified_sources::Source(value);
+        let converted = qualified_friend_bit(source);
+        assert_eq!(converted, value + 2);
+    }
+
+    #[test]
+    fn friends_generate_constructor_for_the_relationship() {
+        let _ = Direct::of(DirectParts);
+    }
+
+    #[test]
+    fn constructor_module_contains_friendship_and_constructor_implementations()
+    {
+        let _ = ScopedDocument::of(ScopedDocumentParts);
+    }
+
+    #[test]
+    fn constructor_const_scope_contains_its_implementations() {
+        let _ = ConstDocument::of(ConstDocumentParts);
+    }
+
+    #[test]
+    fn wildcard_capability_bounds_preserve_owned_qualified_conversion() {
+        let drops = std::rc::Rc::new(std::cell::Cell::new(0));
+        let source = InspectorSource {
+            text: String::from("owned inspector title"),
+            lifetime: SourceLifetime(std::rc::Rc::clone(&drops)),
+        };
+        let pointer = source.text.as_ptr();
+        let capacity = source.text.capacity();
+        assert_eq!(drops.get(), 0);
+        let title = inspect(source);
+        assert_eq!(title, "owned inspector title");
+        assert_eq!(title.as_ptr(), pointer);
+        assert_eq!(title.capacity(), capacity);
+        assert_eq!(drops.get(), 1);
+    }
+
+    #[test]
+    fn self_scope_exposes_the_friendship_protocol() {
+        requires_self_scoped_seal(SelfScopedParts);
+        let _ = SelfScoped::of(SelfScopedParts);
+    }
+
+    #[test]
+    fn crate_rooted_friend_paths_resolve_from_the_protocol_module() {
+        let value = 5;
+
+        let converted = rooted_friend_inspect(rooted_sources::Source(value));
+        let constructed = RootedTarget::of(rooted_sources::Source(value));
+
+        assert_eq!(converted, value * 3, "{value}");
+        assert_eq!(rooted_value(&constructed), value * 3, "{value}");
+    }
+
+    #[test]
+    fn conversion_names_the_capability_method() {
+        let reading = 42;
+
+        let converted = sensor_into_value()(Sensor(reading));
+
+        assert_eq!(converted, reading, "{reading}");
+    }
+
+    #[test]
+    fn value_is_the_capability_conversion_result() {
+        let reading = 42;
+        let convert: fn(Sensor) -> u16 = sensor_into_value();
+
+        let converted = convert(Sensor(reading));
+        let gauge = Gauge::of(Sensor(reading));
+
+        assert_eq!(converted, reading, "{reading}");
+        assert_eq!(gauge_value(&gauge), reading, "{reading}");
+    }
+}
+
+/// `scope = name`: the protocol sits one module below the item, and what
+/// the item's module names still resolves.
+#[cfg(test)]
+mod module_scope {
+    use super::*;
+
+    #[test]
+    fn super_paths_resolve_from_the_item_module() {
+        let raw = 4;
+
+        let target = anchored::Anchored::of(Outer(raw));
+
+        assert_eq!(anchored::anchored_value(&target), raw + 1, "{raw}");
+    }
+
+    #[test]
+    fn self_paths_resolve_from_the_item_module() {
+        let raw = 4;
+
+        let target = anchored::Anchored::of(anchored::Inner(raw));
+
+        assert_eq!(anchored::anchored_value(&target), raw + 2, "{raw}");
+    }
+
+    #[test]
+    fn private_item_keeps_of_callable_from_its_module() {
+        let raw = 4;
+
+        let value = private_scoped_value(Outer(raw));
+
+        assert_eq!(value, raw + 1, "{raw}");
+    }
+
+    #[test]
+    fn primitive_relation_resolves() {
+        let on = true;
+
+        let light = Light::of(Switch(on));
+
+        assert_eq!(light_on(&light), on, "{on}");
+    }
+
+    #[test]
+    fn prelude_relation_resolves() {
+        let content = Some(9);
+
+        let drawer = Drawer::of(Slot(content));
+
+        assert_eq!(drawer_content(&drawer), content, "{content:?}");
+    }
+
+    #[test]
+    fn value_type_resolves_from_the_item_module() {
+        let celsius = -12;
+
+        let climate = Climate::of(Thermometer(celsius));
+
+        assert_eq!(climate_celsius(&climate), celsius, "{celsius}");
+    }
+}
+
+/// `try_of` beside `of` at the default `panic_at = anything`.
+#[cfg(test)]
+mod try_of {
+    use super::*;
+
+    #[test]
+    fn accepts_a_valid_friend() {
+        let probe = Probe(7);
+
+        let level = Level::try_of(probe);
+
+        assert_eq!(level.map(Level::raw), Ok(7), "{probe:?}");
+    }
+
+    #[test]
+    fn reports_the_rejected_raw_value() {
+        let probe = Probe(11);
+
+        let level = Level::try_of(probe);
+
+        assert_eq!(level.unwrap_err(), 11, "{probe:?}");
+    }
+
+    #[test]
+    #[should_panic(expected = "Level: value not in 1..=10")]
+    fn of_still_panics_on_an_invalid_friend() {
+        let probe = Probe(11);
+
+        let _ = Level::of(probe);
+    }
+
+    #[test]
+    fn reports_the_named_error() {
+        let probe = Probe(0);
+
+        let grade = Grade::try_of(probe);
+
+        assert_eq!(grade.unwrap_err(), GradeError::Invalid(0), "{probe:?}");
+    }
+
+    #[test]
+    fn typekin_friend_reports_the_rejected_raw_value() {
+        let sample = SampleValue::make(200);
+
+        let percent = Percent::try_of(sample);
+
+        assert_eq!(percent.unwrap_err(), 200, "{sample:?}");
+    }
+
+    #[test]
+    fn typekin_friend_accepts_a_valid_value() {
+        let sample = SampleValue::make(42);
+
+        let percent = Percent::try_of(sample);
+
+        assert_eq!(percent.map(Percent::raw), Ok(42), "{sample:?}");
+    }
+
+    #[test]
+    fn float_friend_reports_the_converted_value() {
+        let raw = 2.5f32;
+
+        let ratio = Ratio::try_of(raw);
+
+        assert_eq!(ratio.unwrap_err(), 2.5, "{raw}");
+    }
+
+    #[test]
+    fn float_friend_accepts_a_valid_value() {
+        let raw = 0.5f32;
+
+        let ratio = Ratio::try_of(raw);
+
+        assert_eq!(ratio.map(Ratio::raw), Ok(0.5), "{raw}");
+    }
+}

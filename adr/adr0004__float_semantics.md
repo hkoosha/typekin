@@ -2,9 +2,9 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/float.rs`, `src/integral_impls.rs` (Ord/Hash), `src/integral_items.rs` (`float_cmp`, conversions),
-  `src/integral_cfg.rs`, `src/integral_friend.rs`; ADR 0003 (proofs), ADR 0007 (PartialOrd methods, Eq), ADR 0008
-  (friendship), ADR 0011 (profiles), ADR 0015 (konst); README float section, PHILOSOPHY.md, AGENTS.md
+- Related: `src/integral/float.rs`, `src/integral/impls.rs` (Ord/Hash), `src/integral/items.rs` (`float_cmp`,
+  conversions), `src/integral/cfg.rs`, `src/integral/friend.rs`; ADR 0003 (proofs), ADR 0007 (PartialOrd methods, Eq),
+  ADR 0008 (friendship), ADR 0011 (profiles), ADR 0015 (konst); README float section, PHILOSOPHY.md, AGENTS.md
 
 ## Context
 
@@ -17,7 +17,7 @@ asm. This ADR records those per-feature decisions; the entry point and the `math
 - **Totality only for NaN-free domains with a private field.** `Eq`/`Ord`/`Hash`/`_cmp` exist only when the domain
   proves NaN is rejected *and* the value field is private. Requesting them otherwise is an error
   (`"{name} requires a NaN-free float type"`, `"{name} on a float type requires a private value field"`,
-  `src/integral_cfg.rs`), not a silent skip. PHILOSOPHY: "a diagnostic, not a silently weaker `Ord` that panics or
+  `src/integral/cfg.rs`), not a silent skip. PHILOSOPHY: "a diagnostic, not a silently weaker `Ord` that panics or
   lies".
 - **`Ord::cmp` is branchy:** `if l < r {Less} else if l > r {Greater} else {Equal}` (`float_cmp`). 7/4/10 insns
   (x86_64/aarch64/armv7, O3), no panic path, const on every konst mode. Integers keep `partial_cmp().unwrap()`.
@@ -61,7 +61,7 @@ asm. This ADR records those per-feature decisions; the entry point and the `math
 - **Bounds checked first (`r >= LO && r < HI` before the round trip).** The first form considered; measured 1–2 extra
   insns at O1/Os/Oz.
 - **Unfolded `-(MIN as F)` bound.** Changed LLVM's instruction order at O2/O3.
-- **Lossy `Rel`/`Math` friends.** `src/integral_friend.rs:399-400`: "comparisons and arithmetic must not silently round,
+- **Lossy `Rel`/`Math` friends.** `src/integral/friend.rs:399-400`: "comparisons and arithmetic must not silently round,
   so `Rel` and `Math` need an exact source."
 - **Per-element validation in `Sum`/`Product`.** "Slower, no semantic gain." Unvalidated fold is identical to raw
   `iter().sum::<f64>()`.
@@ -73,7 +73,7 @@ asm. This ADR records those per-feature decisions; the entry point and the `math
 
 - `Ord` and `Hash` cost nothing beyond raw comparisons; NaN-able types simply lack them.
 - Below O2 the `#[inline(always)]` layer alone changes instruction selection for checked conversions, so asm tests
-  compare O1/Os/Oz against an inline-layer control, O2/O3 against raw (`src/e2e/asm_case_my_i32.rs`).
+  compare O1/Os/Oz against an inline-layer control, O2/O3 against raw (`src/ztests/e2e/asm_case_my_i32.rs`).
 - Integral↔float newtype friends fail with rustc's missing-`Into` error; the macro cannot see a friend's kind, so no
   targeted error.
 - README's "Checked conversions reject … NaN" applies to float→int, not to `try_into_f32`.

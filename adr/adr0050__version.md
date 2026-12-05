@@ -2,12 +2,12 @@
 
 - Status: Implemented
 - Date: 2026-11-29
-- Related: `src/lib.rs` (`version`), `src/zz_profile_integral.rs` (`ProfileKind::Version`, `ProfileSpec::entry_only`),
-  `src/integral_cfg.rs` (`VersionCfg`, `Cfg::settle_version`, `Cfg::check_version`, `IntegralFlag::ARITHMETIC`,
+- Related: `src/lib.rs` (`version`), `src/integral/profile.rs` (`ProfileKind::Version`, `ProfileSpec::entry_only`),
+  `src/integral/cfg.rs` (`VersionCfg`, `Cfg::settle_version`, `Cfg::check_version`, `IntegralFlag::ARITHMETIC`,
   `IntegralName::CurrentConst`, `SupportedConst`, `IsSupportedFn`, `RequireSupportedFn`, `Unsupported`),
-  `src/integral_items.rs` (`make_version`), `src/integral_error.rs` (`unsupported_error`), `src/zz_lib.rs`
+  `src/integral/items.rs` (`make_version`), `src/integral/error.rs` (`unsupported_error`), `src/zz_lib.rs`
   (`Key::Supported`, `Key::Current`, `Site::Version`, `Failure::Version`, `Messages::with_supported`),
-  `src/zz_domain_int.rs` (`Domain::resolve_as`, `Const::int_values`); PLAN.md §2 P6; ADR 0006, ADR 0011, ADR 0013, ADR
+  `src/domain/int.rs` (`Domain::resolve_as`, `Const::int_values`); PLAN.md §2 P6; ADR 0006, ADR 0011, ADR 0013, ADR
   0035, ADR 0043
 
 ## Context

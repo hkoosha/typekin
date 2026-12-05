@@ -2,10 +2,11 @@
 
 - Status: Accepted; implemented (phases 1 to 12)
 - Date: 2026-11-30
-- Related: the workspace (`typekin/`, `typekin-macros/`, `typekin-rt/`), `src/zz_rt.rs` (`Rt`, `RUNTIME_FAILURES`,
-  `BaseParts`), `src/zz_rt_gen.rs`, `src/zz_rt_gen_num.rs` (`PRIM_TRAITS`), `src/zz_cast.rs`, `src/unit/t_rt_gen.rs`,
-  `src/integral_impls.rs` (`make_rt`), `src/integral_items.rs` (`try_make_body`, `make_body`), `src/integral_cfg.rs`
-  (`IntegralFlag::Rt`, `WrapperWide::rt_path`), `src/zz_lib.rs` (`Key::RtPath`, `Konsts::Rt`); ADR 0033, ADR 0035
+- Related: the workspace (`typekin/`, `typekin-macros/`, `typekin-rt/`), `src/rt/base.rs` (`Rt`, `RUNTIME_FAILURES`,
+  `BaseParts`), `src/rt/render/traits.rs`, `src/rt/render/num.rs` (`PRIM_TRAITS`), `src/integral/cast.rs`,
+  `src/ztests/unit/t_rt_gen.rs`, `src/integral/impls.rs` (`make_rt`), `src/integral/items.rs` (`try_make_body`,
+  `make_body`), `src/integral/cfg.rs` (`IntegralFlag::Rt`, `WrapperWide::rt_path`), `src/zz_lib.rs` (`Key::RtPath`,
+  `Konsts::Rt`); ADR 0033, ADR 0035
 
 ## Context
 
@@ -90,11 +91,11 @@ pub trait Construct: Typekin {
 
 - Each row trait of the primitive layer that a family forwards has a wrapper trait over `Typekin<Raw: num::X>`:
   `CoreInt`, `SignedCoreInt`, `UnsignedCoreInt`, `UnsignedCoreIntNonConst`, `CoreAscii`, `CoreAsciiNonConst`
-  (`ROW_TRAITS` in `zz_rt_rows.rs` names them beside the primitive traits). A default method binds each wrapped
-  argument's raw value, calls the primitive trait, and validates every `Self` in the result through `try_construct`,
-  failing with `MESSAGES.result`; a row with a generated checked form gets `checked_{name}` beside it, `None` where the
-  primitive function would panic (`is_zero`, `BITS`) or the result is invalid. Every rt type has every checked form,
-  where an inline type has them only where they can fail.
+  (`ROW_TRAITS` in `rt/rows.rs` names them beside the primitive traits). A default method binds each wrapped argument's
+  raw value, calls the primitive trait, and validates every `Self` in the result through `try_construct`, failing with
+  `MESSAGES.result`; a row with a generated checked form gets `checked_{name}` beside it, `None` where the primitive
+  function would panic (`is_zero`, `BITS`) or the result is invalid. Every rt type has every checked form, where an
+  inline type has them only where they can fail.
 - `TryIntoPrim` (the wrapper trait) converts the raw value with `num::TryIntoPrim`; a wrapper overrides a target, at the
   pointer widths where its domain makes it lossless and the raw type does not, with the plain cast. `TryInto` impls call
   it, and are as `const` as its impl (`konst_try_into` is in `RUNTIME_KONSTS`). The lossless `into_*` stay generated.
@@ -112,12 +113,12 @@ pub trait Construct: Typekin {
 ### Proof engines (phase 5)
 
 - `typekin::rt::within` (the `Within` subset check and its refutation messages) and `typekin::rt::rescale` (the hull of
-  a published form and the linear map) are `zz_domain_within_const.rs` and `integral_rescale_const.rs`, rendered
-  (`zz_rt_gen_engines.rs` into `zz_gen_engines.rs`): stable `const fn`s, the files' item comments as docs. Typekin still
+  a published form and the linear map) are `domain/within_const.rs` and `integral/rescale_const.rs`, rendered
+  (`rt/render/engines.rs` into `zz_gen_engines.rs`): stable `const fn`s, the files' item comments as docs. Typekin still
   compiles both files and emits them verbatim into inline targets, so one source serves the macros, the inline
   expansion, and the runtime.
 - The runtime names only the public items (`subset`, `Verdict`, `BUDGET`, `refute`, `explain`, `map`, `hull`, `Hull`,
-  `Round`, …; `zz_rt_engines` owns the table); private helpers keep their prefixed names, which keep them apart from
+  `Round`, …; `rt::engines` owns the table); private helpers keep their prefixed names, which keep them apart from
   locals of the same word.
 - An `rt` target imports them under the names its generated code uses
   (`use ::typekin::rt::within::{subset as __typekin_within_subset, …}`) instead of the verbatim copy, so the proofs,
@@ -148,7 +149,7 @@ pub trait Construct: Typekin {
   `try_pop`), each rebuilt through `try_construct`, so `Raw = String` whether the type names `std`'s or `alloc`'s.
 - `TextEdit::STRICT` (`false` by default, `true` under `enforcement = strict`) decides the index prechecks, which panic
   with `MESSAGES.text_index`.
-- Inline and runtime methods come from one table, `zz_methods_text.rs` (`TextSite`): the inline instance reads the field
+- Inline and runtime methods come from one table, `text/methods.rs` (`TextSite`): the inline instance reads the field
   and calls `try_make`, the runtime's `as_string` and `try_construct`.
 - Stay generated: `is_valid`, the constraint scan, `try_make`'s body (shared with `try_construct`), `map`, `parsed()`,
   friends, published constants, `Default`/`EMPTY`, `Deref`, and `Add<&str>`.
@@ -236,7 +237,7 @@ pub trait Construct: Typekin {
 ### Generated runtime code
 
 What the runtime holds per table row (the `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`, and `CORE_ASCII` rows,
-`RUNTIME_FAILURES`) is rendered from the macros' own tables by `zz_rt_gen.rs` and checked in as
+`RUNTIME_FAILURES`) is rendered from the macros' own tables by `rt/render/traits.rs` and checked in as
 `typekin-rt/src/zz_gen_*.rs`. A unit test renders them again and compares token streams (formatting and trailing commas
 aside); `just rt-gen` empties and rewrites them, since the runtime must compile before the test that writes it can run.
 A row added without regenerating fails the test instead of silently dropping a method from `rt` types. The prelude is
@@ -252,7 +253,7 @@ generated with the traits, so the hand-written crate root names no generated ite
   `escape_ascii`) form their own traits (`UnsignedIntNonConst`, `FloatNonConst`, `AsciiNonConst`). Rows only nightly has
   (`funnel_shl`) exist only in the nightly module.
 - `TryIntoPrim` converts every primitive to every other with the bodies the wrappers' `try_into_*` use: both come from
-  `zz_cast.rs`.
+  `integral/cast.rs`.
 - Forwards call `(&self).name(..)`: method lookup then finds the primitive's own function whether it takes `self` or
   `&self`, where `self.name(..)` would find the trait's own method first.
 - The layer's functions are non-generic and `#[inline(always)]`: rustc compiles them only where they are used.

@@ -3,7 +3,8 @@
 - Status: Accepted (implemented)
 - Date: 2026-11-04
 - Related: `src/zz_runner.rs` (`TYPEKIN_MACHINERY_DEBUG`, `typekin_catch_panics`, `catching`), `src/lib.rs` (`expand`,
-  `expand_hideable`), `../src/unit`, AGENTS.md:452 ("Machinery and fixtures are unconditional"), ADR 0016, ADR 0020
+  `expand_hideable`), `../src/ztests/unit`, AGENTS.md:452 ("Machinery and fixtures are unconditional"), ADR 0016, ADR
+  0020
 
 ## Context
 

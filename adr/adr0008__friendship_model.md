@@ -2,9 +2,9 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/zz_friend.rs` (`Capability`, `emit_protocol`), `src/friendship.rs` (`emit_friendship`), `src/text.rs`
-  (`make_friendship`), `src/integral_friend.rs`, AGENTS.md "Make ownership and capability explicit", PHILOSOPHY.md
-  "Friendship Is an Infallible Contract"; ADR 0007, 0009, 0010, 0014, 0018, 0021, 0024
+- Related: `src/zz_friend.rs` (`Capability`, `emit_protocol`), `src/friendship.rs` (`emit_friendship`),
+  `src/text/maker.rs` (`make_friendship`), `src/integral/friend.rs`, AGENTS.md "Make ownership and capability explicit",
+  PHILOSOPHY.md "Friendship Is an Infallible Contract"; ADR 0007, 0009, 0010, 0014, 0018, 0021, 0024
 
 ## Context
 

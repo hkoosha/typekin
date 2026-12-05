@@ -1,0 +1,1453 @@
+use proc_macro2::{
+    Ident,
+    TokenStream,
+};
+use quote::{
+    format_ident,
+    quote,
+};
+use syn::parse_quote;
+
+use crate::integral::cfg::{
+    IntegralFlag,
+    IntegralName,
+    Translation,
+    translate,
+};
+use crate::integral::compute::{
+    Body,
+    OpRef,
+    arithmetic_panics,
+};
+use crate::integral::forward::Site;
+use crate::integral::maker::Maker;
+use crate::integral::profile::Slot;
+use crate::rt::base::{
+    BaseParts,
+    DomainConsts,
+};
+use crate::zz_friend::{
+    Capability,
+    Friend,
+    any_friend_has,
+};
+use crate::zz_lib::{
+    Check,
+    Failure,
+    FnAttrs,
+    Forward,
+    Konst,
+    Konsts,
+    OnInvalid,
+    Output,
+};
+use crate::zz_runner::{
+    Merged,
+    ToCollection,
+};
+use crate::zz_values::{
+    Num,
+    OPS,
+    OpKind,
+    OpSpec,
+    pointer_width_cfg,
+};
+
+/// One form a slot gets: the operator by value (`type Output`) or its
+/// assignment.
+#[derive(Clone, Copy)]
+pub(crate) struct SlotForm {
+    /// What the form does with a failing body.
+    pub(crate) translation: Translation,
+    /// Whether the form can panic: its body does, or its translation.
+    pub(crate) panics: bool,
+}
+
+/// The forms a slot can get: the operator, whose output is free, and the
+/// assignment, where the slot has one and its fixed output allows it.
+struct SlotForms {
+    value: SlotForm,
+    assign: Option<SlotForm>,
+}
+
+/// The integral `core::fmt` traits, in output order.
+const FMT_TRAITS: [(IntegralFlag, &str); 5] = [
+    (IntegralFlag::Display, "Display"),
+    (IntegralFlag::FmtBinary, "Binary"),
+    (IntegralFlag::FmtOctal, "Octal"),
+    (IntegralFlag::FmtHexLower, "LowerHex"),
+    (IntegralFlag::FmtHexUpper, "UpperHex"),
+];
+
+impl Maker {
+    /// The integral `core::fmt` traits.
+    pub(crate) fn make_fmt(&self) -> TokenStream {
+        return self.make_fmt_traits(&FMT_TRAITS);
+    }
+
+    /// The seal bound of a friend right-hand side, `[const]` under `is_konst`.
+    fn seal_bound(
+        &self,
+        is_konst: bool,
+    ) -> TokenStream {
+        return Konst::bound(is_konst, self.ctx.friends.seal_with_arguments());
+    }
+
+    /// An impl of `path` over the friend right-hand side `T: #bounds`.
+    fn impl_rhs_trait(
+        &self,
+        is_konst: bool,
+        bounds: TokenStream,
+        path: TokenStream,
+        body: TokenStream,
+    ) -> TokenStream {
+        let rhs_ty = &self.ctx.rhs_ty;
+        return self.impl_trait_with(
+            is_konst,
+            &[parse_quote! { #rhs_ty }],
+            &[parse_quote! { #rhs_ty: #bounds }],
+            path,
+            body,
+        );
+    }
+
+    /// `Step`, whose methods step the raw value by a count.
+    pub(crate) fn make_range(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::Range) {
+            return TokenStream::new();
+        }
+
+        let el = &self.el;
+        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Iterator]);
+        let start = self.storage.extract(quote! { start.0 });
+        let end = self.storage.extract(quote! { end.0 });
+        let (Some(forward), Some(backward)) =
+            (self.step_direction(true), self.step_direction(false))
+        else {
+            return TokenStream::new();
+        };
+
+        return self.impl_trait(
+            is_konst,
+            quote! { ::core::iter::Step },
+            quote! {
+                #[inline(always)]
+                fn steps_between(
+                    start: &Self,
+                    end: &Self,
+                ) -> (usize, ::core::option::Option<usize>) {
+                    return <#el as ::core::iter::Step>::steps_between(
+                        &#start,
+                        &#end,
+                    );
+                }
+
+                #forward
+                #backward
+            },
+        );
+    }
+
+    /// `Step`'s methods in one direction (`forward`, else `backward`),
+    /// each a step by a count: the checked and overflowing ones, then the
+    /// one that overflows as the profile's arithmetic does. `Step` fixes
+    /// their outputs: `None` where a step could fail and may not panic.
+    fn step_direction(
+        &self,
+        forward: bool,
+    ) -> Option<TokenStream> {
+        let panic_at = self.ctx.cfg.wide.panic_at;
+        let direction = match forward {
+            true => "forward",
+            false => "backward",
+        };
+        let plain = format_ident!("{}", direction);
+        let checked = format_ident!("{}_checked", direction);
+        let overflowing = format_ident!("{}_overflowing", direction);
+        let stepped = self.compute(OpRef::Step(&checked));
+        let wrapped = self.compute(OpRef::Step(&overflowing));
+        let fixed = self.compute(OpRef::StepOrPanic {
+            direction: &plain,
+            forward,
+        });
+        let translation = translate(stepped.fails, panic_at, true)?;
+        let fixed_translation = translate(fixed.fails, panic_at, true)?;
+        let constructed =
+            self.constructed(stepped.fails, translation, quote! { value });
+        let fixed_constructed =
+            self.constructed(fixed.fails, fixed_translation, quote! { value });
+        let track = |panics| FnAttrs::of(panics, Output::Unmarked).track_caller;
+        let track_caller =
+            track(self.form_panics(stepped.panics, stepped.fails, translation));
+        let fixed_track_caller = track(self.form_panics(
+            fixed.panics,
+            fixed.fails,
+            fixed_translation,
+        ));
+        let (stepped, wrapped, fixed) =
+            (stepped.tokens, wrapped.tokens, fixed.tokens);
+
+        return Some(quote! {
+            #[inline(always)]
+            #track_caller
+            fn #checked(
+                start: Self,
+                count: usize,
+            ) -> ::core::option::Option<Self> {
+                return match #stepped {
+                    ::core::option::Option::Some(value) => {
+                        ::core::option::Option::Some(#constructed)
+                    }
+                    ::core::option::Option::None => {
+                        ::core::option::Option::None
+                    }
+                };
+            }
+
+            #[inline(always)]
+            #track_caller
+            fn #overflowing(
+                start: Self,
+                count: usize,
+            ) -> (Self, bool) {
+                let (value, overflowed) = #wrapped;
+                return (#constructed, overflowed);
+            }
+
+            #[inline(always)]
+            #fixed_track_caller
+            fn #plain(
+                start: Self,
+                count: usize,
+            ) -> Self {
+                let value = #fixed;
+                return #fixed_constructed;
+            }
+        });
+    }
+
+    /// `AsRef<raw>`, which enum, narrow and safe `NonZero` storage lack
+    /// (`Cfg::settle`, `StoragePlan::extract_ref`).
+    pub(crate) fn make_as_ref(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::AsRef) {
+            return TokenStream::new();
+        }
+        let Some(self_raw_ref) = self.storage.extract_ref(quote! { self.0 })
+        else {
+            return TokenStream::new();
+        };
+
+        let el = &self.el;
+        let doc = self.storage.borrow_doc().map(|it| quote! { #[doc = #it] });
+        let path = quote! { ::core::convert::AsRef<#el> };
+        return self.impl_trait(
+            false,
+            path,
+            quote! {
+                #doc
+                #[inline(always)]
+                fn as_ref(&self) -> &#el {
+                    return #self_raw_ref;
+                }
+            },
+        );
+    }
+
+    /// `FromStr`: the raw type's, then validation. Its error is `()`, or
+    /// `{Type}ParseError` under `error = Name`, for every failure.
+    pub(crate) fn make_from_str(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::FromStr) {
+            return TokenStream::new();
+        }
+
+        let el = &self.el;
+        let error = match &self.ctx.error {
+            Some(_) => {
+                let name = self.ctx.names.get(IntegralName::ParseError);
+                quote! { #name }
+            }
+            None => quote! { () },
+        };
+        let body = match self.ctx.cfg.rt() {
+            Some(rt) => {
+                let parse = rt.item("parse");
+                quote! {
+                    return match #parse::<Self>(source) {
+                        ::core::option::Option::Some(it) => {
+                            ::core::result::Result::Ok(it)
+                        }
+                        ::core::option::Option::None => {
+                            ::core::result::Result::Err(#error)
+                        }
+                    };
+                }
+            }
+            None => {
+                let result = self.construction(
+                    quote! { value },
+                    Check::Validate,
+                    OnInvalid::Err(error.clone()),
+                );
+                quote! {
+                    let value =
+                        match <#el as ::core::str::FromStr>::from_str(source) {
+                            ::core::result::Result::Ok(value) => value,
+                            ::core::result::Result::Err(_) => {
+                                return ::core::result::Result::Err(#error);
+                            }
+                        };
+
+                    #result
+                }
+            }
+        };
+        let track_caller = self.track_write();
+        return self.impl_trait(
+            false,
+            quote! { ::core::str::FromStr },
+            quote! {
+                type Err = #error;
+
+                #[inline(always)]
+                #track_caller
+                fn from_str(
+                    source: &str,
+                ) -> ::core::result::Result<Self, Self::Err> {
+                    #body
+                }
+            },
+        );
+    }
+
+    /// `Serialize` as the raw value; `Deserialize` reads the raw value and
+    /// validates it, rejecting with the type's `Value` message and the value.
+    /// Under `rt`, both bodies are the runtime's (`rt::serde`).
+    pub(crate) fn make_serde(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::Serde) {
+            return TokenStream::new();
+        }
+
+        let el = &self.el;
+        let get_raw = &self.ctx.get_raw;
+        let serializer = self.target.fresh_ident("S");
+        let deserializer = self.target.fresh_ident("D");
+        let de = self.target.fresh_lifetime("de");
+        let (serialized, deserialized) = match self.ctx.cfg.rt() {
+            Some(rt) => {
+                let serde = rt.item("serde");
+                (
+                    quote! { return #serde::serialize_raw(self, serializer); },
+                    quote! { return #serde::deserialize_raw(deserializer); },
+                )
+            }
+            None => {
+                let head = self.ctx.messages.head(Failure::Value);
+                let result = self.construction(
+                    quote! { value },
+                    Check::Validate,
+                    OnInvalid::Err(quote! {
+                        <#deserializer::Error as ::serde::de::Error>::custom(
+                            ::core::format_args!("{}{}", #head, value),
+                        )
+                    }),
+                );
+                (
+                    quote! {
+                        let value = #get_raw(*self);
+                        return <#el as ::serde::Serialize>::serialize(
+                            &value,
+                            serializer,
+                        );
+                    },
+                    quote! {
+                        let value =
+                            <#el as ::serde::Deserialize<#de>>::deserialize(
+                                deserializer,
+                            )?;
+
+                        #result
+                    },
+                )
+            }
+        };
+        let serialize = quote! {
+            #[inline(always)]
+            fn serialize<#serializer>(
+                &self,
+                serializer: #serializer,
+            ) -> ::core::result::Result<#serializer::Ok, #serializer::Error>
+            where
+                #serializer: ::serde::Serializer,
+            {
+                #serialized
+            }
+        };
+        // Under `rt`, the body is a call that panics nowhere generated.
+        let track_caller = self
+            .ctx
+            .cfg
+            .rt()
+            .is_none()
+            .then(|| self.track_write())
+            .flatten();
+        let deserialize = quote! {
+            #[inline(always)]
+            #track_caller
+            fn deserialize<#deserializer>(
+                deserializer: #deserializer,
+            ) -> ::core::result::Result<Self, #deserializer::Error>
+            where
+                #deserializer: ::serde::Deserializer<#de>,
+            {
+                #deserialized
+            }
+        };
+
+        let mut stream =
+            self.impl_trait(false, quote! { ::serde::Serialize }, serialize);
+        stream.extend(self.impl_trait_with(
+            false,
+            &[parse_quote! { #de }],
+            &[],
+            quote! { ::serde::Deserialize<#de> },
+            deserialize,
+        ));
+        return stream;
+    }
+
+    /// `Into` (`safe`, the lossless targets) or `TryInto` (the lossy ones)
+    /// for each primitive cast target, under its pointer-width `#cfg`.
+    pub(crate) fn make_cast_impls(
+        &self,
+        safe: bool,
+    ) -> TokenStream {
+        let (flag, konsts) = match safe {
+            true => (
+                IntegralFlag::Into,
+                [
+                    Konsts::Into,
+                    Konsts::Conversion,
+                ],
+            ),
+            false => (
+                IntegralFlag::TryInto,
+                [
+                    Konsts::TryInto,
+                    Konsts::Conversion,
+                ],
+            ),
+        };
+        if !self.ctx.cfg.flags.has(flag) {
+            return TokenStream::new();
+        }
+
+        // Under `rt` the runtime's `TryIntoPrim` has the conversions, and
+        // `TryInto` is as `const` as its impl.
+        let rt = self.ctx.cfg.rt().filter(|_| {
+            return !safe && self.ctx.cfg.rt_conversions();
+        });
+        let is_konst = match rt {
+            Some(_) => self.ctx.cfg.konst_for(&[Konsts::Rt]),
+            None => self.ctx.cfg.konst_for(&konsts),
+        };
+
+        return self
+            .cast_targets(safe)
+            .map(|(it, cfg)| {
+                let target = format_ident!("{}", it.name());
+                let (path, body) = match safe {
+                    true => {
+                        let conv = self.ctx.names.get(IntegralName::Into(it));
+                        (
+                            quote! { ::core::convert::Into<#target> },
+                            quote! {
+                                #[inline(always)]
+                                fn into(self) -> #target {
+                                    return Self::#conv(self);
+                                }
+                            },
+                        )
+                    }
+                    false => {
+                        let conv =
+                            self.ctx.names.get(IntegralName::TryInto(it));
+                        let call = match &rt {
+                            Some(rt) => {
+                                let try_into_prim = rt.item("TryIntoPrim");
+                                quote! { <Self as #try_into_prim>::#conv }
+                            }
+                            None => quote! { Self::#conv },
+                        };
+                        (
+                            quote! { ::core::convert::TryInto<#target> },
+                            quote! {
+                                type Error = ();
+
+                                #[inline(always)]
+                                fn try_into(
+                                    self,
+                                ) -> ::core::result::Result<#target, Self::Error> {
+                                    return #call(self);
+                                }
+                            },
+                        )
+                    }
+                };
+                let cast = self.impl_trait(is_konst, path, body);
+                return quote! {
+                    #cfg
+                    #cast
+                };
+            })
+            .merged();
+    }
+
+    pub(crate) fn make_debug(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::Debug) {
+            return TokenStream::new();
+        }
+
+        let self_raw = &self.ctx.self_raw;
+        let name = self.target.ident.to_string();
+        return self.impl_trait(
+            false,
+            quote! { ::core::fmt::Debug },
+            quote! {
+                fn fmt(
+                    &self,
+                    f: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    return f
+                        .debug_tuple(#name)
+                        .field(&#self_raw)
+                        .finish();
+                }
+            },
+        );
+    }
+
+    /// `Default` from the primitive's default (`0`, `+0.0`): built without
+    /// a runtime check for a consumed `#[derive(Default)]`, whose validation
+    /// `settle` showed admits it, or validated and panicking on rejection
+    /// for `with = default_or_panic`. A `const impl` by `konst_default`,
+    /// whose validation it writes inline rather than through a helper.
+    pub(crate) fn make_default(&self) -> TokenStream {
+        let or_panic = self.ctx.cfg.flags.has(IntegralFlag::DefaultOrPanic);
+        if !or_panic && self.ctx.cfg.derived_default.is_none() {
+            return TokenStream::new();
+        }
+
+        let el = &self.el;
+        let (body, track_caller) = match or_panic {
+            true => (
+                self.construction(
+                    quote! { it },
+                    Check::Validate,
+                    OnInvalid::Panic(self.message(Failure::Default)),
+                ),
+                FnAttrs::of(self.validation_panics(), Output::Unmarked)
+                    .track_caller,
+            ),
+            false => {
+                let constructed = self.construct_self(quote! { it });
+                (quote! { return #constructed; }, self.track_write())
+            }
+        };
+        return self.impl_trait(
+            self.ctx.cfg.konst_for(&[Konsts::Default]),
+            quote! { ::core::default::Default },
+            quote! {
+                #[inline(always)]
+                #track_caller
+                fn default() -> Self {
+                    let it = <#el as ::core::default::Default>::default();
+                    #body
+                }
+            },
+        );
+    }
+
+    /// The runtime's base traits (`with = rt`, ADR 0051): `Typekin`, and
+    /// `Construct` where `make` exists; `const impl` by `konst_rt`.
+    pub(crate) fn make_rt(&self) -> TokenStream {
+        let Some(rt) = self.ctx.cfg.rt()
+        else {
+            return TokenStream::new();
+        };
+
+        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
+        let el = &self.el;
+        let self_raw = &self.ctx.self_raw;
+        let parts = BaseParts {
+            raw: quote! { #el },
+            error: self.rejection(),
+            try_construct: self.try_make_body(),
+            raw_body: quote! { return #self_raw; },
+        };
+        let typekin = self.impl_trait(
+            is_konst,
+            rt.item("Typekin"),
+            rt.base_items(parts, &self.ctx.messages),
+        );
+        if !self.makes_raw() {
+            return typekin;
+        }
+
+        let (track_caller, body) = self.make_body();
+        let construct = self.impl_trait(
+            is_konst,
+            rt.item("Construct"),
+            quote! {
+                #[inline(always)]
+                #track_caller
+                fn construct(it: #el) -> Self {
+                    #body
+                }
+            },
+        );
+        return quote! {
+            #typekin
+            #construct
+        };
+    }
+
+    /// The runtime's `Bounded` (ADR 0054), where `MIN`, `MAX`, and
+    /// `DOMAIN` are published: the same constants as the inherent ones.
+    pub(crate) fn make_rt_bounded(
+        &self,
+        consts: Option<&DomainConsts>,
+    ) -> TokenStream {
+        let (Some(rt), Some(consts)) = (self.ctx.cfg.rt(), consts)
+        else {
+            return TokenStream::new();
+        };
+        return rt.bounded(consts, |path, items| {
+            return self.impl_trait(false, path, items);
+        });
+    }
+
+    /// The runtime's `TryMap`, and `Map` where `map` validates in every
+    /// build (`rt_map`): their default methods are `try_map` and `map`.
+    pub(crate) fn make_rt_map(&self) -> TokenStream {
+        let Some(rt) = self.ctx.cfg.rt()
+        else {
+            return TokenStream::new();
+        };
+        if !self.ctx.cfg.flags.has(IntegralFlag::Map) {
+            return TokenStream::new();
+        }
+
+        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
+        let try_map =
+            self.impl_trait(is_konst, rt.item("TryMap"), TokenStream::new());
+        let map = self.rt_map().then(|| {
+            self.impl_trait(is_konst, rt.item("Map"), TokenStream::new())
+        });
+        return quote! {
+            #try_map
+            #map
+        };
+    }
+
+    /// The runtime's `TryIntoPrim` (`rt_conversions`): its default methods
+    /// convert the raw value. Where the wrapper's domain makes a target
+    /// lossless that the raw type is not, at a pointer width, the method
+    /// is overridden there with the plain cast.
+    pub(crate) fn make_rt_conversions(&self) -> TokenStream {
+        let Some(rt) = self.ctx.cfg.rt()
+        else {
+            return TokenStream::new();
+        };
+        if !self.ctx.cfg.rt_conversions() {
+            return TokenStream::new();
+        }
+        let held = self.held();
+        let get_raw = &self.ctx.get_raw;
+        let overrides = Num::items().filter_map(|target| {
+            let cfg = pointer_width_cfg(|width| {
+                return self.lossless(&held, target, width)
+                    && !self.num.can_safe_cast_to(target, width);
+            })?;
+            let name = format_ident!("try_into_{}", target.name());
+            let target = format_ident!("{}", target.name());
+            return Some(quote! {
+                #cfg
+                #[inline(always)]
+                #[allow(clippy::unnecessary_cast)]
+                fn #name(self) -> ::core::result::Result<#target, ()> {
+                    return ::core::result::Result::Ok(#get_raw(self) as #target);
+                }
+            });
+        });
+        return self.impl_trait(
+            self.ctx.cfg.konst_for(&[Konsts::Rt]),
+            rt.item("TryIntoPrim"),
+            overrides.collect(),
+        );
+    }
+
+    /// The runtime's `Counter` (`rt_counter`): its default methods check
+    /// and validate `self + 1`. Where the domain's shape proves the sum
+    /// valid, the inline bodies override all three.
+    pub(crate) fn make_rt_counter(&self) -> TokenStream {
+        let Some(rt) = self.ctx.cfg.rt()
+        else {
+            return TokenStream::new();
+        };
+        if !self.ctx.cfg.rt_counter() {
+            return TokenStream::new();
+        }
+        let proven =
+            self.ctx.cfg.validation.has_validation() && self.next_proven();
+        let overrides = proven.then(|| {
+            let name =
+                |it: &str| Ident::new(it, proc_macro2::Span::call_site());
+            let next = self.next_tokens(&name("next"), Site::Trait);
+            let saturating = self
+                .saturating_next_tokens(&name("saturating_next"), Site::Trait);
+            let checked =
+                self.checked_next_tokens(&name("checked_next"), Site::Trait);
+            return quote! {
+                #next
+                #saturating
+                #checked
+            };
+        });
+        return self.impl_trait(
+            self.ctx.cfg.konst_for(&[Konsts::Rt]),
+            rt.item("Counter"),
+            overrides.unwrap_or_default(),
+        );
+    }
+
+    pub(crate) fn make_hash(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::Hash) {
+            return TokenStream::new();
+        }
+
+        let self_raw = &self.ctx.self_raw;
+        let hasher = self.target.fresh_ident("H");
+        // Equal floats hash alike: `-0.0 + 0.0` is `+0.0`. The addition is
+        // left out when the domain admits at most one zero.
+        let hashed = match self.num {
+            Num::Int(_) => quote! { #self_raw },
+            Num::Float(_) => match self
+                .ctx
+                .cfg
+                .validation
+                .float_domain()
+                .is_none_or(|it| it.admits_both_zeros())
+            {
+                true => quote! { (#self_raw + 0.0).to_bits() },
+                false => quote! { #self_raw.to_bits() },
+            },
+        };
+        return self.impl_trait(
+            false,
+            quote! { ::core::hash::Hash },
+            quote! {
+                #[inline(always)]
+                fn hash<#hasher>(
+                    &self,
+                    state: &mut #hasher,
+                )
+                where
+                    #hasher: ::core::hash::Hasher,
+                {
+                    return ::core::hash::Hash::hash(&#hashed, state);
+                }
+            },
+        );
+    }
+
+    pub(crate) fn make_eq(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::Eq) {
+            return TokenStream::new();
+        }
+
+        let is_konst = self.ctx.cfg.konst_for(&[
+            Konsts::Eq,
+            Konsts::Comparison,
+        ]);
+        // Not a derive: a derive cannot emit `const impl` under `konst`,
+        // and it would bound the generic parameters.
+        return self.impl_trait(
+            is_konst,
+            quote! { ::core::cmp::Eq },
+            TokenStream::new(),
+        );
+    }
+
+    pub(crate) fn make_ord(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::Ord) {
+            return TokenStream::new();
+        }
+
+        let is_konst = self.ctx.cfg.konst_for(&[
+            Konsts::Ord,
+            Konsts::Comparison,
+        ]);
+        let body = match self.num {
+            Num::Int(_) => quote! {
+                return self.partial_cmp(that).unwrap();
+            },
+            // NaN-free: no panic path, const on every konst mode.
+            Num::Float(_) => {
+                let get_raw = &self.ctx.get_raw;
+                let compared = Self::float_cmp();
+                quote! {
+                    let lhs = #get_raw(*self);
+                    let rhs = #get_raw(*that);
+                    #compared
+                }
+            }
+        };
+        return self.impl_trait(
+            is_konst,
+            quote! { ::core::cmp::Ord },
+            quote! {
+                #[inline(always)]
+                fn cmp(&self, that: &Self) -> ::core::cmp::Ordering {
+                    #body
+                }
+            },
+        );
+    }
+
+    pub(crate) fn make_assertions(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::Assertions) {
+            return TokenStream::new();
+        }
+
+        let ty = &self.ctx.ty;
+        let assertions = self.storage.layout_assertions(quote! { #ty });
+        if !self.target.has_generics() {
+            return assertions;
+        }
+        let impl_generics = &self.ctx.impl_generics;
+        let where_clause = &self.ctx.where_clause;
+        let name = self.target.layout_assertion();
+        return quote! {
+            impl #impl_generics #ty #where_clause {
+                const #name: () = {
+                    #assertions
+                };
+            }
+        };
+    }
+
+    /// The operator impls: rows in `OPS` order, each row's slots in slot
+    /// order, each slot's forms in form order.
+    pub(crate) fn make_operators(&self) -> TokenStream {
+        return OPS
+            .iter()
+            .map(|operator| self.make_operator(operator))
+            .merged();
+    }
+
+    /// Whether `operator` has a checked form (`checked_add`): the operator
+    /// is generated, and one of its right-hand sides can fail before
+    /// proofs, or `checked_all` asks for one. `without = fn_checked_*`
+    /// removes it in `make_forwards`.
+    pub(crate) fn has_checked_form(
+        &self,
+        operator: &OpSpec,
+    ) -> bool {
+        let all = self.ctx.cfg.flags.has(IntegralFlag::CheckedAll);
+        return self.ctx.cfg.slots.of(operator.op).iter().any(|slot| {
+            return slot.regular && (all || self.can_fail(operator, slot));
+        });
+    }
+
+    /// Whether `operator` can fail for `slot` before proofs: its `Self`
+    /// result may be invalid, or its computation may panic (overflow,
+    /// division, the shift amount), which bit operators and floats never
+    /// do.
+    fn can_fail(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+    ) -> bool {
+        let plain =
+            operator.family == Konsts::Bit || matches!(self.num, Num::Float(_));
+        return (self.ctx.cfg.validation.has_validation()
+            && slot.produce.is_self())
+            || (!plain && arithmetic_panics(slot.arithmetic, operator));
+    }
+
+    /// The operators' checked forms, in `OPS` order: a binary operator's
+    /// dispatches through its `{Op}Rhs` trait, a shift's by a raw amount
+    /// and a unary operator's compute themselves.
+    pub(crate) fn operator_checked_forms(&self) -> Vec<Forward> {
+        return OPS
+            .iter()
+            .filter(|it| self.has_checked_form(it))
+            .map(|operator| {
+                return Forward::new(
+                    operator.checked,
+                    &self.ctx.names,
+                    |name| {
+                        if operator.kind.has_operand() {
+                            return self.rhs_checked_form(operator, name);
+                        }
+                        let slot = self
+                            .ctx
+                            .cfg
+                            .slots
+                            .of(operator.op)
+                            .iter()
+                            .find(|it| it.regular)
+                            .expect("a checked form has its operator");
+                        return self.inline_checked_form(operator, slot, name);
+                    },
+                );
+            })
+            .collect();
+    }
+
+    /// The checked form, named `name`, of a unary operator or a shift by a
+    /// raw `usize` amount: the operator checked first, then its result
+    /// validated into an `Option`. `const` exactly when the operator is.
+    fn inline_checked_form(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+        name: &proc_macro2::Ident,
+    ) -> TokenStream {
+        let is_konst = self.ctx.cfg.konst_for(&operator.konsts());
+        let body = self.compute(OpRef::Checked {
+            spec: operator,
+            slot,
+            konst: is_konst,
+        });
+        let value_ty =
+            self.output_of(slot, false, false, Translation::Pass).ty();
+        let get_raw = &self.ctx.get_raw;
+        let result = self.checked_result(slot, &body, false);
+        let parameter =
+            (operator.kind == OpKind::Shift).then(|| quote! { rhs: usize, });
+        let konst = Konst::konst(is_konst);
+        let doc = self.proof_doc(
+            self.ctx.cfg.validation.has_validation() && !body.fails,
+            || self.checked_slot_proven(operator, slot),
+        );
+        let FnAttrs {
+            must_use,
+            track_caller,
+        } = FnAttrs::of(self.storage.write_panics(), Output::Value);
+        return quote! {
+            #doc
+            #must_use
+            #[inline(always)]
+            #track_caller
+            pub #konst fn #name(
+                self,
+                #parameter
+            ) -> ::core::option::Option<#value_ty> {
+                let lhs = #get_raw(self);
+                #result
+            }
+        };
+    }
+
+    /// The end of a checked form's body: its computation's `Option` of the
+    /// raw result validated into an `Option` of the form's value (`_make`,
+    /// or `_make_proven` where proven), or handed to the slot's `produce`
+    /// callback. `external`: named outside an impl of the target.
+    pub(crate) fn checked_result(
+        &self,
+        slot: &Slot,
+        body: &Body,
+        external: bool,
+    ) -> TokenStream {
+        let value = &body.tokens;
+        let produced = match slot.produce.is_self() {
+            true => {
+                let constructor = self.option_constructor(body.fails);
+                let constructor = match external {
+                    true => self.target.qualify_path(&constructor),
+                    false => quote! { #constructor },
+                };
+                quote! { #constructor(value) }
+            }
+            false => {
+                let output =
+                    self.output_of(slot, external, false, Translation::Pass);
+                let produced =
+                    output.produce(quote! { value }, &self.no_result());
+                quote! { ::core::option::Option::Some(#produced) }
+            }
+        };
+        return quote! {
+            return match #value {
+                ::core::option::Option::Some(value) => #produced,
+                ::core::option::Option::None => ::core::option::Option::None,
+            };
+        };
+    }
+
+    /// One operator's impls. A binary operator with an operand dispatches
+    /// every right-hand side through its `{Op}Rhs` trait: the `core::ops`
+    /// impl forwarding to it, which can panic when a slot it dispatches to
+    /// can, then for each slot its `{Op}Rhs` impl, which holds the body,
+    /// and its assignment, which forwards to that impl. A shift by a raw
+    /// amount and a unary operator carry the body in their own impls.
+    fn make_operator(
+        &self,
+        operator: &OpSpec,
+    ) -> TokenStream {
+        let slots = self.ctx.cfg.slots.of(operator.op);
+        if !operator.kind.has_operand() {
+            return slots
+                .iter()
+                .map(|slot| self.make_inline_operator(operator, slot))
+                .merged();
+        }
+        let konst = self.rhs_konst(operator);
+        let computed = slots
+            .iter()
+            .map(|slot| {
+                let body = self.compute(OpRef::Operator {
+                    spec: operator,
+                    slot,
+                    konst,
+                });
+                let forms = self.slot_forms(slot, &body);
+                return (slot, body, forms);
+            })
+            .vec();
+        let mut regular =
+            computed.iter().filter(|(slot, ..)| slot.regular).peekable();
+        let mut stream = TokenStream::new();
+        if regular.peek().is_some() {
+            let panics = regular.any(|(slot, body, forms)| {
+                return self.rhs_panics(slot, body, &forms.value);
+            });
+            stream.extend(self.rhs_operator_impl(operator, panics));
+        }
+        for (slot, body, forms) in &computed {
+            stream.extend(self.rhs_impl(operator, slot, body, &forms.value));
+            if let Some(assign) = &forms.assign {
+                stream.extend(self.rhs_assign_impl(
+                    operator,
+                    slot,
+                    self.rhs_panics(slot, body, assign),
+                ));
+            }
+        }
+        return stream;
+    }
+
+    /// The forms `slot` can get, each with what it does with `body` failing
+    /// and whether it can panic: the operator, whose `Output` is free and
+    /// which `slot.regular` says whether to generate, then the assignment,
+    /// whose output is fixed. A slot that produces from the raw result
+    /// builds no `Self`, so only its computation can panic.
+    fn slot_forms(
+        &self,
+        slot: &Slot,
+        body: &Body,
+    ) -> SlotForms {
+        let panic_at = self.ctx.cfg.wide.panic_at;
+        let form = |fixed_output: bool| {
+            let translation = translate(body.fails, panic_at, fixed_output)?;
+            let panics = match slot.produce.is_self() {
+                true => self.form_panics(body.panics, body.fails, translation),
+                false => body.panics,
+            };
+            return Some(SlotForm {
+                translation,
+                panics,
+            });
+        };
+        return SlotForms {
+            value: form(false).expect("an operator's output is free"),
+            assign: form(true).filter(|_| slot.assign),
+        };
+    }
+
+    /// A unary operator's impl, or a shift's by a raw amount and its
+    /// assignment, which is const exactly when the operator is.
+    fn make_inline_operator(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+    ) -> TokenStream {
+        let is_konst = self.ctx.cfg.konst_for(&operator.konsts());
+        let body = self.compute(OpRef::Operator {
+            spec: operator,
+            slot,
+            konst: is_konst,
+        });
+        let forms = self.slot_forms(slot, &body);
+        let mut stream = TokenStream::new();
+        if slot.regular {
+            stream.extend(self.inline_value_impl(
+                operator,
+                slot,
+                &forms.value,
+                &body,
+                is_konst,
+            ));
+        }
+        if let Some(assign) = &forms.assign {
+            stream.extend(self.inline_assign_impl(
+                operator,
+                slot,
+                assign,
+                &body,
+                is_konst,
+            ));
+        }
+        return stream;
+    }
+
+    /// A unary operator, or a shift by a raw `usize` amount: the raw
+    /// operands, `body`, then the construction `form` asks for, or the
+    /// slot's `produce` callback on the raw result.
+    fn inline_value_impl(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+        form: &SlotForm,
+        body: &Body,
+        is_konst: bool,
+    ) -> TokenStream {
+        let output = self.output_of(slot, false, body.fails, form.translation);
+        let output_ty = output.ty();
+        let trait_name = format_ident!("{}", operator.trait_name);
+        let method = format_ident!("{}", operator.method);
+        let get_raw = &self.ctx.get_raw;
+        let tokens = &body.tokens;
+        let result = match slot.produce.is_self() {
+            true => {
+                let constructed = self.constructed(
+                    body.fails,
+                    form.translation,
+                    quote! { value },
+                );
+                quote! {
+                    let value = #tokens;
+                    return #constructed;
+                }
+            }
+            false => {
+                let produced =
+                    output.produce(tokens.clone(), &self.no_result());
+                quote! { return #produced; }
+            }
+        };
+        let (path, parameter) = match operator.kind == OpKind::Shift {
+            true => (
+                quote! { ::core::ops::#trait_name<usize> },
+                quote! { rhs: usize, },
+            ),
+            false => (quote! { ::core::ops::#trait_name }, TokenStream::new()),
+        };
+        let doc = self.slot_proof_doc(operator, slot);
+        let FnAttrs { track_caller, .. } =
+            FnAttrs::of(form.panics, Output::Unmarked);
+        return self.impl_trait(
+            is_konst,
+            path,
+            quote! {
+                type Output = #output_ty;
+
+                #doc
+                #[inline(always)]
+                #track_caller
+                fn #method(
+                    self,
+                    #parameter
+                ) -> Self::Output {
+                    let lhs = #get_raw(self);
+                    #result
+                }
+            },
+        );
+    }
+
+    /// A shift's assignment by a raw `usize` amount: the raw operands,
+    /// `body`, then the construction `form` asks for.
+    fn inline_assign_impl(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+        form: &SlotForm,
+        body: &Body,
+        is_konst: bool,
+    ) -> TokenStream {
+        let trait_name = format_ident!("{}Assign", operator.trait_name);
+        let method = format_ident!("{}_assign", operator.method);
+        let get_raw = &self.ctx.get_raw;
+        let tokens = &body.tokens;
+        let constructed =
+            self.constructed(body.fails, form.translation, quote! { value });
+        let doc = self.slot_proof_doc(operator, slot);
+        let FnAttrs { track_caller, .. } =
+            FnAttrs::of(form.panics, Output::Unmarked);
+        return self.impl_trait(
+            is_konst,
+            quote! { ::core::ops::#trait_name<usize> },
+            quote! {
+                #doc
+                #[inline(always)]
+                #track_caller
+                fn #method(
+                    &mut self,
+                    rhs: usize,
+                ) {
+                    let lhs = #get_raw(*self);
+                    let value = #tokens;
+                    *self = #constructed;
+                }
+            },
+        );
+    }
+
+    /// The `core::fmt` traits whose flag is on, each formatting the raw
+    /// value: `(flag, trait name)` rows.
+    pub(crate) fn make_fmt_traits(
+        &self,
+        traits: &[(IntegralFlag, &str)],
+    ) -> TokenStream {
+        let get_raw = &self.ctx.get_raw;
+
+        let mut stream = TokenStream::new();
+
+        for &(flag, name) in traits {
+            if !self.ctx.cfg.flags.has(flag) {
+                continue;
+            }
+            let format = format_ident!("{}", name);
+            let path = quote! { ::core::fmt::#format };
+            stream.extend(self.impl_trait(
+                false,
+                path,
+                quote! {
+                    #[inline(always)]
+                    fn fmt(
+                        &self,
+                        f: &mut ::core::fmt::Formatter<'_>,
+                    ) -> ::core::fmt::Result {
+                        let raw = #get_raw(*self);
+                        return ::core::fmt::#format::fmt(&raw, f);
+                    }
+                },
+            ));
+        }
+
+        return stream;
+    }
+
+    /// `PartialEq<T>` for every `Rel` friend `T`. The wrapper is one of them
+    /// unless its own `==` is structural (`Cfg::structural_eq`), which its
+    /// declaration derives.
+    pub(crate) fn make_partial_eq(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::PartialEq)
+            || !any_friend_has(&self.ctx.cfg.friends, Capability::Rel)
+        {
+            return TokenStream::new();
+        }
+
+        let rhs_ty = &self.ctx.rhs_ty;
+        let fp_friend_conv = self.ctx.friends.conversion_path();
+        let get_raw = &self.ctx.get_raw;
+        let trait_friend_rel = self.ctx.friends.bound(Capability::Rel);
+        let is_konst = self.ctx.cfg.konst_for(&[
+            Konsts::PartialEq,
+            Konsts::Comparison,
+        ]);
+        let bounds = self.seal_bound(is_konst);
+        return self.impl_rhs_trait(
+            is_konst,
+            quote! { #trait_friend_rel + #bounds + ::core::marker::Copy },
+            quote! { ::core::cmp::PartialEq<#rhs_ty> },
+            quote! {
+                #[inline(always)]
+                fn eq(
+                    &self,
+                    rhs: &#rhs_ty,
+                ) -> bool {
+                    let lhs = #get_raw(*self);
+                    let rhs = #fp_friend_conv(*rhs);
+                    return lhs == rhs;
+                }
+            },
+        );
+    }
+
+    /// `PartialOrd<T>` for every `Rel` friend `T`, and for the wrapper itself
+    /// where its `==` is structural and it is no `Rel` friend.
+    pub(crate) fn make_partial_ord(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::PartialOrd) {
+            return TokenStream::new();
+        }
+
+        let get_raw = &self.ctx.get_raw;
+        let is_konst = self.ctx.cfg.konst_for(&[
+            Konsts::PartialOrd,
+            Konsts::Comparison,
+        ]);
+        let lhs = quote! { #get_raw(*self) };
+        let friends = any_friend_has(&self.ctx.cfg.friends, Capability::Rel)
+            .then(|| {
+                let rhs_ty = &self.ctx.rhs_ty;
+                let fp_friend_conv = self.ctx.friends.conversion_path();
+                let rel = self.ctx.friends.bound(Capability::Rel);
+                let bounds = self.seal_bound(is_konst);
+                return self.impl_rhs_trait(
+                    is_konst,
+                    quote! { #rel + #bounds + ::core::marker::Copy },
+                    quote! { ::core::cmp::PartialOrd<#rhs_ty> },
+                    Self::partial_ord_body(
+                        &quote! { #rhs_ty },
+                        &lhs,
+                        &quote! { #fp_friend_conv(*rhs) },
+                    ),
+                );
+            });
+        let same =
+            self.ctx
+                .cfg
+                .structural_eq(self.target.has_generics())
+                .then(|| {
+                    return self.impl_trait(
+                        is_konst,
+                        quote! { ::core::cmp::PartialOrd },
+                        Self::partial_ord_body(
+                            &quote! { Self },
+                            &lhs,
+                            &quote! { #get_raw(*rhs) },
+                        ),
+                    );
+                });
+        return quote! {
+            #friends
+            #same
+        };
+    }
+
+    /// `PartialOrd<#rhs>`'s methods, `#lhs` against `#rhs_raw` as raw
+    /// values: `partial_cmp`, and `lt`, `le`, `gt`, and `ge` written out.
+    /// The defaults go through `partial_cmp`; for floats LLVM does not fold
+    /// that back into one comparison.
+    fn partial_ord_body(
+        rhs: &TokenStream,
+        lhs: &TokenStream,
+        rhs_raw: &TokenStream,
+    ) -> TokenStream {
+        let comparisons = [
+            ("lt", quote! { < }),
+            ("le", quote! { <= }),
+            ("gt", quote! { > }),
+            ("ge", quote! { >= }),
+        ]
+        .into_iter()
+        .map(|(name, symbol)| {
+            let method = format_ident!("{}", name);
+            return quote! {
+                #[inline(always)]
+                fn #method(
+                    &self,
+                    rhs: &#rhs,
+                ) -> bool {
+                    return #lhs #symbol #rhs_raw;
+                }
+            };
+        })
+        .merged();
+        return quote! {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &#rhs,
+            ) -> ::core::option::Option<::core::cmp::Ordering> {
+                let lhs = #lhs;
+                let rhs = #rhs_raw;
+                return ::core::cmp::PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+
+            #comparisons
+        };
+    }
+
+    /// `PartialEq<Ty>` and `PartialOrd<Ty>` for the primitive, wherever the
+    /// wrapper compares with it (its `Rel` friend): `len > limit` beside
+    /// `limit < len`. The orphan rule allows them because the wrapper is
+    /// local; they follow the wrapper's own comparison flags and constness.
+    pub(crate) fn make_primitive_comparisons(&self) -> TokenStream {
+        let el = &self.el;
+        let compares = self
+            .ctx
+            .cfg
+            .friends
+            .get(&Friend::from(el))
+            .is_some_and(|it| it.has(Capability::Rel));
+        if !compares {
+            return TokenStream::new();
+        }
+
+        let flags = &self.ctx.cfg.flags;
+        let ty = &self.ctx.ty;
+        // `Self` is the primitive in these impls.
+        let get_raw = self.target.qualify_path(&self.ctx.get_raw);
+        let eq = flags.has(IntegralFlag::PartialEq).then(|| {
+            let is_konst = self.ctx.cfg.konst_for(&[
+                Konsts::PartialEq,
+                Konsts::Comparison,
+            ]);
+            return self.impl_on_primitive(
+                is_konst,
+                quote! { ::core::cmp::PartialEq<#ty> },
+                quote! {
+                    #[inline(always)]
+                    fn eq(
+                        &self,
+                        rhs: &#ty,
+                    ) -> bool {
+                        return *self == #get_raw(*rhs);
+                    }
+                },
+            );
+        });
+        let ord = flags.has(IntegralFlag::PartialOrd).then(|| {
+            let is_konst = self.ctx.cfg.konst_for(&[
+                Konsts::PartialOrd,
+                Konsts::Comparison,
+            ]);
+            return self.impl_on_primitive(
+                is_konst,
+                quote! { ::core::cmp::PartialOrd<#ty> },
+                Self::partial_ord_body(
+                    ty,
+                    &quote! { *self },
+                    &quote! { #get_raw(*rhs) },
+                ),
+            );
+        });
+        return quote! {
+            #eq
+            #ord
+        };
+    }
+
+    /// `#konst impl<..> #path for #el where .. { #body }`: an impl on the
+    /// primitive over the target's generics, which `#path` names.
+    fn impl_on_primitive(
+        &self,
+        is_konst: bool,
+        path: TokenStream,
+        body: TokenStream,
+    ) -> TokenStream {
+        let el = &self.el;
+        let impl_generics = &self.ctx.impl_generics;
+        let where_clause = &self.ctx.where_clause;
+        let konst = Konst::konst(is_konst);
+        return quote! {
+            #konst impl #impl_generics #path for #el #where_clause {
+                #body
+            }
+        };
+    }
+}

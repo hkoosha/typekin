@@ -2,8 +2,8 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/integral_within.rs`, `src/zz_domain_within.rs`, `src/zz_domain_within_const.rs`, ADR 0006 (domain), ADR
-  0008 (friendship), ADR 0018 (`without`), ADR 0019 (asm), ADR 0023 (packed uses it)
+- Related: `src/integral/within.rs`, `src/domain/within.rs`, `src/domain/within_const.rs`, ADR 0006 (domain), ADR 0008
+  (friendship), ADR 0018 (`without`), ADR 0019 (asm), ADR 0023 (packed uses it)
 
 ## Context
 
@@ -22,7 +22,7 @@ documentation. `Within` proves the subset at compile time, so the conversion has
 - An exact evaluator handles every lens, value and width; `contains` returns `bool`.
 - `ResolvedDomain::values(width) -> Result<Form, Opaque>` is the exact per-width value set (ADR 0033, 2026-11-09): the
   form is no longer private to `Within`, and widths are a typed `Width` with `IntTy` bounds shared with closure proofs.
-  The emitted subset check (`zz_domain_within_const.rs`) is untouched and knows none of these types.
+  The emitted subset check (`domain/within_const.rs`) is untouched and knows none of these types.
 - One plain stable `const fn` subset check over sign-magnitude values. Typekin compiles it in for primitive sources and
   emits it verbatim for rustc.
 - Primitive sources are decided at expansion (the macro sees both sides). Errors point at the friend span, and no const

@@ -1,0 +1,18 @@
+pub(crate) mod cast;
+pub(crate) mod cfg;
+pub(crate) mod compute;
+pub(crate) mod conv;
+pub(crate) mod error;
+pub(crate) mod float;
+pub(crate) mod forward;
+pub(crate) mod friend;
+pub(crate) mod impls;
+pub(crate) mod items;
+pub(crate) mod maker;
+pub(crate) mod profile;
+pub(crate) mod proof;
+pub(crate) mod rescale;
+// Emitted verbatim; typekin itself only reads hulls with it.
+#[allow(dead_code)]
+pub(crate) mod rescale_const;
+pub(crate) mod within;

@@ -64,7 +64,7 @@ init:
 # compile before it runs: they are emptied first.
 rt-gen:
   for file in typekin-rt/src/zz_gen_*.rs; do : > "$file"; done
-  TYPEKIN_RT_BLESS=1 cargo +nightly test --locked -p typekin-macros --lib unit::t_rt_gen
+  TYPEKIN_RT_BLESS=1 cargo +nightly test --locked -p typekin-macros --lib ztests::unit::t_rt_gen
 
 [group("z")]
 z-expand it:

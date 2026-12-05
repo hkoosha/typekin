@@ -2,7 +2,7 @@
 
 - Status: Implemented
 - Date: 2026-11-29
-- Related: `src/text_constraints.rs` (`Parsed`), `src/text.rs` (`make_parsed`, `rest_conditions`, `parts_error`,
+- Related: `src/text/constraints.rs` (`Parsed`), `src/text/maker.rs` (`make_parsed`, `rest_conditions`, `parts_error`,
   `TextName::Parsed`), `src/zz_lib.rs` (`Key::Parsed`, `Failure::TextParsed`), `examples/my_parsed.rs`; PLAN.md §2 P2;
   ADR 0021, ADR 0035, ADR 0040, ADR 0045
 
@@ -62,5 +62,5 @@ A frequent text type means "a string that parses as `T`": a socket address, a UR
 ## Consequences
 
 - `Key::Parsed` is a text key; other sites report it as unknown.
-- `src/e2e/test_parsed.rs` covers the round trip, the error and Serde texts ending in the `FromStr` error, the static
-  `of` panic, and `default_or_panic`; the `no_std` alloc case covers `parsed()` with `alloc`.
+- `src/ztests/e2e/test_parsed.rs` covers the round trip, the error and Serde texts ending in the `FromStr` error, the
+  static `of` panic, and `default_or_panic`; the `no_std` alloc case covers `parsed()` with `alloc`.

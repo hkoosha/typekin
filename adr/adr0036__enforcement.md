@@ -2,9 +2,9 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-28
-- Related: `src/integral_cfg.rs` (`WrapperWide`, `settle_panic_at`, `translate`), `src/integral_compute.rs`
+- Related: `src/integral/cfg.rs` (`WrapperWide`, `settle_panic_at`, `translate`), `src/integral/compute.rs`
   (`Maker::compute`, `panicking`, `reported`, `checked`), `src/zz_lib.rs` (`Validation`, `Check`, `Failure`),
-  `src/integral_proof.rs` (`closure_policy`), `src/zz_forward.rs` (`CORE_INT`, `Panics`); ADR 0003, ADR 0004, ADR 0012,
+  `src/integral/proof.rs` (`closure_policy`), `src/zz_forward.rs` (`CORE_INT`, `Panics`); ADR 0003, ADR 0004, ADR 0012,
   ADR 0023, ADR 0024, ADR 0028, ADR 0033, ADR 0035, ADR 0037
 
 ## Context
@@ -152,13 +152,13 @@ A probe (stable 1.99.1, `-O`, both `overflow-checks` settings) gives two classes
   user's approval of README edits.
 - Implementation: a `Key` row, an `Enforcement` enum with one name table, a `WrapperWide` field and its `validate()`;
   the value is an input of `Maker::compute` and of the `Check` that construction receives (ADR 0033).
-- Configuration (done): `Key::Enforcement`, `integral_cfg::Enforcement`, `WrapperWide::enforcement` (value and span) and
-  `WrapperWide::validate()` (at the value). Integral, float and the fixed-profile entry points accept the key; bitflag
-  accepts it at the root and `embed` forwards it to the value type. `REJECTIONS` rejects it at the key in bitflag's
-  `integral = [..]` (`Site::Nested`), in facets (`Site::Facet`) and, until 2026-11-29, in `text` (`Site::Text`);
-  `packed` parses and ignores it. The ADR 0021 amendment of 2026-11-29 lifted the text rejection.
+- Configuration (done): `Key::Enforcement`, `integral::cfg::Enforcement`, `WrapperWide::enforcement` (value and span)
+  and `WrapperWide::validate()` (at the value). Integral, float and the fixed-profile entry points accept the key;
+  bitflag accepts it at the root and `embed` forwards it to the value type. `REJECTIONS` rejects it at the key in
+  bitflag's `integral = [..]` (`Site::Nested`), in facets (`Site::Facet`) and, until 2026-11-29, in `text`
+  (`Site::Text`); `packed` parses and ignores it. The ADR 0021 amendment of 2026-11-29 lifted the text rejection.
 - Code generation (done):
-  - `Maker::compute` (`src/integral_compute.rs`) reads the value through `WrapperWide::enforcement()`. `panicking`
+  - `Maker::compute` (`src/integral/compute.rs`) reads the value through `WrapperWide::enforcement()`. `panicking`
     writes every operator that may panic: `strict` calls `int`'s `checked_*` first (`fail_on_none`, the `Arithmetic`
     literal) and tests a wrapping division's divisor; `lax` puts `sequential`'s `checked_*` behind
     `cfg!(debug_assertions)`, the raw operator otherwise. `reported` leaves to `panicking` only the classes `panic_at`

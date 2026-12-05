@@ -79,8 +79,8 @@ chosen, which friendship and integral features apply to flags, and how values pr
   set of flags, whose complement is `Not`. The nested configuration drops the `math_neg` default, and an explicit
   `integral = [with = math_neg]` is an error at the flag ("bitflag value types have no `math_neg`; the complement of a
   set of flags is `!`") (`parse_integral`, `src/bitflag.rs`).
-- Tests: `src/e2e/test_bitflag.rs` asserts `Neg` absent for signed values with and without `integral = [..]`;
-  `src/unit/t_bitflag.rs` `rejects_neg_in_nested_integral_configuration`.
+- Tests: `src/ztests/e2e/test_bitflag.rs` asserts `Neg` absent for signed values with and without `integral = [..]`;
+  `src/ztests/unit/t_bitflag.rs` `rejects_neg_in_nested_integral_configuration`.
 
 ## Sources
 

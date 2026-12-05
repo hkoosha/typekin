@@ -2,8 +2,8 @@
 
 - Status: Implemented; opt-out since 2026-11-29
 - Date: 2026-11-28
-- Related: `src/integral.rs` (`storage_expression`, `extract`), `src/integral_items.rs` (`_proven`),
-  `src/integral_within.rs` (`_within`), AGENTS.md ("generated code calls no `unsafe`"); ADR 0003, ADR 0004, ADR 0019,
+- Related: `src/integral/maker.rs` (`storage_expression`, `extract`), `src/integral/items.rs` (`_proven`),
+  `src/integral/within.rs` (`_within`), AGENTS.md ("generated code calls no `unsafe`"); ADR 0003, ADR 0004, ADR 0019,
   ADR 0020, ADR 0022, ADR 0023, ADR 0024, ADR 0036, ADR 0038, ADR 0040
 
 ## Context
@@ -105,9 +105,9 @@ default (amendment below); "the opt-in" below means `unsafe_code = allow`, now t
   so the planned rejection cannot exist.
 - **Tests.** Unit diagnostics (`t_integral`, `t_float`, `t_text`, `t_bitflag`, `t_packed`), U3/U4 tokens (`t_proof`),
   the `STORAGE` assembly case (U1, U5 and enum storage against hand-written code; `deny` controls keep their checks),
-  and Miri (`src/e2e/test_miri.rs`: the forms on valid values in a release build, and a transmuted value outside the
-  assumed hull reported as undefined behavior). The whole e2e suite runs under the default `allow`; transmuting tests
-  pin `unsafe_code = deny`.
+  and Miri (`src/ztests/e2e/test_miri.rs`: the forms on valid values in a release build, and a transmuted value outside
+  the assumed hull reported as undefined behavior). The whole e2e suite runs under the default `allow`; transmuting
+  tests pin `unsafe_code = deny`.
 - **Consequence.** UB through a wrong proof, a domain-aware friend's out-of-domain value, or user `unsafe` (the table
   above, "with the opt-in" column) is now the default; `unsafe_code = deny` restores the safe column.
 
@@ -162,8 +162,8 @@ default (amendment below); "the opt-in" below means `unsafe_code = allow`, now t
   test and a validation that folds, each against hand-written code that states the hull with `assert_unchecked` (U1):
   identical at opt-levels 2, 3, s and z, and shorter at opt-level 1, where LLVM keeps the bounds check and the zero test
   the assumption should remove, while the parameter's range removes them.
-- **Tests.** `src/e2e/test_pattern_storage.rs` (layout, `Option<Option<W>>`, round trips at the hull's edges, a hole, a
-  generic wrapper, a constant, operators, `Clone`, equality, ordering, `Hash`), diagnostics in `t_integral` and
+- **Tests.** `src/ztests/e2e/test_pattern_storage.rs` (layout, `Option<Option<W>>`, round trips at the hull's edges, a
+  hole, a generic wrapper, a constant, operators, `Clone`, equality, ordering, `Hash`), diagnostics in `t_integral` and
   `t_bitflag`, Miri (`MIRI_PATTERN_STORAGE`, every `i8` value).
 
 ## Sources

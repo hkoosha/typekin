@@ -10,7 +10,7 @@
 //! keeps the representation canonical: raw equality is field equality.
 //!
 //! The integral core (`try_make`, `raw`, comparisons, `Hash`, Serde, and the
-//! `Within` source items) comes from `integral::ekran_with`, validated by one
+//! `Within` source items) comes from `integral::maker::ekran_with`, validated by one
 //! generated callback.
 
 use std::collections::BTreeSet;
@@ -46,19 +46,19 @@ use syn::{
     parse_quote,
 };
 
-use crate::integral::StoragePlan;
-use crate::integral_cfg::{
+use crate::domain::within::{
+    Opaque,
+    emit_check,
+    emit_messages,
+};
+use crate::domain::within_const::__TYPEKIN_WITHIN_BUDGET;
+use crate::integral::cfg::{
     IntegralFlag,
     IntegralFlags,
     IntegralName,
     NonZeroPolicy,
 };
-use crate::zz_domain_within::{
-    Opaque,
-    emit_check,
-    emit_messages,
-};
-use crate::zz_domain_within_const::__TYPEKIN_WITHIN_BUDGET;
+use crate::integral::maker::StoragePlan;
 use crate::zz_flags::{
     Flag,
     FlagGrammar,
@@ -107,7 +107,6 @@ use crate::zz_values::{
 };
 use crate::{
     integral,
-    integral_cfg,
     marker_tree,
 };
 
@@ -559,7 +558,7 @@ struct Maker {
     /// The integral names the field types publish.
     integral: ResolvedNames<IntegralName>,
     storage: StoragePlan,
-    int: Box<integral_cfg::Cfg>,
+    int: Box<integral::cfg::Cfg>,
     /// `const` on the accessors (`konst_value`).
     konst: Option<TokenStream>,
     /// `const` on the validator whenever a const item calls it.
@@ -667,7 +666,7 @@ impl Maker {
         let accessors = self.ekran_accessors();
         let debug = self.ekran_debug();
         let proofs = self.ekran_proofs();
-        let core = integral::ekran_with(
+        let core = integral::maker::ekran_with(
             self.ty,
             self.el,
             self.int,
@@ -1320,8 +1319,8 @@ impl FitTexts {
 fn integral_cfg(
     cfg: &Cfg,
     valid: &Ident,
-) -> syn::Result<Box<integral_cfg::Cfg>> {
-    let mut int = integral_cfg::Cfg::without_konst();
+) -> syn::Result<Box<integral::cfg::Cfg>> {
+    let mut int = integral::cfg::Cfg::without_konst();
     int.validation.callbacks = vec![parse_quote! { #valid }];
     int.resolve()?;
     int.flags = IntegralFlags::of(CORE);
@@ -1336,7 +1335,7 @@ fn integral_cfg(
         int.non_zero = NonZeroPolicy::Require;
         int.validation.require_non_zero(true);
     }
-    let outer = integral_cfg::WrapperWide {
+    let outer = integral::cfg::WrapperWide {
         konst: cfg.konst,
         wording: cfg.wording.clone(),
         ..Default::default()

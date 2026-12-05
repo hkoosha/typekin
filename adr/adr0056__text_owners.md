@@ -2,10 +2,10 @@
 
 - Status: Accepted
 - Date: 2026-12-02
-- Related: `src/text_owner.rs` (`TextOwner`, `OwnerRow`, `konst_refusal`, `ingress_konsts`, `converted_to`),
-  `src/text.rs` (`TextMaker::check_owner`, `konst`, `ingress_konst`, `make_owner_into`, `typekin_owner_checks`,
+- Related: `src/text/owner.rs` (`TextOwner`, `OwnerRow`, `konst_refusal`, `ingress_konsts`, `converted_to`),
+  `src/text/maker.rs` (`TextMaker::check_owner`, `konst`, `ingress_konst`, `make_owner_into`, `typekin_owner_checks`,
   `make_from_str`, `make_deserialize`, `TextFlag::FromStr`, `TextName::SourceOwner`, `OwnerTrait`),
-  `src/zz_methods_text.rs` (`TextGroup`), `src/zz_rt_gen_wrap.rs` (`Text`, `TextString`, `TextEdit`), `src/zz_lib.rs`
+  `src/text/methods.rs` (`TextGroup`), `src/rt/render/wrap.rs` (`Text`, `TextString`, `TextEdit`), `src/zz_lib.rs`
   (`Konsts::TryMake` for text); ADR 0021, ADR 0045, ADR 0046, ADR 0051, ADR 0053
 
 ## Context

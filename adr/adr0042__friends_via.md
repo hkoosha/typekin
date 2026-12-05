@@ -3,8 +3,8 @@
 - Status: Accepted (implemented)
 - Date: 2026-11-29
 - Related: `src/zz_friend.rs` (`Friend::via`, `Friend::domain_source`, `parse_via`, `check_via`,
-  `CapabilityPolicy::via`), `src/integral_within.rs` (`plan_within`, `within_conversion`, `within_doc`,
-  `typekin_implied`, `check_typekin_targets`), `src/integral_friend.rs` (`protocol_friend`), `src/friendship.rs`,
+  `CapabilityPolicy::via`), `src/integral/within.rs` (`plan_within`, `within_conversion`, `within_doc`,
+  `typekin_implied`, `check_typekin_targets`), `src/integral/friend.rs` (`protocol_friend`), `src/friendship.rs`,
   `examples/my_within.rs`; ADR 0008 (friendship), ADR 0024 (`Within`), ADR 0028 (`panic_at`), ADR 0040 (`typekin`
   friends)
 
@@ -65,8 +65,8 @@ Such a friend often already converts into a typekin type: a sensor reading into 
 - Below `panic_at = anything`, a friend that converts into a typekin type keeps `of` without trust beyond `Within`'s.
 - The conversion's cost is `Foo`'s `Into` plus target-side `Within`: `_within` and the cast, the proof constant
   evaluated during `cargo check`.
-- Tests: `src/e2e/test_within.rs` `via_friends` (construction, `Rel`, `Math`, a generic target, a primitive `via` type,
-  a bitflag value, `typekin` via), `src/e2e/test_panic_at.rs` (`of` kept at `panic_at = arithmetic`, the same friend
-  without `via` losing it), `src/unit/t_integral_within.rs` `via` (each diagnostic, the conversion, proof, and doc
-  tokens) and one diagnostic each in `t_bitflag`, `t_friendship`, `t_text`, and the compile-fail case
+- Tests: `src/ztests/e2e/test_within.rs` `via_friends` (construction, `Rel`, `Math`, a generic target, a primitive `via`
+  type, a bitflag value, `typekin` via), `src/ztests/e2e/test_panic_at.rs` (`of` kept at `panic_at = arithmetic`, the
+  same friend without `via` losing it), `src/ztests/unit/t_integral_within.rs` `via` (each diagnostic, the conversion,
+  proof, and doc tokens) and one diagnostic each in `t_bitflag`, `t_friendship`, `t_text`, and the compile-fail case
   `WITHIN_VIA_OUTSIDE_DOMAIN`.

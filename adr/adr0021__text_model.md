@@ -2,7 +2,8 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/text.rs`, `src/lib.rs` (`text` docs), README, PHILOSOPHY.md, AGENTS.md; ADR 0002, 0006, 0007, 0008, 0015
+- Related: `src/text/maker.rs`, `src/lib.rs` (`text` docs), README, PHILOSOPHY.md, AGENTS.md; ADR 0002, 0006, 0007,
+  0008, 0015
 
 ## Context
 
@@ -17,15 +18,15 @@ that invariant, and mutation that can fail has to decide what happens to the val
 - The base mutation is `map(self, FnOnce(&mut String)) -> Result<Self, ()>`: it consumes self, mutates, revalidates. On
   failure the candidate is dropped; there is no clone and no rollback. If the closure panics, the consumed value is
   dropped.
-- Failure is `Err(())` (`src/text.rs:457-560`).
+- Failure is `Err(())` (`src/text/maker.rs:457-560`).
 - Validation is `valid = …` **or** `domain = {"a", "b"}`, never both (`"valid" and "domain" cannot be used together`,
-  `src/text.rs:251`).
+  `src/text/maker.rs:251`).
 - Literal `domain` uses the set braces of ADR 0006 but keeps its own parser; it does not go through the integral range
   parser. Duplicates are rejected; `domain = {}` admits nothing.
 - Infallible `From<String>`/`From<&str>` only without validators.
 - `Display` is on by default (`without = [display]` opts out).
 - No literal macro for text.
-- `std = true` (default) emits `::std` paths; `std = false` emits `::alloc` (`src/text.rs:195-202`).
+- `std = true` (default) emits `::std` paths; `std = false` emits `::alloc` (`src/text/maker.rs:195-202`).
 - Rustdoc on `typekin::text` warns that text is not an enum replacement (`src/lib.rs:473`): heap `String`, not `Copy`,
   string comparisons, typos in match arms still compile.
 - Allocation claim (README:27) is limited: text allocates only when the underlying `String` operation does.
@@ -112,7 +113,7 @@ that invariant, and mutation that can fail has to decide what happens to the val
   `try_push`, `try_push_str`, `try_clear`, `try_retain`) move the `String` out, call its method in the generated
   function itself, then validate with `try_make`. They no longer go through `map`'s closure, where `#[track_caller]` did
   not reach, so an invalid index panics at the caller's location at every `enforcement`
-  (`src/e2e/test_panic_location.rs`).
+  (`src/ztests/e2e/test_panic_location.rs`).
 
 ## Sources
 

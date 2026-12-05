@@ -2,8 +2,8 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: README §Serde, PHILOSOPHY.md "Serde Is an Explicit Call-Site Integration", `src/integral_impls.rs`,
-  `src/text.rs`, `src/bitflag.rs` (`ekran_serde`, `SerdeRepr`), ADR 0009, 0016
+- Related: README §Serde, PHILOSOPHY.md "Serde Is an Explicit Call-Site Integration", `src/integral/impls.rs`,
+  `src/text/maker.rs`, `src/bitflag.rs` (`ekran_serde`, `SerdeRepr`), ADR 0009, 0016
 
 ## Context
 

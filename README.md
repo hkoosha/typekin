@@ -1049,8 +1049,8 @@ Do not also derive the same Serde traits on a wrapper using this option.
 
 ## Configuration
 
-Generation of individual features can be disabled with `without`; see the flag lists in [integral](src/integral_cfg.rs),
-[bitflag](src/bitflag.rs), [packed](src/packed.rs), and [text](src/text.rs).
+Generation of individual features can be disabled with `without`; see the flag lists in [integral](src/integral/cfg.rs),
+[bitflag](src/bitflag.rs), [packed](src/packed.rs), and [text](src/text/maker.rs).
 
 ## Const mode
 

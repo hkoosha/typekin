@@ -2,8 +2,8 @@
 
 - Status: Implemented
 - Date: 2026-11-29
-- Related: `src/text_constraints.rs` (`Constraints`, `CharSet`, `CharClass`, `Case`, `CharRule`, `LenRange`),
-  `src/text.rs` (`Cfg::verdict`, `reports_parts`, `parts_error`, `part_checks`, `typekin_implied_declared`,
+- Related: `src/text/constraints.rs` (`Constraints`, `CharSet`, `CharClass`, `Case`, `CharRule`, `LenRange`),
+  `src/text/maker.rs` (`Cfg::verdict`, `reports_parts`, `parts_error`, `part_checks`, `typekin_implied_declared`,
   `make_typekin_source`, `TextName::SourceLength`, `SourceChars`, `CharacterScan`), `src/zz_lib.rs` (`Key::Len`,
   `Chars`, `Forbid`, `Allow`, `Case`; `Failure::TextLength`, `TextCharacter`; `Messages::rejection`),
   `examples/my_text_constraints.rs`; PLAN.md §2 P1; ADR 0006, ADR 0021, ADR 0035, ADR 0040, ADR 0046
@@ -19,9 +19,9 @@ literal domains only.
 
 ### Keys
 
-- `len = RANGE`: the byte length. It is parsed by the integral `domain` parser (`zz_domain::Domain`) and must be one
-  range atom (`3..=30`, `1..`, `..=4096`, `2..8`): a set expression, a negative bound, a suffix other than `usize`, or a
-  bound above `u64::MAX` is an error, and so is a range admitting no length (`5..5`, `..0`) or every length (`0..`,
+- `len = RANGE`: the byte length. It is parsed by the integral `domain` parser (`domain::syntax::Domain`) and must be
+  one range atom (`3..=30`, `1..`, `..=4096`, `2..8`): a set expression, a negative bound, a suffix other than `usize`,
+  or a bound above `u64::MAX` is an error, and so is a range admitting no length (`5..5`, `..0`) or every length (`0..`,
   `..`), as for domains admitting every value or none. The message writes the range as written. A bound above `u32::MAX`
   fails rustc's `overflowing_literals` on 32-bit targets, as an integral constant out of the pointer width's range
   would.
@@ -151,5 +151,5 @@ Every key must matter; each error is at the member or key value:
 - Every text type gains `__TYPEKIN_TEXT_V1_LENGTH` and `__TYPEKIN_TEXT_V1_CHARS`; every checked-in text expansion is
   stale until regenerated (`my_text_exp.rs`, and the new `my_text_constraints_exp.rs`).
 - The error-without-validation diagnostic now lists the constraint keys.
-- `src/e2e/test_text_constraints.rs`, `src/unit/t_text_constraints.rs`, and the `no_std` alloc case `TEXT_CONSTRAINTS`
-  cover the keys.
+- `src/ztests/e2e/test_text_constraints.rs`, `src/ztests/unit/t_text_constraints.rs`, and the `no_std` alloc case
+  `TEXT_CONSTRAINTS` cover the keys.

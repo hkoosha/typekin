@@ -2,7 +2,7 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/integral_items.rs`, `src/integral_impls.rs`, `src/integral_cfg.rs`, README "The Catch", PHILOSOPHY.md;
+- Related: `src/integral/items.rs`, `src/integral/impls.rs`, `src/integral/cfg.rs`, README "The Catch", PHILOSOPHY.md;
   ADR 0006, 0008, 0011, 0018, 0033
 
 ## Context
@@ -32,7 +32,7 @@ domain, and without spreading error types or generics through the API.
   without breaking `FromStr`.
 - **Every operator validates its own result.** `Foo(0) + 1 + 2` fails if `1` is forbidden: "Each `Add` call must
   immediately produce its declared `Output`". For final-only validation use `try_map`/`map` (closure on the raw value,
-  validated once; `src/integral_items.rs:473/486`).
+  validated once; `src/integral/items.rs:473/486`).
 - **Operators panic** on an invalid result instead of returning `Result`.
 - **Every binary operator has its own assignment flag** (`assign_add` … `assign_xor`), on by default and independent of
   the operator's `math_*` flag. `^=` got `assign_xor` on 2026-11-09 (ADR 0033); until then it had no flag and followed
@@ -46,7 +46,7 @@ domain, and without spreading error types or generics through the API.
   `#[must_use]` attributes can raise `unused_must_use` in user code; that is intended.
 - **Errors:** `try_make` returns the rejected raw value; only `error = ()` is accepted, reserving the grammar.
 - **Empty domain** keeps the normal return types; every ordinary construction is rejected.
-- **Bit-part accessors** (`get_lo/hi{N}`, `get_byte/word/dword{i}`): unsigned reprs only (`src/integral_items.rs:260`),
+- **Bit-part accessors** (`get_lo/hi{N}`, `get_byte/word/dword{i}`): unsigned reprs only (`src/integral/items.rs:260`),
   numbered least-significant first, endian-independent, none for `u8`, per-pointer-width for `usize`.
 - **`make(raw)`** and automatic `Make` friendship from the repr and every safe-widening primitive (`can_safe_cast_to`),
   only for unvalidated types; see ADR 0008.

@@ -2,8 +2,8 @@
 
 - Status: Implemented
 - Date: 2026-11-28
-- Related: `src/integral.rs` (`StoragePlan`, `Base`, `storage_expression`, `extract`), `src/integral_cfg.rs`
-  (`requires_non_zero_storage`, `settle_as_ref`), `src/zz_domain_closure.rs` (`ResolvedDomain`); ADR 0011, ADR 0013, ADR
+- Related: `src/integral/maker.rs` (`StoragePlan`, `Base`, `storage_expression`, `extract`), `src/integral/cfg.rs`
+  (`requires_non_zero_storage`, `settle_as_ref`), `src/domain/closure.rs` (`ResolvedDomain`); ADR 0011, ADR 0013, ADR
   0019, ADR 0033, ADR 0034, ADR 0039
 
 ## Context
@@ -85,9 +85,9 @@ rewritten wherever a different shape lets rustc and LLVM see the domain (the use
   domain without zero that is `NonZero` storage, which lends `&raw` under `allow` by a pointer cast (ADR 0039, U7) and
   rejects `with = as_ref_` under `deny`.
 
-- **Code.** `Cfg::settle_enum_storage`/`enum_hull` (`src/integral_cfg.rs`) decide it; `Base::Enum { lo, hi, name }`
-  (`src/integral.rs`) emits the `__{Type}Storage` enum beside the item (`StoragePlan::declaration`, deriving `Copy`,
-  `Clone`, `PartialEq`, `Eq` as the wrapper's derives need), writes through `__typekin_store` and the
+- **Code.** `Cfg::settle_enum_storage`/`enum_hull` (`src/integral/cfg.rs`) decide it; `Base::Enum { lo, hi, name }`
+  (`src/integral/maker.rs`) emits the `__{Type}Storage` enum beside the item (`StoragePlan::declaration`, deriving
+  `Copy`, `Clone`, `PartialEq`, `Eq` as the wrapper's derives need), writes through `__typekin_store` and the
   `Failure::Unstorable` literal, and reads with `as`. Bitflag value types take it only with
   `integral = [with = enum_storage]`.
 
@@ -95,7 +95,7 @@ rewritten wherever a different shape lets rustc and LLVM see the domain (the use
   fixed-width primitive of the raw type's signedness holding the hull; an alternative to enum storage, rejected on
   bitflag value types.
 
-- **Tests.** `src/e2e/test_enum_storage.rs`, with one test per construction path for a value outside the hull
+- **Tests.** `src/ztests/e2e/test_enum_storage.rs`, with one test per construction path for a value outside the hull
   (`outside_the_hull`: validating paths reject it; a `Within` source outside its domain stops at the debug-build proof
   check, and the storage write rejects it in every build); unit diagnostics in `t_integral`; the `STORAGE` assembly case
   (`test_storage_asm.rs`): an index without a bounds check, a divisor without a zero test, validation folded, each

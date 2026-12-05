@@ -39,12 +39,17 @@ use syn::{
     Visibility,
 };
 
-use crate::integral_items::CLAMP_VIOLATED;
-use crate::integral_rescale::interval_hull;
+use crate::domain::float::MathProvider;
+use crate::domain::syntax::Domain;
+use crate::domain::within::Opaque;
+use crate::integral::items::CLAMP_VIOLATED;
+use crate::integral::rescale::interval_hull;
 use crate::marker_tree;
-use crate::zz_domain::Domain;
-use crate::zz_domain_float::MathProvider;
-use crate::zz_domain_within::Opaque;
+use crate::rt::base::{
+    BaseParts,
+    DomainConsts,
+    Rt,
+};
 use crate::zz_flags::{
     Flag,
     FlagGrammar,
@@ -94,11 +99,6 @@ use crate::zz_names::{
     NameKey,
     Names,
     ResolvedNames,
-};
-use crate::zz_rt::{
-    BaseParts,
-    DomainConsts,
-    Rt,
 };
 use crate::zz_runner::{
     MkErr,

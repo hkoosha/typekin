@@ -4,9 +4,9 @@
 - Date: 2026-11-09
 - Related: `AGENTS.md` (Implementation conventions), `src/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `rejection`,
   `Removals`, `Validation`), `src/zz_flags.rs` (`FlagRow`), `src/zz_values.rs` (`OpSpec`, `Width`, `IntTy`,
-  `IntervalSet`), `src/zz_forward.rs` (`CoreFwd`), `src/zz_profile_integral.rs` (`PROFILES`, `Slot`),
-  `src/integral_cfg.rs` (`WrapperWide`, `OpFlags`, `translate`), `src/integral_compute.rs` (`compute`),
-  `src/integral.rs` (`StoragePlan`); ADR 0003, 0009, 0010, 0011, 0016, 0018, 0022, 0024, 0028, 0034
+  `IntervalSet`), `src/zz_forward.rs` (`CoreFwd`), `src/integral/profile.rs` (`PROFILES`, `Slot`), `src/integral/cfg.rs`
+  (`WrapperWide`, `OpFlags`, `translate`), `src/integral/compute.rs` (`compute`), `src/integral/maker.rs`
+  (`StoragePlan`); ADR 0003, 0009, 0010, 0011, 0016, 0018, 0022, 0024, 0028, 0034
 
 ## Context
 
@@ -93,7 +93,7 @@ This model was first meant to follow it. The user had it applied first instead, 
   probe and `NonZero` storage); the three protocol emitters and the `of<T>` makers; a shared serde skeleton and
   cross-family "view" emitters; folding `ClosureOp` into `OpSpec`, or generating the `checked_*`/`wrapping_*` forward
   rows from operator × policy; analyses that only look alike (structural `Neg`/`abs` proofs, `clamp`, the untyped
-  probes, the float class analysis); `zz_domain_within_const.rs`, which is emitted verbatim; the per-family flag enums,
+  probes, the float class analysis); `domain/within_const.rs`, which is emitted verbatim; the per-family flag enums,
   `deny_flags` rules, friend grammars, and text's value-list membership.
 - **`HideIn` through `parse_choice`.** Its value is `none` or any module name, not a closed set of names.
 - **A per-site list of the keys `packed` takes.** `packed` names every key it does not take; the site only says that
@@ -107,7 +107,7 @@ This model was first meant to follow it. The user had it applied first instead, 
 
   | Change | Before | After |
   | --- | --- | --- |
-  | A new integral flag | 5 places in `integral_cfg.rs` | a variant and a row (plus category lists) |
+  | A new integral flag | 5 places in `integral/cfg.rs` | a variant and a row (plus category lists) |
   | A new `konst_*` | 4 places in `zz_lib.rs` | a variant and a row |
   | A new wrapper-wide key | 15-18 sites in 6 files | a `Key` row, a `WrapperWide` field and arm, site rows |
   | A new operator | about 10 tables | an `OpSpec` row, plus its flags and `konst_*` variants |

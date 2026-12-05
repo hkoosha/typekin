@@ -2,12 +2,12 @@
 
 - Status: Accepted
 - Date: 2026-12-02
-- Related: `src/lib.rs` (`saturating`), `src/zz_profile_integral.rs` (`ProfileKind::Saturating`,
-  `Arithmetic::Saturating`, `Slots::uses`), `src/integral_cfg.rs` (`IntegralFlag::UNSATURATED`, `SATURATING_OFF`,
-  `Cfg::settle_flags`, `Cfg::resolve_facets`), `src/integral_compute.rs` (`Maker::saturated`, `Maker::plan_saturation`,
-  `Maker::step_or_panic`), `src/integral_items.rs` (`Maker::clamped_to_domain`, `clamp_statement`),
-  `src/integral_proof.rs` (`Maker::has_proven`), `src/integral.rs` (`Maker::saturation`, `Maker::constructor`); ADR
-  0036, ADR 0041, ADR 0049
+- Related: `src/lib.rs` (`saturating`), `src/integral/profile.rs` (`ProfileKind::Saturating`, `Arithmetic::Saturating`,
+  `Slots::uses`), `src/integral/cfg.rs` (`IntegralFlag::UNSATURATED`, `SATURATING_OFF`, `Cfg::settle_flags`,
+  `Cfg::resolve_facets`), `src/integral/compute.rs` (`Maker::saturated`, `Maker::plan_saturation`,
+  `Maker::step_or_panic`), `src/integral/items.rs` (`Maker::clamped_to_domain`, `clamp_statement`),
+  `src/integral/proof.rs` (`Maker::has_proven`), `src/integral/maker.rs` (`Maker::saturation`, `Maker::constructor`);
+  ADR 0036, ADR 0041, ADR 0049
 
 ## Context
 

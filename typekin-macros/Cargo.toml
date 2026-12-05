@@ -30,7 +30,7 @@ doctest = false
 
 [[test]]
 name = "e2e"
-path = "src/e2e/mod.rs"
+path = "src/ztests/e2e/main.rs"
 doctest = false
 
 [lints]

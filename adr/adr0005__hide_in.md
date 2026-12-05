@@ -2,8 +2,8 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/zz_hide.rs`, `src/integral.rs` (conflict errors), README "Hiding (`hide_in`)", AGENTS.md `hide_in` rule;
-  ADR 0004 (float totality), ADR 0008 (friendship), ADR 0014 (`friends`/`constructor`)
+- Related: `src/zz_hide.rs`, `src/integral/maker.rs` (conflict errors), README "Hiding (`hide_in`)", AGENTS.md `hide_in`
+  rule; ADR 0004 (float totality), ADR 0008 (friendship), ADR 0014 (`friends`/`constructor`)
 
 ## Context
 

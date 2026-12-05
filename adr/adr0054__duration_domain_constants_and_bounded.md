@@ -4,11 +4,11 @@
 - Date: 2026-12-02
 - Related: `src/duration.rs` (`DurationFlag::DomainConsts`, `FnFromCountClamped`, `DurationName::MinConst`, `MaxConst`,
   `DomainConst`, `FromCountClampedFn`, `Cfg::unwritten`, `domain_consts`, `make_from_count_clamped`, `count_hulls`,
-  `make_bounds`, `make_rt`), `src/zz_rt.rs` (`DomainConsts`, `Rt::bounded`), `src/integral_items.rs` (`domain_consts`,
-  `make_domain_consts`, `int_bounds`, `CLAMP_VIOLATED`), `src/float.rs` (`float_bounds`), `src/integral_impls.rs`
-  (`make_rt_bounded`), `src/integral_rescale.rs` (`interval_hull`), `src/zz_rt_gen.rs` (`Bounded`),
-  `typekin-rt/src/zz_gen_*.rs`, `examples/my_duration.rs`; ADR 0043 (`MIN`, `MAX`, `DOMAIN`), ADR 0047 (`duration`), ADR
-  0049 (clamping constructors), ADR 0051 (runtime traits)
+  `make_bounds`, `make_rt`), `src/rt/base.rs` (`DomainConsts`, `Rt::bounded`), `src/integral/items.rs` (`domain_consts`,
+  `make_domain_consts`, `int_bounds`, `CLAMP_VIOLATED`), `src/integral/float.rs` (`float_bounds`),
+  `src/integral/impls.rs` (`make_rt_bounded`), `src/integral/rescale.rs` (`interval_hull`), `src/rt/render/traits.rs`
+  (`Bounded`), `typekin-rt/src/zz_gen_*.rs`, `examples/my_duration.rs`; ADR 0043 (`MIN`, `MAX`, `DOMAIN`), ADR 0047
+  (`duration`), ADR 0049 (clamping constructors), ADR 0051 (runtime traits)
 
 ## Context
 
@@ -67,13 +67,13 @@ pub trait Bounded: Typekin {
 }
 ```
 
-- **Rendered with `Typekin` and `Construct`** by `zz_rt_gen::traits` into both runtime modules, and listed in
+- **Rendered with `Typekin` and `Construct`** by `rt::render::traits::traits` into both runtime modules, and listed in
   `rt::prelude`. It has constants only, so a `const trait` adds nothing: both modules declare a plain trait, and its
   impls are never `const impl` whatever `konst_rt` says.
 - **Implemented wherever the inherent constants are published** under `with = rt`: integral (every profile), float,
   duration, and bitflag value types with `integral = [with = domain_consts]`. Where `domain_consts` is off or there is
   no domain, there is no impl.
-- **One owner.** `zz_rt::DomainConsts` holds the domain text and the least and greatest value per group of pointer
+- **One owner.** `rt::base::DomainConsts` holds the domain text and the least and greatest value per group of pointer
   widths. Integral, float, and duration build it once; `DomainConsts::inherent` writes the inherent constants and
   `Rt::bounded` the trait impl, gated on the pointer widths that have bounds, each family supplying only its impl header
   (integral's generics, duration's plain `impl`). `rt_path` is respected through `Rt::item`.

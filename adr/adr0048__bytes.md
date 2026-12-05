@@ -3,8 +3,8 @@
 - Status: Implemented
 - Date: 2026-11-29
 - Related: `src/bytes.rs` (`BytesMaker`, `BytesFlag`, `BytesFmt`, `BytesName`), `src/zz_lib.rs` (`Key::Fmt`, `Key::Len`,
-  `Site::Bytes`, `Failure::Syntax`, `Failure::HexDigit`), `src/e2e/machinery/alloc.rs` (`allocations_during`); PLAN.md
-  P4; ADR 0005, ADR 0015, ADR 0021, ADR 0025, ADR 0035
+  `Site::Bytes`, `Failure::Syntax`, `Failure::HexDigit`), `src/ztests/e2e/machinery/alloc.rs` (`allocations_during`);
+  PLAN.md P4; ADR 0005, ADR 0015, ADR 0021, ADR 0025, ADR 0035
 
 ## Context
 
@@ -113,7 +113,7 @@ accepts either case, and Serde through the string.
   messages, and the callbacks on every ingress; allocation-free `Display` and `FromStr` through the new
   `allocations_during` counter in `machinery/alloc.rs`, with a negative control (`to_string` counts an allocation);
   `no_std` without `alloc` on stable, Serde included, as a case of the existing `no_std_stable` fixture; typekin's
-  diagnostics in `src/unit/t_bytes.rs`.
+  diagnostics in `src/ztests/unit/t_bytes.rs`.
 
 ## Rejected alternatives
 

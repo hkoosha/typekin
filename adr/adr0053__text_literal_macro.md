@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-02
-- Related: `src/zz_lit.rs` (`LitMacro::building_with`, `built_arms`), `src/text.rs` (`TextFlag::LitMacro`,
+- Related: `src/zz_lit.rs` (`LitMacro::building_with`, `built_arms`), `src/text/maker.rs` (`TextFlag::LitMacro`,
   `Cfg::lit_macro`, `TextName::LiteralCheck`, `LiteralProven`, `LiteralProof`, `TextMaker::make_literal`,
   `literal_proof`, `lit_macro`, `TextCallback::const_condition`, `same_fn`); ADR 0002, ADR 0035, ADR 0045
 

@@ -25,7 +25,7 @@ looks, which alternatives were rejected while designing it, and where the implem
 - Encodings are a closed built-in set; v1 has natural encoding only.
 - Every wrapper field gets a fit-proof constant that rustc evaluates during `cargo check`. Only rustc knows whether the
   window equals the field's raw width, and it skips the check in that case. The proof reuses the `Within` subset check
-  and message helpers (`zz_domain_within::emit_check`, `emit_messages`) against the window's range, which the constant
+  and message helpers (`domain::within::emit_check`, `emit_messages`) against the window's range, which the constant
   picks from the field's published signedness.
 - A window wider than the field's raw type is a const-evaluation error, because the representation would stop being
   canonical.
@@ -70,8 +70,8 @@ looks, which alternatives were rejected while designing it, and where the implem
 
 ## Consequences
 
-- Implemented in `src/packed.rs` on top of `integral::ekran_with`. The window proofs depend on the `Within` source
-  constants (ADR 0024).
+- Implemented in `src/packed.rs` on top of `integral::maker::ekran_with`. The window proofs depend on the `Within`
+  source constants (ADR 0024).
 - Getters of fields whose domain the window does not imply keep a branch.
 - Layout is stable under field reordering and domain edits, at the cost of explicit bit ranges.
 

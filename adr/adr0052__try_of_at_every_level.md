@@ -3,10 +3,10 @@
 - Status: Accepted
 - Date: 2026-12-02
 - Related: `src/zz_friend.rs` (`Construction`, `Reporting`, `TryMakeWith`, `emit_friend_make`, `emit_friend_try_make`),
-  `src/integral_friend.rs` (`protocol_construction`, `friend_constructors`, `try_make_panics`, `try_of_panics`),
-  `src/integral_items.rs` (`make_fn_conv_of`, `fn_conv_try_of`, `make_try_make_friend`), `src/integral_within.rs`
-  (`typekin_constructor`), `src/integral_cfg.rs` (`IntegralName::TryMakeFriendFn`, `TypekinTryFn`), `src/text.rs`
-  (`make_friendship`, `try_make_friend_body`), `src/text_constraints.rs` (`parsed_rejection`), `src/duration.rs`
+  `src/integral/friend.rs` (`protocol_construction`, `friend_constructors`, `try_make_panics`, `try_of_panics`),
+  `src/integral/items.rs` (`make_fn_conv_of`, `fn_conv_try_of`, `make_try_make_friend`), `src/integral/within.rs`
+  (`typekin_constructor`), `src/integral/cfg.rs` (`IntegralName::TryMakeFriendFn`, `TypekinTryFn`), `src/text/maker.rs`
+  (`make_friendship`, `try_make_friend_body`), `src/text/constraints.rs` (`parsed_rejection`), `src/duration.rs`
   (`make_of`, `DurationName::TryOfFn`), `examples/my_within.rs`, `examples/my_text.rs`; amends ADR 0028 and ADR 0040
 
 ## Context

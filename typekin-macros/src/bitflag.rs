@@ -28,13 +28,14 @@ use syn::{
     parse_quote,
 };
 
-use crate::integral_cfg::{
+use crate::integral::cfg::{
     Enforcement,
     IntegralFlag,
     IntegralName,
     Storage,
     UnsafeCode,
 };
+use crate::rt::base::Rt;
 use crate::zz_flags::{
     Flag,
     FlagGrammar,
@@ -86,7 +87,6 @@ use crate::zz_names::{
     Names,
     ResolvedNames,
 };
-use crate::zz_rt::Rt;
 use crate::zz_runner::{
     self,
     MkErr,
@@ -102,7 +102,6 @@ use crate::zz_values::{
 };
 use crate::{
     integral,
-    integral_cfg,
     marker_tree,
     zz_lib as zz,
 };
@@ -276,7 +275,7 @@ struct FlagKonst {
 }
 
 impl FlagKonst {
-    fn new(int: &integral_cfg::Cfg) -> Self {
+    fn new(int: &integral::cfg::Cfg) -> Self {
         let konst = |flags: &[Konsts]| Konst::konst(int.konst_for(flags));
         return Self {
             value: konst(&[
@@ -319,7 +318,7 @@ pub(crate) struct Maker {
     /// The value type's storage: the primitive, or enum or niche storage
     /// where the nested `integral = [storage = enum]` or
     /// `[storage = niche]` asks for it.
-    storage: integral::StoragePlan,
+    storage: integral::maker::StoragePlan,
     /// The value type's declared visibility: `pub`, or under `rt` the
     /// enum's.
     value_vis: Visibility,
@@ -364,7 +363,7 @@ impl Maker {
             value_text,
             messages,
             parse_error,
-            storage: integral::StoragePlan::primitive(repr),
+            storage: integral::maker::StoragePlan::primitive(repr),
             value_vis: syn::parse_quote! { pub },
             vl,
             el: format_ident!("{}", repr.name()),
@@ -483,21 +482,22 @@ impl Maker {
     pub(crate) fn ekran(mut self) -> syn::Result<(TokenStream, Vec<Ident>)> {
         self.cfg.int.validation.resolve(
             crate::zz_values::Num::Int(self.repr),
-            crate::zz_domain_float::MathProvider::Core,
+            crate::domain::float::MathProvider::Core,
         )?;
         let private = self.cfg.bit.has(BitFlag::MakeValue);
         let repr = crate::zz_values::Num::Int(self.repr);
         let niche = self.cfg.int.settle_niche_storage(repr, private)?;
         let hull = self.cfg.int.settle_enum_storage(repr, private)?;
         if let Some(codes) = niche {
-            self.storage = integral::StoragePlan::niche(self.repr, codes);
+            self.storage =
+                integral::maker::StoragePlan::niche(self.repr, codes);
         }
         if let Some(hull) = hull {
             let name = Names::<IntegralName>::default()
                 .resolve(self.vl.clone(), BTreeSet::new())
                 .get(IntegralName::StorageEnum);
             self.storage =
-                integral::StoragePlan::enumerated(self.repr, hull, name);
+                integral::maker::StoragePlan::enumerated(self.repr, hull, name);
         }
         if self.cfg.int.generates_unsafe(repr) {
             self.storage = self.storage.clone().unchecked(None);
@@ -542,10 +542,10 @@ impl Maker {
 
         let value_vis = self.value_vis.clone();
         let core = match self.cfg.bit.has(BitFlag::ImplValue) {
-            false => integral::Expansion::default(),
+            false => integral::maker::Expansion::default(),
             true => {
                 let storage = self.vl_storage();
-                integral::ekran_with(
+                integral::maker::ekran_with(
                     self.vl,
                     self.el,
                     self.cfg.int,
@@ -704,7 +704,7 @@ impl Maker {
     }
 
     /// The value type's storage.
-    fn vl_storage(&self) -> integral::StoragePlan {
+    fn vl_storage(&self) -> integral::maker::StoragePlan {
         return self.storage.clone();
     }
 
@@ -1527,7 +1527,7 @@ impl Maker {
         // amount.
         let arithmetic = self.cfg.int.profile.arithmetic();
         let panics = self.cfg.int.validation.has_validation()
-            || crate::integral_compute::arithmetic_panics(arithmetic, op);
+            || crate::integral::compute::arithmetic_panics(arithmetic, op);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(panics, Output::Unmarked);
         return quote! {
@@ -1949,7 +1949,7 @@ pub(crate) struct Cfg {
     pub(crate) bit: BitFlags,
     /// `serde = ...`; `None`: no bitflag serde impls.
     serde: Option<SerdeRepr>,
-    pub(crate) int: Box<integral_cfg::Cfg>,
+    pub(crate) int: Box<integral::cfg::Cfg>,
     pub(crate) tree: Option<marker_tree::Cfg>,
     repr: Option<N>,
     konst: Konst,
@@ -1979,7 +1979,7 @@ impl Parse for Cfg {
             friends: Default::default(),
             bit: BitFlags::default(),
             serde: None,
-            int: Box::new(integral_cfg::Cfg::without_konst()),
+            int: Box::new(integral::cfg::Cfg::without_konst()),
             tree: None,
             repr: None,
             konst: Konst::default(),
@@ -2006,7 +2006,7 @@ impl Parse for Cfg {
 
         this.reject_nested_serde()?;
 
-        let outer = integral_cfg::WrapperWide {
+        let outer = integral::cfg::WrapperWide {
             konst: this.konst,
             konsts: this.settings.konsts().clone(),
             enforcement: this.enforcement,
@@ -2106,8 +2106,8 @@ impl Cfg {
 /// The nested `integral = [..]` configuration (also `[]` when absent): the
 /// default profile, resolved, without facets, `produce`, `non_zero`,
 /// `storage = narrow | pattern`, `Neg` or a domain that excludes zero.
-fn parse_integral(content: ParseStream) -> syn::Result<integral_cfg::Cfg> {
-    let mut int = integral_cfg::Cfg::parse_with_konst_unresolved(content)?;
+fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
+    let mut int = integral::cfg::Cfg::parse_with_konst_unresolved(content)?;
     if int.facets_present() {
         return content
             .span()
@@ -2125,7 +2125,7 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral_cfg::Cfg> {
         );
     }
     int.resolve()?;
-    if int.non_zero == integral_cfg::NonZeroPolicy::Require {
+    if int.non_zero == integral::cfg::NonZeroPolicy::Require {
         return content.span().fail(
             "bitflag integral configuration does not support `non_zero`",
         );

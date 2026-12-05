@@ -2,9 +2,9 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/e2e/machinery/asm.rs`, `src/e2e/asm_case_*.rs`, `src/e2e/machinery/fixture.rs` (`fixture_cargo`),
-  `src/e2e/mod.rs` (slow modules gated on `feature = "default"`), AGENTS.md (assembly rules), PHILOSOPHY.md; ADR 0003,
-  0004, 0007, 0020
+- Related: `src/ztests/e2e/machinery/asm.rs`, `src/ztests/e2e/asm_case_*.rs`, `src/ztests/e2e/machinery/fixture.rs`
+  (`fixture_cargo`), `src/ztests/e2e/main.rs` (slow modules gated on `feature = "default"`), AGENTS.md (assembly rules),
+  PHILOSOPHY.md; ADR 0003, 0004, 0007, 0020
 
 ## Context
 
@@ -21,7 +21,7 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
   it can detect anything.
 - **Origin.** Originally three crates from the user's prompts: `typekin_perf_types` (definitions), `typekin_perf_ok`
   (opt-level 3, must match) and `typekin_perf_must_fail` (unoptimized, "We expect the assembly to differ"). Folded into
-  one test crate in `a2c7f6c`, since moved to `src/e2e`.
+  one test crate in `a2c7f6c`, since moved to `src/ztests/e2e`.
 - **Batching:** one fixture crate per (target, opt-level), one module per case (`asm_case_*.rs`), built once per run
   under `target/typekin-fixtures/asm_<target>_o<level>`. Safe because the checked paths are `#[inline(always)]`:
   `alwaysinline` ignores caller count and cost, and inline items are copied into every codegen unit that uses them, so

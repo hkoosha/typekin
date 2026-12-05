@@ -2,11 +2,11 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-28
-- Related: `src/integral_compute.rs` (`Maker::compute`), `src/integral_cfg.rs` (`translate`), `src/integral_friend.rs`
-  (`make_rhs_traits`, `facet_rhs_impl`), `src/integral_impls.rs` (`make_op_impl`, `make_math_unary`, `make_range`,
-  `step_direction`), `src/integral_items.rs` (operation helpers, `_eq`, `_cmp`), `src/zz_forward.rs` (`CORE_INT`),
-  `src/zz_conv.rs` (`OperatorOutput`); ADR 0007, ADR 0010, ADR 0015, ADR 0018, ADR 0022, ADR 0028, ADR 0033, ADR 0035,
-  ADR 0036
+- Related: `src/integral/compute.rs` (`Maker::compute`), `src/integral/cfg.rs` (`translate`), `src/integral/friend.rs`
+  (`make_rhs_traits`, `facet_rhs_impl`), `src/integral/impls.rs` (`make_op_impl`, `make_math_unary`, `make_range`,
+  `step_direction`), `src/integral/items.rs` (operation helpers, `_eq`, `_cmp`), `src/zz_forward.rs` (`CORE_INT`),
+  `src/integral/conv.rs` (`OperatorOutput`); ADR 0007, ADR 0010, ADR 0015, ADR 0018, ADR 0022, ADR 0028, ADR 0033, ADR
+  0035, ADR 0036
 
 ## Context
 
@@ -94,12 +94,12 @@ checked and overflowing methods but not `forward`/`backward`, so core's always-p
 - Stable `const` code loses today's `checked_*`: they were stable `const fn`s taking `Self`; `checked_op<R>` is `const`
   only with its operator, which needs `konst = nightly`.
 - An operator's checked form exists under `without = core_int`.
-- The defaults keep today's `a + b`: README, examples and `src/e2e` are unchanged by this ADR.
+- The defaults keep today's `a + b`: README, examples and `src/ztests/e2e` are unchanged by this ADR.
 - [INFERENCE] The unwrap of a computation that always gives `Ok` folds away at opt-level ≥ 1; the assembly tests check
   it.
 - Implementation, binary operators: every binary operator with an operand dispatches through its `{Op}Rhs` trait
-  (`make_rhs_traits`, `rhs_impl`, `rhs_operator_impl`, `rhs_assign_impl` in `src/integral_friend.rs`; `make_operator` in
-  `src/integral_impls.rs`), for wrappers with and without facets. A friend slot's impl is a blanket
+  (`make_rhs_traits`, `rhs_impl`, `rhs_operator_impl`, `rhs_assign_impl` in `src/integral/friend.rs`; `make_operator` in
+  `src/integral/impls.rs`), for wrappers with and without facets. A friend slot's impl is a blanket
   `impl<T: Cap + Seal> {Op}Rhs for T`, so the trait takes the visibility of the items beside the annotated one: the
   operator impl names its `Output`, and a public trait would put a less visible `Output` into a public interface
   (E0446). The trait and its impls are `const` when the operator or one of its assignments is (`rhs_konst`). Shifts by a

@@ -13,42 +13,20 @@ use syn::{
     ItemTrait,
 };
 
+use crate::integral::profile::ProfileKind;
 use crate::zz_lib::Named as _;
-use crate::zz_profile_integral::ProfileKind;
 use crate::zz_values::F;
 
 pub(crate) mod bitflag;
 pub(crate) mod bytes;
+pub(crate) mod domain;
 pub(crate) mod duration;
-pub(crate) mod float;
 pub(crate) mod friendship;
 pub(crate) mod integral;
-pub(crate) mod integral_cfg;
-pub(crate) mod integral_compute;
-pub(crate) mod integral_error;
-pub(crate) mod integral_forward;
-pub(crate) mod integral_friend;
-pub(crate) mod integral_impls;
-pub(crate) mod integral_items;
-pub(crate) mod integral_proof;
-pub(crate) mod integral_rescale;
-// Emitted verbatim; typekin itself only reads hulls with it.
-#[allow(dead_code)]
-pub(crate) mod integral_rescale_const;
-pub(crate) mod integral_within;
 pub(crate) mod marker_tree;
 pub(crate) mod packed;
+pub(crate) mod rt;
 pub(crate) mod text;
-pub(crate) mod text_constraints;
-pub(crate) mod text_owner;
-pub(crate) mod zz_cast;
-pub(crate) mod zz_conv;
-pub(crate) mod zz_domain;
-pub(crate) mod zz_domain_closure;
-pub(crate) mod zz_domain_float;
-pub(crate) mod zz_domain_int;
-pub(crate) mod zz_domain_within;
-pub(crate) mod zz_domain_within_const;
 pub(crate) mod zz_flags;
 pub(crate) mod zz_forward;
 pub(crate) mod zz_friend;
@@ -58,35 +36,12 @@ pub(crate) mod zz_lib;
 pub(crate) mod zz_lit;
 pub(crate) mod zz_methods_bitflag;
 pub(crate) mod zz_methods_duration;
-pub(crate) mod zz_methods_text;
 pub(crate) mod zz_names;
-pub(crate) mod zz_profile_integral;
-pub(crate) mod zz_rt;
-pub(crate) mod zz_rt_engines;
-// Render `typekin-rt`'s generated modules; only their staleness tests run
-// them.
-#[cfg(test)]
-pub(crate) mod zz_rt_gen;
-#[cfg(test)]
-pub(crate) mod zz_rt_gen_engines;
-#[cfg(test)]
-pub(crate) mod zz_rt_gen_flags;
-#[cfg(test)]
-pub(crate) mod zz_rt_gen_num;
-#[cfg(test)]
-pub(crate) mod zz_rt_gen_serde;
-#[cfg(test)]
-pub(crate) mod zz_rt_gen_wrap;
-pub(crate) mod zz_rt_rows;
 pub(crate) mod zz_runner;
 pub(crate) mod zz_values;
 
-// Never compiled into the library: `src/e2e/mod.rs` is the root of the `e2e`
-// test target (Cargo.toml). The declaration only makes `cargo fmt` reach it.
-#[cfg(any())]
-mod e2e;
 #[cfg(test)]
-mod unit;
+mod ztests;
 
 /// Generates a transparent primitive-integer newtype and its configured API.
 ///
@@ -723,8 +678,8 @@ pub fn integral(
     return expand_hideable(
         attr,
         item,
-        syn::parse2::<integral_cfg::Cfg>,
-        |attr, item: ItemStruct| integral::ekran(Box::new(attr), item),
+        syn::parse2::<integral::cfg::Cfg>,
+        |attr, item: ItemStruct| integral::maker::ekran(Box::new(attr), item),
     );
 }
 
@@ -825,11 +780,11 @@ pub fn float(
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
     let parser = |attr: proc_macro2::TokenStream| {
-        return integral_cfg::Cfg::parse_float.parse2(attr);
+        return integral::cfg::Cfg::parse_float.parse2(attr);
     };
 
     return expand_hideable(attr, item, parser, |attr, item: ItemStruct| {
-        integral::ekran(Box::new(attr), item)
+        integral::maker::ekran(Box::new(attr), item)
     });
 }
 
@@ -1592,7 +1547,12 @@ pub fn text(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return expand_hideable(attr, item, syn::parse2::<text::Cfg>, text::ekran);
+    return expand_hideable(
+        attr,
+        item,
+        syn::parse2::<text::maker::Cfg>,
+        text::maker::ekran,
+    );
 }
 
 /// Generates a fixed-width byte identifier: a `[u8; N]` newtype written as
@@ -1873,7 +1833,7 @@ fn profiled_integral(
 
     let parser = move |attr: proc_macro2::TokenStream| {
         let parser = |input: syn::parse::ParseStream| {
-            return integral_cfg::Cfg::parse_kind_with_profile(
+            return integral::cfg::Cfg::parse_kind_with_profile(
                 input,
                 profile,
                 kind,
@@ -1883,7 +1843,7 @@ fn profiled_integral(
     };
 
     return expand_hideable(attr, item.into(), parser, |attr, item| {
-        integral::ekran(Box::new(attr), item)
+        integral::maker::ekran(Box::new(attr), item)
     });
 }
 
@@ -1895,10 +1855,10 @@ fn profiled_integral(
 fn profile_kind(
     profile: ProfileKind,
     item: &proc_macro2::TokenStream,
-) -> syn::Result<integral_cfg::Kind> {
+) -> syn::Result<integral::cfg::Kind> {
     return match (float_field(item), profile) {
-        (None, _) => Ok(integral_cfg::Kind::Int),
-        (Some(_), ProfileKind::Point) => Ok(integral_cfg::Kind::Float),
+        (None, _) => Ok(integral::cfg::Kind::Int),
+        (Some(_), ProfileKind::Point) => Ok(integral::cfg::Kind::Float),
         (Some(span), profile) => Err(syn::Error::new(
             span,
             format!(

@@ -4,7 +4,7 @@
 - Date: 2026-11-29
 - Related: ADR 0008 (friendship model), ADR 0013 (pointer widths), ADR 0024 (`Within`), ADR 0034 and ADR 0038 (niche and
   enum storage), ADR 0035 (messages), ADR 0039 (`unsafe_code`), ADR 0040 (`typekin` friends), ADR 0041 (`refine`), ADR
-  0042 (`via`); `src/integral_within.rs` (the published `__TYPEKIN_WITHIN_V1_*` items, `within_read_fn`)
+  0042 (`via`); `src/integral/within.rs` (the published `__TYPEKIN_WITHIN_V1_*` items, `within_read_fn`)
 
 ## Context
 

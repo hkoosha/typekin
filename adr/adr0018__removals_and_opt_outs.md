@@ -3,7 +3,7 @@
 - Status: Accepted (implemented)
 - Date: 2026-11-04
 - Related: `src/zz_lib.rs` (`Forward`, `Form`, `Removals::keep`), `src/zz_flags.rs` (`FlagGrammar`),
-  `src/integral_items.rs` (`el_makes`), `src/integral_cfg.rs` (`IntegralFlag::ROWS`), AGENTS.md "Every generated
+  `src/integral/items.rs` (`el_makes`), `src/integral/cfg.rs` (`IntegralFlag::ROWS`), AGENTS.md "Every generated
   function that forwards to a `core` function…", `examples/my_f64.rs`, ADR 0008, ADR 0010, ADR 0011, ADR 0016, ADR 0033
 
 ## Context

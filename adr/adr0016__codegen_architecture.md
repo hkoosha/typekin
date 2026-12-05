@@ -34,7 +34,7 @@ organised. Several of them were tried the other way first.
   `FlagSettings<F>::parse`.
 - **Tokens, not re-parsed strings.** Paths and types stay as tokens/`Ident` so they keep their spans
   (`value_name: Option<Ident>`, `lowered_type`). One exception is kept on purpose: `FacetSlotKey.rhs: String`
-  (`src/zz_profile_integral.rs`) is "a normalized identity key for overlap detection, never re-parsed". Retyping it as
+  (`src/integral/profile.rs`) is "a normalized identity key for overlap detection, never re-parsed". Retyping it as
   `Option<PathIdentity>` would change sorting (`None` sorts differently from `"Self"`).
 - **Flat modules, `zz_` = machinery.** Every module is a file directly in `src/`, declared from the crate root. A
   split-off part is named with a suffix (`zz_domain_closure.rs`). A non-`zz_` file is a macro entry point. A shared
@@ -43,8 +43,8 @@ organised. Several of them were tried the other way first.
   return. Orchestrators are section lists, and inside a section the order follows the tables. Only "the annotated item
   comes first" is promised about order; the rest is deterministic but may change between versions (ADR 0033, D0.1; until
   2026-11-09 the orchestrators' order counted as public output). Logic functions stay under about 100 lines.
-- **Per-kind domain code.** The integer and float normalizers/emitters are separate (`zz_domain_int.rs`,
-  `zz_domain_float.rs`). The files are split by kind, not by stage. Only identical helpers are shared (`kleene`,
+- **Per-kind domain code.** The integer and float normalizers/emitters are separate (`domain/int.rs`,
+  `domain/float.rs`). The files are split by kind, not by stage. Only identical helpers are shared (`kleene`,
   `group_in_order`, `collapse`, `listing`).
 - **Three protocol emitters** stay separate: `zz_friend::emit_protocol`, standalone `friendship::emit_friendship`, and
   text's `make_friendship`.
@@ -105,7 +105,7 @@ organised. Several of them were tried the other way first.
   `::core::iter::Iterator`, the derive paths `::core::clone::Clone`, …; text names `String` and `Vec` through its
   configured `::std`/`::alloc` root) and macros (`::core::panic!`), so a caller item shadowing a prelude name, a
   standard macro, or the `core`, `std`, and `alloc` crates neither breaks nor changes the expansion.
-  `src/e2e/test_shadowed_prelude.rs` (fixture `fx_shadowed_prelude.rs`) declares every family's items under such
+  `src/ztests/e2e/test_shadowed_prelude.rs` (fixture `fx_shadowed_prelude.rs`) declares every family's items under such
   shadows, in the defining module and the `hide_in` module that glob-imports it. `derive` and `derive_const` are prelude
   macros, so they are emitted by path too (`#[::core::prelude::v1::derive(..)]`, `zz_lib::derive_attr`) and the fixture
   shadows `derive`; built-in attributes (`inline`, `repr`, `doc`, …) cannot be shadowed and stay bare. Text with
@@ -122,6 +122,20 @@ organised. Several of them were tried the other way first.
 
 - The operation-helper layer is gone: each form carries its own body, shared per right-hand side through `{Op}Rhs` (ADR
   0037).
+
+## Amendment 2026-12-05 (implemented)
+
+- **Directories replace the flat module tree.** At the user's request, a macro family split into parts and an engine
+  several families share are directories: `src/integral/`, `src/text/`, `src/domain/`, and `src/rt/` (with the test-only
+  `render/`). The tests live in `src/ztests/`: `unit/`, and `e2e/` with the `e2e` target's root `main.rs`. A `mod.rs`
+  holds only module declarations and comments; a directory's own code lives in a child named for what it holds
+  (`integral/maker.rs`, `domain/syntax.rs`, `rt/base.rs`). A new generator family may add its own directory at the root;
+  any other new level needs the user's approval (AGENTS.md).
+- This reverses "Flat modules" and the rejected "Nested module directories" above. `float.rs` is the module
+  `integral::float`, a child of `integral` without `#[path]`, and `zz_conv.rs`, `zz_profile_integral.rs`, and
+  `zz_cast.rs` became `integral/conv.rs`, `integral/profile.rs`, and `integral/cast.rs`. `zz_` stays for shared
+  machinery at the root and for a helper of a family without a directory (`zz_methods_bitflag`). The old file names in
+  the decisions and rejected alternatives above are those of `bce25fc`.
 
 ## Sources
 

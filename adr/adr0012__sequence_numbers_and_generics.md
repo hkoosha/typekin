@@ -2,8 +2,8 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `examples/my_tcp.rs`, `examples/my_sequence.rs`, `make_precedes` (`src/integral_items.rs`),
-  `src/zz_profile_integral.rs` (`circular`, `delta`, `point`), `src/integral.rs` (phantom fields), README (generics
+- Related: `examples/my_tcp.rs`, `examples/my_sequence.rs`, `make_precedes` (`src/integral/items.rs`),
+  `src/integral/profile.rs` (`circular`, `delta`, `point`), `src/integral/maker.rs` (phantom fields), README (generics
   around line 362, profiles around line 575, TCP example around line 699), Kawaguchi's article (see Sources), ADR 0008,
   ADR 0010, ADR 0011
 

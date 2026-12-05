@@ -699,9 +699,9 @@ costs two extra instructions under flip. A signed domain `-1000..=1000` with fli
 ## Amendment 2026-11-29: implementation
 
 - **Flag.** `with = niche_storage` (`IntegralFlag::NicheStorage`, off by default). `Cfg::settle_niche_storage` and
-  `niche_codes` (`src/integral_cfg.rs`) decide it; `Base::Niche` with one `Niche` code per pointer width
-  (`src/integral.rs`) emits it. Reads decode and writes encode in `StoragePlan` alone (`niche_coded`, from `extract`,
-  `storage_expression` and `refusable`).
+  `niche_codes` (`src/integral/cfg.rs`) decide it; `Base::Niche` with one `Niche` code per pointer width
+  (`src/integral/maker.rs`) emits it. Reads decode and writes encode in `StoragePlan` alone (`niche_coded`, from
+  `extract`, `storage_expression` and `refusable`).
 - **Encoding, per pointer width** (`niche_code`): unsigned `MAX` excluded → `Not` (`!raw`); signed `MIN` → `Flip`
   (`raw ^ MIN`); signed `-1` → `Not`; otherwise `Shift(e)` (`raw.wrapping_sub(e)`, decoded by `wrapping_add`) with `e`
   the value past the hull of the domain's form (above it, else below it), else the excluded neighbor of a piece of the
@@ -722,14 +722,14 @@ costs two extra instructions under flip. A signed domain `-1000..=1000` with fli
   guarded checks skip validation in release builds, but the write's `NonZero::new` still refuses the value that encodes
   to 0. An explicit `with = as_ref_` is an error.
 - **Bitflag value types** take it through `integral = [with = niche_storage]`.
-- **Tests.** `src/e2e/test_niche_storage.rs` (layout per encoding, the stored bits per encoding via `transmute`, round
-  trips at the domain's edges and at the value moved onto 0, decoded operators, ordering, equality, `Hash`, parsing, a
-  generic, a `lax` and a bitflag wrapper); the 32-bit encoding as a constant in `test_pointer_width_compile.rs`;
-  diagnostics and the per-width tokens in `t_integral`; Miri (`MIRI_NICHE_STORAGE`, every `u8`/`i8` value of each
-  encoding); the `STORAGE` assembly case compares a comparison and a register-only chain of fallible constructions (the
-  `accum` hazard) per encoding against hand-written code on the encoded `NonZero`: identical at opt-levels 1, 2, 3, s
-  and z (rustc 1.102.0-nightly 2026-11-28, x86-64). The hand-written chain must build a `Result` as `try_make` does; a
-  direct `match` on the condition compiles differently at opt-levels 1, s and z.
+- **Tests.** `src/ztests/e2e/test_niche_storage.rs` (layout per encoding, the stored bits per encoding via `transmute`,
+  round trips at the domain's edges and at the value moved onto 0, decoded operators, ordering, equality, `Hash`,
+  parsing, a generic, a `lax` and a bitflag wrapper); the 32-bit encoding as a constant in
+  `test_pointer_width_compile.rs`; diagnostics and the per-width tokens in `t_integral`; Miri (`MIRI_NICHE_STORAGE`,
+  every `u8`/`i8` value of each encoding); the `STORAGE` assembly case compares a comparison and a register-only chain
+  of fallible constructions (the `accum` hazard) per encoding against hand-written code on the encoded `NonZero`:
+  identical at opt-levels 1, 2, 3, s and z (rustc 1.102.0-nightly 2026-11-28, x86-64). The hand-written chain must build
+  a `Result` as `try_make` does; a direct `match` on the condition compiles differently at opt-levels 1, s and z.
 - **Pattern types** are now available as `with = pattern_storage` (ADR 0039, U6), nightly-only; niche storage stays the
   stable choice.
 

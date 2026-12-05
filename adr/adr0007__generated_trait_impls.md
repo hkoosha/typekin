@@ -2,8 +2,8 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04
-- Related: `src/integral_impls.rs` (`make_partial_ord`, `make_eq`, `make_debug`), `src/text.rs`, `src/bitflag.rs`,
-  `src/integral_cfg.rs` / `text.rs` / `bitflag.rs` `DEFAULT_ON`, ADR 0004 (float `Eq`/`Ord`/`Hash`), ADR 0019 (asm
+- Related: `src/integral/impls.rs` (`make_partial_ord`, `make_eq`, `make_debug`), `src/text/maker.rs`, `src/bitflag.rs`,
+  `src/integral/cfg.rs` / `text/maker.rs` / `bitflag.rs` `DEFAULT_ON`, ADR 0004 (float `Eq`/`Ord`/`Hash`), ADR 0019 (asm
   verification), ADR 0015 (`konst`)
 
 ## Context
@@ -14,9 +14,9 @@ generics, and print usefully. These choices look like simplifiable boilerplate; 
 ## Decision
 
 - **`PartialOrd` writes `lt`/`le`/`gt`/`ge` explicitly**, forwarding to the raw operator, for every kind (int, float,
-  friends), not only floats. Comment at `integral_impls.rs:1092`.
+  friends), not only floats. Comment at `integral/impls.rs:1092`.
 - **`Eq` is a hand-written empty impl**, not `#[derive(Eq)]`: "a derive cannot emit `const impl` under `konst`, and it
-  would bound the generic parameters" (`integral_impls.rs:600`).
+  would bound the generic parameters" (`integral/impls.rs:600`).
 - **Same-type `PartialEq` is derived** for non-generic wrappers (2026-11-28), so that their constants match as patterns:
   Rust accepts a constant pattern only for a type whose `PartialEq` is derived (`StructuralPartialEq`), and a downstream
   crate had to guard `HUB_STATUS_TIMEOUT` instead of matching it. Until then the wrapper compared with itself as one of
@@ -69,4 +69,4 @@ generics, and print usefully. These choices look like simplifiable boilerplate; 
 
 ## Sources
 
-- `src/integral_impls.rs:600` (`make_eq`)
+- `src/integral/impls.rs:600` (`make_eq`)
