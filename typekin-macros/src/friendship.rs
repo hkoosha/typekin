@@ -32,6 +32,10 @@ use crate::zz_friend::{
     VIA_TARGET,
     parse_capabilities,
 };
+use crate::zz_hide::{
+    inner_visibility,
+    rewrite_child_paths,
+};
 use crate::zz_lib::{
     Key,
     PathIdentity,
@@ -43,7 +47,6 @@ use crate::zz_names::{
     ResolvedNames,
 };
 use crate::zz_runner::MkErr;
-use crate::zz_values::Num;
 use crate::{
     zz_lib as zz,
     zz_runner,
@@ -121,7 +124,8 @@ impl Parse for ModuleCfg {
 }
 
 /// Where the protocol's items go: `self` (beside the item), `_` (an
-/// anonymous `const` scope) or a module.
+/// anonymous `const` scope) or a module, which sees the item's module
+/// through `use super::*`.
 enum Scope {
     Self_,
     Const,
@@ -153,6 +157,9 @@ impl Scope {
 
                 quote! {
                     #visibility mod #name {
+                        #[allow(unused_imports)]
+                        use super::*;
+
                         #items
                     }
                 }
@@ -338,7 +345,8 @@ struct FriendshipTypes {
     relation: TokenStream,
     value: TokenStream,
     target: TokenStream,
-    /// The items sit in a module: outer paths take `super::`.
+    /// The items sit in a module one level below the item: written types
+    /// and paths are re-anchored ([`anchored`]).
     in_module: bool,
 }
 
@@ -348,18 +356,14 @@ impl FriendshipTypes {
         target: &Ident,
         in_module: bool,
     ) -> Self {
-        let relation =
-            cfg.relation.as_ref().expect("friendship relation is empty");
-        let relation = match relation {
-            Type::Path(path) if path.qself.is_none() => {
-                outer_path(&path.path, in_module)
-            }
-            _ => quote! { #relation },
-        };
-        let value = cfg
-            .value
-            .as_ref()
-            .map_or_else(|| relation.clone(), |value| quote! { #value });
+        let relation = anchored(
+            cfg.relation.as_ref().expect("friendship relation is empty"),
+            in_module,
+        );
+        let value = cfg.value.as_ref().map_or_else(
+            || relation.clone(),
+            |value| anchored(value, in_module),
+        );
         let target = match in_module {
             true => quote! { super::#target },
             false => quote! { #target },
@@ -380,8 +384,12 @@ pub(crate) fn ekran(
 ) -> syn::Result<TokenStream> {
     let (target, visibility) = zz::get_concrete_type(&item)?;
     let target = target.clone();
-    let visibility = visibility.clone();
     let scope = friendship.scope.take().unwrap_or(Scope::Const);
+    // A module scope moves `of` one level deeper; it keeps the item's reach.
+    let visibility = match scope.module() {
+        Some(_) => inner_visibility(visibility),
+        None => visibility.clone(),
+    };
 
     if friendship.relation.is_none() {
         return item.fail("missing required argument: `relation`");
@@ -513,13 +521,13 @@ fn emit_friend(
 ) -> TokenStream {
     let ty = match friend.ty.path().is_ident("Self") {
         true => types.target.clone(),
-        false => outer_path(friend.ty.path(), types.in_module),
+        false => anchored(friend.ty.path(), types.in_module),
     };
     let value = &types.value;
 
     let capability_impls = friend.capabilities.iter().map(|capability| {
         let callback =
-            outer_path(cfg.conversion(friend, capability), types.in_module);
+            anchored(cfg.conversion(friend, capability), types.in_module);
 
         return quote! {
             impl #capability for #ty {
@@ -537,33 +545,17 @@ fn emit_friend(
     };
 }
 
-// TODO hm... very hacky
-/// `String` or a primitive number type, which never takes `super::`.
-fn is_primitive_or_string(path: &Path) -> bool {
-    let repr = path.to_token_stream().to_string();
-    return repr == "String" || Num::of(repr).is_some();
-}
-
-/// `path` as seen from the protocol's items: `super::path` inside a module
-/// unless it is explicit (`::`, `crate`, `self`, `super`).
-fn outer_path(
-    path: &Path,
+/// `tokens`, a type or path written in the item's module, as the protocol's
+/// items see it: inside a module, a leading `self::` or `super::` gains one
+/// level ([`rewrite_child_paths`]), and every other path resolves through
+/// the module's `use super::*`.
+fn anchored(
+    tokens: &impl ToTokens,
     in_module: bool,
 ) -> TokenStream {
-    if is_primitive_or_string(path) {
-        return quote! { #path };
-    }
-
-    let is_explicit = path.leading_colon.is_some()
-        || path.segments.first().is_some_and(|segment| {
-            matches!(
-                segment.ident.to_string().as_str(),
-                "crate" | "self" | "super"
-            )
-        });
-
-    return match in_module && !is_explicit {
-        true => quote! { super::#path },
-        false => quote! { #path },
+    let tokens = tokens.to_token_stream();
+    return match in_module {
+        true => rewrite_child_paths(tokens),
+        false => tokens,
     };
 }
