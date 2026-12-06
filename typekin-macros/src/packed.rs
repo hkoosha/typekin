@@ -59,7 +59,7 @@ use crate::integral::cfg::{
     NonZeroPolicy,
 };
 use crate::integral::maker::StoragePlan;
-use crate::zz_flags::{
+use crate::zmachinery::zz_flags::{
     Flag,
     FlagGrammar,
     FlagRow,
@@ -67,13 +67,13 @@ use crate::zz_flags::{
     Flags,
     KonstFlags,
 };
-use crate::zz_hide::{
+use crate::zmachinery::zz_hide::{
     Envelope,
     HideCfg,
     HideIn,
     Hideable,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     ErrorChoice,
     Failure,
     FnAttrs,
@@ -93,16 +93,16 @@ use crate::zz_lib::{
     parse_inner,
     reject_generics,
 };
-use crate::zz_names::{
+use crate::zmachinery::zz_names::{
     NameKey,
     Names,
     ResolvedNames,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     spelled,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     F,
     N,
     Num,
@@ -794,12 +794,16 @@ impl Maker {
             .panic(Failure::Zero);
         let storage = self.storage.storage_expression(quote! { raw }, &zero);
         let violated = "typekin packed record invariant violated";
-        return crate::zz_lib::Validation::new(None, &valid, &quote! { raw })
-            .construct(
-                crate::zz_lib::Check::DebugOnly(violated),
-                crate::zz_lib::OnInvalid::Panic(violated.to_string()),
-                quote! { Self(#storage) },
-            );
+        return crate::zmachinery::zz_lib::Validation::new(
+            None,
+            &valid,
+            &quote! { raw },
+        )
+        .construct(
+            crate::zmachinery::zz_lib::Check::DebugOnly(violated),
+            crate::zmachinery::zz_lib::OnInvalid::Panic(violated.to_string()),
+            quote! { Self(#storage) },
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -1003,7 +1007,7 @@ impl Maker {
             Shape::Wrapper => {
                 let value = self.wrapper_raw(field, &raw);
                 let read = self.integral.get(IntegralName::WithinReadFn);
-                let value = crate::zz_lib::fail_on_none(
+                let value = crate::zmachinery::zz_lib::fail_on_none(
                     quote! { <#ty>::#read(#value) },
                     "typekin packed field invariant violated",
                 );

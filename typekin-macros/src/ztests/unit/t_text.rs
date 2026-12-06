@@ -4,7 +4,7 @@ mod tests {
         Cfg,
         ekran,
     };
-    use crate::zz_lib::Konsts;
+    use crate::zmachinery::zz_lib::Konsts;
 
     /// The error of expanding `source` under `input`.
     fn expansion_error(
@@ -314,7 +314,11 @@ mod tests {
         assert!(parsed.is_ok(), "{input}");
         let config = parsed.unwrap();
 
-        assert_eq!(config.konst, crate::zz_lib::Konst::Stable, "{input}");
+        assert_eq!(
+            config.konst,
+            crate::zmachinery::zz_lib::Konst::Stable,
+            "{input}"
+        );
         assert!(!config.konst_for(&[Konsts::Text]), "{input}");
     }
 

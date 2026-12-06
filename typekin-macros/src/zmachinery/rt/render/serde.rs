@@ -6,9 +6,9 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::zz_hex_bytes;
-use crate::zz_lib::Named as _;
-use crate::zz_methods_bitflag::{
+use crate::zmachinery::zz_hex_bytes;
+use crate::zmachinery::zz_lib::Named as _;
+use crate::zmachinery::zz_methods_bitflag::{
     SERDE_FLAG_EXPECTED,
     SERDE_FLAGS_EXPECTED,
     SERDE_UNDECLARED_RAW,

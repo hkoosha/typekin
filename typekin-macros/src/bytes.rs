@@ -29,23 +29,24 @@ use syn::{
     Type,
 };
 
-use crate::rt::base::{
+use crate::marker_tree;
+use crate::zmachinery::rt::base::{
     BaseParts,
     Rt,
 };
-use crate::zz_flags::{
+use crate::zmachinery::zz_flags::{
     Flag,
     FlagGrammar,
     FlagRow,
     FlagSettings,
     Flags,
 };
-use crate::zz_hide::{
+use crate::zmachinery::zz_hide::{
     Envelope,
     HideCfg,
     HideIn,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     ErrorArm,
     Failure,
     FnAttrs,
@@ -59,17 +60,16 @@ use crate::zz_lib::{
     reject_generics,
     repr_transparent,
 };
-use crate::zz_names::{
+use crate::zmachinery::zz_names::{
     NameKey,
     Names,
     ResolvedNames,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection as _,
 };
-use crate::{
-    marker_tree,
+use crate::zmachinery::{
     zz_hex_bytes,
     zz_lib as zz,
 };

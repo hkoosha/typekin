@@ -11,7 +11,7 @@ use quote::{
     quote,
 };
 
-use crate::zz_lib::Named;
+use crate::zmachinery::zz_lib::Named;
 
 /// An arithmetic operation a `math_*` flag opts into: the operator, its
 /// assignment, and its `checked_*` form.

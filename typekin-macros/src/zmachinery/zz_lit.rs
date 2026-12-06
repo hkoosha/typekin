@@ -40,16 +40,16 @@ use syn::{
     Visibility,
 };
 
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Failure,
     Key,
     Messages,
 };
-use crate::zz_names::{
+use crate::zmachinery::zz_names::{
     NameKey,
     Names,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     snake_case_of,
 };

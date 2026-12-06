@@ -50,13 +50,13 @@ use crate::integral::proof::{
     Proving,
 };
 use crate::integral::within::WithinProof;
-use crate::rt::base::DomainConsts;
-use crate::zz_friend::{
+use crate::zmachinery::rt::base::DomainConsts;
+use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
 };
-use crate::zz_hide::Envelope;
-use crate::zz_lib::{
+use crate::zmachinery::zz_hide::Envelope;
+use crate::zmachinery::zz_lib::{
     Check,
     DEFAULT_TRAIT,
     Failure,
@@ -73,12 +73,12 @@ use crate::zz_lib::{
     repr_transparent,
     take_derive,
 };
-use crate::zz_names::{
+use crate::zmachinery::zz_names::{
     Names,
     ResolvedNames,
 };
-use crate::zz_runner::MkErr;
-use crate::zz_values::{
+use crate::zmachinery::zz_runner::MkErr;
+use crate::zmachinery::zz_values::{
     Int,
     N,
     Num,
@@ -128,7 +128,7 @@ pub(crate) fn ekran(
     let const_markers = quote! { #(#markers)* };
 
     let lit = match attr.lit_macro()? {
-        true => Some(crate::zz_lit::LitMacro::new(
+        true => Some(crate::zmachinery::zz_lit::LitMacro::new(
             &item.ident,
             &item.generics,
             envelope.declared(),
@@ -1166,7 +1166,7 @@ impl StoragePlan {
         raw: TokenStream,
         unstorable: &str,
     ) -> TokenStream {
-        let panic = crate::zz_lib::panic_with(unstorable);
+        let panic = crate::zmachinery::zz_lib::panic_with(unstorable);
         let checked = |stored: TokenStream| {
             return quote! {
                 match #stored {

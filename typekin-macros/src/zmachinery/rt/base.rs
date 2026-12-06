@@ -13,14 +13,14 @@ use quote::{
 };
 use syn::Path;
 
-use crate::zz_flags::KonstFlags;
-use crate::zz_lib::{
+use crate::zmachinery::zz_flags::KonstFlags;
+use crate::zmachinery::zz_lib::{
     Failure,
     Konsts,
     Messages,
 };
-use crate::zz_runner::MkErr as _;
-use crate::zz_values::{
+use crate::zmachinery::zz_runner::MkErr as _;
+use crate::zmachinery::zz_values::{
     Width,
     by_width_grouped,
     pointer_width_cfg,

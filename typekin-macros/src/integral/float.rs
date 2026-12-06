@@ -27,14 +27,14 @@ use crate::integral::compute::{
     OpRef,
 };
 use crate::integral::maker::Maker;
-use crate::rt::base::DomainConsts;
-use crate::zz_forward::{
+use crate::zmachinery::rt::base::DomainConsts;
+use crate::zmachinery::zz_forward::{
     CORE_FLOAT_CONSTS,
     CoreFwd,
     InDomain,
     Table,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Check,
     Failure,
     FnAttrs,
@@ -44,7 +44,7 @@ use crate::zz_lib::{
     OnInvalid,
     Output,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     F,
     Num,
     Op,

@@ -43,19 +43,19 @@ use crate::domain::syntax::Domain;
 use crate::domain::within::Opaque;
 use crate::integral::items::CLAMP_VIOLATED;
 use crate::marker_tree;
-use crate::rt::base::{
+use crate::zmachinery::rt::base::{
     BaseParts,
     DomainConsts,
     Rt,
 };
-use crate::zz_flags::{
+use crate::zmachinery::zz_flags::{
     Flag,
     FlagGrammar,
     FlagRow,
     FlagSettings,
     Flags,
 };
-use crate::zz_friend::{
+use crate::zmachinery::zz_friend::{
     Capability,
     CapabilityPolicy,
     Construction,
@@ -69,12 +69,12 @@ use crate::zz_friend::{
     any_friend_has,
     emit_protocol,
 };
-use crate::zz_hide::{
+use crate::zmachinery::zz_hide::{
     Envelope,
     HideCfg,
     HideIn,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     self as zz,
     Failure,
     FnAttrs,
@@ -90,21 +90,21 @@ use crate::zz_lib::{
     reject_generics,
     repr_transparent,
 };
-use crate::zz_lit::{
+use crate::zmachinery::zz_lit::{
     LitCfg,
     LitMacro,
 };
-use crate::zz_methods_duration::MathOp;
-use crate::zz_names::{
+use crate::zmachinery::zz_methods_duration::MathOp;
+use crate::zmachinery::zz_names::{
     NameKey,
     Names,
     ResolvedNames,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     snake_case_of,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     Int,
     N,
     Num,

@@ -21,20 +21,20 @@ use crate::integral::profile::{
     ProfileKind,
     Slot,
 };
-use crate::zz_forward::{
+use crate::zmachinery::zz_forward::{
     CoreFwd,
     Panics,
     Relief,
     Ret,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Failure,
     Konsts,
     Named as _,
     fail_on_none,
     panic_with,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     Int,
     IntTy,
     Num,

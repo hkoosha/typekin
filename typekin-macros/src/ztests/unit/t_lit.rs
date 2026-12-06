@@ -9,11 +9,11 @@ mod tests {
 
     use crate::integral::cfg::Cfg;
     use crate::integral::maker::ekran;
-    use crate::zz_lib::{
+    use crate::zmachinery::zz_lib::{
         Messages,
         Wording,
     };
-    use crate::zz_lit::{
+    use crate::zmachinery::zz_lit::{
         LitCfg,
         LitMacro,
     };

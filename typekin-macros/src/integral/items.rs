@@ -21,14 +21,14 @@ use crate::integral::cfg::{
 use crate::integral::compute::OpRef;
 use crate::integral::forward::Site;
 use crate::integral::maker::Maker;
-use crate::rt::base::DomainConsts;
-use crate::zz_flags::Flag as _;
-use crate::zz_friend::{
+use crate::zmachinery::rt::base::DomainConsts;
+use crate::zmachinery::zz_flags::Flag as _;
+use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
     any_friend_has,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Check,
     Failure,
     FnAttrs,
@@ -39,11 +39,11 @@ use crate::zz_lib::{
     Output,
     Validation,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     Merged,
     MkErr,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     Int,
     IntTy,
     N,

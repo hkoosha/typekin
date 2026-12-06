@@ -137,9 +137,9 @@ use syn::{
     token,
 };
 
-use crate::zz_lib::Named as _;
-use crate::zz_runner::MkErr;
-use crate::zz_values::{
+use crate::zmachinery::zz_lib::Named as _;
+use crate::zmachinery::zz_runner::MkErr;
+use crate::zmachinery::zz_values::{
     F,
     FnName,
     Int,

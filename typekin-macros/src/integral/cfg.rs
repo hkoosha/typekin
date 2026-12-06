@@ -43,13 +43,14 @@ use crate::integral::profile::{
     Slots,
 };
 use crate::integral::proof::ProveItem;
-use crate::rt::base::{
+use crate::marker_tree;
+use crate::zmachinery::rt::base::{
     RUNTIME_KONSTS,
     Rt,
     check_runtime_konsts,
 };
-use crate::rt::rows::RowTrait;
-use crate::zz_flags::{
+use crate::zmachinery::rt::rows::RowTrait;
+use crate::zmachinery::zz_flags::{
     Flag,
     FlagGrammar,
     FlagRow,
@@ -57,8 +58,8 @@ use crate::zz_flags::{
     Flags,
     KonstFlags,
 };
-use crate::zz_forward::Table;
-use crate::zz_friend::{
+use crate::zmachinery::zz_forward::Table;
+use crate::zmachinery::zz_friend::{
     Capability,
     FACET_OPERATORS,
     FLOAT,
@@ -69,11 +70,12 @@ use crate::zz_friend::{
     check_within,
     upsert_friend,
 };
-use crate::zz_hide::{
+use crate::zmachinery::zz_hide::{
     HideCfg,
     HideIn,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib as zz;
+use crate::zmachinery::zz_lib::{
     Form,
     Key,
     Konst,
@@ -84,13 +86,13 @@ use crate::zz_lib::{
     Site,
     ValidationCfg,
 };
-use crate::zz_lit::LitCfg;
-use crate::zz_names::NameKey;
-use crate::zz_runner::{
+use crate::zmachinery::zz_lit::LitCfg;
+use crate::zmachinery::zz_names::NameKey;
+use crate::zmachinery::zz_runner::{
     MkErr,
     snake_case_of,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     FnName,
     Int,
     N,
@@ -100,10 +102,6 @@ use crate::zz_values::{
     OpKind,
     OpSpec,
     Width,
-};
-use crate::{
-    marker_tree,
-    zz_lib as zz,
 };
 
 /// The `with`/`without` grammar of an integral configuration level.
@@ -797,7 +795,7 @@ pub(crate) struct Cfg {
     /// Set by bitflag when the user declares the value type (`without =
     /// make_value`): typekin cannot add a derive to it.
     pub(crate) user_declared: bool,
-    pub(crate) hide_in: crate::zz_hide::HideIn,
+    pub(crate) hide_in: crate::zmachinery::zz_hide::HideIn,
     /// `lit_name` and `lit_path`.
     pub(crate) lit: LitCfg,
     /// `prove = [...]`: operations that must be proven closed.

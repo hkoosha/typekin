@@ -8,7 +8,7 @@ mod tests {
         Cfg,
         ekran,
     };
-    use crate::zz_lib::Konsts;
+    use crate::zmachinery::zz_lib::Konsts;
 
     fn expand(source: &str) -> syn::Result<TokenStream> {
         let configuration = syn::parse_str::<Cfg>("konst = none, repr = u8")?;
@@ -495,7 +495,10 @@ mod tests {
         ";
         let config = syn::parse_str::<Cfg>(it)
             .expect("top-level none konst should parse");
-        assert_eq!(config.int.wide.konst, crate::zz_lib::Konst::None);
+        assert_eq!(
+            config.int.wide.konst,
+            crate::zmachinery::zz_lib::Konst::None
+        );
     }
 
     #[test]
@@ -753,7 +756,11 @@ mod tests {
         assert!(this.is_ok(), "{it}");
         let config = this.unwrap();
 
-        assert_eq!(config.int.wide.konst, crate::zz_lib::Konst::Stable, "{it}");
+        assert_eq!(
+            config.int.wide.konst,
+            crate::zmachinery::zz_lib::Konst::Stable,
+            "{it}"
+        );
         assert!(!config.int.konst_for(&[Konsts::Math]), "{it}");
     }
 

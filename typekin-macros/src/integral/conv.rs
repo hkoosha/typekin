@@ -16,11 +16,11 @@ use syn::{
     parenthesized,
 };
 
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     MySpanned,
 };
-use crate::zz_values::Num;
+use crate::zmachinery::zz_values::Num;
 
 /// What an operator outputs (`produce`): the wrapper, its primitive, or a
 /// callback's type. The last two receive the operation's raw result, never

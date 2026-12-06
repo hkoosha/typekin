@@ -24,17 +24,17 @@ use crate::integral::cfg::{
 };
 use crate::integral::maker::Maker;
 use crate::integral::within::per_width_const;
-use crate::rt::engines::RESCALE;
-use crate::zz_friend::{
+use crate::zmachinery::rt::engines::RESCALE;
+use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
     RescaleMake,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     spelled,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     Int,
     Num,
     Width,

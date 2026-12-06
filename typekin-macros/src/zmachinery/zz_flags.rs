@@ -14,7 +14,7 @@ use proc_macro2::{
 };
 use syn::parse::ParseStream;
 
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Form,
     KonstFamily,
     Konsts,
@@ -22,8 +22,8 @@ use crate::zz_lib::{
     Removals,
     one_or_list,
 };
-use crate::zz_runner::MkErr;
-use crate::zz_values::FnName;
+use crate::zmachinery::zz_runner::MkErr;
+use crate::zmachinery::zz_values::FnName;
 
 /// The flag prefix of a function removal: `without = fn_{name}`.
 const REMOVAL_PREFIX: &str = "fn_";

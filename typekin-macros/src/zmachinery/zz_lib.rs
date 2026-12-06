@@ -49,15 +49,15 @@ use crate::domain::within::{
     check_refines,
     refine_escapes,
 };
-use crate::zz_names::{
+use crate::zmachinery::zz_names::{
     NameKey,
     ResolvedNames,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     FnName,
     Int,
     Num,

@@ -6,7 +6,7 @@ mod tests {
         Domain,
         Tri,
     };
-    use crate::zz_values::{
+    use crate::zmachinery::zz_values::{
         Int,
         N,
         Width,
@@ -639,7 +639,7 @@ mod lens_values {
         lens_value,
     };
     use crate::domain::syntax::Domain;
-    use crate::zz_values::{
+    use crate::zmachinery::zz_values::{
         Int,
         N,
         Width,

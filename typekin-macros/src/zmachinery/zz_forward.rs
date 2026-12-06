@@ -18,11 +18,11 @@ use crate::domain::closure::{
     Rhs,
 };
 use crate::domain::int::LensKind;
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Named as _,
     ValidationCfg,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     F,
     FnName,
     N,

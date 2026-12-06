@@ -11,20 +11,20 @@ mod tests {
     };
     use quote::ToTokens as _;
 
-    use crate::rt::render::engines::engines;
-    use crate::rt::render::num::num;
-    use crate::rt::render::traits::{
+    use crate::zmachinery::rt::render::engines::engines;
+    use crate::zmachinery::rt::render::num::num;
+    use crate::zmachinery::rt::render::traits::{
         Variant,
         messages,
         traits,
     };
-    use crate::rt::rows::ROW_TRAITS;
-    use crate::zz_forward::{
+    use crate::zmachinery::rt::rows::ROW_TRAITS;
+    use crate::zmachinery::zz_forward::{
         CoreFwd,
         Gate,
         Table,
     };
-    use crate::zz_lib::Named as _;
+    use crate::zmachinery::zz_lib::Named as _;
 
     /// The checked-in generated module `name` of `typekin-rt`.
     fn runtime_file(name: &str) -> PathBuf {

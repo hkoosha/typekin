@@ -8,7 +8,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use crate::domain::closure::ClosureOp;
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Konsts,
     Named,
 };

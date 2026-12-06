@@ -13,7 +13,7 @@ use quote::{
     quote,
 };
 
-use crate::zz_lib::Named;
+use crate::zmachinery::zz_lib::Named;
 
 /// How a site combines bits: the primitive's operators (a type's own
 /// code), or the runtime's `num::Int` methods at `int`, which generic code

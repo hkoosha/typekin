@@ -13,12 +13,12 @@ use quote::{
     quote,
 };
 
-use crate::rt::render::traits::{
+use crate::zmachinery::rt::render::traits::{
     Variant,
     doc,
 };
-use crate::zz_lib::Named as _;
-use crate::zz_methods_bitflag::{
+use crate::zmachinery::zz_lib::Named as _;
+use crate::zmachinery::zz_methods_bitflag::{
     self,
     BitOps,
     EnumSite,

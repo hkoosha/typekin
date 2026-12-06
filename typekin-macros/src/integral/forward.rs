@@ -24,8 +24,8 @@ use crate::integral::compute::{
     OpRef,
 };
 use crate::integral::maker::Maker;
-use crate::rt::rows::ROW_TRAITS;
-use crate::zz_forward::{
+use crate::zmachinery::rt::rows::ROW_TRAITS;
+use crate::zmachinery::zz_forward::{
     Arg,
     CORE_INT,
     CheckedForm,
@@ -41,7 +41,7 @@ use crate::zz_forward::{
     Table,
     When,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Check,
     Failure,
     FnAttrs,
@@ -53,7 +53,7 @@ use crate::zz_lib::{
     OnInvalid,
     Output,
 };
-use crate::zz_values::FnName;
+use crate::zmachinery::zz_values::FnName;
 
 /// The forward tables, each with the flag that generates its rows.
 const FORWARDS: [(IntegralFlag, Table); 4] = [

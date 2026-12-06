@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use crate::zz_runner;
+    use crate::zmachinery::zz_runner;
 
     #[test]
     fn catcher_converts_syn_errors_to_compile_errors() {

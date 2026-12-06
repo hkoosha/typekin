@@ -28,8 +28,8 @@ use syn::{
     bracketed,
 };
 
-use crate::zz_lib as zz;
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib as zz;
+use crate::zmachinery::zz_lib::{
     FnAttrs,
     Konst,
     Named,
@@ -38,12 +38,12 @@ use crate::zz_lib::{
     arg_or_list,
     one_or_list,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
     spelled,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     Num,
     OpKind,
 };

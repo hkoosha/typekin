@@ -9,7 +9,7 @@ mod tests {
     };
     use crate::domain::int::ResolvedDomain;
     use crate::domain::syntax::Domain;
-    use crate::zz_values::{
+    use crate::zmachinery::zz_values::{
         Int,
         N,
         Width,

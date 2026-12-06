@@ -12,7 +12,7 @@ use quote::{
     quote,
 };
 
-use crate::rt::base::Rt;
+use crate::zmachinery::rt::base::Rt;
 
 /// One engine: its source and how its names read in the runtime.
 pub(crate) struct Engine {
@@ -40,7 +40,7 @@ pub(crate) const WITHIN: Engine = Engine {
         const evaluation. Values are sign and magnitude, `(negative, \
         magnitude)`; a form is a modulus and its pieces, sorted by \
         `(residue, lo)`.",
-    source: include_str!("../domain/within_const.rs"),
+    source: include_str!("../../domain/within_const.rs"),
     prefixes: &[
         "__typekin_within_",
         "__TypekinWithin",
@@ -64,7 +64,7 @@ pub(crate) const RESCALE: Engine = Engine {
     doc: "The arithmetic of `Rescale` friends: the hull of a source's \
         published form, and the linear map of a source value onto a target's \
         hull. Values are two's-complement bits in a `u128`.",
-    source: include_str!("../integral/rescale_const.rs"),
+    source: include_str!("../../integral/rescale_const.rs"),
     prefixes: &[
         "__typekin_rescale_",
         "__TypekinRescale",

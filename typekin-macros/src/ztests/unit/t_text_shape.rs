@@ -12,10 +12,12 @@ mod tests {
         let this = syn::parse_str(source);
         assert!(this.is_ok(), "{source}");
         let item = this.unwrap();
-        let error =
-            TextMaker::new(item, Cfg::new(crate::zz_lib::Konst::None, false))
-                .err()
-                .expect("unsupported text shape accepted");
+        let error = TextMaker::new(
+            item,
+            Cfg::new(crate::zmachinery::zz_lib::Konst::None, false),
+        )
+        .err()
+        .expect("unsupported text shape accepted");
         let prefix = &source[..source.find(marker).expect("diagnostic marker")];
         let line = prefix.bytes().filter(|it| *it == b'\n').count() + 1;
         let column = prefix.rsplit('\n').next().unwrap().len();

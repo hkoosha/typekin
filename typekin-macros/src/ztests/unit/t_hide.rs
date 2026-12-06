@@ -5,7 +5,7 @@ mod tests {
 
     use crate::integral::cfg::Cfg;
     use crate::integral::maker::ekran;
-    use crate::zz_hide::inner_visibility;
+    use crate::zmachinery::zz_hide::inner_visibility;
 
     fn expand(
         config: &str,

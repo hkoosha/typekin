@@ -12,12 +12,12 @@ use proc_macro2::{
 };
 use quote::quote;
 
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     FnAttrs,
     Form,
     Output,
 };
-use crate::zz_values::FnName;
+use crate::zmachinery::zz_values::FnName;
 
 /// The runtime trait a method belongs to.
 #[derive(Clone, Copy, Eq, PartialEq)]

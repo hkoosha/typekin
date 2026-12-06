@@ -27,23 +27,23 @@ use crate::integral::cfg::{
     IntegralFlags,
 };
 use crate::integral::conv::Produce;
-use crate::zz_flags::FlagSettings;
-use crate::zz_friend::{
+use crate::zmachinery::zz_flags::FlagSettings;
+use crate::zmachinery::zz_friend::{
     Capability,
     FACET,
     Friend,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     self as zz,
     Key,
     Named,
     Site,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     snake_case_of,
 };
-use crate::zz_values::Op;
+use crate::zmachinery::zz_values::Op;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Arithmetic {

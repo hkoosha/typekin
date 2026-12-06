@@ -23,16 +23,16 @@ use crate::integral::forward::Site;
 use crate::integral::items::Miss;
 use crate::integral::maker::Maker;
 use crate::integral::profile::Slot;
-use crate::rt::base::{
+use crate::zmachinery::rt::base::{
     BaseParts,
     DomainConsts,
 };
-use crate::zz_friend::{
+use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
     any_friend_has,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Check,
     Failure,
     FnAttrs,
@@ -42,11 +42,11 @@ use crate::zz_lib::{
     OnInvalid,
     Output,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     Merged,
     ToCollection,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     Num,
     OPS,
     OpKind,

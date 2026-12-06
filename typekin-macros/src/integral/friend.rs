@@ -31,8 +31,8 @@ use crate::integral::profile::{
     RhsKind,
     Slot,
 };
-use crate::zz_flags::Flag as _;
-use crate::zz_friend::{
+use crate::zmachinery::zz_flags::Flag as _;
+use crate::zmachinery::zz_friend::{
     Capability,
     Construction,
     Friend,
@@ -46,18 +46,18 @@ use crate::zz_friend::{
     primitive,
     upsert_friend,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     FnAttrs,
     Konst,
     Named as _,
     Output,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     Merged,
     MkErr,
     ToCollection,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     Num,
     OPS,
     Op,

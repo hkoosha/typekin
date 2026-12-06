@@ -28,19 +28,19 @@ use crate::integral::profile::{
     RhsKind,
     Slot,
 };
-use crate::zz_flags::Flag;
-use crate::zz_forward::Structural;
-use crate::zz_friend::{
+use crate::zmachinery::zz_flags::Flag;
+use crate::zmachinery::zz_forward::Structural;
+use crate::zmachinery::zz_friend::{
     Friend,
     primitive,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Konsts,
     Named as _,
     ValidationCfg,
 };
-use crate::zz_runner::MkErr;
-use crate::zz_values::{
+use crate::zmachinery::zz_runner::MkErr;
+use crate::zmachinery::zz_values::{
     FnName,
     Num,
     OPS,

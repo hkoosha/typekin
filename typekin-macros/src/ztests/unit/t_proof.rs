@@ -7,8 +7,8 @@ mod tests {
         StoragePlan,
         ekran_with,
     };
-    use crate::zz_lib::Named as _;
-    use crate::zz_values::N;
+    use crate::zmachinery::zz_lib::Named as _;
+    use crate::zmachinery::zz_values::N;
 
     fn expansion_of(
         input: &str,

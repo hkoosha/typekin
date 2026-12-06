@@ -30,12 +30,12 @@ use syn::{
     parse_quote,
 };
 
-use crate::zz_lit::LitMacro;
-use crate::zz_names::{
+use crate::zmachinery::zz_lit::LitMacro;
+use crate::zmachinery::zz_names::{
     NameKey,
     Names,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     snake_case_of,
 };

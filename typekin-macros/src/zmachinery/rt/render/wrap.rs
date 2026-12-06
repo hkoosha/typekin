@@ -12,22 +12,22 @@ use quote::{
     quote,
 };
 
-use crate::rt::render::num::Assoc;
-use crate::rt::render::traits::{
-    Variant,
-    doc,
-};
-use crate::rt::rows::{
-    Extras,
-    ROW_TRAITS,
-    RowTrait,
-};
 use crate::text::methods::{
     Precheck,
     TextGroup,
     TextSite,
 };
-use crate::zz_forward::{
+use crate::zmachinery::rt::render::num::Assoc;
+use crate::zmachinery::rt::render::traits::{
+    Variant,
+    doc,
+};
+use crate::zmachinery::rt::rows::{
+    Extras,
+    ROW_TRAITS,
+    RowTrait,
+};
+use crate::zmachinery::zz_forward::{
     Arg,
     CORE_FLOAT_CONSTS,
     CheckedForm,
@@ -38,10 +38,10 @@ use crate::zz_forward::{
     Ret,
     RetEl,
 };
-use crate::zz_hex_bytes;
-use crate::zz_lib::Named as _;
-use crate::zz_methods_duration::MathOp;
-use crate::zz_values::Num;
+use crate::zmachinery::zz_hex_bytes;
+use crate::zmachinery::zz_lib::Named as _;
+use crate::zmachinery::zz_methods_duration::MathOp;
+use crate::zmachinery::zz_values::Num;
 
 /// `match Self::try_construct(value) { Ok(it) => it, Err(_) => fail }`.
 fn built(value: TokenStream) -> TokenStream {
@@ -115,7 +115,7 @@ impl RowMethod<'_> {
     ) -> TokenStream {
         let Some(assoc) = Assoc::of(it)
         else {
-            return crate::rt::render::num::plain(it);
+            return crate::zmachinery::rt::render::num::plain(it);
         };
         let owner =
             format_ident!("{}", self.owner.assoc_owner(assoc, self.variant));

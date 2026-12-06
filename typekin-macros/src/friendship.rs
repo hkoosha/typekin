@@ -26,28 +26,28 @@ use syn::{
     Type,
 };
 
-use crate::zz_friend::{
+use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
     VIA_TARGET,
     parse_capabilities,
 };
-use crate::zz_hide::{
+use crate::zmachinery::zz_hide::{
     inner_visibility,
     rewrite_child_paths,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Key,
     PathIdentity,
     one_or_list,
 };
-use crate::zz_names::{
+use crate::zmachinery::zz_names::{
     NameKey,
     Names,
     ResolvedNames,
 };
-use crate::zz_runner::MkErr;
-use crate::{
+use crate::zmachinery::zz_runner::MkErr;
+use crate::zmachinery::{
     zz_lib as zz,
     zz_runner,
 };

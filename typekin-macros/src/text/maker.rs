@@ -29,11 +29,7 @@ use syn::{
 };
 
 use crate::integral::cfg::Enforcement;
-use crate::rt::base::{
-    BaseParts,
-    Rt,
-    check_runtime_konsts,
-};
+use crate::marker_tree;
 use crate::text::constraints::{
     CharRule,
     Constraints,
@@ -48,25 +44,31 @@ use crate::text::owner::{
     TextOwner,
     alloc_path,
 };
-use crate::zz_flags::{
+use crate::zmachinery::rt::base::{
+    BaseParts,
+    Rt,
+    check_runtime_konsts,
+};
+use crate::zmachinery::zz_flags::{
     Flag,
     FlagGrammar,
     FlagRow,
     FlagSettings,
     Flags,
 };
-use crate::zz_friend::{
+use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
     TEXT,
     check_typekin,
 };
-use crate::zz_hide::{
+use crate::zmachinery::zz_hide::{
     Envelope,
     HideCfg,
     HideIn,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib as zz;
+use crate::zmachinery::zz_lib::{
     Failure,
     FnAttrs,
     Form,
@@ -84,25 +86,21 @@ use crate::zz_lib::{
     reject_generics,
     repr_transparent,
 };
-use crate::zz_lit::{
+use crate::zmachinery::zz_lit::{
     LitCfg,
     LitMacro,
 };
-use crate::zz_names::{
+use crate::zmachinery::zz_names::{
     NameKey,
     Names,
     ResolvedNames,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
     spelled,
 };
-use crate::zz_values::FnName;
-use crate::{
-    marker_tree,
-    zz_lib as zz,
-};
+use crate::zmachinery::zz_values::FnName;
 
 /// The whole text expansion: the struct first, then its generated code.
 pub(crate) fn ekran(
@@ -471,7 +469,7 @@ pub(crate) struct Cfg {
     constraints: Constraints,
     pub(crate) friends: BTreeSet<Friend>,
     pub(crate) flags: TextFlags,
-    pub(crate) hide_in: crate::zz_hide::HideIn,
+    pub(crate) hide_in: crate::zmachinery::zz_hide::HideIn,
     /// `error = Name`: the error of fallible results, zero-sized unless a
     /// callback names a reason.
     pub(crate) error: zz::ErrorChoice,

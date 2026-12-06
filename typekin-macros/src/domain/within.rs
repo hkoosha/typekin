@@ -41,15 +41,15 @@ use crate::domain::within_const::{
     __typekin_within_gcd,
     __typekin_within_subset,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Named as _,
     ValidationCfg,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     spelled,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     FnName,
     Int,
     IntTy,

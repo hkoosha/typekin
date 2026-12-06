@@ -38,16 +38,16 @@ use crate::domain::syntax::{
     Node,
     Test,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     self as zz,
     Key,
     Named,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     F,
     Int,
     N,

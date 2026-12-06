@@ -5,15 +5,15 @@
 //! primitive's. The generator writes both from this table; the integral
 //! emitter reads which wrapper trait holds a row.
 
-use crate::zz_forward::{
+use crate::zmachinery::zz_forward::{
     CoreFwd,
     FwdKonst,
     Gate,
     Sign,
     Table,
 };
-use crate::zz_lib::Named as _;
-use crate::zz_values::{
+use crate::zmachinery::zz_lib::Named as _;
+use crate::zmachinery::zz_values::{
     F,
     N,
     Num,

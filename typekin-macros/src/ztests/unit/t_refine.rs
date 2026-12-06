@@ -4,7 +4,7 @@
 mod subset {
     use crate::domain::float::MathProvider;
     use crate::integral::cfg::Cfg;
-    use crate::zz_values::N;
+    use crate::zmachinery::zz_values::N;
 
     pub(super) fn resolution(
         input: &str,
@@ -163,7 +163,7 @@ mod callbacks {
         resolve_error,
     };
     use crate::integral::cfg::Cfg;
-    use crate::zz_values::{
+    use crate::zmachinery::zz_values::{
         N,
         Width,
     };
@@ -469,8 +469,8 @@ mod proofs {
         StoragePlan,
         ekran_with,
     };
-    use crate::zz_lib::Named as _;
-    use crate::zz_values::N;
+    use crate::zmachinery::zz_lib::Named as _;
+    use crate::zmachinery::zz_values::N;
 
     fn expansion_of(input: &str) -> syn::Result<String> {
         let config = syn::parse_str::<Cfg>(input)?;

@@ -12,26 +12,26 @@ use quote::{
 };
 
 use crate::integral::cast;
-use crate::rt::render::traits::{
+use crate::zmachinery::rt::render::traits::{
     HEADER,
     Variant,
     doc,
 };
-use crate::rt::rows::{
+use crate::zmachinery::rt::rows::{
     Extras,
     Provider,
     ROW_TRAITS,
     RowTrait,
 };
-use crate::zz_forward::{
+use crate::zmachinery::zz_forward::{
     Arg,
     CORE_FLOAT_CONSTS,
     CoreFwd,
     Plain,
     Ret,
 };
-use crate::zz_lib::Named as _;
-use crate::zz_values::{
+use crate::zmachinery::zz_lib::Named as _;
+use crate::zmachinery::zz_values::{
     Num,
     OPS,
     Op,

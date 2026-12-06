@@ -34,15 +34,15 @@ use crate::integral::cfg::{
     Storage,
     UnsafeCode,
 };
-use crate::rt::base::Rt;
-use crate::zz_flags::{
+use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::zz_flags::{
     Flag,
     FlagGrammar,
     FlagRow,
     FlagSettings,
     Flags,
 };
-use crate::zz_friend::{
+use crate::zmachinery::zz_friend::{
     BITFLAG_ROOT,
     Capability,
     Friend,
@@ -52,12 +52,13 @@ use crate::zz_friend::{
     TryMakeWith,
     upsert_friend,
 };
-use crate::zz_hide::{
+use crate::zmachinery::zz_hide::{
     Envelope,
     HideCfg,
     HideIn,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib as zz;
+use crate::zmachinery::zz_lib::{
     Failure,
     FnAttrs,
     Key,
@@ -73,8 +74,8 @@ use crate::zz_lib::{
     reject_generics,
     repr_transparent,
 };
-use crate::zz_lit::LitMacro;
-use crate::zz_methods_bitflag::{
+use crate::zmachinery::zz_lit::LitMacro;
+use crate::zmachinery::zz_methods_bitflag::{
     self,
     BitOps,
     EnumSite,
@@ -86,18 +87,18 @@ use crate::zz_methods_bitflag::{
     SERDE_UNKNOWN_NAME,
     SerdeRepr,
 };
-use crate::zz_names::{
+use crate::zmachinery::zz_names::{
     NameKey,
     Names,
     ResolvedNames,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     self,
     MkErr,
     MySpanned,
     ToCollection,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     N,
     OPS,
     Op,
@@ -107,7 +108,6 @@ use crate::zz_values::{
 use crate::{
     integral,
     marker_tree,
-    zz_lib as zz,
 };
 
 /// The whole bitflag expansion: the enum first, then its generated code.
@@ -485,11 +485,11 @@ impl Maker {
     /// types' names, which `hide_in` re-exports.
     pub(crate) fn ekran(mut self) -> syn::Result<(TokenStream, Vec<Ident>)> {
         self.cfg.int.validation.resolve(
-            crate::zz_values::Num::Int(self.repr),
+            crate::zmachinery::zz_values::Num::Int(self.repr),
             crate::domain::float::MathProvider::Core,
         )?;
         let private = self.cfg.bit.has(BitFlag::MakeValue);
-        let repr = crate::zz_values::Num::Int(self.repr);
+        let repr = crate::zmachinery::zz_values::Num::Int(self.repr);
         let niche = self.cfg.int.settle_niche_storage(repr, private)?;
         let hull = self.cfg.int.settle_enum_storage(repr, private)?;
         if let Some(codes) = niche {
@@ -1711,7 +1711,7 @@ impl Maker {
             .vec();
         let target = &self.ty;
 
-        return crate::zz_friend::emit_protocol(Protocol {
+        return crate::zmachinery::zz_friend::emit_protocol(Protocol {
             target: quote! { #target },
             generics: syn::Generics::default(),
             relation,
@@ -1834,7 +1834,7 @@ pub(crate) struct Cfg {
     settings: FlagSettings<BitFlag>,
     /// `value_name = Ident`: the value type's name.
     value_name: Option<Ident>,
-    pub(crate) hide_in: crate::zz_hide::HideIn,
+    pub(crate) hide_in: crate::zmachinery::zz_hide::HideIn,
     /// `rt_path = PATH` (its tokens), forwarded to the value type.
     rt_path: Option<TokenStream>,
 }

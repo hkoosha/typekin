@@ -22,7 +22,7 @@ use crate::domain::int::{
     RNode,
     ResolvedDomain,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     Int,
     IntTy,
     IntervalSet,

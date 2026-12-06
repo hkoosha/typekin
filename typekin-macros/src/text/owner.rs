@@ -8,7 +8,7 @@ use quote::quote;
 use syn::Type;
 
 use crate::text::methods::TextGroup;
-use crate::zz_lib::Konsts;
+use crate::zmachinery::zz_lib::Konsts;
 
 /// What a text holds its value in.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]

@@ -64,41 +64,43 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `src/packed.rs`: the packed record: field windows, the `{Type}Values` struct and accessors, the validation callback it
   hands `integral::maker::ekran_with`, and the fit and `non_zero` proofs.
 - `src/marker_tree.rs`: standalone and embedded marker-tree generation.
-- `src/zz_runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
-- `src/zz_forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`,
-  `CORE_ASCII`, and the float constants `CORE_FLOAT_CONSTS`): every generated function that calls the primitive function
-  of its own name. The forward emitter and the runtime's primitive layer build the functions from them, and `domain`
-  typing reads which functions an expression may apply.
-- `src/zz_flags.rs`: typed `with`/`without` flags: the `Flag` trait each family's hand-written flag enum implements with
-  its `FlagRow` table, the `Flags` bitset, and the per-level `FlagSettings` with their `konst_*` settings (`KonstFlags`)
-  and removals.
-- `src/zz_names.rs`: generated-name tables: the `NameKey` trait each family's key enum implements, the names a user
-  chose (`Names`), and the defaults with today's spans and collision rule (`ResolvedNames`).
-- `src/zz_lib.rs`: shared name tables (`Named`, `parse_choice`), validation and construction emission (`Validation`,
-  `Check`, `OnInvalid`, `unwrap_or_panic`), constness (`Konst`, `Konsts`), list parsing (`Key`, `parse_inner`, and the
-  `Site` table of the keys a site rejects), item-shape, `repr`, and function-removal (`Forward`, `Form`, `Removals`)
-  helpers.
-- `src/zz_friend.rs`: the friend capability model (`Friend`, `Capability`) and protocol emission (`Protocol`,
+- `src/zmachinery/`: the shared machinery: one `zz_*` module each, and the runtime's `rt/` (its `mod.rs` only declares
+  them).
+- `src/zmachinery/zz_runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
+- `src/zmachinery/zz_forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables `CORE_INT`, `CORE_FLOAT`,
+  `FLOAT_MATH`, `CORE_ASCII`, and the float constants `CORE_FLOAT_CONSTS`): every generated function that calls the
+  primitive function of its own name. The forward emitter and the runtime's primitive layer build the functions from
+  them, and `domain` typing reads which functions an expression may apply.
+- `src/zmachinery/zz_flags.rs`: typed `with`/`without` flags: the `Flag` trait each family's hand-written flag enum
+  implements with its `FlagRow` table, the `Flags` bitset, and the per-level `FlagSettings` with their `konst_*`
+  settings (`KonstFlags`) and removals.
+- `src/zmachinery/zz_names.rs`: generated-name tables: the `NameKey` trait each family's key enum implements, the names
+  a user chose (`Names`), and the defaults with today's spans and collision rule (`ResolvedNames`).
+- `src/zmachinery/zz_lib.rs`: shared name tables (`Named`, `parse_choice`), validation and construction emission
+  (`Validation`, `Check`, `OnInvalid`, `unwrap_or_panic`), constness (`Konst`, `Konsts`), list parsing (`Key`,
+  `parse_inner`, and the `Site` table of the keys a site rejects), item-shape, `repr`, and function-removal (`Forward`,
+  `Form`, `Removals`) helpers.
+- `src/zmachinery/zz_friend.rs`: the friend capability model (`Friend`, `Capability`) and protocol emission (`Protocol`,
   `emit_protocol`) that integral, float, bitflag, text, and `friends` share.
-- `src/zz_values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`, `by_width`,
-  `pointer_width_cfg`), interval-set (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name (`FnName`)
-  metadata.
-- `src/zz_hide.rs`: `hide_in` parsing, path re-anchoring, and module wrapping.
-- `src/zz_lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
-- `src/zz_methods_duration.rs` (the operations of `duration` and the body of their `checked_*` forms),
-  `src/zz_hex_bytes.rs` (the hex codec of `bytes`), and `src/zz_methods_bitflag.rs` (the value type's methods, the flag
-  text grammar, and the iterators) serve their families and the runtime's `UnitDuration`, `HexBytes`, and `FlagSet` and
-  `rt::flags` the way `src/text/methods.rs` serves text and the runtime's text traits.
-- `src/rt/`: the runtime of `with = rt` (ADR 0051). `base.rs` holds its path (`Rt`), the failure kinds its `Messages`
-  holds (`RUNTIME_FAILURES`), the base trait impl every family shares (`BaseParts`), and the published domain constants
-  (`DomainConsts`) that the inherent `MIN`, `MAX`, and `DOMAIN` and the runtime's `Bounded` are both written from;
-  `rows.rs` places each forward row in one primitive trait and its wrapper trait (`ROW_TRAITS`); `engines.rs` names the
-  proof engines' items in the runtime and emits an `rt` target's imports of them. `render/`, test-only, renders
-  `typekin-rt/src/zz_gen_*.rs` from typekin's tables and files: `traits.rs` (the messages and the trait modules),
-  `num.rs` (the primitive layer `typekin::rt::num`), `wrap.rs` (the wrapper traits: `CoreInt`, …, `TryIntoPrim`,
-  `Counter`, `Text`, `TextString`, `TextEdit`), `engines.rs` (`rt::within`, `rt::rescale`), `flags.rs` (`FlagEnum`,
-  `FlagSet`, `rt::flags`), and `serde.rs` (`rt::serde`); the unit test `src/ztests/unit/t_rt_gen.rs` fails when they are
-  stale, and `just rt-gen` rewrites them. Never edit the generated modules by hand.
+- `src/zmachinery/zz_values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`,
+  `by_width`, `pointer_width_cfg`), interval-set (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name
+  (`FnName`) metadata.
+- `src/zmachinery/zz_hide.rs`: `hide_in` parsing, path re-anchoring, and module wrapping.
+- `src/zmachinery/zz_lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
+- `src/zmachinery/zz_methods_duration.rs` (the operations of `duration` and the body of their `checked_*` forms),
+  `src/zmachinery/zz_hex_bytes.rs` (the hex codec of `bytes`), and `src/zmachinery/zz_methods_bitflag.rs` (the value
+  type's methods, the flag text grammar, and the iterators) serve their families and the runtime's `UnitDuration`,
+  `HexBytes`, and `FlagSet` and `rt::flags` the way `src/text/methods.rs` serves text and the runtime's text traits.
+- `src/zmachinery/rt/`: the runtime of `with = rt` (ADR 0051). `base.rs` holds its path (`Rt`), the failure kinds its
+  `Messages` holds (`RUNTIME_FAILURES`), the base trait impl every family shares (`BaseParts`), and the published domain
+  constants (`DomainConsts`) that the inherent `MIN`, `MAX`, and `DOMAIN` and the runtime's `Bounded` are both written
+  from; `rows.rs` places each forward row in one primitive trait and its wrapper trait (`ROW_TRAITS`); `engines.rs`
+  names the proof engines' items in the runtime and emits an `rt` target's imports of them. `render/`, test-only,
+  renders `typekin-rt/src/zz_gen_*.rs` from typekin's tables and files: `traits.rs` (the messages and the trait
+  modules), `num.rs` (the primitive layer `typekin::rt::num`), `wrap.rs` (the wrapper traits: `CoreInt`, …,
+  `TryIntoPrim`, `Counter`, `Text`, `TextString`, `TextEdit`), `engines.rs` (`rt::within`, `rt::rescale`), `flags.rs`
+  (`FlagEnum`, `FlagSet`, `rt::flags`), and `serde.rs` (`rt::serde`); the unit test `src/ztests/unit/t_rt_gen.rs` fails
+  when they are stale, and `just rt-gen` rewrites them. Never edit the generated modules by hand.
 - `src/domain/`: the `domain` expression language. `syntax.rs` holds its grammar, syntax, and parser; `int.rs` probes
   zero, types, folds per pointer width, normalizes, evaluates, and emits integer domains; `float.rs` types, normalizes,
   probes, and emits float domains; `closure.rs` proves operations closed over integer interval domains (closure proofs);
@@ -717,18 +719,18 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   module at the root level is allowed (`src/text/`, `src/integral/`, `src/foo/`, …); for anything else, creating any
   nested module (a directory, a module file under another module, a `mod` declared from a non-root module, or a
   `#[path]` module) requires the user's approval. The approved levels are `src/integral/`, `src/text/`, `src/domain/`,
-  `src/rt/` with its `render/`, and `src/ztests/`, which holds the tests: `unit/` of `t_*.rs` files, and `e2e/` with its
-  `machinery/` directory of helper modules (tests and fixtures stay directly in `src/ztests/e2e`). Inline test modules
-  inside `test_*.rs` files and inline `mod name { … }` blocks that `fx_*.rs` files use as scopes for declarations under
-  test (privacy, paths, `scope = …`) are not levels of the tree.
+  `src/zmachinery/` with its `rt/` and that one's `render/`, and `src/ztests/`, which holds the tests: `unit/` of
+  `t_*.rs` files, and `e2e/` with its `machinery/` directory of helper modules (tests and fixtures stay directly in
+  `src/ztests/e2e`). Inline test modules inside `test_*.rs` files and inline `mod name { … }` blocks that `fx_*.rs`
+  files use as scopes for declarations under test (privacy, paths, `scope = …`) are not levels of the tree.
 - A `mod.rs` holds only module declarations (with their attributes) and comments. A directory's own code lives in a
   child named for what it holds (`integral/maker.rs`, `domain/syntax.rs`, `rt/base.rs`), never in `mod.rs` and never in
   a child named after its parent. A crate root is `lib.rs` or `main.rs` (`src/ztests/e2e/main.rs`). Children drop their
   parent's prefix (`integral/cfg.rs`); a part split off a file at the root is named after it with a suffix.
-- `zz_` marks machinery at the root, never a macro entry point. Shared machinery (`zz_*` files, `src/domain/`, and
-  `src/rt/` apart from the test-only `render/`) never imports a family module; a `zz_*` file that serves one family ends
-  with that family's name (`zz_methods_bitflag`) and imports only that family. A module that serves one family with a
-  directory lives in that directory.
+- `zz_` marks shared machinery, never a macro entry point; the `zz_*` files live in `src/zmachinery/`. Shared machinery
+  (`zz_*` files, `src/domain/`, and `src/zmachinery/rt/` apart from the test-only `render/`) never imports a family
+  module; a `zz_*` file that serves one family ends with that family's name (`zz_methods_bitflag`) and imports only that
+  family. A module that serves one family with a directory lives in that directory.
 
 ## Tests and verification
 

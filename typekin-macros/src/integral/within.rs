@@ -39,12 +39,12 @@ use crate::integral::cfg::{
     IntegralName,
 };
 use crate::integral::maker::Maker;
-use crate::rt::engines::WITHIN;
-use crate::zz_friend::{
+use crate::zmachinery::rt::engines::WITHIN;
+use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Check,
     FnAttrs,
     Konst,
@@ -54,11 +54,11 @@ use crate::zz_lib::{
     Validation,
     callback_names,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     spelled,
 };
-use crate::zz_values::{
+use crate::zmachinery::zz_values::{
     Int,
     N,
     Num,

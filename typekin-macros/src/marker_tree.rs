@@ -33,24 +33,24 @@ use syn::{
     parse_quote,
 };
 
-use crate::zz_flags::{
+use crate::zmachinery::zz_flags::{
     Flag,
     FlagGrammar,
     FlagRow,
     FlagSettings,
     Flags,
 };
-use crate::zz_hide::{
+use crate::zmachinery::zz_hide::{
     EmbeddedTree,
     inner_visibility,
     reexport,
     rewrite_child_paths,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     self as zz,
     Named as _,
 };
-use crate::zz_runner::{
+use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
 };

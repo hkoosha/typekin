@@ -20,8 +20,8 @@ mod tests {
         ekran_with,
     };
     use crate::integral::profile::ProfileKind;
-    use crate::zz_lib::Named as _;
-    use crate::zz_values::{
+    use crate::zmachinery::zz_lib::Named as _;
+    use crate::zmachinery::zz_values::{
         F,
         FnName,
         N,

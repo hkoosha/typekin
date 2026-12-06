@@ -39,19 +39,19 @@ use crate::domain::syntax::{
     kleene,
     listing,
 };
-use crate::zz_forward::{
+use crate::zmachinery::zz_forward::{
     CORE_FLOAT,
     CoreFwd,
     FLOAT_MATH,
     InDomain,
     domain_functions,
 };
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     Named,
     parse_choice,
 };
-use crate::zz_runner::MkErr;
-use crate::zz_values::{
+use crate::zmachinery::zz_runner::MkErr;
+use crate::zmachinery::zz_values::{
     F,
     FnName,
 };

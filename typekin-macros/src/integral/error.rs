@@ -16,7 +16,7 @@ use crate::integral::cfg::{
     IntegralName,
 };
 use crate::integral::maker::Maker;
-use crate::zz_lib::{
+use crate::zmachinery::zz_lib::{
     ErrorArm,
     ErrorEnum,
     Failure,
@@ -25,7 +25,7 @@ use crate::zz_lib::{
     error_derive,
     unit_parse_error,
 };
-use crate::zz_values::Num;
+use crate::zmachinery::zz_values::Num;
 
 impl Maker {
     /// The error types `ekran_errors` declares, which `hide_in` re-exports.
