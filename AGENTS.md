@@ -115,9 +115,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `test_*.rs`, their fixtures in the matching `fx_*.rs`, the assembly fixture crate's `asm_case_*.rs` modules, and the
   shared helpers in `src/ztests/e2e/machinery/` (`asserts.rs`, `absent.rs`, `alloc.rs`, `fixture.rs`, `asm.rs`, …).
 - `examples/`: small source examples and checked-in `_exp.rs` expansions. Do not edit `_exp.rs` files directly;
-  regenerate one with its `just <name>-expand` target (`expandem --fix`), then run `cargo +nightly fmt`, because the
-  checked-in files are rustfmt-formatted. Regenerating expansions is slow: do not run `expandem` or the `*-expand`
-  recipes to update `_exp.rs` files until the user confirms that further development is done; until then, list the
+  regenerate them all with `just expand` (`expandem --fix` over every example in one run, then `cargo +nightly fmt`,
+  because the checked-in files are rustfmt-formatted). Regenerating expansions is slow: do not run `expandem` or
+  `just expand` to update `_exp.rs` files until the user confirms that further development is done; until then, list the
   expansions a change makes stale.
 - `README.md`: practical public usage documentation. Modify it only when the user explicitly asks to change that README.
 - `PHILOSOPHY.md`: the project's design principles and intentional tradeoffs.
@@ -149,9 +149,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Inspect generated code with `expandem` (from the `expandem` crate; `just init` installs it), not `cargo expand`.
   `expandem <file> 'typekin::**'` expands only typekin's macros in that source file and leaves Rust's, serde's, and
   every other macro as written, so the output shows exactly what typekin generates; `--fix` simplifies it for reading,
-  as the `*-expand` recipes do. Items declared inside function bodies stay unexpanded. To show that a change leaves
-  generated code alone, diff the `expandem` output of every `src/ztests/e2e` file with a typekin attribute before and
-  after; differences in trailing commas and spacing don't count. Use `cargo expand` only when another macro's expansion
+  as `just expand` does. Items declared inside function bodies stay unexpanded. To show that a change leaves generated
+  code alone, diff the `expandem` output of every `src/ztests/e2e` file with a typekin attribute before and after;
+  differences in trailing commas and spacing don't count. Use `cargo expand` only when another macro's expansion
   matters.
 
 ## Design rules
@@ -254,13 +254,13 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Every validated integral, float, and bitflag value type with a const `try_make` gets a literal macro named after the
   snake-cased type (`lit_name` overrides; `without = lit_macro` removes it). `name!(v)` checks `v` in a block-level
   `const` item (reported by `cargo check`); `name!(const v)` uses an inline `const` block for generic contexts. Below
-  `pub` the macro is a `macro_rules!` made path-addressable by a `use`; `pub` types export it with `#[macro_export]`
-  and re-export it beside the type (absolute paths to macro-expanded exports are rejected by rustc). The expansion
-  names the type as written, and a hidden guard method (`__typekin_lit_<hash>`) rejects a different type of the same
-  name; the export is then `__typekin_{name}_<hash>`, the hash of the declaration's location. With `lit_path` (a
-  crate-relative path) the expansion names `$crate::…`, a check beside the type proves the path names it (no guard),
-  and the export is `__typekin__{name}` plus `__{module}` per module of the path (ADR 0057). Names that are keywords or
-  shadow prelude macros are rejected.
+  `pub` the macro is a `macro_rules!` made path-addressable by a `use`; `pub` types export it with `#[macro_export]` and
+  re-export it beside the type (absolute paths to macro-expanded exports are rejected by rustc). The expansion names the
+  type as written, and a hidden guard method (`__typekin_lit_<hash>`) rejects a different type of the same name; the
+  export is then `__typekin_{name}_<hash>`, the hash of the declaration's location. With `lit_path` (a crate-relative
+  path) the expansion names `$crate::…`, a check beside the type proves the path names it (no guard), and the export is
+  `__typekin__{name}` plus `__{module}` per module of the path (ADR 0057). Names that are keywords or shadow prelude
+  macros are rejected.
 - Text gets one too (ADR 0053), by default where its whole validation is typekin's const code (a literal `domain` or
   declarative constraints) and `konst_text_access` is on; `valid` callbacks leave it off (explicit `with = lit_macro`:
   rustc reports a non-const callback), and `parsed` or `konst = none` with it is an error. `name!("lit")` is an
@@ -861,10 +861,10 @@ Run a relevant example as a smoke test for the changed macro. On stable, `my_u32
 while `my_u32_stable_const`, `my_tcp`, `my_text`, `my_flag`, `my_f64`, `my_unit`, `my_f32_point`, and `my_packed`
 exercise stable defaults. Nightly const settings and other unstable features require the corresponding feature gates.
 
-Root `just fmt`, `just test`, `just test-fast`, `just build`, `just clippy`, `just fix`, `just all`, and example recipes
-without `-expand` format the root, `adr/`, and `arena/` `*.md` files, including README. Do not run them unless that
-README change is explicitly requested. Individual `*-expand` targets avoid that formatter. The root `justfile` exports
-`RUSTFLAGS = -Zmacro-backtrace`, requiring nightly for its Cargo commands.
+Root `just fmt`, `just test`, `just test-fast`, `just build`, `just clippy`, and `just fix` format the root, `adr/`, and
+`arena/` `*.md` files, including README. Do not run them unless that README change is explicitly requested.
+`just expand` avoids that formatter. The root `justfile` exports `RUSTFLAGS = -Zmacro-backtrace`, requiring nightly for
+its Cargo commands.
 
 ## Documentation and change discipline
 
