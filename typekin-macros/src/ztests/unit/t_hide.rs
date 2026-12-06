@@ -124,22 +124,6 @@ mod tests {
     }
 
     #[test]
-    fn super_attribute_string_is_rejected_when_hidden() {
-        let expansion = expand(
-            "konst = none",
-            r#"#[serde(with = "super::codec")] struct P(u8);"#,
-        );
-        assert!(expansion.is_err(), "{expansion:?}");
-
-        assert!(
-            expansion
-                .unwrap_err()
-                .to_string()
-                .contains("would resolve inside hide_in's module"),
-        );
-    }
-
-    #[test]
     fn doc_strings_mentioning_super_are_allowed() {
         let expansion =
             expand("konst = none", r#"#[doc = "super::codec"] struct P(u8);"#);

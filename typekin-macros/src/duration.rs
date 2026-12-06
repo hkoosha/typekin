@@ -347,6 +347,11 @@ const GRAMMAR: FlagGrammar = FlagGrammar {
     removals: &[],
 };
 
+/// What a duration item may write itself, with the flag of typekin's own:
+/// every trait it derives is typekin's.
+const ITEM_ATTRS: [(zz::ItemAttr, DurationFlag); 1] =
+    [(zz::ItemAttr::Repr, DurationFlag::Repr)];
+
 /// The flag and the panic of a `MathOp` (`zz_methods_duration`).
 impl MathOp {
     fn flag(self) -> DurationFlag {
@@ -729,7 +734,7 @@ struct DurationMaker {
 
 impl DurationMaker {
     fn new(
-        mut item: ItemStruct,
+        item: ItemStruct,
         mut cfg: Cfg,
     ) -> syn::Result<Self> {
         reject_generics(
@@ -737,14 +742,12 @@ impl DurationMaker {
             "duration does not support generic structs",
         )?;
         check_field(&item)?;
-        if let Some(derive) =
-            zz::take_derive(&mut item.attrs, &zz::DEFAULT_TRAIT)?
-        {
-            return derive.fail(
-                "a derived `Default` builds a zero `Duration` without \
-                validation; `duration` generates no `Default`",
-            );
-        }
+        zz::check_attributes(
+            &item,
+            &zz::LINT_ATTRIBUTES,
+            &ITEM_ATTRS,
+            cfg.flags,
+        )?;
         for friend in &cfg.friends {
             if friend.ty.path().is_ident(&item.ident) {
                 return friend.ty.path().fail(

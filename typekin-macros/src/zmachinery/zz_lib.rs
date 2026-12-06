@@ -49,6 +49,11 @@ use crate::domain::within::{
     check_refines,
     refine_escapes,
 };
+use crate::zmachinery::zz_flags::{
+    Flag,
+    Flags,
+};
+use crate::zmachinery::zz_hide::Hideable;
 use crate::zmachinery::zz_names::{
     NameKey,
     ResolvedNames,
@@ -56,6 +61,7 @@ use crate::zmachinery::zz_names::{
 use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
+    spelled,
 };
 use crate::zmachinery::zz_values::{
     FnName,
@@ -1993,21 +1999,81 @@ pub(crate) fn get_concrete_type(
     return Ok((target, visibility));
 }
 
-/// `Default` under `core`/`std`, as `#[derive]` names it.
-pub(crate) const DEFAULT_TRAIT: [&str; 2] = [
-    "default",
-    "Default",
-];
+/// A standard trait an annotated item may name in its `#[derive]`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum StdTrait {
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+}
 
-/// Removes the first `#[derive]` entry naming the standard trait at
-/// `std_path` (`["default", "Default"]`) and returns it as written: bare, or
-/// by its full `core::`/`std::` path. A `derive` it empties is removed.
+impl StdTrait {
+    /// Every variant with its path under `core` and `std`, module and name,
+    /// in declaration order: `ROWS[i].0 as usize == i`.
+    const ROWS: &'static [(Self, &'static str, &'static str)] = &[
+        (Self::Clone, "clone", "Clone"),
+        (Self::Copy, "marker", "Copy"),
+        (Self::Debug, "fmt", "Debug"),
+        (Self::Default, "default", "Default"),
+        (Self::Eq, "cmp", "Eq"),
+        (Self::Hash, "hash", "Hash"),
+        (Self::Ord, "cmp", "Ord"),
+        (Self::PartialEq, "cmp", "PartialEq"),
+        (Self::PartialOrd, "cmp", "PartialOrd"),
+    ];
+
+    /// The trait `path` names: its name alone, or its whole path under
+    /// `core` or `std`.
+    fn of(path: &Path) -> Option<Self> {
+        let segments = path.segments.iter().map(|it| &it.ident).vec();
+        return Self::ROWS
+            .iter()
+            .find(|(_, module, name)| match segments.as_slice() {
+                [only] => path.leading_colon.is_none() && *only == name,
+                [
+                    root,
+                    inner,
+                    last,
+                ] => {
+                    (*root == "core" || *root == "std")
+                        && *inner == module
+                        && *last == name
+                }
+                _ => false,
+            })
+            .map(|(it, ..)| *it);
+    }
+
+    fn name(self) -> &'static str {
+        return Self::ROWS[self as usize].2;
+    }
+}
+
+// Every row of `ROWS` is at its variant's index.
+const _: () = {
+    let rows = StdTrait::ROWS;
+    let mut index = 0;
+    while index < rows.len() {
+        assert!(rows[index].0 as usize == index);
+        index += 1;
+    }
+};
+
+/// Removes the first `#[derive]` entry naming `std` and returns it as
+/// written: bare, or by its full `core::`/`std::` path. A `derive` it
+/// empties is removed.
 pub(crate) fn take_derive(
     attrs: &mut Vec<Attribute>,
-    std_path: &[&str],
+    std: StdTrait,
 ) -> syn::Result<Option<Path>> {
     for index in 0..attrs.len() {
-        if !attrs[index].path().is_ident("derive") {
+        if !attrs[index].path().is_ident(DERIVE) {
             continue;
         }
         let mut traits = attrs[index]
@@ -2015,7 +2081,7 @@ pub(crate) fn take_derive(
             .into_iter()
             .vec();
         let Some(position) =
-            traits.iter().position(|it| names_std_trait(it, std_path))
+            traits.iter().position(|it| StdTrait::of(it) == Some(std))
         else {
             continue;
         };
@@ -2034,25 +2100,114 @@ pub(crate) fn take_derive(
     return Ok(None);
 }
 
-/// `path` names the standard trait at `std_path`: its last segment alone,
-/// or the whole path under `core` or `std`.
-fn names_std_trait(
-    path: &Path,
-    std_path: &[&str],
-) -> bool {
-    let segments = path.segments.iter().map(|it| &it.ident).vec();
-    let Some((name, _)) = std_path.split_last()
-    else {
-        return false;
-    };
-    return match segments.split_first() {
-        Some((only, [])) => path.leading_colon.is_none() && *only == name,
-        Some((root, rest)) => {
-            (*root == "core" || *root == "std")
-                && rest.len() == std_path.len()
-                && rest.iter().zip(std_path).all(|(it, name)| *it == name)
+const DERIVE: &str = "derive";
+
+/// What an annotated item may write itself once `without = FLAG` turns
+/// typekin's own off.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ItemAttr {
+    /// `#[repr(..)]`, in place of typekin's `#[repr(transparent)]`.
+    Repr,
+    /// `#[derive(Trait)]`, in place of typekin's impl.
+    Derive(StdTrait),
+}
+
+/// The lint attributes an annotated item takes.
+pub(crate) const LINT_ATTRIBUTES: [&str; 5] = [
+    "allow",
+    "deny",
+    "expect",
+    "forbid",
+    "warn",
+];
+
+/// Rejects every attribute of an annotated item that typekin does not
+/// handle: another macro or derive could change the type or build it
+/// without validation. The item takes doc comments, lint attributes, and
+/// what `owned` lists while its flag is off, each with the flag of
+/// typekin's own; its fields and variants take doc comments and `nested`.
+/// Runs after `take_derive` has consumed what typekin generates instead.
+pub(crate) fn check_attributes<F: Flag>(
+    item: &impl Hideable,
+    nested: &[&str],
+    owned: &[(ItemAttr, F)],
+    flags: Flags<F>,
+) -> syn::Result<()> {
+    for attribute in item.attrs() {
+        let path = attribute.path();
+        if path.is_ident("doc")
+            || LINT_ATTRIBUTES.iter().any(|it| path.is_ident(it))
+        {
+            continue;
         }
-        None => false,
+        if path.is_ident("repr") {
+            admit(attribute, ItemAttr::Repr, owned, flags)?;
+            continue;
+        }
+        if !path.is_ident(DERIVE) {
+            return unsupported(attribute);
+        }
+        let traits = attribute
+            .parse_args_with(Punctuated::<Path, Token![,]>::parse_terminated)?;
+        for written in &traits {
+            let Some(std) = StdTrait::of(written)
+            else {
+                return written.fail(format!(
+                    "typekin types do not support `#[derive({})]`",
+                    spelled(written),
+                ));
+            };
+            admit(written, ItemAttr::Derive(std), owned, flags)?;
+        }
+    }
+    for attribute in item.nested_attributes() {
+        let path = attribute.path();
+        if !path.is_ident("doc") && !nested.iter().any(|it| path.is_ident(it)) {
+            return unsupported(attribute);
+        }
+    }
+    return Ok(());
+}
+
+/// `attribute` is none typekin handles.
+fn unsupported(attribute: &Attribute) -> syn::Result<()> {
+    return attribute.fail(format!(
+        "typekin types do not support `#[{}]`",
+        spelled(attribute.path()),
+    ));
+}
+
+/// Accepts `attr`, written at `at`, where `owned` lists it and its flag is
+/// off.
+fn admit<F: Flag>(
+    at: &impl Spanned,
+    attr: ItemAttr,
+    owned: &[(ItemAttr, F)],
+    flags: Flags<F>,
+) -> syn::Result<()> {
+    let flag = owned
+        .iter()
+        .find(|(it, _)| *it == attr)
+        .map(|(_, flag)| *flag);
+    return match (flag, attr) {
+        (Some(flag), _) if !flags.has(flag) => Ok(()),
+        (Some(flag), ItemAttr::Repr) => at.fail(format!(
+            "typekin writes `#[repr(transparent)]`; `without = {}` lets the \
+            item write its own `#[repr]`",
+            flag.name(),
+        )),
+        (Some(flag), ItemAttr::Derive(std)) => at.fail(format!(
+            "typekin generates `{}`; `without = {}` lets the item derive it",
+            std.name(),
+            flag.name(),
+        )),
+        (None, ItemAttr::Repr) => {
+            at.fail("typekin types do not support `#[repr]`")
+        }
+        (None, ItemAttr::Derive(std)) => at.fail(format!(
+            "typekin types do not support `#[derive({})]`",
+            std.name(),
+        )),
     };
 }
 

@@ -172,6 +172,16 @@ const GRAMMAR: FlagGrammar = FlagGrammar {
     ],
 };
 
+/// What a text item may write itself, with the flag of typekin's own;
+/// `Copy` only for a `Copy` owner (`TextOwner::is_copy`).
+const ITEM_ATTRS: [(zz::ItemAttr, TextFlag); 5] = [
+    (zz::ItemAttr::Repr, TextFlag::Repr),
+    (zz::ItemAttr::Derive(zz::StdTrait::Clone), TextFlag::Clone),
+    (zz::ItemAttr::Derive(zz::StdTrait::Copy), TextFlag::Clone),
+    (zz::ItemAttr::Derive(zz::StdTrait::Debug), TextFlag::Debug),
+    (zz::ItemAttr::Derive(zz::StdTrait::Hash), TextFlag::Hash),
+];
+
 /// A text `valid` callback: `check`, a `fn(&str) -> bool`, or
 /// `check -> Reason`, a `fn(&str) -> Result<(), Reason>` with `Reason:
 /// Display`, whose reason the generated error carries and typekin's Serde
@@ -988,8 +998,16 @@ impl TextMaker {
             return field.ty.fail(shape_error);
         };
         Self::check_owner(owner, &mut cfg)?;
-        let default = zz::take_derive(&mut item.attrs, &zz::DEFAULT_TRAIT)?;
+        let default = zz::take_derive(&mut item.attrs, zz::StdTrait::Default)?;
         cfg.check_default(default.as_ref())?;
+        let owned = ITEM_ATTRS
+            .into_iter()
+            .filter(|(it, _)| {
+                owner.is_copy()
+                    || *it != zz::ItemAttr::Derive(zz::StdTrait::Copy)
+            })
+            .vec();
+        zz::check_attributes(&item, &zz::LINT_ATTRIBUTES, &owned, cfg.flags)?;
         zz::reject_needless_error(
             &cfg.error,
             cfg.has_validation(),

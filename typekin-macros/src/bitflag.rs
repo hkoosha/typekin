@@ -81,8 +81,8 @@ use crate::zmachinery::zz_methods_bitflag::{
     EnumSite,
     FlagSite,
     IterKind,
-    SERDE_FLAG_EXPECTED,
     SERDE_FLAGS_EXPECTED,
+    SERDE_FLAG_EXPECTED,
     SERDE_UNDECLARED_RAW,
     SERDE_UNKNOWN_NAME,
     SerdeRepr,
@@ -106,18 +106,18 @@ use crate::zmachinery::zz_values::{
     OpSpec,
 };
 use crate::{
+
     integral,
     marker_tree,
 };
 
-/// The whole bitflag expansion: the enum first, then its generated code.
 pub(crate) fn ekran(
     attr: Box<Cfg>,
     mut item: ItemEnum,
 ) -> syn::Result<TokenStream> {
     let attributes = derive_attributes(&attr);
 
-    reject_item_repr(&item)?;
+    zz::check_attributes(&item, &zz::LINT_ATTRIBUTES, &ITEM_ATTRS, attr.bit)?;
     let Some(repr) = attr.repr
     else {
         return item.span().fail("bitflag requires `repr = <numeric type>`");
@@ -245,17 +245,14 @@ fn lit_macro(
     };
 }
 
-/// The enum's representation is the `repr = TYPE` key; a `#[repr(..)]` on
-/// the enum fails at that attribute.
-fn reject_item_repr(item: &ItemEnum) -> syn::Result<()> {
-    return match item.attrs.iter().find(|it| it.path().is_ident("repr")) {
-        Some(attribute) => attribute.fail(
-            "bitflag sets the enum's representation from its arguments; \
-            write `repr = TYPE` there instead of `#[repr(..)]`",
-        ),
-        None => Ok(()),
-    };
-}
+/// What a bitflag enum may write itself, with the flag of typekin's own;
+/// its `#[repr]` and comparisons are always typekin's.
+const ITEM_ATTRS: [(zz::ItemAttr, BitFlag); 4] = [
+    (zz::ItemAttr::Derive(zz::StdTrait::Clone), BitFlag::Clone),
+    (zz::ItemAttr::Derive(zz::StdTrait::Copy), BitFlag::Copy),
+    (zz::ItemAttr::Derive(zz::StdTrait::Debug), BitFlag::Debug),
+    (zz::ItemAttr::Derive(zz::StdTrait::Hash), BitFlag::Hash),
+];
 
 /// Value text impls that bitflag emits itself; the nested integral never
 /// does.
@@ -1448,7 +1445,7 @@ impl Maker {
         // amount.
         let arithmetic = self.cfg.int.profile.arithmetic();
         let panics = self.cfg.int.validation.has_validation()
-            || crate::integral::compute::arithmetic_panics(arithmetic, op);
+            || integral::compute::arithmetic_panics(arithmetic, op);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(panics, Output::Unmarked);
         return quote! {
@@ -1834,7 +1831,7 @@ pub(crate) struct Cfg {
     settings: FlagSettings<BitFlag>,
     /// `value_name = Ident`: the value type's name.
     value_name: Option<Ident>,
-    pub(crate) hide_in: crate::zmachinery::zz_hide::HideIn,
+    pub(crate) hide_in: HideIn,
     /// `rt_path = PATH` (its tokens), forwarded to the value type.
     rt_path: Option<TokenStream>,
 }

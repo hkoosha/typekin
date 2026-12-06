@@ -3102,3 +3102,82 @@ mod wording {
         );
     }
 }
+
+#[cfg(test)]
+mod item_attributes {
+    use crate::integral::cfg::Cfg;
+    use crate::integral::maker::ekran;
+
+    /// The error of expanding `source`, which must fail at `at`.
+    fn error_at(
+        source: &str,
+        at: &str,
+    ) -> String {
+        let config = syn::parse_str::<Cfg>("konst = none");
+        assert!(config.is_ok(), "{source}");
+        let item = syn::parse_str::<syn::ItemStruct>(source);
+        assert!(item.is_ok(), "{source}");
+        let expansion = ekran(Box::new(config.unwrap()), item.unwrap());
+        let error = expansion.unwrap_err();
+        assert_eq!(
+            error.span().start().column,
+            source.find(at).unwrap(),
+            "{source}",
+        );
+        return error.to_string();
+    }
+
+    #[test]
+    fn rejects_an_attribute_typekin_does_not_handle() {
+        let source = "#[serde(transparent)] struct Port(u16);";
+        let error = error_at(source, "#[serde");
+        assert_eq!(
+            error, "typekin types do not support `#[serde]`",
+            "{source}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_derive_of_another_trait() {
+        let source = "#[derive(serde::Serialize)] struct Port(u16);";
+        let error = error_at(source, "serde");
+        assert_eq!(
+            error, "typekin types do not support `#[derive(serde::Serialize)]`",
+            "{source}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_derive_of_what_typekin_generates() {
+        let source = "#[derive(core::fmt::Debug)] struct Port(u16);";
+        let error = error_at(source, "core");
+        assert_eq!(
+            error,
+            "typekin generates `Debug`; `without = debug` lets the item \
+            derive it",
+            "{source}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_repr_beside_its_own() {
+        let source = "#[repr(C)] struct Port(u16);";
+        let error = error_at(source, "#[repr");
+        assert_eq!(
+            error,
+            "typekin writes `#[repr(transparent)]`; `without = repr` lets \
+            the item write its own `#[repr]`",
+            "{source}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_field_attribute_typekin_does_not_handle() {
+        let source = "struct Port(#[serde(skip)] u16);";
+        let error = error_at(source, "#[serde");
+        assert_eq!(
+            error, "typekin types do not support `#[serde]`",
+            "{source}",
+        );
+    }
+}

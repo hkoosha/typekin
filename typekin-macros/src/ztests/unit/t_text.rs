@@ -21,6 +21,24 @@ mod tests {
     }
 
     #[test]
+    fn rejects_a_derived_copy_on_an_owned_text() {
+        let input = "without = clone";
+        let source = "#[derive(Clone, Copy)] struct Slug(String);";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "typekin types do not support `#[derive(Copy)]`",
+            "{source}",
+        );
+        assert_eq!(
+            error.span().start().column,
+            source.find("Copy").unwrap(),
+            "{source}",
+        );
+    }
+
+    #[test]
     fn rejects_unknown_enforcement() {
         let input = "enforcement = loose";
         let parsed = syn::parse_str::<Cfg>(input);

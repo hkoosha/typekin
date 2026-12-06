@@ -77,6 +77,7 @@ use crate::zmachinery::zz_lib::{
     ErrorChoice,
     Failure,
     FnAttrs,
+    ItemAttr,
     Key,
     Konst,
     KonstFamily,
@@ -85,7 +86,9 @@ use crate::zmachinery::zz_lib::{
     Named as _,
     Output,
     Site,
+    StdTrait,
     Wording,
+    check_attributes,
     derive_attr,
     lint_scope,
     one_or_list,
@@ -122,10 +125,26 @@ const GRAMMAR: FlagGrammar = FlagGrammar {
 /// The item shape `packed` accepts.
 const SHAPE: &str = "`packed` needs a non-generic struct with named fields";
 
-/// A field's position attributes.
+/// A field's position attributes, the only ones besides doc comments: the
+/// fields become bits, so nothing else would reach the output.
 const BITS: &str = "bits";
 const BIT: &str = "bit";
+const POSITIONS: [&str; 2] = [
+    BITS,
+    BIT,
+];
 const POSITION: &str = "each field needs one `#[bits(..)]` or `#[bit(..)]`";
+
+/// What a packed record may write itself, with the flag of typekin's own;
+/// its `#[repr]`, `Clone`, and `Copy` are always typekin's.
+const ITEM_ATTRS: [(ItemAttr, PackedFlag); 6] = [
+    (ItemAttr::Derive(StdTrait::Debug), PackedFlag::Debug),
+    (ItemAttr::Derive(StdTrait::Eq), PackedFlag::Eq),
+    (ItemAttr::Derive(StdTrait::Hash), PackedFlag::Hash),
+    (ItemAttr::Derive(StdTrait::Ord), PackedFlag::Ord),
+    (ItemAttr::Derive(StdTrait::PartialEq), PackedFlag::Eq),
+    (ItemAttr::Derive(StdTrait::PartialOrd), PackedFlag::Ord),
+];
 
 /// The field type that takes one bit.
 const BOOL: &str = "bool";
@@ -190,6 +209,7 @@ pub(crate) fn ekran(
     let PackedItem(mut item) = item;
     let repr = cfg.repr()?;
     reject_generics(&item.generics, SHAPE)?;
+    check_attributes(&item, &POSITIONS, &ITEM_ATTRS, cfg.flags)?;
 
     let mut envelope = Envelope::new(&cfg.hide_in, &item, &item.vis);
     envelope.prepare(&mut item, None::<&marker_tree::Cfg>)?;
@@ -245,8 +265,12 @@ impl Hideable for PackedItem {
         return self.0.visibility_mut();
     }
 
-    fn attributes(&self) -> impl Iterator<Item = &Attribute> {
-        return Hideable::attributes(&self.0);
+    fn attrs(&self) -> &[Attribute] {
+        return self.0.attrs();
+    }
+
+    fn nested_attributes(&self) -> impl Iterator<Item = &Attribute> {
+        return self.0.nested_attributes();
     }
 
     fn rewrite_nested_visibility(&mut self) {
@@ -405,7 +429,8 @@ fn accessor_visibility(
     };
 }
 
-/// The field's one position attribute; anything but docs beside it fails.
+/// The field's one position attribute; `check_attributes` let only doc
+/// comments beside it.
 fn window_of(
     field: &syn::Field,
     repr: N,
@@ -413,15 +438,9 @@ fn window_of(
     let mut found = None;
     for attribute in &field.attrs {
         let path = attribute.path();
-        if path.is_ident("doc") {
-            continue;
-        }
         let single = path.is_ident(BIT);
         if !single && !path.is_ident(BITS) {
-            return attribute.fail(
-                "packed fields take only `#[bits(..)]`, `#[bit(..)]`, and \
-                doc comments",
-            );
+            continue;
         }
         if found.is_some() {
             return attribute.fail(POSITION);

@@ -58,16 +58,19 @@ use crate::zmachinery::zz_friend::{
 use crate::zmachinery::zz_hide::Envelope;
 use crate::zmachinery::zz_lib::{
     Check,
-    DEFAULT_TRAIT,
     Failure,
     FnAttrs,
+    ItemAttr,
     Konst,
+    LINT_ATTRIBUTES,
     Messages,
     NUMERIC_LINTS,
     Named as _,
     OnInvalid,
     Output,
+    StdTrait,
     Validation,
+    check_attributes,
     derive_attr,
     lint_scope,
     repr_transparent,
@@ -93,11 +96,30 @@ const UNSUPPORTED_FLOATS: [&str; 2] = [
     "f128",
 ];
 
+/// What an integral item may write itself, with the flag of typekin's own.
+const ITEM_ATTRS: [(ItemAttr, IntegralFlag); 9] = [
+    (ItemAttr::Repr, IntegralFlag::Repr),
+    (ItemAttr::Derive(StdTrait::Clone), IntegralFlag::Clone),
+    (ItemAttr::Derive(StdTrait::Copy), IntegralFlag::Copy),
+    (ItemAttr::Derive(StdTrait::Debug), IntegralFlag::Debug),
+    (ItemAttr::Derive(StdTrait::Eq), IntegralFlag::Eq),
+    (ItemAttr::Derive(StdTrait::Hash), IntegralFlag::Hash),
+    (ItemAttr::Derive(StdTrait::Ord), IntegralFlag::Ord),
+    (
+        ItemAttr::Derive(StdTrait::PartialEq),
+        IntegralFlag::PartialEq,
+    ),
+    (
+        ItemAttr::Derive(StdTrait::PartialOrd),
+        IntegralFlag::PartialOrd,
+    ),
+];
+
 pub(crate) fn ekran(
     mut attr: Box<Cfg>,
     mut item: ItemStruct,
 ) -> syn::Result<TokenStream> {
-    attr.derived_default = take_derive(&mut item.attrs, &DEFAULT_TRAIT)?;
+    attr.derived_default = take_derive(&mut item.attrs, StdTrait::Default)?;
     let target = IntegralTarget::new(item.ident.clone(), item.generics.clone());
     let attributes = declaration_attributes(&attr, &target);
     let field = value_field(&item)?;
@@ -107,6 +129,7 @@ pub(crate) fn ekran(
     attr.settle_version(raw, &field.ty)?;
     let storage = storage_plan(&mut attr, &target, raw, &field_visibility)?;
     value_privacy(&mut attr, &target, &storage, &field_visibility)?;
+    check_attributes(&item, &LINT_ATTRIBUTES, &ITEM_ATTRS, attr.flags)?;
     let storage_enum = storage.declaration(
         &attr.wide.konst.derive(quote! { ::core::clone::Clone }),
         &attr

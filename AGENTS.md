@@ -78,8 +78,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   a user chose (`Names`), and the defaults with today's spans and collision rule (`ResolvedNames`).
 - `src/zmachinery/zz_lib.rs`: shared name tables (`Named`, `parse_choice`), validation and construction emission
   (`Validation`, `Check`, `OnInvalid`, `unwrap_or_panic`), constness (`Konst`, `Konsts`), list parsing (`Key`,
-  `parse_inner`, and the `Site` table of the keys a site rejects), item-shape, `repr`, and function-removal (`Forward`,
-  `Form`, `Removals`) helpers.
+  `parse_inner`, and the `Site` table of the keys a site rejects), item-shape, item-attribute (`check_attributes`,
+  `take_derive`), `repr`, and function-removal (`Forward`, `Form`, `Removals`) helpers.
 - `src/zmachinery/zz_friend.rs`: the friend capability model (`Friend`, `Capability`) and protocol emission (`Protocol`,
   `emit_protocol`) that integral, float, bitflag, text, and `friends` share.
 - `src/zmachinery/zz_values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`,
@@ -314,9 +314,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   deeper (private → `pub(super)`), never widened. `self::`/`super::` paths in the configuration and item gain one level,
   except inside visibilities (`pub(in …)`): those stay as written, and each consumer re-anchors them where its item
   lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports use them as written). String literals are not
-  rewritten, so non-doc `"super::…"` strings are rejected. `get_raw` and a custom `_or_panic` need field access and are
-  rejected while hidden. `hide_in = none` restores the unhidden expansion exactly. Fn-local declarations cannot see
-  fn-local items from the module; that is rustc's error, not a typekin diagnostic.
+  rewritten; the attributes an item takes hold no paths in strings. `get_raw` and a custom `_or_panic` need field access
+  and are rejected while hidden. `hide_in = none` restores the unhidden expansion exactly. Fn-local declarations cannot
+  see fn-local items from the module; that is rustc's error, not a typekin diagnostic.
 - Integral `typekin` friends (`friend = typekin _(Source) -> Make`, also with `Math` or `Bit`) take a typekin integral
   source: `Make` skips each conjunct of the target's validation that the source's published domain implies (hidden
   per-conjunct `__TYPEKIN_IMPLIED_{n}` constants) and validates the rest; with `via Bar` the friend converts into `Bar`
@@ -334,6 +334,14 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   serializers and raw bits otherwise.
 - Unsupported attributes and combinations must produce a targeted macro diagnostic, not be ignored or silently
   downgraded.
+- An annotated item takes only the attributes typekin handles (integral and its entry points, float, text, bitflag,
+  packed, duration, bytes; `tree` and `friends` items are not checked). rustc hands typekin every attribute below its
+  own, and inert ones above it, as the item's attributes, so one shared check (`zz_lib::check_attributes`, after
+  `take_derive`) sees them all: doc comments and lint attributes (`allow`, `expect`, `warn`, `deny`, `forbid`) on the
+  item, its fields, and its variants (packed fields: doc comments and their position), and on the item `#[repr(..)]`
+  and `#[derive]` of a standard trait only where the family's `ITEM_ATTRS` row names the flag of typekin's own and that
+  flag is off (`without = clone` beside `#[derive(Clone)]`). Anything else, another macro's attribute or derive
+  included, is an error: it could reshape the type or build it without validation.
 - `packed` (and `hide_in` on it by default, exporting the record and its values struct) takes a non-generic named-field
   struct and an unsigned fixed-width `repr` (no `usize`). Fields are typed: `bool` takes one bit, a primitive integer
   exactly its width, and a typekin integer type (integral wrapper, bitflag value, packed record) any window that

@@ -2257,6 +2257,11 @@ mod tests {
     }
 
     #[test]
+    fn lint_attributes_are_accepted_on_the_item_and_its_field() {
+        assert_eq!(LintedDigit::MAX.raw(), 9);
+    }
+
+    #[test]
     fn validated_integral_has_no_make() {
         assert_no_associated_fn!(ValidatedWithoutMake, make);
     }

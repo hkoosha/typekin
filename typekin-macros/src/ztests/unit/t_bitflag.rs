@@ -539,8 +539,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "bitflag sets the enum's representation from its arguments; \
-            write `repr = TYPE` there instead of `#[repr(..)]`",
+            "typekin types do not support `#[repr]`",
             "{source}",
         );
         assert_eq!(error.span().start().column, 0, "{source}");

@@ -22,10 +22,7 @@ use syn::parse::{
 };
 use syn::{
     Attribute,
-    Expr,
     Fields,
-    Lit,
-    Meta,
     Visibility,
     parse_quote,
 };
@@ -195,53 +192,6 @@ fn rewrite_field_visibility(fields: &mut Fields) {
     }
 }
 
-/// Attribute strings are not rewritten (typekin cannot tell which strings are
-/// paths), so a `"super::…"` string would silently resolve one module lower.
-fn reject_super_strings<'a>(
-    attributes: impl IntoIterator<Item = &'a Attribute>
-) -> syn::Result<()> {
-    for attribute in attributes {
-        if attribute.path().is_ident("doc") {
-            continue;
-        }
-        let tokens = match &attribute.meta {
-            Meta::Path(_) => continue,
-            Meta::List(list) => list.tokens.clone(),
-            Meta::NameValue(name_value) => match &name_value.value {
-                Expr::Lit(literal) => quote! { #literal },
-                other => quote! { #other },
-            },
-        };
-        reject_super_strings_in(tokens)?;
-    }
-
-    return Ok(());
-}
-
-fn reject_super_strings_in(tokens: TokenStream) -> syn::Result<()> {
-    for token in tokens {
-        match token {
-            TokenTree::Group(group) => reject_super_strings_in(group.stream())?,
-            TokenTree::Literal(literal) => {
-                let Ok(Lit::Str(string)) =
-                    syn::parse2::<Lit>(quote! { #literal })
-                else {
-                    continue;
-                };
-                if string.value().starts_with("super::") {
-                    return string.span().fail(
-                        "\"super::…\" would resolve inside hide_in's module; \
-                        write a crate:: path or set hide_in = none",
-                    );
-                }
-            }
-            _ => {}
-        }
-    }
-
-    return Ok(());
-}
-
 /// `#[allow(unused_imports)] #visibility use #module::#name;`
 pub(crate) fn reexport(
     visibility: &impl ToTokens,
@@ -314,8 +264,10 @@ pub(crate) fn inner_visibility(declared: &Visibility) -> Visibility {
 pub(crate) trait Hideable: Parse + ToTokens {
     fn ident(&self) -> &Ident;
     fn visibility_mut(&mut self) -> &mut Visibility;
-    /// Its own and its fields' or variants' attributes.
-    fn attributes(&self) -> impl Iterator<Item = &Attribute>;
+    /// Its own attributes.
+    fn attrs(&self) -> &[Attribute];
+    /// Its fields' or variants' attributes.
+    fn nested_attributes(&self) -> impl Iterator<Item = &Attribute>;
     /// Re-anchors nested visibilities one module deeper: a struct's fields;
     /// an enum has none.
     fn rewrite_nested_visibility(&mut self);
@@ -330,11 +282,12 @@ impl Hideable for syn::ItemStruct {
         return &mut self.vis;
     }
 
-    fn attributes(&self) -> impl Iterator<Item = &Attribute> {
-        return self
-            .attrs
-            .iter()
-            .chain(self.fields.iter().flat_map(|field| &field.attrs));
+    fn attrs(&self) -> &[Attribute] {
+        return &self.attrs;
+    }
+
+    fn nested_attributes(&self) -> impl Iterator<Item = &Attribute> {
+        return self.fields.iter().flat_map(|field| &field.attrs);
     }
 
     fn rewrite_nested_visibility(&mut self) {
@@ -351,11 +304,12 @@ impl Hideable for syn::ItemEnum {
         return &mut self.vis;
     }
 
-    fn attributes(&self) -> impl Iterator<Item = &Attribute> {
-        return self
-            .attrs
-            .iter()
-            .chain(self.variants.iter().flat_map(|variant| &variant.attrs));
+    fn attrs(&self) -> &[Attribute] {
+        return &self.attrs;
+    }
+
+    fn nested_attributes(&self) -> impl Iterator<Item = &Attribute> {
+        return self.variants.iter().flat_map(|variant| &variant.attrs);
     }
 
     fn rewrite_nested_visibility(&mut self) {}
@@ -417,15 +371,14 @@ impl Envelope {
         };
     }
 
-    /// Hidden: rejects `"super::…"` attribute strings and re-anchors nested
-    /// visibilities. Always: expands the embedded tree.
+    /// Hidden: re-anchors nested visibilities. Always: expands the embedded
+    /// tree.
     pub(crate) fn prepare(
         &mut self,
         item: &mut impl Hideable,
         tree: Option<&impl EmbeddedTree>,
     ) -> syn::Result<()> {
         if self.is_hidden() {
-            reject_super_strings(item.attributes())?;
             item.rewrite_nested_visibility();
         }
         let anchored = self.is_hidden();

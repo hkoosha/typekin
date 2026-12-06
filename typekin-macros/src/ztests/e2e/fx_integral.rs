@@ -402,6 +402,11 @@ impl EncodedWithDisplay {
 #[derive(Copy, Clone)]
 pub(crate) struct IntegralWithCallerProvidedRepr(u8);
 
+/// Lint attributes stay on the item and its field.
+#[typekin::integral(domain = ..=9)]
+#[allow(dead_code)]
+pub(crate) struct LintedDigit(#[allow(unused)] u8);
+
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) struct OperatorOutput(pub(crate) u8);
 

@@ -366,9 +366,7 @@ mod item {
         let source = "struct Header { #[bit(0)] #[allow(unused)] on: bool }";
         let error = error(CONFIG, source);
         assert_eq!(
-            error,
-            "packed fields take only `#[bits(..)]`, `#[bit(..)]`, and doc \
-            comments",
+            error, "typekin types do not support `#[allow]`",
             "{source}",
         );
     }

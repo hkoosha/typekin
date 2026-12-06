@@ -122,6 +122,18 @@ const _: () = {
     }
 };
 
+/// What a bytes item may write itself, with the flag of typekin's own.
+const ITEM_ATTRS: [(zz::ItemAttr, BytesFlag); 5] = [
+    (zz::ItemAttr::Repr, BytesFlag::Repr),
+    (zz::ItemAttr::Derive(zz::StdTrait::Debug), BytesFlag::Debug),
+    (zz::ItemAttr::Derive(zz::StdTrait::Hash), BytesFlag::Hash),
+    (zz::ItemAttr::Derive(zz::StdTrait::Ord), BytesFlag::Ord),
+    (
+        zz::ItemAttr::Derive(zz::StdTrait::PartialOrd),
+        BytesFlag::Ord,
+    ),
+];
+
 /// The `with`/`without` grammar of a bytes configuration: its own flags
 /// only, no `konst_*` flags and no removals.
 const GRAMMAR: FlagGrammar = FlagGrammar {
@@ -378,7 +390,7 @@ impl BytesMaker {
             "bytes does not support generic structs",
         )?;
         let len = array_len(&item)?;
-        let default = zz::take_derive(&mut item.attrs, &zz::DEFAULT_TRAIT)?;
+        let default = zz::take_derive(&mut item.attrs, zz::StdTrait::Default)?;
         if let Some(derive) = &default
             && !cfg.callbacks.is_empty()
         {
@@ -388,6 +400,12 @@ impl BytesMaker {
                 `Default` by hand",
             );
         }
+        zz::check_attributes(
+            &item,
+            &zz::LINT_ATTRIBUTES,
+            &ITEM_ATTRS,
+            cfg.flags,
+        )?;
         zz::reject_needless_error(
             &cfg.error,
             !cfg.callbacks.is_empty() || cfg.flags.has(BytesFlag::FromStr),

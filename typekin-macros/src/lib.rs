@@ -41,6 +41,9 @@ mod ztests;
 ///
 /// - **Required item:** a tuple struct with exactly one primitive integer field.
 ///   Generic integral structs require that value field to be private.
+/// - **Item attributes:** doc comments, lint attributes, and the `#[repr]`
+///   and `#[derive]` typekin leaves to the item (below); any other attribute
+///   is an error.
 /// - All configuration arguments below are optional.
 ///
 /// # Configuration
@@ -96,7 +99,7 @@ mod ztests;
 /// `MarkerTreeRoot` seal stays generated, while its nodes are re-exported
 /// beside the annotated item.
 ///
-/// By default the item and its generated code live in a private module named
+/// By default, the item and its generated code live in a private module named
 /// `__` plus the snake-cased type name (`hide_in = MODULE` picks the name) and
 /// are re-exported at the call site, so the tuple constructor and a private
 /// field stay unreachable even from the defining module. `hide_in = none`
@@ -154,7 +157,7 @@ mod ztests;
 /// operation's output (`Self`, or the target of `produce`), and `None` for
 /// overflow, division by zero, and a result that fails validation alike.
 /// It takes every right-hand side its operator takes. `with = checked_all`
-/// adds a checked form to the operations that cannot fail too. Beside it
+/// adds a checked form to the operations that cannot fail too. Besides it
 /// there is one regular form: the trait impl where a trait exists (`a + b`,
 /// `-a`, `a += b`; there is no inherent `add()`), otherwise the named
 /// method (`pow()`, `ilog2()`), which keeps its own value type.
@@ -276,14 +279,14 @@ mod ztests;
 /// match as patterns (`match status { TIMEOUT => .., _ => .. }`); its other
 /// comparisons stay friend impls. Generic wrappers, whose derive would bound
 /// their parameters, and `Wrapping` storage under a const `==` compare with
-/// themselves through a hand-written impl and do not match constants.
+/// themselves through a handwritten impl and do not match constants.
 ///
 /// `_(Source) -> Within` constructs without validation once rustc has
 /// proven at compile time that every value of `Source` (an integral wrapper,
 /// a bitflag value type, or a primitive integer) lies in the domain; a
 /// failed proof is a compile error naming a counterexample. `Within` implies
 /// `Make`, converts through the source's raw value, and takes no explicit
-/// conversion. Sources publish what the proof reads unless
+/// conversion. Sources publish what the proofreads unless
 /// `without = within_source`; generic targets prove where they are
 /// instantiated, so `cargo build` reports their failures.
 ///
@@ -575,6 +578,16 @@ mod ztests;
 /// own; it is accepted only in `without`, and naming a function the type does
 /// not generate is an error. A profile body may remove functions too; a facet
 /// may not.
+///
+/// The item and its field take doc comments and lint attributes (`allow`,
+/// `expect`, `warn`, `deny`, `forbid`). `#[repr(..)]` and `#[derive]` of
+/// `Clone`, `Copy`, `Debug`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, or
+/// `Hash` replace typekin's own, so they need its flag off
+/// (`without = [clone, copy, repr]` beside `#[derive(Copy, Clone)]`).
+/// Every other attribute, another macro's included, is an error: typekin
+/// cannot see what it would make of the type, and a derived constructor
+/// (`Deserialize`) would skip validation. rustc hands typekin every
+/// attribute below its own, so the check sees them all.
 ///
 /// `#[derive(Default)]` written below the attribute is consumed: typekin
 /// generates `Default` itself as the primitive's default (`0`), built without
@@ -1113,6 +1126,10 @@ pub fn tree(
 /// # Inputs
 ///
 /// - **Required item:** a non-generic enum with only unit variants.
+/// - **Item attributes:** doc comments and lint attributes on the enum and
+///   its variants; the enum may also derive `Clone`, `Copy`, `Debug`, or
+///   `Hash` beside `without = clone`, `copy`, `debug`, or `hash`. Any other
+///   attribute is an error, as in [`integral`].
 /// - **Required argument:** `repr = TYPE`, the enum's numeric
 ///   representation; typekin writes the enum's `#[repr(TYPE)]`, so the enum
 ///   carries no `#[repr(..)]` of its own.
@@ -1171,6 +1188,10 @@ pub fn bitflag(
 ///   exactly one `#[bits(LO..HI)]`, `#[bits(LO..=HI)]`, or `#[bit(N)]`. Bit 0
 ///   is the least significant. Doc comments are the only other field
 ///   attributes.
+/// - **Item attributes:** doc comments and lint attributes on the record,
+///   which may also derive `Debug`, `PartialEq` and `Eq`, `Hash`, or
+///   `PartialOrd` and `Ord` where `debug`, `eq`, `hash`, or `ord` is off. Any
+///   other attribute is an error, as in [`integral`].
 /// - **Required argument:** `repr = u8 | u16 | u32 | u64 | u128`.
 /// - All other configuration arguments are optional.
 ///
@@ -1233,6 +1254,10 @@ pub fn packed(
 ///   one of the owners below, written unqualified: `String`, `Box<str>`,
 ///   `Arc<str>` (in scope from `std::sync` or `alloc::sync`), or
 ///   `&'static str`.
+/// - **Item attributes:** as in [`integral`]; the item may write
+///   `#[repr(..)]` and derive `Clone` (a `&'static str` text also `Copy`),
+///   `Debug`, or `Hash` beside `without = repr`, `clone`, `debug`, or
+///   `hash`. The comparisons are always typekin's.
 /// - All configuration arguments are optional.
 ///
 /// # Owners
@@ -1555,6 +1580,9 @@ pub fn text(
 ///
 /// - **Required item:** a non-generic tuple struct with exactly one
 ///   `[u8; N]` field, `N` an integer literal of at least 1.
+/// - **Item attributes:** as in [`integral`]; the item may write
+///   `#[repr(..)]` and derive `Debug`, `Hash`, `PartialOrd`, or `Ord` beside
+///   `without = repr`, `debug`, `hash`, or `ord`.
 /// - All configuration arguments are optional.
 ///
 /// # Configuration
@@ -1660,6 +1688,8 @@ pub fn bytes(
 /// - **Required item:** a non-generic tuple struct with exactly one private
 ///   `Duration` field (`Duration`, `core::time::Duration`, or
 ///   `std::time::Duration`).
+/// - **Item attributes:** as in [`integral`]; the item may write
+///   `#[repr(..)]` beside `without = repr` and derives nothing itself.
 /// - **Required argument:** `unit = nanos | micros | millis | secs | mins |
 ///   hours`.
 /// - All other configuration arguments are optional.

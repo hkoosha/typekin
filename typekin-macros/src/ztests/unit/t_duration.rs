@@ -200,12 +200,11 @@ mod expansion {
 
     #[test]
     fn rejects_a_derived_default_at_the_derive() {
-        let source = "#[derive(Debug, Default)] struct Timeout(Duration);";
+        let source = "#[derive(Default)] struct Timeout(Duration);";
         let error = expansion_error("unit = secs", source);
         assert_eq!(
             error.to_string(),
-            "a derived `Default` builds a zero `Duration` without validation; \
-            `duration` generates no `Default`",
+            "typekin types do not support `#[derive(Default)]`",
         );
         assert_eq!(
             error.span().start().column,
