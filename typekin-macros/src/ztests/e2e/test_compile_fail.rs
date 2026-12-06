@@ -66,6 +66,11 @@ mod literal_macros {
     }
 
     #[test]
+    fn lit_path_must_name_the_annotated_type() {
+        assert_rejected(&CHECKED, &LITERAL_PATH_OF_ANOTHER_TYPE);
+    }
+
+    #[test]
     fn literal_item_form_rejects_outer_generic_parameters() {
         assert_rejected(&CHECKED, &LITERAL_OUTER_GENERICS);
     }

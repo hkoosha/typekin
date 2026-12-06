@@ -10,7 +10,7 @@ export RUSTFLAGS := '-Zmacro-backtrace'
   just -l
 
 markdown:
-  rumdl fmt --deny-config-warnings --no-cache *.md &>/dev/null
+  rumdl fmt --deny-config-warnings --no-cache *.md
   rumdl fmt --deny-config-warnings --no-cache adr/*.md &>/dev/null
   just arena || true
 
@@ -65,6 +65,12 @@ init:
 rt-gen:
   for file in typekin-rt/src/zz_gen_*.rs; do : > "$file"; done
   TYPEKIN_RT_BLESS=1 cargo +nightly test --locked -p typekin-macros --lib ztests::unit::t_rt_gen
+
+words-export:
+  xscript/words_export.sh
+
+words-import:
+  xscript/words_import.sh
 
 [group("z")]
 z-expand it:

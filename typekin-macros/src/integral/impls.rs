@@ -920,7 +920,7 @@ impl Maker {
         &self,
         operator: &OpSpec,
         slot: &Slot,
-        name: &proc_macro2::Ident,
+        name: &Ident,
     ) -> TokenStream {
         let is_konst = self.rhs_konst(operator);
         let body = self.compute(OpRef::Checked {
@@ -1286,7 +1286,7 @@ impl Maker {
     }
 
     /// `PartialOrd<T>` for every `Rel` friend `T`, and for the wrapper itself
-    /// where its `==` is structural and it is no `Rel` friend.
+    /// where its `==` is structural, and it is no `Rel` friend.
     pub(crate) fn make_partial_ord(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::PartialOrd) {
             return TokenStream::new();

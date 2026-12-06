@@ -117,7 +117,7 @@ fn lossy_float_to_float_body(
 /// `as` saturates to `MIN`/`MAX` and maps NaN to zero. When `MAX` is
 /// exactly representable in the float, the round trip alone rejects every
 /// out-of-range value, NaN, and fractions (a saturated result only equals
-/// `r` when `r` is `MIN` or `MAX` itself). Otherwise `MAX` rounds up to
+/// `r` when `r` is `MIN` or `MAX` itself). Otherwise, `MAX` rounds up to
 /// `2^bits` (`2^(bits-1)` signed), which also needs the exclusive upper
 /// bound; `MIN` is a power of two and always exact. `usize` and `isize` get
 /// one variant per pointer width.

@@ -3366,7 +3366,7 @@ mod __my_flag {
                 return (bound, Some(bound));
             }
         }
-        pub struct IterValues {
+        struct IterValues {
             value: MyFlags,
             index: usize,
         }

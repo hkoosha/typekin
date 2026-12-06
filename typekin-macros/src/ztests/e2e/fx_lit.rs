@@ -99,6 +99,17 @@ pub struct Labeled<'a, T: ?Sized = (), const SPACE: u8 = 7>(u32)
 where
     T: 'a;
 
+pub mod placed {
+    /// A generic type whose literal names it by `lit_path`.
+    #[typekin::integral(
+        domain = 1..,
+        lit_path = crate::fx_lit::placed::Spaced,
+    )]
+    pub struct Spaced<'a, T: ?Sized = (), const GAP: u8 = 7>(u32)
+    where
+        T: 'a;
+}
+
 pub(crate) fn inferred<D: Direction>() -> Tagged<D> {
     return tagged!(const 3);
 }

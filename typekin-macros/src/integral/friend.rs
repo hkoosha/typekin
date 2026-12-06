@@ -368,7 +368,7 @@ impl Maker {
                     }
                 }
                 // A declared `_(Self) -> Rel` says what the derive does;
-                // its impls would overlap the derive.
+                // its impls would overlap to derive.
                 if builtin.is_target && builtin.structural_eq {
                     it.capabilities.retain(|capability| {
                         return Capability::of(capability)
@@ -616,7 +616,7 @@ impl Maker {
     }
 
     /// Whether `slot`'s `{Op}Rhs` impl can panic: its `form` can, or it
-    /// validates where nothing can fail but it has no `_proven` to skip
+    /// validates where nothing can fail, but it has no `_proven` to skip
     /// validation through. Only `Self` can be built directly, and the impl
     /// is not one of the target.
     pub(crate) fn rhs_panics(

@@ -3715,18 +3715,17 @@ mod __percent {
         if !(align_of::<Percent>() == align_of::<u8>()) {
             core::panic!("invalid integral storage alignment");
         };
-        pub(crate) type __TypekinWithinValue = (bool, u128);
-        pub(crate) type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
-        pub(crate) type __TypekinWithinForm<'a> =
-            (u128, &'a [__TypekinWithinPiece]);
-        pub(crate) enum __TypekinWithin {
+        type __TypekinWithinValue = (bool, u128);
+        type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
+        type __TypekinWithinForm<'a> = (u128, &'a [__TypekinWithinPiece]);
+        enum __TypekinWithin {
             Proven,
             Range(bool, u128),
             Domain(bool, u128),
             Budget(u128),
         }
-        pub(crate) const __TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
-        pub(crate) const fn __typekin_within_subset(
+        const __TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
+        const fn __typekin_within_subset(
             source: __TypekinWithinForm,
             target: __TypekinWithinForm,
             min: __TypekinWithinValue,
@@ -3955,7 +3954,7 @@ mod __percent {
             }
             return rest;
         }
-        pub(crate) const fn __typekin_within_gcd(
+        const fn __typekin_within_gcd(
             left: u128,
             right: u128,
         ) -> u128 {
@@ -3967,18 +3966,18 @@ mod __percent {
             }
             return left;
         }
-        pub(crate) struct __TypekinWithinText {
+        struct __TypekinWithinText {
             bytes: [u8; 512],
             len: usize,
         }
         impl __TypekinWithinText {
-            pub(crate) const fn new() -> Self {
+            const fn new() -> Self {
                 return Self {
                     bytes: [0; 512],
                     len: 0,
                 };
             }
-            pub(crate) const fn push(
+            const fn push(
                 &mut self,
                 text: &str,
             ) {
@@ -4010,7 +4009,7 @@ mod __percent {
                     index += width;
                 }
             }
-            pub(crate) const fn push_value(
+            const fn push_value(
                 &mut self,
                 value: __TypekinWithinValue,
             ) {
@@ -4034,7 +4033,7 @@ mod __percent {
                     self.len += 1;
                 }
             }
-            pub(crate) const fn as_str(&self) -> &str {
+            const fn as_str(&self) -> &str {
                 let (text, _) = self.bytes.split_at(self.len);
                 return match core::str::from_utf8(text) {
                     Ok(it) => it,
@@ -4060,20 +4059,18 @@ mod __percent {
             text.push(reason);
             core::panic!("{}", text.as_str());
         }
-        pub(crate) enum __TypekinRescaleHull {
+        enum __TypekinRescaleHull {
             Interval(u128, u128),
             Opaque,
             Holes,
             Point,
         }
-        pub(crate) enum __TypekinRescaleRound {
+        enum __TypekinRescaleRound {
             HalfAway,
             Floor,
             Ceil,
         }
-        pub(crate) const fn __typekin_rescale_bits(
-            value: (bool, u128)
-        ) -> u128 {
+        const fn __typekin_rescale_bits(value: (bool, u128)) -> u128 {
             if value.0 {
                 return 0u128.wrapping_sub(value.1);
             }
@@ -4090,8 +4087,8 @@ mod __percent {
                 (true, true) => left.1 > right.1,
             };
         }
-        pub(crate) type __TypekinRescalePiece = (u128, bool, u128, bool, u128);
-        pub(crate) const fn __typekin_rescale_hull(
+        type __TypekinRescalePiece = (u128, bool, u128, bool, u128);
+        const fn __typekin_rescale_hull(
             form: Option<(u128, &[__TypekinRescalePiece])>
         ) -> __TypekinRescaleHull {
             let (modulus, pieces) = match form {
@@ -4158,7 +4155,7 @@ mod __percent {
                 .wrapping_add(middle >> 64);
             return (high, middle << 64 | low & half);
         }
-        pub(crate) const fn __typekin_rescale_muldiv(
+        const fn __typekin_rescale_muldiv(
             left: u128,
             right: u128,
             divisor: u128,
@@ -4184,7 +4181,7 @@ mod __percent {
             return (quotient, remainder);
         }
         #[inline(always)]
-        pub(crate) const fn __typekin_rescale(
+        const fn __typekin_rescale(
             value: u128,
             source: (u128, u128),
             target: (u128, u128),
@@ -7597,20 +7594,18 @@ mod __digit {
         if !(align_of::<Digit>() == align_of::<u8>()) {
             core::panic!("invalid integral storage alignment");
         };
-        pub(crate) enum __TypekinRescaleHull {
+        enum __TypekinRescaleHull {
             Interval(u128, u128),
             Opaque,
             Holes,
             Point,
         }
-        pub(crate) enum __TypekinRescaleRound {
+        enum __TypekinRescaleRound {
             HalfAway,
             Floor,
             Ceil,
         }
-        pub(crate) const fn __typekin_rescale_bits(
-            value: (bool, u128)
-        ) -> u128 {
+        const fn __typekin_rescale_bits(value: (bool, u128)) -> u128 {
             if value.0 {
                 return 0u128.wrapping_sub(value.1);
             }
@@ -7627,8 +7622,8 @@ mod __digit {
                 (true, true) => left.1 > right.1,
             };
         }
-        pub(crate) type __TypekinRescalePiece = (u128, bool, u128, bool, u128);
-        pub(crate) const fn __typekin_rescale_hull(
+        type __TypekinRescalePiece = (u128, bool, u128, bool, u128);
+        const fn __typekin_rescale_hull(
             form: Option<(u128, &[__TypekinRescalePiece])>
         ) -> __TypekinRescaleHull {
             let (modulus, pieces) = match form {
@@ -7695,7 +7690,7 @@ mod __digit {
                 .wrapping_add(middle >> 64);
             return (high, middle << 64 | low & half);
         }
-        pub(crate) const fn __typekin_rescale_muldiv(
+        const fn __typekin_rescale_muldiv(
             left: u128,
             right: u128,
             divisor: u128,
@@ -7721,7 +7716,7 @@ mod __digit {
             return (quotient, remainder);
         }
         #[inline(always)]
-        pub(crate) const fn __typekin_rescale(
+        const fn __typekin_rescale(
             value: u128,
             source: (u128, u128),
             target: (u128, u128),

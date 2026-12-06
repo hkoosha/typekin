@@ -40,7 +40,7 @@ use crate::zmachinery::zz_values::{
     Width,
 };
 
-/// `(least bits, span)` of the hull `lo..=hi`, as the map takes it.
+/// `(least_bits, span)` of the hull `lo..=hi`, as the map takes it.
 fn hull_tokens((lo, hi): (Int, Int)) -> (Literal, Literal) {
     let span = hi.pattern().wrapping_sub(lo.pattern());
     return (
@@ -221,7 +221,7 @@ impl Maker {
             .collect();
     }
 
-    /// The source hull of `friend` at `width`, `(least bits, span)`: a
+    /// The source hull of `friend` at `width`, `(least_bits, span)`: a
     /// primitive's whole type, else what its published form gives, which
     /// fails to compile where the form is missing, has holes, or holds a
     /// single value.

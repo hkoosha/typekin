@@ -6974,18 +6974,17 @@ mod __byte {
         if !(align_of::<Byte>() == align_of::<u16>()) {
             core::panic!("invalid integral storage alignment");
         };
-        pub(crate) type __TypekinWithinValue = (bool, u128);
-        pub(crate) type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
-        pub(crate) type __TypekinWithinForm<'a> =
-            (u128, &'a [__TypekinWithinPiece]);
-        pub(crate) enum __TypekinWithin {
+        type __TypekinWithinValue = (bool, u128);
+        type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
+        type __TypekinWithinForm<'a> = (u128, &'a [__TypekinWithinPiece]);
+        enum __TypekinWithin {
             Proven,
             Range(bool, u128),
             Domain(bool, u128),
             Budget(u128),
         }
-        pub(crate) const __TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
-        pub(crate) const fn __typekin_within_subset(
+        const __TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
+        const fn __typekin_within_subset(
             source: __TypekinWithinForm,
             target: __TypekinWithinForm,
             min: __TypekinWithinValue,
@@ -7214,7 +7213,7 @@ mod __byte {
             }
             return rest;
         }
-        pub(crate) const fn __typekin_within_gcd(
+        const fn __typekin_within_gcd(
             left: u128,
             right: u128,
         ) -> u128 {
@@ -7226,18 +7225,18 @@ mod __byte {
             }
             return left;
         }
-        pub(crate) struct __TypekinWithinText {
+        struct __TypekinWithinText {
             bytes: [u8; 512],
             len: usize,
         }
         impl __TypekinWithinText {
-            pub(crate) const fn new() -> Self {
+            const fn new() -> Self {
                 return Self {
                     bytes: [0; 512],
                     len: 0,
                 };
             }
-            pub(crate) const fn push(
+            const fn push(
                 &mut self,
                 text: &str,
             ) {
@@ -7269,7 +7268,7 @@ mod __byte {
                     index += width;
                 }
             }
-            pub(crate) const fn push_value(
+            const fn push_value(
                 &mut self,
                 value: __TypekinWithinValue,
             ) {
@@ -7293,7 +7292,7 @@ mod __byte {
                     self.len += 1;
                 }
             }
-            pub(crate) const fn as_str(&self) -> &str {
+            const fn as_str(&self) -> &str {
                 let (text, _) = self.bytes.split_at(self.len);
                 return match core::str::from_utf8(text) {
                     Ok(it) => it,
@@ -10776,18 +10775,17 @@ mod __positive {
         if !(align_of::<Positive>() == align_of::<u16>()) {
             core::panic!("invalid integral storage alignment");
         };
-        pub(crate) type __TypekinWithinValue = (bool, u128);
-        pub(crate) type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
-        pub(crate) type __TypekinWithinForm<'a> =
-            (u128, &'a [__TypekinWithinPiece]);
-        pub(crate) enum __TypekinWithin {
+        type __TypekinWithinValue = (bool, u128);
+        type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
+        type __TypekinWithinForm<'a> = (u128, &'a [__TypekinWithinPiece]);
+        enum __TypekinWithin {
             Proven,
             Range(bool, u128),
             Domain(bool, u128),
             Budget(u128),
         }
-        pub(crate) const __TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
-        pub(crate) const fn __typekin_within_subset(
+        const __TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
+        const fn __typekin_within_subset(
             source: __TypekinWithinForm,
             target: __TypekinWithinForm,
             min: __TypekinWithinValue,
@@ -11016,7 +11014,7 @@ mod __positive {
             }
             return rest;
         }
-        pub(crate) const fn __typekin_within_gcd(
+        const fn __typekin_within_gcd(
             left: u128,
             right: u128,
         ) -> u128 {
@@ -11028,18 +11026,18 @@ mod __positive {
             }
             return left;
         }
-        pub(crate) struct __TypekinWithinText {
+        struct __TypekinWithinText {
             bytes: [u8; 512],
             len: usize,
         }
         impl __TypekinWithinText {
-            pub(crate) const fn new() -> Self {
+            const fn new() -> Self {
                 return Self {
                     bytes: [0; 512],
                     len: 0,
                 };
             }
-            pub(crate) const fn push(
+            const fn push(
                 &mut self,
                 text: &str,
             ) {
@@ -11071,7 +11069,7 @@ mod __positive {
                     index += width;
                 }
             }
-            pub(crate) const fn push_value(
+            const fn push_value(
                 &mut self,
                 value: __TypekinWithinValue,
             ) {
@@ -11095,7 +11093,7 @@ mod __positive {
                     self.len += 1;
                 }
             }
-            pub(crate) const fn as_str(&self) -> &str {
+            const fn as_str(&self) -> &str {
                 let (text, _) = self.bytes.split_at(self.len);
                 return match core::str::from_utf8(text) {
                     Ok(it) => it,
@@ -14678,18 +14676,17 @@ mod __score {
         if !(align_of::<Score>() == align_of::<u8>()) {
             core::panic!("invalid integral storage alignment");
         };
-        pub(crate) type __TypekinWithinValue = (bool, u128);
-        pub(crate) type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
-        pub(crate) type __TypekinWithinForm<'a> =
-            (u128, &'a [__TypekinWithinPiece]);
-        pub(crate) enum __TypekinWithin {
+        type __TypekinWithinValue = (bool, u128);
+        type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
+        type __TypekinWithinForm<'a> = (u128, &'a [__TypekinWithinPiece]);
+        enum __TypekinWithin {
             Proven,
             Range(bool, u128),
             Domain(bool, u128),
             Budget(u128),
         }
-        pub(crate) const __TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
-        pub(crate) const fn __typekin_within_subset(
+        const __TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
+        const fn __typekin_within_subset(
             source: __TypekinWithinForm,
             target: __TypekinWithinForm,
             min: __TypekinWithinValue,
@@ -14918,7 +14915,7 @@ mod __score {
             }
             return rest;
         }
-        pub(crate) const fn __typekin_within_gcd(
+        const fn __typekin_within_gcd(
             left: u128,
             right: u128,
         ) -> u128 {
@@ -14930,18 +14927,18 @@ mod __score {
             }
             return left;
         }
-        pub(crate) struct __TypekinWithinText {
+        struct __TypekinWithinText {
             bytes: [u8; 512],
             len: usize,
         }
         impl __TypekinWithinText {
-            pub(crate) const fn new() -> Self {
+            const fn new() -> Self {
                 return Self {
                     bytes: [0; 512],
                     len: 0,
                 };
             }
-            pub(crate) const fn push(
+            const fn push(
                 &mut self,
                 text: &str,
             ) {
@@ -14973,7 +14970,7 @@ mod __score {
                     index += width;
                 }
             }
-            pub(crate) const fn push_value(
+            const fn push_value(
                 &mut self,
                 value: __TypekinWithinValue,
             ) {
@@ -14997,7 +14994,7 @@ mod __score {
                     self.len += 1;
                 }
             }
-            pub(crate) const fn as_str(&self) -> &str {
+            const fn as_str(&self) -> &str {
                 let (text, _) = self.bytes.split_at(self.len);
                 return match core::str::from_utf8(text) {
                     Ok(it) => it,

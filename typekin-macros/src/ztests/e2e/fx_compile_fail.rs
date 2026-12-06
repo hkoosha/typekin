@@ -27,6 +27,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &FLOAT_FRIEND_OF_INTEGRAL,
             &LIFETIME_ESCAPE,
             &LITERAL_SAME_NAMED_TYPE,
+            &LITERAL_PATH_OF_ANOTHER_TYPE,
             &LITERAL_OUTER_GENERICS,
             &LITERAL_OUTSIDE_DOMAIN,
             &LITERAL_FLOAT_OUTSIDE_DOMAIN,
@@ -254,6 +255,22 @@ impl Port {
 pub fn wrong() -> Port {
     return net::port!(443);
 }
+"#,
+};
+
+pub(crate) const LITERAL_PATH_OF_ANOTHER_TYPE: Rejection = Rejection {
+    name: "lit_path_must_name_the_annotated_type",
+    expected: "mismatched types",
+    source: r#"
+pub mod net {
+    #[typekin::integral(
+        domain = 1..,
+        lit_path = crate::lit_path_must_name_the_annotated_type::Port,
+    )]
+    pub struct Port(u16);
+}
+
+pub struct Port(u16);
 "#,
 };
 

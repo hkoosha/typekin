@@ -15,9 +15,10 @@
 //! `macro_rules!` made path-addressable by a `use`; a `pub` type needs
 //! `#[macro_export]`, under a mangled name re-exported beside the type. A
 //! macro body names items unhygienically, so the expansion names the type as
-//! written (`Port`, resolved at the call site) unless `lit_path` gives a
-//! crate-relative path. A hidden guard method rejects a different type of the
-//! same name at the call site.
+//! written (`Port`, resolved at the call site), and a hidden guard method
+//! rejects a different type of the same name. With `lit_path` it names
+//! `$crate::…` instead, a check beside the type proves the path names it,
+//! and the export name follows the path (ADR 0057).
 
 use std::collections::BTreeSet;
 
@@ -156,10 +157,11 @@ const PRELUDE_MACROS: [&str; 39] = [
 /// One annotated type's literal macro.
 pub(crate) struct LitMacro {
     ty: Ident,
+    generics: Generics,
     name: Ident,
     /// The `#[macro_export]` name of a `pub` type's macro.
     exported: Option<Ident>,
-    guard: Ident,
+    anchor: Anchor,
     /// The type as the expansion names it: `Port` or `$crate::net::Port`.
     path: TokenStream,
     generic: bool,
@@ -175,6 +177,16 @@ pub(crate) struct LitMacro {
     /// The runtime constructor that turns the proof `constructor` returns
     /// into the value; `None` where `constructor` returns the value.
     build: Option<Ident>,
+}
+
+/// What ties the expansion to the annotated type.
+enum Anchor {
+    /// The type as written, resolved at the call site: the expansion calls
+    /// a guard method only this type has, so a same-named type fails.
+    Guard(Ident),
+    /// `lit_path`: the expansion names `$crate::…`, and a check beside the
+    /// type proves that the path names it.
+    Path(Path),
 }
 
 /// The literal macro's name: `lit_name`, else the snake-cased type name with
@@ -303,14 +315,21 @@ impl LitMacro {
         }
         let name = names.resolve(ty.clone(), BTreeSet::new()).get(LitMacroName);
 
-        let hash = hash_of(ty);
-        let exported = matches!(visibility, Visibility::Public(_))
-            .then(|| format_ident!("__typekin_{}_{}", name, hash));
-        let guard = format_ident!("__typekin_lit_{}", hash);
-        let path = match &lit.path {
-            Some(path) => crate_path(path)?,
-            None => ty.to_token_stream(),
+        let (anchor, path) = match &lit.path {
+            Some(path) => (Anchor::Path(path.clone()), crate_path(path)?),
+            None => {
+                let guard = format_ident!("__typekin_lit_{}", hash_of(ty));
+                (Anchor::Guard(guard), ty.to_token_stream())
+            }
         };
+        let exported = matches!(visibility, Visibility::Public(_)).then(|| {
+            return match &anchor {
+                Anchor::Path(path) => path_export(&name, path),
+                Anchor::Guard(_) => {
+                    format_ident!("__typekin_{}_{}", name.unraw(), hash_of(ty))
+                }
+            };
+        });
         let defaults = generics.params.iter().all(|it| match it {
             GenericParam::Lifetime(_) => true,
             GenericParam::Type(it) => it.default.is_some(),
@@ -319,9 +338,10 @@ impl LitMacro {
 
         return Ok(Self {
             ty: ty.clone(),
+            generics: generics.clone(),
             name,
             exported,
-            guard,
+            anchor,
             path,
             generic: !generics.params.is_empty(),
             defaults,
@@ -360,21 +380,50 @@ impl LitMacro {
         return &self.name;
     }
 
-    /// An inherent `impl` with the guard method the expansion calls.
+    /// What ties the expansion to this type, beside it: an inherent `impl`
+    /// (`impl_generics`, `ty`, `where_clause` its header) with the guard
+    /// method the expansion calls, or under `lit_path` the check that the
+    /// path names this type, a function in an anonymous constant that
+    /// returns its argument, a value of the path's type, as this type.
     pub(crate) fn guard(
         &self,
         impl_generics: impl ToTokens,
         ty: impl ToTokens,
         where_clause: impl ToTokens,
     ) -> TokenStream {
-        let guard = &self.guard;
-        return quote! {
-            impl #impl_generics #ty #where_clause {
-                #[doc(hidden)]
-                #[inline(always)]
-                pub const fn #guard(&self) {}
+        return match &self.anchor {
+            Anchor::Guard(guard) => quote! {
+                impl #impl_generics #ty #where_clause {
+                    #[doc(hidden)]
+                    #[inline(always)]
+                    pub const fn #guard(&self) {}
+                }
+            },
+            Anchor::Path(path) => {
+                let own = &self.ty;
+                let (impl_generics, ty_generics, where_clause) =
+                    self.generics.split_for_impl();
+                quote! {
+                    const _: () = {
+                        #[allow(dead_code)]
+                        fn names_the_type #impl_generics(
+                            it: #path #ty_generics,
+                        ) -> #own #ty_generics #where_clause {
+                            return it;
+                        }
+                    };
+                }
             }
         };
+    }
+
+    /// The guard call on `value`, the built value, where there is a guard.
+    fn guard_call(&self) -> Option<TokenStream> {
+        let Anchor::Guard(guard) = &self.anchor
+        else {
+            return None;
+        };
+        return Some(quote! { value.#guard(); });
     }
 
     /// The macro and the `use` that makes it path-addressable in its module.
@@ -525,7 +574,7 @@ impl LitMacro {
     ) -> TokenStream {
         let ty = &self.path;
         let constructor = &self.constructor;
-        let guard = &self.guard;
+        let guard = self.guard_call();
         let failure = self.failure();
         let proof = quote! {
             match #ty::#constructor($value) {
@@ -535,7 +584,7 @@ impl LitMacro {
         };
         let value = quote! {
             let value = #ty::#build(const { #proof });
-            value.#guard();
+            #guard
             value
         };
         return quote! {
@@ -561,12 +610,12 @@ impl LitMacro {
         &self,
         call: TokenStream,
     ) -> TokenStream {
-        let guard = &self.guard;
+        let guard = self.guard_call();
         let failure = self.failure();
         return quote! {
             match #call {
                 ::core::result::Result::Ok(value) => {
-                    value.#guard();
+                    #guard
                     value
                 }
                 ::core::result::Result::Err(_) => #failure,
@@ -605,9 +654,30 @@ fn crate_path(path: &Path) -> syn::Result<TokenStream> {
     return Ok(quote! { $crate #(:: #rest)* });
 }
 
-/// FNV-1a over the type name and its source location: deterministic, and
-/// distinct for same-named types in different modules of one crate, whose
-/// `#[macro_export]` names share the crate root.
+/// The export name of `name!` under a `lit_path` (checked by
+/// `crate_path`): `__typekin__` and the name, then `__` before each module
+/// of the path, so `crate::net::tcp::Port` exports `port!` as
+/// `__typekin__port__net__tcp`. A path names one type, so the name is
+/// unique in the crate, and it changes only when the path does.
+fn path_export(
+    name: &Ident,
+    path: &Path,
+) -> Ident {
+    let modules = path.segments.len() - 2;
+    let suffix = path
+        .segments
+        .iter()
+        .skip(1)
+        .take(modules)
+        .map(|it| format!("__{}", it.ident.unraw()))
+        .collect::<String>();
+    return format_ident!("__typekin__{}{}", name.unraw(), suffix);
+}
+
+/// FNV-1a over the type name and its source location, for a macro without
+/// `lit_path`: distinct for same-named types in different modules of one
+/// crate, whose `#[macro_export]` names share the crate root, and for their
+/// guards. The names change whenever the declaration moves.
 fn hash_of(ty: &Ident) -> String {
     let span = ty.span();
     let start = span.start();

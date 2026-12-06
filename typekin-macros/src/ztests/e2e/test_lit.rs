@@ -63,6 +63,14 @@ mod tests {
     }
 
     #[test]
+    fn generic_lit_path_takes_lifetime_and_const_arguments() {
+        let spaced: placed::Spaced<'static, str, 3> =
+            placed::spaced!(['static, str, 3] 6);
+
+        assert_eq!(spaced.raw(), 6);
+    }
+
+    #[test]
     fn unhidden_type_gets_the_same_macro() {
         let digit = digit!(9);
 

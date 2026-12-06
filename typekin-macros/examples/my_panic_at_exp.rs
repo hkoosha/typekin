@@ -3951,18 +3951,17 @@ mod __permille {
         if !(align_of::<Permille>() == align_of::<u16>()) {
             core::panic!("invalid integral storage alignment");
         };
-        pub(crate) type __TypekinWithinValue = (bool, u128);
-        pub(crate) type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
-        pub(crate) type __TypekinWithinForm<'a> =
-            (u128, &'a [__TypekinWithinPiece]);
-        pub(crate) enum __TypekinWithin {
+        type __TypekinWithinValue = (bool, u128);
+        type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
+        type __TypekinWithinForm<'a> = (u128, &'a [__TypekinWithinPiece]);
+        enum __TypekinWithin {
             Proven,
             Range(bool, u128),
             Domain(bool, u128),
             Budget(u128),
         }
-        pub(crate) const __TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
-        pub(crate) const fn __typekin_within_subset(
+        const __TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
+        const fn __typekin_within_subset(
             source: __TypekinWithinForm,
             target: __TypekinWithinForm,
             min: __TypekinWithinValue,
@@ -4191,7 +4190,7 @@ mod __permille {
             }
             return rest;
         }
-        pub(crate) const fn __typekin_within_gcd(
+        const fn __typekin_within_gcd(
             left: u128,
             right: u128,
         ) -> u128 {
@@ -4203,18 +4202,18 @@ mod __permille {
             }
             return left;
         }
-        pub(crate) struct __TypekinWithinText {
+        struct __TypekinWithinText {
             bytes: [u8; 512],
             len: usize,
         }
         impl __TypekinWithinText {
-            pub(crate) const fn new() -> Self {
+            const fn new() -> Self {
                 return Self {
                     bytes: [0; 512],
                     len: 0,
                 };
             }
-            pub(crate) const fn push(
+            const fn push(
                 &mut self,
                 text: &str,
             ) {
@@ -4246,7 +4245,7 @@ mod __permille {
                     index += width;
                 }
             }
-            pub(crate) const fn push_value(
+            const fn push_value(
                 &mut self,
                 value: __TypekinWithinValue,
             ) {
@@ -4270,7 +4269,7 @@ mod __permille {
                     self.len += 1;
                 }
             }
-            pub(crate) const fn as_str(&self) -> &str {
+            const fn as_str(&self) -> &str {
                 let (text, _) = self.bytes.split_at(self.len);
                 return match core::str::from_utf8(text) {
                     Ok(it) => it,

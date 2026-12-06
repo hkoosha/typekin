@@ -51,11 +51,12 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `items.rs` (inherent items), `forward.rs` (the emitter of the `core` forwards, integer and float, from their rows),
   `proof.rs` (closure-proof use and `prove`), `error.rs` (the error types of `error = Name`), `within.rs` (`Within`
   friends and the constants sources publish for them), `rescale.rs` (`Rescale` friends; their map and hull check,
-  `rescale_const.rs`, are compiled and emitted with their items private, as `src/domain/within_const.rs` is),
-  `float.rs` (the float-only `impl Maker` emitters: the float constants, domain-decided queries, exponent formatting,
+  `rescale_const.rs`, are compiled and emitted with their items private, as `src/domain/within_const.rs` is), `float.rs`
+  (the float-only `impl Maker` emitters: the float constants, domain-decided queries, exponent formatting,
   `Sum`/`Product`, `make_clamped`), `profile.rs` and `conv.rs` (the integral profile table `ProfileKind` and `PROFILES`,
   facet resolution, and operator-output conversion), and `cast.rs` (the bodies of the fallible `try_into_*` conversions:
-  round trip, sign, `2^bits` bounds per pointer width; the integral wrappers and the runtime's `TryIntoPrim` share them).
+  round trip, sign, `2^bits` bounds per pointer width; the integral wrappers and the runtime's `TryIntoPrim` share
+  them).
 - `src/text/`: `maker.rs` holds the text entry (`ekran`), its configuration, and its emitter (`TextMaker`);
   `constraints.rs` its declarative constraints (their parsing, character sets, and emitted scan); `owner.rs` its owners,
   `TextOwner`, with every capability that differs between them; and `methods.rs` its methods as one table (`TextSite`),
@@ -254,9 +255,12 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   snake-cased type (`lit_name` overrides; `without = lit_macro` removes it). `name!(v)` checks `v` in a block-level
   `const` item (reported by `cargo check`); `name!(const v)` uses an inline `const` block for generic contexts. Below
   `pub` the macro is a `macro_rules!` made path-addressable by a `use`; `pub` types export it with `#[macro_export]`
-  under a mangled name and re-export it beside the type (absolute paths to macro-expanded exports are rejected by
-  rustc). The expansion names the type as written unless `lit_path` gives a crate-relative path; a hidden guard method
-  rejects a different type of the same name. Names that are keywords or shadow prelude macros are rejected.
+  and re-export it beside the type (absolute paths to macro-expanded exports are rejected by rustc). The expansion
+  names the type as written, and a hidden guard method (`__typekin_lit_<hash>`) rejects a different type of the same
+  name; the export is then `__typekin_{name}_<hash>`, the hash of the declaration's location. With `lit_path` (a
+  crate-relative path) the expansion names `$crate::…`, a check beside the type proves the path names it (no guard),
+  and the export is `__typekin__{name}` plus `__{module}` per module of the path (ADR 0057). Names that are keywords or
+  shadow prelude macros are rejected.
 - Text gets one too (ADR 0053), by default where its whole validation is typekin's const code (a literal `domain` or
   declarative constraints) and `konst_text_access` is on; `valid` callbacks leave it off (explicit `with = lit_macro`:
   rustc reports a non-const callback), and `parsed` or `konst = none` with it is an error. `name!("lit")` is an
@@ -338,10 +342,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   packed, duration, bytes; `tree` and `friends` items are not checked). rustc hands typekin every attribute below its
   own, and inert ones above it, as the item's attributes, so one shared check (`zz_lib::check_attributes`, after
   `take_derive`) sees them all: doc comments and lint attributes (`allow`, `expect`, `warn`, `deny`, `forbid`) on the
-  item, its fields, and its variants (packed fields: doc comments and their position), and on the item `#[repr(..)]`
-  and `#[derive]` of a standard trait only where the family's `ITEM_ATTRS` row names the flag of typekin's own and that
-  flag is off (`without = clone` beside `#[derive(Clone)]`). Anything else, another macro's attribute or derive
-  included, is an error: it could reshape the type or build it without validation.
+  item, its fields, and its variants (packed fields: doc comments and their position), and on the item `#[repr(..)]` and
+  `#[derive]` of a standard trait only where the family's `ITEM_ATTRS` row names the flag of typekin's own and that flag
+  is off (`without = clone` beside `#[derive(Clone)]`). Anything else, another macro's attribute or derive included, is
+  an error: it could reshape the type or build it without validation.
 - `packed` (and `hide_in` on it by default, exporting the record and its values struct) takes a non-generic named-field
   struct and an unsigned fixed-width `repr` (no `usize`). Fields are typed: `bool` takes one bit, a primitive integer
   exactly its width, and a typekin integer type (integral wrapper, bitflag value, packed record) any window that

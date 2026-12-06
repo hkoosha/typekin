@@ -1967,7 +1967,7 @@ mod __label {
         }
         impl Label {
             #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_IMPLIED_0: bool = {
+            const __TYPEKIN_TEXT_IMPLIED_0: bool = {
                 if <DisplayName>::__TYPEKIN_TEXT_V1_LAX {
                     core::panic!(
                         "DisplayName uses enforcement = lax and publishes no domain; remove typekin"

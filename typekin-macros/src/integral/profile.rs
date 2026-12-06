@@ -700,7 +700,7 @@ impl Slots {
     }
 
     /// Whether facets build the slots of the operators that take a value.
-    /// Otherwise the root does, as it always does for shifts and unary
+    /// Otherwise, the root does, as it always does for shifts and unary
     /// operators.
     pub(crate) fn by_facets(&self) -> bool {
         return self.by_facets;

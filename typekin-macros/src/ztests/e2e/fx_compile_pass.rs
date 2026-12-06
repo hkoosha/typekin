@@ -57,6 +57,17 @@ pub fn percent() -> u8 {
 "#,
 };
 
+/// A `lit_path` literal's export is named after the path, not the
+/// declaration's location.
+pub(crate) const PATH_LITERAL_EXPORT: Case = Case {
+    name: "lit_path_exports_under_its_module_path",
+    source: r#"
+pub fn percent() -> u8 {
+    return literal_provider::__typekin__percent__net!(42).raw();
+}
+"#,
+};
+
 /// `konst_rt`: the runtime traits' impls are `const impl`, usable in
 /// constants and `const fn`s.
 pub(crate) const RUNTIME_CONST: Case = Case {
@@ -290,6 +301,7 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
         &LITERAL_CONSUMER,
         &cases(&[
             &PUBLIC_LITERAL,
+            &PATH_LITERAL_EXPORT,
             &WITHIN_OTHER_CRATE_SOURCE,
             &WITHIN_GENERIC_UNINSTANTIATED,
             &RT_WITHIN_GENERIC_UNINSTANTIATED,

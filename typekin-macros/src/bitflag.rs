@@ -81,8 +81,8 @@ use crate::zmachinery::zz_methods_bitflag::{
     EnumSite,
     FlagSite,
     IterKind,
-    SERDE_FLAGS_EXPECTED,
     SERDE_FLAG_EXPECTED,
+    SERDE_FLAGS_EXPECTED,
     SERDE_UNDECLARED_RAW,
     SERDE_UNKNOWN_NAME,
     SerdeRepr,
@@ -106,7 +106,6 @@ use crate::zmachinery::zz_values::{
     OpSpec,
 };
 use crate::{
-
     integral,
     marker_tree,
 };

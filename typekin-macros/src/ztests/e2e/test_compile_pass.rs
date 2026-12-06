@@ -15,6 +15,11 @@ mod tests {
     }
 
     #[test]
+    fn lit_path_exports_under_its_module_path() {
+        assert_compiles(&LITERAL, &PATH_LITERAL_EXPORT);
+    }
+
+    #[test]
     fn const_parameter_types_keep_their_generic_scope() {
         assert_compiles(&DEPENDENT, &CONST_PARAMETER_TYPES);
     }

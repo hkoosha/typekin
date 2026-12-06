@@ -81,7 +81,7 @@ impl Fold<'_> {
         };
     }
 
-    /// What stands before the type of an item taken by reference.
+    /// What stands before the type of item taken by reference.
     fn borrow(&self) -> Option<TokenStream> {
         return self.lifetime.map(|it| quote! { &#it });
     }

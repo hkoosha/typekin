@@ -1089,7 +1089,7 @@ mod __my_label {
         }
         impl MyLabel {
             #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_IMPLIED_0: bool = {
+            const __TYPEKIN_TEXT_IMPLIED_0: bool = {
                 if <MyStage>::__TYPEKIN_TEXT_V1_LAX {
                     core::panic!(
                         "MyStage uses enforcement = lax and publishes no domain; remove typekin"
