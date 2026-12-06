@@ -2338,7 +2338,7 @@ impl TextMaker {
                 let value = self.typekin_implied_value(friend);
                 let constant = quote! {
                     #[doc(hidden)]
-                    pub const #name: bool = #value;
+                    const #name: bool = #value;
                 };
                 let check = quote! { const _: bool = #ty::#name; };
                 return (constant, check);

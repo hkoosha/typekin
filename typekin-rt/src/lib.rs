@@ -63,6 +63,6 @@ pub mod num {
     clippy::unnecessary_literal_unwrap,
     reason = "`expect` on `None` is the panic, by design"
 )]
-pub const fn fail(message: &'static str) -> ! {
+pub(crate) const fn fail(message: &'static str) -> ! {
     match Option::<core::convert::Infallible>::None.expect(message) {}
 }

@@ -300,10 +300,21 @@ mod friends {
     }
 
     #[test]
-    fn implied_validation_is_skipped_across_owners() {
-        assert!(BoxLabel::__TYPEKIN_TEXT_IMPLIED_0, "StringTag");
-        assert!(BoxLabel::__TYPEKIN_TEXT_IMPLIED_1, "StaticTag");
-        assert!(!ArcLabel::__TYPEKIN_TEXT_IMPLIED_0, "len 1.. vs 2..");
+    fn implied_string_source_skips_validation_into_box_str() {
+        let outside = string_tag_outside("NOT A TAG!");
+
+        let label = BoxLabel::of(outside);
+
+        assert_eq!(label.as_str(), "NOT A TAG!");
+    }
+
+    #[test]
+    fn implied_static_source_skips_validation_into_box_str() {
+        let outside = static_tag_outside("NOT A TAG!");
+
+        let label = BoxLabel::of(outside);
+
+        assert_eq!(label.as_str(), "NOT A TAG!");
     }
 
     #[test]

@@ -14,7 +14,8 @@
 //!
 //! The subset check over two forms lives in `domain::within_const`, which
 //! typekin compiles (primitive sources, decided at expansion) and emits
-//! verbatim (wrapper sources, decided by rustc's const evaluator).
+//! with its items private (wrapper sources, decided by rustc's const
+//! evaluator; `rt::engines::WITHIN`).
 
 use std::collections::BTreeSet;
 use std::ops::Bound as Limit;
@@ -402,17 +403,9 @@ fn first_failure(verdicts: &[Option<String>; Width::COUNT]) -> Option<String> {
     };
 }
 
-/// The shared check's items (`domain::within_const`), verbatim, for a
-/// target's generated scope.
-pub(crate) fn emit_check() -> TokenStream {
-    return include_str!("within_const.rs")
-        .parse()
-        .expect("the shared check is valid Rust");
-}
-
-/// The panicking message helpers of generated proofs, beside
-/// [`emit_check`]: a static head with a counterexample appended, or a
-/// reason after a head (ADR 0035's `{static}: {context}`).
+/// The panicking message helpers of generated proofs, beside the shared
+/// check (`WITHIN.inline()`): a static head with a counterexample appended,
+/// or a reason after a head (ADR 0035's `{static}: {context}`).
 pub(crate) fn emit_messages() -> TokenStream {
     return quote! {
         const fn __typekin_within_refute(

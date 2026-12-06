@@ -4844,8 +4844,8 @@ pub mod flags {
     }
     /// The variants of a flag enum.
     pub struct IterItems<T> {
-        pub(crate) index: usize,
-        pub(crate) flag: ::core::marker::PhantomData<T>,
+        pub(super) index: usize,
+        pub(super) flag: ::core::marker::PhantomData<T>,
     }
     impl<T: FlagEnum> ::core::iter::Iterator for IterItems<T> {
         type Item = T;
@@ -4867,8 +4867,8 @@ pub mod flags {
     }
     /// The variants a value holds.
     pub struct IterFlags<T> {
-        pub(crate) value: T,
-        pub(crate) index: usize,
+        pub(super) value: T,
+        pub(super) index: usize,
     }
     impl<T: FlagSet> ::core::iter::Iterator for IterFlags<T> {
         type Item = T::Flag;
@@ -4895,8 +4895,8 @@ pub mod flags {
     }
     /// The variants a value holds, then its unknown bits.
     pub struct IterValues<T> {
-        pub(crate) value: T,
-        pub(crate) index: usize,
+        pub(super) value: T,
+        pub(super) index: usize,
     }
     impl<T: FlagSet> ::core::iter::Iterator for IterValues<T> {
         type Item = T;

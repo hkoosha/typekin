@@ -2,7 +2,7 @@
 //! `Counter`, `CoreFloat`, `FloatMath`) inline into the code a hand-written
 //! check gives, and a proven override into the bare operation. The runtime
 //! panics through `Option::expect` with the type's message
-//! (`typekin::rt::fail`), written out here; the probes that panic take their
+//! (the runtime's `fail`), written out here; the probes that panic take their
 //! caller's location (`#[track_caller]`, so the Rust ABI). The code stays safe
 //! (`unsafe_code = deny`) on primitive storage: the domains admit zero.
 
@@ -17,7 +17,7 @@ pub struct Turn(u16);
 #[typekin::float(domain = 0.0..=1.0, math = std, with = rt)]
 pub struct Share(f64);
 
-/// `Option::expect`'s panic with `message`, as `typekin::rt::fail` writes it.
+/// `Option::expect`'s panic with `message`, as the runtime's `fail` writes it.
 #[inline(always)]
 #[track_caller]
 fn fail(message: &'static str) -> ! {

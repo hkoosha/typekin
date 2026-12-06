@@ -1,10 +1,10 @@
 //! Renders the runtime's proof engines (`rt::engines`) into
 //! `typekin-rt/src/zz_gen_engines.rs`: each engine's file as a public
 //! module, its names renamed for the runtime (`Engine::runtime`), its
-//! `pub(crate)` items public, and the comments on its items as docs.
+//! public items `pub` and the rest private, and the comments on its items
+//! as docs.
 
 use proc_macro2::{
-    Delimiter,
     Group,
     Ident,
     TokenStream,
@@ -20,6 +20,7 @@ use crate::zmachinery::rt::engines::{
     Engine,
     RESCALE,
     WITHIN,
+    crate_visibility,
 };
 use crate::zmachinery::rt::render::traits::{
     HEADER,
@@ -108,7 +109,7 @@ fn item_name(
 }
 
 /// `tokens` with every public engine item renamed and made `pub`; the
-/// other `pub(crate)` items stay crate-private.
+/// other `pub(crate)` items become private.
 fn renamed(
     engine: &Engine,
     tokens: TokenStream,
@@ -125,15 +126,12 @@ fn renamed(
                 }));
             }
             TokenTree::Group(group) => {
-                let crate_only = group.delimiter() == Delimiter::Parenthesis
-                    && group.stream().to_string() == "crate"
-                    && matches!(
-                        result.last(),
-                        Some(TokenTree::Ident(it)) if it == "pub"
-                    );
-                let public = item_name(&trees, index + 1)
-                    .is_some_and(|it| engine.runtime(&it).is_some());
-                if crate_only && public {
+                if crate_visibility(result.last(), group) {
+                    let public = item_name(&trees, index + 1)
+                        .is_some_and(|it| engine.runtime(&it).is_some());
+                    if !public {
+                        result.pop();
+                    }
                     continue;
                 }
                 let stream = renamed(engine, group.stream());

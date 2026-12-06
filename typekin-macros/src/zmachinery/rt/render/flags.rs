@@ -323,16 +323,16 @@ fn flags_module() -> TokenStream {
         IterKind::Items,
         &items,
         quote! {
-            pub(crate) index: usize,
-            pub(crate) flag: ::core::marker::PhantomData<T>,
+            pub(super) index: usize,
+            pub(super) flag: ::core::marker::PhantomData<T>,
         },
         quote! { T: FlagEnum },
         quote! { T },
         quote! { T },
     );
     let value_fields = quote! {
-        pub(crate) value: T,
-        pub(crate) index: usize,
+        pub(super) value: T,
+        pub(super) index: usize,
     };
     let flags = iterator(
         IterKind::Flags,

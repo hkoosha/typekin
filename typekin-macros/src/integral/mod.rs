@@ -12,7 +12,7 @@ pub(crate) mod maker;
 pub(crate) mod profile;
 pub(crate) mod proof;
 pub(crate) mod rescale;
-// Emitted verbatim; typekin itself only reads hulls with it.
+// Emitted with its items private; only typekin's tests call it.
 #[allow(dead_code)]
 pub(crate) mod rescale_const;
 pub(crate) mod within;

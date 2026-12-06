@@ -7,7 +7,7 @@
 //! it publishes for `Within` (its API domain), read in an associated
 //! constant that rustc evaluates and that fails to compile where the form
 //! is missing or not one interval. The map itself is
-//! `integral::rescale_const`, emitted verbatim.
+//! `integral::rescale_const`, emitted with its items private.
 
 use proc_macro2::{
     Literal,
@@ -157,7 +157,7 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Emission
 
-    /// The map's helpers, verbatim (under `rt`, the runtime's, imported),
+    /// The map's helpers, private (under `rt`, the runtime's, imported),
     /// and the constants that force a non-generic target's wrapper sources
     /// to be proven during `cargo check`; a generic target proves them where
     /// its `make` is instantiated.
@@ -167,9 +167,7 @@ impl Maker {
         }
         let helpers = match self.ctx.cfg.rt.as_ref() {
             Some(rt) => RESCALE.imports(rt),
-            None => include_str!("rescale_const.rs")
-                .parse()
-                .expect("the rescale helpers are valid Rust"),
+            None => RESCALE.inline(),
         };
         let forced = (!self.target.has_generics()).then(|| {
             let target = self.target.ty();

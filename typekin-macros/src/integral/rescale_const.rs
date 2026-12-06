@@ -3,14 +3,16 @@
 // target's hull.
 //
 // Typekin compiles this file as a module, deciding at expansion whether a
-// form is one interval, and emits its text verbatim into the generated
-// scope of every target with a `Rescale` friend, where rustc's const
-// evaluator reads the forms wrapper sources publish and the map runs on
-// every call; `typekin-rt` holds it as `rt::rescale`, which `rt` targets
+// form is one interval, and emits its text, every item private, into the
+// generated scope of every target with a `Rescale` friend, where rustc's
+// const evaluator reads the forms wrapper sources publish and the map runs
+// on every call; `typekin-rt` holds it as `rt::rescale`, which `rt` targets
 // import (`rt::engines`). One implementation serves all, which shapes the
 // file: `//` comments only (those above items become the runtime's docs),
 // `::core` paths, no `use`, no edition-specific syntax, `__typekin`-prefixed
-// items, and stable `const fn` throughout.
+// items (the generated scope is the caller's module under
+// `hide_in = none`), `pub(crate)` for typekin's own use of the module (the
+// emitted copy drops it), and stable `const fn` throughout.
 //
 // Values are two's-complement bits in a `u128` (`value as u128` for every
 // primitive integer), so one implementation covers every integer type up

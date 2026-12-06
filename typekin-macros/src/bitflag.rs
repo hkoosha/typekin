@@ -1617,7 +1617,7 @@ impl Maker {
                 #flags
             }
 
-            pub struct IterValues {
+            struct IterValues {
                 value: #vl,
                 index: usize,
             }

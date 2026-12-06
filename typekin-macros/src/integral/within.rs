@@ -25,7 +25,6 @@ use syn::parse_quote;
 use crate::domain::within::{
     Form,
     Opaque,
-    emit_check,
     emit_messages,
     subset,
 };
@@ -629,7 +628,7 @@ impl Maker {
         let engine = match self.ctx.cfg.rt.as_ref() {
             Some(rt) => WITHIN.imports(rt),
             None => {
-                let check = emit_check();
+                let check = WITHIN.inline();
                 let messages = emit_messages();
                 quote! {
                     #check

@@ -48,7 +48,6 @@ use syn::{
 
 use crate::domain::within::{
     Opaque,
-    emit_check,
     emit_messages,
 };
 use crate::domain::within_const::__TYPEKIN_WITHIN_BUDGET;
@@ -59,6 +58,7 @@ use crate::integral::cfg::{
     NonZeroPolicy,
 };
 use crate::integral::maker::StoragePlan;
+use crate::zmachinery::rt::engines::WITHIN;
 use crate::zmachinery::zz_flags::{
     Flag,
     FlagGrammar,
@@ -1124,7 +1124,7 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let check = emit_check();
+        let check = WITHIN.inline();
         let messages = emit_messages();
         let non_zero = self.non_zero_proof();
         return quote! {

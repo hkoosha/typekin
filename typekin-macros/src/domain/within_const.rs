@@ -1,13 +1,16 @@
 // The subset check of `Within` proofs, over two forms (`domain::within`).
 //
 // Typekin compiles this file as a module, deciding primitive sources at
-// expansion, and emits its text verbatim into the generated scope of every
-// target with a `Within` friend, where rustc's const evaluator runs it on
-// the form the source publishes; `typekin-rt` holds it as `rt::within`,
-// which `rt` targets import (`rt::engines`). One implementation serves
-// all, which shapes the file: `//` comments only (those above items become
-// the runtime's docs), `::core` paths, no `use`, no edition-specific
-// syntax, `__typekin`-prefixed items, and stable `const fn` throughout.
+// expansion, and emits its text, every item private, into the generated
+// scope of every target with a `Within` friend, where rustc's const
+// evaluator runs it on the form the source publishes; `typekin-rt` holds
+// it as `rt::within`, which `rt` targets import (`rt::engines`). One
+// implementation serves all, which shapes the file: `//` comments only
+// (those above items become the runtime's docs), `::core` paths, no `use`,
+// no edition-specific syntax, `__typekin`-prefixed items (the generated
+// scope is the caller's module under `hide_in = none`), `pub(crate)` for
+// typekin's own use of the module (the emitted copy drops it), and stable
+// `const fn` throughout.
 //
 // Values are sign and magnitude, `(negative, magnitude)`, and zero is never
 // negative, so one implementation covers every integer type up to `u128`

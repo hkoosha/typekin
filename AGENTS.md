@@ -51,11 +51,11 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `items.rs` (inherent items), `forward.rs` (the emitter of the `core` forwards, integer and float, from their rows),
   `proof.rs` (closure-proof use and `prove`), `error.rs` (the error types of `error = Name`), `within.rs` (`Within`
   friends and the constants sources publish for them), `rescale.rs` (`Rescale` friends; their map and hull check,
-  `rescale_const.rs`, are compiled and emitted verbatim, as `src/domain/within_const.rs` is), `float.rs` (the float-only
-  `impl Maker` emitters: the float constants, domain-decided queries, exponent formatting, `Sum`/`Product`,
-  `make_clamped`), `profile.rs` and `conv.rs` (the integral profile table `ProfileKind` and `PROFILES`, facet
-  resolution, and operator-output conversion), and `cast.rs` (the bodies of the fallible `try_into_*` conversions: round
-  trip, sign, `2^bits` bounds per pointer width; the integral wrappers and the runtime's `TryIntoPrim` share them).
+  `rescale_const.rs`, are compiled and emitted with their items private, as `src/domain/within_const.rs` is),
+  `float.rs` (the float-only `impl Maker` emitters: the float constants, domain-decided queries, exponent formatting,
+  `Sum`/`Product`, `make_clamped`), `profile.rs` and `conv.rs` (the integral profile table `ProfileKind` and `PROFILES`,
+  facet resolution, and operator-output conversion), and `cast.rs` (the bodies of the fallible `try_into_*` conversions:
+  round trip, sign, `2^bits` bounds per pointer width; the integral wrappers and the runtime's `TryIntoPrim` share them).
 - `src/text/`: `maker.rs` holds the text entry (`ekran`), its configuration, and its emitter (`TextMaker`);
   `constraints.rs` its declarative constraints (their parsing, character sets, and emitted scan); `owner.rs` its owners,
   `TextOwner`, with every capability that differs between them; and `methods.rs` its methods as one table (`TextSite`),
@@ -105,7 +105,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   zero, types, folds per pointer width, normalizes, evaluates, and emits integer domains; `float.rs` types, normalizes,
   probes, and emits float domains; `closure.rs` proves operations closed over integer interval domains (closure proofs);
   `within.rs` reduces integer domains to residue-class forms for `Within` proofs, and `within_const.rs` holds their
-  subset check, which typekin both compiles and emits verbatim, so it stays plain stable `const fn` code.
+  subset check, which typekin both compiles and emits with its items private, so it stays plain stable `const fn` code.
 - `src/ztests/unit`: unit tests of what the public surface cannot show (diagnostics, crate-private analysis, and token
   details; see "Tests and verification").
 - `src/ztests/e2e`: the `e2e` integration-test target (`Cargo.toml` `[[test]]`, root `src/ztests/e2e/main.rs`) and the

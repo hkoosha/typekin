@@ -1,6 +1,6 @@
 //! `with = rt` beyond integers: a bitflag value's `FlagSet` defaults and a
 //! duration's `UnitDuration` defaults inline into the code a hand-written
-//! operation gives. Validation fails through `typekin::rt::fail`, written
+//! operation gives. Validation fails through the runtime's `fail`, written
 //! out here; the probes that panic take their caller's location. The code
 //! stays safe (`unsafe_code = deny`) on primitive storage.
 
@@ -24,7 +24,7 @@ pub enum SmallKind {
 #[typekin::duration(unit = secs, domain = 1..=60, with = rt)]
 pub struct Span(Duration);
 
-/// `Option::expect`'s panic with `message`, as `typekin::rt::fail` writes it.
+/// `Option::expect`'s panic with `message`, as the runtime's `fail` writes it.
 #[inline(always)]
 #[track_caller]
 fn fail(message: &'static str) -> ! {

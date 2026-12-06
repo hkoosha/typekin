@@ -15,7 +15,7 @@ pub mod within {
         Budget(u128),
     }
     /// The steps the walk may take: far below `long_running_const_eval`.
-    pub const BUDGET: u128 = 65_536;
+    const __TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
     /// Whether every member of `source` lies in `min..=max` and in `target`; a
     /// counterexample is the least member that does not.
     pub const fn subset(
@@ -53,7 +53,7 @@ pub mod within {
                 return Verdict::Budget(u128::MAX);
             }
         };
-        if steps > BUDGET {
+        if steps > __TYPEKIN_WITHIN_BUDGET {
             return Verdict::Budget(steps);
         }
         let mut least = ::core::option::Option::None;
@@ -278,7 +278,7 @@ pub mod within {
         }
         return rest;
     }
-    pub(crate) const fn __typekin_within_gcd(
+    const fn __typekin_within_gcd(
         left: u128,
         right: u128,
     ) -> u128 {
@@ -292,19 +292,19 @@ pub mod within {
     }
     /// A message assembled during const evaluation, which `panic!` takes as one
     /// `&str`.
-    pub(crate) struct __TypekinWithinText {
+    struct __TypekinWithinText {
         bytes: [u8; 512],
         len: usize,
     }
     impl __TypekinWithinText {
-        pub(crate) const fn new() -> Self {
+        const fn new() -> Self {
             return Self {
                 bytes: [0; 512],
                 len: 0,
             };
         }
         /// Appends `text`, dropping the characters that do not fit.
-        pub(crate) const fn push(
+        const fn push(
             &mut self,
             text: &str,
         ) {
@@ -337,7 +337,7 @@ pub mod within {
             }
         }
         /// Appends `value` in decimal.
-        pub(crate) const fn push_value(
+        const fn push_value(
             &mut self,
             value: Value,
         ) {
@@ -361,7 +361,7 @@ pub mod within {
                 self.len += 1;
             }
         }
-        pub(crate) const fn as_str(&self) -> &str {
+        const fn as_str(&self) -> &str {
             let (text, _) = self.bytes.split_at(self.len);
             return match ::core::str::from_utf8(text) {
                 ::core::result::Result::Ok(it) => it,
@@ -412,7 +412,7 @@ pub mod rescale {
         Ceil,
     }
     /// The two's-complement bits of a sign-magnitude value.
-    pub const fn bits(value: (bool, u128)) -> u128 {
+    const fn __typekin_rescale_bits(value: (bool, u128)) -> u128 {
         if value.0 {
             return 0u128.wrapping_sub(value.1);
         }
@@ -459,7 +459,8 @@ pub mod rescale {
             if __typekin_rescale_less(greatest, hi) {
                 greatest = hi;
             }
-            let gap = bits(hi).wrapping_sub(bits(lo));
+            let gap = __typekin_rescale_bits(hi)
+                .wrapping_sub(__typekin_rescale_bits(lo));
             let piece = match index {
                 0 => gap / modulus,
                 _ => gap / modulus + 1,
@@ -470,8 +471,8 @@ pub mod rescale {
             };
             index += 1;
         }
-        let least = bits(least);
-        let span = bits(greatest).wrapping_sub(least);
+        let least = __typekin_rescale_bits(least);
+        let span = __typekin_rescale_bits(greatest).wrapping_sub(least);
         if span == 0 {
             return Hull::Point;
         }
@@ -506,7 +507,7 @@ pub mod rescale {
     /// `2^64` multiply in a `u128`; otherwise the 256-bit product is divided bit
     /// by bit. A caller passes `divisor` and `right` as constants, so only one
     /// branch remains.
-    pub const fn muldiv(
+    const fn __typekin_rescale_muldiv(
         left: u128,
         right: u128,
         divisor: u128,
@@ -544,7 +545,8 @@ pub mod rescale {
         round: Round,
     ) -> u128 {
         let offset = value.wrapping_sub(source.0);
-        let (quotient, remainder) = muldiv(offset, target.1, source.1);
+        let (quotient, remainder) =
+            __typekin_rescale_muldiv(offset, target.1, source.1);
         let rest = source.1.wrapping_sub(remainder);
         let up = match round {
             Round::Floor => false,

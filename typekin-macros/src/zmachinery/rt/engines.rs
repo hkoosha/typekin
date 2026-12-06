@@ -1,12 +1,17 @@
 //! The runtime's proof engines (ADR 0051, phase 5): the `Within` subset
 //! check (`domain/within_const.rs`) and the `Rescale` arithmetic
 //! (`integral/rescale_const.rs`) as `typekin::rt::within` and
-//! `typekin::rt::rescale`. Typekin compiles each file and emits it verbatim
-//! into an inline target; the runtime holds it once, renamed (`runtime`),
-//! and an `rt` target imports it under the names the generated code uses
-//! (`imports`).
+//! `typekin::rt::rescale`. Typekin compiles each file and emits it, every
+//! item private, into an inline target (`inline`); the runtime holds it
+//! once, its public items renamed (`runtime`), and an `rt` target imports
+//! those under the names the generated code uses (`imports`).
 
-use proc_macro2::TokenStream;
+use proc_macro2::{
+    Delimiter,
+    Group,
+    TokenStream,
+    TokenTree,
+};
 use quote::{
     format_ident,
     quote,
@@ -22,7 +27,6 @@ pub(crate) struct Engine {
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) doc: &'static str,
     /// The file typekin compiles and emits.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) source: &'static str,
     /// The prefixes the runtime drops from the file's names, in order.
     prefixes: &'static [&'static str],
@@ -44,7 +48,6 @@ pub(crate) const WITHIN: Engine = Engine {
     prefixes: &[
         "__typekin_within_",
         "__TypekinWithin",
-        "__TYPEKIN_WITHIN_",
     ],
     exact: &[("__TypekinWithin", "Verdict")],
     public: &[
@@ -52,7 +55,6 @@ pub(crate) const WITHIN: Engine = Engine {
         "__TypekinWithinPiece",
         "__TypekinWithinForm",
         "__TypekinWithin",
-        "__TYPEKIN_WITHIN_BUDGET",
         "__typekin_within_subset",
         "__typekin_within_refute",
         "__typekin_within_explain",
@@ -74,9 +76,7 @@ pub(crate) const RESCALE: Engine = Engine {
         "__TypekinRescaleHull",
         "__TypekinRescaleRound",
         "__TypekinRescalePiece",
-        "__typekin_rescale_bits",
         "__typekin_rescale_hull",
-        "__typekin_rescale_muldiv",
         "__typekin_rescale",
     ],
 };
@@ -120,8 +120,15 @@ impl Engine {
         return result;
     }
 
+    /// The engine's items for an inline target's scope: its source, every
+    /// item private. The source's `pub(crate)` serves typekin's own use.
+    pub(crate) fn inline(&self) -> TokenStream {
+        let source = self.source.parse().expect("the engine is valid Rust");
+        return private(source);
+    }
+
     /// The engine's public items under the names the generated code uses,
-    /// for an `rt` target's scope in place of the verbatim copy.
+    /// for an `rt` target's scope in place of the inline copy.
     pub(crate) fn imports(
         &self,
         rt: &Rt,
@@ -138,4 +145,34 @@ impl Engine {
             use #module::{#(#items),*};
         };
     }
+}
+
+/// Whether `group`, after `previous`, completes a `pub(crate)`.
+pub(crate) fn crate_visibility(
+    previous: Option<&TokenTree>,
+    group: &Group,
+) -> bool {
+    return group.delimiter() == Delimiter::Parenthesis
+        && group.stream().to_string() == "crate"
+        && matches!(previous, Some(TokenTree::Ident(it)) if it == "pub");
+}
+
+/// `tokens` with every `pub(crate)` removed, at every depth.
+fn private(tokens: TokenStream) -> TokenStream {
+    let mut result = Vec::new();
+    for tree in tokens {
+        let TokenTree::Group(group) = tree
+        else {
+            result.push(tree);
+            continue;
+        };
+        if crate_visibility(result.last(), &group) {
+            result.pop();
+            continue;
+        }
+        let mut copy = Group::new(group.delimiter(), private(group.stream()));
+        copy.set_span(group.span());
+        result.push(TokenTree::Group(copy));
+    }
+    return result.into_iter().collect();
 }

@@ -55,6 +55,22 @@ pub(crate) struct ArcNote(Arc<str>);
 )]
 pub(crate) struct BoxLabel(Box<str>);
 
+/// A `StringTag` outside its constraints, as `unsafe` code may build one.
+pub(crate) fn string_tag_outside(text: &str) -> StringTag {
+    // SAFETY: `StringTag` is a transparent `String`; the value breaks only
+    // its constraints, which these tests probe.
+    return unsafe {
+        ::core::mem::transmute::<String, StringTag>(String::from(text))
+    };
+}
+
+/// A `StaticTag` outside its constraints, as `unsafe` code may build one.
+pub(crate) fn static_tag_outside(text: &'static str) -> StaticTag {
+    // SAFETY: `StaticTag` is a transparent `&'static str`; the value breaks
+    // only its constraints, which these tests probe.
+    return unsafe { ::core::mem::transmute::<&'static str, StaticTag>(text) };
+}
+
 /// A `&'static str` source into an `Arc<str>` target, and an `Arc<str>`
 /// source into a `String` target, both validated.
 #[typekin::text(
