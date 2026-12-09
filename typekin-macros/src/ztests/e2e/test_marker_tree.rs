@@ -186,8 +186,7 @@ mod associated_types {
     fn embedded_tree_bindings_resolve_in_the_owners_scope() {
         let cost: <Fast as Mode>::Cost = FastCost;
         let path: <Slow as Mode>::Cost = FastCost;
-        let in_place: <Quick as Pace>::Cost = FastCost;
 
-        assert_eq!((cost, path, in_place), (FastCost, FastCost, FastCost));
+        assert_eq!((cost, path), (FastCost, FastCost));
     }
 }

@@ -564,14 +564,6 @@ mod hiding {
     use super::*;
 
     #[test]
-    fn hide_in_none_keeps_private_accessors_usable_in_defining_module() {
-        let first = 0x12;
-        let second = 0x34;
-
-        assert_eq!(visible_secret_after(first, second), (first, second));
-    }
-
-    #[test]
     fn default_hiding_keeps_private_accessors_usable_in_defining_module() {
         let first = 0x56;
         let second = 0x78;

@@ -100,7 +100,7 @@ pub(crate) static BUILT: LazyLock<Checked> = LazyLock::new(|| {
 });
 
 // -------------------------------------------------------------------------
-// hide_in
+// Hiding
 
 pub(crate) const HIDDEN_TUPLE_CONSTRUCTION: Rejection = Rejection {
     name: "hidden_type_rejects_tuple_construction_in_defining_module",

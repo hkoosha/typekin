@@ -21,7 +21,7 @@ pub(crate) struct Around(i16);
 pub(crate) struct Tagged<T>(u32);
 
 /// A visible field keeps the default storage primitive.
-#[typekin::integral(domain = ..=100, hide_in = none)]
+#[typekin::integral(domain = ..=100)]
 pub(crate) struct Visible(pub(crate) u8);
 
 /// `storage = default` keeps the primitive where enum storage would be

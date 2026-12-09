@@ -78,6 +78,18 @@ pub struct BelowTen(u8);
 #[typekin::integral(domain = count_ones in {1}, without = domain_consts)]
 pub struct SingleBit(u16);
 
+/// The values with three to five binary digits above the leading one.
+#[typekin::integral(domain = ilog2 in 3..=5)]
+pub struct Magnitude(u16);
+
+/// Every value whose `ilog2` is not 0: zero has none, so it is admitted.
+#[typekin::integral(domain = ilog2 !in {0})]
+pub struct NotOne(u8);
+
+/// `!in` over a range complements `in` as `!in {..}` does: zero is admitted.
+#[typekin::integral(domain = ilog2 !in 1..=2)]
+pub struct OutsideTwoToSeven(u8);
+
 #[typekin::integral(domain = count_zeros in {16}, without = domain_consts)]
 pub struct SixteenZeros(usize);
 

@@ -248,12 +248,6 @@ mod access {
     }
 
     #[test]
-    fn hide_in_none_keeps_the_type_in_place() {
-        let visible = Visible::try_from_count(3).unwrap();
-        assert_eq!(visible.raw(), Duration::from_secs(3));
-    }
-
-    #[test]
     fn absent_without_flags() {
         assert_not_impl!(Millis: core::ops::Add<Millis>);
         assert_not_impl!(Millis: core::ops::Mul<u64>);
@@ -664,12 +658,6 @@ mod serialization {
             ],
             "Timeout: millis not in 1..=300_000: 300001",
         );
-    }
-
-    #[test]
-    fn module_beside_an_unhidden_type() {
-        let plain = PlainVisible(Duration::from_secs(7));
-        serde_test::assert_ser_tokens(&plain, &[Token::U64(7)]);
     }
 }
 

@@ -153,22 +153,6 @@ mod construction {
     }
 
     #[test]
-    fn hide_in_none_expands_in_place() {
-        let value = Open::from_bytes([
-            0xbe,
-            0xef,
-        ]);
-        assert_eq!(
-            open_field(&value),
-            [
-                0xbe,
-                0xef
-            ]
-        );
-        assert_eq!(value.to_string(), "beef");
-    }
-
-    #[test]
     fn derived_default_is_zero_bytes_of_any_length() {
         let value = Wide::default();
         assert_eq!(value.bytes(), &[0; 40]);

@@ -2170,6 +2170,109 @@ mod tests {
     }
 }
 
+/// The storage a profile selects: the value field's type, which a consumer
+/// cannot name, read from the unhidden expansion.
+#[cfg(test)]
+mod storage_type {
+    use quote::ToTokens as _;
+    use syn::{
+        Fields,
+        Item,
+        ItemStruct,
+    };
+
+    use crate::integral::cfg::Cfg;
+    use crate::integral::maker::ekran;
+    use crate::zmachinery::zz_hide::HideIn;
+
+    fn storage_of(
+        config: &str,
+        source: &str,
+    ) -> String {
+        let cfg = syn::parse_str::<Cfg>(config);
+        assert!(cfg.is_ok(), "{config}");
+        let mut cfg = cfg.unwrap();
+        cfg.hide_in = HideIn::Off;
+        let item = syn::parse_str::<ItemStruct>(source);
+        assert!(item.is_ok(), "{source}");
+        let item = item.unwrap();
+        let name = item.ident.clone();
+        let expansion = ekran(Box::new(cfg), item);
+        assert!(expansion.is_ok(), "{config}: {source}");
+        let file = syn::parse2::<syn::File>(expansion.unwrap());
+        assert!(file.is_ok(), "{config}: {source}");
+        let file = file.unwrap();
+        let target = file.items.iter().find_map(|item| {
+            return match item {
+                Item::Struct(item) if item.ident == name => Some(item),
+                _ => None,
+            };
+        });
+        assert!(target.is_some(), "{config}: {source}");
+        let Fields::Unnamed(fields) = &target.unwrap().fields
+        else {
+            panic!("{config}: {source}: the value field is not a tuple field");
+        };
+        return fields.unnamed[0].ty.to_token_stream().to_string();
+    }
+
+    #[test]
+    fn wrapping_profile_selects_wrapping_storage() {
+        let config = "konst = none, profile = wrapping {}";
+        let storage = storage_of(config, "struct Sequence(u8);");
+
+        assert_eq!(storage, ":: core :: num :: Wrapping < u8 >", "{config}");
+    }
+
+    #[test]
+    fn wrapping_non_zero_storage_wraps_the_non_zero_type() {
+        let config = "konst = none, profile = wrapping {}, with = non_zero";
+        let storage = storage_of(config, "struct Sequence(u8);");
+
+        assert_eq!(
+            storage,
+            ":: core :: num :: Wrapping < :: core :: num :: NonZeroU8 >",
+            "{config}"
+        );
+    }
+
+    #[test]
+    fn wrapping_point_keeps_wrapping_storage() {
+        let config = "konst = none, profile = [wrapping, point], produce = u8";
+        let storage = storage_of(config, "struct Point(u8);");
+
+        assert_eq!(storage, ":: core :: num :: Wrapping < u8 >", "{config}");
+    }
+
+    #[test]
+    fn last_wrapping_profile_selects_wrapping_storage() {
+        let config = "konst = none, profile = [circular {}, wrapping {}]";
+        let storage = storage_of(config, "struct Sequence(u8);");
+
+        assert_eq!(storage, ":: core :: num :: Wrapping < u8 >", "{config}");
+    }
+
+    #[test]
+    fn later_circular_profile_restores_primitive_storage() {
+        let config = "konst = none, profile = [wrapping {}, circular {}]";
+        let storage = storage_of(config, "struct Sequence(u8);");
+
+        assert_eq!(storage, "u8", "{config}");
+    }
+
+    #[test]
+    fn generic_wrapping_storage_wraps_the_non_zero_type() {
+        let config = "konst = none, domain = 2..=100, profile = wrapping {}";
+        let storage = storage_of(config, "struct Checked<T>(u32);");
+
+        assert_eq!(
+            storage,
+            ":: core :: num :: Wrapping < :: core :: num :: NonZeroU32 >",
+            "{config}"
+        );
+    }
+}
+
 #[cfg(test)]
 mod wording {
     use crate::integral::cfg::Cfg;

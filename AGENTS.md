@@ -85,7 +85,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `src/zmachinery/zz_values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`,
   `by_width`, `pointer_width_cfg`), interval-set (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name
   (`FnName`) metadata.
-- `src/zmachinery/zz_hide.rs`: `hide_in` parsing, path re-anchoring, and module wrapping.
+- `src/zmachinery/zz_hide.rs`: hiding (`HideIn`), path re-anchoring, and module wrapping.
 - `src/zmachinery/zz_lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
 - `src/zmachinery/zz_methods_duration.rs` (the operations of `duration` and the body of their `checked_*` forms),
   `src/zmachinery/zz_hex_bytes.rs` (the hex codec of `bytes`), and `src/zmachinery/zz_methods_bitflag.rs` (the value
@@ -192,15 +192,16 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   payload-free error is zero-sized. Each error has `message()` (const like `try_make`), `Display` (`message()`, then `:`
   and the value or reason), and `core::error::Error`, derives `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` as far as
   its payload allows (a float drops `Eq`, a foreign payload drops them all) and never `Hash`, and is declared beside the
-  item (outside the lint scope) and re-exported under `hide_in`. A path, another type, or a configuration that rejects
-  nothing is an error.
+  item (outside the lint scope) and re-exported from the hidden module. A path, another type, or a configuration that
+  rejects nothing is an error.
 - The integral `domain` is a set expression (`(1..12 | 87..) & !{10} & !mul(3)`) with no comparisons and no arithmetic;
   its EBNF grammar, the source of truth, is the module doc of `domain/syntax.rs`. Typekin parses it untyped, resolves it
   where the value type is known (`integral::maker::ekran`, `ekran_with`, `bitflag::Maker::ekran`), folds out-of-range
   constants per pointer width, and normalizes without ever adding a comparison. Domains admitting every value or none
   are errors. NonZero storage is inferred only from an exact zero probe, so validated construction never reaches the
   zero test of `NonZeroX::new` (or the debug-build zero test before `new_unchecked`); keep the probe and the emitter on
-  the same resolved tree.
+  the same resolved tree. The `ilog2` lens folds into ranges of the value at typing (ADR 0069), so no resolved node
+  carries it.
 - `refine = SET` (integral, fixed-profile entry points, bitflag's `integral = [..]`; floats, `text`, and `packed` reject
   it; it needs a `domain`) is the accepted domain, and `domain` is then the API domain (ADR 0041). Expansion checks that
   `refine` lies in `domain` at every pointer width with the shared `Form` subset check (`check_refines`) and fails with
@@ -245,9 +246,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   by default); the map is exact for every integer type up to `u128`/`i128` (a 256-bit product where a span exceeds 64
   bits). A target with `refine`, callbacks, or holes, and float sources and targets are errors. `Rescale` grants no
   `Make`.
-- `make_clamped` and `from_f64_clamped` (preset flags, ADR 0068) exist where the accepted domain is one interval at every
-  pointer width (floats: `ResolvedFloatDomain::interval`, NaN excluded; `from_f64_clamped` is integer-only), and nowhere
-  else. `nominal`, circular profiles, and bitflag value types have none. They build without validation behind a
+- `make_clamped` and `from_f64_clamped` (preset flags, ADR 0068) exist where the accepted domain is one interval at
+  every pointer width (floats: `ResolvedFloatDomain::interval`, NaN excluded; `from_f64_clamped` is integer-only), and
+  nowhere else. `nominal`, circular profiles, and bitflag value types have none. They build without validation behind a
   `debug_assert!`; float `make_clamped` panics on NaN, so `panic_at = nothing` leaves it out.
 - Every validated integral, float, and bitflag value type with a const `try_make` gets a literal macro named after the
   snake-cased type (`lit_name` overrides; `without = lit_macro` removes it). `name!(v)` checks `v` in a block-level
@@ -313,16 +314,18 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   value (integral and float `const fn raw(self) -> P`, a duration's `Duration`, bytes' `[u8; N]`, a `&'static str`
   text's `&'static str`), any other by reference (an owned text lends `&str`, `const` where its `as_str` is). Generated
   code and other typekin types read the value through it; there is no key that renames or removes it.
-- `hide_in` is on by default for `integral` (and its profile entry points), `text`, and the `bitflag` root: the item and
-  its generated code move into a private module (`__` + snake-cased name, or `hide_in = name`) that holds the item
-  first, then `use super::*` and the generated code, and `$vis use` re-exports the type (bitflag: enum and value type).
-  A private field is then unreachable even from the defining module. The item's visibility is re-anchored one level
-  deeper (private → `pub(super)`), never widened. `self::`/`super::` paths in the configuration and item gain one level,
-  except inside visibilities (`pub(in …)`): those stay as written, and each consumer re-anchors them where its item
-  lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports use them as written). String literals are not
-  rewritten; the attributes an item takes hold no paths in strings. `hide_in = none` restores the unhidden expansion
-  exactly. Fn-local declarations cannot see fn-local items from the module; that is rustc's error, not a typekin
-  diagnostic.
+- Hiding is always on for `integral` (and its profile entry points), float, `text`, the `bitflag` root, `packed`,
+  `duration`, and `bytes`, and no key configures it (ADR 0070): the item and its generated code move into a private
+  module (`__` + snake-cased name) that holds the item first, then `use super::*` and the generated code, and `$vis use`
+  re-exports the type (bitflag: enum and value type). A private field is then unreachable even from the defining module.
+  The item's visibility is re-anchored one level deeper (private → `pub(super)`), never widened. `self::`/`super::`
+  paths in the configuration and item gain one level, except inside visibilities (`pub(in …)`): those stay as written,
+  and each consumer re-anchors them where its item lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports
+  use them as written). String literals are not rewritten; the attributes an item takes hold no paths in strings.
+  `HideIn::Off`, the unhidden expansion, is reachable only from typekin's own tests: an unhidden private field lets the
+  defining module store a value outside the domain, which `_proven`, `_within`, the storages, and `unsafe_code = allow`
+  trust, so it is undefined behavior. Fn-local declarations cannot see fn-local items from the module; that is rustc's
+  error, not a typekin diagnostic.
 - Integral `typekin` friends (`friend = typekin _(Source) -> Make`, also with `Math` or `Bit`) take a typekin integral
   source: `Make` skips each conjunct of the target's validation that the source's published domain implies (hidden
   per-conjunct `__TYPEKIN_IMPLIED_{n}` constants) and validates the rest; with `via Bar` the friend converts into `Bar`
@@ -348,7 +351,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   standard trait only where the family's `ITEM_ATTRS` row names the flag of typekin's own and that flag is off
   (`without = clone` beside `#[derive(Clone)]`). Anything else, a `#[repr]` or another macro's attribute or derive
   included, is an error: it could reshape the type or build it without validation.
-- `packed` (and `hide_in` on it by default, exporting the record and its values struct) takes a non-generic named-field
+- `packed` (hidden, exporting the record and its values struct) takes a non-generic named-field
   struct and an unsigned fixed-width `repr` (no `usize`). Fields are typed: `bool` takes one bit, a primitive integer
   exactly its width, and a typekin integer type (integral wrapper, bitflag value, packed record) any window that
   provably holds it. Windows are proven, never masked: each wrapper field gets a constant rustc evaluates during
@@ -361,7 +364,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `with = non_zero` is opt-in: validation also rejects zero, and a constant proves some field excludes zero, so `make`
   cannot panic. Encodings are typekin built-ins (v1: natural only); no user codecs. Integral keys and flags are rejected
   with "`packed` does not support `KEY`".
-- `duration` (ADR 0047; `hide_in` by default) takes a non-generic tuple struct with one private `Duration` field and a
+- `duration` (ADR 0047; hidden) takes a non-generic tuple struct with one private `Duration` field and a
   required `unit`; `domain` is in counts of that unit over `u64`. For `mins` and `hours` the domain may not admit a
   count a `Duration` cannot hold, so `count * unit` never overflows. `try_make(Duration)` rejects a duration that is no
   whole number of units (never rounding); `try_from_count(u64)` validates the count. With `error = Name`, `try_make`
@@ -373,7 +376,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   they publish nothing without one), and `from_count_clamped` (`konst_value`, no flag) clamps a count into a domain that
   is one interval behind a `debug_assert!`: without a domain into the implicit bound, or every count; a domain with
   holes has none.
-- `bytes` (ADR 0048; `hide_in` by default) takes a non-generic tuple struct with one `[u8; N]` field;
+- `bytes` (ADR 0048; hidden) takes a non-generic tuple struct with one `[u8; N]` field;
   `fmt = hex_lower | hex_upper` chooses what `Debug`, `Display`, and human-readable Serde write, and reading accepts
   either case. Without `valid`, `from_bytes` is infallible; with it, `try_from_bytes` and every ingress (`FromStr`,
   Serde) run the callbacks. `Display` and `FromStr` never allocate. With `error = Name`, the constructors' error holds
@@ -443,11 +446,11 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `range` stops at the raw type's ends.
 - `counter` is `sequential` without `+`, `-`, and `Neg`, and its preset turns on the counter API (`COUNTER`: `FIRST`,
   `next`, `saturating_next`, `checked_next`; preset flags no `with` names), in a profile list beside the others;
-  circular profiles turn it off. `FIRST` is the least value of the validation's `Within` form at each pointer width, built
-  without validation; a validation without a form (callbacks) is an error. `next` is `self + 1`
-  with checked arithmetic whatever the profile's, validated, and fails as an operator does at each `panic_at` level; it
-  skips validation only when the domain is one interval up to the type's maximum at every width (`successor_closed`, a
-  sound over-approximation with exhaustive `u8`/`i8` tests). `saturating_next` returns `self` and `checked_next` returns
+  circular profiles turn it off. `FIRST` is the least value of the validation's `Within` form at each pointer width,
+  built without validation; a validation without a form (callbacks) is an error. `next` is `self + 1` with checked
+  arithmetic whatever the profile's, validated, and fails as an operator does at each `panic_at` level; it skips
+  validation only when the domain is one interval up to the type's maximum at every width (`successor_closed`, a sound
+  over-approximation with exhaustive `u8`/`i8` tests). `saturating_next` returns `self` and `checked_next` returns
   `None` where `next` fails; neither panics on a failure nor changes its signature with `panic_at` (ADR 0037). All three
   are const by `konst_value`, which makes the validating helpers const too.
 - `MIN`, `MAX`, and `DOMAIN` (flag `domain_consts`, on by default; ADR 0043) publish the domain on every integral,
@@ -696,7 +699,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   declare. Undeclared names leaves bind are inferred on their parent, bounded by the deepest common node of the bound
   leaves (unbounded when a value is not a tree leaf); a name is declared once per path. `type N = A <-> B` is pure
   sugar: `type N: Branch<N = Self>` plus both leaves. Embedded trees emit their items with the re-anchored declared
-  visibility (E0446 on bindings) and re-anchor binding paths unless `hide_in` already did.
+  visibility (E0446 on bindings) and re-anchor binding paths unless hiding already did.
 - Keep emitted names and ordering deterministic. Use the existing primitive metadata and naming helpers rather than
   duplicating type tables.
 - Names are types, not strings. Strongly prefer an enum for a family of names that logic compares, matches, stores, or
@@ -713,8 +716,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   tables that are themselves the single boundary table (zz_lit's keyword lists, float constants).
 - Every concept has one owner: a table row, an enum with one name table, or one emitter (ADR 0033). Emitters iterate the
   tables; never add a per-site list or order array beside one. To add
-  - a flag: a variant and its `FlagRow` (`preset_*` where only profiles decide it), plus the category lists it belongs to (`RESTRICTED_OPERATORS`,
-    `INT_ONLY_FLAGS`, …);
+  - a flag: a variant and its `FlagRow` (`preset_*` where only profiles decide it), plus the category lists it belongs
+    to (`RESTRICTED_OPERATORS`, `INT_ONLY_FLAGS`, …);
   - a constness group: a `Konsts` variant and its `KonstRow`;
   - a wrapper-wide key: a `Key` row, a `WrapperWide` field with its `parse_attr` arm, and a `REJECTIONS` row for each
     site that must reject it (a rejection is reported at the key);
@@ -729,7 +732,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `let seal = names.get(IntegralName::SealTrait);` rather than `format_ident!` or `fresh_ident`. The table keeps today's
   defaults, spans, and generic-parameter collision rule, and no logic compares a generated name; decisions use the key.
 - Every macro emits the annotated item first; every generated module, type, trait, impl, function, macro, constant, and
-  re-export follows it. Under `hide_in`, the private module comes first and the item is its first item.
+  re-export follows it. In the hidden expansion, the private module comes first and the item is its first item.
 - Follow the family-local entry-point shape: parse configuration and item, validate them, and emit the item and
   generated code through existing machinery. Integral may rewrite storage and append marker fields.
 - An emitter is a `&self` method that returns one generated trait or impl group, with its flag check as an early return.

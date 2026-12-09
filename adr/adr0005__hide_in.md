@@ -1,6 +1,6 @@
 # ADR 0005: `hide_in`: types live in a private module by default
 
-- Status: Accepted (implemented); custom `_or_panic` superseded by ADR 0067
+- Status: Accepted (implemented); custom `_or_panic` superseded by ADR 0067; `hide_in = name | none` superseded by ADR 0070
 - Date: 2026-11-04
 - Related: `src/zz_hide.rs`, `src/integral/maker.rs` (conflict errors), README "Hiding (`hide_in`)", AGENTS.md `hide_in`
   rule; ADR 0004 (float totality), ADR 0008 (friendship), ADR 0014 (`friends`/`constructor`)

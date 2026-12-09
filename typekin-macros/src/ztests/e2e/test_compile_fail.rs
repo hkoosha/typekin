@@ -7,7 +7,7 @@ use crate::fx_compile_fail::*;
 use crate::*;
 
 #[cfg(test)]
-mod hide_in {
+mod hiding {
     use super::*;
 
     #[test]

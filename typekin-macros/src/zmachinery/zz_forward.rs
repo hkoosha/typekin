@@ -700,12 +700,15 @@ pub(crate) const CORE_INT: &[CoreFwd] = {
             relief: Relief::AtLeast(2),
             ..read(FnName::Ilog, U32)
         },
-        CoreFwd {
-            panics: Panics::Twin(FnName::CheckedIlog2),
-            checked: CheckedForm::Row,
-            relief: Relief::AtLeast(1),
-            ..read(FnName::Ilog2, U32)
-        },
+        lens(
+            Int(L::Ilog2),
+            CoreFwd {
+                panics: Panics::Twin(FnName::CheckedIlog2),
+                checked: CheckedForm::Row,
+                relief: Relief::AtLeast(1),
+                ..read(FnName::Ilog2, U32)
+            },
+        ),
         CoreFwd {
             panics: Panics::Twin(FnName::CheckedIlog10),
             checked: CheckedForm::Row,

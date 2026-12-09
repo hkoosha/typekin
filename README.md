@@ -11,7 +11,7 @@ expected, Rust's `TryFrom` or `TryInto` is likely better suited.
 The generated code adds no runtime dependencies. Optimized assembly comparisons for covered integral and float
 operations verify that wrapper code matches primitive equivalents after inlining. The annotated type is re-exported
 where it is declared, so additional inherent implementations and derives remain available (see
-[Hiding](#hiding-hide_in)). Currently, Typekin provides:
+[Hiding](#hiding)). Currently, Typekin provides:
 
 - friendship protocols for capability-gated construction and operations;
 - integer newtypes with validation and generated conversions, mathematical operations, and bitwise operations;
@@ -350,9 +350,9 @@ check. `valid` callbacks are opaque to the proof except for 8-bit sources, whose
 the target's own validation. Generic targets prove where they are instantiated, so `cargo build`, not `cargo check`,
 reports their failures.
 
-## Hiding (`hide_in`)
+## Hiding
 
-By default, `integral` (and its profile entry points), `float`, `text`, `bitflag`, and `packed` place the annotated type
+`integral` (and its profile entry points), `float`, `text`, `bitflag`, and `packed` place the annotated type
 and everything generated for it in a private module and re-export the type (and a bitflag's value type or a packed
 record's values struct) where the macro was written. The tuple constructor and a private value field are then
 unreachable even from the defining module, so the only ways in are the generated, validating constructors.
@@ -371,13 +371,13 @@ fn main() {
 }
 ```
 
-- The module is `__` plus the snake-cased type name (`PageHeader` → `__page_header`); `hide_in = name` picks another.
-  `hide_in = none` keeps the type where it is, exactly as without the option.
+- The module is `__` plus the snake-cased type name (`PageHeader` → `__page_header`). Hiding cannot be turned off: code
+  that reached the field could store a value outside the domain, which the generated code trusts.
 - The module starts with `use super::*`, so callbacks, friend types, and private helpers of the defining module resolve
   as usual. `self::` and `super::` paths in the configuration and item are adjusted for the extra level; paths inside
   string literals are not, so a non-doc attribute string starting with `super::` is rejected.
 - A declaration inside a function body cannot see items declared in that function from the module; move them to module
-  level or use `hide_in = none`.
+  level.
 - Place additional `derive` attributes below the Typekin attribute. A derive written above it cannot reach the private
   field.
 
@@ -445,7 +445,8 @@ An unvalidated integral has raw `make`. Configuring `domain` or `valid` suppress
 `domain` is the set of accepted raw values, written as a set expression. Its parts are ranges (`2..=4`, `87..`, `..10`),
 listed values (`{5}`, `{1, 3, 7}`), multiples (`mul(3)`), predicates (`is_power_of_two`, `is_positive`, `is_negative`),
 and the values for which a pure integer function lies in a set (`abs in ..=1000`, `count_ones in {1}`,
-`rem_euclid(16) in {3}`) or outside it (`abs !in ..=1000`). Combine them with `!` (complement), `&` (intersection), `|`
+`rem_euclid(16) in {3}`, `ilog2 in 3..=5`) or outside it (`abs !in ..=1000`). Zero has no `ilog2`: it is in no
+`ilog2 in S` and in every `ilog2 !in S`. Combine them with `!` (complement), `&` (intersection), `|`
 (union), and parentheses. One precedence rule applies: `&` binds tighter than `|`, as in Rust, so `..5 | 10.. & ..20` is
 `..5 | (10.. & ..20)`. Wherever else two readings are possible, the domain is rejected and asks for parentheses: an `in`
 set is never followed by `|` or `&` (`abs in (..5 | 10..)` or `(abs in ..5) | 10..`, not `abs in ..5 | 10..`). `!` takes
@@ -802,7 +803,7 @@ pub struct PacketNumber<D: Direction>(u32);
 ## Floats - `#[typekin::float]`
 
 `float` takes the integral configuration (`konst`, `valid`, `domain`, `error`, `friend`, `with`, `without`, `produce`,
-`tree`, `hide_in`, and the `int` or `point` profile), adds `math`, and applies float semantics:
+`tree`, and the `int` or `point` profile), adds `math`, and applies float semantics:
 
 ```rust
 #[typekin::float(konst = none)]

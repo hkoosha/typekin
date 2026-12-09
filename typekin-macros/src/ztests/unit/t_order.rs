@@ -24,18 +24,39 @@ mod tests {
         return file.unwrap().items;
     }
 
+    fn integral_cfg(config: &str) -> crate::integral::cfg::Cfg {
+        let config = syn::parse_str::<crate::integral::cfg::Cfg>(config);
+        assert!(config.is_ok(), "{:?}", config.as_ref().err());
+        return config.unwrap();
+    }
+
+    fn integral_of(
+        config: crate::integral::cfg::Cfg,
+        source: &str,
+    ) -> Vec<Item> {
+        let item = syn::parse_str::<ItemStruct>(source);
+        assert!(item.is_ok(), "{source}");
+        return items_of(crate::integral::maker::ekran(
+            Box::new(config),
+            item.unwrap(),
+        ));
+    }
+
     fn integral(
         config: &str,
         source: &str,
     ) -> Vec<Item> {
-        let config = syn::parse_str::<crate::integral::cfg::Cfg>(config);
-        assert!(config.is_ok(), "{:?}", config.as_ref().err());
-        let item = syn::parse_str::<ItemStruct>(source);
-        assert!(item.is_ok(), "{source}");
-        return items_of(crate::integral::maker::ekran(
-            Box::new(config.unwrap()),
-            item.unwrap(),
-        ));
+        return integral_of(integral_cfg(config), source);
+    }
+
+    /// The expansion with hiding off, which no configuration selects.
+    fn unhidden_integral(
+        config: &str,
+        source: &str,
+    ) -> Vec<Item> {
+        let mut config = integral_cfg(config);
+        config.hide_in = crate::zmachinery::zz_hide::HideIn::Off;
+        return integral_of(config, source);
     }
 
     /// The items of the module `name`, which must be the first item.
@@ -82,17 +103,17 @@ mod tests {
 
     #[test]
     fn unhidden_integral_item_precedes_the_tree() {
-        let config = "konst = none, hide_in = none, tree = Unit { Byte }";
-        let items = integral(config, "pub struct Port(u16);");
+        let config = "konst = none, tree = Unit { Byte }";
+        let items = unhidden_integral(config, "pub struct Port(u16);");
 
         assert_struct(items.first(), "Port");
     }
 
     #[test]
     fn unhidden_integral_item_precedes_const_markers() {
-        let config = "konst = none, hide_in = none";
+        let config = "konst = none";
         let source = "pub struct Slot<const N: usize>(u16);";
-        let items = integral(config, source);
+        let items = unhidden_integral(config, source);
 
         assert_struct(items.first(), "Slot");
     }

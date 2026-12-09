@@ -560,7 +560,6 @@ impl Parse for Cfg {
                     return this.wording.parse_attr(key, rest);
                 }
                 Key::Friend => this.friends = parse_friends(rest)?,
-                Key::HideIn => this.hide_in = rest.parse()?,
                 Key::LitName | Key::LitPath => {
                     return this.lit.parse_attr(key, rest);
                 }

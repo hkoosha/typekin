@@ -81,6 +81,10 @@
 //!   set of the function's results, built like any other set but without
 //!   functions: `count_ones in {1}`, `rem_euclid(16) in {3, 5}`,
 //!   `abs in (..5 | 10..)`.
+//! - `ilog2 in 3..=5` (unsigned only): the values with that many binary
+//!   digits above the leading one, `8..=63`. Zero has no `ilog2`, so it lies
+//!   in no `ilog2 in S`, and in every complement of one (`ilog2 !in S`,
+//!   `ilog2 in !{3}`). Typing turns it into ranges of the value.
 //!
 //! Sets combine like Rust's `HashSet` operators:
 //!

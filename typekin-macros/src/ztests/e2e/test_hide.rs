@@ -1,4 +1,4 @@
-//! `hide_in`: types live in a private module and are re-exported; the
+//! Hiding: types live in a private module and are re-exported; the
 //! defining module keeps the generated API but not the tuple constructor.
 
 use std::marker::PhantomData;
@@ -44,14 +44,6 @@ mod tests {
         assert_eq!(meters.raw(), feet.raw());
         assert_eq!(size_of::<Length<Meters>>(), size_of::<u32>());
         let _: PhantomData<Feet> = PhantomData;
-    }
-
-    #[test]
-    fn named_module_hides_and_re_exports() {
-        let value = Renamed::make(7);
-
-        assert_eq!(value.raw(), 7);
-        assert_eq!(renamed_in_custom_module(1).raw(), 1);
     }
 
     #[test]
@@ -134,21 +126,5 @@ mod tests {
         let value = type_in_default_module(raw);
 
         assert_eq!(value.map(|it| it.into_inner()), Ok(raw.to_owned()));
-    }
-
-    #[test]
-    fn raw_none_names_a_module() {
-        let value = raw_none_in_none_module(4);
-
-        assert_eq!(value.raw(), 4);
-    }
-
-    #[test]
-    fn hide_in_none_keeps_the_item_in_the_defining_module() {
-        let raw = 5;
-        let exposed = exposed_from_constructor(raw);
-
-        assert_eq!(exposed_field(&exposed), raw);
-        assert_eq!(exposed.raw(), raw);
     }
 }

@@ -675,6 +675,9 @@ impl Shape {
             | LensKind::AbsDiff
             | LensKind::DivEuclid
             | LensKind::Isqrt => self.monotone(lens, node, operand)?,
+            LensKind::Ilog2 => {
+                unreachable!("ilog2 folds into value intervals")
+            }
         }
         return Ok(());
     }

@@ -113,14 +113,6 @@ pub(crate) struct RuntimeChecked([u8; 2]);
 #[derive(Default)]
 pub(crate) struct Wide([u8; 40]);
 
-#[typekin::bytes(hide_in = none, with = display)]
-pub(crate) struct Open([u8; 2]);
-
-/// The field, reachable from the defining module without `hide_in`.
-pub(crate) fn open_field(value: &Open) -> [u8; 2] {
-    return value.0;
-}
-
 /// Text written into a fixed buffer, so writing it allocates nothing.
 pub(crate) struct StackText {
     bytes: [u8; 128],

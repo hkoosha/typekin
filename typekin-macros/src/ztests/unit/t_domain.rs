@@ -386,6 +386,22 @@ mod tests {
     }
 
     #[test]
+    fn ilog2_in_emits_value_intervals() {
+        let source = "ilog2 in 3..=5";
+        let emitted = emitted(source, N::U032);
+
+        assert_eq!(emitted, "((it >= (8)) & (it <= (63)))", "{source}");
+    }
+
+    #[test]
+    fn ilog2_on_signed_is_rejected() {
+        let source = "ilog2 in ..3";
+        let error = resolve_error(source, N::I032);
+
+        assert_eq!(error, "ilog2 requires an unsigned operand");
+    }
+
+    #[test]
     fn abs_on_unsigned_is_rejected() {
         let source = "abs in ..=3";
         let error = resolve_error(source, N::U032);

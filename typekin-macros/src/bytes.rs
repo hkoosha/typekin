@@ -264,7 +264,6 @@ impl Parse for Cfg {
                 Key::Noun | Key::Message => {
                     return this.wording.parse_attr(key, rest);
                 }
-                Key::HideIn => this.hide_in = rest.parse()?,
                 Key::RtPath => rt_path = Some(rest.parse::<Path>()?),
                 Key::With => this.settings.parse(rest, true)?,
                 Key::Without => this.settings.parse(rest, false)?,

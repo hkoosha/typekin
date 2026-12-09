@@ -2,8 +2,8 @@
 //! names of the Rust 2024 prelude, the standard macros, and the `core`,
 //! `std`, and `alloc` crates: the generated code names each of them by its
 //! full path, so this file compiles only if no expansion resolves a bare
-//! prelude name. The default `hide_in` module re-imports the scope with
-//! `use super::*`, so the shadows reach both expansions.
+//! prelude name. The hidden module re-imports the scope with `use super::*`,
+//! so the shadows reach every expansion.
 
 use crate::*;
 
@@ -324,9 +324,6 @@ pub(crate) mod shadowed {
     #[typekin::integral(domain = 1..=200, storage = narrow)]
     pub(crate) struct Narrowed(u32);
 
-    #[typekin::integral(konst = none, hide_in = none, panic_at = nothing)]
-    pub(crate) struct Visible(i32);
-
     #[typekin::integral(
         konst = none,
         panic_at = nothing,
@@ -338,9 +335,6 @@ pub(crate) mod shadowed {
     pub(crate) struct Enumerated(u32);
 
     pub(crate) const FIVE: Score = score!(5);
-
-    #[typekin::integral(konst = none, hide_in = custom_hidden)]
-    pub(crate) struct Renamed(u8);
 
     #[typekin::tree(
         pub(crate) Direction {
@@ -447,7 +441,7 @@ pub(crate) mod shadowed {
         High = 2,
     }
 
-    #[typekin::bitflag(repr = u16, konst = nightly, hide_in = none)]
+    #[typekin::bitflag(repr = u16, konst = nightly)]
     pub(crate) enum Mode {
         Fast = 1,
         Safe = 2,
@@ -576,7 +570,7 @@ pub(crate) mod shadowed_text {
     )]
     pub(crate) struct Short(String);
 
-    #[typekin::text(konst = nightly, hide_in = none)]
+    #[typekin::text(konst = nightly)]
     #[derive(Default)]
     pub(crate) struct Plain(String);
 

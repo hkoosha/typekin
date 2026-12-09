@@ -95,11 +95,6 @@ pub(crate) struct Lazy(Duration);
 )]
 pub(crate) struct Tick(Duration);
 
-/// In place, without `hide_in`, with Serde: its module is declared beside
-/// it.
-#[typekin::duration(unit = secs, hide_in = none, with = serde)]
-pub(crate) struct Visible(Duration);
-
 /// The literal macro under another name; it publishes no domain
 /// constants.
 #[typekin::duration(
@@ -164,21 +159,5 @@ impl<'de> serde::Deserialize<'de> for MaybeTimeout {
         D: serde::Deserializer<'de>,
     {
         return timeout_serde::option::deserialize(deserializer).map(Self);
-    }
-}
-
-/// A plain `Duration` field in `Visible`'s format.
-#[derive(Debug, PartialEq)]
-pub(crate) struct PlainVisible(pub(crate) Duration);
-
-impl serde::Serialize for PlainVisible {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        return visible_serde::serialize(&self.0, serializer);
     }
 }

@@ -2234,7 +2234,6 @@ pub(crate) enum Key {
     Fmt,
     Forbid,
     Friend,
-    HideIn,
     Integral,
     Konst,
     Len,
@@ -2283,7 +2282,6 @@ impl Named for Key {
         (Self::Fmt, "fmt"),
         (Self::Forbid, "forbid"),
         (Self::Friend, "friend"),
-        (Self::HideIn, "hide_in"),
         (Self::Integral, "integral"),
         (Self::Konst, "konst"),
         (Self::Len, "len"),
@@ -2385,11 +2383,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Site::Nested,
         Key::Tree,
         "bitflag integral configuration does not support tree",
-    ),
-    (
-        Site::Nested,
-        Key::HideIn,
-        "hide_in belongs on the bitflag root, not in integral = [..]",
     ),
     (
         Site::Nested,

@@ -268,15 +268,6 @@ pub(crate) struct FastCost;
 )]
 struct TreeWithCost(u8);
 
-#[typekin::integral(
-    konst = none,
-    hide_in = none,
-    tree = pub(crate) Pace {
-        Quick { type Cost = self::FastCost; },
-    },
-)]
-struct TreeWithCostInPlace(u8);
-
 /// Reverses a flow twice through `Flow` bounds alone: it compiles only when
 /// `Rev` is declared as an involution.
 pub(crate) fn reverse_twice<D: Flow>(

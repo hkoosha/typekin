@@ -96,13 +96,6 @@ mod variants {
     }
 
     #[test]
-    fn in_place_declaration_reports_an_invalid_value() {
-        let raw = 10;
-        let made = InPlace::try_make(raw);
-        assert_eq!(made.err(), Some(InPlaceError::Invalid(raw)), "{raw}");
-    }
-
-    #[test]
     fn from_str_reports_an_invalid_value_with_the_parse_error() {
         let text = "70000";
         let parsed = text.parse::<Delay>();

@@ -1435,7 +1435,6 @@ impl Cfg {
                     );
                 }
             }
-            Key::HideIn => self.hide_in = rest.parse()?,
             Key::ValueName => self.value_name = Some(rest.parse()?),
             Key::Error => self.error = parse_error(rest)?,
             Key::RtPath => {

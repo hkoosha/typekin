@@ -24,7 +24,7 @@ pub(crate) struct Negative(i8);
 #[typekin::integral(domain = 1..=4_294_967_296)]
 pub(crate) struct Capacity(usize);
 
-#[typekin::integral(domain = 1..=9, hide_in = none)]
+#[typekin::integral(domain = 1..=9)]
 pub(crate) struct Tagged<T: ?Sized>(u8);
 
 #[typekin::integral(domain = 1..=9, unsafe_code = deny)]

@@ -44,26 +44,17 @@ mod tests {
     #[test]
     fn nongeneric_declaration_keeps_its_single_value_field() {
         let value = Untagged::make(23);
-        let raw = untagged_field(value);
 
-        assert_eq!(raw, 23, "{value:?}");
+        assert_eq!(value.raw(), 23, "{value:?}");
+        assert_eq!(size_of::<Untagged>(), size_of::<u32>());
+        assert_eq!(align_of::<Untagged>(), align_of::<u32>());
     }
 
     #[test]
-    fn mixed_parameters_preserve_tuple_field_order() {
+    fn mixed_parameters_keep_transparent_layout() {
         let value = CollisionTagged::make(23);
-        let (raw, one, two, three, four, five, six, nine) =
-            collision_tagged_fields(value);
-        let raw: u16 = raw;
-        let _: PhantomData<&()> = one;
-        let _: PhantomData<NotTraits> = two;
-        let _: PhantomData<NotTraits> = three;
-        let _: PhantomData<NotTraits> = four;
-        let _: PhantomData<NotTraits> = five;
-        let _: PhantomData<NotTraits> = six;
-        let _: PhantomData<str> = nine;
 
-        assert_eq!(raw, 23);
+        assert_eq!(value.raw(), 23);
         assert_eq!(size_of::<CollisionTagged>(), size_of::<u16>());
         assert_eq!(align_of::<CollisionTagged>(), align_of::<u16>());
     }
@@ -82,11 +73,8 @@ mod tests {
     #[test]
     fn unsized_markers_keep_transparent_layout() {
         let value = Tagged::<str>::make(42);
-        let (raw, marker) = tagged_fields(value);
-        let raw: u32 = raw;
-        let _: PhantomData<str> = marker;
 
-        assert_eq!(raw, 42);
+        assert_eq!(value.raw(), 42);
         assert_eq!(size_of::<Tagged<str>>(), size_of::<u32>());
         assert_eq!(align_of::<Tagged<str>>(), align_of::<u32>());
     }
@@ -96,9 +84,7 @@ mod tests {
         let result = Positive::<NotTraits>::try_make(7);
         assert!(result.is_ok());
         let value = result.unwrap();
-        let storage: core::num::NonZeroU16 = positive_storage(value);
 
-        assert_eq!(storage.get(), 7);
         assert_eq!(value.raw(), 7);
         assert_eq!(size_of::<Option<Positive<NotTraits>>>(), size_of::<u16>());
         assert_eq!(align_of::<Positive<NotTraits>>(), align_of::<u16>());
@@ -109,10 +95,8 @@ mod tests {
         let maximum = Wrapped::<NotTraits>::make(u8::MAX);
         let one = Wrapped::<NotTraits>::make(1);
         let result = maximum + one;
-        let storage: core::num::Wrapping<u8> = wrapped_storage(result);
 
         assert_eq!(result.raw(), 0);
-        assert_eq!(storage.0, 0);
         assert_eq!(size_of_val(&result), size_of::<u8>());
         assert_eq!(align_of_val(&result), align_of::<u8>());
     }
@@ -128,10 +112,7 @@ mod tests {
     #[test]
     fn combined_storage_retains_raw_api_and_layout() {
         let value = STABLE_CHECKED;
-        let storage: core::num::Wrapping<core::num::NonZeroU32> =
-            checked_storage(value);
 
-        assert_eq!(storage.0.get(), 4);
         assert_eq!(value.raw(), 4);
         assert_eq!(size_of_val(&value), size_of::<u32>());
         assert_eq!(align_of_val(&value), align_of::<u32>());

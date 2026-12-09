@@ -24,10 +24,6 @@ pub(crate) struct Revision(usize);
 #[typekin::version(supported = 1..=2, current = 1, with = from_str)]
 pub(crate) struct ParsedVersion(u32);
 
-/// Without `hide_in`: the error is declared beside the item.
-#[typekin::version(supported = ..=3, current = 3, hide_in = none)]
-pub(crate) struct Unhidden(u64);
-
 /// The constants of a version, evaluated by rustc.
 pub(crate) const CURRENT_IS_SUPPORTED: bool =
     FormatVersion::CURRENT.is_supported();

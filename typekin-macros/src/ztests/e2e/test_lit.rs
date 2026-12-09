@@ -2,10 +2,8 @@
 //! time. Rejections are covered in `test_compile_fail.rs`.
 
 use crate::fx_lit::net::{
-    Digit,
     Offset,
     Port,
-    digit,
     offset,
     port,
 };
@@ -68,13 +66,6 @@ mod tests {
             placed::spaced!(['static, str, 3] 6);
 
         assert_eq!(spaced.raw(), 6);
-    }
-
-    #[test]
-    fn unhidden_type_gets_the_same_macro() {
-        let digit = digit!(9);
-
-        assert_eq!(digit.raw(), 9);
     }
 
     #[test]
@@ -267,13 +258,6 @@ mod text {
         let note = note!("anything at all");
 
         assert_eq!(note.as_str(), "anything at all");
-    }
-
-    #[test]
-    fn unhidden_text_gets_the_same_literal() {
-        let code = code!("abc");
-
-        assert_eq!(code.as_str(), "abc");
     }
 
     #[test]

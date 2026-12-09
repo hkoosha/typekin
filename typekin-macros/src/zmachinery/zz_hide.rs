@@ -1,7 +1,8 @@
-//! `hide_in`: moves a generated wrapper and everything typekin emits for it
-//! into a private module and re-exports the public surface at the call site,
-//! so the tuple constructor and the value field are unreachable even from the
-//! defining module.
+//! Hiding: moves a generated wrapper and everything typekin emits for it into
+//! a private module and re-exports the public surface at the call site, so
+//! the tuple constructor and the value field are unreachable even from the
+//! defining module. Every family hides; no configuration turns it off or
+//! names the module (ADR 0070).
 
 use std::collections::BTreeSet;
 
@@ -16,10 +17,7 @@ use quote::{
     ToTokens,
     quote,
 };
-use syn::parse::{
-    Parse,
-    ParseStream,
-};
+use syn::parse::Parse;
 use syn::{
     Attribute,
     Fields,
@@ -32,39 +30,26 @@ use crate::zmachinery::zz_names::{
     NameKey,
     Names,
 };
-use crate::zmachinery::zz_runner::{
-    MkErr,
-    snake_case_of,
-};
+use crate::zmachinery::zz_runner::snake_case_of;
 
-/// The parsed `hide_in` option.
+/// Whether a family's expansion is hidden.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) enum HideIn {
-    /// Not configured: hide in `__` + the snake-cased type name.
+    /// Hide in `__` + the snake-cased type name: every configuration.
     #[default]
     Default,
-    /// `hide_in = none`: no hiding.
+    /// No hiding. Disabled: no configuration selects it, since an unhidden
+    /// private field is reachable from the defining module, whose code can
+    /// then build a value outside the domain; generated code trusts the
+    /// domain (`_proven`, `_within`, enum and `NonZero` storage, and under
+    /// `unsafe_code = allow` `assert_unchecked`), so such a value is
+    /// undefined behavior. Kept so typekin's own token tests can read the
+    /// unhidden expansion.
+    #[cfg_attr(not(test), allow(dead_code))]
     Off,
-    /// `hide_in = name`.
-    Named(Ident),
 }
 
-impl Parse for HideIn {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        if !input.peek(syn::Ident) {
-            return input.span().fail("hide_in takes a module name or none");
-        }
-
-        let name = input.parse::<Ident>()?;
-        return match name == "none" {
-            true => Ok(Self::Off),
-            false => Ok(Self::Named(name)),
-        };
-    }
-}
-
-/// The hidden module's name: `hide_in = name`, else `__` + the snake-cased
-/// type name.
+/// The hidden module's name: `__` + the snake-cased type name.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) struct ModuleName;
 
@@ -85,14 +70,13 @@ impl HideIn {
         &self,
         ty: &Ident,
     ) -> Option<Ident> {
-        let mut names = Names::default();
-        match self {
-            Self::Off => return None,
-            Self::Default => {}
-            Self::Named(name) => names.choose(ModuleName, name.clone()),
+        if *self == Self::Off {
+            return None;
         }
         return Some(
-            names.resolve(ty.clone(), BTreeSet::new()).get(ModuleName),
+            Names::default()
+                .resolve(ty.clone(), BTreeSet::new())
+                .get(ModuleName),
         );
     }
 }

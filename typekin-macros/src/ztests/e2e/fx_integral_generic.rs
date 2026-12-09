@@ -6,24 +6,13 @@ use crate::*;
 
 pub(crate) struct NotTraits;
 
-#[typekin::integral(hide_in = none, with = [display, serde])]
+#[typekin::integral(with = [display, serde])]
 pub(crate) struct Tagged<T: ?Sized = NotTraits>(u32);
 
-pub(crate) fn tagged_fields<T: ?Sized>(
-    value: Tagged<T>
-) -> (u32, PhantomData<T>) {
-    return (value.0, value.1);
-}
-
-#[typekin::integral(hide_in = none)]
+#[typekin::integral]
 pub(crate) struct Untagged(u32);
 
-pub(crate) fn untagged_field(value: Untagged) -> u32 {
-    let Untagged(raw) = value;
-    return raw;
-}
-
-#[typekin::integral(hide_in = none,  with = [display, serde])]
+#[typekin::integral(with = [display, serde])]
 pub(crate) struct Mixed<
     'de,
     T,
@@ -42,48 +31,16 @@ where
 pub(crate) type CollisionTagged<'a> =
     Mixed<'a, NotTraits, NotTraits, NotTraits, NotTraits, NotTraits, 7, true>;
 
-pub(crate) fn collision_tagged_fields<'de>(
-    value: CollisionTagged<'de>
-) -> (
-    u16,
-    PhantomData<&'de ()>,
-    PhantomData<NotTraits>,
-    PhantomData<NotTraits>,
-    PhantomData<NotTraits>,
-    PhantomData<NotTraits>,
-    PhantomData<NotTraits>,
-    PhantomData<str>,
-) {
-    return (
-        value.0,
-        value.1,
-        value.2,
-        value.3,
-        value.4,
-        value.5,
-        value.6,
-        value.9,
-    );
-}
-
 #[typekin::integral]
 pub(crate) struct ConstTagged<const BYTE: u8 = 3, const SYMBOL: char = 'x'>(
     u32,
 );
 
-#[typekin::integral(hide_in = none,  domain = 1..)]
+#[typekin::integral(domain = 1..)]
 pub(crate) struct Positive<T>(u16);
 
-pub(crate) fn positive_storage<T>(value: Positive<T>) -> core::num::NonZeroU16 {
-    return value.0;
-}
-
-#[typekin::integral(hide_in = none,  profile = wrapping {})]
+#[typekin::integral(profile = wrapping {})]
 pub(crate) struct Wrapped<T>(u8);
-
-pub(crate) fn wrapped_storage<T>(value: Wrapped<T>) -> core::num::Wrapping<u8> {
-    return value.0;
-}
 
 pub(crate) struct CheckedFriend<T>(pub(crate) u32, pub(crate) PhantomData<T>);
 
@@ -92,7 +49,6 @@ pub(crate) const fn is_even(value: u32) -> bool {
 }
 
 #[typekin::integral(
-    hide_in = none,
     domain = 2..=100,
     valid = is_even,
     profile = wrapping {},
@@ -104,12 +60,6 @@ pub(crate) const fn is_even(value: u32) -> bool {
     without = domain_consts,
 )]
 pub(crate) struct Checked<T>(u32);
-
-pub(crate) fn checked_storage<T>(
-    value: Checked<T>
-) -> core::num::Wrapping<core::num::NonZeroU32> {
-    return value.0;
-}
 
 impl<T> Checked<T> {
     const fn checked_raw(friend: CheckedFriend<T>) -> u32 {

@@ -1875,7 +1875,6 @@ impl Cfg {
                 Key::Tree => {
                     self.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
                 }
-                Key::HideIn => self.hide_in = rest.parse()?,
                 Key::LitName | Key::LitPath => {
                     return self.lit.parse_attr(attr, rest);
                 }

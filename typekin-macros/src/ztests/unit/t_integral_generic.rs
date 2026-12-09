@@ -8,9 +8,11 @@ use syn::{
 
 use crate::integral::cfg::Cfg;
 use crate::integral::maker::ekran;
+use crate::zmachinery::zz_hide::HideIn;
 
 fn expand(source: &str) -> syn::Result<TokenStream> {
-    let configuration = syn::parse_str::<Cfg>("konst = none, hide_in = none")?;
+    let mut configuration = syn::parse_str::<Cfg>("konst = none")?;
+    configuration.hide_in = HideIn::Off;
     let item = syn::parse_str::<ItemStruct>(source)?;
     return ekran(Box::new(configuration), item);
 }

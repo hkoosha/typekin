@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use proc_macro2::{
     Ident,
+    Literal,
     Span,
     TokenStream,
 };
@@ -78,6 +79,10 @@ impl Domain {
         atom: &Atom,
         width: Width,
     ) -> Option<bool> {
+        if atom.lens.as_ref().and_then(|it| it.function) == Some(FnName::Ilog2)
+        {
+            return Some(ilog2_admits_zero(&atom.test));
+        }
         let operand = match &atom.lens {
             None => Int::NonNegative(0),
             Some(lens) => lens_at_zero_untyped(lens, width)?,
@@ -221,6 +226,9 @@ pub(crate) enum LensKind {
     RemEuclid,
     DivEuclid,
     Isqrt,
+    /// `ilog2`, unsigned only: typing folds it into intervals of the value
+    /// (`ilog2_preimage`), so no resolved operand carries it.
+    Ilog2,
 }
 
 impl LensKind {
@@ -239,6 +247,7 @@ impl LensKind {
             Self::RemEuclid => FnName::RemEuclid,
             Self::DivEuclid => FnName::DivEuclid,
             Self::Isqrt => FnName::Isqrt,
+            Self::Ilog2 => FnName::Ilog2,
         };
     }
 
@@ -254,7 +263,8 @@ impl LensKind {
             | Self::LeadingZeros
             | Self::TrailingZeros
             | Self::LeadingOnes
-            | Self::TrailingOnes => N::U032,
+            | Self::TrailingOnes
+            | Self::Ilog2 => N::U032,
             Self::Signum | Self::RemEuclid | Self::DivEuclid | Self::Isqrt => {
                 subject
             }
@@ -321,7 +331,7 @@ fn type_lens(
 }
 
 /// The sign rule, by written name: `abs` on unsigned is "the identity",
-/// `unsigned_abs`/`signum` need signed, `isqrt` unsigned.
+/// `unsigned_abs`/`signum` need signed, `isqrt` and `ilog2` unsigned.
 fn check_sign(
     lens: &Lens,
     function: FnName,
@@ -337,7 +347,7 @@ fn check_sign(
         FnName::UnsignedAbs | FnName::Signum if !signed => {
             name.fail(format!("{name} requires a signed operand"))
         }
-        FnName::Isqrt if signed => {
+        FnName::Isqrt | FnName::Ilog2 if signed => {
             name.fail(format!("{name} requires an unsigned operand"))
         }
         _ => Ok(()),
@@ -820,7 +830,7 @@ fn fold_atom(
 ) -> RNode {
     let operand = &atom.operand;
     let index = width.index();
-    return match &atom.test {
+    let folded = match &atom.test {
         TTest::Predicate(name, function) => RNode::Predicate {
             operand: operand.clone(),
             name: name.clone(),
@@ -858,6 +868,82 @@ fn fold_atom(
             tokens,
             negated,
         } => fold_divisible(operand, divisor[index], tokens, *negated, width),
+    };
+    if operand.lens != Some(LensKind::Ilog2) {
+        return folded;
+    }
+    let zero = match &atom.test {
+        TTest::Point { negated, .. } | TTest::Divisible { negated, .. } => {
+            *negated
+        }
+        TTest::Range { .. } | TTest::Predicate(..) => false,
+    };
+    return ilog2_preimage(&folded, zero, operand.subject, width);
+}
+
+/// Whether an `ilog2` atom holds for zero, which has no `ilog2`: exactly
+/// where the atom is a complement (`!= k`, not a multiple), so that `!in`
+/// and `!` inside the results always complement `in` (ADR 0069).
+fn ilog2_admits_zero(test: &Test) -> bool {
+    return match test {
+        Test::Point { negated, .. } | Test::Divisible { negated, .. } => {
+            *negated
+        }
+        Test::Range { .. } | Test::Predicate => false,
+    };
+}
+
+/// The values whose `ilog2` passes `test`, a test of the lens result: for
+/// each result `k` it passes, the values `2^k..2^(k + 1)`, as intervals of
+/// the value, and `0` where the atom admits `zero`.
+fn ilog2_preimage(
+    test: &RNode,
+    zero: bool,
+    subject: N,
+    width: Width,
+) -> RNode {
+    let bits = subject.at(width).bits;
+    let passes = |k: u32| {
+        return match test {
+            RNode::Const(it) => *it,
+            it => test_holds(it, Int::NonNegative(u128::from(k))),
+        };
+    };
+    let operand = subject_operand(subject);
+    let bound = |value: u128| {
+        let literal = Literal::u128_unsuffixed(value);
+        return closed_bound(Int::NonNegative(value), &quote! { #literal });
+    };
+    let mut intervals = Vec::new();
+    if zero {
+        intervals.push(RNode::Interval {
+            operand: operand.clone(),
+            lo: None,
+            hi: Some(bound(0)),
+        });
+    }
+    let mut k = 0;
+    while k < bits {
+        if !passes(k) {
+            k += 1;
+            continue;
+        }
+        let first = k;
+        while k < bits && passes(k) {
+            k += 1;
+        }
+        // `2^k - 1`, the last value whose `ilog2` is below `k`.
+        let hi = (k < bits).then(|| bound((1u128 << k) - 1));
+        intervals.push(RNode::Interval {
+            operand: operand.clone(),
+            lo: Some(bound(1u128 << first)),
+            hi,
+        });
+    }
+    return match intervals.len() {
+        0 => RNode::Const(false),
+        1 => intervals.pop().expect("one interval"),
+        _ => RNode::Or(intervals),
     };
 }
 
@@ -1305,6 +1391,7 @@ pub(crate) fn lens_value(
             .checked_div_euclid(operand.arg(width))
             .expect("a nonzero divisor"),
         LensKind::Isqrt => value.isqrt().expect("isqrt takes unsigned values"),
+        LensKind::Ilog2 => unreachable!("ilog2 folds into value intervals"),
         LensKind::CountOnes
         | LensKind::CountZeros
         | LensKind::LeadingZeros

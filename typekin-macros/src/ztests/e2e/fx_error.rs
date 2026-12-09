@@ -87,10 +87,6 @@ pub(crate) struct PlainSlot128(u128);
 #[typekin::integral(valid = is_even, error = TaggedError)]
 pub(crate) struct Tagged<D>(u8);
 
-/// Declared in place.
-#[typekin::integral(hide_in = none, domain = ..=9, error = InPlaceError)]
-pub(crate) struct InPlace(u8);
-
 // -----------------------------------------------------------------------------
 // At `panic_at = nothing`: `Arithmetic`
 

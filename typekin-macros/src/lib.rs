@@ -58,7 +58,7 @@ mod ztests;
 /// - `valid = PATH | [PATH, ...]`, `domain = SET`, and `error = () | Name`.
 ///   `SET` combines ranges, rosters (`{1, 3}`), multiples (`mul(3)`), and
 ///   integer functions (`abs in ..=3`, `abs !in ..=3`, `count_ones in {1}`,
-///   `is_power_of_two`) with `!`, `&`, `|`, and parentheses:
+///   `ilog2 in 3..=5`, `is_power_of_two`) with `!`, `&`, `|`, and parentheses:
 ///   `domain = (1..12 | 87..) & !{10} & !mul(3)`.
 /// - `refine = SET | [domain = SET, valid = PATH | [PATH, ...]]` beside
 ///   `domain`: the accepted domain, a subset of `domain` that validation
@@ -74,7 +74,6 @@ mod ztests;
 ///   outputs the raw result itself
 /// - `profile = PROFILE | [PROFILE, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
-/// - `hide_in = MODULE | none`
 /// - `panic_at = anything | nothing`
 /// - `enforcement = lax | invariant | strict`
 /// - `unsafe_code = allow | deny`
@@ -106,11 +105,12 @@ mod ztests;
 /// tree's `without`. Its private `MarkerTreeRoot` seal stays generated,
 /// while its nodes are re-exported beside the annotated item.
 ///
-/// By default, the item and its generated code live in a private module named
-/// `__` plus the snake-cased type name (`hide_in = MODULE` picks the name) and
-/// are re-exported at the call site, so the tuple constructor and a private
-/// field stay unreachable even from the defining module. `hide_in = none`
-/// disables this.
+/// The item and its generated code live in a private module named `__` plus
+/// the snake-cased type name and are re-exported at the call site, so the
+/// tuple constructor and a private field stay unreachable even from the
+/// defining module. No configuration turns this off: code that reached the
+/// field could store a value outside the domain, which the generated code
+/// trusts.
 ///
 /// Every wrapper has `raw()`, under that name: its value as the primitive.
 ///
@@ -1141,7 +1141,6 @@ pub fn tree(
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 /// - `integral = [INTEGRAL_CONFIGURATION]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
-/// - `hide_in = MODULE | none` (root only; hides the enum and value type)
 /// - `enforcement = lax | invariant | strict`, `unsafe_code = allow | deny`,
 ///   `noun = "words"`, and `message = "words"` (root only; forwarded to the
 ///   value type, whose failure messages they word as in [`integral`])
@@ -1192,7 +1191,6 @@ pub fn bitflag(
 ///
 /// - `konst = none | stable | nightly` (`read` is an error: every accessor
 ///   validates through the fields)
-/// - `hide_in = MODULE | none`
 /// - `value_name = Ident` (default `{Type}Values`)
 /// - `error = () | Name`: `Name` replaces the raw value in `try_make`'s error
 ///   with a generated enum, as in [`integral`]
@@ -1325,7 +1323,6 @@ pub fn packed(
 /// - `enforcement = lax | invariant | strict`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
-/// - `hide_in = MODULE | none`
 /// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal
 ///   macro (below)
 ///
@@ -1593,9 +1590,8 @@ pub fn text(
 /// - `konst = none | read | stable | nightly` (`read`: `try_from_bytes` is not
 ///   `const`)
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
-///   `hash`, `ord`, and `repr` (on by default), `display`, `from_str`, and
+///   `hash`, and `ord` (on by default), `display`, `from_str`, and
 ///   `serde` (off by default)
-/// - `hide_in = MODULE | none`, as in [`integral`]
 ///
 /// The type is `Copy`, `Clone`, `Eq`, and, by default, `Ord` (byte by byte)
 /// and `Hash`; its `PartialEq` is derived, so constants match as patterns.
@@ -1705,7 +1701,6 @@ pub fn bytes(
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`:
 ///   `serde`, `from_str`, `display`, `math_add`, `math_sub`, `math_mul`,
 ///   `math_div`, `lit_macro`, `rt`, and `domain_consts` (on by default)
-/// - `hide_in = MODULE | none`
 ///
 /// The type holds its `Duration`, so `raw()` and `From<Self> for Duration`
 /// are free; `count()` is the number of units it holds. `try_from_count(u64)`
@@ -1926,7 +1921,7 @@ where
     return zz_runner::catching(move || ekran(attr, item)).into();
 }
 
-/// Parses `attr` and `item`; when `hide_in` is on, parses them again with
+/// Parses `attr` and `item`; where the family hides, parses them again with
 /// `self::`/`super::` paths re-anchored for the private module. Then expands
 /// them with panics caught.
 fn expand_hideable<C, I>(

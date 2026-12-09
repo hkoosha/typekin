@@ -49,39 +49,10 @@ pub(crate) struct Wide(u16);
 )]
 pub(crate) struct Length<U: Unit>(u32);
 
-#[typekin::integral(konst = none, hide_in = custom_module)]
-pub(crate) struct Renamed(u8);
-
-/// Makes a `Renamed` through its `hide_in` module, private to this module.
-pub(crate) fn renamed_in_custom_module(raw: u8) -> Renamed {
-    return custom_module::Renamed::make(raw);
-}
-
-#[typekin::integral(konst = none, hide_in = r#none)]
-pub(crate) struct RawNone(u8);
-
-/// Makes a `RawNone` through its `hide_in` module, private to this module.
-pub(crate) fn raw_none_in_none_module(raw: u8) -> RawNone {
-    return none::RawNone::make(raw);
-}
-
-#[typekin::integral(konst = none, hide_in = none)]
-pub(crate) struct Exposed(u8);
-
-/// Builds an `Exposed` with the tuple constructor, reachable only here.
-pub(crate) fn exposed_from_constructor(raw: u8) -> Exposed {
-    return Exposed(raw);
-}
-
-/// Reads the value field of `exposed`, reachable only here.
-pub(crate) fn exposed_field(exposed: &Exposed) -> u8 {
-    return exposed.0;
-}
-
 #[typekin::integral(konst = none)]
 pub(crate) struct PageHeader(u8);
 
-/// Makes a `PageHeader` through its default `hide_in` module, private to this
+/// Makes a `PageHeader` through its hidden module, private to this
 /// module.
 pub(crate) fn page_header_in_default_module(raw: u8) -> PageHeader {
     return __page_header::PageHeader::make(raw);
@@ -90,7 +61,7 @@ pub(crate) fn page_header_in_default_module(raw: u8) -> PageHeader {
 #[typekin::integral(konst = none)]
 pub(crate) struct HTTPCode(u16);
 
-/// Makes an `HTTPCode` through its default `hide_in` module, private to this
+/// Makes an `HTTPCode` through its hidden module, private to this
 /// module.
 pub(crate) fn http_code_in_default_module(raw: u16) -> HTTPCode {
     return __http_code::HTTPCode::make(raw);
@@ -99,7 +70,7 @@ pub(crate) fn http_code_in_default_module(raw: u16) -> HTTPCode {
 #[typekin::text(konst = none)]
 pub(crate) struct r#Type(String);
 
-/// Parses a `Type` through its default `hide_in` module, private to this
+/// Parses a `Type` through its hidden module, private to this
 /// module.
 pub(crate) fn type_in_default_module(raw: &str) -> Result<r#Type, ()> {
     return __type::Type::try_from_str(raw);

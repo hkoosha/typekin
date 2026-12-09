@@ -1942,7 +1942,6 @@ impl Cfg {
                 *self.int = parse_integral(&content)?;
             }
             Key::ValueName => self.value_name = Some(rest.parse()?),
-            Key::HideIn => self.hide_in = rest.parse()?,
             Key::RtPath => {
                 let path: syn::Path = rest.parse()?;
                 self.rt_path = Some(quote! { #path });

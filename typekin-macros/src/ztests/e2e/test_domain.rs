@@ -121,6 +121,43 @@ mod tests {
     }
 
     #[test]
+    fn ilog2_matches_written_condition_exhaustively() {
+        let written = |it: u16| {
+            it.checked_ilog2().is_some_and(|it| (3..=5).contains(&it))
+        };
+        for raw in 0..=u16::MAX {
+            let actual = Magnitude::try_make(raw).is_ok();
+            assert_eq!(actual, written(raw), "{raw}");
+        }
+    }
+
+    #[test]
+    fn ilog2_domain_publishes_its_value_bounds() {
+        assert_eq!(Magnitude::MIN.raw(), 8);
+        assert_eq!(Magnitude::MAX.raw(), 63);
+    }
+
+    #[test]
+    fn ilog2_not_in_admits_zero() {
+        let zero = 0;
+        let one = 1;
+
+        assert!(NotOne::try_make(zero).is_ok(), "{zero}");
+        assert!(NotOne::try_make(one).is_err(), "{one}");
+    }
+
+    #[test]
+    fn ilog2_not_in_a_range_complements_in_exhaustively() {
+        let written = |it: u8| {
+            !it.checked_ilog2().is_some_and(|it| (1..=2).contains(&it))
+        };
+        for raw in 0..=u8::MAX {
+            let actual = OutsideTwoToSeven::try_make(raw).is_ok();
+            assert_eq!(actual, written(raw), "{raw}");
+        }
+    }
+
+    #[test]
     fn even_or_band_matches_written_condition_exhaustively() {
         let written = |it: u8| it % 2 == 0 || (100..=200).contains(&it);
         for raw in 0..=u8::MAX {

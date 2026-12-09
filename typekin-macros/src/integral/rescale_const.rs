@@ -10,8 +10,8 @@
 // import (`rt::engines`). One implementation serves all, which shapes the
 // file: `//` comments only (those above items become the runtime's docs),
 // `::core` paths, no `use`, no edition-specific syntax, `__typekin`-prefixed
-// items (the generated scope is the caller's module under
-// `hide_in = none`), `pub(crate)` for typekin's own use of the module (the
+// items (the generated scope is the caller's module when
+// unhidden, `HideIn::Off`), `pub(crate)` for typekin's own use of the module (the
 // emitted copy drops it), and stable `const fn` throughout.
 //
 // Values are two's-complement bits in a `u128` (`value as u128` for every

@@ -362,7 +362,7 @@ mod tokens {
 
     #[test]
     fn visible_field_source_publishes_every_value() {
-        let config = "hide_in = none, domain = ..=100";
+        let config = "domain = ..=100";
         let expansion = expanded(config, "pub struct Percent(pub u8);");
 
         assert!(

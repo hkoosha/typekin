@@ -37,31 +37,31 @@ pub(crate) struct PointerDomainIncludesMinimum(isize);
 )]
 pub(crate) struct PointerDomainExcludesMinimum(isize);
 
-#[typekin::integral(hide_in = none, konst = nightly)]
+#[typekin::integral(konst = nightly)]
 pub(crate) struct NightlyOperators(u8);
 
 pub(crate) const CONST_ADD: NightlyOperators =
-    NightlyOperators(20) + NightlyOperators(3);
+    NightlyOperators::make(20) + NightlyOperators::make(3);
 
 pub(crate) const CONST_ADD_ASSIGN: NightlyOperators = {
-    let mut lhs = NightlyOperators(20);
-    let rhs = NightlyOperators(3);
+    let mut lhs = NightlyOperators::make(20);
+    let rhs = NightlyOperators::make(3);
     lhs += rhs;
     lhs
 };
 
 pub(crate) const CONST_OR_ASSIGN: NightlyOperators = {
-    let mut lhs = NightlyOperators(0b1000);
-    let rhs = NightlyOperators(0b0011);
+    let mut lhs = NightlyOperators::make(0b1000);
+    let rhs = NightlyOperators::make(0b0011);
     lhs |= rhs;
     lhs
 };
 
-#[typekin::integral(hide_in = none, konst = nightly)]
+#[typekin::integral(konst = nightly)]
 pub(crate) struct ConstMap(u8);
 
 pub(crate) const CONST_MAPPED: ConstMap =
-    ConstMap(20).map(const |value| value + 3);
+    ConstMap::make(20).map(const |value| value + 3);
 
 pub(crate) const fn accepts_final_mapping(value: u8) -> bool {
     return value == 0 || value >= 3;
@@ -241,7 +241,6 @@ pub(crate) const RANGED_NUMBER: Ranged = match Ranged::try_make(3) {
 };
 
 #[typekin::integral(
-    hide_in = none,
     konst = nightly,
     friend = self(u16) -> [Math, Rel],
 )]
@@ -425,14 +424,8 @@ pub(crate) struct CircularSigned(i8);
 #[typekin::delta(konst = none)]
 pub(crate) struct DeltaSequence(u8);
 
-#[typekin::wrapping(hide_in = none, konst = none)]
+#[typekin::wrapping(konst = none)]
 pub(crate) struct WrappingSequence(u8);
-
-pub(crate) const fn wrapping_sequence_storage(
-    value: WrappingSequence
-) -> core::num::Wrapping<u8> {
-    return value.0;
-}
 
 #[typekin::integral(
     konst = none,
@@ -442,18 +435,11 @@ pub(crate) const fn wrapping_sequence_storage(
 pub(crate) struct WrappingRangeValue(u8);
 
 #[typekin::integral(
-    hide_in = none,
     konst = none,
     profile = wrapping {},
     with = non_zero,
 )]
 pub(crate) struct WrappingNonZero(u8);
-
-pub(crate) const fn wrapping_non_zero_storage(
-    value: WrappingNonZero
-) -> core::num::Wrapping<core::num::NonZeroU8> {
-    return value.0;
-}
 
 #[typekin::integral(
     konst = nightly,
@@ -484,18 +470,11 @@ pub(crate) struct LinearPoint(i16);
 pub(crate) struct CheckedPoint(u8);
 
 #[typekin::integral(
-    hide_in = none,
     konst = none,
     profile = [wrapping, point],
     produce = u8,
 )]
 pub(crate) struct WrappingPoint(u8);
-
-pub(crate) const fn wrapping_point_storage(
-    value: WrappingPoint
-) -> core::num::Wrapping<u8> {
-    return value.0;
-}
 
 /// A point with a narrow domain: its differences lie outside it.
 #[typekin::point(
@@ -728,32 +707,6 @@ pub(crate) struct DeltaPoint(u8);
     profile = [int { with = core_int }, point {}],
 )]
 pub(crate) struct PointResetsCoreInt(u8);
-
-#[typekin::integral(
-    hide_in = none,
-    konst = none,
-    profile = [circular {}, wrapping {}],
-)]
-pub(crate) struct CircularThenWrapping(u8);
-
-pub(crate) const fn circular_then_wrapping_storage(
-    value: CircularThenWrapping
-) -> core::num::Wrapping<u8> {
-    return value.0;
-}
-
-#[typekin::integral(
-    hide_in = none,
-    konst = none,
-    profile = [wrapping {}, circular {}],
-)]
-pub(crate) struct WrappingThenCircular(u8);
-
-pub(crate) const fn wrapping_then_circular_storage(
-    value: WrappingThenCircular
-) -> u8 {
-    return value.0;
-}
 
 #[typekin::integral(
     konst = none,
@@ -1177,7 +1130,7 @@ pub(crate) struct SignedPercent(i64);
 
 /// The domain of `WideDigit` with a visible field, which can hold any raw
 /// value.
-#[typekin::integral(konst = none, hide_in = none, domain = 0..=9)]
+#[typekin::integral(konst = none, domain = 0..=9)]
 pub(crate) struct VisibleWideDigit(pub(crate) u128);
 
 #[typekin::integral(konst = none, with = core_ascii)]
@@ -1189,3 +1142,48 @@ pub(crate) struct LowerLetter(u8);
 
 #[typekin::integral(konst = none)]
 pub(crate) struct PlainByte(u8);
+
+/// The source of an empty friend: its conversion is named, never called.
+pub(crate) struct EmptyFriendSource;
+
+impl EmptyFriendSource {
+    #[deny(dead_code)]
+    fn convert(self) -> u32 {
+        panic!("an empty friend must not be converted");
+    }
+}
+
+#[typekin::integral(
+    konst = none,
+    friend = EmptyFriendSource::convert(EmptyFriendSource) -> [],
+)]
+pub(crate) struct EmptyFriendValue(u32);
+
+pub(crate) struct EmptyConstGenericSource<T>(core::marker::PhantomData<T>);
+
+#[typekin::integral(
+    konst = nightly,
+    friend = Self::convert(EmptyConstGenericSource<T>) -> [],
+)]
+pub(crate) struct EmptyConstGenericValue<T: Copy>(u32);
+
+impl<T: Copy> EmptyConstGenericValue<T> {
+    #[deny(dead_code)]
+    const fn convert(_: EmptyConstGenericSource<T>) -> u32 {
+        panic!("an empty friend must not be converted");
+    }
+}
+
+pub(crate) struct EmptyGenericSource<T>(core::marker::PhantomData<T>);
+
+/// Named as typekin's own check of empty friends, which must not shadow it.
+#[deny(dead_code)]
+fn __typekin_check_empty_friends<T>(_: EmptyGenericSource<T>) -> u32 {
+    panic!("an empty friend must not be converted");
+}
+
+#[typekin::integral(
+    konst = none,
+    friend = __typekin_check_empty_friends(EmptyGenericSource<T>) -> [],
+)]
+pub(crate) struct EmptyGenericValue<T>(u32);

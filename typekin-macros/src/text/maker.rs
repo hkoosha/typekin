@@ -831,7 +831,6 @@ impl Parse for Cfg {
                 Key::Tree => {
                     this.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
                 }
-                Key::HideIn => this.hide_in = rest.parse()?,
                 Key::RtPath => rt_path = Some(rest.parse::<Path>()?),
                 Key::LitName | Key::LitPath => {
                     return this.lit.parse_attr(attr, rest);

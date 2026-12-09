@@ -164,14 +164,6 @@ mod messages {
     }
 
     #[test]
-    fn error_beside_an_unhidden_version() {
-        let raw = 4;
-        let error = Unhidden::make(raw).require_supported().unwrap_err();
-        assert_eq!(error, UnhiddenUnsupported(raw));
-        assert_eq!(error.to_string(), "Unhidden: version not in ..=3: 4");
-    }
-
-    #[test]
     fn noun_replaces_the_type() {
         let raw = 4;
         let error = WireVersion::make(raw).require_supported().unwrap_err();

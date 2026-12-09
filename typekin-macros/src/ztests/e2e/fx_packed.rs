@@ -152,26 +152,10 @@ pub(crate) struct Renamed {
     pub(crate) flag: bool,
 }
 
-#[typekin::packed(repr = u8, hide_in = none)]
-pub(crate) struct Visible {
-    #[bits(0..8)]
-    secret: u8,
-}
-
 #[typekin::packed(repr = u8)]
 pub(crate) struct Hidden {
     #[bits(0..8)]
     secret: u8,
-}
-
-/// Uses `Visible`'s private-field accessors from the defining module.
-pub(crate) fn visible_secret_after(
-    first: u8,
-    second: u8,
-) -> (u8, u8) {
-    let visible = Visible::make(VisibleValues { secret: first });
-    let VisibleValues { secret } = visible.with_secret(second).fields();
-    return (visible.secret(), secret);
 }
 
 /// Uses `Hidden`'s private-field accessors from the defining module, which

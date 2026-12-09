@@ -17,53 +17,12 @@ mod tests {
     }
 
     #[test]
-    fn hide_in_rejects_an_empty_string() {
-        let it = r#"hide_in = """#;
+    fn hide_in_is_an_unknown_attribute() {
+        let it = "hide_in = none";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_err(), "{it}");
 
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "hide_in takes a module name or none"
-        );
-    }
-
-    #[test]
-    fn hide_in_rejects_a_quoted_name() {
-        let it = r#"hide_in = "inner""#;
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "hide_in takes a module name or none"
-        );
-    }
-
-    #[test]
-    fn hide_in_rejects_duplicates() {
-        let it = "hide_in = a, hide_in = b";
-        let this = syn::parse_str::<Cfg>(it);
-
-        assert!(this.is_err(), "{it}");
-    }
-
-    #[test]
-    fn hide_in_is_rejected_inside_bitflag_integral() {
-        let it = "integral = [hide_in = none]";
-        let this = syn::parse_str::<crate::bitflag::Cfg>(it);
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "hide_in belongs on the bitflag root, not in integral = [..]"
-        );
-        assert_eq!(error.span().start().line, 1, "{it}");
-        assert_eq!(
-            error.span().start().column,
-            it.find("hide_in").unwrap(),
-            "{it}",
-        );
+        assert_eq!(this.unwrap_err().to_string(), "unknown attribute", "{it}");
     }
 
     #[test]

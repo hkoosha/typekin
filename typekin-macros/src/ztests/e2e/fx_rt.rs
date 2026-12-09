@@ -41,7 +41,7 @@ pub(crate) mod kin {
 #[typekin::integral(domain = 1.., with = rt, rt_path = crate::fx_rt::kin)]
 pub(crate) struct Elsewhere(u8);
 
-/// `self::` is this module's, as written, although `hide_in` moves the
+/// `self::` is this module's, as written, although hiding moves the
 /// generated code one level down.
 #[typekin::integral(domain = 1.., with = rt, rt_path = self::kin)]
 pub(crate) struct Nearby(u8);

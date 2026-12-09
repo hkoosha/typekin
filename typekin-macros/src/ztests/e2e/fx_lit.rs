@@ -13,9 +13,6 @@ pub mod net {
 
     #[typekin::integral(domain = ..=100, lit_path = crate::fx_lit::net::Percent)]
     pub struct Percent(u8);
-
-    #[typekin::integral(domain = 1..=9, hide_in = none)]
-    pub(crate) struct Digit(u8);
 }
 
 pub mod other {
@@ -171,9 +168,6 @@ pub struct Short(String);
 
 #[typekin::text(with = lit_macro)]
 pub struct Note(String);
-
-#[typekin::text(len = 1..=3, hide_in = none)]
-pub(crate) struct Code(String);
 
 // Each `macro_rules!` below takes its text type's literal macro name, which
 // fails to compile if typekin also generated that macro.

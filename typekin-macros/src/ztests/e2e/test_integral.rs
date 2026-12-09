@@ -23,62 +23,24 @@ mod tests {
 
     #[test]
     fn empty_friend_capabilities_do_not_call_conversion() {
-        struct Source;
-
-        impl Source {
-            #[deny(dead_code)]
-            fn convert(self) -> u32 {
-                panic!("an empty friend must not be converted");
-            }
-        }
-
-        #[typekin::integral(hide_in = none, konst = none, friend = Source::convert(Source) -> [])]
-        struct Value(u32);
-
         let raw = 7u32;
-        let value = Value::make(raw);
+        let value = EmptyFriendValue::make(raw);
         assert_eq!(value.raw(), raw);
     }
 
     #[test]
     fn empty_const_generic_friend_uses_its_conversion_in_scope() {
-        struct Source<T>(core::marker::PhantomData<T>);
-
-        #[typekin::integral(hide_in = none, konst = nightly, friend = Self::convert(Source<T>) -> [])]
-        struct Value<T: Copy>(u32);
-
-        impl<T: Copy> Value<T> {
-            #[deny(dead_code)]
-            const fn convert(_: Source<T>) -> u32 {
-                panic!("an empty friend must not be converted");
-            }
-        }
-
         #[derive(Clone, Copy)]
         struct CopyMarker;
         let raw = 7u32;
-        let value = Value::<CopyMarker>::make(raw);
+        let value = EmptyConstGenericValue::<CopyMarker>::make(raw);
         assert_eq!(value.raw(), raw);
     }
 
     #[test]
     fn empty_generic_friend_does_not_shadow_its_callback() {
-        struct Source<T>(core::marker::PhantomData<T>);
-
-        #[deny(dead_code)]
-        fn __typekin_check_empty_friends<T>(_: Source<T>) -> u32 {
-            panic!("an empty friend must not be converted");
-        }
-
-        #[typekin::integral(
-            hide_in = none,
-            konst = none,
-            friend = __typekin_check_empty_friends(Source<T>) -> [],
-        )]
-        struct Value<T>(u32);
-
         let raw = 7u32;
-        let value = Value::<()>::make(raw);
+        let value = EmptyGenericValue::<()>::make(raw);
         assert_eq!(value.raw(), raw);
     }
 
@@ -332,10 +294,9 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_point_differences_keep_wrapping_storage() {
+    fn wrapping_point_differences_wrap() {
         let source = WrappingPoint::make(0);
         let origin = WrappingPoint::make(1);
-        let _storage: core::num::Wrapping<u8> = wrapping_point_storage(source);
         let difference: u8 = source - origin;
 
         assert_eq!(difference, u8::MAX);
@@ -385,12 +346,8 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_profile_uses_physical_wrapping_storage_and_linear_ordering() {
+    fn wrapping_profile_wraps_and_orders_linearly() {
         let maximum = WrappingSequence::make(u8::MAX);
-        let storage: core::num::Wrapping<u8> =
-            wrapping_sequence_storage(maximum);
-        assert_eq!(storage.0, u8::MAX);
-
         let wrapped = maximum + WrappingSequence::make(1);
         assert_eq!(wrapped.raw(), 0);
         assert!(WrappingSequence::make(1) < WrappingSequence::make(2));
@@ -409,9 +366,7 @@ mod tests {
     #[test]
     fn wrapping_profile_supports_combined_non_zero_storage() {
         let value = WrappingNonZero::try_make(2).unwrap();
-        let storage: core::num::Wrapping<core::num::NonZeroU8> =
-            wrapping_non_zero_storage(value);
-        assert_eq!(storage.0.get(), 2);
+        assert_eq!(value.raw(), 2);
         assert_eq!(
             core::mem::size_of::<Option<WrappingNonZero>>(),
             core::mem::size_of::<u8>(),
@@ -2917,27 +2872,6 @@ mod profiles {
 
         assert_eq!(bits.raw(), 0b0110);
         assert_eq!(lhs.count_ones(), 2);
-    }
-
-    #[test]
-    fn last_wrapping_profile_selects_wrapping_storage() {
-        let maximum = CircularThenWrapping::make(u8::MAX);
-        let storage: core::num::Wrapping<u8> =
-            circular_then_wrapping_storage(maximum);
-        let sum = maximum + CircularThenWrapping::make(1);
-
-        assert_eq!(storage.0, u8::MAX);
-        assert_eq!(sum.raw(), 0);
-    }
-
-    #[test]
-    fn later_circular_profile_restores_primitive_storage() {
-        let maximum = WrappingThenCircular::make(u8::MAX);
-        let storage: u8 = wrapping_then_circular_storage(maximum);
-        let sum = maximum + WrappingThenCircular::make(1);
-
-        assert_eq!(storage, u8::MAX);
-        assert_eq!(sum.raw(), 0);
     }
 
     #[test]
