@@ -96,9 +96,9 @@ to know that the result is in range.
   - **Written proofs only (decided 2026-11-28).** Each rule gets a written lemma over the exact integers, with the
     per-width bounds as parameters; no solver or model checker is involved.
 - **Budget**: proofs on by default at every width when each operand's domain has at most 8 intervals at every width;
-  `with = proven` up to `MAX_INTERVALS = 16`; `without = proven` off; `prove` implies them. This replaces the
+  `with = max_proof_budget` up to `MAX_INTERVALS = 16`; `without = proven` off; `prove` implies them. This replaces the
   `u8`/`i8`-only default above. Cost grows with interval count, not value count.
-  - **Interval caps (decided 2026-11-28):** default ≤ 8 intervals, `with = proven` up to the hard cap of 16.
+  - **Interval caps (decided 2026-11-28):** default ≤ 8 intervals, `with = max_proof_budget` up to the hard cap of 16.
 - **`unsafe`.** The "Rejected alternatives" entry on `assert_unchecked` holds only under `unsafe_code = deny`. ADR 0039
   adds it (U1, U4) and answers its objections; since 2026-11-29 `unsafe_code = allow` is the default, so a wrong proof
   can become UB in release (U3, U4), with a `debug_assert!` of each assumed fact in debug builds.
@@ -235,8 +235,8 @@ and `pow` exponents are raw and never proven.
 ### Budget
 
 Proofs are on by default for every integer width. A proof runs only when the domain has at most 8 intervals at every
-width; `with = proven` (or `prove = [...]`) raises that to 16, beyond which the analysis attempts nothing
-(`MAX_INTERVALS`). Cost grows with the interval count, not the value count.
+width (`DEFAULT_BUDGET`); `with = max_proof_budget` (or `prove = [...]`) raises that to 16, beyond which the analysis
+attempts nothing (`MAX_INTERVALS`). Cost grows with the interval count, not the value count.
 
 ### Evidence table
 

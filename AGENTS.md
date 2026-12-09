@@ -81,8 +81,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   (`Validation`, `Check`, `OnInvalid`, `unwrap_or_panic`), constness (`Konst`, `Konsts`), list parsing (`Key`,
   `parse_inner`, and the `Site` table of the keys a site rejects), item-shape, item-attribute (`check_attributes`,
   `take_derive`), `repr`, and function-removal (`Forward`, `Form`, `Removals`) helpers.
-- `src/zmachinery/zz_friend.rs`: the friend capability model (`Friend`, `Capability`) and protocol emission (`Protocol`,
-  `emit_protocol`) that integral, float, bitflag, text, and `friends` share.
+- `src/zmachinery/zz_friend.rs`: the friend capability model (`Friend`, `Capability`), which integral, float, bitflag,
+  text, duration, and `friends` share, and protocol emission (`Protocol`, `emit_protocol`), which integral and float
+  (`integral/friend.rs`), bitflag, and duration call.
 - `src/zmachinery/zz_values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`,
   `by_width`, `pointer_width_cfg`), interval-set (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name
   (`FnName`) metadata.
