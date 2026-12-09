@@ -6,7 +6,7 @@ use crate::*;
 
 pub(crate) struct NotTraits;
 
-#[typekin::integral(hide_in = none, with = [display, serde, math_xor])]
+#[typekin::integral(hide_in = none, with = [display, serde])]
 pub(crate) struct Tagged<T: ?Sized = NotTraits>(u32);
 
 pub(crate) fn tagged_fields<T: ?Sized>(
@@ -100,7 +100,7 @@ pub(crate) const fn is_even(value: u32) -> bool {
         Self::checked_raw(CheckedFriend<T>) -> Make,
         self(u32) -> [Math, Rel],
     ],
-    with = [serde, math_xor],
+    with = serde,
     without = domain_consts,
 )]
 pub(crate) struct Checked<T>(u32);
@@ -119,7 +119,6 @@ impl<T> Checked<T> {
 
 #[typekin::integral(
     produce = Self::into_tagged(_) -> Tagged<T>,
-    with = math_xor,
 )]
 pub(crate) struct Producing<T>(u32);
 
@@ -235,9 +234,9 @@ pub(crate) type CollisionProtocol = ProtocolNames<
 )]
 pub(crate) trait TreeSeal {}
 
-#[typekin::circular(
+#[typekin::integral(
+    profile = [circular, point],
     tree = Lane { Inbound, Outbound },
-    without = math_add,
     produce = Self::into_gap(_) -> Gap<L>,
     friend = Self::gap_raw(Gap<L>) -> Math,
 )]

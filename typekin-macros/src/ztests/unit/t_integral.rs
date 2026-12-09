@@ -183,7 +183,7 @@ mod tests {
     }
 
     #[test]
-    fn first_rejects_a_callback_at_the_callback() {
+    fn counter_rejects_a_callback_at_the_callback() {
         let input = "profile = counter, valid = is_odd";
         let config = parse_test_config(input);
         let item = syn::parse_str::<syn::ItemStruct>("struct Odd(u8);");
@@ -193,8 +193,8 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`FIRST` needs the lowest valid value at expansion time, but \
-            `valid = is_odd` is opaque; add `without = first`",
+            "`counter` needs the lowest valid value (`FIRST`) at expansion \
+            time, but `valid = is_odd` is opaque",
         );
         assert_eq!(
             error.span().start().column,
@@ -204,9 +204,9 @@ mod tests {
     }
 
     #[test]
-    fn first_rejects_an_opaque_domain_at_the_domain() {
-        let input =
-            "with = first, without = domain_consts, domain = count_ones in {3}";
+    fn counter_rejects_an_opaque_domain_at_the_domain() {
+        let input = "profile = counter, without = domain_consts, \
+            domain = count_ones in {3}";
         let config = parse_test_config(input);
         let item = syn::parse_str::<syn::ItemStruct>("struct Three(u16);");
         assert!(item.is_ok(), "{input}");
@@ -215,8 +215,8 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "`FIRST` needs the lowest valid value at expansion time, but \
-            the domain uses `count_ones`; add `without = first`",
+            "`counter` needs the lowest valid value (`FIRST`) at expansion \
+            time, but the domain uses `count_ones`",
         );
         assert_eq!(
             error.span().start().column,
@@ -336,47 +336,6 @@ mod tests {
 
         assert!(expansion.contains(narrow), "{expansion}");
         assert!(expansion.contains(wide), "{expansion}");
-    }
-
-    #[test]
-    fn rejects_next_in_circular_profile() {
-        let input = "
-            profile = circular {},
-            with = fn_next
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "fn_next steps through a linear order, which circular profiles \
-            lack",
-        );
-    }
-
-    #[test]
-    fn rejects_checked_next_in_circular_profile() {
-        let input = "
-            profile = circular {},
-            with = fn_checked_next
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "fn_checked_next steps through a linear order, which circular \
-            profiles lack",
-        );
-    }
-
-    #[test]
-    fn rejects_first_for_floats() {
-        let input = "with = first";
-        let this = Cfg::parse_float.parse_str(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(error.to_string(), "first requires an integer type");
     }
 
     #[test]
@@ -1128,7 +1087,7 @@ mod tests {
             }
         }
 
-        let input = "profile = circular { without = math_add }";
+        let input = "profile = circular { with = core_int }";
         let this = syn::parse_str::<Nested>(input);
         assert!(this.is_ok(), "{input}");
         let config = this.unwrap().0;
@@ -1333,6 +1292,15 @@ mod tests {
     #[test]
     fn operation_helper_flags_are_unknown() {
         let input = "without = fn_math_add";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+
+        assert_eq!(this.unwrap_err().to_string(), "unknown flag", "{input}");
+    }
+
+    #[test]
+    fn preset_flags_are_unknown() {
+        let input = "with = math_add";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
 
@@ -2170,33 +2138,6 @@ mod tests {
             interval",
         );
         assert_fails_at(&failure, input, "1..=10");
-    }
-
-    #[test]
-    fn saturating_rejects_an_explicit_remainder() {
-        let input = "with = math_rem";
-        let failure =
-            profile_config(ProfileKind::Saturating, input).unwrap_err();
-
-        assert_eq!(
-            failure.to_string(),
-            "`saturating` clamps results into the domain, which means \
-            nothing for a remainder; remove `with = math_rem`",
-        );
-        assert_fails_at(&failure, input, "math_rem");
-    }
-
-    #[test]
-    fn saturating_rejects_an_explicit_bitwise_operator() {
-        let input = "profile = saturating, with = math_xor";
-        let failure = syn::parse_str::<Cfg>(input).unwrap_err();
-
-        assert_eq!(
-            failure.to_string(),
-            "`saturating` clamps results into the domain, which means \
-            nothing for a bit pattern; remove `with = math_xor`",
-        );
-        assert_fails_at(&failure, input, "math_xor");
     }
 
     #[test]

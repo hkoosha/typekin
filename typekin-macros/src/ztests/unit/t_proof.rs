@@ -278,17 +278,6 @@ mod tests {
     }
 
     #[test]
-    fn sequential_division_by_a_domain_with_zero_tests_only_zero() {
-        let input = "profile = sequential, with = math_div, domain = 0..=1000";
-        let expansion = proven_expansion_of(input, N::I032);
-        let body = regular_form(&expansion, "DivRhs for Percent");
-
-        assert!(body.contains("rhs == 0"), "{input}: {body}");
-        assert!(body.contains("wrapping_div"), "{input}: {body}");
-        assert!(!body.contains("checked_div"), "{input}: {body}");
-    }
-
-    #[test]
     fn signed_division_with_min_keeps_its_check() {
         let input = "enforcement = strict, domain = ..=0";
         let expansion = proven_expansion_of(input, N::I032);
@@ -339,7 +328,7 @@ mod tests {
             | 2..=2 | 4..=5 | 7..=8 | 10..=11";
         let input = format!(
             "enforcement = strict, unsafe_code = deny, domain = {symmetric}, \
-            prove = math_neg"
+            prove = neg"
         );
         let expansion = proven_expansion_of(&input, N::I016);
         let body = regular_form(&expansion, "AddRhs for Percent");
@@ -350,7 +339,7 @@ mod tests {
 
     #[test]
     fn prove_rejects_disabled_proofs() {
-        let input = "without = proven, domain = ..=100, prove = math_rem";
+        let input = "without = proven, domain = ..=100, prove = rem";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
@@ -406,7 +395,7 @@ mod tests {
 
     #[test]
     fn rejects_prove_when_operations_report_failure() {
-        let input = "panic_at = nothing, domain = ..=100, prove = math_rem";
+        let input = "panic_at = nothing, domain = ..=100, prove = rem";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
@@ -418,7 +407,7 @@ mod tests {
 
     #[test]
     fn prove_reports_a_counterexample() {
-        let input = "domain = ..=100, prove = math_add";
+        let input = "domain = ..=100, prove = add";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
@@ -444,7 +433,7 @@ mod tests {
 
     #[test]
     fn prove_reports_unbounded_results() {
-        let input = "domain = 0..=10 | 20..=30, prove = math_and";
+        let input = "domain = 0..=10 | 20..=30, prove = bitand";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
@@ -457,7 +446,7 @@ mod tests {
 
     #[test]
     fn prove_reports_a_counterexample_in_a_hole() {
-        let input = "domain = ..=100 & !{50}, prove = math_div";
+        let input = "domain = ..=100 & !{50}, prove = div";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
@@ -470,7 +459,7 @@ mod tests {
 
     #[test]
     fn prove_rejects_an_opaque_domain() {
-        let input = "domain = ..=100 & !mul(3), prove = math_div";
+        let input = "domain = ..=100 & !mul(3), prove = div";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
@@ -483,7 +472,7 @@ mod tests {
 
     #[test]
     fn prove_rejects_callbacks() {
-        let input = "valid = crate::is_valid, prove = math_div";
+        let input = "valid = crate::is_valid, prove = div";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
@@ -508,13 +497,13 @@ mod tests {
 
     #[test]
     fn prove_rejects_a_disabled_operation() {
-        let input = "domain = ..=100, without = math_div, prove = math_div";
+        let input = "domain = ..=100, profile = point, prove = add";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "`prove` lists `math_div`, which is not generated"
+            "`prove` lists `add`, which is not generated"
         );
     }
 
@@ -532,7 +521,7 @@ mod tests {
 
     #[test]
     fn prove_rejects_a_right_hand_side_that_is_not_a_friend() {
-        let input = "domain = ..=100, prove = math_div(Other)";
+        let input = "domain = ..=100, prove = div(Other)";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 

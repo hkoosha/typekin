@@ -435,7 +435,7 @@ pub(crate) const GENERIC: Case = Case {
     source: r#"
 #[typekin::integral(
     profile = wrapping {},
-    with = [serde, math_xor],
+    with = serde,
 )]
 pub struct Stored<'de, T: ?Sized, const SPACE: u8>(u32);
 

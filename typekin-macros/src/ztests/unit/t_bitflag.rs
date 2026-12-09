@@ -282,19 +282,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_neg_in_nested_integral_configuration() {
-        let it = "integral = [with = math_neg]";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "bitflag value types have no `math_neg`; the complement of a set \
-            of flags is `!`",
-        );
-    }
-
-    #[test]
     fn rejects_tree_in_nested_integral_configuration() {
         let it = "integral = [tree = Direction { In }]";
         let this = syn::parse_str::<Cfg>(it);

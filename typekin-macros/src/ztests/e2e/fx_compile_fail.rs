@@ -150,12 +150,12 @@ pub(crate) const FRIEND_DIRECTION: Rejection = Rejection {
     name: "friend_construction_cannot_change_direction",
     expected: "the trait bound `Mark<Inbound>: __mark::_::Make<Outbound>` is not satisfied",
     source: r#"
-#[typekin::circular(
+#[typekin::integral(
+    profile = [circular, point],
     tree = Lane {
         Inbound,
         Outbound,
     },
-    without = math_add,
     produce = Self::into_gap(_) -> Gap<L>,
     friend = Self::gap_raw(Gap<L>) -> Math,
 )]

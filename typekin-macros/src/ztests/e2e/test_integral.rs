@@ -385,24 +385,6 @@ mod tests {
     }
 
     #[test]
-    fn circular_profile_applies_wrapping_policy_to_reenabled_operations() {
-        assert_eq!(
-            (CircularExtended::make(200) * CircularExtended::make(2)).raw(),
-            144,
-        );
-        assert_eq!(
-            (CircularExtended::make(10) / CircularExtended::make(3)).raw(),
-            3,
-        );
-        assert_eq!(
-            (CircularExtended::make(10) % CircularExtended::make(3)).raw(),
-            1,
-        );
-        assert_eq!((CircularExtended::make(128) << 1).raw(), 0);
-        assert_eq!((CircularExtended::make(16) >> 2).raw(), 4);
-    }
-
-    #[test]
     fn wrapping_profile_uses_physical_wrapping_storage_and_linear_ordering() {
         let maximum = WrappingSequence::make(u8::MAX);
         let storage: core::num::Wrapping<u8> =
@@ -467,32 +449,12 @@ mod tests {
     }
 
     #[test]
-    fn sequential_profile_applies_checked_policy_to_reenabled_operations() {
-        assert_eq!(
-            (SequentialExtended::make(10) / SequentialExtended::make(3)).raw(),
-            3,
-        );
-        assert_eq!(
-            (SequentialExtended::make(10) % SequentialExtended::make(3)).raw(),
-            1,
-        );
-        assert_eq!((SequentialExtended::make(16) >> 2).raw(), 4);
-
-        assert_panics(|| {
-            let _ = SequentialExtended::make(200) * SequentialExtended::make(2);
-        });
-        assert_panics(|| {
-            let _ = SequentialExtended::make(128) << 8;
-        });
-    }
-
-    #[test]
     fn profile_list_uses_the_last_arithmetic_policy() {
         let lhs = LayeredProfiles::make(200);
-        let rhs = LayeredProfiles::make(2);
-        let product = lhs * rhs;
+        let rhs = LayeredProfiles::make(100);
+        let sum = lhs + rhs;
 
-        assert_eq!(product.raw(), 144);
+        assert_eq!(sum.raw(), 44);
     }
 
     #[test]
@@ -1562,15 +1524,12 @@ mod tests {
         let two = SelfOperations::make(2);
 
         assert_eq!((one + two).raw(), 3);
-        assert_eq!((one | two).raw(), 3);
 
         let mut value = one;
         value += two;
         assert_eq!(value.raw(), 3);
-        value &= SelfOperations::make(1);
-        assert_eq!(value.raw(), 1);
         assert_not_impl!(SelfOperations: core::ops::Add<u8>);
-        assert_not_impl!(SelfOperations: core::ops::BitOr<u8>);
+        assert_not_impl!(SelfOperations: core::ops::Sub<u8>);
     }
 
     #[test]
@@ -1862,12 +1821,6 @@ mod tests {
     }
 
     #[test]
-    fn without_add_removes_add_assignment() {
-        assert_not_impl!(WithoutAddOr: core::ops::AddAssign<u8>);
-        assert_not_impl!(WithoutAddOr: core::ops::AddAssign<WithoutAddOr>);
-    }
-
-    #[test]
     fn subtracts_assign() {
         let it = My32::make(26);
         let mut value = it;
@@ -1919,12 +1872,6 @@ mod tests {
         let it = My32::make(0b00110);
         value |= it;
         assert_eq!(value.raw(), 0b10111);
-    }
-
-    #[test]
-    fn without_or_removes_or_assignment() {
-        assert_not_impl!(WithoutAddOr: core::ops::BitOrAssign<u8>);
-        assert_not_impl!(WithoutAddOr: core::ops::BitOrAssign<WithoutAddOr>);
     }
 
     #[test]
@@ -2173,26 +2120,6 @@ mod tests {
     }
 
     #[test]
-    fn without_bitxor_removes_its_assignment() {
-        let lhs = WithoutXor::make(0b1100);
-        let rhs = WithoutXor::make(0b1010);
-        let combined = lhs | rhs;
-
-        assert_eq!(combined.raw(), 0b1110);
-        assert_not_impl!(WithoutXor: core::ops::BitXor<WithoutXor>);
-        assert_not_impl!(WithoutXor: core::ops::BitXorAssign<WithoutXor>);
-    }
-
-    #[test]
-    fn restricted_profile_enables_bitxor_with_its_assignment() {
-        let rhs = CircularWithXor::make(0b1010);
-        let mut value = CircularWithXor::make(0b1100);
-        value ^= rhs;
-
-        assert_eq!(value.raw(), 0b0110);
-    }
-
-    #[test]
     fn point_profile_has_no_point_addition() {
         assert_not_impl!(PointOnly: core::ops::Add<PointOnly>);
     }
@@ -2270,14 +2197,6 @@ mod pointer_width_64 {
 
         assert_eq!(upper_byte, 0x67, "{raw}");
         assert_eq!(highest_byte, 0x01, "{raw}");
-    }
-
-    #[test]
-    #[should_panic(expected = "ShiftedTicket: arithmetic overflow")]
-    fn sequential_shift_past_u32_amounts_overflows() {
-        let amount = (1usize << 32) + 1;
-
-        let _ = ShiftedTicket::make(1) << amount;
     }
 
     #[test]
@@ -2403,21 +2322,17 @@ mod profiles {
 
     #[test]
     fn delta_shorthand_applies_root_settings() {
-        let lhs = DeltaExtended::make(200);
-        let rhs = DeltaExtended::make(2);
-        let product = lhs * rhs;
+        let value = DeltaExtended::make(0b1011);
 
-        assert_eq!(product.raw(), 144);
+        assert_eq!(value.count_ones(), 3);
         assert_no_method!(DeltaExtended, precedes);
     }
 
     #[test]
-    fn delta_profile_body_enables_wrapping_multiplication() {
-        let lhs = DeltaBodyExtended::make(200);
-        let rhs = DeltaBodyExtended::make(2);
-        let product = lhs * rhs;
+    fn delta_profile_body_applies_its_settings() {
+        let value = DeltaBodyExtended::make(0b1011);
 
-        assert_eq!(product.raw(), 144);
+        assert_eq!(value.count_ones(), 3);
         assert_no_method!(DeltaBodyExtended, precedes);
     }
 
@@ -2454,23 +2369,22 @@ mod profiles {
 
     #[test]
     fn bare_profile_preserves_following_root_flags() {
-        let zero = BareCircularWithoutAdd::make(0);
-        let one = BareCircularWithoutAdd::make(1);
+        let zero = BareCircularWithCoreInt::make(0);
+        let one = BareCircularWithCoreInt::make(1);
 
         assert_eq!((zero - one).raw(), u8::MAX);
-        assert_not_impl!(
-            BareCircularWithoutAdd: core::ops::Add<BareCircularWithoutAdd>
-        );
+        assert_eq!(one.count_ones(), 1);
     }
 
     #[test]
     fn bare_profiles_mix_with_configured_profiles() {
-        let maximum = BareMixedProfiles::make(u8::MAX);
+        let zero = BareMixedProfiles::make(0);
         let one = BareMixedProfiles::make(1);
-        let sum = maximum + one;
+        let difference = zero - one;
 
-        assert_eq!(sum.raw(), 0);
-        assert!(maximum.precedes(one));
+        assert_eq!(difference.raw(), u8::MAX);
+        assert!(zero.precedes(one));
+        assert_eq!(one.count_ones(), 1);
     }
 
     #[test]
@@ -2539,30 +2453,13 @@ mod profiles {
     }
 
     #[test]
-    fn point_profile_allows_explicit_addition() {
-        let lhs = PointWithAddition::make(2);
-        let rhs = PointWithAddition::make(3);
-        let sum = lhs + rhs;
-        let mut assigned = PointWithAddition::make(2);
-        assigned += rhs;
-
-        assert_eq!(sum.raw(), 5);
-        assert_eq!(assigned.raw(), 5);
-    }
-
-    #[test]
-    fn point_profile_resets_earlier_addition_overrides() {
-        let lhs = PointResetsAddition::make(5);
-        let rhs = PointResetsAddition::make(3);
+    fn point_profile_resets_earlier_overrides() {
+        let lhs = PointResetsCoreInt::make(5);
+        let rhs = PointResetsCoreInt::make(3);
         let difference = lhs - rhs;
 
         assert_eq!(difference.raw(), 2);
-        assert_not_impl!(
-            PointResetsAddition: core::ops::Add<PointResetsAddition>
-        );
-        assert_not_impl!(
-            PointResetsAddition: core::ops::AddAssign<PointResetsAddition>
-        );
+        assert_no_method!(PointResetsCoreInt, count_ones);
     }
 
     #[test]
@@ -2651,18 +2548,6 @@ mod profiles {
 
         assert_eq!(rejected, Err(4));
         assert_eq!(accepted, Ok(nominal_words!(5)));
-    }
-
-    #[test]
-    fn nominal_profile_keeps_circular_arithmetic_for_enabled_operators() {
-        let zero = NominalCircular::make(0);
-        let one = NominalCircular::make(1);
-        let difference = zero - one;
-
-        assert_eq!(difference.raw(), u8::MAX);
-        assert!(zero.precedes(one));
-        assert_not_impl!(NominalCircular: core::ops::Add<NominalCircular>);
-        assert_no_method!(NominalCircular, into_u32);
     }
 
     #[test]
@@ -2794,15 +2679,6 @@ mod profiles {
     }
 
     #[test]
-    fn counter_checked_next_with_a_callback_is_none_past_it() {
-        let last = CounterCallback::try_make(9).unwrap();
-
-        let after = last.checked_next();
-
-        assert_eq!(after, None, "{last:?}");
-    }
-
-    #[test]
     fn counter_profile_keeps_linear_ordering() {
         let first = CounterId::FIRST;
         let second = first.next();
@@ -2840,15 +2716,6 @@ mod profiles {
     }
 
     #[test]
-    fn counter_with_a_callback_steps_without_first() {
-        let start = CounterCallback::try_make(3).unwrap();
-        let last = CounterCallback::try_make(9).unwrap();
-
-        assert_eq!(start.next().raw(), 4);
-        assert_eq!(last.saturating_next(), last);
-    }
-
-    #[test]
     fn generic_counter_steps_from_first() {
         let first = TaggedCounter::<CounterTag>::FIRST;
         let second = first.next();
@@ -2858,13 +2725,14 @@ mod profiles {
     }
 
     #[test]
-    fn linear_profiles_opt_into_the_counter_api() {
-        let first = SequentialStepper::FIRST;
-        let one = SequentialStepper::make(1);
-        let last = SequentialStepper::make(u8::MAX);
+    fn counter_api_layers_over_another_profile() {
+        let first = CountedLimit::FIRST;
+        let one = CountedLimit::make(1);
+        let last = CountedLimit::make(u8::MAX);
+        let bound = 1u8;
 
         assert_eq!(first.next(), one);
-        assert_eq!((first + one).raw(), 1);
+        assert!(first < bound, "{first:?}");
         assert_eq!(last.saturating_next(), last);
         assert_eq!(last.checked_next(), None);
     }
@@ -3074,13 +2942,11 @@ mod profiles {
 
     #[test]
     fn root_flags_override_profile_body_regardless_of_attribute_order() {
-        let root_first =
-            RootAddBeforeProfile::make(u8::MAX) + RootAddBeforeProfile::make(1);
-        let profile_first =
-            ProfileBeforeRootAdd::make(u8::MAX) + ProfileBeforeRootAdd::make(1);
+        let root_first = RootCoreIntBeforeProfile::make(0b1011);
+        let profile_first = ProfileBeforeRootCoreInt::make(0b1011);
 
-        assert_eq!(root_first.raw(), 0);
-        assert_eq!(profile_first.raw(), 0);
+        assert_eq!(root_first.count_ones(), 3);
+        assert_eq!(profile_first.count_ones(), 3);
     }
 
     #[test]
@@ -3088,8 +2954,6 @@ mod profiles {
         let value = OrderedProfiles::make(0b1011);
 
         assert_eq!(value.count_ones(), 3);
-        assert_not_impl!(OrderedProfiles: core::ops::Add<OrderedProfiles>);
-        assert_not_impl!(OrderedProfiles: core::ops::Sub<OrderedProfiles>);
         assert_not_impl!(OrderedProfiles: core::ops::Mul<OrderedProfiles>);
         assert_no_method!(OrderedProfiles, precedes);
         assert_no_method!(OrderedProfiles, lo8);
@@ -3097,11 +2961,9 @@ mod profiles {
 
     #[test]
     fn later_profile_body_overrides_earlier_profile_body() {
-        let lhs = LaterProfileAdds::make(2);
-        let rhs = LaterProfileAdds::make(3);
-        let sum = lhs + rhs;
+        let value = LaterProfileCoreInt::make(0b1011);
 
-        assert_eq!(sum.raw(), 5);
+        assert_eq!(value.count_ones(), 3);
     }
 }
 
@@ -3124,11 +2986,11 @@ mod output_types {
 
     #[test]
     fn root_output_applies_to_bit_friends() {
-        let value = RootProduced::make(0b1100);
+        let value = RootBitsProduced::make(0b1100);
         let bits: RootOutput = value | RootBits(0b0011);
 
         assert_eq!(bits, RootOutput(0b1111));
-        assert_not_impl!(RootProduced: core::ops::Sub<RootBits>);
+        assert_not_impl!(RootBitsProduced: core::ops::Sub<RootBits>);
     }
 
     #[test]
@@ -3165,13 +3027,8 @@ mod output_types {
     }
 
     #[test]
-    fn without_removes_map() {
-        assert_no_method!(WithoutSerdeAndMap, map);
-    }
-
-    #[test]
     fn without_removes_serde() {
-        assert_not_impl!(WithoutSerdeAndMap: serde::Serialize);
+        assert_not_impl!(WithoutSerde: serde::Serialize);
     }
 
     #[test]

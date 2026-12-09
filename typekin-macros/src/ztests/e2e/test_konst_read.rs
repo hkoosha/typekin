@@ -88,14 +88,6 @@ mod runtime_validation {
     }
 
     #[test]
-    fn integral_next_runs_the_callback() {
-        let raw = 4;
-        let even = Even::try_make(raw).unwrap();
-        assert!(even.checked_next().is_none(), "{raw}");
-        assert_eq!(even.saturating_next().raw(), raw, "{raw}");
-    }
-
-    #[test]
     fn fixed_profile_try_make_runs_the_callback() {
         let odd = -3;
         assert!(Step::try_make(odd).is_err(), "{odd}");

@@ -57,12 +57,6 @@ pub(crate) const CONST_OR_ASSIGN: NightlyOperators = {
     lhs
 };
 
-#[typekin::integral(
-    konst = none,
-    without = [math_add, math_or],
-)]
-pub(crate) struct WithoutAddOr(u8);
-
 #[typekin::integral(hide_in = none, konst = nightly)]
 pub(crate) struct ConstMap(u8);
 
@@ -87,10 +81,6 @@ pub(crate) struct RangeValue(u8);
 
 #[typekin::sequential(konst = none, with = range)]
 pub(crate) struct SequentialRangeValue(u8);
-
-/// `sequential` with its shifts back on.
-#[typekin::sequential(konst = none, with = [math_shl, math_shr])]
-pub(crate) struct ShiftedTicket(u8);
 
 #[typekin::integral(konst = nightly)]
 pub(crate) struct FullyGeneratedConst(u8);
@@ -242,10 +232,7 @@ pub(crate) struct SplitEven(i8);
 pub(crate) struct CoreDisabled(u8);
 
 /// `circular` leaves the primitive no friendship.
-#[typekin::integral(
-    konst = nightly,
-    profile = circular { with = [math_or, math_and, self_bit] },
-)]
+#[typekin::integral(konst = nightly, profile = circular)]
 pub(crate) struct SelfOperations(u8);
 
 pub(crate) const RANGED_NUMBER: Ranged = match Ranged::try_make(3) {
@@ -438,12 +425,6 @@ pub(crate) struct CircularSigned(i8);
 #[typekin::delta(konst = none)]
 pub(crate) struct DeltaSequence(u8);
 
-#[typekin::circular(
-    konst = none,
-    with = [math_mul, math_div, math_rem, math_shl, math_shr],
-)]
-pub(crate) struct CircularExtended(u8);
-
 #[typekin::wrapping(hide_in = none, konst = none)]
 pub(crate) struct WrappingSequence(u8);
 
@@ -486,25 +467,7 @@ pub(crate) const CONST_WRAPPING_RESULT: ConstWrappingSequence =
 #[typekin::sequential(konst = none)]
 pub(crate) struct SequentialCounter(u8);
 
-#[typekin::integral(
-    konst = none,
-    profile = sequential {
-        with = [math_mul, math_div, math_rem, math_shl, math_shr],
-    },
-)]
-pub(crate) struct SequentialExtended(u8);
-
-#[typekin::integral(
-    konst = none,
-    profile = [
-        sequential {
-            with = math_mul,
-        },
-        delta {
-            with = math_mul,
-        },
-    ],
-)]
+#[typekin::integral(konst = none, profile = [sequential, delta])]
 pub(crate) struct LayeredProfiles(u8);
 
 #[typekin::point(
@@ -565,13 +528,6 @@ pub(crate) struct NominalDisplayed(u16);
 #[typekin::nominal(domain = 5..=15)]
 pub(crate) struct NominalWords(u8);
 
-#[typekin::integral(
-    konst = none,
-    profile = [circular, nominal],
-    with = math_sub,
-)]
-pub(crate) struct NominalCircular(u8);
-
 /// Identifiers from one: `NonZero` storage, and `next` needs no check.
 #[typekin::counter(domain = 1..)]
 pub(crate) struct CounterId(u64);
@@ -592,24 +548,14 @@ pub(crate) struct CounterSigned(i8);
 #[typekin::counter(domain = 1..=9 & !{5})]
 pub(crate) struct CounterGap(u8);
 
-pub(crate) const fn below_ten(value: u16) -> bool {
-    return value < 10;
-}
-
-/// A callback hides the lowest value from typekin.
-#[typekin::counter(valid = below_ten, without = first)]
-pub(crate) struct CounterCallback(u16);
-
 pub(crate) struct CounterTag;
 
 #[typekin::counter(domain = 1..)]
 pub(crate) struct TaggedCounter<T>(u32);
 
-/// Another linear profile opts into the counter API and keeps `+`.
-#[typekin::sequential(
-    with = [first, fn_next, fn_saturating_next, fn_checked_next],
-)]
-pub(crate) struct SequentialStepper(u8);
+/// `counter` beside another profile: `limit` compares with the primitive.
+#[typekin::integral(profile = [counter, limit])]
+pub(crate) struct CountedLimit(u8);
 
 /// A circular layer drops the counter API with the linear order.
 #[typekin::integral(profile = [counter, circular])]
@@ -723,15 +669,6 @@ pub(crate) struct XorAssigned(u8);
 #[typekin::integral(konst = none, without = assign)]
 pub(crate) struct WithoutAssign(u8);
 
-#[typekin::integral(konst = none, without = math_xor)]
-pub(crate) struct WithoutXor(u8);
-
-#[typekin::integral(
-    konst = none,
-    profile = circular { with = [math_xor, self_bit] },
-)]
-pub(crate) struct CircularWithXor(u8);
-
 #[typekin::integral(konst = none, profile = point {})]
 pub(crate) struct PointOnly(u8);
 
@@ -755,10 +692,10 @@ pub(crate) mod forbid_unsafe {
 
 // ==============================================================================
 
-#[typekin::delta(konst = none, with = math_mul)]
+#[typekin::delta(konst = none, with = core_int)]
 pub(crate) struct DeltaExtended(u8);
 
-#[typekin::integral(konst = none, profile = delta { with = math_mul })]
+#[typekin::integral(konst = none, profile = delta { with = core_int })]
 pub(crate) struct DeltaBodyExtended(u8);
 
 #[typekin::integral(konst = none, profile = int)]
@@ -770,13 +707,13 @@ pub(crate) struct EmptyProfileList(u8);
 #[typekin::integral(
     konst = none,
     profile = circular,
-    without = math_add,
+    with = core_int,
 )]
-pub(crate) struct BareCircularWithoutAdd(u8);
+pub(crate) struct BareCircularWithCoreInt(u8);
 
 #[typekin::integral(
     konst = none,
-    profile = [circular, point { with = math_add }],
+    profile = [circular, point { with = core_int }],
 )]
 pub(crate) struct BareMixedProfiles(u8);
 
@@ -788,16 +725,9 @@ pub(crate) struct DeltaPoint(u8);
 
 #[typekin::integral(
     konst = none,
-    profile = point,
-    with = math_add,
+    profile = [int { with = core_int }, point {}],
 )]
-pub(crate) struct PointWithAddition(u8);
-
-#[typekin::integral(
-    konst = none,
-    profile = [int { with = math_add }, point {}],
-)]
-pub(crate) struct PointResetsAddition(u8);
+pub(crate) struct PointResetsCoreInt(u8);
 
 #[typekin::integral(
     hide_in = none,
@@ -827,32 +757,30 @@ pub(crate) const fn wrapping_then_circular_storage(
 
 #[typekin::integral(
     konst = none,
-    with = [math_add],
+    with = [core_int],
     profile = circular {
-        without = [math_add],
+        without = [core_int],
     },
 )]
-pub(crate) struct RootAddBeforeProfile(u8);
+pub(crate) struct RootCoreIntBeforeProfile(u8);
 
 #[typekin::integral(
     konst = none,
     profile = circular {
-        without = [math_add],
+        without = [core_int],
     },
-    with = [math_add],
+    with = [core_int],
 )]
-pub(crate) struct ProfileBeforeRootAdd(u8);
+pub(crate) struct ProfileBeforeRootCoreInt(u8);
 
 #[typekin::integral(
     konst = none,
     profile = [
         sequential {
-            without = math_add,
-            with = [math_mul, bit_access],
+            with = bit_access,
         },
         delta {
             with = core_int,
-            without = math_sub,
         },
     ],
 )]
@@ -862,14 +790,14 @@ pub(crate) struct OrderedProfiles(u16);
     konst = none,
     profile = [
         int {
-            without = math_add,
+            without = core_int,
         },
         int {
-            with = math_add,
+            with = core_int,
         },
     ],
 )]
-pub(crate) struct LaterProfileAdds(u8);
+pub(crate) struct LaterProfileCoreInt(u8);
 
 // ==============================================================================
 
@@ -888,23 +816,31 @@ pub(crate) fn root_bits_raw(value: RootBits) -> u8 {
     return value.0;
 }
 
-/// The root output and the profile's policy apply to every right-hand side,
-/// `Math` and `Bit` friends included.
+/// The root output and the profile's policy apply to a `Math` friend.
 #[typekin::integral(
     konst = none,
-    profile = sequential {
-        without = math_add,
-    },
-    with = [math_add, math_or],
-    friend = [
-        root_rhs_raw(RootRhs) -> Math,
-        root_bits_raw(RootBits) -> Bit,
-    ],
+    profile = sequential,
+    friend = [root_rhs_raw(RootRhs) -> Math],
     produce = Self::into_root(_) -> RootOutput,
 )]
 pub struct RootProduced(u8);
 
 impl RootProduced {
+    fn into_root(raw: u8) -> RootOutput {
+        return RootOutput(raw);
+    }
+}
+
+/// The root output applies to a `Bit` friend, which `sequential` would
+/// leave without operators.
+#[typekin::integral(
+    konst = none,
+    friend = [root_bits_raw(RootBits) -> Bit],
+    produce = Self::into_root(_) -> RootOutput,
+)]
+pub struct RootBitsProduced(u8);
+
+impl RootBitsProduced {
     fn into_root(raw: u8) -> RootOutput {
         return RootOutput(raw);
     }
@@ -928,8 +864,8 @@ impl GenericProduce {
     }
 }
 
-#[typekin::integral(konst = none, without = [serde, map])]
-pub(crate) struct WithoutSerdeAndMap(u8);
+#[typekin::integral(konst = none, without = serde)]
+pub(crate) struct WithoutSerde(u8);
 
 #[typekin::integral(konst = none, without = display)]
 pub(crate) struct WithoutDisplay(i32);

@@ -546,7 +546,7 @@ mod proofs {
 
     #[test]
     fn prove_checks_the_api_domain() {
-        let input = "domain = ..=100, refine = ..=63, prove = math_or";
+        let input = "domain = ..=100, refine = ..=63, prove = bitor";
         let expansion = expansion_of(input);
         assert!(expansion.is_err(), "{input}");
 
@@ -558,7 +558,7 @@ mod proofs {
 
     #[test]
     fn prove_accepts_an_operation_closed_over_the_api_domain() {
-        let input = "domain = ..=100, refine = ..=63, prove = math_and";
+        let input = "domain = ..=100, refine = ..=63, prove = bitand";
         let expansion = expansion_of(input);
 
         assert!(expansion.is_ok(), "{input}: {:?}", expansion.err());

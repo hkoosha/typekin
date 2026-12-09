@@ -31,7 +31,7 @@ pub(crate) fn nonzero(bytes: &[u8; 2]) -> bool {
     konst = read,
     valid = even,
     domain = 0..100,
-    with = [core_int, fn_next, fn_saturating_next, fn_checked_next],
+    with = core_int,
     without = domain_consts,
     error = EvenError,
 )]

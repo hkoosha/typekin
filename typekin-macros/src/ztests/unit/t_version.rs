@@ -287,9 +287,8 @@ mod tests {
 
         #[test]
         fn prove_is_rejected() {
-            let error = config_error(
-                "supported = 1..=2, current = 1, prove = math_add",
-            );
+            let error =
+                config_error("supported = 1..=2, current = 1, prove = add");
 
             assert_eq!(
                 error.to_string(),
@@ -372,22 +371,6 @@ mod tests {
         use super::*;
 
         #[test]
-        fn an_operator_is_rejected() {
-            let input = "supported = 1..=2, current = 1, with = math_add";
-            let error = config_error(input);
-
-            assert_eq!(
-                error.to_string(),
-                "a version has no arithmetic; remove `with = math_add`",
-            );
-            assert_eq!(
-                error.span().start().column,
-                input.find("math_add").unwrap(),
-                "{input}",
-            );
-        }
-
-        #[test]
         fn core_int_is_rejected() {
             let error =
                 config_error("supported = 1..=2, current = 1, with = core_int");
@@ -395,17 +378,6 @@ mod tests {
             assert_eq!(
                 error.to_string(),
                 "a version has no arithmetic; remove `with = core_int`",
-            );
-        }
-
-        #[test]
-        fn a_step_is_rejected() {
-            let error =
-                config_error("supported = 1..=2, current = 1, with = fn_next");
-
-            assert_eq!(
-                error.to_string(),
-                "a version does not step; remove `with = fn_next`",
             );
         }
 

@@ -190,15 +190,15 @@ mod configuration {
 
     #[test]
     fn rejects_operator_flag_at_its_span() {
-        let it = "repr = u32, with = [ord, math_add]";
+        let it = "repr = u32, with = [ord, core_int]";
         let this = syn::parse_str::<crate::packed::Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
 
-        assert_eq!(error.to_string(), "`packed` does not support `math_add`");
+        assert_eq!(error.to_string(), "`packed` does not support `core_int`");
         assert_eq!(
             error.span().start().column,
-            it.find("math_add").unwrap(),
+            it.find("core_int").unwrap(),
             "{it}",
         );
     }

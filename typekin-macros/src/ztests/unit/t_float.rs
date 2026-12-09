@@ -24,7 +24,6 @@ mod tests {
     use crate::zmachinery::zz_values::{
         F,
         FnName,
-        N,
         Num,
     };
 
@@ -132,22 +131,6 @@ mod tests {
         let domain = config.validation.float_domain();
         assert!(domain.is_some(), "{input}");
         return domain.unwrap().query(function);
-    }
-
-    fn integral_expansion(
-        input: &str,
-        subject: N,
-    ) -> syn::Result<proc_macro2::TokenStream> {
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        return ekran_with(
-            format_ident!("Value"),
-            format_ident!("{}", subject.name()),
-            Box::new(this.unwrap()),
-            StoragePlan::primitive(subject),
-            &syn::Visibility::Inherited,
-        )
-        .map(|it| it.scoped);
     }
 
     // -------------------------------------------------------------------------
@@ -941,22 +924,6 @@ mod tests {
     }
 
     #[test]
-    fn math_and_is_rejected() {
-        let input = "with = math_and";
-        let error = config_error(input);
-
-        assert!(error.contains("math_and requires an integer"), "{error}");
-    }
-
-    #[test]
-    fn math_shr_is_rejected() {
-        let input = "with = math_shr";
-        let error = config_error(input);
-
-        assert!(error.contains("math_shr requires an integer"), "{error}");
-    }
-
-    #[test]
     fn self_bit_is_rejected() {
         let input = "with = self_bit";
         let error = config_error(input);
@@ -1127,17 +1094,6 @@ mod tests {
         let error = config_error(input);
 
         assert_eq!(error, "`eq` needs `partial_eq`; remove both");
-    }
-
-    #[test]
-    fn unsigned_integral_math_neg_is_rejected() {
-        let input = "with = math_neg";
-        let error = integral_expansion(input, N::U032).unwrap_err().to_string();
-
-        assert!(
-            error.contains("math_neg requires a signed integer or float type"),
-            "{error}"
-        );
     }
 
     #[test]
