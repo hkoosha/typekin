@@ -138,15 +138,6 @@ mod tests {
     }
 
     #[test]
-    fn layout_assertions_work_without_transparent_repr() {
-        let value = ReprFree::<str>::make(9);
-
-        assert_eq!(value.raw(), 9);
-        assert_eq!(size_of_val(&value), size_of::<u64>());
-        assert_eq!(align_of_val(&value), align_of::<u64>());
-    }
-
-    #[test]
     fn formatting_hashing_and_comparison_ignore_marker_traits() {
         let value = Tagged::<NotTraits>::make(42);
         let equivalent = Tagged::<NotTraits>::make(42);

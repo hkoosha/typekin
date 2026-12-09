@@ -15,8 +15,8 @@ use syn::{
 };
 
 use crate::integral::cfg::{
+    Cfg,
     IntegralFlag,
-    IntegralFlags,
     IntegralName,
     Translation,
 };
@@ -30,7 +30,6 @@ use crate::integral::profile::{
     RhsKind,
     Slot,
 };
-use crate::zmachinery::zz_flags::Flag as _;
 use crate::zmachinery::zz_friend::{
     Capability,
     Construction,
@@ -40,7 +39,6 @@ use crate::zmachinery::zz_friend::{
     ProtocolFriend,
     Reporting,
     TryMakeWith,
-    any_friend_has,
     emit_protocol,
     primitive,
     upsert_friend,
@@ -68,14 +66,15 @@ use crate::zmachinery::zz_values::{
 /// Integral friend capabilities are validated: each has a protocol trait.
 const TRAITS: &str = "integral friend capabilities are validated";
 
-/// The friend protocol's capability traits that integral declares, each
-/// with the `friendzone_friend_*` flag that declares it, in declaration
-/// order. `Within`'s trait follows `Make`'s flag.
-const PROTOCOL_TRAITS: &[(IntegralFlag, Capability)] = &[
-    (IntegralFlag::FriendzoneFriendMake, Capability::Make),
-    (IntegralFlag::FriendzoneFriendMathOps, Capability::Math),
-    (IntegralFlag::FriendzoneFriendMathBit, Capability::Bit),
-    (IntegralFlag::FriendzoneFriendRel, Capability::Rel),
+/// The friend protocol's capability traits that integral declares where
+/// something uses them, in declaration order; then `Within` and `Rescale`.
+const PROTOCOL_TRAITS: &[Capability] = &[
+    Capability::Make,
+    Capability::Math,
+    Capability::Bit,
+    Capability::Rel,
+    Capability::Within,
+    Capability::Rescale,
 ];
 
 /// How the impls of one slot take its right-hand side.
@@ -104,53 +103,55 @@ struct Builtin {
 /// A capability every built-in friend gets when `applies` holds.
 struct BuiltinRule {
     capability: Capability,
-    applies: fn(&IntegralFlags, Builtin) -> bool,
+    applies: fn(&Cfg, Builtin) -> bool,
 }
 
 /// Generic Self operations share the RHS protocol: separate Self impls would
 /// overlap when downstream parameters satisfy it.
 const BUILTIN_RULES: &[BuiltinRule] = &[
+    // The primitive constructs an unvalidated wrapper (`make`); the wrapper
+    // is its own `Make` friend for `of`.
     BuiltinRule {
         capability: Capability::Make,
-        applies: |flags, it| {
-            return !it.is_validated && flags.has(IntegralFlag::SelfFriendMake);
+        applies: |cfg, it| {
+            return !it.is_validated && (!it.is_target || !cfg.without_of);
         },
     },
     BuiltinRule {
         capability: Capability::Math,
-        applies: |flags, it| {
-            return !it.is_target && flags.has(IntegralFlag::SelfFriendMathOps);
+        applies: |cfg, it| {
+            return !it.is_target && cfg.primitive.contains(&Capability::Math);
         },
     },
     BuiltinRule {
         capability: Capability::Rel,
-        applies: |flags, it| {
+        applies: |cfg, it| {
             return match it.is_target {
                 true => !it.structural_eq,
-                false => flags.has(IntegralFlag::SelfFriendRel),
+                false => cfg.primitive.contains(&Capability::Rel),
             };
         },
     },
     BuiltinRule {
         capability: Capability::Bit,
-        applies: |flags, it| {
-            return !it.is_target && flags.has(IntegralFlag::SelfFriendMathBit);
+        applies: |cfg, it| {
+            return !it.is_target && cfg.primitive.contains(&Capability::Bit);
         },
     },
     BuiltinRule {
         capability: Capability::Math,
-        applies: |flags, it| {
+        applies: |cfg, it| {
             return it.is_generic
                 && it.is_target
-                && flags.has(IntegralFlag::SelfMath);
+                && cfg.flags.has(IntegralFlag::SelfMath);
         },
     },
     BuiltinRule {
         capability: Capability::Bit,
-        applies: |flags, it| {
+        applies: |cfg, it| {
             return it.is_generic
                 && it.is_target
-                && flags.has(IntegralFlag::SelfBit);
+                && cfg.flags.has(IntegralFlag::SelfBit);
         },
     },
 ];
@@ -334,16 +335,18 @@ impl Maker {
                 is_validated,
                 structural_eq,
             };
-            let flags = self.ctx.cfg.flags;
+            let granted = BUILTIN_RULES
+                .iter()
+                .filter(|rule| (rule.applies)(&self.ctx.cfg, builtin))
+                .map(|rule| rule.capability)
+                .vec();
             upsert_friend(&mut self.ctx.cfg.friends, f_def, |it| {
                 if it.conv.is_none() {
                     it.conv = conv;
                 }
 
-                for rule in BUILTIN_RULES {
-                    if (rule.applies)(&flags, builtin) {
-                        it.capabilities.insert(rule.capability.ident());
-                    }
+                for capability in granted {
+                    it.capabilities.insert(capability.ident());
                 }
                 // A declared `_(Self) -> Rel` says what the derive does;
                 // its impls would overlap to derive.
@@ -357,7 +360,6 @@ impl Maker {
         }
 
         self.add_safe_cast_make_friends();
-        self.reject_broken_protocol()?;
 
         return Ok(());
     }
@@ -389,9 +391,7 @@ impl Maker {
     /// Every primitive that casts safely into the target becomes a `Make`
     /// friend, gated by `cfg` when only some pointer widths allow it.
     fn add_safe_cast_make_friends(&mut self) {
-        if self.ctx.cfg.validation.has_validation()
-            || !self.ctx.cfg.flags.has(IntegralFlag::SelfFriendMake)
-        {
+        if self.ctx.cfg.validation.has_validation() {
             return;
         }
 
@@ -923,12 +923,13 @@ impl Maker {
     ) -> TokenStream {
         let el = &self.el;
         let raw_fn = &self.ctx.raw_fn;
-        let target_conversion =
-            self.ctx.cfg.flags.has(IntegralFlag::FriendSeal).then(|| {
-                quote! {
-                    return #raw_fn(self);
-                }
-            });
+        let capabilities = self.protocol_capabilities();
+        let target_conversion = self.own_friendship().then(|| {
+            quote! {
+                return #raw_fn(self);
+            }
+        });
+        let emit_seal = !capabilities.is_empty() || target_conversion.is_some();
         let friends = self
             .ctx
             .cfg
@@ -943,9 +944,9 @@ impl Maker {
             relation: parse_quote! { #el },
             seal: self.ctx.friends.seal().clone(),
             conversion: self.ctx.friends.conversion().clone(),
-            capabilities: self.protocol_capabilities(),
+            capabilities,
             friends,
-            emit_seal: self.ctx.cfg.flags.has(IntegralFlag::FriendzoneSeal),
+            emit_seal,
             target_conversion,
             construction: Some(self.protocol_construction()),
             konst: self.ctx.cfg.konst_friendship(),
@@ -960,133 +961,58 @@ impl Maker {
         };
     }
 
-    /// The capability traits the protocol declares, in declaration order;
-    /// `Within` only for a `Within` friend, `Rescale` only for a `Rescale`
-    /// friend.
+    /// The capability traits the protocol declares, in declaration order:
+    /// each one something uses (`protocol_trait_used`).
     fn protocol_capabilities(&self) -> Vec<ProtocolCapability> {
-        let flags = &self.ctx.cfg.flags;
-        let friends = &self.ctx.cfg.friends;
-        let constructs = flags.has(IntegralFlag::FriendzoneFriendMake);
-        let within = constructs && any_friend_has(friends, Capability::Within);
-        let rescale =
-            constructs && any_friend_has(friends, Capability::Rescale);
         return PROTOCOL_TRAITS
             .iter()
-            .map(|&(flag, capability)| (flags.has(flag), capability))
-            .chain([
-                (within, Capability::Within),
-                (rescale, Capability::Rescale),
-            ])
-            .filter_map(|(enabled, capability)| enabled.then_some(capability))
-            .filter_map(|capability| {
+            .filter(|&&capability| {
+                return self.protocol_trait_used(capability);
+            })
+            .filter_map(|&capability| {
                 let name = self.emitted_trait(capability)?;
                 return Some(ProtocolCapability { capability, name });
             })
             .vec();
     }
 
-    /// The protocol parts a `without` removes must be unused, since
-    /// `emit_protocol` emits the rest as it is: a capability trait (one of
-    /// `PROTOCOL_TRAITS`) is used by a friend holding it, a root slot
-    /// dispatching on it, or `of` (`Make`); the wrapper's own seal impl
-    /// (`friend_seal`) by its own friendship; the seal (`friendzone_seal`)
-    /// by every declared trait and by that impl.
-    fn reject_broken_protocol(&self) -> syn::Result<()> {
-        let cfg = &self.ctx.cfg;
-        let removed = |flag: IntegralFlag, part: String, user: String| {
-            let flag_name = flag.name();
-            return cfg.explicit_span(flag).fail(format!(
-                "`{flag_name}` removes the friend protocol's {part}, which \
-                {user} needs"
-            ));
-        };
-        for &(flag, capability) in PROTOCOL_TRAITS {
-            if cfg.flags.has(flag) || self.emitted_trait(capability).is_none() {
-                continue;
-            }
-            if let Some(user) = self.protocol_trait_user(capability) {
-                let part = format!("`{}` trait", capability.name());
-                return removed(flag, part, user);
-            }
-        }
-
-        let own = cfg
+    /// Whether the wrapper is its own friend with a protocol trait, and so
+    /// implements its own seal.
+    fn own_friendship(&self) -> bool {
+        return self
+            .ctx
+            .cfg
             .friends
             .iter()
             .filter(|it| self.target.is_target(it.ty.path()))
-            .flat_map(|it| self.emitted_capabilities(it.capabilities.iter()))
-            .next();
-        if !cfg.flags.has(IntegralFlag::FriendSeal)
-            && let Some((_, capability)) = own
-        {
-            let user =
-                format!("the wrapper's own `{}` friendship", capability.name());
-            return removed(
-                IntegralFlag::FriendSeal,
-                "seal impl for the wrapper".to_string(),
-                user,
-            );
-        }
-
-        if cfg.flags.has(IntegralFlag::FriendzoneSeal) {
-            return Ok(());
-        }
-        let user = self
-            .protocol_capabilities()
-            .first()
-            .map(|it| format!("the `{}` trait", it.name))
-            .or_else(|| {
-                let flag = IntegralFlag::FriendSeal;
-                return cfg
-                    .flags
-                    .has(flag)
-                    .then(|| format!("`{}`", flag.name()));
+            .any(|it| {
+                return !self
+                    .emitted_capabilities(it.capabilities.iter())
+                    .is_empty();
             });
-        return match user {
-            Some(user) => {
-                removed(IntegralFlag::FriendzoneSeal, "seal".to_string(), user)
-            }
-            None => Ok(()),
-        };
     }
 
-    /// What uses `capability`'s protocol trait, the first found: a friend
+    /// Whether something uses `capability`'s protocol trait: a friend
     /// holding it, a root slot dispatching on its friends, or `of` and
     /// `try_of` (`Make`).
-    fn protocol_trait_user(
+    fn protocol_trait_used(
         &self,
         capability: Capability,
-    ) -> Option<String> {
+    ) -> bool {
         let cfg = &self.ctx.cfg;
-        if let Some(friend) = cfg.friends.iter().find(|it| it.has(capability)) {
-            let path = friend.ty.path();
-            return Some(match self.target.is_target(path) {
-                true => format!(
-                    "the wrapper's own `{}` friendship",
-                    capability.name(),
-                ),
-                false => format!(
-                    "the `{}` friend `{}`",
-                    capability.name(),
-                    quote! { #path },
-                ),
+        let dispatching = || {
+            return OPS.iter().any(|operator| {
+                return cfg.slots.of(operator.op).iter().any(|slot| {
+                    return matches!(
+                        slot.rhs,
+                        RhsKind::Friend(it) if it == capability,
+                    );
+                });
             });
-        }
-        let dispatching = OPS.iter().find(|operator| {
-            return cfg.slots.of(operator.op).iter().any(|slot| {
-                return matches!(
-                    slot.rhs,
-                    RhsKind::Friend(it) if it == capability,
-                );
-            });
-        });
-        if let Some(operator) = dispatching {
-            let flag = IntegralFlag::of_op(operator.op).math;
-            return Some(format!("`{}`", flag.name()));
-        }
-        let of = IntegralFlag::FnConvOf;
-        return (capability == Capability::Make && cfg.flags.has(of))
-            .then(|| format!("`{}`", of.name()));
+        };
+        return cfg.friends.iter().any(|it| it.has(capability))
+            || dispatching()
+            || (capability == Capability::Make && !cfg.without_of);
     }
 
     /// The protocol trait of `capability`. `Within` changes how `Make`

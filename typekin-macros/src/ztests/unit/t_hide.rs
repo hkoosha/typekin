@@ -94,20 +94,6 @@ mod tests {
     }
 
     #[test]
-    fn custom_or_panic_is_rejected_when_hidden() {
-        let expansion =
-            expand("konst = none, without = fn_or_panic", "struct P(u8);");
-        assert!(expansion.is_err(), "{expansion:?}");
-
-        assert!(
-            expansion
-                .unwrap_err()
-                .to_string()
-                .starts_with("a custom or_panic constructor needs access"),
-        );
-    }
-
-    #[test]
     fn doc_strings_mentioning_super_are_allowed() {
         let expansion =
             expand("konst = none", r#"#[doc = "super::codec"] struct P(u8);"#);

@@ -86,8 +86,7 @@ pub(crate) struct MaxFailures(u32);
 
 #[typekin::sequential(
     panic_at = nothing,
-    friend = _(MaxFailures) -> [Within, Rel],
-    with = [self_friend_math_ops],
+    friend = [_(MaxFailures) -> [Within, Rel], _(u32) -> Math],
 )]
 pub(crate) struct FailureCount(u32);
 

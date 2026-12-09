@@ -97,8 +97,7 @@ const UNSUPPORTED_FLOATS: [&str; 2] = [
 ];
 
 /// What an integral item may write itself, with the flag of typekin's own.
-const ITEM_ATTRS: [(ItemAttr, IntegralFlag); 9] = [
-    (ItemAttr::Repr, IntegralFlag::Repr),
+const ITEM_ATTRS: [(ItemAttr, IntegralFlag); 8] = [
     (ItemAttr::Derive(StdTrait::Clone), IntegralFlag::Clone),
     (ItemAttr::Derive(StdTrait::Copy), IntegralFlag::Copy),
     (ItemAttr::Derive(StdTrait::Debug), IntegralFlag::Debug),
@@ -138,9 +137,6 @@ pub(crate) fn ekran(
     );
 
     let mut envelope = Envelope::new(&attr.hide_in, &item, &item.vis);
-    if envelope.is_hidden() {
-        hidden_access_checks(&attr)?;
-    }
     envelope.prepare(&mut item, attr.tree.as_ref())?;
     rewrite_value_field(&mut item, &target, &storage);
 
@@ -198,7 +194,7 @@ fn declaration_attributes(
     cfg: &Cfg,
     target: &IntegralTarget,
 ) -> TokenStream {
-    let repr = repr_transparent(cfg.flags.has(IntegralFlag::Repr));
+    let repr = repr_transparent();
     let derived = cfg.derives_copy_clone(target.has_generics());
     let derive_copy: Option<TokenStream> = (cfg.flags.has(IntegralFlag::Copy)
         && derived)
@@ -351,17 +347,6 @@ fn value_privacy(
     return Ok(());
 }
 
-/// Features that need the value field, which `hide_in` hides.
-fn hidden_access_checks(cfg: &Cfg) -> syn::Result<()> {
-    if !cfg.flags.has(IntegralFlag::FnOrPanic) {
-        return cfg.explicit_span(IntegralFlag::FnOrPanic).fail(
-            "a custom or_panic constructor needs access to the value \
-                field, which hide_in hides; set hide_in = none",
-        );
-    }
-    return Ok(());
-}
-
 /// Rewrites the value field to its storage type and appends the phantom
 /// fields of the generic parameters.
 fn rewrite_value_field(
@@ -451,10 +436,7 @@ fn manual_copy_clone(
     let manual_clone =
         (cfg.flags.has(IntegralFlag::Clone) && manual).then(|| {
             let konst = Konst::konst(matches!(cfg.wide.konst, Konst::Nightly));
-            let value = target.construct_storage(
-                quote! { self.0 },
-                cfg.flags.has(IntegralFlag::Assertions),
-            );
+            let value = target.construct_storage(quote! { self.0 });
             // A derive would bound the generic parameters by `Clone`; clippy
             // still asks for one whenever they are `Copy`.
             quote! {
@@ -778,20 +760,15 @@ impl IntegralTarget {
         &self,
         storage: &StoragePlan,
         raw: TokenStream,
-        assert_layout: bool,
         zero: &str,
     ) -> TokenStream {
-        return self.construct_storage(
-            storage.storage_expression(raw, zero),
-            assert_layout,
-        );
+        return self.construct_storage(storage.storage_expression(raw, zero));
     }
 
     /// `Self` holding `storage`, an expression of the field's type.
     fn construct_storage(
         &self,
         storage: TokenStream,
-        assert_layout: bool,
     ) -> TokenStream {
         if !self.has_generics() {
             return quote! { Self(#storage) };
@@ -800,11 +777,9 @@ impl IntegralTarget {
             .phantom_types
             .iter()
             .map(|_| quote! { ::core::marker::PhantomData });
-        let assertion = assert_layout.then(|| {
-            let target = self.ty();
-            let name = self.layout_assertion();
-            quote! { let () = <#target>::#name; }
-        });
+        let target = self.ty();
+        let name = self.layout_assertion();
+        let assertion = quote! { let () = <#target>::#name; };
         return quote! {{
             #assertion
             Self(#storage, #(#markers),*)
@@ -1733,14 +1708,6 @@ impl Maker {
         cfg: Box<Cfg>,
         storage: StoragePlan,
     ) -> syn::Result<Self> {
-        if storage.base == Base::NonZero
-            && !cfg.flags.has(IntegralFlag::FnOrPanic)
-        {
-            return cfg
-                .explicit_span(IntegralFlag::FnOrPanic)
-                .fail("nonzero storage does not support a custom or_panic constructor");
-        }
-
         let ctx = Ctx::new(&target, cfg, &storage, &el);
         let mut this = Self {
             num: storage.raw,
@@ -1975,7 +1942,6 @@ impl Maker {
         return self.target.construct(
             &self.storage,
             raw,
-            self.ctx.cfg.flags.has(IntegralFlag::Assertions),
             &self.ctx.messages.panic(self.storage.unstorable()),
         );
     }
@@ -2088,10 +2054,9 @@ impl Maker {
             (&check, self.storage.refusable(&raw))
             && validation.checks()
         {
-            let constructed = self.target.construct_storage(
-                self.storage.holding(quote! { value }),
-                self.ctx.cfg.flags.has(IntegralFlag::Assertions),
-            );
+            let constructed = self
+                .target
+                .construct_storage(self.storage.holding(quote! { value }));
             let body =
                 validation.construct_stored(on_invalid, stored, constructed);
             return quote! { #force #body };
@@ -2217,7 +2182,7 @@ impl Maker {
     ) -> syn::Result<TokenStream> {
         let core_int = self.make_core_int();
         let core_float = self.make_core_float();
-        let forwards = self.make_forwards()?;
+        let forwards = self.make_forwards();
         let domain_consts = self.make_domain_consts(domain_consts);
         let first = self.make_first()?;
         let version = self.make_version();

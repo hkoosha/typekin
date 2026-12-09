@@ -514,7 +514,7 @@ mod tests {
     }
 
     #[test]
-    fn integral_layout_and_copy_traits_can_be_supplied_manually() {
+    fn integral_copy_traits_can_be_supplied_manually() {
         accepts_copy::<ManuallyDerivedIntegral>();
         assert_eq!(ManuallyDerivedIntegral::make(7).raw(), 7);
     }
@@ -966,12 +966,6 @@ mod tests {
 
         let source = "0";
         assert_eq!(source.parse::<SplitEven>(), Err(()), "{source:?}");
-    }
-
-    #[test]
-    fn parsing_remains_checked_when_try_make_is_disabled() {
-        assert_eq!("24".parse::<ParsedEven>().map(ParsedEven::raw), Ok(24));
-        assert_eq!("23".parse::<ParsedEven>(), Err(()));
     }
 
     #[test]
@@ -1575,6 +1569,8 @@ mod tests {
         assert_eq!(value.raw(), 3);
         value &= SelfOperations::make(1);
         assert_eq!(value.raw(), 1);
+        assert_not_impl!(SelfOperations: core::ops::Add<u8>);
+        assert_not_impl!(SelfOperations: core::ops::BitOr<u8>);
     }
 
     #[test]
@@ -1866,13 +1862,9 @@ mod tests {
     }
 
     #[test]
-    fn add_assignment_does_not_require_binary_add() {
-        let lhs = AssignmentWithoutBinary::make(4);
-        let rhs = 2u8;
-        let mut result = lhs;
-        result += rhs;
-
-        assert_eq!(result.raw(), 6);
+    fn without_add_removes_add_assignment() {
+        assert_not_impl!(WithoutAddOr: core::ops::AddAssign<u8>);
+        assert_not_impl!(WithoutAddOr: core::ops::AddAssign<WithoutAddOr>);
     }
 
     #[test]
@@ -1930,13 +1922,9 @@ mod tests {
     }
 
     #[test]
-    fn or_assignment_does_not_require_binary_or() {
-        let lhs = AssignmentWithoutBinary::make(0b1000);
-        let rhs = 0b0011u8;
-        let mut result = lhs;
-        result |= rhs;
-
-        assert_eq!(result.raw(), 0b1011);
+    fn without_or_removes_or_assignment() {
+        assert_not_impl!(WithoutAddOr: core::ops::BitOrAssign<u8>);
+        assert_not_impl!(WithoutAddOr: core::ops::BitOrAssign<WithoutAddOr>);
     }
 
     #[test]
@@ -2105,12 +2093,6 @@ mod tests {
     }
 
     #[test]
-    fn traits_and_layout_can_be_supplied_by_the_caller() {
-        accepts_copy::<IntegralWithCallerProvidedRepr>();
-        assert_eq!(IntegralWithCallerProvidedRepr::make(1).raw(), 1);
-    }
-
-    #[test]
     fn lint_attributes_are_accepted_on_the_item_and_its_field() {
         assert_eq!(LintedDigit::MAX.raw(), 9);
     }
@@ -2118,6 +2100,11 @@ mod tests {
     #[test]
     fn validated_integral_has_no_make() {
         assert_no_associated_fn!(ValidatedWithoutMake, make);
+    }
+
+    #[test]
+    fn validated_integral_with_a_math_friend_has_no_make() {
+        assert_no_associated_fn!(ValidatedMathFriend, make);
     }
 
     #[test]
@@ -2158,14 +2145,6 @@ mod tests {
     }
 
     #[test]
-    fn without_removes_make() {
-        let value = WithoutFnMake::try_make(3);
-
-        assert_eq!(value.map(WithoutFnMake::raw), Ok(3));
-        assert_no_associated_fn!(WithoutFnMake, make);
-    }
-
-    #[test]
     fn output_type_removes_bitxor_assignment() {
         assert_not_impl!(
             OutputWithoutXorAssign: core::ops::BitXorAssign<OutputWithoutXorAssign>
@@ -2182,37 +2161,35 @@ mod tests {
     }
 
     #[test]
-    fn without_removes_bitxor_assignment_only() {
-        let lhs = WithoutXorAssign::make(0b1100);
-        let rhs = WithoutXorAssign::make(0b1010);
+    fn without_assign_removes_every_assignment() {
+        let lhs = WithoutAssign::make(0b1100);
+        let rhs = WithoutAssign::make(0b1010);
         let combined = lhs ^ rhs;
 
         assert_eq!(combined.raw(), 0b0110);
-        assert_not_impl!(
-            WithoutXorAssign: core::ops::BitXorAssign<WithoutXorAssign>
-        );
+        assert_not_impl!(WithoutAssign: core::ops::BitXorAssign<WithoutAssign>);
+        assert_not_impl!(WithoutAssign: core::ops::AddAssign<WithoutAssign>);
+        assert_not_impl!(WithoutAssign: core::ops::ShlAssign<usize>);
     }
 
     #[test]
-    fn without_bitxor_keeps_its_assignment() {
+    fn without_bitxor_removes_its_assignment() {
+        let lhs = WithoutXor::make(0b1100);
         let rhs = WithoutXor::make(0b1010);
-        let mut value = WithoutXor::make(0b1100);
+        let combined = lhs | rhs;
+
+        assert_eq!(combined.raw(), 0b1110);
+        assert_not_impl!(WithoutXor: core::ops::BitXor<WithoutXor>);
+        assert_not_impl!(WithoutXor: core::ops::BitXorAssign<WithoutXor>);
+    }
+
+    #[test]
+    fn restricted_profile_enables_bitxor_with_its_assignment() {
+        let rhs = CircularWithXor::make(0b1010);
+        let mut value = CircularWithXor::make(0b1100);
         value ^= rhs;
 
         assert_eq!(value.raw(), 0b0110);
-        assert_not_impl!(WithoutXor: core::ops::BitXor<WithoutXor>);
-    }
-
-    #[test]
-    fn restricted_profile_enables_bitxor_without_its_assignment() {
-        let lhs = CircularWithXor::make(0b1100);
-        let rhs = CircularWithXor::make(0b1010);
-        let combined = lhs ^ rhs;
-
-        assert_eq!(combined.raw(), 0b0110);
-        assert_not_impl!(
-            CircularWithXor: core::ops::BitXorAssign<CircularWithXor>
-        );
     }
 
     #[test]
@@ -3223,15 +3200,6 @@ mod output_types {
         assert_not_impl!(IntegralActive: IntegralFlow);
         assert_eq!(size_of::<IntegralActive>(), 0);
     }
-
-    #[test]
-    fn wrapping_storage_uses_a_custom_or_panic_constructor() {
-        let accepted = CustomOrPanicWrapping::make(7);
-        let limit = 101;
-
-        assert_eq!(accepted.raw(), 7);
-        assert_panics(move || CustomOrPanicWrapping::make(limit));
-    }
 }
 
 #[cfg(test)]
@@ -3300,11 +3268,6 @@ mod friends {
 
         assert_eq!(value.raw(), raw, "{raw}");
         assert_eq!(r#Type::make(raw), value, "{raw}");
-    }
-
-    #[test]
-    fn no_primitive_make_friend_generates_no_make() {
-        assert_no_associated_fn!(NoPrimitiveMake, make);
     }
 
     #[test]
@@ -3611,36 +3574,6 @@ mod lit_macro_names {
         let value = x509_certificate!(80);
 
         assert_eq!(value.raw(), 80);
-    }
-}
-
-#[cfg(test)]
-mod function_removals {
-    use super::*;
-
-    #[test]
-    fn without_fn_removes_only_the_named_core_int_methods() {
-        let raw = -6;
-        let value = WithoutSomeIntFns::make(raw);
-
-        crate::assert_no_method!(WithoutSomeIntFns, count_ones);
-        crate::assert_no_method!(WithoutSomeIntFns, checked_add);
-        crate::assert_no_method!(WithoutSomeIntFns, abs);
-        crate::assert_no_associated_fn!(WithoutSomeIntFns, from_be_bytes);
-        assert_eq!(value.count_zeros(), raw.count_zeros(), "{raw}");
-        assert_eq!(value.checked_sub(value).map(|it| it.raw()), Some(0));
-        assert_eq!(value.unsigned_abs(), raw.unsigned_abs(), "{raw}");
-        let bytes = value.to_le_bytes();
-        assert_eq!(WithoutSomeIntFns::from_le_bytes(bytes).raw(), raw);
-    }
-
-    #[test]
-    fn profile_body_removes_a_core_int_method() {
-        let raw = 6;
-        let value = ProfileWithoutCountOnes::make(raw);
-
-        crate::assert_no_method!(ProfileWithoutCountOnes, count_ones);
-        assert_eq!(value.count_zeros(), raw.count_zeros(), "{raw}");
     }
 }
 

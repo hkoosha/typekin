@@ -1,6 +1,7 @@
 # ADR 0018: Removals and opt-outs (`without = friend`, `without = fn_*`)
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); `without = fn_<name>` superseded by ADR 0065; friend-protocol flags superseded by ADR
+  0066
 - Date: 2026-11-04
 - Related: `src/zz_lib.rs` (`Forward`, `Form`, `Removals::keep`), `src/zz_flags.rs` (`FlagGrammar`),
   `src/integral/items.rs` (`el_makes`), `src/integral/cfg.rs` (`IntegralFlag::ROWS`), AGENTS.md "Every generated

@@ -85,9 +85,6 @@ pub(crate) fn wrapped_storage<T>(value: Wrapped<T>) -> core::num::Wrapping<u8> {
     return value.0;
 }
 
-#[typekin::integral(without = repr)]
-pub(crate) struct ReprFree<T: ?Sized>(u64);
-
 pub(crate) struct CheckedFriend<T>(pub(crate) u32, pub(crate) PhantomData<T>);
 
 pub(crate) const fn is_even(value: u32) -> bool {

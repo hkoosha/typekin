@@ -35,7 +35,6 @@ use syn::{
 
 use crate::zmachinery::zz_flags::{
     Flag,
-    FlagGrammar,
     FlagRow,
     FlagSettings,
     Flags,
@@ -140,9 +139,6 @@ impl TreeFlag {
         };
     }
 }
-
-/// The `without` grammar of a tree: its derive flags only.
-const GRAMMAR: FlagGrammar = FlagGrammar { removals: &[] };
 
 /// A node of the tree: a branch trait or a leaf struct, with its doc
 /// comments.
@@ -449,7 +445,7 @@ impl Cfg {
                     return key.span().fail("duplicated arg");
                 }
                 input.parse::<Token![=]>()?;
-                settings.parse(input, false, &GRAMMAR)?;
+                settings.parse(input, false)?;
             }
             else {
                 nodes.push(input.parse::<Node>()?);

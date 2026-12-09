@@ -50,7 +50,6 @@ use crate::zmachinery::rt::base::{
 };
 use crate::zmachinery::zz_flags::{
     Flag,
-    FlagGrammar,
     FlagRow,
     FlagSettings,
     Flags,
@@ -71,7 +70,6 @@ use crate::zmachinery::zz_lib::{
     Failure,
     FnAttrs,
     Form,
-    Forward,
     Key,
     Konst,
     Konsts,
@@ -94,6 +92,7 @@ use crate::zmachinery::zz_names::{
     ResolvedNames,
 };
 use crate::zmachinery::zz_runner::{
+    Merged,
     MkErr,
     ToCollection,
     spelled,
@@ -125,7 +124,6 @@ pub(crate) enum TextFlag {
     /// The literal macro (`zz_lit`): `name!("lit")`, checked at compile
     /// time. Its default is `Cfg::lit_macro`'s.
     LitMacro,
-    Repr,
     /// The runtime's traits (ADR 0051): `Typekin`, `Text`, and `TextEdit`
     /// instead of the inherent `String` methods.
     Rt,
@@ -141,7 +139,6 @@ impl Flag for TextFlag {
         FlagRow::on(Self::FromStr, "from_str"),
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
-        FlagRow::on(Self::Repr, "repr"),
         FlagRow::off(Self::Rt, "rt"),
         FlagRow::off(Self::Serde, "serde"),
     ];
@@ -161,18 +158,9 @@ const _: () = {
     }
 };
 
-/// The `with`/`without` grammar of a text configuration.
-const GRAMMAR: FlagGrammar = FlagGrammar {
-    removals: &[
-        Form::Regular,
-        Form::Try,
-    ],
-};
-
 /// What a text item may write itself, with the flag of typekin's own;
 /// `Copy` only for a `Copy` owner (`TextOwner::is_copy`).
-const ITEM_ATTRS: [(zz::ItemAttr, TextFlag); 5] = [
-    (zz::ItemAttr::Repr, TextFlag::Repr),
+const ITEM_ATTRS: [(zz::ItemAttr, TextFlag); 4] = [
     (zz::ItemAttr::Derive(zz::StdTrait::Clone), TextFlag::Clone),
     (zz::ItemAttr::Derive(zz::StdTrait::Copy), TextFlag::Clone),
     (zz::ItemAttr::Derive(zz::StdTrait::Debug), TextFlag::Debug),
@@ -465,8 +453,7 @@ impl ErrorVariant {
 #[derive(Clone)]
 pub(crate) struct Cfg {
     pub(crate) konst: Konst,
-    /// The explicit `with`/`without` settings, `without = fn_{name}`
-    /// included.
+    /// The explicit `with`/`without` settings.
     pub(crate) settings: FlagSettings<TextFlag>,
     pub(crate) std: bool,
     pub(crate) tree: Option<marker_tree::Cfg>,
@@ -639,7 +626,6 @@ impl Cfg {
 
     /// `rt_path` (`path`) only says where `with = rt` finds the runtime;
     /// under `rt`, the reads are as `const` as `Text`'s impl (`konst_rt`).
-    /// Removals are `TextMaker::make_forwards`'s, which knows the owner.
     fn settle_rt(
         &mut self,
         path: Option<&Path>,
@@ -850,8 +836,8 @@ impl Parse for Cfg {
                 Key::LitName | Key::LitPath => {
                     return this.lit.parse_attr(attr, rest);
                 }
-                Key::With => this.settings.parse(rest, true, &GRAMMAR)?,
-                Key::Without => this.settings.parse(rest, false, &GRAMMAR)?,
+                Key::With => this.settings.parse(rest, true)?,
+                Key::Without => this.settings.parse(rest, false)?,
                 _ => return Ok(false),
             }
 
@@ -872,7 +858,7 @@ pub(crate) enum TextName {
     MakeTrait,
     /// `EMPTY`: the empty text a consumed `#[derive(Default)]` builds.
     EmptyConst,
-    /// A forward, keyed as `without = fn_*` is.
+    /// A forward: its form and the method it forwards to.
     Fn(Form, FnName),
     /// `error = Name`: the error of fallible results, zero-sized or an
     /// enum of what failed. Only a chosen name is generated.
@@ -1789,56 +1775,33 @@ impl TextMaker {
         )));
     }
 
-    /// `impl #ty { forwards }`, the methods the owner has (`TextGroup`),
-    /// without the `without = fn_*` removals; under `rt`, nothing: the
-    /// runtime's `Text`, `TextString`, and `TextEdit` provide them, so a
-    /// removal of one is an error naming its trait.
-    fn make_forwards(&self) -> syn::Result<TokenStream> {
-        let removals = self.cfg.settings.removals();
-        if self.cfg.rt.as_ref().is_some() && removals.first_span().is_none() {
-            return Ok(TokenStream::new());
+    /// `impl #ty { forwards }`, the methods the owner has (`TextGroup`);
+    /// under `rt`, nothing: the runtime's `Text`, `TextString`, and
+    /// `TextEdit` provide them.
+    fn make_forwards(&self) -> TokenStream {
+        if self.cfg.rt.as_ref().is_some() {
+            return TokenStream::new();
         }
         let ty = &self.ty;
         let site = self.inline_site();
-        let methods = site
+        let forwards = site
             .methods()
             .into_iter()
             .filter(|it| self.owner.has(it.group))
-            .collect::<Vec<_>>();
-        let held = removals.iter().find_map(|(form, function, span)| {
-            return methods
-                .iter()
-                .find(|it| (it.form, it.name) == (form, function))
-                .map(|it| (form, function, span, it.group));
-        });
-        if self.cfg.rt.as_ref().is_some()
-            && let Some((form, function, span, group)) = held
-        {
-            return span.fail(format!(
-                "under `rt`, `{}{}` is a method of the runtime's `{}`, \
-                which `without` cannot remove",
-                form.prefix(),
-                function.name(),
-                group.holder(),
-            ));
-        }
-        let forwards = methods
-            .iter()
             .map(|it| {
-                let render = |name: &Ident| (it.render)(name);
-                return match it.form {
-                    Form::Regular => Forward::new(it.name, &self.names, render),
-                    form => Forward::new_in(form, it.name, &self.names, render),
+                let name = match it.form {
+                    Form::Regular => self.names.get(TextName::from(it.name)),
+                    form => self.names.get(TextName::from((form, it.name))),
                 };
+                return (it.render)(&name);
             })
-            .collect();
-        let forwards = removals.keep(forwards)?;
+            .merged();
 
-        return Ok(quote! {
+        return quote! {
             impl #ty {
                 #forwards
             }
-        });
+        };
     }
 
     /// The text methods as inherent functions: on the field, rebuilt
@@ -2912,7 +2875,7 @@ impl TextMaker {
         let generated = [
             self.make_core(),
             self.make_literal(),
-            self.make_forwards()?,
+            self.make_forwards(),
             self.make_rt(),
             self.make_str_access(),
             self.make_debug(),
@@ -2931,7 +2894,7 @@ impl TextMaker {
         .into_iter()
         .collect::<TokenStream>();
 
-        let repr = repr_transparent(self.cfg.flags.has(TextFlag::Repr));
+        let repr = repr_transparent();
         let derive_clone = self.cfg.flags.has(TextFlag::Clone).then(|| {
             return match self.owner.is_copy() {
                 true => derive_attr(quote! {

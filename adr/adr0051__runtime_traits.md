@@ -86,6 +86,7 @@ pub trait Construct: Typekin {
   macro, and the error types. `core` trait impls stay per type (orphan rule); a body longer than a call forwards to a
   runtime helper (`FromStr` to `rt::parse`), a one-line body (`Debug`, `Hash`, formatting) stays as it is.
 - Under `rt`, `without = fn_X` of a function the runtime provides is an error: a trait impl brings all its methods.
+  (Superseded by ADR 0065: there are no per-function removals.)
 
 ### Integer wrappers (phase 4)
 

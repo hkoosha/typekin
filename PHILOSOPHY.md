@@ -90,8 +90,8 @@ domain already implies and validates the rest. Nothing is trusted on the friend 
 because typekin generated it, and only user `unsafe` code can break it.
 
 Expected rejection therefore does not belong in friendship. The caller should implement `TryFrom` and use `TryInto`.
-`try_of` exists at both `panic_at` levels and reports what `try_make` reports. A friendship panic
-signals a broken programming contract, not a routine parse or validation outcome.
+`try_of` exists at both `panic_at` levels and reports what `try_make` reports. A friendship panic signals a broken
+programming contract, not a routine parse or validation outcome.
 
 ## Validation Belongs on Every Generated Ingress
 
@@ -179,11 +179,11 @@ Allocation behavior is API behavior and should be covered by tests where it is i
 Typekin does not introduce generic validation-error types into every generated API. Doing so would spread extra type
 parameters and bounds throughout construction, friendship, operations, and const code.
 
-`error = ()` is the default: fallible results return the rejected raw value, an `Option` of it at
-`panic_at = nothing`, or `()`. `error = Name` asks typekin to generate the error instead: an enum carrying the raw
-value where one is returned today, and a zero-sized error with one fixed message where `()` is. Both are concrete,
-non-generic, `Copy`, and available in `core`, and no `Result` grows: the opt-in buys a message and `core::error::Error`,
-not a different cost model.
+`error = ()` is the default: fallible results return the rejected raw value, an `Option` of it at `panic_at = nothing`,
+or `()`. `error = Name` asks typekin to generate the error instead: an enum carrying the raw value where one is returned
+today, and a zero-sized error with one fixed message where `()` is. Both are concrete, non-generic, `Copy`, and
+available in `core`, and no `Result` grows: the opt-in buys a message and `core::error::Error`, not a different cost
+model.
 
 Messages are literals built at expansion, `{Type}: {what} {validation}`, the same text in panics, `message()`, and the
 literal macro. They never format the bad value; only an error's `Display` writes it, when the caller asks.

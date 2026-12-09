@@ -4,7 +4,6 @@ mod tests {
     use syn::ItemEnum;
 
     use crate::bitflag::{
-        BitFlag,
         Cfg,
         ekran,
     };
@@ -506,36 +505,6 @@ mod tests {
     }
 
     #[test]
-    fn repr_defaults_to_transparent_value() {
-        let it = "";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_ok(), "{it}");
-        let config = this.unwrap();
-
-        assert!(config.bit.has(BitFlag::Repr), "{it}");
-    }
-
-    #[test]
-    fn with_repr_keeps_transparent_value() {
-        let it = "with = repr";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_ok(), "{it}");
-        let config = this.unwrap();
-
-        assert!(config.bit.has(BitFlag::Repr), "{it}");
-    }
-
-    #[test]
-    fn without_repr_drops_transparent_value() {
-        let it = "without = repr";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_ok(), "{it}");
-        let config = this.unwrap();
-
-        assert!(!config.bit.has(BitFlag::Repr), "{it}");
-    }
-
-    #[test]
     fn rejects_a_repr_attribute_on_the_enum() {
         let source = "#[repr(u8)] pub enum Flag { Read = 1 }";
         let this = expand(source);
@@ -543,7 +512,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "typekin types do not support `#[repr]`",
+            "typekin writes the item's `#[repr]`",
             "{source}",
         );
         assert_eq!(error.span().start().column, 0, "{source}");

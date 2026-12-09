@@ -67,7 +67,8 @@ impl FiniteReading {
     domain = f64::MIN..=f64::MAX,
     error = SensorValueError,
     produce = f64,
-    with = [serde, display, self_friend_rel],
+    friend = _(f64) -> Rel,
+    with = [serde, display],
 )]
 pub struct SensorValue(f64);
 
@@ -207,14 +208,7 @@ pub struct CoreMath(f64);
 #[typekin::float(konst = none, math = std, without = float_math)]
 pub struct StdWithoutFloatMath(f64);
 
-#[typekin::float(
-    konst = none,
-    math = std,
-    without = [fn_round_ties_even, fn_is_nan, fn_from_bits, fn_sin_cos],
-)]
-pub struct WithoutSomeFloatFns(f64);
-
-#[typekin::float(konst = none, without = fn_signum)]
+#[typekin::float(konst = none, without = core_float)]
 pub struct ZeroSignum(f64);
 
 impl ZeroSignum {

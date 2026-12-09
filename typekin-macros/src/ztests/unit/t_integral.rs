@@ -401,31 +401,6 @@ mod tests {
     }
 
     #[test]
-    fn non_zero_storage_rejects_a_custom_or_panic_constructor() {
-        let input = "
-            konst = none,
-            domain = 1..,
-            without = fn_or_panic,
-        ";
-        let config = syn::parse_str::<Cfg>(input);
-        assert!(config.is_ok(), "{input}");
-        let maker = ekran_with(
-            format_ident!("Point"),
-            format_ident!("u32"),
-            Box::new(config.unwrap()),
-            StoragePlan::new(N::U032, true, false),
-            &syn::Visibility::Inherited,
-        );
-        assert!(maker.is_err(), "{input}");
-        let error = maker.err().unwrap();
-
-        assert_eq!(
-            error.to_string(),
-            "nonzero storage does not support a custom or_panic constructor",
-        );
-    }
-
-    #[test]
     fn rewritten_storage_requires_a_private_field() {
         let input = "domain = 1..";
         let source = "struct Code(pub u8);";
@@ -439,26 +414,26 @@ mod tests {
 
     #[test]
     fn enum_storage_rejects_as_ref() {
-        let input = "domain = ..=100, storage = enum, with = as_ref_";
+        let input = "domain = ..=100, storage = enum, with = as_ref";
         let source = "struct Percent(u8);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
-            "as_ref_ cannot borrow the raw value of enum storage; use \
+            "as_ref cannot borrow the raw value of enum storage; use \
             `storage = default` to keep the primitive",
         );
     }
 
     #[test]
     fn default_enum_storage_rejects_an_explicit_as_ref() {
-        let input = "domain = ..=100, with = as_ref_";
+        let input = "domain = ..=100, with = as_ref";
         let source = "struct Percent(u8);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
-            "as_ref_ cannot borrow the raw value of enum storage; use \
+            "as_ref cannot borrow the raw value of enum storage; use \
             `storage = default` to keep the primitive",
         );
     }
@@ -541,13 +516,13 @@ mod tests {
 
     #[test]
     fn narrow_storage_rejects_as_ref() {
-        let input = "domain = ..=100, storage = narrow, with = as_ref_";
+        let input = "domain = ..=100, storage = narrow, with = as_ref";
         let source = "struct Percent(u32);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
-            "as_ref_ cannot borrow the raw value of narrow storage; use \
+            "as_ref cannot borrow the raw value of narrow storage; use \
             `storage = default` to keep the primitive",
         );
     }
@@ -629,24 +604,14 @@ mod tests {
     }
 
     #[test]
-    fn niche_storage_rejects_a_hand_written_field_access() {
-        let input = "domain = ..=100, storage = niche, \
-            without = fn_or_panic, hide_in = none";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(error, "niche storage needs generated field access only");
-    }
-
-    #[test]
     fn niche_storage_rejects_as_ref() {
-        let input = "domain = ..=100, storage = niche, with = as_ref_";
+        let input = "domain = ..=100, storage = niche, with = as_ref";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
-            "as_ref_ cannot borrow the raw value of niche storage; use \
+            "as_ref cannot borrow the raw value of niche storage; use \
             `storage = default` to keep the primitive",
         );
     }
@@ -730,13 +695,13 @@ mod tests {
 
     #[test]
     fn pattern_storage_rejects_as_ref() {
-        let input = "domain = ..=100, storage = pattern, with = as_ref_";
+        let input = "domain = ..=100, storage = pattern, with = as_ref";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
-            "as_ref_ cannot borrow the raw value of pattern storage; use \
+            "as_ref cannot borrow the raw value of pattern storage; use \
             `storage = default` to keep the primitive",
         );
     }
@@ -768,13 +733,13 @@ mod tests {
 
     #[test]
     fn denied_non_zero_storage_rejects_an_explicit_as_ref() {
-        let input = "domain = 1.., with = as_ref_, unsafe_code = deny";
+        let input = "domain = 1.., with = as_ref, unsafe_code = deny";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
-            "as_ref_ cannot borrow the raw value of NonZero storage under \
+            "as_ref cannot borrow the raw value of NonZero storage under \
             `unsafe_code = deny`; use `unsafe_code = allow` to borrow it by a \
             pointer cast, or `without = non_zero` to store the primitive",
         );
@@ -1016,61 +981,6 @@ mod tests {
     }
 
     #[test]
-    fn function_removal_rejects_with() {
-        let input = "with = fn_count_ones";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`fn_count_ones` only removes the generated `count_ones`; write \
-            `without = fn_count_ones`",
-            "{input}",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("fn_count_ones").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn removing_an_ungenerated_function_reports_its_flag() {
-        let input = "konst = none, without = [fn_count_ones, fn_floor]";
-        let source = "struct Count(u32);";
-        let config = parse_test_config(input);
-        let item = syn::parse_str::<syn::ItemStruct>(source);
-        assert!(item.is_ok(), "{source}");
-        let expansion = ekran(Box::new(config), item.unwrap());
-        let error = expansion.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`fn_floor` removes nothing: no generated function `floor`",
-            "{input}",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("fn_floor").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn function_removal_rejects_an_unknown_function() {
-        let input = "without = fn_not_a_function";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown flag", "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.find("fn_not_a_function").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
     fn default_konst_is_stable() {
         let input = "";
         let this = syn::parse_str::<Cfg>(input);
@@ -1156,25 +1066,13 @@ mod tests {
 
     #[test]
     fn rejects_assignment_when_operations_report_failure() {
-        let input = "konst = none, panic_at = nothing, with = assign_add";
+        let input = "konst = none, panic_at = nothing, with = assign";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "assign_add cannot report failure; panic_at = nothing removes assignment operators",
-        );
-    }
-
-    #[test]
-    fn rejects_xor_assignment_when_operations_report_failure() {
-        let input = "konst = none, panic_at = nothing, with = assign_xor";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "assign_xor cannot report failure; panic_at = nothing removes assignment operators",
+            "assign cannot report failure; panic_at = nothing removes assignment operators",
         );
     }
 
@@ -1299,7 +1197,7 @@ mod tests {
     fn rejects_assignment_override_for_raw_produce() {
         let input = "
             produce = u8,
-            with = [assign_sub]
+            with = [assign]
         ";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
@@ -1454,7 +1352,7 @@ mod tests {
     fn rejects_assignment_override_for_produce() {
         let input = "
             produce = Point::into_offset(_) -> Offset,
-            with = [assign_add]
+            with = [assign]
         ";
         let error = syn::parse_str::<Cfg>(input)
             .expect_err("produce cannot retain assignment operators");
@@ -1466,17 +1364,23 @@ mod tests {
     }
 
     #[test]
-    fn rejects_xor_assignment_override_for_produce() {
-        let input = "
-            produce = Point::into_offset(_) -> Offset,
-            with = [assign_xor]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
+    fn rejects_assign_without_a_binary_operator() {
+        let input = "profile = nominal, with = assign";
+        let config = parse_test_config(input);
+        let item = syn::parse_str::<syn::ItemStruct>("struct Code(u32);");
+        assert!(item.is_ok(), "{input}");
+        let expansion = ekran(Box::new(config), item.unwrap());
+        let error = expansion.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "produce cannot generate assignment operators",
+            "assign adds an assignment beside each binary operator with a \
+            `Self` output, and this configuration generates none",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("assign").unwrap(),
+            "{input}",
         );
     }
 
@@ -2203,72 +2107,6 @@ mod tests {
     }
 
     #[test]
-    fn friend_seal_is_needed_by_the_wrappers_own_friendship() {
-        let input = "without = friend_seal";
-        let failure = item_failure(input, "struct Count(u32);");
-
-        assert_eq!(
-            failure.to_string(),
-            "`friend_seal` removes the friend protocol's seal impl for the \
-            wrapper, which the wrapper's own `Make` friendship needs",
-        );
-        assert_fails_at(&failure, input, "friend_seal");
-    }
-
-    #[test]
-    fn friendzone_seal_is_needed_by_the_protocol_traits() {
-        let input = "without = friendzone_seal";
-        let failure = item_failure(input, "struct Count(u32);");
-
-        assert_eq!(
-            failure.to_string(),
-            "`friendzone_seal` removes the friend protocol's seal, which the \
-            `Make` trait needs",
-        );
-        assert_fails_at(&failure, input, "friendzone_seal");
-    }
-
-    #[test]
-    fn friendzone_friend_make_is_needed_by_of() {
-        let input = "without = [self_friend_make, friendzone_friend_make]";
-        let failure = item_failure(input, "struct Count(u32);");
-
-        assert_eq!(
-            failure.to_string(),
-            "`friendzone_friend_make` removes the friend protocol's `Make` \
-            trait, which `fn_conv_of` needs",
-        );
-        assert_fails_at(&failure, input, "friendzone_friend_make");
-    }
-
-    #[test]
-    fn friendzone_friend_math_ops_is_needed_by_friend_operands() {
-        let input = "
-            without = [self_friend_math_ops, friendzone_friend_math_ops]
-        ";
-        let failure = item_failure(input, "struct Count(u32);");
-
-        assert_eq!(
-            failure.to_string(),
-            "`friendzone_friend_math_ops` removes the friend protocol's \
-            `Math` trait, which `math_add` needs",
-        );
-    }
-
-    #[test]
-    fn friendzone_friend_rel_is_needed_by_a_rel_friend() {
-        let input = "without = friendzone_friend_rel";
-        let failure = item_failure(input, "struct Count(u32);");
-
-        assert_eq!(
-            failure.to_string(),
-            "`friendzone_friend_rel` removes the friend protocol's `Rel` \
-            trait, which the `Rel` friend `u32` needs",
-        );
-        assert_fails_at(&failure, input, "friendzone_friend_rel");
-    }
-
-    #[test]
     fn saturating_rejects_holes_at_the_domain() {
         let input = "profile = saturating, domain = 1..=10 | 20..=30";
         let failure = item_failure(input, "struct Level(u8);");
@@ -2350,15 +2188,15 @@ mod tests {
 
     #[test]
     fn saturating_rejects_an_explicit_bitwise_operator() {
-        let input = "profile = saturating, with = assign_xor";
+        let input = "profile = saturating, with = math_xor";
         let failure = syn::parse_str::<Cfg>(input).unwrap_err();
 
         assert_eq!(
             failure.to_string(),
             "`saturating` clamps results into the domain, which means \
-            nothing for a bit pattern; remove `with = assign_xor`",
+            nothing for a bit pattern; remove `with = math_xor`",
         );
-        assert_fails_at(&failure, input, "assign_xor");
+        assert_fails_at(&failure, input, "math_xor");
     }
 
     #[test]
@@ -2538,15 +2376,10 @@ mod item_attributes {
     }
 
     #[test]
-    fn rejects_a_repr_beside_its_own() {
-        let source = "#[repr(C)] struct Port(u16);";
+    fn rejects_an_item_repr() {
+        let source = "#[repr(transparent)] struct Port(u16);";
         let error = error_at(source, "#[repr");
-        assert_eq!(
-            error,
-            "typekin writes `#[repr(transparent)]`; `without = repr` lets \
-            the item write its own `#[repr]`",
-            "{source}",
-        );
+        assert_eq!(error, "typekin writes the item's `#[repr]`", "{source}");
     }
 
     #[test]

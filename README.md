@@ -277,8 +277,8 @@ LLVM the domain with `unsafe` (`assert_unchecked` on reads, `NonZero::new_unchec
 operations, `transmute` into enum storage). Each fact is `debug_assert!`ed first. The catch: a value outside its domain,
 which only your own `unsafe` code (`transmute`, FFI, `bytemuck`) can build, is undefined behavior at its first read or
 construction instead of an invalid but defined value. `unsafe_code = deny` restores fully safe generated code. `lax`
-defaults to `deny` and rejects `allow`; floats and text reject the key; packed records accept it and change
-nothing. rustc does not lint `unsafe` from an external proc macro, so a `#![forbid(unsafe_code)]` crate still compiles.
+defaults to `deny` and rejects `allow`; floats and text reject the key; packed records accept it and change nothing.
+rustc does not lint `unsafe` from an external proc macro, so a `#![forbid(unsafe_code)]` crate still compiles.
 
 ## Friendship
 
@@ -313,10 +313,9 @@ fn main() {
 ```
 
 The source's domain is trusted: a source value that user `unsafe` code built outside it is not checked again, and under
-`unsafe_code = allow` it is undefined behavior. Primitive sources, `lax` sources, and sources built with
-`without = within_source` are errors. For text, `typekin _(Source) -> Make` converts through `Source::into_inner` and
-skips validation when every literal of the source's `domain` is in the target's; a target with `valid` callbacks always
-validates.
+`unsafe_code = allow` it is undefined behavior. Primitive sources and `lax` sources are errors. For text,
+`typekin _(Source) -> Make` converts through `Source::into_inner` and skips validation when every literal of the
+source's `domain` is in the target's; a target with `valid` callbacks always validates.
 
 Standalone `friends` generates `Self::of` for the relationship and every declared friend; targets provide
 `fn of_parts(relation) -> Self`, and `scope` controls where the generated protocol is placed. It has no generated
@@ -344,12 +343,12 @@ pub struct Byte(u16);
 ```
 
 Sources are integral wrappers, bitflag value types, packed records, or primitive integers. Wrappers publish documented
-constants for the proof (`WITHIN_RAW`, `WITHIN_FORM`, `WITHIN_NO_FORM`, `WITHIN_TABLE`, `WITHIN_LAX`, and `within_read`)
-unless `without = within_source`, and the proof reads the value through `raw()`, which every wrapper has. `Within`
-converts through the raw value, so it takes no explicit conversion. It is the `typekin` marker plus the requirement that
-nothing is left to check. `valid` callbacks are opaque to the proof except for 8-bit sources, whose validation table
-rustc checks against the target's own validation. Generic targets prove where they are instantiated, so `cargo build`,
-not `cargo check`, reports their failures.
+constants for the proof (`WITHIN_RAW`, `WITHIN_FORM`, `WITHIN_NO_FORM`, `WITHIN_TABLE`, `WITHIN_LAX`, and
+`within_read`), and the proof reads the value through `raw()`, which every wrapper has. `Within` converts through the
+raw value, so it takes no explicit conversion. It is the `typekin` marker plus the requirement that nothing is left to
+check. `valid` callbacks are opaque to the proof except for 8-bit sources, whose validation table rustc checks against
+the target's own validation. Generic targets prove where they are instantiated, so `cargo build`, not `cargo check`,
+reports their failures.
 
 ## Hiding (`hide_in`)
 
@@ -377,7 +376,6 @@ fn main() {
 - The module starts with `use super::*`, so callbacks, friend types, and private helpers of the defining module resolve
   as usual. `self::` and `super::` paths in the configuration and item are adjusted for the extra level; paths inside
   string literals are not, so a non-doc attribute string starting with `super::` is rejected.
-- A custom `_or_panic` constructor needs direct field access and is rejected while hiding is on.
 - A declaration inside a function body cannot see items declared in that function from the module; move them to module
   level or use `hide_in = none`.
 - Place additional `derive` attributes below the Typekin attribute. A derive written above it cannot reach the private
@@ -483,7 +481,7 @@ When the domain excludes zero, the generated private field uses the matching `co
 A private validated field whose domain hull holds at most 256 values at every pointer width, narrower than the raw type,
 is stored as a generated `__{Type}Storage` enum by default, so rustc knows the range; `size_of` is unchanged.
 `without = enum_storage` turns it off. Under `unsafe_code = deny` or `enforcement = lax` it is off unless
-`with = enum_storage` asks for it (then up to 4096 values), and an explicit `with = as_ref_` keeps the primitive.
+`with = enum_storage` asks for it (then up to 4096 values), and an explicit `with = as_ref` keeps the primitive.
 Bitflag value types take it only on request. `with = narrow_storage` instead stores the narrowest primitive of the same
 signedness that holds the hull, which changes `size_of`; bitflag values reject it. `raw()` always returns the declared
 primitive.
@@ -607,9 +605,9 @@ their normal result types. Assignment operators are unavailable because they mus
 The raw result is computed with the wrapper's arithmetic (wrapping, checked, or primitive), but it is never validated as
 the source wrapper: neither its `domain`, its `valid` callbacks, nor `NonZero` storage reject it. A point's difference
 is not a position, so `Row(i32)` with `domain = 0..144` produces the offset `-40` from `10 - 50`. Validation is the
-target's job, typically in the callback's `make` or `try_make`. At `panic_at = nothing` the output is
-`Result<Type, _>` and fails only where the operation has no result (overflow, division by zero). Rust checks the
-callback's visibility, signature, and constness. In a const operator, the callback must itself be const-callable.
+target's job, typically in the callback's `make` or `try_make`. At `panic_at = nothing` the output is `Result<Type, _>`
+and fails only where the operation has no result (overflow, division by zero). Rust checks the callback's visibility,
+signature, and constness. In a const operator, the callback must itself be const-callable.
 
 When the raw result is the output, name the wrapper's primitive instead of a callback:
 
@@ -626,9 +624,8 @@ fn main() {
 ```
 
 `produce = f64` behaves like `produce = identity(_) -> f64`: the same arithmetic, `Result<f64, _>` at
-`panic_at = nothing`, and no assignment operators. It must name the wrapper's own primitive;
-use a callback to convert to another. No profile defaults to it: an unsigned point such as `Row(u32)` would underflow on
-`10 - 50`.
+`panic_at = nothing`, and no assignment operators. It must name the wrapper's own primitive; use a callback to convert
+to another. No profile defaults to it: an unsigned point such as `Row(u32)` would underflow on `10 - 50`.
 
 Profiles select the ordinary arithmetic policy and default API surface:
 
@@ -673,8 +670,7 @@ but omits serial precedence. All three profiles wrap at the primitive width, but
 APIs. A nonzero domain combined with `wrapping` uses `Wrapping<NonZeroP>` while `raw()` and all public conversion,
 parsing, and serialization APIs continue to use `P`.
 
-Physical storage rewriting requires a private tuple field. A custom `_or_panic` constructor (`without = fn_or_panic`) is
-unavailable when nonzero storage is selected.
+Physical storage rewriting requires a private tuple field.
 
 `profile` accepts one profile or an ordered list. Resolution starts from the default integral profile, then applies each
 profile's defaults and body in list order. Untouched settings carry forward, later settings win, and root-level `with`
@@ -1057,12 +1053,12 @@ Generation of individual features can be disabled with `without`; see the flag l
 ## Const mode
 
 `integral`, `float`, `bitflag`, `packed`, and `text` default to `konst = stable`. Set `konst = none` to make nothing
-optional const, `konst = read` to keep everything but what calls a `valid` callback, or `konst = nightly` to enable const
-trait implementations and nightly-only integer operations as well. For integral, float, and bitflag, `stable` makes
-checked construction, raw value access, and core integer and float methods const. A `checked_op` form is `const` exactly
-when its operator is, so it needs `konst = nightly`. For packed records, it also makes `make`, `fields`, the getters, and
-the setters const. For text, it enables const read-only accessors; `nightly` additionally enables supported owned
-construction and conversion. `konst` is the only constness setting.
+optional const, `konst = read` to keep everything but what calls a `valid` callback, or `konst = nightly` to enable
+const trait implementations and nightly-only integer operations as well. For integral, float, and bitflag, `stable`
+makes checked construction, raw value access, and core integer and float methods const. A `checked_op` form is `const`
+exactly when its operator is, so it needs `konst = nightly`. For packed records, it also makes `make`, `fields`, the
+getters, and the setters const. For text, it enables const read-only accessors; `nightly` additionally enables supported
+owned construction and conversion. `konst` is the only constness setting.
 
 Full integral const generation requires `konst = nightly`. Until the relevant const features stabilize, it remains
 nightly-only. These gates are sufficient for the integral example below:
@@ -1105,10 +1101,10 @@ enum Permission {
 }
 ```
 
-A `valid` callback that is not a `const fn` needs `konst = read`: `try_make`, `next`, and the methods that validate their
-result are then plain functions, while `raw`, `count_ones`, and the other reads stay `const`. Without callbacks `read`
-equals `stable`. `packed` rejects it, as does a `bitflag` whose `integral = [valid = ..]` checks the flag constants. Use
-`konst = none` to make nothing const.
+A `valid` callback that is not a `const fn` needs `konst = read`: `try_make`, `next`, and the methods that validate
+their result are then plain functions, while `raw`, `count_ones`, and the other reads stay `const`. Without callbacks
+`read` equals `stable`. `packed` rejects it, as does a `bitflag` whose `integral = [valid = ..]` checks the flag
+constants. Use `konst = none` to make nothing const.
 
 ```rust
 // Not a const fn:

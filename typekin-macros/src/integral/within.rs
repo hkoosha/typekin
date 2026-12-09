@@ -33,10 +33,7 @@ use crate::domain::within_const::{
     __TypekinWithin,
     __TypekinWithinText,
 };
-use crate::integral::cfg::{
-    IntegralFlag,
-    IntegralName,
-};
+use crate::integral::cfg::IntegralName;
 use crate::integral::maker::Maker;
 use crate::zmachinery::rt::engines::WITHIN;
 use crate::zmachinery::zz_friend::{
@@ -93,7 +90,7 @@ impl Maker {
     /// is `lax`, and `within_read`. Other types read them, from any crate,
     /// together with `raw`.
     pub(crate) fn make_within_source(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::WithinSource) {
+        if matches!(self.num, Num::Float(_)) {
             return TokenStream::new();
         }
 
@@ -284,11 +281,9 @@ impl Maker {
     /// const.
     pub(crate) fn validation_konst(&self) -> bool {
         let cfg = &self.ctx.cfg;
-        let try_make = cfg.flags.has(IntegralFlag::FnTryMake)
-            && cfg.konst_validating(&[Konsts::TryMake]);
-        let or_panic =
-            cfg.flags.has(IntegralFlag::FnOrPanic) && cfg.helper_konst();
-        return cfg.validation.callbacks.is_empty() || try_make || or_panic;
+        return cfg.validation.callbacks.is_empty()
+            || cfg.konst_validating(&[Konsts::TryMake])
+            || cfg.helper_konst();
     }
 
     // -------------------------------------------------------------------------

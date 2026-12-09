@@ -171,11 +171,6 @@ mod within {
     }
 
     #[test]
-    fn within_needs_the_source_constants() {
-        assert_rejected(&CHECKED, &WITHIN_UNPUBLISHED_SOURCE);
-    }
-
-    #[test]
     fn within_rejects_a_lax_source() {
         assert_rejected(&CHECKED, &WITHIN_LAX_SOURCE);
     }

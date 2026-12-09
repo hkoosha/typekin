@@ -49,7 +49,7 @@ mod tests {
     }
 
     #[test]
-    fn text_layout_and_clone_can_be_supplied_manually() {
+    fn text_clone_can_be_supplied_manually() {
         accepts_clone::<ManuallyDerivedText>();
         let text = ManuallyDerivedText::try_from_str("manual").unwrap().clone();
         assert_eq!(text.as_str(), "manual");
@@ -794,15 +794,6 @@ mod tests {
     }
 
     #[test]
-    fn traits_and_layout_can_be_supplied_by_the_caller() {
-        accepts_clone::<ManuallyDerivedText>();
-        assert_eq!(
-            ManuallyDerivedText::try_from_str("text").unwrap().as_str(),
-            "text"
-        );
-    }
-
-    #[test]
     fn validated_text_has_no_infallible_from() {
         assert_not_impl!(ValidatedSlug: core::convert::From<String>);
     }
@@ -941,41 +932,6 @@ mod tests {
 
         assert_eq!(INNER, "");
         assert!(BYTES.is_empty());
-    }
-
-    #[test]
-    fn without_fn_removes_only_the_named_text_methods() {
-        let value = "draft";
-        let text = WithoutSomeTextFns::from(value);
-
-        assert_no_method!(WithoutSomeTextFns, try_push);
-        assert_no_method!(WithoutSomeTextFns, len);
-        let pushed = text.try_push_str("-new");
-        assert!(pushed.is_ok(), "{value}");
-        assert_eq!(pushed.unwrap().as_str(), "draft-new", "{value}");
-    }
-
-    #[test]
-    fn generated_traits_need_no_forwarded_text_method() {
-        let value = "draft";
-        let text = WithoutTextFns::from(value);
-        let joined = text.clone() + "-new";
-        let set = std::collections::HashSet::from([
-            text.clone(),
-            WithoutTextFns::from(value),
-        ]);
-
-        assert_no_method!(WithoutTextFns, as_str);
-        assert_eq!(format!("{text}"), value);
-        assert_eq!(format!("{text:?}"), r#"WithoutTextFns("draft")"#);
-        assert_eq!(AsRef::<str>::as_ref(&text), value);
-        assert_eq!(AsRef::<[u8]>::as_ref(&text), value.as_bytes());
-        assert_eq!(core::borrow::Borrow::<str>::borrow(&text), value);
-        assert_eq!(&*text, value);
-        assert!(joined > text, "{joined:?}");
-        assert_eq!(set.len(), 1, "{value}");
-        assert_tokens(&text, &[Token::Str(value)]);
-        assert_eq!(String::from(joined), "draft-new");
     }
 }
 

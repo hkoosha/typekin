@@ -1,6 +1,6 @@
 # ADR 0047: `duration`: a `Duration` counted in whole units
 
-- Status: Implemented
+- Status: Implemented; `without = repr` superseded by ADR 0067
 - Date: 2026-11-29
 - Related: `src/duration.rs` (`Cfg`, `Unit`, `DurationFlag`, `DurationName`, `DurationMaker`), `src/zz_lib.rs`
   (`Key::Unit`, `Site::Duration`, `Messages::valuing`, `Messages::lead`), `src/zz_lit.rs`

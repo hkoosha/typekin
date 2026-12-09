@@ -957,22 +957,6 @@ mod tests {
     }
 
     #[test]
-    fn assign_shl_is_rejected() {
-        let input = "with = assign_shl";
-        let error = config_error(input);
-
-        assert!(error.contains("assign_shl requires an integer"), "{error}");
-    }
-
-    #[test]
-    fn assign_xor_is_rejected() {
-        let input = "with = assign_xor";
-        let error = config_error(input);
-
-        assert!(error.contains("assign_xor requires an integer"), "{error}");
-    }
-
-    #[test]
     fn self_bit_is_rejected() {
         let input = "with = self_bit";
         let error = config_error(input);

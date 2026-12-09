@@ -1,8 +1,5 @@
 use std::cmp::Ordering;
-use std::collections::{
-    BTreeMap,
-    BTreeSet,
-};
+use std::collections::BTreeSet;
 use std::fmt::{
     Debug,
     Formatter,
@@ -54,17 +51,12 @@ use crate::zmachinery::zz_flags::{
     Flags,
 };
 use crate::zmachinery::zz_hide::Hideable;
-use crate::zmachinery::zz_names::{
-    NameKey,
-    ResolvedNames,
-};
 use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
     spelled,
 };
 use crate::zmachinery::zz_values::{
-    FnName,
     Int,
     Num,
     Width,
@@ -449,9 +441,9 @@ pub(crate) fn derive_attr(traits: impl ToTokens) -> TokenStream {
     return quote! { #[::core::prelude::v1::derive(#traits)] };
 }
 
-/// `#[repr(transparent)]` when `enabled`.
-pub(crate) fn repr_transparent(enabled: bool) -> Option<TokenStream> {
-    return enabled.then(|| quote! { #[repr(transparent)] });
+/// `#[repr(transparent)]`: every wrapper's layout is its field's.
+pub(crate) fn repr_transparent() -> TokenStream {
+    return quote! { #[repr(transparent)] };
 }
 
 /// `Serialize` for `ty` around `serialize`'s body (of `self` and
@@ -2049,8 +2041,6 @@ const DERIVE: &str = "derive";
 /// typekin's own off.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ItemAttr {
-    /// `#[repr(..)]`, in place of typekin's `#[repr(transparent)]`.
-    Repr,
     /// `#[derive(Trait)]`, in place of typekin's impl.
     Derive(StdTrait),
 }
@@ -2084,8 +2074,7 @@ pub(crate) fn check_attributes<F: Flag>(
             continue;
         }
         if path.is_ident("repr") {
-            admit(attribute, ItemAttr::Repr, owned, flags)?;
-            continue;
+            return attribute.fail("typekin writes the item's `#[repr]`");
         }
         if !path.is_ident(DERIVE) {
             return unsupported(attribute);
@@ -2134,19 +2123,11 @@ fn admit<F: Flag>(
         .map(|(_, flag)| *flag);
     return match (flag, attr) {
         (Some(flag), _) if !flags.has(flag) => Ok(()),
-        (Some(flag), ItemAttr::Repr) => at.fail(format!(
-            "typekin writes `#[repr(transparent)]`; `without = {}` lets the \
-            item write its own `#[repr]`",
-            flag.name(),
-        )),
         (Some(flag), ItemAttr::Derive(std)) => at.fail(format!(
             "typekin generates `{}`; `without = {}` lets the item derive it",
             std.name(),
             flag.name(),
         )),
-        (None, ItemAttr::Repr) => {
-            at.fail("typekin types do not support `#[repr]`")
-        }
         (None, ItemAttr::Derive(std)) => at.fail(format!(
             "typekin types do not support `#[derive({})]`",
             std.name(),
@@ -2228,134 +2209,13 @@ pub(crate) enum Form {
 
 impl Form {
     /// What the form puts before the method's name in the generated
-    /// function's name, and so in `without = fn_{prefix}{name}`.
+    /// function's name.
     pub(crate) fn prefix(self) -> &'static str {
         return match self {
             Self::Regular => "",
             Self::Try => "try_",
             Self::Checked => "checked_",
         };
-    }
-}
-
-/// A generated function forwarding to a `core` function (text: a `String`
-/// method). `without = fn_{name}` removes it, `form` and `name` keying both
-/// its removal and its generated name.
-pub(crate) struct Forward {
-    form: Form,
-    name: FnName,
-    tokens: TokenStream,
-}
-
-impl Forward {
-    /// The regular form of `name`. `emit` receives the function's
-    /// identifier from `names`.
-    pub(crate) fn new<K: NameKey + From<FnName>>(
-        name: FnName,
-        names: &ResolvedNames<K>,
-        emit: impl FnOnce(&Ident) -> TokenStream,
-    ) -> Self {
-        let tokens = emit(&names.get(K::from(name)));
-        return Self {
-            form: Form::Regular,
-            name,
-            tokens,
-        };
-    }
-
-    /// The `form` of `name`. `emit` receives the function's identifier
-    /// (`try_{name}`, `checked_{name}`) from `names`.
-    pub(crate) fn new_in<K: NameKey + From<(Form, FnName)>>(
-        form: Form,
-        name: FnName,
-        names: &ResolvedNames<K>,
-        emit: impl FnOnce(&Ident) -> TokenStream,
-    ) -> Self {
-        let tokens = emit(&names.get(K::from((form, name))));
-        return Self { form, name, tokens };
-    }
-}
-
-/// `without = fn_{name}`: the generated functions to remove, each keyed by
-/// its form and the method it forwards to, with the span of each flag.
-#[derive(Clone, Default)]
-pub(crate) struct Removals(BTreeMap<(Form, FnName), Span>);
-
-impl Removals {
-    /// Records the removal of the `form` of `function`, written at `span`.
-    pub(crate) fn insert(
-        &mut self,
-        form: Form,
-        function: FnName,
-        span: Span,
-    ) {
-        self.0.insert((form, function), span);
-    }
-
-    pub(crate) fn extend(
-        &mut self,
-        that: &Self,
-    ) {
-        self.0
-            .extend(that.0.iter().map(|(key, span)| (*key, *span)));
-    }
-
-    /// Whether the regular form of `name` is removed.
-    pub(crate) fn removes(
-        &self,
-        name: FnName,
-    ) -> bool {
-        return self.removes_form(Form::Regular, name);
-    }
-
-    pub(crate) fn removes_form(
-        &self,
-        form: Form,
-        name: FnName,
-    ) -> bool {
-        return self.0.contains_key(&(form, name));
-    }
-
-    pub(crate) fn first_span(&self) -> Option<Span> {
-        return self.0.values().next().copied();
-    }
-
-    /// Every removal: its form, function, and span.
-    pub(crate) fn iter(&self) -> impl Iterator<Item = (Form, FnName, Span)> {
-        return self
-            .0
-            .iter()
-            .map(|((form, name), span)| (*form, *name, *span));
-    }
-
-    /// The forwards not removed. A removal naming none of `forwards` is an
-    /// error: the configuration does not generate that function.
-    pub(crate) fn keep(
-        &self,
-        forwards: Vec<Forward>,
-    ) -> syn::Result<TokenStream> {
-        let mut removed = BTreeSet::new();
-        let mut kept = TokenStream::new();
-        for forward in forwards {
-            let key = (forward.form, forward.name);
-            if self.0.contains_key(&key) {
-                removed.insert(key);
-                continue;
-            }
-            kept.extend(forward.tokens);
-        }
-
-        if let Some(((form, name), span)) =
-            self.0.iter().find(|(key, _)| !removed.contains(*key))
-        {
-            let prefix = form.prefix();
-            let name = name.name();
-            return span.fail(format!(
-                "`fn_{prefix}{name}` removes nothing: no generated function `{prefix}{name}`"
-            ));
-        }
-
-        return Ok(kept);
     }
 }
 

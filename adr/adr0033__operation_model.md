@@ -57,7 +57,8 @@ This model was first meant to follow it. The user had it applied first instead, 
   ADR 0016's "that order is public output".
 
 - **D0.2, `assign_xor`.** `^=` gets its own flag like every other assignment operator, on by default;
-  `without = math_xor` alone no longer removes it.
+  `without = math_xor` alone no longer removes it. (Superseded by ADR 0064: one `assign` flag; `without = math_xor`
+  removes `^=` again.)
 
 - **D0.3, rejections point at the key.** A key a site rules out is reported at the key, not at the call site or the
   value. A facet rejects `precedes` with the wrapper-wide message whatever its profile.
@@ -120,7 +121,8 @@ This model was first meant to follow it. The user had it applied first instead, 
   added at the end without a row surfaces as an unknown name.
 
 - Removal keys are `(Form, FnName)` (ADR 0018): `fn_try_push` is the `Try` form of `push`. A name that exists only as a
-  `try_` form now answers `without = fn_push` with "removes nothing" instead of "unknown flag".
+  `try_` form now answers `without = fn_push` with "removes nothing" instead of "unknown flag". (Superseded by ADR 0065:
+  there are no removals.)
 
 - Generated items moved relative to each other once (D0.1); the checked-in `_exp.rs` examples were regenerated.
 

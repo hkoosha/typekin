@@ -1,6 +1,8 @@
 #[doc(hidden)]
 mod __seq_point {
     #[repr(transparent)]
+    #[doc = " `point - point` is generated and gives an offset; `point ± offset` keeps"]
+    #[doc = " the point, an output of its own, so it is written by hand below."]
     pub(super) struct SeqPoint<D: Direction>(u32, core::marker::PhantomData<D>);
 
     #[allow(unused_imports)]
@@ -39,6 +41,7 @@ mod __seq_point {
 
             fn try_make(self) -> Result<SeqPoint<D>, u32>;
         }
+        trait Math<D: Direction>: Seal<D> {}
         trait Rel<D: Direction>: Seal<D> {}
         impl<D: Direction> Seal<D> for SeqPoint<D> {
             #[inline(always)]
@@ -58,6 +61,7 @@ mod __seq_point {
                 return <SeqPoint<D>>::_try_make(raw);
             }
         }
+        impl<D: Direction> Math<D> for SeqPoint<D> {}
         impl<D: Direction> Rel<D> for SeqPoint<D> {}
         impl<D: Direction> Seal<D> for u16 {
             #[inline(always)]
@@ -132,15 +136,6 @@ mod __seq_point {
                 let raw = <Self as Seal<D>>::conv_seq_point(self);
                 return <SeqPoint<D>>::_try_make(raw);
             }
-        }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait AddRhs<D: Direction> {
-            type Output;
-            fn add(
-                lhs: SeqPoint<D>,
-                rhs: Self,
-            ) -> Self::Output;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
@@ -615,40 +610,18 @@ mod __seq_point {
             }
         }
         impl<D: Direction> Eq for SeqPoint<D> {}
-        impl<D: Direction> AddRhs<D> for SeqOffset<D> {
-            type Output = SeqPoint<D>;
-            #[inline(always)]
-            fn add(
-                lhs: SeqPoint<D>,
-                rhs: SeqOffset<D>,
-            ) -> Self::Output {
-                let lhs = <SeqPoint<D>>::raw(lhs);
-                let rhs = <SeqPoint<D>>::offset_raw(rhs);
-                let value = lhs.wrapping_add(rhs);
-                let value = <SeqPoint<D>>::_or_panic(value);
-                return value;
-            }
-        }
-        #[allow(private_bounds)]
-        impl<D: Direction> core::ops::Add<SeqOffset<D>> for SeqPoint<D> {
-            type Output = SeqPoint<D>;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: SeqOffset<D>,
-            ) -> Self::Output {
-                return <SeqOffset<D> as AddRhs<D>>::add(self, rhs);
-            }
-        }
-        impl<D: Direction> SubRhs<D> for SeqPoint<D> {
+        impl<D: Direction, T> SubRhs<D> for T
+        where
+            T: Math<D> + Seal<D>,
+        {
             type Output = SeqOffset<D>;
             #[inline(always)]
             fn sub(
                 lhs: SeqPoint<D>,
-                rhs: SeqPoint<D>,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = <SeqPoint<D>>::raw(lhs);
-                let rhs = <SeqPoint<D>>::raw(rhs);
+                let rhs = <T as Seal<D>>::conv_seq_point(rhs);
                 let value = lhs.wrapping_sub(rhs);
                 return <SeqPoint<D>>::into_offset(value);
             }
@@ -662,31 +635,6 @@ mod __seq_point {
                 rhs: SeqPoint<D>,
             ) -> Self::Output {
                 return <SeqPoint<D> as SubRhs<D>>::sub(self, rhs);
-            }
-        }
-        impl<D: Direction> SubRhs<D> for SeqOffset<D> {
-            type Output = SeqPoint<D>;
-            #[inline(always)]
-            fn sub(
-                lhs: SeqPoint<D>,
-                rhs: SeqOffset<D>,
-            ) -> Self::Output {
-                let lhs = <SeqPoint<D>>::raw(lhs);
-                let rhs = <SeqPoint<D>>::offset_raw(rhs);
-                let value = lhs.wrapping_sub(rhs);
-                let value = <SeqPoint<D>>::_or_panic(value);
-                return value;
-            }
-        }
-        #[allow(private_bounds)]
-        impl<D: Direction> core::ops::Sub<SeqOffset<D>> for SeqPoint<D> {
-            type Output = SeqPoint<D>;
-            #[inline(always)]
-            fn sub(
-                self,
-                rhs: SeqOffset<D>,
-            ) -> Self::Output {
-                return <SeqOffset<D> as SubRhs<D>>::sub(self, rhs);
             }
         }
         impl<D: Direction> core::fmt::Binary for SeqPoint<D> {
@@ -851,7 +799,6 @@ mod __seq_offset {
             fn try_make(self) -> Result<SeqOffset<D>, i32>;
         }
         trait Math<D: Direction>: Seal<D> {}
-        trait Bit<D: Direction>: Seal<D> {}
         trait Rel<D: Direction>: Seal<D> {}
         impl<D: Direction> Seal<D> for SeqOffset<D> {
             #[inline(always)]
@@ -1597,9 +1544,29 @@ impl<D: Direction> SeqPoint<D> {
             Err(_) => panic!("unvalidated sequence offset rejected"),
         };
     }
+}
+
+impl<D: Direction> core::ops::Add<SeqOffset<D>> for SeqPoint<D> {
+    type Output = Self;
+
     #[inline(always)]
-    const fn offset_raw(offset: SeqOffset<D>) -> u32 {
-        return offset.raw() as u32;
+    fn add(
+        self,
+        offset: SeqOffset<D>,
+    ) -> Self {
+        return Self::make(self.raw().wrapping_add(offset.raw() as u32));
+    }
+}
+
+impl<D: Direction> core::ops::Sub<SeqOffset<D>> for SeqPoint<D> {
+    type Output = Self;
+
+    #[inline(always)]
+    fn sub(
+        self,
+        offset: SeqOffset<D>,
+    ) -> Self {
+        return Self::make(self.raw().wrapping_sub(offset.raw() as u32));
     }
 }
 

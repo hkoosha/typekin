@@ -61,7 +61,7 @@ pub(crate) const CONST_OR_ASSIGN: NightlyOperators = {
     konst = none,
     without = [math_add, math_or],
 )]
-pub(crate) struct AssignmentWithoutBinary(u8);
+pub(crate) struct WithoutAddOr(u8);
 
 #[typekin::integral(hide_in = none, konst = nightly)]
 pub(crate) struct ConstMap(u8);
@@ -98,7 +98,7 @@ pub(crate) struct FullyGeneratedConst(u8);
 pub(crate) const FULLY_GENERATED_CLONE: FullyGeneratedConst =
     FullyGeneratedConst::make(23);
 
-#[typekin::integral(without = [clone, copy, repr])]
+#[typekin::integral(without = [clone, copy])]
 #[derive(Copy, Clone)]
 pub(crate) struct ManuallyDerivedIntegral(u8);
 
@@ -237,23 +237,14 @@ pub(crate) struct SplitEven(i8);
 
 #[typekin::integral(
     konst = nightly,
-    valid = is_even,
-    without = fn_try_make,
-)]
-pub(crate) struct ParsedEven(u8);
-
-#[typekin::integral(
-    konst = nightly,
     without = core_int,
 )]
 pub(crate) struct CoreDisabled(u8);
 
+/// `circular` leaves the primitive no friendship.
 #[typekin::integral(
     konst = nightly,
-    without = [
-        self_friend_math_ops,
-        self_friend_math_bit,
-    ],
+    profile = circular { with = [math_or, math_and, self_bit] },
 )]
 pub(crate) struct SelfOperations(u8);
 
@@ -322,13 +313,6 @@ pub(crate) struct Number(u8);
 
 #[typekin::integral(with = display)]
 pub(crate) struct NumWithDisplay(i32);
-
-// ==============================================================================
-
-#[typekin::integral(without = [clone, copy, repr])]
-#[repr(transparent)]
-#[derive(Copy, Clone)]
-pub(crate) struct IntegralWithCallerProvidedRepr(u8);
 
 /// Lint attributes stay on the item and its field.
 #[typekin::integral(domain = ..=9)]
@@ -640,7 +624,7 @@ pub(crate) struct PayloadLimit(usize);
 pub(crate) struct SignedLimit(i32);
 
 /// `with` restores the fallible conversions.
-#[typekin::limit(with = [try_into, fn_conv_try_into_lossy])]
+#[typekin::limit(with = try_into)]
 pub(crate) struct ConvertibleLimit(u32);
 
 /// `sequential` drops primitive comparison; a declared `Rel` friend
@@ -682,6 +666,10 @@ pub(crate) const SELF_RELATED_ONE: SelfRelated = SelfRelated::make(1);
 #[typekin::integral(konst = none, valid = is_even)]
 pub(crate) struct ValidatedWithoutMake(u8);
 
+/// Validated, with its own primitive declared a `Math` friend.
+#[typekin::integral(domain = 1..=100, friend = _(u8) -> Math)]
+pub(crate) struct ValidatedMathFriend(u8);
+
 pub(crate) struct MakeSource(pub(crate) u8);
 
 pub(crate) fn make_source_raw(source: MakeSource) -> u8 {
@@ -715,9 +703,6 @@ pub(crate) struct WithoutSelfBit(u8);
 #[typekin::integral(konst = none, without = [partial_ord, ord])]
 pub(crate) struct WithoutOrdering(u8);
 
-#[typekin::integral(konst = none, without = fn_make)]
-pub(crate) struct WithoutFnMake(u8);
-
 pub(crate) struct XorOutput;
 
 #[typekin::integral(
@@ -735,8 +720,8 @@ impl OutputWithoutXorAssign {
 #[typekin::integral(konst = none)]
 pub(crate) struct XorAssigned(u8);
 
-#[typekin::integral(konst = none, without = assign_xor)]
-pub(crate) struct WithoutXorAssign(u8);
+#[typekin::integral(konst = none, without = assign)]
+pub(crate) struct WithoutAssign(u8);
 
 #[typekin::integral(konst = none, without = math_xor)]
 pub(crate) struct WithoutXor(u8);
@@ -803,14 +788,14 @@ pub(crate) struct DeltaPoint(u8);
 
 #[typekin::integral(
     konst = none,
-    profile = point { with = assign_add },
+    profile = point,
     with = math_add,
 )]
 pub(crate) struct PointWithAddition(u8);
 
 #[typekin::integral(
     konst = none,
-    profile = [int { with = [math_add, assign_add] }, point {}],
+    profile = [int { with = math_add }, point {}],
 )]
 pub(crate) struct PointResetsAddition(u8);
 
@@ -965,23 +950,6 @@ pub(crate) struct EmptyFriendList(u8);
     ],
 )]
 pub(crate) struct BracketedTree(u8);
-
-#[typekin::integral(
-    hide_in = none,
-    konst = none,
-    profile = wrapping {},
-    without = fn_or_panic,
-)]
-pub(crate) struct CustomOrPanicWrapping(u32);
-
-impl CustomOrPanicWrapping {
-    const fn _or_panic(it: u32) -> Self {
-        if it > 100 {
-            panic!("custom or_panic limit");
-        }
-        return Self(core::num::Wrapping(it));
-    }
-}
 
 // ==============================================================================
 
@@ -1192,29 +1160,8 @@ pub(crate) struct X509Certificate(u16);
 
 // ==============================================================================
 
-#[typekin::integral(
-    konst = none,
-    without = [fn_count_ones, fn_checked_add, fn_abs, fn_from_be_bytes],
-)]
-pub(crate) struct WithoutSomeIntFns(i32);
-
-#[typekin::integral(konst = none, profile = int { without = fn_count_ones })]
-pub(crate) struct ProfileWithoutCountOnes(u8);
-
 #[typekin::integral(konst = none)]
 pub(crate) struct r#Type(u8);
-
-#[typekin::integral(
-    konst = none,
-    friend = [],
-    without = [
-        self_friend_make,
-        self_friend_math_ops,
-        self_friend_math_bit,
-        self_friend_rel,
-    ],
-)]
-pub(crate) struct NoPrimitiveMake(u16);
 
 // ==============================================================================
 

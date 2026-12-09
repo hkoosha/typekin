@@ -1,6 +1,6 @@
 # ADR 0052: `try_of` and `Make::try_make` at every `panic_at` level
 
-- Status: Accepted
+- Status: Accepted; `fn_conv_of` superseded by ADR 0067
 - Date: 2026-12-02
 - Related: `src/zz_friend.rs` (`Construction`, `Reporting`, `TryMakeWith`, `emit_friend_make`, `emit_friend_try_make`),
   `src/integral/friend.rs` (`protocol_construction`, `friend_constructors`, `try_make_panics`, `try_of_panics`),

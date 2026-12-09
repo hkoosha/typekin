@@ -46,7 +46,6 @@ use crate::zmachinery::zz_lib::{
     Failure,
     FnAttrs,
     Form,
-    Forward,
     Konst,
     Konsts,
     Named as _,
@@ -144,8 +143,8 @@ impl Maker {
             .filter(|it| self.core_fwd_exists(it.when));
     }
 
-    /// `core_int` is on, `name`'s row applies to this wrapper and has a
-    /// form, and no `without = fn_{name}` removes it.
+    /// `core_int` is on, and `name`'s row applies to this wrapper and has a
+    /// form.
     pub(crate) fn forward_generated(
         &self,
         name: FnName,
@@ -155,8 +154,7 @@ impl Maker {
             && self.core_forward(name).is_some_and(|row| {
                 let body = self.compute(OpRef::Forward { row, flag });
                 return self.core_fwd_form(row, body.fails).is_some();
-            })
-            && !self.ctx.cfg.removals.removes(name);
+            });
     }
 
     /// Whether the primitive has `function`: always, unless a `CORE_INT`
@@ -377,7 +375,6 @@ impl Maker {
         return proven
             || row.structural.is_some_and(|it| {
                 return cfg.validation.has_validation()
-                    && cfg.flags.has(IntegralFlag::FnOrPanic)
                     && it.closed(self.proof_validation());
             });
     }
@@ -477,11 +474,11 @@ impl Maker {
         return (doc, tokens);
     }
 
-    /// The forwarded `core` functions that `without = fn_{name}` keeps, in
+    /// The forwarded `core` functions of every group flag that is on, in
     /// table order: each row that applies to this wrapper and has a form,
     /// with its generated checked form; then the operators' checked forms.
-    pub(crate) fn make_forwards(&self) -> syn::Result<TokenStream> {
-        let mut forwards = Vec::new();
+    pub(crate) fn make_forwards(&self) -> TokenStream {
+        let mut forwards = TokenStream::new();
         for (flag, table) in FORWARDS {
             let cfg = &self.ctx.cfg;
             if !cfg.flags.has(flag) || cfg.rt_forwards(table) {
@@ -492,52 +489,43 @@ impl Maker {
             for it in rows {
                 let body = self.compute(OpRef::Forward { row: it, flag });
                 if let Some(translation) = self.core_fwd_form(it, body.fails) {
-                    forwards.push(Forward::new(
-                        it.name,
-                        &self.ctx.names,
-                        |name| {
-                            return self.core_fwd_tokens(
-                                it,
-                                flag,
-                                name,
-                                translation,
-                                &body,
-                                Site::Inherent,
-                            );
-                        },
+                    let name = self.ctx.names.get(IntegralName::from(it.name));
+                    forwards.extend(self.core_fwd_tokens(
+                        it,
+                        flag,
+                        &name,
+                        translation,
+                        &body,
+                        Site::Inherent,
                     ));
                 }
                 if self.has_checked_forward(it) {
-                    forwards.push(Forward::new_in(
-                        Form::Checked,
-                        it.name,
-                        &self.ctx.names,
-                        |name| {
-                            return self.checked_fwd_tokens(
-                                it,
-                                flag,
-                                name,
-                                Site::Inherent,
-                            );
-                        },
+                    let name = self
+                        .ctx
+                        .names
+                        .get(IntegralName::from((Form::Checked, it.name)));
+                    forwards.extend(self.checked_fwd_tokens(
+                        it,
+                        flag,
+                        &name,
+                        Site::Inherent,
                     ));
                 }
             }
         }
         forwards.extend(self.operator_checked_forms());
-        let kept = self.ctx.cfg.removals.keep(forwards)?;
-        if kept.is_empty() {
-            return Ok(kept);
+        if forwards.is_empty() {
+            return forwards;
         }
 
         let ty = &self.ctx.ty;
         let impl_generics = &self.ctx.impl_generics;
         let where_clause = &self.ctx.where_clause;
-        return Ok(quote! {
+        return quote! {
             impl #impl_generics #ty #where_clause {
-                #kept
+                #forwards
             }
-        });
+        };
     }
 
     /// Under `rt`, the forward tables it moves (`Cfg::rt_forwards`) as

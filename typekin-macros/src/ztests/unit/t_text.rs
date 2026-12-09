@@ -375,44 +375,6 @@ mod tests {
     }
 
     #[test]
-    fn function_removal_rejects_with() {
-        let input = "with = fn_len";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`fn_len` only removes the generated `len`; write `without = \
-            fn_len`",
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn removing_an_ungenerated_function_reports_its_flag() {
-        let input = "without = [fn_len, fn_floor]";
-        let source = "struct Name(String);";
-        let config = syn::parse_str::<Cfg>(input);
-        assert!(config.is_ok(), "{input}");
-        let item = syn::parse_str::<syn::ItemStruct>(source);
-        assert!(item.is_ok(), "{source}");
-        let expansion =
-            crate::text::maker::ekran(config.unwrap(), item.unwrap());
-        let error = expansion.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`fn_floor` removes nothing: no generated function `floor`",
-            "{input}",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("fn_floor").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
     fn rejects_callbacks_and_literal_membership() {
         let input = r#"konst = none, valid = is_slug, domain = {"draft"}"#;
         assert!(

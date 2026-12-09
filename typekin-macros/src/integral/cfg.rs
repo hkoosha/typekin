@@ -37,10 +37,8 @@ use crate::integral::profile::{
 use crate::integral::proof::ProveItem;
 use crate::marker_tree;
 use crate::zmachinery::rt::base::Rt;
-use crate::zmachinery::rt::rows::RowTrait;
 use crate::zmachinery::zz_flags::{
     Flag,
-    FlagGrammar,
     FlagRow,
     FlagSettings,
     Flags,
@@ -67,7 +65,6 @@ use crate::zmachinery::zz_lib::{
     Konst,
     Konsts,
     Named,
-    Removals,
     Site,
     ValidationCfg,
 };
@@ -87,14 +84,6 @@ use crate::zmachinery::zz_values::{
     OpKind,
     OpSpec,
     Width,
-};
-
-/// The `with`/`without` grammar of an integral configuration level.
-pub(crate) const GRAMMAR: FlagGrammar = FlagGrammar {
-    removals: &[
-        Form::Regular,
-        Form::Checked,
-    ],
 };
 
 /// The most values enum storage covers by default (ADR 0038, Q21).
@@ -665,26 +654,24 @@ struct Level<'a> {
 }
 
 impl Level<'_> {
-    /// The root's slot of `operator` for `rhs`, with the forms its flags
-    /// turn on; `None` when it opens none. An assignment needs a `Self`
-    /// output, and the root keeps it while its operator is off.
+    /// The root's slot of `operator` for `rhs`, where its `math_*` flag is
+    /// on. Its assignment exists beside it: a binary operator with a `Self`
+    /// output, while `assign` is on.
     fn slot(
         &self,
         operator: &OpSpec,
         rhs: RhsKind,
     ) -> Option<Slot> {
-        let flags = IntegralFlag::of_op(operator.op);
-        let regular = self.flags.has(flags.math);
-        let assign = self.produce.is_self()
-            && flags.assign.is_some_and(|flag| self.flags.has(flag));
-        if !regular && !assign {
+        if !self.flags.has(IntegralFlag::of_op(operator.op)) {
             return None;
         }
+        let assign = operator.kind != OpKind::Unary
+            && self.produce.is_self()
+            && self.flags.has(IntegralFlag::Assign);
         return Some(Slot {
             rhs,
             arithmetic: self.arithmetic,
             produce: self.produce.clone(),
-            regular,
             assign,
         });
     }
@@ -693,9 +680,14 @@ impl Level<'_> {
 #[derive(Default)]
 pub(crate) struct Cfg {
     pub(crate) wide: WrapperWide,
+    /// A packed record's integral core: no `of` and `try_of`, so no `Make`
+    /// friendship of the record with itself (`packed::integral_cfg`).
+    pub(crate) without_of: bool,
+    /// The capabilities the wrapper's own primitive gets without being
+    /// declared a friend: `Math`, `Bit` (integers), and `Rel`, as the
+    /// profiles leave them. A declared friend adds to them.
+    pub(crate) primitive: &'static [Capability],
     root: FlagSettings<IntegralFlag>,
-    /// `without = fn_{name}` from the profiles and the root.
-    pub(crate) removals: Removals,
     /// The `Default` taken from the item's `#[derive]`, which typekin
     /// generates instead.
     pub(crate) derived_default: Option<Path>,
@@ -796,24 +788,6 @@ impl Cfg {
         if !enabled {
             return Ok(());
         }
-        for (form, function, span) in self.removals.iter() {
-            let holder = Table::ALL.iter().find_map(|table| {
-                let row = table.rows().iter().find(|it| it.name == function)?;
-                return self
-                    .rt_forwards(*table)
-                    .then(|| RowTrait::of(*table, row))
-                    .flatten();
-            });
-            if let Some(holder) = holder.map(|it| &it.wrapper) {
-                return span.fail(format!(
-                    "under `rt`, `{}{}` is a method of the runtime's `{}`, \
-                    which `without` cannot remove",
-                    form.prefix(),
-                    function.name(),
-                    holder.name,
-                ));
-            }
-        }
         return Ok(());
     }
 
@@ -836,12 +810,11 @@ impl Cfg {
     }
 
     /// Whether `rt` moves the `try_into_*` conversions into the runtime's
-    /// `TryIntoPrim`: a type with both of their flags. They never panic, so
-    /// no setting changes their bodies.
+    /// `TryIntoPrim`: a type with `try_into`. They never panic, so no
+    /// setting changes their bodies.
     pub(crate) fn rt_conversions(&self) -> bool {
         return self.flags.has(IntegralFlag::Rt)
-            && self.flags.has(IntegralFlag::FnConvTryIntoLossless)
-            && self.flags.has(IntegralFlag::FnConvTryIntoLossy);
+            && self.flags.has(IntegralFlag::TryInto);
     }
 
     /// Whether `rt` moves `next`, `saturating_next`, and `checked_next`
@@ -925,7 +898,7 @@ impl Cfg {
     fn settle_slots(
         &mut self,
         generic: bool,
-    ) {
+    ) -> syn::Result<()> {
         let level = Level {
             flags: self.flags,
             arithmetic: self.profile.arithmetic(),
@@ -960,6 +933,17 @@ impl Cfg {
                 .collect();
             self.slots.set(operator.op, row);
         }
+        if let Some((true, span)) = self.explicit_flag(IntegralFlag::Assign)
+            && !OPS
+                .iter()
+                .any(|it| self.slots.of(it.op).iter().any(|slot| slot.assign))
+        {
+            return span.fail(
+                "assign adds an assignment beside each binary operator with \
+                a `Self` output, and this configuration generates none",
+            );
+        }
+        return Ok(());
     }
 
     pub(crate) fn explicit_flag(
@@ -1115,7 +1099,7 @@ impl Cfg {
         self.settle_ascii(raw)?;
         self.settle_proven(raw)?;
         self.settle_as_ref(raw)?;
-        self.settle_slots(generic);
+        self.settle_slots(generic)?;
         self.settle_default()?;
         let rejects =
             self.validation.has_validation() || self.wide.panic_at.fallible();
@@ -1499,9 +1483,6 @@ impl Cfg {
         if self.wrapping_storage {
             return Err("a field outside `Wrapping` storage".to_string());
         }
-        if !self.flags.has(IntegralFlag::FnOrPanic) {
-            return Err("generated field access only".to_string());
-        }
         return Ok(int);
     }
 
@@ -1661,14 +1642,25 @@ impl Cfg {
             }
             Kind::Float => self.apply_float_defaults(),
         }
-        self.removals = Removals::default();
+        self.primitive = match self.kind {
+            Kind::Int => &[
+                Capability::Math,
+                Capability::Bit,
+                Capability::Rel,
+            ],
+            Kind::Float => &[
+                Capability::Math,
+                Capability::Rel,
+            ],
+        };
         for profile in self.profile.iter() {
             profile.apply(&mut self.flags);
-            profile
-                .settings()
-                .layer(&mut self.flags, &mut self.removals);
+            profile.settings().apply(&mut self.flags);
+            if let Some(primitive) = profile.primitive() {
+                self.primitive = primitive;
+            }
         }
-        self.root.layer(&mut self.flags, &mut self.removals);
+        self.root.apply(&mut self.flags);
     }
 
     /// What the layered flags rule out: float totality, linear ordering on
@@ -1740,7 +1732,7 @@ impl Cfg {
         }
 
         if !self.ty_out.is_self() {
-            self.deny_flags(IntegralFlag::ASSIGN_FLAGS, |_| {
+            self.deny_flags(&[IntegralFlag::Assign], |_| {
                 return "produce cannot generate assignment operators"
                     .to_string();
             })?;
@@ -1772,7 +1764,7 @@ impl Cfg {
                 flag.name(),
             );
         })?;
-        return self.deny_flags(IntegralFlag::ASSIGN_FLAGS, |flag| {
+        return self.deny_flags(&[IntegralFlag::Assign], |flag| {
             return format!(
                 "{} cannot report failure; panic_at = {level} removes \
                 assignment operators",
@@ -1781,11 +1773,8 @@ impl Cfg {
         });
     }
 
-    /// The storage the profiles require, and `fn_make`'s default.
+    /// The storage the profiles require.
     fn resolve_storage_layer(&mut self) {
-        if self.validation.has_validation() {
-            self.flags.set(IntegralFlag::FnMake, false);
-        }
         self.wrapping_storage = self.profile.requires_wrapping_storage();
     }
 
@@ -1834,9 +1823,8 @@ impl Cfg {
     /// `try_make` in a `const`, so it needs a const `try_make`; by default it
     /// is generated exactly when there is something to check at compile time.
     pub(crate) fn lit_macro(&self) -> syn::Result<bool> {
-        let const_try_make = self.flags.has(IntegralFlag::FnTryMake)
-            && (!self.validation.has_validation()
-                || self.konst_validating(&[Konsts::TryMake]));
+        let const_try_make = !self.validation.has_validation()
+            || self.konst_validating(&[Konsts::TryMake]);
         return self.lit.resolve(
             self.explicit_flag(IntegralFlag::LitMacro),
             const_try_make,
@@ -1893,8 +1881,8 @@ impl Cfg {
             }
 
             match attr {
-                Key::With => self.root.parse(rest, true, &GRAMMAR)?,
-                Key::Without => self.root.parse(rest, false, &GRAMMAR)?,
+                Key::With => self.root.parse(rest, true)?,
+                Key::Without => self.root.parse(rest, false)?,
                 Key::Friend => {
                     self.friends = Self::parse_friends(rest, self.kind)?;
                 }
@@ -2018,7 +2006,7 @@ impl Parse for Cfg {
 /// Why `saturating` rejects an explicit `flag` of `UNSATURATED`.
 fn unsaturated(flag: IntegralFlag) -> String {
     let what = match flag {
-        IntegralFlag::MathRem | IntegralFlag::AssignRem => "a remainder",
+        IntegralFlag::MathRem => "a remainder",
         _ => "a bit pattern",
     };
     return format!(
@@ -2031,8 +2019,8 @@ fn unsaturated(flag: IntegralFlag) -> String {
 // =============================================================================
 
 impl IntegralFlag {
-    /// The operators restricted math turns off: all but `+`, `-`, their
-    /// assignments, and `Neg` (`ADDITIVE_MATH`). The restricted profiles
+    /// The operators restricted math turns off: all but `+`, `-`, and `Neg`
+    /// (`ADDITIVE_MATH`); their assignments follow them. The restricted profiles
     /// turn them off beside `SATURATING_OFF`.
     pub(crate) const RESTRICTED_OPERATORS: &'static [Self] = &[
         Self::MathAnd,
@@ -2044,14 +2032,6 @@ impl IntegralFlag {
         Self::MathShl,
         Self::MathShr,
         Self::MathXor,
-        Self::AssignAnd,
-        Self::AssignDiv,
-        Self::AssignMul,
-        Self::AssignOr,
-        Self::AssignRem,
-        Self::AssignShl,
-        Self::AssignShr,
-        Self::AssignXor,
     ];
 
     /// The operators `saturating` has no form of: a clamped remainder or
@@ -2065,38 +2045,16 @@ impl IntegralFlag {
         Self::MathNot,
         Self::MathShl,
         Self::MathShr,
-        Self::AssignRem,
-        Self::AssignAnd,
-        Self::AssignOr,
-        Self::AssignXor,
-        Self::AssignShl,
-        Self::AssignShr,
     ];
 
     /// What restricted math turns off besides operators
     /// (`RESTRICTED_OPERATORS`), as `sequential` has it; the `saturating`
-    /// preset turns it off beyond `UNSATURATED`.
+    /// preset turns it off beyond `UNSATURATED`. Those profiles also leave
+    /// the primitive no built-in capability (`ProfileSpec::primitive`).
     pub(crate) const SATURATING_OFF: &'static [Self] = &[
-        Self::SelfFriendMathOps,
-        Self::SelfFriendMathBit,
-        Self::SelfFriendRel,
         Self::SelfBit,
         Self::BitAccess,
         Self::CoreInt,
-    ];
-
-    /// The assignment operator flags.
-    pub(crate) const ASSIGN_FLAGS: &'static [Self] = &[
-        Self::AssignAdd,
-        Self::AssignAnd,
-        Self::AssignDiv,
-        Self::AssignMul,
-        Self::AssignOr,
-        Self::AssignRem,
-        Self::AssignShl,
-        Self::AssignShr,
-        Self::AssignSub,
-        Self::AssignXor,
     ];
 
     /// Integer-only flags: off for floats, and an error when enabled there.
@@ -2117,21 +2075,13 @@ impl IntegralFlag {
         Self::NonZero,
         Self::Proven,
         Self::MaxProofBudget,
-        Self::WithinSource,
         Self::MathAnd,
         Self::MathOr,
         Self::MathXor,
         Self::MathNot,
         Self::MathShl,
         Self::MathShr,
-        Self::AssignAnd,
-        Self::AssignOr,
-        Self::AssignShl,
-        Self::AssignShr,
-        Self::AssignXor,
         Self::SelfBit,
-        Self::SelfFriendMathBit,
-        Self::FriendzoneFriendMathBit,
     ];
 
     /// Float-only flags: off for integers, and an error when enabled there.
@@ -2182,7 +2132,7 @@ impl IntegralFlag {
     ];
 
     /// What computes a value from others: the operators and their
-    /// assignments, same-type and primitive arithmetic, the `core_int`
+    /// assignments (`assign`), same-type arithmetic, the `core_int`
     /// methods, and `Step`. A version has none of it (ADR 0050).
     pub(crate) const ARITHMETIC: &'static [Self] = &[
         Self::MathAdd,
@@ -2197,20 +2147,9 @@ impl IntegralFlag {
         Self::MathShr,
         Self::MathNeg,
         Self::MathNot,
-        Self::AssignAdd,
-        Self::AssignSub,
-        Self::AssignMul,
-        Self::AssignDiv,
-        Self::AssignRem,
-        Self::AssignAnd,
-        Self::AssignOr,
-        Self::AssignXor,
-        Self::AssignShl,
-        Self::AssignShr,
+        Self::Assign,
         Self::SelfMath,
         Self::SelfBit,
-        Self::SelfFriendMathOps,
-        Self::SelfFriendMathBit,
         Self::CoreInt,
         Self::Range,
     ];
@@ -2222,25 +2161,19 @@ impl IntegralFlag {
         Self::FnFromF64Clamped,
     ];
 
-    /// The arithmetic `RESTRICTED_OPERATORS` leaves on: `+`, `-`, their
-    /// assignments, and `Neg`. Counters only step by one; limits and
+    /// The arithmetic `RESTRICTED_OPERATORS` leaves on: `+`, `-`, and
+    /// `Neg`. Counters only step by one; limits and
     /// nominal values are never computed.
     pub(crate) const ADDITIVE_MATH: &'static [Self] = &[
         Self::MathAdd,
         Self::MathSub,
-        Self::AssignAdd,
-        Self::AssignSub,
         Self::MathNeg,
     ];
 
     /// The conversions that report failure: `TryInto` and every
     /// `try_into_*`, also those of the lossless targets, which `into_*`
-    /// covers.
-    pub(crate) const FALLIBLE_CONVERSIONS: &'static [Self] = &[
-        Self::TryInto,
-        Self::FnConvTryIntoLossy,
-        Self::FnConvTryIntoLossless,
-    ];
+    /// covers (the `try_into` flag holds them all).
+    pub(crate) const FALLIBLE_CONVERSIONS: &'static [Self] = &[Self::TryInto];
 
     /// The float kind's defaults beyond the rows that are `on`;
     /// `float_math` follows the math provider.
@@ -2258,7 +2191,6 @@ impl IntegralFlag {
     /// functions follow the same restricted surface.
     pub(crate) const POINT_OFF: &'static [Self] = &[
         Self::MathAdd,
-        Self::AssignAdd,
         Self::MathNeg,
         Self::CoreFloat,
         Self::FloatMath,
@@ -2271,8 +2203,7 @@ impl IntegralFlag {
     /// nominal value is only told apart from others, so it has no operator
     /// left and none of the surface that reads it as a quantity (lossless
     /// conversions, radix formatting, `AsRef`, `FromStr`, `map`, the
-    /// `Within` source constants, the counter API, and the clamping
-    /// constructors). `raw()` stays.
+    /// counter API, and the clamping constructors). `raw()` stays.
     pub(crate) const NOMINAL_OFF: &'static [Self] = &[
         Self::FmtBinary,
         Self::FmtOctal,
@@ -2282,8 +2213,6 @@ impl IntegralFlag {
         Self::FromStr,
         Self::Map,
         Self::Into,
-        Self::FnConvInto,
-        Self::WithinSource,
         Self::First,
         Self::FnNext,
         Self::FnSaturatingNext,
@@ -2292,33 +2221,23 @@ impl IntegralFlag {
         Self::FnFromF64Clamped,
     ];
 
-    /// The flags of `op`: its operator and its assignment.
-    pub(crate) fn of_op(op: Op) -> OpFlags {
-        let (math, assign) = match op {
-            Op::Add => (Self::MathAdd, Some(Self::AssignAdd)),
-            Op::Sub => (Self::MathSub, Some(Self::AssignSub)),
-            Op::Mul => (Self::MathMul, Some(Self::AssignMul)),
-            Op::Div => (Self::MathDiv, Some(Self::AssignDiv)),
-            Op::Rem => (Self::MathRem, Some(Self::AssignRem)),
-            Op::BitAnd => (Self::MathAnd, Some(Self::AssignAnd)),
-            Op::BitOr => (Self::MathOr, Some(Self::AssignOr)),
-            Op::BitXor => (Self::MathXor, Some(Self::AssignXor)),
-            Op::Shl => (Self::MathShl, Some(Self::AssignShl)),
-            Op::Shr => (Self::MathShr, Some(Self::AssignShr)),
-            Op::Neg => (Self::MathNeg, None),
-            Op::Not => (Self::MathNot, None),
+    /// The flag of `op`'s operator (`math_*`).
+    pub(crate) fn of_op(op: Op) -> Self {
+        return match op {
+            Op::Add => Self::MathAdd,
+            Op::Sub => Self::MathSub,
+            Op::Mul => Self::MathMul,
+            Op::Div => Self::MathDiv,
+            Op::Rem => Self::MathRem,
+            Op::BitAnd => Self::MathAnd,
+            Op::BitOr => Self::MathOr,
+            Op::BitXor => Self::MathXor,
+            Op::Shl => Self::MathShl,
+            Op::Shr => Self::MathShr,
+            Op::Neg => Self::MathNeg,
+            Op::Not => Self::MathNot,
         };
-        return OpFlags { math, assign };
     }
-}
-
-/// The integral flags of one operator.
-pub(crate) struct OpFlags {
-    /// `math_*`: generates the operator.
-    pub(crate) math: IntegralFlag,
-    /// `assign_*`: generates the assignment operator; the unary operators
-    /// have none.
-    pub(crate) assign: Option<IntegralFlag>,
 }
 
 /// A name integral and float generate.
@@ -2363,10 +2282,9 @@ pub(crate) enum IntegralName {
     LowHalf(N),
     /// `hi{bits}`: the high half, of type `half`.
     HighHalf(N),
-    /// A forward, keyed as `without = fn_*` is.
+    /// A forward: the name of the function it forwards to.
     Fn(FnName),
-    /// `checked_{name}`: a forward's checked form where core has none,
-    /// keyed as `without = fn_checked_*` is.
+    /// `checked_{name}`: a forward's checked form where core has none.
     CheckedFn(FnName),
     /// `_proven`: the constructor of results a closure proof, or saturation
     /// into the domain, shows valid.
@@ -2577,8 +2495,6 @@ pub(crate) type IntegralFlags = Flags<IntegralFlag>;
 pub(crate) enum IntegralFlag {
     Range,
     AsRef,
-    FnMake,
-    Assertions,
     BitAccess,
     Clone,
     Copy,
@@ -2602,7 +2518,6 @@ pub(crate) enum IntegralFlag {
     Ord,
     PartialEq,
     PartialOrd,
-    Repr,
     Serde,
     TryInto,
     LitMacro,
@@ -2615,8 +2530,6 @@ pub(crate) enum IntegralFlag {
     /// A checked form (`checked_*`) for every operation, also those that
     /// cannot fail.
     CheckedAll,
-    /// Publishes the hidden constants `Within` targets read.
-    WithinSource,
     /// `FIRST`, the lowest valid value.
     First,
     /// `next`: `self + 1`, checked and validated.
@@ -2643,16 +2556,8 @@ pub(crate) enum IntegralFlag {
     FmtExpUpper,
     Sum,
     Product,
-    AssignAdd,
-    AssignAnd,
-    AssignDiv,
-    AssignMul,
-    AssignOr,
-    AssignRem,
-    AssignShl,
-    AssignShr,
-    AssignSub,
-    AssignXor,
+    /// `+=` and the other assignments, each beside its operator.
+    Assign,
     MathAdd,
     MathAnd,
     MathDiv,
@@ -2664,24 +2569,8 @@ pub(crate) enum IntegralFlag {
     MathShr,
     MathSub,
     MathXor,
-    SelfFriendMake,
-    SelfFriendMathBit,
-    SelfFriendMathOps,
-    SelfFriendRel,
-    FriendSeal,
-    FriendzoneFriendMake,
-    FriendzoneFriendMathBit,
-    FriendzoneFriendMathOps,
-    FriendzoneFriendRel,
-    FriendzoneSeal,
     SelfMath,
     SelfBit,
-    FnConvInto,
-    FnConvOf,
-    FnConvTryIntoLossy,
-    FnConvTryIntoLossless,
-    FnOrPanic,
-    FnTryMake,
     /// The runtime traits' impls (ADR 0051).
     Rt,
 }
@@ -2689,9 +2578,7 @@ pub(crate) enum IntegralFlag {
 impl Flag for IntegralFlag {
     const ROWS: &'static [FlagRow<Self>] = &[
         FlagRow::off(Self::Range, "range"),
-        FlagRow::on(Self::AsRef, "as_ref_"),
-        FlagRow::on(Self::FnMake, "fn_make"),
-        FlagRow::on(Self::Assertions, "assertions"),
+        FlagRow::on(Self::AsRef, "as_ref"),
         FlagRow::on(Self::BitAccess, "bit_access"),
         FlagRow::on(Self::Clone, "clone"),
         FlagRow::on(Self::Copy, "copy"),
@@ -2712,7 +2599,6 @@ impl Flag for IntegralFlag {
         FlagRow::on(Self::Ord, "ord"),
         FlagRow::on(Self::PartialEq, "partial_eq"),
         FlagRow::on(Self::PartialOrd, "partial_ord"),
-        FlagRow::on(Self::Repr, "repr"),
         FlagRow::off(Self::Serde, "serde"),
         FlagRow::on(Self::TryInto, "try_into"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
@@ -2720,7 +2606,6 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::Proven, "proven"),
         FlagRow::off(Self::MaxProofBudget, "max_proof_budget"),
         FlagRow::off(Self::CheckedAll, "checked_all"),
-        FlagRow::on(Self::WithinSource, "within_source"),
         FlagRow::off(Self::First, "first"),
         FlagRow::off(Self::FnNext, "fn_next"),
         FlagRow::off(Self::FnSaturatingNext, "fn_saturating_next"),
@@ -2735,16 +2620,7 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::FmtExpUpper, "fmt_exp_upper"),
         FlagRow::off(Self::Sum, "sum"),
         FlagRow::off(Self::Product, "product"),
-        FlagRow::on(Self::AssignAdd, "assign_add"),
-        FlagRow::on(Self::AssignAnd, "assign_and"),
-        FlagRow::on(Self::AssignDiv, "assign_div"),
-        FlagRow::on(Self::AssignMul, "assign_mul"),
-        FlagRow::on(Self::AssignOr, "assign_or"),
-        FlagRow::on(Self::AssignRem, "assign_rem"),
-        FlagRow::on(Self::AssignShl, "assign_shl"),
-        FlagRow::on(Self::AssignShr, "assign_shr"),
-        FlagRow::on(Self::AssignSub, "assign_sub"),
-        FlagRow::on(Self::AssignXor, "assign_xor"),
+        FlagRow::on(Self::Assign, "assign"),
         FlagRow::on(Self::MathAdd, "math_add"),
         FlagRow::on(Self::MathAnd, "math_and"),
         FlagRow::on(Self::MathDiv, "math_div"),
@@ -2756,30 +2632,8 @@ impl Flag for IntegralFlag {
         FlagRow::on(Self::MathShr, "math_shr"),
         FlagRow::on(Self::MathSub, "math_sub"),
         FlagRow::on(Self::MathXor, "math_xor"),
-        FlagRow::on(Self::SelfFriendMake, "self_friend_make"),
-        FlagRow::on(Self::SelfFriendMathBit, "self_friend_math_bit"),
-        FlagRow::on(Self::SelfFriendMathOps, "self_friend_math_ops"),
-        FlagRow::on(Self::SelfFriendRel, "self_friend_rel"),
-        FlagRow::on(Self::FriendSeal, "friend_seal"),
-        FlagRow::on(Self::FriendzoneFriendMake, "friendzone_friend_make"),
-        FlagRow::on(
-            Self::FriendzoneFriendMathBit,
-            "friendzone_friend_math_bit",
-        ),
-        FlagRow::on(
-            Self::FriendzoneFriendMathOps,
-            "friendzone_friend_math_ops",
-        ),
-        FlagRow::on(Self::FriendzoneFriendRel, "friendzone_friend_rel"),
-        FlagRow::on(Self::FriendzoneSeal, "friendzone_seal"),
         FlagRow::on(Self::SelfMath, "self_math"),
         FlagRow::on(Self::SelfBit, "self_bit"),
-        FlagRow::on(Self::FnConvInto, "fn_conv_into"),
-        FlagRow::on(Self::FnConvOf, "fn_conv_of"),
-        FlagRow::on(Self::FnConvTryIntoLossy, "fn_conv_try_into_lossy"),
-        FlagRow::on(Self::FnConvTryIntoLossless, "fn_conv_try_into_lossless"),
-        FlagRow::on(Self::FnOrPanic, "fn_or_panic"),
-        FlagRow::on(Self::FnTryMake, "fn_try_make"),
         FlagRow::off(Self::Rt, "rt"),
     ];
 

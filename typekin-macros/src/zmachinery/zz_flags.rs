@@ -14,17 +14,8 @@ use proc_macro2::{
 };
 use syn::parse::ParseStream;
 
-use crate::zmachinery::zz_lib::{
-    Form,
-    Named as _,
-    Removals,
-    one_or_list,
-};
+use crate::zmachinery::zz_lib::one_or_list;
 use crate::zmachinery::zz_runner::MkErr;
-use crate::zmachinery::zz_values::FnName;
-
-/// The flag prefix of a function removal: `without = fn_{name}`.
-const REMOVAL_PREFIX: &str = "fn_";
 
 /// One flag of a family: its `with`/`without` name and whether a
 /// configuration starts with it.
@@ -179,32 +170,16 @@ impl<F: Flag> Debug for Flags<F> {
     }
 }
 
-/// What a family accepts in `with`/`without` besides its own flags.
-pub(crate) struct FlagGrammar {
-    /// The forms `without = fn_{name}` removes a generated forward in:
-    /// `fn_{name}` for `Regular`, `fn_try_{name}` for `Try`.
-    pub(crate) removals: &'static [Form],
-}
-
-/// One `with`/`without` name, typed once.
-#[derive(Clone, Copy)]
-enum Setting<F> {
-    Flag(F),
-    Removal(Form, FnName),
-}
-
 /// The explicit `with`/`without` settings of one configuration level.
 #[derive(Clone)]
 pub(crate) struct FlagSettings<F> {
     flags: BTreeMap<F, (bool, Span)>,
-    removals: Removals,
 }
 
 impl<F> Default for FlagSettings<F> {
     fn default() -> Self {
         return Self {
             flags: BTreeMap::new(),
-            removals: Removals::default(),
         };
     }
 }
@@ -226,72 +201,32 @@ impl<F: Flag> Debug for FlagSettings<F> {
 }
 
 impl<F: Flag> FlagSettings<F> {
-    /// One `with` (`value = true`) or `without` list. A name is a flag of
-    /// `F`, else (when `grammar` allows) a removal; a setting this level
-    /// already holds is a duplicate, or a conflict when its value differs.
+    /// One `with` (`value = true`) or `without` list of flags of `F`; a
+    /// flag this level already holds is a duplicate, or a conflict when its
+    /// value differs.
     pub(crate) fn parse(
         &mut self,
         input: ParseStream,
         value: bool,
-        grammar: &FlagGrammar,
     ) -> syn::Result<()> {
         for ident in one_or_list::<Ident>(input)? {
-            let name = ident.to_string();
             let span = ident.span();
-            let setting = match Self::classify(&name, grammar) {
-                Some(setting) => setting,
-                None => return span.fail("unknown flag"),
+            let Some(flag) = F::of(&ident.to_string())
+            else {
+                return span.fail("unknown flag");
             };
-
-            let previous = match setting {
-                Setting::Flag(flag) => {
-                    self.flags.get(&flag).map(|(value, _)| *value)
-                }
-                Setting::Removal(form, function) => {
-                    self.removals.removes_form(form, function).then_some(false)
-                }
-            };
-            match previous {
-                Some(previous) if previous != value => {
+            match self.flags.get(&flag) {
+                Some((previous, _)) if *previous != value => {
                     return span
                         .fail("flag specified in both `with` and `without`");
                 }
                 Some(_) => return span.fail("duplicated flags"),
                 None => {}
             }
-
-            match setting {
-                Setting::Flag(flag) => {
-                    self.flags.insert(flag, (value, span));
-                }
-                Setting::Removal(form, function) => {
-                    if value {
-                        let prefix = form.prefix();
-                        let function = function.name();
-                        return span.fail(format!(
-                            "`{name}` only removes the generated `{prefix}{function}`; write `without = {name}`",
-                        ));
-                    }
-                    self.removals.insert(form, function, span);
-                }
-            }
+            self.flags.insert(flag, (value, span));
         }
 
         return Ok(());
-    }
-
-    fn classify(
-        name: &str,
-        grammar: &FlagGrammar,
-    ) -> Option<Setting<F>> {
-        if let Some(flag) = F::of(name) {
-            return Some(Setting::Flag(flag));
-        }
-        let function = name.strip_prefix(REMOVAL_PREFIX)?;
-        return grammar.removals.iter().find_map(|form| {
-            let function = function.strip_prefix(form.prefix())?;
-            return Some(Setting::Removal(*form, FnName::of(function)?));
-        });
     }
 
     pub(crate) fn flag(
@@ -299,10 +234,6 @@ impl<F: Flag> FlagSettings<F> {
         flag: F,
     ) -> Option<(bool, Span)> {
         return self.flags.get(&flag).copied();
-    }
-
-    pub(crate) fn removals(&self) -> &Removals {
-        return &self.removals;
     }
 
     /// Sets every explicit flag of this level in `flags`.
@@ -313,15 +244,5 @@ impl<F: Flag> FlagSettings<F> {
         for (flag, (value, _)) in &self.flags {
             flags.set(*flag, *value);
         }
-    }
-
-    /// Layers this level: flags, removals.
-    pub(crate) fn layer(
-        &self,
-        flags: &mut Flags<F>,
-        removals: &mut Removals,
-    ) {
-        self.apply(flags);
-        removals.extend(&self.removals);
     }
 }

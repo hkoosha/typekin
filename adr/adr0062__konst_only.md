@@ -33,9 +33,10 @@ otherwise stable type, or one stable group off. The owner's review: keep only `k
 
 - A type that needs one nightly group `const` (a `const` `Default`, `const` operators, `const impl` of the runtime
   traits) takes `konst = nightly` and the gates every nightly group needs (`const_trait_impl`, `const_cmp`, `const_ops`,
-  `const_convert`, `const_clone`, `const_destruct`, `derive_const`, plus `const_default` where a `Default` is generated).
-- A `valid` callback that is not a `const fn` needs `konst = none`; `without = konst_try_make` no longer exists. The same
-  holds for `parsed` beside a `&'static str` text, whose diagnostic now says `konst = none`. (Amended by ADR 0063:
+  `const_convert`, `const_clone`, `const_destruct`, `derive_const`, plus `const_default` where a `Default` is
+  generated).
+- A `valid` callback that is not a `const fn` needs `konst = none`; `without = konst_try_make` no longer exists. The
+  same holds for `parsed` beside a `&'static str` text, whose diagnostic now says `konst = none`. (Amended by ADR 0063:
   `konst = read` keeps the reads `const` beside such a callback.)
 - Fewer diagnostics: the runtime-agreement, owner-refusal, and nested-conflict errors had nothing left to check.
 - Comments still name groups `konst_{name}` (`konst_value`, `konst_rt`); they are not syntax.

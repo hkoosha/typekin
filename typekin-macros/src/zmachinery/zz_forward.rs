@@ -39,13 +39,6 @@ pub(crate) enum Table {
 }
 
 impl Table {
-    pub(crate) const ALL: [Self; 4] = [
-        Self::CoreInt,
-        Self::CoreAscii,
-        Self::CoreFloat,
-        Self::FloatMath,
-    ];
-
     pub(crate) fn rows(self) -> &'static [CoreFwd] {
         return match self {
             Self::CoreInt => CORE_INT,

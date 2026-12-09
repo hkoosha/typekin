@@ -232,7 +232,7 @@ mod inline {
     }
 
     #[test]
-    fn lax_forwards_stay_inline_and_removable() {
+    fn lax_forwards_stay_inline() {
         let load = LaxLoad::try_make(7).unwrap();
         assert_not_impl!(LaxLoad: CoreInt);
         assert_eq!(LaxLoad::count_zeros(load), 13, "{load:?}");
@@ -285,10 +285,5 @@ mod inherent {
     fn counter_is_no_inherent_methods_under_rt() {
         assert_no_method!(Ticket, next);
         assert_no_method!(Ticket, checked_next);
-    }
-
-    #[test]
-    fn lax_removal_removes_the_forward() {
-        assert_no_method!(LaxLoad, count_ones);
     }
 }

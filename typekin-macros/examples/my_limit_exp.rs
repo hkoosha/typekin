@@ -77,8 +77,6 @@ mod __reply_payload_limit {
 
             fn try_make(self) -> Result<ReplyPayloadLimit, usize>;
         }
-        trait Math: Seal {}
-        trait Bit: Seal {}
         trait Rel: Seal {}
         impl Seal for ReplyPayloadLimit {
             #[inline(always)]

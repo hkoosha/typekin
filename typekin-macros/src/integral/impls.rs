@@ -35,7 +35,6 @@ use crate::zmachinery::zz_lib::{
     Check,
     Failure,
     FnAttrs,
-    Forward,
     Konst,
     Konsts,
     OnInvalid,
@@ -833,10 +832,6 @@ impl Maker {
     }
 
     pub(crate) fn make_assertions(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::Assertions) {
-            return TokenStream::new();
-        }
-
         let ty = &self.ctx.ty;
         let assertions = self.storage.layout_assertions(quote! { #ty });
         if !self.target.has_generics() {
@@ -865,15 +860,14 @@ impl Maker {
 
     /// Whether `operator` has a checked form (`checked_add`): the operator
     /// is generated, and one of its right-hand sides can fail before
-    /// proofs, or `checked_all` asks for one. `without = fn_checked_*`
-    /// removes it in `make_forwards`.
+    /// proofs, or `checked_all` asks for one.
     pub(crate) fn has_checked_form(
         &self,
         operator: &OpSpec,
     ) -> bool {
         let all = self.ctx.cfg.flags.has(IntegralFlag::CheckedAll);
         return self.ctx.cfg.slots.of(operator.op).iter().any(|slot| {
-            return slot.regular && (all || self.can_fail(operator, slot));
+            return all || self.can_fail(operator, slot);
         });
     }
 
@@ -896,31 +890,26 @@ impl Maker {
     /// The operators' checked forms, in `OPS` order: a binary operator's
     /// dispatches through its `{Op}Rhs` trait, a shift's by a raw amount
     /// and a unary operator's compute themselves.
-    pub(crate) fn operator_checked_forms(&self) -> Vec<Forward> {
+    pub(crate) fn operator_checked_forms(&self) -> TokenStream {
         return OPS
             .iter()
             .filter(|it| self.has_checked_form(it))
             .map(|operator| {
-                return Forward::new(
-                    operator.checked,
-                    &self.ctx.names,
-                    |name| {
-                        if operator.kind.has_operand() {
-                            return self.rhs_checked_form(operator, name);
-                        }
-                        let slot = self
-                            .ctx
-                            .cfg
-                            .slots
-                            .of(operator.op)
-                            .iter()
-                            .find(|it| it.regular)
-                            .expect("a checked form has its operator");
-                        return self.inline_checked_form(operator, slot, name);
-                    },
-                );
+                let name =
+                    self.ctx.names.get(IntegralName::from(operator.checked));
+                if operator.kind.has_operand() {
+                    return self.rhs_checked_form(operator, &name);
+                }
+                let slot = self
+                    .ctx
+                    .cfg
+                    .slots
+                    .of(operator.op)
+                    .first()
+                    .expect("a checked form has its operator");
+                return self.inline_checked_form(operator, slot, &name);
             })
-            .collect();
+            .merged();
     }
 
     /// The checked form, named `name`, of a unary operator or a shift by a
@@ -1031,14 +1020,12 @@ impl Maker {
             });
             let forms = self.slot_forms(slot, &body);
             stream.extend(self.rhs_impl(operator, slot, &body, &forms.value));
-            if slot.regular {
-                stream.extend(self.rhs_operator_impls(
-                    operator,
-                    slot,
-                    &body,
-                    &forms.value,
-                ));
-            }
+            stream.extend(self.rhs_operator_impls(
+                operator,
+                slot,
+                &body,
+                &forms.value,
+            ));
             if let Some(assign) = &forms.assign {
                 stream.extend(self.rhs_assign_impls(
                     operator,
@@ -1051,9 +1038,8 @@ impl Maker {
     }
 
     /// The forms `slot` can get, each with what it does with `body` failing
-    /// and whether it can panic: the operator, whose `Output` is free and
-    /// which `slot.regular` says whether to generate, then the assignment,
-    /// whose output is fixed. A slot that produces from the raw result
+    /// and whether it can panic: the operator, whose `Output` is free, then
+    /// the assignment, whose output is fixed. A slot that produces from the raw result
     /// builds no `Self`, so only its computation can panic.
     fn slot_forms(
         &self,
@@ -1092,16 +1078,13 @@ impl Maker {
             konst: is_konst,
         });
         let forms = self.slot_forms(slot, &body);
-        let mut stream = TokenStream::new();
-        if slot.regular {
-            stream.extend(self.inline_value_impl(
-                operator,
-                slot,
-                &forms.value,
-                &body,
-                is_konst,
-            ));
-        }
+        let mut stream = self.inline_value_impl(
+            operator,
+            slot,
+            &forms.value,
+            &body,
+            is_konst,
+        );
         if let Some(assign) = &forms.assign {
             stream.extend(self.inline_assign_impl(
                 operator,

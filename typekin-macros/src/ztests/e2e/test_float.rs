@@ -1222,21 +1222,6 @@ mod flags_profiles_math_friends {
     }
 
     #[test]
-    fn without_fn_removes_only_the_named_float_methods() {
-        let raw = 2.5;
-        let value = WithoutSomeFloatFns::make(raw);
-
-        crate::assert_no_method!(WithoutSomeFloatFns, round_ties_even);
-        crate::assert_no_method!(WithoutSomeFloatFns, is_nan);
-        crate::assert_no_method!(WithoutSomeFloatFns, sin_cos);
-        crate::assert_no_associated_fn!(WithoutSomeFloatFns, from_bits);
-        assert_eq!(value.round().raw(), raw.round(), "{raw}");
-        assert!(value.is_finite(), "{raw}");
-        assert_eq!(value.sin().raw(), raw.sin(), "{raw}");
-        assert_eq!(value.to_bits(), raw.to_bits(), "{raw}");
-    }
-
-    #[test]
     fn removed_float_method_can_be_supplied_by_the_caller() {
         let zero = ZeroSignum::make(0.0);
         let negative = ZeroSignum::make(-3.0);

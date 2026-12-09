@@ -1,6 +1,6 @@
 # ADR 0058: Published proof items and a fixed `raw()`
 
-- Status: Accepted
+- Status: Accepted; `without = within_source` superseded by ADR 0066; `fn_*` opt-outs superseded by ADR 0067
 - Date: 2026-12-09
 - Related: `typekin-macros/src/integral/within.rs` (`make_within_source`, `within_read_fn`, `domain_source_raw`,
   `per_width_const`), `typekin-macros/src/integral/cfg.rs` (`IntegralName::RawFn`, `WithinRaw`, `WithinForm`,

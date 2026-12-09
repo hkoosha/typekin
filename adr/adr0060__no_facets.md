@@ -4,8 +4,8 @@
 - Date: 2026-12-09
 - Related: `typekin-macros/src/integral/cfg.rs` (`Level`, `settle_slots`), `typekin-macros/src/integral/profile.rs`
   (`RhsKind`, `Slot`, `Slots`), `typekin-macros/src/integral/friend.rs` (`rhs_types`, `emitted_trait`),
-  `typekin-macros/examples/my_tcp.rs`, `typekin-macros/examples/my_sequence.rs`; supersedes ADR 0010; ADR 0033, ADR 0037,
-  ADR 0059
+  `typekin-macros/examples/my_tcp.rs`, `typekin-macros/examples/my_sequence.rs`; supersedes ADR 0010; ADR 0033, ADR
+  0037, ADR 0059
 
 ## Context
 
@@ -21,25 +21,27 @@ What facets still offered over a hand-written impl was convenience: a generated 
 configuration layer: the `facet` key and `Site::Facet` with its rejections, `FacetCfg`, slot claims and their overlap
 error, the default facet, `Slots::by_facets`, the `FACET` capability policy, and a per-profile "can be a facet" column.
 
-Their natural next use, dimensional products (`Current * Voltage = Power`), showed they compute the wrong thing. A
-facet slot converts the friend into the left-hand primitive and combines the raw values with the left-hand profile's
+Their natural next use, dimensional products (`Current * Voltage = Power`), showed they compute the wrong thing. A facet
+slot converts the friend into the left-hand primitive and combines the raw values with the left-hand profile's
 arithmetic, then hands the raw result to `produce`. With `Current(u16)` and `Voltage(u16)` in mA and mV, `300 * 300`
 panicked in debug (`attempt to multiply with overflow`) and gave `24464` in release (`90000 mod 65536`); `produce`
 receives the overflowed `u16` and cannot widen it. The same declaration also lost the root's `Current * u16`. A
-hand-written `impl Mul<Voltage> for Current { type Output = Power; … Power::make(self.raw() as u32 * rhs.raw() as u32) }`
-gave `90000` in both builds and kept `Current * u16`. Measured with rustc 1.102.0-nightly against the code at this
-ADR's date.
+hand-written
+`impl Mul<Voltage> for Current { type Output = Power; … Power::make(self.raw() as u32 * rhs.raw() as u32) }` gave
+`90000` in both builds and kept `Current * u16`. Measured with rustc 1.102.0-nightly against the code at this ADR's
+date.
 
 ## Decision
 
 - The `facet` key is removed: it is an unknown attribute like any other. `FacetCfg`, `RhsKind::Facet`,
   `Slots::by_facets`, `Site::Facet` and its rejections, the `FACET` capability policy, `FACET_OPERATORS`,
-  `FACET_OPERANDS`, `FACET_ASSIGNMENTS`, the profile table's facet column, and the facet-only helpers they used are gone.
+  `FACET_OPERANDS`, `FACET_ASSIGNMENTS`, the profile table's facet column, and the facet-only helpers they used are
+  gone.
 - One root configuration builds every operator's slots (`settle_slots`). Its `produce` and its profile's arithmetic
   apply to every right-hand side: the wrapper, its own primitive, and every friend holding the slot's capability.
 - A right-hand type with an output or arithmetic of its own is the caller's hand-written impl. It builds through
-  `make`/`try_make`, so validation and the invariant are the same as for a generated operator; under `hide_in` the
-  value field is private, so it cannot build otherwise.
+  `make`/`try_make`, so validation and the invariant are the same as for a generated operator; under `hide_in` the value
+  field is private, so it cannot build otherwise.
 - `examples/my_tcp.rs` and `examples/my_sequence.rs` generate `point - point` and write `point ± offset` by hand.
 
 ## Consequences

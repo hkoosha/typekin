@@ -91,9 +91,11 @@ mod ztests;
 ///
 /// `PROFILE` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
 /// `nominal`, `counter`, `limit`, or `saturating` ([`version`] is a macro of
-/// its own only). A profile body accepts `with` and `without`. Every binary
-/// operator has its own assignment flag (`assign_xor` for `^=`), on by
-/// default and independent of the operator's `math_*` flag. `produce` and
+/// its own only). A profile body accepts `with` and `without`. A binary
+/// operator with a `Self` output gets its assignment (`^=` beside `^`) while
+/// `assign` is on (the default); `without = assign` removes them all, and
+/// `produce` other than `Self` and `panic_at = nothing` leave them out
+/// (an explicit `with = assign` is then an error). `produce` and
 /// the profile's arithmetic apply to every right-hand side; a right-hand
 /// type with an output or arithmetic of its own (`Current * Voltage` giving
 /// `Power`) is written by hand as `impl Mul<Voltage> for Current`, which
@@ -106,7 +108,7 @@ mod ztests;
 /// `__` plus the snake-cased type name (`hide_in = MODULE` picks the name) and
 /// are re-exported at the call site, so the tuple constructor and a private
 /// field stay unreachable even from the defining module. `hide_in = none`
-/// disables this; a custom `_or_panic` requires it.
+/// disables this.
 ///
 /// Every wrapper has `raw()`, under that name: its value as the primitive.
 ///
@@ -267,9 +269,13 @@ mod ztests;
 /// and `Bit` implies `Make`; that `Make` validates the friend's value:
 /// `of(friend)` panics on an invalid one and `try_of(friend)` returns it
 /// (`Result<Self, Raw>`, or `error = Name`), at every `panic_at` level.
-/// Where the wrapper compares with its primitive (`self_friend_rel`, on by
-/// default, or a `Rel` friend declared for the primitive), the primitive also
-/// compares with the wrapper: `len > limit` as well as `limit < len`.
+/// The wrapper's own primitive is a friend without being declared: `Math`,
+/// `Bit` (integers), and `Rel` under `int` and `wrapping`, `Rel` under
+/// `limit`, nothing under the other profiles, and `Make` for an
+/// unvalidated wrapper. Declaring it (`friend = _(u8) -> Math`) adds
+/// capabilities. Where the wrapper compares with its primitive, the
+/// primitive also compares with the wrapper: `len > limit` as well as
+/// `limit < len`.
 ///
 /// A non-generic wrapper derives its same-type `PartialEq`, so its constants
 /// match as patterns (`match status { TIMEOUT => .., _ => .. }`); its other
@@ -284,8 +290,7 @@ mod ztests;
 /// `Make`, converts through the source's raw value, and takes no explicit
 /// conversion. Sources publish what the proof reads (`WITHIN_RAW`,
 /// `WITHIN_FORM`, `WITHIN_NO_FORM`, `WITHIN_TABLE`, `WITHIN_LAX`, and
-/// `within_read`, documented on each type) unless `without = within_source`;
-/// generic targets prove where they are instantiated, so `cargo build`
+/// `within_read`, documented on each type); generic targets prove where they are instantiated, so `cargo build`
 /// reports their failures.
 ///
 /// ```
@@ -506,7 +511,7 @@ mod ztests;
 ///
 /// `raw()` always returns the declared primitive. `AsRef<raw>` exists on
 /// primitive storage, and on `NonZero` storage only under
-/// `unsafe_code = allow`; an explicit `with = as_ref_` beside any other
+/// `unsafe_code = allow`; an explicit `with = as_ref` beside any other
 /// storage, the default enum included, is an error: `storage = default`
 /// keeps the primitive.
 ///
@@ -570,10 +575,10 @@ mod ztests;
 /// reject the key. rustc does not lint `unsafe` from an external
 /// proc macro, so `#![forbid(unsafe_code)]` crates still compile.
 ///
-/// `without = fn_NAME` removes one generated function that forwards to
-/// `core` (`fn_count_ones`, `fn_checked_add`), so the caller can define their
-/// own; it is accepted only in `without`, and naming a function the type does
-/// not generate is an error. A profile body may remove functions too.
+/// The functions forwarding to `core` come in groups, each with one flag
+/// (`core_int`, `core_float`, `float_math`, `core_ascii`); a caller who wants
+/// their own `count_ones` writes `without = core_int` and defines the
+/// methods they need.
 ///
 /// The item and its field take doc comments and lint attributes (`allow`,
 /// `expect`, `warn`, `deny`, `forbid`). `#[repr(..)]` and `#[derive]` of
@@ -711,8 +716,8 @@ pub fn integral(
 ///   float code has no `unsafe` form.
 /// - Floats add `Neg`, `LowerExp`/`UpperExp`, `Sum`/`Product` (one validation
 ///   per call), `core_float` methods, and exact float-to-integer `try_into_*`.
-/// - `without = fn_NAME` removes one `core_float` or `float_math` function
-///   (`fn_round_ties_even`, `fn_is_nan`), as for integers.
+/// - `without = core_float` and `without = float_math` remove those groups,
+///   as `core_int` does for integers.
 /// - `#[derive(Default)]` and `with = default_or_panic` build `+0.0`, as
 ///   integers build `0`.
 /// - `MIN` and `MAX` are the smallest and the largest valid number: the
@@ -935,8 +940,7 @@ pub fn counter(
 /// side (`len > limit`), and the lossless conversions (`into_*`, `Into`). It
 /// drops every operator, so no `limit * 2` can leave the domain at run time,
 /// and `Neg`, the `core_int` methods, and the fallible conversions
-/// (`try_into_*`, `TryInto`; `with = [try_into, fn_conv_try_into_lossy]`
-/// restores them). Like `point` it selects no arithmetic, so operators that
+/// (`try_into_*`, `TryInto`; `with = try_into` restores them). Like `point` it selects no arithmetic, so operators that
 /// `with` re-enables follow the profile before it.
 ///
 /// ```
@@ -1250,10 +1254,10 @@ pub fn packed(
 ///   one of the owners below, written unqualified: `String`, `Box<str>`,
 ///   `Arc<str>` (in scope from `std::sync` or `alloc::sync`), or
 ///   `&'static str`.
-/// - **Item attributes:** as in [`integral`]; the item may write
-///   `#[repr(..)]` and derive `Clone` (a `&'static str` text also `Copy`),
-///   `Debug`, or `Hash` beside `without = repr`, `clone`, `debug`, or
-///   `hash`. The comparisons are always typekin's.
+/// - **Item attributes:** as in [`integral`]; the item may derive `Clone`
+///   (a `&'static str` text also `Copy`), `Debug`, or `Hash` beside
+///   `without = clone`, `debug`, or `hash`. The comparisons and the
+///   `#[repr]` are always typekin's.
 /// - All configuration arguments are optional.
 ///
 /// # Owners
@@ -1518,9 +1522,8 @@ pub fn packed(
 /// `parsed` and `valid` callbacks are always checked. A `lax` source,
 /// `Self`, an explicit conversion, and a friend without `Make` are errors.
 ///
-/// `without = fn_NAME` removes one generated function that forwards to
-/// the owner (`fn_len`, `fn_try_push`); naming a function the type does not
-/// generate is an error. The generated traits do not use these functions.
+/// The functions forwarding to the owner (`len`, `try_push`) are generated
+/// as far as the owner has them; the generated traits do not use them.
 ///
 /// `#[derive(Default)]` written below `#[typekin::text(..)]` is consumed:
 /// typekin removes it from the derive list and generates `Default` and,
@@ -1580,9 +1583,9 @@ pub fn text(
 ///
 /// - **Required item:** a non-generic tuple struct with exactly one
 ///   `[u8; N]` field, `N` an integer literal of at least 1.
-/// - **Item attributes:** as in [`integral`]; the item may write
-///   `#[repr(..)]` and derive `Debug`, `Hash`, `PartialOrd`, or `Ord` beside
-///   `without = repr`, `debug`, `hash`, or `ord`.
+/// - **Item attributes:** as in [`integral`]; the item may derive `Debug`,
+///   `Hash`, `PartialOrd`, or `Ord` beside `without = debug`, `hash`, or
+///   `ord`.
 /// - All configuration arguments are optional.
 ///
 /// # Configuration
@@ -1689,8 +1692,8 @@ pub fn bytes(
 /// - **Required item:** a non-generic tuple struct with exactly one private
 ///   `Duration` field (`Duration`, `core::time::Duration`, or
 ///   `std::time::Duration`).
-/// - **Item attributes:** as in [`integral`]; the item may write
-///   `#[repr(..)]` beside `without = repr` and derives nothing itself.
+/// - **Item attributes:** as in [`integral`]; the item derives nothing
+///   itself and writes no `#[repr]`.
 /// - **Required argument:** `unit = nanos | micros | millis | secs | mins |
 ///   hours`.
 /// - All other configuration arguments are optional.
@@ -1717,8 +1720,7 @@ pub fn bytes(
 /// no whole number of units (never rounding) and, below a second, one whose
 /// count exceeds `u64::MAX`. Without `error = Name` they return the rejected
 /// count or `Duration`. The type is `Copy`, `Clone`, `Debug`
-/// (`Timeout(500ms)`), `Eq`, `Ord`, and `Hash`, and `repr(transparent)`
-/// unless `without = repr`.
+/// (`Timeout(500ms)`), `Eq`, `Ord`, and `Hash`, and `repr(transparent)`.
 ///
 /// A `Duration` holds at most `u64::MAX / 60` minutes and `u64::MAX / 3600`
 /// hours: for `mins` and `hours` a `domain` admitting more is an error, and

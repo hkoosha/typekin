@@ -23,22 +23,6 @@ mod tests {
         return this.unwrap_err();
     }
 
-    /// The error of expanding `source` under the text configuration
-    /// `input`.
-    fn text_expansion_error(
-        input: &str,
-        source: &str,
-    ) -> syn::Error {
-        let config = syn::parse_str::<crate::text::maker::Cfg>(input);
-        assert!(config.is_ok(), "{input}");
-        let item = syn::parse_str::<syn::ItemStruct>(source);
-        assert!(item.is_ok(), "{source}");
-        let expansion =
-            crate::text::maker::ekran(config.unwrap(), item.unwrap());
-        assert!(expansion.is_err(), "{input}: {source}");
-        return expansion.unwrap_err();
-    }
-
     #[test]
     fn rt_path_needs_rt() {
         let input = "rt_path = crate::kin";
@@ -83,94 +67,10 @@ mod tests {
     }
 
     #[test]
-    fn runtime_forward_cannot_be_removed() {
-        let input = "with = rt, without = fn_count_ones";
-        let error = integral_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "under `rt`, `count_ones` is a method of the runtime's `CoreInt`, \
-            which `without` cannot remove",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("fn_count_ones").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn runtime_checked_form_cannot_be_removed() {
-        let input = "with = rt, without = fn_checked_wrapping_add";
-        let error = integral_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "under `rt`, `checked_wrapping_add` is a method of the runtime's \
-            `CoreInt`, which `without` cannot remove",
-        );
-    }
-
-    #[test]
-    fn runtime_ascii_forward_cannot_be_removed() {
-        let input = "with = [rt, core_ascii], without = fn_is_ascii_digit";
-        let error = integral_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "under `rt`, `is_ascii_digit` is a method of the runtime's \
-            `CoreAscii`, which `without` cannot remove",
-        );
-    }
-
-    #[test]
     fn text_rt_path_needs_rt() {
         let it = "rt_path = ::my_rt";
         let this = text_error(it);
         assert_eq!(this.to_string(), "`rt_path` needs `with = rt`");
-    }
-
-    #[test]
-    fn text_removal_under_rt_is_rejected() {
-        let it = "with = rt, without = fn_try_push";
-        let this = text_expansion_error(it, "struct Note(String);");
-        assert_eq!(
-            this.to_string(),
-            "under `rt`, `try_push` is a method of the runtime's `TextEdit`, \
-            which `without` cannot remove",
-        );
-    }
-
-    #[test]
-    fn text_read_removal_under_rt_names_text() {
-        let it = "with = rt, without = fn_len";
-        let this = text_expansion_error(it, "struct Note(Box<str>);");
-        assert_eq!(
-            this.to_string(),
-            "under `rt`, `len` is a method of the runtime's `Text`, which \
-            `without` cannot remove",
-        );
-    }
-
-    #[test]
-    fn text_string_read_removal_under_rt_names_text_string() {
-        let it = "with = rt, without = fn_capacity";
-        let this = text_expansion_error(it, "struct Note(String);");
-        assert_eq!(
-            this.to_string(),
-            "under `rt`, `capacity` is a method of the runtime's \
-            `TextString`, which `without` cannot remove",
-        );
-    }
-
-    #[test]
-    fn text_removal_of_a_string_read_under_rt_needs_a_string() {
-        let it = "with = rt, without = fn_capacity";
-        let this = text_expansion_error(it, "struct Note(&'static str);");
-        assert_eq!(
-            this.to_string(),
-            "`fn_capacity` removes nothing: no generated function `capacity`",
-        );
     }
 
     #[test]

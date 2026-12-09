@@ -15,7 +15,6 @@ use syn::parse::{
 };
 
 use crate::integral::cfg::{
-    GRAMMAR,
     IntegralFlag,
     IntegralFlags,
 };
@@ -72,6 +71,9 @@ pub(crate) struct ProfileSpec {
     /// Flags the preset turns on; layering the profile also resets their
     /// explicit settings.
     preset_on: &'static [IntegralFlag],
+    /// The capabilities the wrapper's own primitive gets without being
+    /// declared a friend; `None` keeps those granted before it.
+    primitive: Option<&'static [Capability]>,
     /// Whether an `f32`/`f64` value field accepts the profile.
     pub(crate) float: bool,
     /// Whether the profile selects `Wrapping` storage.
@@ -92,6 +94,7 @@ const PROFILES: [ProfileSpec; 11] = [
         arithmetic: Some(Arithmetic::Primitive),
         preset_off: &[],
         preset_on: &[],
+        primitive: None,
         float: true,
         wrapping_storage: false,
         circular: false,
@@ -107,6 +110,7 @@ const PROFILES: [ProfileSpec; 11] = [
             IntegralFlag::ORDERING,
         ],
         preset_on: &[],
+        primitive: Some(&[]),
         float: false,
         wrapping_storage: false,
         circular: true,
@@ -123,6 +127,7 @@ const PROFILES: [ProfileSpec; 11] = [
             IntegralFlag::ORDERING,
         ],
         preset_on: &[],
+        primitive: Some(&[]),
         float: false,
         wrapping_storage: false,
         circular: true,
@@ -137,6 +142,7 @@ const PROFILES: [ProfileSpec; 11] = [
             IntegralFlag::RESTRICTED_OPERATORS,
         ],
         preset_on: &[],
+        primitive: Some(&[]),
         float: false,
         wrapping_storage: false,
         circular: false,
@@ -148,6 +154,7 @@ const PROFILES: [ProfileSpec; 11] = [
         arithmetic: Some(Arithmetic::WrapperWrapping),
         preset_off: &[],
         preset_on: &[],
+        primitive: None,
         float: false,
         wrapping_storage: true,
         circular: false,
@@ -163,6 +170,7 @@ const PROFILES: [ProfileSpec; 11] = [
             IntegralFlag::POINT_OFF,
         ],
         preset_on: &[],
+        primitive: Some(&[]),
         float: true,
         wrapping_storage: false,
         circular: false,
@@ -181,6 +189,7 @@ const PROFILES: [ProfileSpec; 11] = [
             IntegralFlag::NOMINAL_OFF,
         ],
         preset_on: &[],
+        primitive: Some(&[]),
         float: false,
         wrapping_storage: false,
         circular: false,
@@ -197,6 +206,7 @@ const PROFILES: [ProfileSpec; 11] = [
             IntegralFlag::ADDITIVE_MATH,
         ],
         preset_on: IntegralFlag::COUNTER,
+        primitive: Some(&[]),
         float: false,
         wrapping_storage: false,
         circular: false,
@@ -204,8 +214,7 @@ const PROFILES: [ProfileSpec; 11] = [
         entry_only: false,
     },
     // `int` without operators or fallible conversions: compared with the
-    // primitive and converted losslessly, never computed. The restricted
-    // math turns `self_friend_rel` off, so the preset turns it back on.
+    // primitive and converted losslessly, never computed.
     ProfileSpec {
         kind: ProfileKind::Limit,
         arithmetic: None,
@@ -215,7 +224,8 @@ const PROFILES: [ProfileSpec; 11] = [
             IntegralFlag::ADDITIVE_MATH,
             IntegralFlag::FALLIBLE_CONVERSIONS,
         ],
-        preset_on: &[IntegralFlag::SelfFriendRel],
+        preset_on: &[],
+        primitive: Some(&[Capability::Rel]),
         float: false,
         wrapping_storage: false,
         circular: false,
@@ -235,6 +245,7 @@ const PROFILES: [ProfileSpec; 11] = [
             IntegralFlag::NOMINAL_OFF,
         ],
         preset_on: &[],
+        primitive: Some(&[]),
         float: false,
         wrapping_storage: false,
         circular: false,
@@ -251,6 +262,7 @@ const PROFILES: [ProfileSpec; 11] = [
             IntegralFlag::SATURATING_OFF,
         ],
         preset_on: &[],
+        primitive: Some(&[]),
         float: false,
         wrapping_storage: false,
         circular: false,
@@ -351,8 +363,8 @@ impl Profile {
         rest: ParseStream,
     ) -> syn::Result<bool> {
         match attr {
-            Key::With => self.settings.parse(rest, true, &GRAMMAR)?,
-            Key::Without => self.settings.parse(rest, false, &GRAMMAR)?,
+            Key::With => self.settings.parse(rest, true)?,
+            Key::Without => self.settings.parse(rest, false)?,
             _ => return Ok(false),
         }
 
@@ -365,6 +377,11 @@ impl Profile {
 
     pub(crate) fn accepts_float(&self) -> bool {
         return self.kind.spec().float;
+    }
+
+    /// The capabilities the primitive gets from this profile, if it says.
+    pub(crate) fn primitive(&self) -> Option<&'static [Capability]> {
+        return self.kind.spec().primitive;
     }
 
     pub(crate) fn settings(&self) -> &FlagSettings<IntegralFlag> {
@@ -528,10 +545,8 @@ pub(crate) struct Slot {
     pub(crate) rhs: RhsKind,
     pub(crate) arithmetic: Arithmetic,
     pub(crate) produce: Produce,
-    /// The operator itself: the root has the `math_*` flag on.
-    pub(crate) regular: bool,
-    /// `{Op}Assign`: the root has the `assign_*` flag on and the output is
-    /// `Self`.
+    /// `{Op}Assign`: a binary operator, the root has `assign` on, and the
+    /// output is `Self`.
     pub(crate) assign: bool,
 }
 
@@ -551,7 +566,6 @@ impl Debug for Slot {
             .field("rhs", &rhs)
             .field("arithmetic", &self.arithmetic)
             .field("produce", &!self.produce.is_self())
-            .field("regular", &self.regular)
             .field("assign", &self.assign)
             .finish();
     }

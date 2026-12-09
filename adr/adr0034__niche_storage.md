@@ -1,6 +1,6 @@
 # ADR 0034: Niche storage for domains that exclude a value
 
-- Status: Implemented (2026-11-29, amendment below)
+- Status: Implemented (2026-11-29, amendment below); `as_ref_` renamed `as_ref` by ADR 0067
 - Date: 2026-11-08
 - Related: ADR 0011 (profiles and storage), ADR 0013 (pointer widths), ADR 0016 (codegen architecture), ADR 0019
   (assembly verification), ADR 0033 (`StoragePlan` as the only storage path, bitflag value-type storage), ADR 0038 (enum

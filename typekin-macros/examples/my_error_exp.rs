@@ -9970,7 +9970,7 @@ fn main() {
         "IntervalMs: text not a u32 or value not in 200..=60000",
     );
 
-    // Below `panic_at = anything`, a missing result is `Arithmetic`.
+    // At `panic_at = nothing`, a missing result is `Arithmetic`.
     let full = Gauge::try_make(1000).unwrap();
     assert_eq!((full + full).err(), Some(GaugeError::Invalid(2000)));
     let quotient = full / Gauge::try_make(0).unwrap();

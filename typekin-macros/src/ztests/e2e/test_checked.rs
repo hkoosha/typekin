@@ -137,16 +137,6 @@ mod operators {
     }
 
     #[test]
-    fn removal_leaves_the_others() {
-        let lhs = Trimmed::try_make(60).unwrap();
-
-        let difference = lhs.checked_sub(Trimmed::try_make(70).unwrap());
-
-        assert_eq!(difference, None, "{lhs:?} - 70");
-        crate::assert_no_method!(Trimmed, checked_add);
-    }
-
-    #[test]
     fn at_nothing_regular_form_reports_and_checked_form_is_an_option() {
         let lhs = Reported::try_make(60).unwrap();
         let rhs = Reported::try_make(50).unwrap();
@@ -224,15 +214,5 @@ mod forwards {
         let sum = max.checked_wrapping_add(AllCycle::make(1));
 
         assert_eq!(sum.map(AllCycle::raw), Some(0), "{max:?}");
-    }
-
-    #[test]
-    fn removal_leaves_the_others() {
-        let one = Trimmed::try_make(1).unwrap();
-
-        let rotated = one.checked_rotate_right(1);
-
-        assert_eq!(rotated, None, "{one:?}.rotate_right(1)");
-        crate::assert_no_method!(Trimmed, checked_rotate_left);
     }
 }

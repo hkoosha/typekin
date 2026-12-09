@@ -1,6 +1,6 @@
 # ADR 0016: Code-generation architecture and conventions
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); per-item flags superseded by ADR 0067
 - Date: 2026-11-04 (updated 2026-11-09 by ADR 0033: data rows, `Named` tables, the order rule)
 - Related: `AGENTS.md` (Implementation conventions), `src/zz_flags.rs`, `src/zz_names.rs`, `src/zz_values.rs`,
   `src/zz_friend.rs`; ADR 0007, 0018, 0025, 0033

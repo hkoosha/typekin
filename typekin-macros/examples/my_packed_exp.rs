@@ -10301,16 +10301,6 @@ mod __page_header {
         if !(align_of::<PageHeader>() == align_of::<u32>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait Seal {
-            fn conv_page_header(self) -> u32;
-        }
-        trait Rel: Seal {}
-        impl Seal for PageHeader {
-            #[inline(always)]
-            fn conv_page_header(self) -> u32 {
-                return Self::raw(self);
-            }
-        }
         impl PageHeader {
             #[doc = r" The value as its primitive."]
             #[must_use]

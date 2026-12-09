@@ -362,18 +362,6 @@ impl RowTrait {
             .filter(move |row| self.includes(self.table, row, nightly));
     }
 
-    /// The row trait holding `row` of `table` in both modules: `None` for a
-    /// row only the nightly module has, which no wrapper impl may override.
-    pub(crate) fn of(
-        table: Table,
-        row: &CoreFwd,
-    ) -> Option<&'static RowTrait> {
-        return ROW_TRAITS.iter().find(|it| {
-            return it.includes(table, row, false)
-                && it.includes(table, row, true);
-        });
-    }
-
     /// The runtime feature its stable or nightly module needs for it:
     /// `std`'s float methods, except where the nightly module reads
     /// `::core::fNN::math`.

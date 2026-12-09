@@ -77,9 +77,6 @@ mod __control_revision {
 
             fn try_make(self) -> Result<ControlRevision, u64>;
         }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
         impl Seal for ControlRevision {
             #[inline(always)]
             fn conv_control_revision(self) -> u64 {
@@ -1006,9 +1003,6 @@ mod __retry {
         trait Make: Seal {
             fn try_make(self) -> Result<Retry, u8>;
         }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
         impl Seal for Retry {
             #[inline(always)]
             fn conv_retry(self) -> u8 {

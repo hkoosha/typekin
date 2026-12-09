@@ -519,8 +519,8 @@ mod tests {
     }
 
     #[test]
-    fn prove_rejects_a_removed_method() {
-        let input = "domain = ..=100, without = fn_midpoint, prove = midpoint";
+    fn prove_rejects_a_method_of_a_disabled_group() {
+        let input = "domain = ..=100, without = core_int, prove = midpoint";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 

@@ -29,7 +29,6 @@ mod __position {
             fn try_make(self) -> Result<Position, f32>;
         }
         trait Math: Seal {}
-        trait Rel: Seal {}
         impl Seal for Position {
             #[inline(always)]
             fn conv_position(self) -> f32 {

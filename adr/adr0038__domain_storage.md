@@ -1,6 +1,6 @@
 # ADR 0038: Storage that tells rustc and LLVM the domain
 
-- Status: Implemented
+- Status: Implemented; `as_ref_` and `fn_or_panic` superseded by ADR 0067
 - Date: 2026-11-28
 - Related: `src/integral/maker.rs` (`StoragePlan`, `Base`, `storage_expression`, `extract`), `src/integral/cfg.rs`
   (`requires_non_zero_storage`, `settle_as_ref`), `src/domain/closure.rs` (`ResolvedDomain`); ADR 0011, ADR 0013, ADR

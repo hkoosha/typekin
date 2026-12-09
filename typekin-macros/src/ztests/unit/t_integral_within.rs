@@ -394,21 +394,6 @@ mod tokens {
             "{config}: {expansion}"
         );
     }
-
-    #[test]
-    fn without_within_source_publishes_nothing() {
-        let config = "domain = ..=100, without = within_source";
-        let expansion = expanded(config, "pub struct Percent(u8);");
-
-        assert!(
-            !expansion.contains("const WITHIN_"),
-            "{config}: {expansion}"
-        );
-        assert!(
-            !expansion.contains("fn within_read"),
-            "{config}: {expansion}"
-        );
-    }
 }
 
 /// One test per `typekin` friend diagnostic.

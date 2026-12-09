@@ -50,7 +50,6 @@ use crate::zmachinery::rt::base::{
 };
 use crate::zmachinery::zz_flags::{
     Flag,
-    FlagGrammar,
     FlagRow,
     FlagSettings,
     Flags,
@@ -304,7 +303,6 @@ pub(crate) enum DurationFlag {
     MathDiv,
     MathMul,
     MathSub,
-    Repr,
     Rt,
     Serde,
 }
@@ -320,7 +318,6 @@ impl Flag for DurationFlag {
         FlagRow::off(Self::MathDiv, "math_div"),
         FlagRow::off(Self::MathMul, "math_mul"),
         FlagRow::off(Self::MathSub, "math_sub"),
-        FlagRow::on(Self::Repr, "repr"),
         FlagRow::off(Self::Rt, "rt"),
         FlagRow::off(Self::Serde, "serde"),
     ];
@@ -340,14 +337,9 @@ const _: () = {
     }
 };
 
-/// The `with`/`without` grammar of a duration: its own flags only; the
-/// `konst` master alone decides constness.
-const GRAMMAR: FlagGrammar = FlagGrammar { removals: &[] };
-
 /// What a duration item may write itself, with the flag of typekin's own:
-/// every trait it derives is typekin's.
-const ITEM_ATTRS: [(zz::ItemAttr, DurationFlag); 1] =
-    [(zz::ItemAttr::Repr, DurationFlag::Repr)];
+/// nothing, every trait it derives is typekin's.
+const ITEM_ATTRS: [(zz::ItemAttr, DurationFlag); 0] = [];
 
 /// The flag and the panic of a `MathOp` (`zz_methods_duration`).
 impl MathOp {
@@ -575,8 +567,8 @@ impl Parse for Cfg {
                     return this.lit.parse_attr(key, rest);
                 }
                 Key::RtPath => rt_path = Some(rest.parse::<Path>()?),
-                Key::With => this.settings.parse(rest, true, &GRAMMAR)?,
-                Key::Without => this.settings.parse(rest, false, &GRAMMAR)?,
+                Key::With => this.settings.parse(rest, true)?,
+                Key::Without => this.settings.parse(rest, false)?,
                 _ => return Ok(false),
             }
             return Ok(true);
@@ -2102,7 +2094,7 @@ impl DurationMaker {
         .collect::<TokenStream>();
         let scope = lint_scope(NUMERIC_LINTS, generated);
 
-        let repr = repr_transparent(self.cfg.has(DurationFlag::Repr));
+        let repr = repr_transparent();
         let derive = derive_attr(quote! {
             ::core::clone::Clone,
             ::core::marker::Copy,

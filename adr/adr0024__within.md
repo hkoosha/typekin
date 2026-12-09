@@ -1,6 +1,6 @@
 # ADR 0024: `Within`: design decisions
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); `within_source` superseded by ADR 0066
 - Date: 2026-11-04
 - Related: `src/integral/within.rs`, `src/domain/within.rs`, `src/domain/within_const.rs`, ADR 0006 (domain), ADR 0008
   (friendship), ADR 0018 (`without`), ADR 0019 (asm), ADR 0023 (packed uses it)

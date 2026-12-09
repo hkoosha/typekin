@@ -37,7 +37,6 @@ use crate::integral::cfg::{
 use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::zz_flags::{
     Flag,
-    FlagGrammar,
     FlagRow,
     FlagSettings,
     Flags,
@@ -618,7 +617,7 @@ impl Maker {
             .has(BitFlag::ImplValue)
             .then(|| self.cfg.int.derive_partial_eq(false))
             .flatten();
-        let repr = repr_transparent(self.cfg.bit.has(BitFlag::Repr));
+        let repr = repr_transparent();
         let field = self.storage.field_type();
         let derive_copy = derive_attr(quote! { ::core::marker::Copy });
         let storage_eq = derive_eq.clone().unwrap_or_else(|| {
@@ -1414,7 +1413,7 @@ impl Maker {
         let flags = &self.cfg.int.flags;
         return OPS
             .iter()
-            .filter(|op| flags.has(IntegralFlag::of_op(op.op).math))
+            .filter(|op| flags.has(IntegralFlag::of_op(op.op)))
             .map(|op| {
                 return match op.kind {
                     OpKind::Bitwise => self.ty_bit_operator_impl(op),
@@ -1794,9 +1793,6 @@ fn set_method(op: Op) -> Ident {
 
 // =============================================================================
 
-/// The `with`/`without` grammar of a bitflag root.
-const GRAMMAR: FlagGrammar = FlagGrammar { removals: &[] };
-
 /// A message a parse failure reports: a literal, or under `rt` the
 /// expression of the runtime's `Rejection::message()`.
 enum Message<'a> {
@@ -1938,8 +1934,8 @@ impl Cfg {
                     return repr.fail("repr must be a Rust numeric type");
                 }
             }
-            Key::With => self.settings.parse(rest, true, &GRAMMAR)?,
-            Key::Without => self.settings.parse(rest, false, &GRAMMAR)?,
+            Key::With => self.settings.parse(rest, true)?,
+            Key::Without => self.settings.parse(rest, false)?,
             Key::Friend => self.friends = BITFLAG_ROOT.parse_list(rest)?,
             Key::Tree => {
                 self.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
@@ -2087,7 +2083,6 @@ pub(crate) enum BitFlag {
     MakeValue,
     ImplValue,
     Display,
-    Repr,
     Rt,
 }
 
@@ -2100,7 +2095,6 @@ impl Flag for BitFlag {
         FlagRow::on(Self::MakeValue, "make_value"),
         FlagRow::on(Self::ImplValue, "impl_value"),
         FlagRow::off(Self::Display, "display"),
-        FlagRow::on(Self::Repr, "repr"),
         FlagRow::off(Self::Rt, "rt"),
     ];
 

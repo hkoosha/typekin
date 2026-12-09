@@ -18,7 +18,6 @@ use syn::ext::IdentExt as _;
 use syn::parse_quote;
 
 use crate::integral::cfg::{
-    IntegralFlag,
     IntegralName,
     Round,
 };
@@ -346,9 +345,7 @@ impl Maker {
     /// `rescale<T>(it: T) -> Self` over the `Rescale` friends, whose `make`
     /// it calls; `const` like `of`.
     pub(crate) fn make_rescale(&self) -> TokenStream {
-        if self.rescale.is_empty()
-            || !self.ctx.cfg.flags.has(IntegralFlag::FriendzoneFriendMake)
-        {
+        if self.rescale.is_empty() {
             return TokenStream::new();
         }
         let name = self.ctx.names.get(IntegralName::RescaleFn);

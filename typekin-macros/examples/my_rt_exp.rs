@@ -90,9 +90,6 @@ mod __port {
 
             fn try_make(self) -> Result<Port, u16>;
         }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
         impl Seal for Port {
             #[inline(always)]
             fn conv_port(self) -> u16 {
@@ -231,6 +228,52 @@ mod __port {
                     }
                     unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
+            }
+            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
+            #[doc = r" proofs."]
+            pub const WITHIN_RAW: (bool, u32) = (false, u16::BITS);
+            #[doc = r" The values this type can hold, for typekin's proofs:"]
+            #[doc = r" `Some((modulus, pieces))`, each piece"]
+            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
+            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
+            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
+            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
+            #[doc = r" says why. Per pointer width where they differ."]
+            pub const WITHIN_FORM: Option<(
+                u128,
+                &'static [(u128, bool, u128, bool, u128)],
+            )> = Some((1u128, &[(0u128, false, 1u128, false, 1023u128)]));
+            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
+            pub const WITHIN_NO_FORM: &'static str = "";
+            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
+            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
+            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
+            #[doc = r" validation cannot run in a constant."]
+            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
+            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
+            #[doc = r" outside the domain: proofs that trust the published values"]
+            #[doc = r" refuse this type."]
+            pub const WITHIN_LAX: bool = false;
+            #[doc = r" `value` as this type, `None` where validation rejects it,"]
+            #[doc = r" for typekin types that store this one (packed records)."]
+            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
+            #[doc = r" everywhere else."]
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn within_read(value: u16) -> Option<Self> {
+                return if (value >= 1) & (value <= 1023) {
+                    Some(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -2168,8 +2211,6 @@ mod __retries {
 
             fn try_make(self) -> Result<Retries, u8>;
         }
-        trait Math: Seal {}
-        trait Bit: Seal {}
         trait Rel: Seal {}
         impl Seal for Retries {
             #[inline(always)]
@@ -2999,9 +3040,6 @@ mod __ticket {
 
             fn try_make(self) -> Result<Ticket, u8>;
         }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
         impl Seal for Ticket {
             #[inline(always)]
             fn conv_ticket(self) -> u8 {
@@ -7572,16 +7610,6 @@ mod __frame {
         if !(align_of::<Frame>() == align_of::<u8>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait Seal {
-            fn conv_frame(self) -> u8;
-        }
-        trait Rel: Seal {}
-        impl Seal for Frame {
-            #[inline(always)]
-            fn conv_frame(self) -> u8 {
-                return Self::raw(self);
-            }
-        }
         impl Frame {
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -7661,7 +7689,7 @@ mod __frame {
             }
             #[must_use]
             #[inline(always)]
-            pub(self) fn _make(value: u8) -> Option<Self> {
+            pub(self) const fn _make(value: u8) -> Option<Self> {
                 return if __typekin_packed_valid(value) {
                     Some(Self(value))
                 }

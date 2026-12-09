@@ -17,8 +17,8 @@ rustc's `overflow-checks` do), and `nothing` (everything reports).
 `arithmetic` is a middle ground that is hard to explain: a type that reports invalid results but panics on `/ 0`.
 
 What the lower levels offer that typekin has without them: fallible construction (`try_make`, `try_of` at every level,
-ADR 0052; `try_map`) and fallible arithmetic (`checked_*`, ADR 0037). What only `panic_at` offers: `?` on operators,
-the reason a result failed (`Err(Some(raw))` invalid, `Err(None)` no result; `checked_*` gives `None` for both), the
+ADR 0052; `try_map`) and fallible arithmetic (`checked_*`, ADR 0037). What only `panic_at` offers: `?` on operators, the
+reason a result failed (`Err(Some(raw))` invalid, `Err(None)` no result; `checked_*` gives `None` for both), the
 `Arithmetic` variant of `error = Name`, and a type whose generated API the compiler guarantees cannot panic, since the
 forms that would panic do not exist. Only `nothing` gives that guarantee, and it needs all of the reporting machinery.
 

@@ -41,8 +41,8 @@ pub enum Thingy2 {
     Execute = 0b100,
 }
 
-#[typekin::bitflag(repr = u8, integral = [without = assign_xor])]
-pub(crate) enum XorUnassignedFlag {
+#[typekin::bitflag(repr = u8, integral = [without = assign])]
+pub(crate) enum UnassignedFlag {
     Read = 0b01,
     Write = 0b10,
 }
@@ -114,7 +114,7 @@ pub(crate) const FULLY_GENERATED_FLAG_CLONE: FullyGeneratedConstFlag =
     FullyGeneratedConstFlag::Read;
 
 #[derive(Copy, Clone)]
-#[typekin::bitflag(repr = u8, without = [clone, copy, repr],)]
+#[typekin::bitflag(repr = u8, without = [clone, copy],)]
 pub(crate) enum ManuallyDerivedFlag {
     Read = 0b0001,
 }
@@ -279,13 +279,13 @@ pub(crate) const DEFAULT_UNION: Thingies2 =
 
 // =============================================================================
 
-#[typekin::bitflag(repr = u8, with = [clone, copy, hash, debug, repr])]
+#[typekin::bitflag(repr = u8, with = [clone, copy, hash, debug])]
 pub(crate) enum DerivedFlag {
     Read = 1,
 }
 
 #[derive(Copy, Clone)]
-#[typekin::bitflag(repr = u8, without = [clone, copy, hash, debug, repr])]
+#[typekin::bitflag(repr = u8, without = [clone, copy, hash, debug])]
 pub(crate) enum UnderivedFlag {
     Read = 1,
 }
@@ -335,12 +335,6 @@ pub(crate) enum MathBitFlag {
     Empty = 0,
     Read = 2,
     Write = 4,
-}
-
-#[typekin::bitflag(repr = u8, integral = [without = fn_count_ones])]
-pub(crate) enum NoCountOnesFlag {
-    Read = 1,
-    Write = 2,
 }
 
 #[typekin::bitflag(repr = u32, with = display)]

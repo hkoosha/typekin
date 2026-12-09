@@ -16,6 +16,13 @@ mod proven {
     }
 
     #[test]
+    fn a_nominal_source_converts() {
+        let code = RoomCode::try_make(42).unwrap();
+
+        assert_eq!(RoomNumber::of(code).raw(), 42);
+    }
+
+    #[test]
     fn every_u8_converts_into_a_byte() {
         for raw in u8::MIN..=u8::MAX {
             assert_eq!(Byte::of(raw).raw(), u16::from(raw), "{raw}");

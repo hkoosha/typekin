@@ -1,6 +1,6 @@
 # ADR 0011: Profiles and storage
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); profile `self_friend_*` presets superseded by ADR 0066
 - Date: 2026-11-04
 - Related: `src/integral/profile.rs`, `src/integral/cfg.rs` (`resolve_layers`, `resolve_facet_layer`, `NonZeroPolicy`,
   `settle_flags`), `src/integral/maker.rs` (`StoragePlan`), `src/integral/conv.rs` (`Produce`), `src/integral/impls.rs`

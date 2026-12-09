@@ -124,7 +124,6 @@ impl Maker {
     ) -> bool {
         let cfg = &self.ctx.cfg;
         return cfg.validation.has_validation()
-            && cfg.flags.has(IntegralFlag::FnOrPanic)
             && (structural || self.proven(op, Rhs::Unary, policy));
     }
 
@@ -135,7 +134,6 @@ impl Maker {
     pub(crate) fn proofs_available(&self) -> bool {
         let cfg = &self.ctx.cfg;
         return matches!(self.num, Num::Int(_))
-            && cfg.flags.has(IntegralFlag::FnOrPanic)
             && cfg.validation.has_validation()
             && cfg.validation.callbacks.is_empty()
             && !cfg.wide.panic_at.fallible();
@@ -442,9 +440,8 @@ impl Maker {
     ) -> Option<ProveTarget> {
         let text = name.to_string();
         let operator = IntegralFlag::of(&text).and_then(|flag| {
-            let operator = OPS
-                .iter()
-                .find(|it| IntegralFlag::of_op(it.op).math == flag)?;
+            let operator =
+                OPS.iter().find(|it| IntegralFlag::of_op(it.op) == flag)?;
             let question = op_closure(operator, self.arithmetic_policy())?;
             return Some((flag, operator, question));
         });
@@ -509,12 +506,6 @@ impl Maker {
     ) -> syn::Result<()> {
         if !self.ctx.cfg.validation.has_validation() {
             return item.name.fail("`prove` needs a domain");
-        }
-        if !self.ctx.cfg.flags.has(IntegralFlag::FnOrPanic) {
-            return item.name.fail(
-                "`prove` needs the generated `_or_panic`; remove \
-                `without = fn_or_panic`",
-            );
         }
         return Ok(());
     }

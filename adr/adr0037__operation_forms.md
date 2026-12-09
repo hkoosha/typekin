@@ -76,7 +76,7 @@ checked and overflowing methods but not `forward`/`backward`, so core's always-p
   the removal of a helper an operator still calls), and so do `_eq`, `_cmp` and `fn_op_eq`/`fn_op_cmp`.
 
 - **Removal** keeps the existing convention: each named form is a `zz_lib::Forward`, removed with `without = fn_pow` or
-  `without = fn_checked_add`.
+  `without = fn_checked_add`. (Superseded by ADR 0065: forms follow their group flags.)
 
 ## Rejected alternatives
 
@@ -126,7 +126,7 @@ checked and overflowing methods but not `forward`/`backward`, so core's always-p
     `checked_{name}` (`Form::Checked`, `IntegralName::CheckedFn`), generated where the row can fail before proofs
     (validation, or a panicking primitive function: `checked_wrapping_div`) or under `checked_all`.
   - Removal: an operator's checked form is a `Forward` keyed by its `FnName` (`without = fn_checked_add`); a generated
-    forward form by `(Form::Checked, name)` (`without = fn_checked_wrapping_div`).
+    forward form by `(Form::Checked, name)` (`without = fn_checked_wrapping_div`). (Superseded by ADR 0065.)
   - `_make` is always generated; `const` where the forwards are or where `helper_konst` says.
   - `prove = [...]` names operators by their `math_*` flags; it no longer takes `checked_add` and the other operator
     checked forms.

@@ -61,7 +61,6 @@ use crate::integral::maker::StoragePlan;
 use crate::zmachinery::rt::engines::WITHIN;
 use crate::zmachinery::zz_flags::{
     Flag,
-    FlagGrammar,
     FlagRow,
     FlagSettings,
     Flags,
@@ -114,9 +113,6 @@ use crate::{
     marker_tree,
 };
 
-/// The `with`/`without` grammar of `packed`: its own flags only.
-const GRAMMAR: FlagGrammar = FlagGrammar { removals: &[] };
-
 /// The item shape `packed` accepts.
 const SHAPE: &str = "`packed` needs a non-generic struct with named fields";
 
@@ -159,19 +155,11 @@ const INTEGRAL_FNS: [&str; 2] = [
 ];
 
 /// The integral core every packed record keeps: storage and layout, raw
-/// ingress and access, the `Within` source items, and the friend protocol
-/// that carries the comparisons.
+/// ingress and access. The `Within` source items and the friend protocol
+/// parts it uses come without a flag.
 const CORE: &[IntegralFlag] = &[
     IntegralFlag::Clone,
     IntegralFlag::Copy,
-    IntegralFlag::Repr,
-    IntegralFlag::Assertions,
-    IntegralFlag::FnTryMake,
-    IntegralFlag::FnOrPanic,
-    IntegralFlag::WithinSource,
-    IntegralFlag::FriendSeal,
-    IntegralFlag::FriendzoneSeal,
-    IntegralFlag::FriendzoneFriendRel,
 ];
 
 /// The integral flags each packed flag turns on.
@@ -1344,6 +1332,9 @@ fn integral_cfg(
     int.validation.callbacks = vec![parse_quote! { #valid }];
     int.resolve()?;
     int.flags = IntegralFlags::of(CORE);
+    // The record's raw integer is no friend: it is no field value.
+    int.primitive = &[];
+    int.without_of = true;
     for (flag, forwarded) in FORWARDED {
         if cfg.flags.has(*flag) {
             for it in *forwarded {
@@ -1456,7 +1447,7 @@ impl Cfg {
             }
             Key::With | Key::Without => {
                 reject_integral_flags(rest)?;
-                self.settings.parse(rest, key == Key::With, &GRAMMAR)?;
+                self.settings.parse(rest, key == Key::With)?;
             }
             // `parse_inner` names every other key at `Site::Packed`.
             _ => return Ok(false),

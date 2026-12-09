@@ -33,15 +33,6 @@ pub(crate) enum TextGroup {
 }
 
 impl TextGroup {
-    /// The runtime trait that holds the group's methods.
-    pub(crate) fn holder(self) -> &'static str {
-        return match self {
-            Self::Str | Self::Read => "Text",
-            Self::StringRead => "TextString",
-            Self::Edit => "TextEdit",
-        };
-    }
-
     /// Whether only a `String` has the group's methods.
     pub(crate) fn string_only(self) -> bool {
         return matches!(self, Self::StringRead | Self::Edit);

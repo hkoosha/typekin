@@ -86,8 +86,7 @@ pub(crate) struct Slug(String);
 #[typekin::text]
 pub(crate) struct FullyGeneratedText(String);
 
-#[typekin::text(without = [clone, repr])]
-#[repr(transparent)]
+#[typekin::text(without = clone)]
 #[derive(Clone)]
 pub(crate) struct ManuallyDerivedText(String);
 
@@ -261,10 +260,10 @@ pub(crate) struct NoSerdeText(String);
 #[typekin::text(with = display)]
 pub(crate) struct SingleDisplayFlagText(String);
 
-#[typekin::text(with = [clone, debug, hash, repr])]
+#[typekin::text(with = [clone, debug, hash])]
 pub(crate) struct ExplicitTraitsText(String);
 
-#[typekin::text(without = [clone, debug, hash, repr])]
+#[typekin::text(without = [clone, debug, hash])]
 pub(crate) struct NoTraitsText(String);
 
 #[typekin::text(konst = stable)]
@@ -272,29 +271,3 @@ pub(crate) struct StableKonstText(String);
 
 #[typekin::text(konst = nightly)]
 pub(crate) struct NightlyKonstText(String);
-
-#[typekin::text(without = [fn_try_push, fn_len])]
-pub(crate) struct WithoutSomeTextFns(String);
-
-#[typekin::text(
-    with = serde,
-    without = [
-        fn_try_push,
-        fn_try_push_str,
-        fn_try_insert,
-        fn_try_insert_str,
-        fn_try_replace_range,
-        fn_try_truncate,
-        fn_try_clear,
-        fn_try_retain,
-        fn_try_remove,
-        fn_try_pop,
-        fn_into_bytes,
-        fn_as_str,
-        fn_as_bytes,
-        fn_len,
-        fn_is_empty,
-        fn_capacity,
-    ],
-)]
-pub(crate) struct WithoutTextFns(String);

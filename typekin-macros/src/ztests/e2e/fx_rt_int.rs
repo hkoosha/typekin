@@ -50,14 +50,8 @@ pub(crate) struct StrictLoad(u16);
 #[typekin::integral(domain = 1..=1000, panic_at = nothing, with = rt)]
 pub(crate) struct CheckedLoad(u16);
 
-/// `lax` validates only with debug assertions: the forwards stay inline,
-/// and `without` removes one of them.
-#[typekin::integral(
-    domain = 1..=1000,
-    enforcement = lax,
-    with = rt,
-    without = fn_count_ones,
-)]
+/// `lax` validates only with debug assertions: the forwards stay inline.
+#[typekin::integral(domain = 1..=1000, enforcement = lax, with = rt)]
 pub(crate) struct LaxLoad(u16);
 
 pub(crate) fn is_core_int<T: CoreInt>() {}

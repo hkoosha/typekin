@@ -40,14 +40,6 @@ mod tests {
     }
 
     #[test]
-    fn nested_without_fn_removes_a_value_method() {
-        let value = NoCountOnesFlag::all();
-
-        crate::assert_no_method!(NoCountOnesFlagValue, count_ones);
-        assert_eq!(value.count_zeros(), 6, "{value:?}");
-    }
-
-    #[test]
     fn value_named_constants_match_enum_variants() {
         assert_eq!(THINGY_READ_VALUE.raw(), Thingy::ReadThing.raw());
         assert_eq!(ThingyValue::FirstThing.raw(), Thingy::FirstThing.raw());
@@ -518,14 +510,17 @@ mod tests {
     }
 
     #[test]
-    fn nested_without_removes_value_bitxor_assignment_only() {
-        let read = XorUnassignedFlagValue::Read;
-        let write = XorUnassignedFlagValue::Write;
+    fn nested_without_assign_removes_value_assignments() {
+        let read = UnassignedFlagValue::Read;
+        let write = UnassignedFlagValue::Write;
         let combined = read ^ write;
 
         assert_eq!(combined.raw(), 0b11);
         assert_not_impl!(
-            XorUnassignedFlagValue: core::ops::BitXorAssign<XorUnassignedFlagValue>
+            UnassignedFlagValue: core::ops::BitXorAssign<UnassignedFlagValue>
+        );
+        assert_not_impl!(
+            UnassignedFlagValue: core::ops::BitOrAssign<UnassignedFlagValue>
         );
     }
 
@@ -769,13 +764,6 @@ mod tests {
     fn generated_value_preserves_the_u8_layout() {
         assert_eq!(size_of::<FlagsValue>(), size_of::<u8>());
         assert_eq!(align_of::<FlagsValue>(), align_of::<u8>());
-    }
-
-    #[test]
-    fn traits_and_layout_can_be_supplied_by_the_caller() {
-        accepts_copy_clone::<ManuallyDerivedFlag>();
-
-        assert_eq!(ManuallyDerivedFlag::Read.raw(), 1);
     }
 
     #[test]

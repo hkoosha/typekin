@@ -1,6 +1,6 @@
 # ADR 0022: Integral API surface
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); assignment flags superseded by ADR 0064
 - Date: 2026-11-04
 - Related: `src/integral/items.rs`, `src/integral/impls.rs`, `src/integral/cfg.rs`, README "The Catch", PHILOSOPHY.md;
   ADR 0006, 0008, 0011, 0018, 0033
@@ -38,7 +38,7 @@ domain, and without spreading error types or generics through the API.
   the operator's `math_*` flag. `^=` got `assign_xor` on 2026-11-09 (ADR 0033); until then it had no flag and followed
   `math_xor`, so `without = math_xor` removed it and a facet's xor slot never got `BitXorAssign<Rhs>`. Both now behave
   like the other operators: `without = math_xor` keeps `^=`, and a `Self`-output xor slot is assignable while its owner
-  has `assign_xor` on.
+  has `assign_xor` on. (Superseded by ADR 0064: one `assign` flag, and an assignment exists only beside its operator.)
 - **One rule for `#[track_caller]` and `#[must_use]`** (ADR 0033, 2026-11-09). A generated function or trait method
   whose body can panic (validation that panics, rustc's own checks, the `NonZero` zero test) is `#[track_caller]`, so
   the panic names the caller's line; an inherent function that returns a value is `#[must_use]` unless its type already

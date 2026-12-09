@@ -248,7 +248,7 @@ impl Maker {
     /// own trait. `try_of` takes every `Make` friend at every level (ADR
     /// 0052).
     pub(crate) fn make_fn_conv_of(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::FnConvOf) {
+        if self.ctx.cfg.without_of {
             return TokenStream::new();
         }
 
@@ -385,7 +385,8 @@ impl Maker {
         };
     }
 
-    /// Whether `make(raw)` exists, and with it the runtime's `Construct`.
+    /// Whether `make(raw)` exists, and with it the runtime's `Construct`:
+    /// on an unvalidated wrapper whose primitive is a `Make` friend.
     pub(crate) fn makes_raw(&self) -> bool {
         let el_makes = self
             .ctx
@@ -393,7 +394,7 @@ impl Maker {
             .friends
             .get(&Friend::from(&self.el))
             .is_some_and(|it| it.has(Capability::Make));
-        return self.ctx.cfg.flags.has(IntegralFlag::FnMake) && el_makes;
+        return el_makes && !self.ctx.cfg.validation.has_validation();
     }
 
     /// `make(it)`'s `#[track_caller]` and body, which the runtime's
@@ -428,7 +429,7 @@ impl Maker {
     }
 
     pub(crate) fn make_fn_conv_into(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::FnConvInto) {
+        if !self.ctx.cfg.flags.has(IntegralFlag::Into) {
             return TokenStream::new();
         }
 
@@ -533,9 +534,7 @@ impl Maker {
 
     pub(crate) fn make_fn_conv_try_into_lossless(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        if !cfg.flags.has(IntegralFlag::FnConvTryIntoLossless)
-            || cfg.rt_conversions()
-        {
+        if !cfg.flags.has(IntegralFlag::TryInto) || cfg.rt_conversions() {
             return TokenStream::new();
         }
 
@@ -560,9 +559,7 @@ impl Maker {
 
     pub(crate) fn make_fn_conv_try_into_lossy(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        if !cfg.flags.has(IntegralFlag::FnConvTryIntoLossy)
-            || cfg.rt_conversions()
-        {
+        if !cfg.flags.has(IntegralFlag::TryInto) || cfg.rt_conversions() {
             return TokenStream::new();
         }
 
@@ -1217,10 +1214,6 @@ impl Maker {
     }
 
     pub(crate) fn make_fn_make_try(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::FnTryMake) {
-            return TokenStream::new();
-        }
-
         let el = &self.el;
         let rejection = self.rejection();
         let is_konst = !self.ctx.cfg.validation.has_validation()
@@ -1287,10 +1280,6 @@ impl Maker {
     /// type has none where a failure may not panic: `_or_err` validates
     /// instead.
     pub(crate) fn make_or_panic(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::FnOrPanic) {
-            return TokenStream::new();
-        }
-
         let name = self.ctx.names.get(IntegralName::OrPanic);
         return self.or_panic_fn(
             &name,

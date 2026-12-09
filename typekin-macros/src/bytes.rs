@@ -36,7 +36,6 @@ use crate::zmachinery::rt::base::{
 };
 use crate::zmachinery::zz_flags::{
     Flag,
-    FlagGrammar,
     FlagRow,
     FlagSettings,
     Flags,
@@ -90,7 +89,6 @@ pub(crate) enum BytesFlag {
     FromStr,
     Hash,
     Ord,
-    Repr,
     Rt,
     Serde,
 }
@@ -102,7 +100,6 @@ impl Flag for BytesFlag {
         FlagRow::off(Self::FromStr, "from_str"),
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::on(Self::Ord, "ord"),
-        FlagRow::on(Self::Repr, "repr"),
         FlagRow::off(Self::Rt, "rt"),
         FlagRow::off(Self::Serde, "serde"),
     ];
@@ -123,8 +120,7 @@ const _: () = {
 };
 
 /// What a bytes item may write itself, with the flag of typekin's own.
-const ITEM_ATTRS: [(zz::ItemAttr, BytesFlag); 5] = [
-    (zz::ItemAttr::Repr, BytesFlag::Repr),
+const ITEM_ATTRS: [(zz::ItemAttr, BytesFlag); 4] = [
     (zz::ItemAttr::Derive(zz::StdTrait::Debug), BytesFlag::Debug),
     (zz::ItemAttr::Derive(zz::StdTrait::Hash), BytesFlag::Hash),
     (zz::ItemAttr::Derive(zz::StdTrait::Ord), BytesFlag::Ord),
@@ -133,10 +129,6 @@ const ITEM_ATTRS: [(zz::ItemAttr, BytesFlag); 5] = [
         BytesFlag::Ord,
     ),
 ];
-
-/// The `with`/`without` grammar of a bytes configuration: its own flags
-/// only, no removals.
-const GRAMMAR: FlagGrammar = FlagGrammar { removals: &[] };
 
 /// `fmt = ...`: how the bytes are written as text.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -274,8 +266,8 @@ impl Parse for Cfg {
                 }
                 Key::HideIn => this.hide_in = rest.parse()?,
                 Key::RtPath => rt_path = Some(rest.parse::<Path>()?),
-                Key::With => this.settings.parse(rest, true, &GRAMMAR)?,
-                Key::Without => this.settings.parse(rest, false, &GRAMMAR)?,
+                Key::With => this.settings.parse(rest, true)?,
+                Key::Without => this.settings.parse(rest, false)?,
                 _ => return Ok(false),
             }
             return Ok(true);
@@ -1278,7 +1270,7 @@ impl BytesMaker {
     /// traits, `Clone` and the comparisons `const` under `konst = nightly`.
     fn item_attributes(&self) -> TokenStream {
         let flags = self.cfg.flags;
-        let repr = repr_transparent(flags.has(BytesFlag::Repr));
+        let repr = repr_transparent();
         let mut compared = vec![
             quote! { ::core::clone::Clone },
             quote! { ::core::cmp::PartialEq },

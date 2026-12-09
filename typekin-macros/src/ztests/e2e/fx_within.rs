@@ -12,6 +12,13 @@ pub(crate) struct Percent(u8);
 )]
 pub(crate) struct Byte(u16);
 
+/// A `nominal` source: identity only, yet its values are proven.
+#[typekin::nominal(domain = 1..=99)]
+pub(crate) struct RoomCode(u8);
+
+#[typekin::integral(domain = 1..=255, friend = _(RoomCode) -> Within)]
+pub(crate) struct RoomNumber(u8);
+
 /// `NonZero` storage on both sides.
 #[typekin::integral(domain = 1..=1023 | 49_152..)]
 pub(crate) struct Port(u16);

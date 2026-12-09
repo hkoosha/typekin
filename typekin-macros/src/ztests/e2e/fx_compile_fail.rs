@@ -46,7 +46,6 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_FAILING_CALLBACK,
             &WITHIN_OPAQUE_SOURCE,
             &WITHIN_OVER_BUDGET,
-            &WITHIN_UNPUBLISHED_SOURCE,
             &WITHIN_LAX_SOURCE,
             &WITHIN_VIA_OUTSIDE_DOMAIN,
             &TYPEKIN_FRIEND_UNPUBLISHED,
@@ -533,19 +532,6 @@ pub struct Big(u64);
     friend = _(Big) -> Within,
 )]
 pub struct Spread(u64);
-"#,
-};
-
-/// `without = within_source` withholds the constants a target reads.
-pub(crate) const WITHIN_UNPUBLISHED_SOURCE: Rejection = Rejection {
-    name: "within_needs_the_source_constants",
-    expected: "no associated function or constant named `WITHIN_",
-    source: r#"
-#[typekin::integral(domain = ..=100, without = within_source)]
-pub struct Percent(u8);
-
-#[typekin::integral(domain = ..=255, friend = _(Percent) -> Within)]
-pub struct Byte(u16);
 "#,
 };
 

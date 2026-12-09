@@ -198,8 +198,6 @@ mod __volume {
             fn try_make(self) -> Result<Volume, u8>;
         }
         trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
         impl Seal for Volume {
             #[inline(always)]
             fn conv_volume(self) -> u8 {
@@ -1639,8 +1637,6 @@ mod __balance {
             fn try_make(self) -> Result<Balance, i16>;
         }
         trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
         impl Seal for Balance {
             #[inline(always)]
             fn conv_balance(self) -> i16 {
