@@ -2229,21 +2229,6 @@ mod __port {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for Port
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for Port {
             type Output = Port;
             #[inline(always)]
@@ -2273,6 +2258,19 @@ mod __port {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<Port> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: Port,
+            ) -> Self::Output {
+                return <Port as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<Port> for Port {
             #[inline(always)]
             #[track_caller]
@@ -2315,32 +2313,27 @@ mod __port {
                 };
             }
         }
-        impl<T> core::ops::AddAssign<T> for Port
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Add<u16> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u16,
+            ) -> Self::Output {
+                return <u16 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::AddAssign<u16> for Port {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: T,
+                rhs: u16,
             ) {
-                *self = <T as AddRhs>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for Port
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                *self = <u16 as AddRhs>::add(*self, rhs);
             }
         }
         impl SubRhs for Port {
@@ -2372,6 +2365,19 @@ mod __port {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Port> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: Port,
+            ) -> Self::Output {
+                return <Port as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<Port> for Port {
             #[inline(always)]
             #[track_caller]
@@ -2414,32 +2420,27 @@ mod __port {
                 };
             }
         }
-        impl<T> core::ops::SubAssign<T> for Port
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Sub<u16> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u16,
+            ) -> Self::Output {
+                return <u16 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::SubAssign<u16> for Port {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: u16,
             ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for Port
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                *self = <u16 as SubRhs>::sub(*self, rhs);
             }
         }
         impl MulRhs for Port {
@@ -2471,6 +2472,19 @@ mod __port {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<Port> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: Port,
+            ) -> Self::Output {
+                return <Port as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<Port> for Port {
             #[inline(always)]
             #[track_caller]
@@ -2513,32 +2527,27 @@ mod __port {
                 };
             }
         }
-        impl<T> core::ops::MulAssign<T> for Port
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Mul<u16> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u16,
+            ) -> Self::Output {
+                return <u16 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::MulAssign<u16> for Port {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: T,
+                rhs: u16,
             ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for Port
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                *self = <u16 as MulRhs>::mul(*self, rhs);
             }
         }
         impl DivRhs for Port {
@@ -2570,6 +2579,19 @@ mod __port {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<Port> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: Port,
+            ) -> Self::Output {
+                return <Port as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<Port> for Port {
             #[inline(always)]
             #[track_caller]
@@ -2612,32 +2634,27 @@ mod __port {
                 };
             }
         }
-        impl<T> core::ops::DivAssign<T> for Port
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Div<u16> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u16,
+            ) -> Self::Output {
+                return <u16 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::DivAssign<u16> for Port {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: u16,
             ) {
-                *self = <T as DivRhs>::div(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for Port
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                *self = <u16 as DivRhs>::div(*self, rhs);
             }
         }
         impl RemRhs for Port {
@@ -2669,6 +2686,19 @@ mod __port {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<Port> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: Port,
+            ) -> Self::Output {
+                return <Port as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::RemAssign<Port> for Port {
             #[inline(always)]
             #[track_caller]
@@ -2711,32 +2741,27 @@ mod __port {
                 };
             }
         }
-        impl<T> core::ops::RemAssign<T> for Port
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Rem<u16> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u16,
+            ) -> Self::Output {
+                return <u16 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<u16> for Port {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: u16,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitAnd<T> for Port
-        where
-            T: BitAndRhs,
-        {
-            type Output = <T as BitAndRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                *self = <u16 as RemRhs>::rem(*self, rhs);
             }
         }
         impl BitAndRhs for Port {
@@ -2768,6 +2793,19 @@ mod __port {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<Port> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: Port,
+            ) -> Self::Output {
+                return <Port as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<Port> for Port {
             #[inline(always)]
             #[track_caller]
@@ -2810,32 +2848,27 @@ mod __port {
                 };
             }
         }
-        impl<T> core::ops::BitAndAssign<T> for Port
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<u16> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: u16,
+            ) -> Self::Output {
+                return <u16 as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAndAssign<u16> for Port {
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: T,
+                rhs: u16,
             ) {
-                *self = <T as BitAndRhs>::bitand(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitOr<T> for Port
-        where
-            T: BitOrRhs,
-        {
-            type Output = <T as BitOrRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+                *self = <u16 as BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl BitOrRhs for Port {
@@ -2869,6 +2902,19 @@ mod __port {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<Port> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: Port,
+            ) -> Self::Output {
+                return <Port as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<Port> for Port {
             #[doc = " Cannot fail validation: every result lies in the domain `1..=1023 | 49_152..=65_535` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2912,32 +2958,27 @@ mod __port {
                 };
             }
         }
-        impl<T> core::ops::BitOrAssign<T> for Port
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<u16> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: u16,
+            ) -> Self::Output {
+                return <u16 as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOrAssign<u16> for Port {
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u16,
             ) {
-                *self = <T as BitOrRhs>::bitor(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitXor<T> for Port
-        where
-            T: BitXorRhs,
-        {
-            type Output = <T as BitXorRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+                *self = <u16 as BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl BitXorRhs for Port {
@@ -2969,6 +3010,19 @@ mod __port {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<Port> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: Port,
+            ) -> Self::Output {
+                return <Port as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<Port> for Port {
             #[inline(always)]
             #[track_caller]
@@ -3011,17 +3065,27 @@ mod __port {
                 };
             }
         }
-        impl<T> core::ops::BitXorAssign<T> for Port
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u16> for Port {
+            type Output = Port;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: u16,
+            ) -> Self::Output {
+                return <u16 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXorAssign<u16> for Port {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u16,
             ) {
-                *self = <T as BitXorRhs>::bitxor(*self, rhs);
+                *self = <u16 as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for Port {
@@ -3124,60 +3188,60 @@ mod __port {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for Port
+        impl PartialEq<u16> for Port
         where
-            T: Rel + Seal + Copy,
+            u16: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u16,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_port(*rhs);
+                let rhs = <u16 as Seal>::conv_port(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for Port
+        impl PartialOrd<u16> for Port
         where
-            T: Rel + Seal + Copy,
+            u16: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u16,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_port(*rhs);
+                let rhs = <u16 as Seal>::conv_port(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_port(*rhs);
+                return Self::raw(*self) < <u16 as Seal>::conv_port(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_port(*rhs);
+                return Self::raw(*self) <= <u16 as Seal>::conv_port(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_port(*rhs);
+                return Self::raw(*self) > <u16 as Seal>::conv_port(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_port(*rhs);
+                return Self::raw(*self) >= <u16 as Seal>::conv_port(*rhs);
             }
         }
         impl PartialOrd for Port {
@@ -5733,21 +5797,6 @@ mod __packet {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Add<T> for Packet<D>
-        where
-            T: AddRhs<D>,
-        {
-            type Output = <T as AddRhs<D>>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs<D>>::add(self, rhs);
-            }
-        }
         impl<D: Direction, T> AddRhs<D> for T
         where
             T: Math<D> + Seal<D>,
@@ -5781,32 +5830,50 @@ mod __packet {
                 };
             }
         }
-        impl<D: Direction, T> core::ops::AddAssign<T> for Packet<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Add<Packet<D>> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: Packet<D>,
+            ) -> Self::Output {
+                return <Packet<D> as AddRhs<D>>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Add<u32> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as AddRhs<D>>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::AddAssign<Packet<D>> for Packet<D> {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: T,
+                rhs: Packet<D>,
             ) {
-                *self = <T as AddRhs<D>>::add(*self, rhs);
+                *self = <Packet<D> as AddRhs<D>>::add(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Sub<T> for Packet<D>
-        where
-            T: SubRhs<D>,
-        {
-            type Output = <T as SubRhs<D>>::Output;
+        impl<D: Direction> core::ops::AddAssign<u32> for Packet<D> {
             #[inline(always)]
             #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs<D>>::sub(self, rhs);
+            fn add_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as AddRhs<D>>::add(*self, rhs);
             }
         }
         impl<D: Direction, T> SubRhs<D> for T
@@ -5841,32 +5908,50 @@ mod __packet {
                 };
             }
         }
-        impl<D: Direction, T> core::ops::SubAssign<T> for Packet<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Sub<Packet<D>> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: Packet<D>,
+            ) -> Self::Output {
+                return <Packet<D> as SubRhs<D>>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Sub<u32> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as SubRhs<D>>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::SubAssign<Packet<D>> for Packet<D> {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: Packet<D>,
             ) {
-                *self = <T as SubRhs<D>>::sub(*self, rhs);
+                *self = <Packet<D> as SubRhs<D>>::sub(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Mul<T> for Packet<D>
-        where
-            T: MulRhs<D>,
-        {
-            type Output = <T as MulRhs<D>>::Output;
+        impl<D: Direction> core::ops::SubAssign<u32> for Packet<D> {
             #[inline(always)]
             #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs<D>>::mul(self, rhs);
+            fn sub_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as SubRhs<D>>::sub(*self, rhs);
             }
         }
         impl<D: Direction, T> MulRhs<D> for T
@@ -5901,32 +5986,50 @@ mod __packet {
                 };
             }
         }
-        impl<D: Direction, T> core::ops::MulAssign<T> for Packet<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Mul<Packet<D>> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: Packet<D>,
+            ) -> Self::Output {
+                return <Packet<D> as MulRhs<D>>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Mul<u32> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as MulRhs<D>>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::MulAssign<Packet<D>> for Packet<D> {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: T,
+                rhs: Packet<D>,
             ) {
-                *self = <T as MulRhs<D>>::mul(*self, rhs);
+                *self = <Packet<D> as MulRhs<D>>::mul(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Div<T> for Packet<D>
-        where
-            T: DivRhs<D>,
-        {
-            type Output = <T as DivRhs<D>>::Output;
+        impl<D: Direction> core::ops::MulAssign<u32> for Packet<D> {
             #[inline(always)]
             #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs<D>>::div(self, rhs);
+            fn mul_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as MulRhs<D>>::mul(*self, rhs);
             }
         }
         impl<D: Direction, T> DivRhs<D> for T
@@ -5961,32 +6064,50 @@ mod __packet {
                 };
             }
         }
-        impl<D: Direction, T> core::ops::DivAssign<T> for Packet<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Div<Packet<D>> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: Packet<D>,
+            ) -> Self::Output {
+                return <Packet<D> as DivRhs<D>>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Div<u32> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as DivRhs<D>>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::DivAssign<Packet<D>> for Packet<D> {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: Packet<D>,
             ) {
-                *self = <T as DivRhs<D>>::div(*self, rhs);
+                *self = <Packet<D> as DivRhs<D>>::div(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Rem<T> for Packet<D>
-        where
-            T: RemRhs<D>,
-        {
-            type Output = <T as RemRhs<D>>::Output;
+        impl<D: Direction> core::ops::DivAssign<u32> for Packet<D> {
             #[inline(always)]
             #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs<D>>::rem(self, rhs);
+            fn div_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as DivRhs<D>>::div(*self, rhs);
             }
         }
         impl<D: Direction, T> RemRhs<D> for T
@@ -6021,32 +6142,50 @@ mod __packet {
                 };
             }
         }
-        impl<D: Direction, T> core::ops::RemAssign<T> for Packet<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Rem<Packet<D>> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: Packet<D>,
+            ) -> Self::Output {
+                return <Packet<D> as RemRhs<D>>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Rem<u32> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as RemRhs<D>>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::RemAssign<Packet<D>> for Packet<D> {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: Packet<D>,
             ) {
-                *self = <T as RemRhs<D>>::rem(*self, rhs);
+                *self = <Packet<D> as RemRhs<D>>::rem(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::BitAnd<T> for Packet<D>
-        where
-            T: BitAndRhs<D>,
-        {
-            type Output = <T as BitAndRhs<D>>::Output;
+        impl<D: Direction> core::ops::RemAssign<u32> for Packet<D> {
             #[inline(always)]
             #[track_caller]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitAndRhs<D>>::bitand(self, rhs);
+            fn rem_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as RemRhs<D>>::rem(*self, rhs);
             }
         }
         impl<D: Direction, T> BitAndRhs<D> for T
@@ -6081,32 +6220,50 @@ mod __packet {
                 };
             }
         }
-        impl<D: Direction, T> core::ops::BitAndAssign<T> for Packet<D>
-        where
-            T: Bit<D> + Seal<D>,
-        {
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::BitAnd<Packet<D>> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: Packet<D>,
+            ) -> Self::Output {
+                return <Packet<D> as BitAndRhs<D>>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::BitAnd<u32> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitAndRhs<D>>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::BitAndAssign<Packet<D>> for Packet<D> {
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: T,
+                rhs: Packet<D>,
             ) {
-                *self = <T as BitAndRhs<D>>::bitand(*self, rhs);
+                *self = <Packet<D> as BitAndRhs<D>>::bitand(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::BitOr<T> for Packet<D>
-        where
-            T: BitOrRhs<D>,
-        {
-            type Output = <T as BitOrRhs<D>>::Output;
+        impl<D: Direction> core::ops::BitAndAssign<u32> for Packet<D> {
             #[inline(always)]
             #[track_caller]
-            fn bitor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitOrRhs<D>>::bitor(self, rhs);
+            fn bitand_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as BitAndRhs<D>>::bitand(*self, rhs);
             }
         }
         impl<D: Direction, T> BitOrRhs<D> for T
@@ -6143,33 +6300,52 @@ mod __packet {
                 };
             }
         }
-        impl<D: Direction, T> core::ops::BitOrAssign<T> for Packet<D>
-        where
-            T: Bit<D> + Seal<D>,
-        {
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::BitOr<Packet<D>> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: Packet<D>,
+            ) -> Self::Output {
+                return <Packet<D> as BitOrRhs<D>>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::BitOr<u32> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitOrRhs<D>>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::BitOrAssign<Packet<D>> for Packet<D> {
             #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: T,
+                rhs: Packet<D>,
             ) {
-                *self = <T as BitOrRhs<D>>::bitor(*self, rhs);
+                *self = <Packet<D> as BitOrRhs<D>>::bitor(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::BitXor<T> for Packet<D>
-        where
-            T: BitXorRhs<D>,
-        {
-            type Output = <T as BitXorRhs<D>>::Output;
+        impl<D: Direction> core::ops::BitOrAssign<u32> for Packet<D> {
+            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
-            fn bitxor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitXorRhs<D>>::bitxor(self, rhs);
+            fn bitor_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as BitOrRhs<D>>::bitor(*self, rhs);
             }
         }
         impl<D: Direction, T> BitXorRhs<D> for T
@@ -6204,17 +6380,50 @@ mod __packet {
                 };
             }
         }
-        impl<D: Direction, T> core::ops::BitXorAssign<T> for Packet<D>
-        where
-            T: Bit<D> + Seal<D>,
-        {
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::BitXor<Packet<D>> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: Packet<D>,
+            ) -> Self::Output {
+                return <Packet<D> as BitXorRhs<D>>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::BitXor<u32> for Packet<D> {
+            type Output = Packet<D>;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitXorRhs<D>>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::BitXorAssign<Packet<D>> for Packet<D> {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: T,
+                rhs: Packet<D>,
             ) {
-                *self = <T as BitXorRhs<D>>::bitxor(*self, rhs);
+                *self = <Packet<D> as BitXorRhs<D>>::bitxor(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::BitXorAssign<u32> for Packet<D> {
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as BitXorRhs<D>>::bitxor(*self, rhs);
             }
         }
         impl<D: Direction> core::ops::Shl<usize> for Packet<D> {
@@ -6317,60 +6526,120 @@ mod __packet {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<D: Direction, T> PartialEq<T> for Packet<D>
+        impl<D: Direction> PartialEq<Packet<D>> for Packet<D>
         where
-            T: Rel<D> + Seal<D> + Copy,
+            Packet<D>: Seal<D> + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &Packet<D>,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <T as Seal<D>>::conv_packet(*rhs);
+                let rhs = <Packet<D> as Seal<D>>::conv_packet(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<D: Direction, T> PartialOrd<T> for Packet<D>
+        impl<D: Direction> PartialEq<u32> for Packet<D>
         where
-            T: Rel<D> + Seal<D> + Copy,
+            u32: Seal<D> + Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &u32,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs = <u32 as Seal<D>>::conv_packet(*rhs);
+                return lhs == rhs;
+            }
+        }
+        impl<D: Direction> PartialOrd<Packet<D>> for Packet<D>
+        where
+            Packet<D>: Seal<D> + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &Packet<D>,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <T as Seal<D>>::conv_packet(*rhs);
+                let rhs = <Packet<D> as Seal<D>>::conv_packet(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &Packet<D>,
             ) -> bool {
-                return Self::raw(*self) < <T as Seal<D>>::conv_packet(*rhs);
+                return Self::raw(*self)
+                    < <Packet<D> as Seal<D>>::conv_packet(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &Packet<D>,
             ) -> bool {
-                return Self::raw(*self) <= <T as Seal<D>>::conv_packet(*rhs);
+                return Self::raw(*self)
+                    <= <Packet<D> as Seal<D>>::conv_packet(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &Packet<D>,
             ) -> bool {
-                return Self::raw(*self) > <T as Seal<D>>::conv_packet(*rhs);
+                return Self::raw(*self)
+                    > <Packet<D> as Seal<D>>::conv_packet(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &Packet<D>,
             ) -> bool {
-                return Self::raw(*self) >= <T as Seal<D>>::conv_packet(*rhs);
+                return Self::raw(*self)
+                    >= <Packet<D> as Seal<D>>::conv_packet(*rhs);
+            }
+        }
+        impl<D: Direction> PartialOrd<u32> for Packet<D>
+        where
+            u32: Seal<D> + Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &u32,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = <u32 as Seal<D>>::conv_packet(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &u32,
+            ) -> bool {
+                return Self::raw(*self) < <u32 as Seal<D>>::conv_packet(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &u32,
+            ) -> bool {
+                return Self::raw(*self) <= <u32 as Seal<D>>::conv_packet(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &u32,
+            ) -> bool {
+                return Self::raw(*self) > <u32 as Seal<D>>::conv_packet(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &u32,
+            ) -> bool {
+                return Self::raw(*self) >= <u32 as Seal<D>>::conv_packet(*rhs);
             }
         }
         impl<D: Direction> PartialEq<Packet<D>> for u32 {

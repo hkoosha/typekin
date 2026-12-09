@@ -981,21 +981,6 @@ mod __unit {
                 };
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for Unit
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for Unit {
             type Output = Unit;
             #[inline(always)]
@@ -1024,6 +1009,19 @@ mod __unit {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<Unit> for Unit {
+            type Output = Unit;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: Unit,
+            ) -> Self::Output {
+                return <Unit as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<Unit> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1065,32 +1063,27 @@ mod __unit {
                 };
             }
         }
-        impl<T> core::ops::AddAssign<T> for Unit
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Add<f64> for Unit {
+            type Output = Unit;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: f64,
+            ) -> Self::Output {
+                return <f64 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::AddAssign<f64> for Unit {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: T,
+                rhs: f64,
             ) {
-                *self = <T as AddRhs>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for Unit
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                *self = <f64 as AddRhs>::add(*self, rhs);
             }
         }
         impl SubRhs for Unit {
@@ -1121,6 +1114,19 @@ mod __unit {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Unit> for Unit {
+            type Output = Unit;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: Unit,
+            ) -> Self::Output {
+                return <Unit as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<Unit> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1162,32 +1168,27 @@ mod __unit {
                 };
             }
         }
-        impl<T> core::ops::SubAssign<T> for Unit
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Sub<f64> for Unit {
+            type Output = Unit;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: f64,
+            ) -> Self::Output {
+                return <f64 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::SubAssign<f64> for Unit {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: f64,
             ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for Unit
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                *self = <f64 as SubRhs>::sub(*self, rhs);
             }
         }
         impl MulRhs for Unit {
@@ -1218,6 +1219,19 @@ mod __unit {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<Unit> for Unit {
+            type Output = Unit;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: Unit,
+            ) -> Self::Output {
+                return <Unit as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<Unit> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1259,32 +1273,27 @@ mod __unit {
                 };
             }
         }
-        impl<T> core::ops::MulAssign<T> for Unit
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Mul<f64> for Unit {
+            type Output = Unit;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: f64,
+            ) -> Self::Output {
+                return <f64 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::MulAssign<f64> for Unit {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: T,
+                rhs: f64,
             ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for Unit
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                *self = <f64 as MulRhs>::mul(*self, rhs);
             }
         }
         impl DivRhs for Unit {
@@ -1315,6 +1324,19 @@ mod __unit {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<Unit> for Unit {
+            type Output = Unit;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: Unit,
+            ) -> Self::Output {
+                return <Unit as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<Unit> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1356,32 +1378,27 @@ mod __unit {
                 };
             }
         }
-        impl<T> core::ops::DivAssign<T> for Unit
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Div<f64> for Unit {
+            type Output = Unit;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: f64,
+            ) -> Self::Output {
+                return <f64 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::DivAssign<f64> for Unit {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: f64,
             ) {
-                *self = <T as DivRhs>::div(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for Unit
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                *self = <f64 as DivRhs>::div(*self, rhs);
             }
         }
         impl RemRhs for Unit {
@@ -1412,6 +1429,19 @@ mod __unit {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<Unit> for Unit {
+            type Output = Unit;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: Unit,
+            ) -> Self::Output {
+                return <Unit as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::RemAssign<Unit> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1453,17 +1483,27 @@ mod __unit {
                 };
             }
         }
-        impl<T> core::ops::RemAssign<T> for Unit
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Rem<f64> for Unit {
+            type Output = Unit;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: f64,
+            ) -> Self::Output {
+                return <f64 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<f64> for Unit {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: f64,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
+                *self = <f64 as RemRhs>::rem(*self, rhs);
             }
         }
         impl core::ops::Neg for Unit {
@@ -1486,60 +1526,60 @@ mod __unit {
                 return core::fmt::Display::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for Unit
+        impl PartialEq<f64> for Unit
         where
-            T: Rel + Seal + Copy,
+            f64: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &f64,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_unit(*rhs);
+                let rhs = <f64 as Seal>::conv_unit(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for Unit
+        impl PartialOrd<f64> for Unit
         where
-            T: Rel + Seal + Copy,
+            f64: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &f64,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_unit(*rhs);
+                let rhs = <f64 as Seal>::conv_unit(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_unit(*rhs);
+                return Self::raw(*self) < <f64 as Seal>::conv_unit(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_unit(*rhs);
+                return Self::raw(*self) <= <f64 as Seal>::conv_unit(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_unit(*rhs);
+                return Self::raw(*self) > <f64 as Seal>::conv_unit(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_unit(*rhs);
+                return Self::raw(*self) >= <f64 as Seal>::conv_unit(*rhs);
             }
         }
         impl PartialOrd for Unit {

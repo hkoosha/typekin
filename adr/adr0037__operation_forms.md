@@ -149,3 +149,9 @@ of the domain, and `saturating_next()` does not say that it stopped. Consumers s
   always checked). Where `next_proven` holds it builds the successor without validation and carries the "Cannot fail
   validation" line.
 - It is `const` exactly when `next()` is (`konst_value`).
+
+## Amendment 2026-12-09: concrete operator impls (ADR 0059)
+
+- `rhs_operator_impl` and `rhs_assign_impl` became `rhs_operator_impls` and `rhs_assign_impls`: one `core::ops` impl and
+  one assignment per right-hand type of a slot, forwarding to the `{Op}Rhs` impl, instead of one blanket impl over every
+  `{Op}Rhs` type. The `{Op}Rhs` traits, their impls, and `checked_op<R>` are unchanged.

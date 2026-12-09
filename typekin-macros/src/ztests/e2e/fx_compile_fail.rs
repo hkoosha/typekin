@@ -25,6 +25,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &FRIEND_DIRECTION,
             &LOSSY_INTEGRAL_FRIEND,
             &FLOAT_FRIEND_OF_INTEGRAL,
+            &NON_COPY_REL_FRIEND,
             &LIFETIME_ESCAPE,
             &LITERAL_SAME_NAMED_TYPE,
             &LITERAL_PATH_OF_ANOTHER_TYPE,
@@ -208,6 +209,24 @@ pub struct Meters(f64);
 
 #[typekin::integral(friend = _(Meters) -> Make)]
 pub struct Count(u64);
+"#,
+};
+
+/// Comparisons take a `Rel` friend by value from a reference: the impl for
+/// each friend bounds it on `Copy`, which a friend without `Copy` fails
+/// (ADR 0059).
+pub(crate) const NON_COPY_REL_FRIEND: Rejection = Rejection {
+    name: "integral_rejects_a_non_copy_rel_friend",
+    expected: "the trait bound `integral_rejects_a_non_copy_rel_friend::Source: Copy` is not satisfied",
+    source: r#"
+pub struct Source(pub u16);
+
+pub const fn source_raw(source: Source) -> u16 {
+    return source.0;
+}
+
+#[typekin::integral(friend = source_raw(Source) -> Rel)]
+pub struct Score(u16);
 "#,
 };
 

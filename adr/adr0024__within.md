@@ -14,8 +14,8 @@ documentation. `Within` proves the subset at compile time, so the conversion has
 
 - `Within` is a friend capability: `friend = [Within(Source)]`. `T::of(s)` converts through `raw as T`. Only `Make`
   routing changes; there is no `Within` trait.
-- Each wrapper publishes documented consts `WITHIN_*` (ADR 0058) describing its domain. The target emits a const
-  check that rustc evaluates. `without = within_source` stops publication (`IntegralFlag::WithinSource`).
+- Each wrapper publishes documented consts `WITHIN_*` (ADR 0058) describing its domain. The target emits a const check
+  that rustc evaluates. `without = within_source` stops publication (`IntegralFlag::WithinSource`).
 - Proof tiers: an exhaustive table for `u8`/`i8` sources (used even when a form exists); otherwise a form analysis with
   caps `MAX_MODULUS = 1024`, `MAX_EVALUATIONS = 65_536`, `MAX_PIECES = 256`. Beyond the caps the domain is `Opaque` with
   a reason. The const walk budget is `__TYPEKIN_WITHIN_BUDGET = 65_536` steps.

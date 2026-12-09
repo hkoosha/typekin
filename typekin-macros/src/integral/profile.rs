@@ -625,8 +625,9 @@ pub(crate) enum RhsKind {
     Same,
     /// A raw `usize` amount: a shift's bits.
     Amount,
-    /// Any friend holding the capability, converted by the seal:
-    /// `Add<T> for Ty where T: Math + Seal`.
+    /// Any friend holding the capability, converted by the seal: one
+    /// `{Op}Rhs` impl over `T: Math + Seal`, and `Add<F> for Ty` for each
+    /// such friend `F`.
     Friend(Capability),
     /// A facet slot, dispatched through its operator's `{Op}Rhs` trait: one
     /// right-hand type (`None`: the wrapper itself) and the conversion its

@@ -795,12 +795,69 @@ impl Maker {
         };
     }
 
-    /// `core::ops::{Op}<T> for Target` forwarding to `T`'s `{Op}Rhs` impl.
-    /// `panics`: an impl it forwards to can panic.
-    pub(crate) fn rhs_operator_impl(
+    /// The right-hand types of `slot`, each of which gets its own
+    /// `core::ops` impls: the target, a facet slot's type, or every friend
+    /// holding the slot's capability, in the friends' order.
+    fn rhs_types(
+        &self,
+        slot: &Slot,
+    ) -> Vec<TokenStream> {
+        let external = |path: &Path| {
+            return self.target.external_type(&parse_quote! { #path });
+        };
+        return match &slot.rhs {
+            RhsKind::Same | RhsKind::Facet { ty: None, .. } => {
+                vec![self.target.ty()]
+            }
+            RhsKind::Facet { ty: Some(ty), .. } => vec![external(ty)],
+            RhsKind::Friend(capability) => self
+                .ctx
+                .cfg
+                .friends
+                .iter()
+                .filter(|friend| friend.has(*capability))
+                .map(|friend| external(friend.ty.path()))
+                .vec(),
+            RhsKind::Amount | RhsKind::Unary => {
+                unreachable!("only binary operators with operands dispatch")
+            }
+        };
+    }
+
+    /// The header of the `core::ops` impls for the target with the
+    /// right-hand type `rhs_ty` of `slot`. A friend's `{Op}Rhs` impl is
+    /// `const` where its seal impl is, so under `is_konst` a friend's impls
+    /// are `[const]` on the seal, as that impl is. A bound on the `{Op}Rhs`
+    /// trait itself would shadow the `Output` of its impl.
+    fn rhs_operator_header(
+        &self,
+        slot: &Slot,
+        rhs_ty: &TokenStream,
+        is_konst: bool,
+    ) -> (TokenStream, TokenStream) {
+        let bounds: Vec<syn::WherePredicate> = match (&slot.rhs, is_konst) {
+            (RhsKind::Friend(_), true) => {
+                let seal = Konst::bound(
+                    is_konst,
+                    self.ctx.friends.seal_with_arguments(),
+                );
+                vec![parse_quote! { #rhs_ty: #seal }]
+            }
+            _ => Vec::new(),
+        };
+        return self.target.external_header(&[], &bounds);
+    }
+
+    /// `core::ops::{Op}<R> for Target` for each right-hand type `R` of
+    /// `slot`, forwarding to `R`'s `{Op}Rhs` impl. Each impl names its
+    /// type, never a parameter: a caller's own `{Op}<Other> for Target`
+    /// overlaps none of them (ADR 0059).
+    pub(crate) fn rhs_operator_impls(
         &self,
         operator: &OpSpec,
-        panics: bool,
+        slot: &Slot,
+        body: &Body,
+        form: &SlotForm,
     ) -> TokenStream {
         let target = self.target.ty();
         let generics = self.target.external_generics();
@@ -808,40 +865,48 @@ impl Maker {
         let trait_name = self.rhs_trait(operator.op);
         let method = format_ident!("{}", operator.method);
         let operation = format_ident!("{}", operator.trait_name);
-        let rhs = self.target.fresh_ident("T");
         let is_konst = self.rhs_konst(operator);
         let konst = Konst::konst(is_konst);
-        let bound = Konst::bound(is_konst, quote! { #trait_name #arguments });
-        let (impl_generics, where_clause) = self.target.impl_header(
-            &[parse_quote! { #rhs }],
-            &[parse_quote! { #rhs: #bound }],
-        );
+        let output_ty = self
+            .output_of(slot, true, body.fails, form.translation)
+            .ty();
         let FnAttrs { track_caller, .. } =
-            FnAttrs::of(panics, Output::Unmarked);
+            FnAttrs::of(self.rhs_panics(slot, body, form), Output::Unmarked);
 
-        return quote! {
-            #[allow(private_bounds)]
-            #konst impl #impl_generics ::core::ops::#operation<#rhs>
-                for #target
-            #where_clause {
-                type Output = <#rhs as #trait_name #arguments>::Output;
+        return self
+            .rhs_types(slot)
+            .iter()
+            .map(|rhs_ty| {
+                let (parameters, where_clause) =
+                    self.rhs_operator_header(slot, rhs_ty, is_konst);
+                return quote! {
+                    #[allow(private_bounds)]
+                    #konst impl #parameters ::core::ops::#operation<#rhs_ty>
+                        for #target
+                    #where_clause {
+                        type Output = #output_ty;
 
-                #[inline(always)]
-                #track_caller
-                fn #method(
-                    self,
-                    rhs: #rhs,
-                ) -> Self::Output {
-                    return <#rhs as #trait_name #arguments>::#method(self, rhs);
-                }
-            }
-        };
+                        #[inline(always)]
+                        #track_caller
+                        fn #method(
+                            self,
+                            rhs: #rhs_ty,
+                        ) -> Self::Output {
+                            return <#rhs_ty as #trait_name #arguments>::#method(
+                                self,
+                                rhs,
+                            );
+                        }
+                    }
+                };
+            })
+            .merged();
     }
 
-    /// `core::ops::{Op}Assign<Rhs> for Target` of a slot whose output is
-    /// `Self`, forwarding to the slot's `{Op}Rhs` impl. `panics`: that impl
-    /// can panic.
-    pub(crate) fn rhs_assign_impl(
+    /// `core::ops::{Op}Assign<R> for Target` for each right-hand type `R`
+    /// of a slot whose output is `Self`, forwarding to `R`'s `{Op}Rhs`
+    /// impl. `panics`: that impl can panic.
+    pub(crate) fn rhs_assign_impls(
         &self,
         operator: &OpSpec,
         slot: &Slot,
@@ -857,33 +922,36 @@ impl Maker {
         let doc = self.slot_proof_doc(operator, slot);
         let is_konst = self.rhs_konst(operator);
         let konst = Konst::konst(is_konst);
-        let RhsSide {
-            parameters,
-            where_clause,
-            ty: rhs_ty,
-            ..
-        } = self.rhs_side(slot, is_konst);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(panics, Output::Unmarked);
 
-        return quote! {
-            #konst impl #parameters ::core::ops::#assign_trait<#rhs_ty>
-                for #target
-            #where_clause {
-                #doc
-                #[inline(always)]
-                #track_caller
-                fn #assign_method(
-                    &mut self,
-                    rhs: #rhs_ty,
-                ) {
-                    *self = <#rhs_ty as #trait_name #arguments>::#method(
-                        *self,
-                        rhs,
-                    );
-                }
-            }
-        };
+        return self
+            .rhs_types(slot)
+            .iter()
+            .map(|rhs_ty| {
+                let (parameters, where_clause) =
+                    self.rhs_operator_header(slot, rhs_ty, is_konst);
+                return quote! {
+                    #[allow(private_bounds)]
+                    #konst impl #parameters ::core::ops::#assign_trait<#rhs_ty>
+                        for #target
+                    #where_clause {
+                        #doc
+                        #[inline(always)]
+                        #track_caller
+                        fn #assign_method(
+                            &mut self,
+                            rhs: #rhs_ty,
+                        ) {
+                            *self = <#rhs_ty as #trait_name #arguments>::#method(
+                                *self,
+                                rhs,
+                            );
+                        }
+                    }
+                };
+            })
+            .merged();
     }
 
     pub(crate) fn ekran_friendship(

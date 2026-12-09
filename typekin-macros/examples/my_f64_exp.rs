@@ -829,20 +829,6 @@ mod __meters {
                 return f.debug_tuple("Meters").field(&self.0).finish();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for Meters
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for Meters {
             type Output = Meters;
             #[inline(always)]
@@ -857,6 +843,18 @@ mod __meters {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<Meters> for Meters {
+            type Output = Meters;
+            #[inline(always)]
+            fn add(
+                self,
+                rhs: Meters,
+            ) -> Self::Output {
+                return <Meters as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<Meters> for Meters {
             #[inline(always)]
             fn add_assign(
@@ -883,30 +881,25 @@ mod __meters {
                 return value;
             }
         }
-        impl<T> core::ops::AddAssign<T> for Meters
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Add<f64> for Meters {
+            type Output = Meters;
             #[inline(always)]
-            fn add_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as AddRhs>::add(*self, rhs);
+            fn add(
+                self,
+                rhs: f64,
+            ) -> Self::Output {
+                return <f64 as AddRhs>::add(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for Meters
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
+        impl core::ops::AddAssign<f64> for Meters {
             #[inline(always)]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+            fn add_assign(
+                &mut self,
+                rhs: f64,
+            ) {
+                *self = <f64 as AddRhs>::add(*self, rhs);
             }
         }
         impl SubRhs for Meters {
@@ -923,6 +916,18 @@ mod __meters {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Meters> for Meters {
+            type Output = Meters;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: Meters,
+            ) -> Self::Output {
+                return <Meters as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<Meters> for Meters {
             #[inline(always)]
             fn sub_assign(
@@ -949,30 +954,25 @@ mod __meters {
                 return value;
             }
         }
-        impl<T> core::ops::SubAssign<T> for Meters
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Sub<f64> for Meters {
+            type Output = Meters;
             #[inline(always)]
-            fn sub_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
+            fn sub(
+                self,
+                rhs: f64,
+            ) -> Self::Output {
+                return <f64 as SubRhs>::sub(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for Meters
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
+        impl core::ops::SubAssign<f64> for Meters {
             #[inline(always)]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+            fn sub_assign(
+                &mut self,
+                rhs: f64,
+            ) {
+                *self = <f64 as SubRhs>::sub(*self, rhs);
             }
         }
         impl MulRhs for Meters {
@@ -989,6 +989,18 @@ mod __meters {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<Meters> for Meters {
+            type Output = Meters;
+            #[inline(always)]
+            fn mul(
+                self,
+                rhs: Meters,
+            ) -> Self::Output {
+                return <Meters as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<Meters> for Meters {
             #[inline(always)]
             fn mul_assign(
@@ -1015,30 +1027,25 @@ mod __meters {
                 return value;
             }
         }
-        impl<T> core::ops::MulAssign<T> for Meters
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Mul<f64> for Meters {
+            type Output = Meters;
             #[inline(always)]
-            fn mul_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
+            fn mul(
+                self,
+                rhs: f64,
+            ) -> Self::Output {
+                return <f64 as MulRhs>::mul(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for Meters
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
+        impl core::ops::MulAssign<f64> for Meters {
             #[inline(always)]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+            fn mul_assign(
+                &mut self,
+                rhs: f64,
+            ) {
+                *self = <f64 as MulRhs>::mul(*self, rhs);
             }
         }
         impl DivRhs for Meters {
@@ -1055,6 +1062,18 @@ mod __meters {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<Meters> for Meters {
+            type Output = Meters;
+            #[inline(always)]
+            fn div(
+                self,
+                rhs: Meters,
+            ) -> Self::Output {
+                return <Meters as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<Meters> for Meters {
             #[inline(always)]
             fn div_assign(
@@ -1081,30 +1100,25 @@ mod __meters {
                 return value;
             }
         }
-        impl<T> core::ops::DivAssign<T> for Meters
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Div<f64> for Meters {
+            type Output = Meters;
             #[inline(always)]
-            fn div_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as DivRhs>::div(*self, rhs);
+            fn div(
+                self,
+                rhs: f64,
+            ) -> Self::Output {
+                return <f64 as DivRhs>::div(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for Meters
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
+        impl core::ops::DivAssign<f64> for Meters {
             #[inline(always)]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+            fn div_assign(
+                &mut self,
+                rhs: f64,
+            ) {
+                *self = <f64 as DivRhs>::div(*self, rhs);
             }
         }
         impl RemRhs for Meters {
@@ -1121,6 +1135,18 @@ mod __meters {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<Meters> for Meters {
+            type Output = Meters;
+            #[inline(always)]
+            fn rem(
+                self,
+                rhs: Meters,
+            ) -> Self::Output {
+                return <Meters as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::RemAssign<Meters> for Meters {
             #[inline(always)]
             fn rem_assign(
@@ -1147,16 +1173,25 @@ mod __meters {
                 return value;
             }
         }
-        impl<T> core::ops::RemAssign<T> for Meters
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Rem<f64> for Meters {
+            type Output = Meters;
+            #[inline(always)]
+            fn rem(
+                self,
+                rhs: f64,
+            ) -> Self::Output {
+                return <f64 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<f64> for Meters {
             #[inline(always)]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: f64,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
+                *self = <f64 as RemRhs>::rem(*self, rhs);
             }
         }
         impl core::ops::Neg for Meters {
@@ -1168,60 +1203,60 @@ mod __meters {
                 return Self::_or_panic(value);
             }
         }
-        impl<T> PartialEq<T> for Meters
+        impl PartialEq<f64> for Meters
         where
-            T: Rel + Seal + Copy,
+            f64: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &f64,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_meters(*rhs);
+                let rhs = <f64 as Seal>::conv_meters(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for Meters
+        impl PartialOrd<f64> for Meters
         where
-            T: Rel + Seal + Copy,
+            f64: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &f64,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_meters(*rhs);
+                let rhs = <f64 as Seal>::conv_meters(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_meters(*rhs);
+                return Self::raw(*self) < <f64 as Seal>::conv_meters(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_meters(*rhs);
+                return Self::raw(*self) <= <f64 as Seal>::conv_meters(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_meters(*rhs);
+                return Self::raw(*self) > <f64 as Seal>::conv_meters(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_meters(*rhs);
+                return Self::raw(*self) >= <f64 as Seal>::conv_meters(*rhs);
             }
         }
         impl PartialOrd for Meters {

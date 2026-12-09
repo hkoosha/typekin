@@ -61,8 +61,8 @@ user can take away.
   `#[macro_export]` macros go there) and a consumer could not name another crate's root anyway. Associated items are
   reached through the type itself, with no import.
 - **A trait linking the type to its proof items** (`<Port as Published>::Proof`): the trait would have to live in a
-  crate every consumer depends on. The runtime is never a required dependency, and a new required crate would be one
-  in all but name.
+  crate every consumer depends on. The runtime is never a required dependency, and a new required crate would be one in
+  all but name.
 - **A restricted `raw` (`raw = pub(crate) | … | None`)**: a crate-private `raw` serves same-crate consumers only, a
   consumer cannot see the setting to report it (rustc's privacy error instead), and every other way the value leaves the
   type (`core_int` forwards, conversions, formatting, Serde, the runtime's `Typekin::raw`) would need the same

@@ -398,6 +398,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   keeps `of`. It converts through the source's raw value (a `via` friend through its `via` type's, after `Into`), so an
   explicit conversion beside it is an error; so does `Rescale`, whose own trait's `make` rescales instead of using the
   seal conversion. Facet friends accept only `Math` and `Bit`, without expanding `Math`.
+- Each `Rel` friend `R` (a duration's included) gets its own `PartialEq<R>` and `PartialOrd<R>`, bounded on `R: Copy`,
+  never one impl over a parameter, so a caller's own comparison with another type compiles beside them (ADR 0059); a
+  `Rel` friend without `Copy` fails that bound.
 - When the wrapper's own primitive holds `Rel` (`self_friend_rel`, or a declared friend), the primitive also compares on
   the left: typekin emits `PartialEq<W> for P` and `PartialOrd<W> for P` beside the friend impls, under the same
   comparison flags and constness (the orphan rule allows them because `W` is local). Only the raw primitive gets them;
@@ -463,10 +466,12 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `Failure::Version` message. Keys that validate, compute, or panic, the `ARITHMETIC` and counter flags, `non_zero`, and
   `Math`/`Bit` friends are errors.
 - Facets inherit root settings and dispatch by operator and exact RHS type. Explicit slots cannot overlap; even
-  `facet = []` enables facet dispatch. Constness, `non_zero`, and `storage` are wrapper-wide. A slot whose output is
-  `Self` gets a concrete `{Op}Assign<Rhs>` forwarding to its `{Op}Rhs` impl while its owner (facet or root) has the
-  `assign_*` flag on; never a blanket impl. An explicit `assign_*` needs a `Self` output and an owned slot of its
-  operator. An assignment is `const` exactly when its operator is (no `konst_*` flag of its own).
+  `facet = []` enables facet dispatch. Constness, `non_zero`, and `storage` are wrapper-wide. Each right-hand type of a
+  slot (the wrapper, a facet's type, every friend holding the slot's capability) gets a concrete `{Op}<Rhs>`, and where
+  the output is `Self` and its owner (facet or root) has the `assign_*` flag on a concrete `{Op}Assign<Rhs>`, both
+  forwarding to its `{Op}Rhs` impl; never a blanket impl over a parameter, so a caller's own `{Op}<Other>` compiles
+  beside them, also on a generic wrapper (ADR 0059). An explicit `assign_*` needs a `Self` output and an owned slot of
+  its operator. An assignment is `const` exactly when its operator is (no `konst_*` flag of its own).
 - `produce = callback(_) -> Type` calls the callback once on the operation's raw result (`fn(Raw) -> Type`), computed
   with the slot's arithmetic but never validated as `Self`: a point's difference is not a position, so only the target
   validates. Below `panic_at = anything` it fails only where there is no result. `produce = P`, the wrapper's own
@@ -602,8 +607,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `with = rt` (integral, float, text, duration, bytes, bitflag, and packed; ADR 0051 lists the phases) implements the
   traits of `typekin-rt` at `::typekin::rt`, or at `rt_path = PATH`. Both are wrapper-wide (bitflag: on the root,
   forwarded to the value type); `rt_path` without `with = rt` is an error. Without the flag the expansion stays
-  self-sufficient. The runtime is never a required dependency: no design may make generated code, a proof, or a
-  consumer need `typekin-rt` without `with = rt`.
+  self-sufficient. The runtime is never a required dependency: no design may make generated code, a proof, or a consumer
+  need `typekin-rt` without `with = rt`.
 - The base trait `Typekin` (`Raw`, `Error`, `MESSAGES`, `try_construct`, `raw`) mirrors `try_make` and `raw`;
   `Construct` exists only where `make` does. Impls write their bodies from the storage (the shared `try_make_body` and
   `make_body`), never by calling the public functions. `make`, `of`, `try_make`, and `raw` stay inherent `const fn`s.
@@ -861,8 +866,8 @@ the four targets, and `llvm-tools`. Opt-levels 1, 2, 3, and s must match the raw
 level 2 checked float conversions compare against the same check behind one `#[inline(always)]` layer, which changes
 instruction selection by itself, and a packed record's `make`, whose values-struct argument schedules the same
 instructions differently from plain arguments, compares instruction counts (`assert_not_longer`). Opt-level z has its
-own `opt_level_z` modules: size optimizations such as the AArch64 machine outliner move sequences repeated anywhere in
-a crate, hand-written code included, into shared functions, which typekin's erasure promise does not cover.
+own `opt_level_z` modules: size optimizations such as the AArch64 machine outliner move sequences repeated anywhere in a
+crate, hand-written code included, into shared functions, which typekin's erasure promise does not cover.
 
 Run a relevant example as a smoke test for the changed macro. On stable, `my_u32_non_const` exercises `konst = none`,
 while `my_u32_stable_const`, `my_tcp`, `my_text`, `my_flag`, `my_f64`, `my_unit`, `my_f32_point`, and `my_packed`

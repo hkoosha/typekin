@@ -273,6 +273,7 @@ pub(crate) mod shadowed {
     #[typekin::integral(domain = 1..=10)]
     pub(crate) struct Small(u8);
 
+    #[::core::prelude::v1::derive(::core::clone::Clone, ::core::marker::Copy)]
     pub(crate) struct Source(pub(crate) u16);
 
     pub(crate) const fn source_raw(source: Source) -> u16 {

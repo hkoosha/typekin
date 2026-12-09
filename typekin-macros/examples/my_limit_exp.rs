@@ -936,62 +936,64 @@ mod __reply_payload_limit {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for ReplyPayloadLimit
+        impl PartialEq<usize> for ReplyPayloadLimit
         where
-            T: Rel + Seal + Copy,
+            usize: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &usize,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_reply_payload_limit(*rhs);
+                let rhs = <usize as Seal>::conv_reply_payload_limit(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for ReplyPayloadLimit
+        impl PartialOrd<usize> for ReplyPayloadLimit
         where
-            T: Rel + Seal + Copy,
+            usize: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &usize,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_reply_payload_limit(*rhs);
+                let rhs = <usize as Seal>::conv_reply_payload_limit(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &usize,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_reply_payload_limit(*rhs);
+                return Self::raw(*self)
+                    < <usize as Seal>::conv_reply_payload_limit(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &usize,
             ) -> bool {
                 return Self::raw(*self)
-                    <= Seal::conv_reply_payload_limit(*rhs);
+                    <= <usize as Seal>::conv_reply_payload_limit(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &usize,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_reply_payload_limit(*rhs);
+                return Self::raw(*self)
+                    > <usize as Seal>::conv_reply_payload_limit(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &usize,
             ) -> bool {
                 return Self::raw(*self)
-                    >= Seal::conv_reply_payload_limit(*rhs);
+                    >= <usize as Seal>::conv_reply_payload_limit(*rhs);
             }
         }
         impl PartialOrd for ReplyPayloadLimit {

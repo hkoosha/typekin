@@ -1862,21 +1862,6 @@ mod __my_u32 {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        const impl<T> core::ops::Add<T> for MyU32
-        where
-            T: [const] AddRhs + [const] core::marker::Destruct,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         const impl AddRhs for MyU32 {
             type Output = MyU32;
             #[inline(always)]
@@ -1905,6 +1890,19 @@ mod __my_u32 {
                 };
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::Add<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::AddAssign<MyU32> for MyU32 {
             #[inline(always)]
             #[track_caller]
@@ -1946,32 +1944,33 @@ mod __my_u32 {
                 };
             }
         }
-        const impl<T> core::ops::AddAssign<T> for MyU32
+        #[allow(private_bounds)]
+        const impl core::ops::Add<u32> for MyU32
         where
-            T: Math + [const] Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::AddAssign<u32> for MyU32
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as AddRhs>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        const impl<T> core::ops::Sub<T> for MyU32
-        where
-            T: [const] SubRhs + [const] core::marker::Destruct,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                *self = <u32 as AddRhs>::add(*self, rhs);
             }
         }
         const impl SubRhs for MyU32 {
@@ -2002,6 +2001,19 @@ mod __my_u32 {
                 };
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::Sub<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::SubAssign<MyU32> for MyU32 {
             #[inline(always)]
             #[track_caller]
@@ -2043,32 +2055,33 @@ mod __my_u32 {
                 };
             }
         }
-        const impl<T> core::ops::SubAssign<T> for MyU32
+        #[allow(private_bounds)]
+        const impl core::ops::Sub<u32> for MyU32
         where
-            T: Math + [const] Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::SubAssign<u32> for MyU32
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        const impl<T> core::ops::Mul<T> for MyU32
-        where
-            T: [const] MulRhs + [const] core::marker::Destruct,
-        {
-            type Output = <T as MulRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                *self = <u32 as SubRhs>::sub(*self, rhs);
             }
         }
         const impl MulRhs for MyU32 {
@@ -2099,6 +2112,19 @@ mod __my_u32 {
                 };
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::Mul<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::MulAssign<MyU32> for MyU32 {
             #[inline(always)]
             #[track_caller]
@@ -2140,32 +2166,33 @@ mod __my_u32 {
                 };
             }
         }
-        const impl<T> core::ops::MulAssign<T> for MyU32
+        #[allow(private_bounds)]
+        const impl core::ops::Mul<u32> for MyU32
         where
-            T: Math + [const] Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::MulAssign<u32> for MyU32
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        const impl<T> core::ops::Div<T> for MyU32
-        where
-            T: [const] DivRhs + [const] core::marker::Destruct,
-        {
-            type Output = <T as DivRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                *self = <u32 as MulRhs>::mul(*self, rhs);
             }
         }
         const impl DivRhs for MyU32 {
@@ -2196,6 +2223,19 @@ mod __my_u32 {
                 };
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::Div<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::DivAssign<MyU32> for MyU32 {
             #[inline(always)]
             #[track_caller]
@@ -2237,32 +2277,33 @@ mod __my_u32 {
                 };
             }
         }
-        const impl<T> core::ops::DivAssign<T> for MyU32
+        #[allow(private_bounds)]
+        const impl core::ops::Div<u32> for MyU32
         where
-            T: Math + [const] Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::DivAssign<u32> for MyU32
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as DivRhs>::div(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        const impl<T> core::ops::Rem<T> for MyU32
-        where
-            T: [const] RemRhs + [const] core::marker::Destruct,
-        {
-            type Output = <T as RemRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                *self = <u32 as DivRhs>::div(*self, rhs);
             }
         }
         const impl RemRhs for MyU32 {
@@ -2293,6 +2334,19 @@ mod __my_u32 {
                 };
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::Rem<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::RemAssign<MyU32> for MyU32 {
             #[inline(always)]
             #[track_caller]
@@ -2334,31 +2388,33 @@ mod __my_u32 {
                 };
             }
         }
-        const impl<T> core::ops::RemAssign<T> for MyU32
+        #[allow(private_bounds)]
+        const impl core::ops::Rem<u32> for MyU32
         where
-            T: Math + [const] Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::RemAssign<u32> for MyU32
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        const impl<T> core::ops::BitAnd<T> for MyU32
-        where
-            T: [const] BitAndRhs + [const] core::marker::Destruct,
-        {
-            type Output = <T as BitAndRhs>::Output;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                *self = <u32 as RemRhs>::rem(*self, rhs);
             }
         }
         const impl BitAndRhs for MyU32 {
@@ -2375,6 +2431,18 @@ mod __my_u32 {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::BitAnd<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::BitAndAssign<MyU32> for MyU32 {
             #[inline(always)]
             fn bitand_assign(
@@ -2401,30 +2469,31 @@ mod __my_u32 {
                 return value;
             }
         }
-        const impl<T> core::ops::BitAndAssign<T> for MyU32
+        #[allow(private_bounds)]
+        const impl core::ops::BitAnd<u32> for MyU32
         where
-            T: Bit + [const] Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = MyU32;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitAndAssign<u32> for MyU32
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as BitAndRhs>::bitand(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        const impl<T> core::ops::BitOr<T> for MyU32
-        where
-            T: [const] BitOrRhs + [const] core::marker::Destruct,
-        {
-            type Output = <T as BitOrRhs>::Output;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+                *self = <u32 as BitAndRhs>::bitand(*self, rhs);
             }
         }
         const impl BitOrRhs for MyU32 {
@@ -2441,6 +2510,18 @@ mod __my_u32 {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::BitOr<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::BitOrAssign<MyU32> for MyU32 {
             #[inline(always)]
             fn bitor_assign(
@@ -2467,30 +2548,31 @@ mod __my_u32 {
                 return value;
             }
         }
-        const impl<T> core::ops::BitOrAssign<T> for MyU32
+        #[allow(private_bounds)]
+        const impl core::ops::BitOr<u32> for MyU32
         where
-            T: Bit + [const] Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = MyU32;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitOrAssign<u32> for MyU32
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as BitOrRhs>::bitor(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        const impl<T> core::ops::BitXor<T> for MyU32
-        where
-            T: [const] BitXorRhs + [const] core::marker::Destruct,
-        {
-            type Output = <T as BitXorRhs>::Output;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+                *self = <u32 as BitOrRhs>::bitor(*self, rhs);
             }
         }
         const impl BitXorRhs for MyU32 {
@@ -2507,6 +2589,18 @@ mod __my_u32 {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::BitXor<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::BitXorAssign<MyU32> for MyU32 {
             #[inline(always)]
             fn bitxor_assign(
@@ -2533,16 +2627,31 @@ mod __my_u32 {
                 return value;
             }
         }
-        const impl<T> core::ops::BitXorAssign<T> for MyU32
+        #[allow(private_bounds)]
+        const impl core::ops::BitXor<u32> for MyU32
         where
-            T: Bit + [const] Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = MyU32;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitXorAssign<u32> for MyU32
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as BitXorRhs>::bitxor(*self, rhs);
+                *self = <u32 as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         const impl core::ops::Shl<usize> for MyU32 {
@@ -2644,60 +2753,60 @@ mod __my_u32 {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        const impl<T> PartialEq<T> for MyU32
+        const impl PartialEq<u32> for MyU32
         where
-            T: Rel + [const] Seal + [const] core::marker::Destruct + Copy,
+            u32: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_my_u32(*rhs);
+                let rhs = <u32 as Seal>::conv_my_u32(*rhs);
                 return lhs == rhs;
             }
         }
-        const impl<T> PartialOrd<T> for MyU32
+        const impl PartialOrd<u32> for MyU32
         where
-            T: Rel + [const] Seal + [const] core::marker::Destruct + Copy,
+            u32: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_my_u32(*rhs);
+                let rhs = <u32 as Seal>::conv_my_u32(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_my_u32(*rhs);
+                return Self::raw(*self) < <u32 as Seal>::conv_my_u32(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_my_u32(*rhs);
+                return Self::raw(*self) <= <u32 as Seal>::conv_my_u32(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_my_u32(*rhs);
+                return Self::raw(*self) > <u32 as Seal>::conv_my_u32(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_my_u32(*rhs);
+                return Self::raw(*self) >= <u32 as Seal>::conv_my_u32(*rhs);
             }
         }
         const impl PartialOrd for MyU32 {

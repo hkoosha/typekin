@@ -122,8 +122,8 @@ pub trait Construct: Typekin {
   locals of the same word.
 - An `rt` target imports them under the names its generated code uses
   (`use ::typekin::rt::within::{subset as __typekin_within_subset, …}`) instead of the verbatim copy, so the proofs,
-  their forcing constants, and their messages are unchanged. Published `WITHIN_*` keep their format: `rt`
-  and inline types are each other's sources and targets.
+  their forcing constants, and their messages are unchanged. Published `WITHIN_*` keep their format: `rt` and inline
+  types are each other's sources and targets.
 
 ### Floats (phase 6)
 
@@ -266,8 +266,8 @@ helpers).
 
 ### Interoperation
 
-Published constants (`WITHIN_*`, `TEXT_*`) keep their format: `rt` and inline types remain
-each other's friends and `Within` sources.
+Published constants (`WITHIN_*`, `TEXT_*`) keep their format: `rt` and inline types remain each other's friends and
+`Within` sources.
 
 ## Plan
 

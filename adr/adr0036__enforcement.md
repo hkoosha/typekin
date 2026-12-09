@@ -177,8 +177,8 @@ A probe (stable 1.99.1, `-O`, both `overflow-checks` settings) gives two classes
   - A `lax` source publishes `Opaque::Lax` instead of a form and no table (`source_form`, `within_table`), so `Within`
     from it and a packed window narrower than its raw type fail to compile with that reason. `held()` ignores a `lax`
     domain too: its lossless conversions follow the raw type, since release builds hold values outside the domain.
-  - A `lax` field of a packed record: every `Within` source publishes `within_read(raw) -> Option<Self>`,
-    validating as `try_make` does but guarded under `lax`; packed getters read wrapper fields through it.
+  - A `lax` field of a packed record: every `Within` source publishes `within_read(raw) -> Option<Self>`, validating as
+    `try_make` does but guarded under `lax`; packed getters read wrapper fields through it.
   - Proof policy: `closure_policy` gives `Checked` for `int` at `strict`.
 
 ## Sources

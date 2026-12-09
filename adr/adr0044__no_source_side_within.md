@@ -57,8 +57,8 @@ upstream names a type the downstream converts through (`_(Foo) via Bar -> Within
   without `unsafe`, which is undefined behavior under the default `unsafe_code = allow` (enum and pattern storage, U1's
   assumptions, `new_unchecked`). An `unsafe fn` (or an `unsafe` trait carrying the proof) is sound, but the target's
   invariant then rests on generated code in other crates, possibly expanded by another typekin version, and the target's
-  author cannot audit who builds its values. The only published constructor today, `within_read` (ADR 0058),
-  validates (debug builds only under `enforcement = lax`, as everywhere else).
+  author cannot audit who builds its values. The only published constructor today, `within_read` (ADR 0058), validates
+  (debug builds only under `enforcement = lax`, as everywhere else).
 
 - **The published items become a cross-version interface.** Crates in one graph may use different typekin versions
   (semver-incompatible ones coexist). The `V1` constants already cross crates in the target-side direction; the
@@ -68,8 +68,8 @@ upstream names a type the downstream converts through (`_(Foo) via Bar -> Within
 - **Its diagnostics cannot be targeted.** Expanding the source sees only a path. Whether it names a typekin wrapper, an
   alias of a primitive, a `lax` type, one with `without = within_source`, `refine`, or callbacks is unknown at
   expansion, so the targeted diagnostics it would need become rustc's name-resolution errors
-  (`no associated item WITHIN_…`) or constant-evaluation failures. Only a literal primitive name can be
-  rejected at expansion (AGENTS.md: unsupported combinations get a targeted macro diagnostic).
+  (`no associated item WITHIN_…`) or constant-evaluation failures. Only a literal primitive name can be rejected at
+  expansion (AGENTS.md: unsupported combinations get a targeted macro diagnostic).
 
 - **The upstream domain silently becomes a compatibility promise.** Narrowing `domain`, adding `refine` (were it
   published) or a callback, or turning on `enforcement = lax` breaks downstream builds, each a breaking upstream release

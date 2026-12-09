@@ -1495,20 +1495,6 @@ mod __percent {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for Percent
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1535,6 +1521,17 @@ mod __percent {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Add<Percent> for Percent {
+            type Output = Result<Percent, Option<u8>>;
+            #[inline(always)]
+            fn add(
+                self,
+                rhs: Percent,
+            ) -> Self::Output {
+                return <Percent as AddRhs>::add(self, rhs);
             }
         }
         impl<T> AddRhs for T
@@ -1569,17 +1566,14 @@ mod __percent {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for Percent
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
+        impl core::ops::Add<u8> for Percent {
+            type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            fn sub(
+            fn add(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                return <u8 as AddRhs>::add(self, rhs);
             }
         }
         impl SubRhs for Percent {
@@ -1608,6 +1602,17 @@ mod __percent {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Percent> for Percent {
+            type Output = Result<Percent, Option<u8>>;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: Percent,
+            ) -> Self::Output {
+                return <Percent as SubRhs>::sub(self, rhs);
             }
         }
         impl<T> SubRhs for T
@@ -1642,17 +1647,14 @@ mod __percent {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for Percent
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
+        impl core::ops::Sub<u8> for Percent {
+            type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            fn mul(
+            fn sub(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                return <u8 as SubRhs>::sub(self, rhs);
             }
         }
         impl MulRhs for Percent {
@@ -1681,6 +1683,17 @@ mod __percent {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<Percent> for Percent {
+            type Output = Result<Percent, Option<u8>>;
+            #[inline(always)]
+            fn mul(
+                self,
+                rhs: Percent,
+            ) -> Self::Output {
+                return <Percent as MulRhs>::mul(self, rhs);
             }
         }
         impl<T> MulRhs for T
@@ -1715,17 +1728,14 @@ mod __percent {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for Percent
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
+        impl core::ops::Mul<u8> for Percent {
+            type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            fn div(
+            fn mul(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                return <u8 as MulRhs>::mul(self, rhs);
             }
         }
         impl DivRhs for Percent {
@@ -1754,6 +1764,17 @@ mod __percent {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Div<Percent> for Percent {
+            type Output = Result<Percent, Option<u8>>;
+            #[inline(always)]
+            fn div(
+                self,
+                rhs: Percent,
+            ) -> Self::Output {
+                return <Percent as DivRhs>::div(self, rhs);
             }
         }
         impl<T> DivRhs for T
@@ -1788,17 +1809,14 @@ mod __percent {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for Percent
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
+        impl core::ops::Div<u8> for Percent {
+            type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            fn rem(
+            fn div(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                return <u8 as DivRhs>::div(self, rhs);
             }
         }
         impl RemRhs for Percent {
@@ -1827,6 +1845,17 @@ mod __percent {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<Percent> for Percent {
+            type Output = Result<Percent, Option<u8>>;
+            #[inline(always)]
+            fn rem(
+                self,
+                rhs: Percent,
+            ) -> Self::Output {
+                return <Percent as RemRhs>::rem(self, rhs);
             }
         }
         impl<T> RemRhs for T
@@ -1861,17 +1890,14 @@ mod __percent {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitAnd<T> for Percent
-        where
-            T: BitAndRhs,
-        {
-            type Output = <T as BitAndRhs>::Output;
+        impl core::ops::Rem<u8> for Percent {
+            type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            fn bitand(
+            fn rem(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                return <u8 as RemRhs>::rem(self, rhs);
             }
         }
         impl BitAndRhs for Percent {
@@ -1900,6 +1926,17 @@ mod __percent {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<Percent> for Percent {
+            type Output = Result<Percent, Option<u8>>;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: Percent,
+            ) -> Self::Output {
+                return <Percent as BitAndRhs>::bitand(self, rhs);
             }
         }
         impl<T> BitAndRhs for T
@@ -1934,17 +1971,14 @@ mod __percent {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitOr<T> for Percent
-        where
-            T: BitOrRhs,
-        {
-            type Output = <T as BitOrRhs>::Output;
+        impl core::ops::BitAnd<u8> for Percent {
+            type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            fn bitor(
+            fn bitand(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+                return <u8 as BitAndRhs>::bitand(self, rhs);
             }
         }
         impl BitOrRhs for Percent {
@@ -1973,6 +2007,17 @@ mod __percent {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<Percent> for Percent {
+            type Output = Result<Percent, Option<u8>>;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: Percent,
+            ) -> Self::Output {
+                return <Percent as BitOrRhs>::bitor(self, rhs);
             }
         }
         impl<T> BitOrRhs for T
@@ -2007,17 +2052,14 @@ mod __percent {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitXor<T> for Percent
-        where
-            T: BitXorRhs,
-        {
-            type Output = <T as BitXorRhs>::Output;
+        impl core::ops::BitOr<u8> for Percent {
+            type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
-            fn bitxor(
+            fn bitor(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+                return <u8 as BitOrRhs>::bitor(self, rhs);
             }
         }
         impl BitXorRhs for Percent {
@@ -2046,6 +2088,17 @@ mod __percent {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<Percent> for Percent {
+            type Output = Result<Percent, Option<u8>>;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: Percent,
+            ) -> Self::Output {
+                return <Percent as BitXorRhs>::bitxor(self, rhs);
             }
         }
         impl<T> BitXorRhs for T
@@ -2077,6 +2130,17 @@ mod __percent {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u8> for Percent {
+            type Output = Result<Percent, Option<u8>>;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitXorRhs>::bitxor(self, rhs);
             }
         }
         impl core::ops::Shl<usize> for Percent {
@@ -2162,60 +2226,60 @@ mod __percent {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for Percent
+        impl PartialEq<u8> for Percent
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_percent(*rhs);
+                let rhs = <u8 as Seal>::conv_percent(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for Percent
+        impl PartialOrd<u8> for Percent
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_percent(*rhs);
+                let rhs = <u8 as Seal>::conv_percent(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_percent(*rhs);
+                return Self::raw(*self) < <u8 as Seal>::conv_percent(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_percent(*rhs);
+                return Self::raw(*self) <= <u8 as Seal>::conv_percent(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_percent(*rhs);
+                return Self::raw(*self) > <u8 as Seal>::conv_percent(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_percent(*rhs);
+                return Self::raw(*self) >= <u8 as Seal>::conv_percent(*rhs);
             }
         }
         impl PartialOrd for Percent {
@@ -3228,20 +3292,6 @@ mod __count {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for Count
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3267,6 +3317,17 @@ mod __count {
                     Some(value) => Count::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Add<Count> for Count {
+            type Output = Result<Count, Option<u8>>;
+            #[inline(always)]
+            fn add(
+                self,
+                rhs: Count,
+            ) -> Self::Output {
+                return <Count as AddRhs>::add(self, rhs);
             }
         }
         impl<T> AddRhs for T
@@ -3300,17 +3361,14 @@ mod __count {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for Count
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
+        impl core::ops::Add<u8> for Count {
+            type Output = Result<Count, Option<u8>>;
             #[inline(always)]
-            fn sub(
+            fn add(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                return <u8 as AddRhs>::add(self, rhs);
             }
         }
         impl SubRhs for Count {
@@ -3338,6 +3396,17 @@ mod __count {
                     Some(value) => Count::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Count> for Count {
+            type Output = Result<Count, Option<u8>>;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: Count,
+            ) -> Self::Output {
+                return <Count as SubRhs>::sub(self, rhs);
             }
         }
         impl<T> SubRhs for T
@@ -3371,17 +3440,14 @@ mod __count {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for Count
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
+        impl core::ops::Sub<u8> for Count {
+            type Output = Result<Count, Option<u8>>;
             #[inline(always)]
-            fn mul(
+            fn sub(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                return <u8 as SubRhs>::sub(self, rhs);
             }
         }
         impl MulRhs for Count {
@@ -3409,6 +3475,17 @@ mod __count {
                     Some(value) => Count::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<Count> for Count {
+            type Output = Result<Count, Option<u8>>;
+            #[inline(always)]
+            fn mul(
+                self,
+                rhs: Count,
+            ) -> Self::Output {
+                return <Count as MulRhs>::mul(self, rhs);
             }
         }
         impl<T> MulRhs for T
@@ -3442,17 +3519,14 @@ mod __count {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for Count
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
+        impl core::ops::Mul<u8> for Count {
+            type Output = Result<Count, Option<u8>>;
             #[inline(always)]
-            fn div(
+            fn mul(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                return <u8 as MulRhs>::mul(self, rhs);
             }
         }
         impl DivRhs for Count {
@@ -3480,6 +3554,17 @@ mod __count {
                     Some(value) => Count::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Div<Count> for Count {
+            type Output = Result<Count, Option<u8>>;
+            #[inline(always)]
+            fn div(
+                self,
+                rhs: Count,
+            ) -> Self::Output {
+                return <Count as DivRhs>::div(self, rhs);
             }
         }
         impl<T> DivRhs for T
@@ -3513,17 +3598,14 @@ mod __count {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for Count
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
+        impl core::ops::Div<u8> for Count {
+            type Output = Result<Count, Option<u8>>;
             #[inline(always)]
-            fn rem(
+            fn div(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                return <u8 as DivRhs>::div(self, rhs);
             }
         }
         impl RemRhs for Count {
@@ -3551,6 +3633,17 @@ mod __count {
                     Some(value) => Count::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<Count> for Count {
+            type Output = Result<Count, Option<u8>>;
+            #[inline(always)]
+            fn rem(
+                self,
+                rhs: Count,
+            ) -> Self::Output {
+                return <Count as RemRhs>::rem(self, rhs);
             }
         }
         impl<T> RemRhs for T
@@ -3584,17 +3677,14 @@ mod __count {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitAnd<T> for Count
-        where
-            T: BitAndRhs,
-        {
-            type Output = <T as BitAndRhs>::Output;
+        impl core::ops::Rem<u8> for Count {
+            type Output = Result<Count, Option<u8>>;
             #[inline(always)]
-            fn bitand(
+            fn rem(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                return <u8 as RemRhs>::rem(self, rhs);
             }
         }
         impl BitAndRhs for Count {
@@ -3609,6 +3699,17 @@ mod __count {
                 let value = Some(lhs & rhs);
                 let value = Count::_or_err(value);
                 return value;
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<Count> for Count {
+            type Output = Result<Count, Option<u8>>;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: Count,
+            ) -> Self::Output {
+                return <Count as BitAndRhs>::bitand(self, rhs);
             }
         }
         impl<T> BitAndRhs for T
@@ -3629,17 +3730,14 @@ mod __count {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitOr<T> for Count
-        where
-            T: BitOrRhs,
-        {
-            type Output = <T as BitOrRhs>::Output;
+        impl core::ops::BitAnd<u8> for Count {
+            type Output = Result<Count, Option<u8>>;
             #[inline(always)]
-            fn bitor(
+            fn bitand(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+                return <u8 as BitAndRhs>::bitand(self, rhs);
             }
         }
         impl BitOrRhs for Count {
@@ -3654,6 +3752,17 @@ mod __count {
                 let value = Some(lhs | rhs);
                 let value = Count::_or_err(value);
                 return value;
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<Count> for Count {
+            type Output = Result<Count, Option<u8>>;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: Count,
+            ) -> Self::Output {
+                return <Count as BitOrRhs>::bitor(self, rhs);
             }
         }
         impl<T> BitOrRhs for T
@@ -3674,17 +3783,14 @@ mod __count {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitXor<T> for Count
-        where
-            T: BitXorRhs,
-        {
-            type Output = <T as BitXorRhs>::Output;
+        impl core::ops::BitOr<u8> for Count {
+            type Output = Result<Count, Option<u8>>;
             #[inline(always)]
-            fn bitxor(
+            fn bitor(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+                return <u8 as BitOrRhs>::bitor(self, rhs);
             }
         }
         impl BitXorRhs for Count {
@@ -3699,6 +3805,17 @@ mod __count {
                 let value = Some(lhs ^ rhs);
                 let value = Count::_or_err(value);
                 return value;
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<Count> for Count {
+            type Output = Result<Count, Option<u8>>;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: Count,
+            ) -> Self::Output {
+                return <Count as BitXorRhs>::bitxor(self, rhs);
             }
         }
         impl<T> BitXorRhs for T
@@ -3716,6 +3833,17 @@ mod __count {
                 let value = Some(lhs ^ rhs);
                 let value = Count::_or_err(value);
                 return value;
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u8> for Count {
+            type Output = Result<Count, Option<u8>>;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitXorRhs>::bitxor(self, rhs);
             }
         }
         impl core::ops::Shl<usize> for Count {
@@ -3801,60 +3929,60 @@ mod __count {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for Count
+        impl PartialEq<u8> for Count
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_count(*rhs);
+                let rhs = <u8 as Seal>::conv_count(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for Count
+        impl PartialOrd<u8> for Count
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_count(*rhs);
+                let rhs = <u8 as Seal>::conv_count(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_count(*rhs);
+                return Self::raw(*self) < <u8 as Seal>::conv_count(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_count(*rhs);
+                return Self::raw(*self) <= <u8 as Seal>::conv_count(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_count(*rhs);
+                return Self::raw(*self) > <u8 as Seal>::conv_count(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_count(*rhs);
+                return Self::raw(*self) >= <u8 as Seal>::conv_count(*rhs);
             }
         }
         impl PartialOrd for Count {
@@ -5726,20 +5854,6 @@ mod __permille {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for Permille
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
@@ -5765,6 +5879,17 @@ mod __permille {
                     Some(value) => Permille::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Add<Permille> for Permille {
+            type Output = Result<Permille, Option<u16>>;
+            #[inline(always)]
+            fn add(
+                self,
+                rhs: Permille,
+            ) -> Self::Output {
+                return <Permille as AddRhs>::add(self, rhs);
             }
         }
         impl<T> AddRhs for T
@@ -5798,17 +5923,14 @@ mod __permille {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for Permille
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
+        impl core::ops::Add<u16> for Permille {
+            type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
-            fn sub(
+            fn add(
                 self,
-                rhs: T,
+                rhs: u16,
             ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                return <u16 as AddRhs>::add(self, rhs);
             }
         }
         impl SubRhs for Permille {
@@ -5836,6 +5958,17 @@ mod __permille {
                     Some(value) => Permille::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Permille> for Permille {
+            type Output = Result<Permille, Option<u16>>;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: Permille,
+            ) -> Self::Output {
+                return <Permille as SubRhs>::sub(self, rhs);
             }
         }
         impl<T> SubRhs for T
@@ -5869,17 +6002,14 @@ mod __permille {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for Permille
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
+        impl core::ops::Sub<u16> for Permille {
+            type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
-            fn mul(
+            fn sub(
                 self,
-                rhs: T,
+                rhs: u16,
             ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                return <u16 as SubRhs>::sub(self, rhs);
             }
         }
         impl MulRhs for Permille {
@@ -5907,6 +6037,17 @@ mod __permille {
                     Some(value) => Permille::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<Permille> for Permille {
+            type Output = Result<Permille, Option<u16>>;
+            #[inline(always)]
+            fn mul(
+                self,
+                rhs: Permille,
+            ) -> Self::Output {
+                return <Permille as MulRhs>::mul(self, rhs);
             }
         }
         impl<T> MulRhs for T
@@ -5940,17 +6081,14 @@ mod __permille {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for Permille
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
+        impl core::ops::Mul<u16> for Permille {
+            type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
-            fn div(
+            fn mul(
                 self,
-                rhs: T,
+                rhs: u16,
             ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                return <u16 as MulRhs>::mul(self, rhs);
             }
         }
         impl DivRhs for Permille {
@@ -5978,6 +6116,17 @@ mod __permille {
                     Some(value) => Permille::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Div<Permille> for Permille {
+            type Output = Result<Permille, Option<u16>>;
+            #[inline(always)]
+            fn div(
+                self,
+                rhs: Permille,
+            ) -> Self::Output {
+                return <Permille as DivRhs>::div(self, rhs);
             }
         }
         impl<T> DivRhs for T
@@ -6011,17 +6160,14 @@ mod __permille {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for Permille
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
+        impl core::ops::Div<u16> for Permille {
+            type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
-            fn rem(
+            fn div(
                 self,
-                rhs: T,
+                rhs: u16,
             ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                return <u16 as DivRhs>::div(self, rhs);
             }
         }
         impl RemRhs for Permille {
@@ -6049,6 +6195,17 @@ mod __permille {
                     Some(value) => Permille::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<Permille> for Permille {
+            type Output = Result<Permille, Option<u16>>;
+            #[inline(always)]
+            fn rem(
+                self,
+                rhs: Permille,
+            ) -> Self::Output {
+                return <Permille as RemRhs>::rem(self, rhs);
             }
         }
         impl<T> RemRhs for T
@@ -6082,17 +6239,14 @@ mod __permille {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitAnd<T> for Permille
-        where
-            T: BitAndRhs,
-        {
-            type Output = <T as BitAndRhs>::Output;
+        impl core::ops::Rem<u16> for Permille {
+            type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
-            fn bitand(
+            fn rem(
                 self,
-                rhs: T,
+                rhs: u16,
             ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                return <u16 as RemRhs>::rem(self, rhs);
             }
         }
         impl BitAndRhs for Permille {
@@ -6120,6 +6274,17 @@ mod __permille {
                     Some(value) => Permille::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<Permille> for Permille {
+            type Output = Result<Permille, Option<u16>>;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: Permille,
+            ) -> Self::Output {
+                return <Permille as BitAndRhs>::bitand(self, rhs);
             }
         }
         impl<T> BitAndRhs for T
@@ -6153,17 +6318,14 @@ mod __permille {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitOr<T> for Permille
-        where
-            T: BitOrRhs,
-        {
-            type Output = <T as BitOrRhs>::Output;
+        impl core::ops::BitAnd<u16> for Permille {
+            type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
-            fn bitor(
+            fn bitand(
                 self,
-                rhs: T,
+                rhs: u16,
             ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+                return <u16 as BitAndRhs>::bitand(self, rhs);
             }
         }
         impl BitOrRhs for Permille {
@@ -6191,6 +6353,17 @@ mod __permille {
                     Some(value) => Permille::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<Permille> for Permille {
+            type Output = Result<Permille, Option<u16>>;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: Permille,
+            ) -> Self::Output {
+                return <Permille as BitOrRhs>::bitor(self, rhs);
             }
         }
         impl<T> BitOrRhs for T
@@ -6224,17 +6397,14 @@ mod __permille {
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitXor<T> for Permille
-        where
-            T: BitXorRhs,
-        {
-            type Output = <T as BitXorRhs>::Output;
+        impl core::ops::BitOr<u16> for Permille {
+            type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
-            fn bitxor(
+            fn bitor(
                 self,
-                rhs: T,
+                rhs: u16,
             ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+                return <u16 as BitOrRhs>::bitor(self, rhs);
             }
         }
         impl BitXorRhs for Permille {
@@ -6262,6 +6432,17 @@ mod __permille {
                     Some(value) => Permille::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<Permille> for Permille {
+            type Output = Result<Permille, Option<u16>>;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: Permille,
+            ) -> Self::Output {
+                return <Permille as BitXorRhs>::bitxor(self, rhs);
             }
         }
         impl<T> BitXorRhs for T
@@ -6292,6 +6473,17 @@ mod __permille {
                     Some(value) => Permille::_make(value),
                     None => None,
                 };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u16> for Permille {
+            type Output = Result<Permille, Option<u16>>;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: u16,
+            ) -> Self::Output {
+                return <u16 as BitXorRhs>::bitxor(self, rhs);
             }
         }
         impl core::ops::Shl<usize> for Permille {
@@ -6377,60 +6569,60 @@ mod __permille {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for Permille
+        impl PartialEq<u16> for Permille
         where
-            T: Rel + Seal + Copy,
+            u16: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u16,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_permille(*rhs);
+                let rhs = <u16 as Seal>::conv_permille(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for Permille
+        impl PartialOrd<u16> for Permille
         where
-            T: Rel + Seal + Copy,
+            u16: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u16,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_permille(*rhs);
+                let rhs = <u16 as Seal>::conv_permille(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_permille(*rhs);
+                return Self::raw(*self) < <u16 as Seal>::conv_permille(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_permille(*rhs);
+                return Self::raw(*self) <= <u16 as Seal>::conv_permille(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_permille(*rhs);
+                return Self::raw(*self) > <u16 as Seal>::conv_permille(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_permille(*rhs);
+                return Self::raw(*self) >= <u16 as Seal>::conv_permille(*rhs);
             }
         }
         impl PartialOrd for Permille {
@@ -8950,21 +9142,6 @@ mod __strict {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for Strict
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for Strict {
             type Output = Strict;
             #[inline(always)]
@@ -9000,6 +9177,19 @@ mod __strict {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<Strict> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: Strict,
+            ) -> Self::Output {
+                return <Strict as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<Strict> for Strict {
             #[inline(always)]
             #[track_caller]
@@ -9049,32 +9239,27 @@ mod __strict {
                 };
             }
         }
-        impl<T> core::ops::AddAssign<T> for Strict
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Add<u8> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::AddAssign<u8> for Strict {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as AddRhs>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for Strict
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                *self = <u8 as AddRhs>::add(*self, rhs);
             }
         }
         impl SubRhs for Strict {
@@ -9115,6 +9300,19 @@ mod __strict {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Strict> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: Strict,
+            ) -> Self::Output {
+                return <Strict as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<Strict> for Strict {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -9167,33 +9365,28 @@ mod __strict {
                 };
             }
         }
-        impl<T> core::ops::SubAssign<T> for Strict
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Sub<u8> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::SubAssign<u8> for Strict {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for Strict
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                *self = <u8 as SubRhs>::sub(*self, rhs);
             }
         }
         impl MulRhs for Strict {
@@ -9232,6 +9425,19 @@ mod __strict {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<Strict> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: Strict,
+            ) -> Self::Output {
+                return <Strict as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<Strict> for Strict {
             #[inline(always)]
             #[track_caller]
@@ -9281,32 +9487,27 @@ mod __strict {
                 };
             }
         }
-        impl<T> core::ops::MulAssign<T> for Strict
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Mul<u8> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::MulAssign<u8> for Strict {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for Strict
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                *self = <u8 as MulRhs>::mul(*self, rhs);
             }
         }
         impl DivRhs for Strict {
@@ -9347,6 +9548,19 @@ mod __strict {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<Strict> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: Strict,
+            ) -> Self::Output {
+                return <Strict as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<Strict> for Strict {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -9399,33 +9613,28 @@ mod __strict {
                 };
             }
         }
-        impl<T> core::ops::DivAssign<T> for Strict
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Div<u8> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::DivAssign<u8> for Strict {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as DivRhs>::div(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for Strict
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                *self = <u8 as DivRhs>::div(*self, rhs);
             }
         }
         impl RemRhs for Strict {
@@ -9466,6 +9675,19 @@ mod __strict {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<Strict> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: Strict,
+            ) -> Self::Output {
+                return <Strict as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::RemAssign<Strict> for Strict {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -9518,33 +9740,28 @@ mod __strict {
                 };
             }
         }
-        impl<T> core::ops::RemAssign<T> for Strict
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Rem<u8> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<u8> for Strict {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitAnd<T> for Strict
-        where
-            T: BitAndRhs,
-        {
-            type Output = <T as BitAndRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                *self = <u8 as RemRhs>::rem(*self, rhs);
             }
         }
         impl BitAndRhs for Strict {
@@ -9578,6 +9795,19 @@ mod __strict {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<Strict> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: Strict,
+            ) -> Self::Output {
+                return <Strict as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<Strict> for Strict {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -9623,33 +9853,28 @@ mod __strict {
                 };
             }
         }
-        impl<T> core::ops::BitAndAssign<T> for Strict
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<u8> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAndAssign<u8> for Strict {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as BitAndRhs>::bitand(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitOr<T> for Strict
-        where
-            T: BitOrRhs,
-        {
-            type Output = <T as BitOrRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+                *self = <u8 as BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl BitOrRhs for Strict {
@@ -9681,6 +9906,19 @@ mod __strict {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<Strict> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: Strict,
+            ) -> Self::Output {
+                return <Strict as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<Strict> for Strict {
             #[inline(always)]
             #[track_caller]
@@ -9723,32 +9961,27 @@ mod __strict {
                 };
             }
         }
-        impl<T> core::ops::BitOrAssign<T> for Strict
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<u8> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOrAssign<u8> for Strict {
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as BitOrRhs>::bitor(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitXor<T> for Strict
-        where
-            T: BitXorRhs,
-        {
-            type Output = <T as BitXorRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+                *self = <u8 as BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl BitXorRhs for Strict {
@@ -9780,6 +10013,19 @@ mod __strict {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<Strict> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: Strict,
+            ) -> Self::Output {
+                return <Strict as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<Strict> for Strict {
             #[inline(always)]
             #[track_caller]
@@ -9822,17 +10068,27 @@ mod __strict {
                 };
             }
         }
-        impl<T> core::ops::BitXorAssign<T> for Strict
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u8> for Strict {
+            type Output = Strict;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXorAssign<u8> for Strict {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as BitXorRhs>::bitxor(*self, rhs);
+                *self = <u8 as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for Strict {
@@ -9985,60 +10241,60 @@ mod __strict {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for Strict
+        impl PartialEq<u8> for Strict
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_strict(*rhs);
+                let rhs = <u8 as Seal>::conv_strict(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for Strict
+        impl PartialOrd<u8> for Strict
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_strict(*rhs);
+                let rhs = <u8 as Seal>::conv_strict(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_strict(*rhs);
+                return Self::raw(*self) < <u8 as Seal>::conv_strict(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_strict(*rhs);
+                return Self::raw(*self) <= <u8 as Seal>::conv_strict(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_strict(*rhs);
+                return Self::raw(*self) > <u8 as Seal>::conv_strict(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_strict(*rhs);
+                return Self::raw(*self) >= <u8 as Seal>::conv_strict(*rhs);
             }
         }
         impl PartialOrd for Strict {
@@ -12134,21 +12390,6 @@ mod __lax {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for Lax
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for Lax {
             type Output = Lax;
             #[inline(always)]
@@ -12177,6 +12418,19 @@ mod __lax {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<Lax> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: Lax,
+            ) -> Self::Output {
+                return <Lax as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<Lax> for Lax {
             #[inline(always)]
             #[track_caller]
@@ -12218,32 +12472,27 @@ mod __lax {
                 };
             }
         }
-        impl<T> core::ops::AddAssign<T> for Lax
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Add<u8> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::AddAssign<u8> for Lax {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as AddRhs>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for Lax
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                *self = <u8 as AddRhs>::add(*self, rhs);
             }
         }
         impl SubRhs for Lax {
@@ -12275,6 +12524,19 @@ mod __lax {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Lax> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: Lax,
+            ) -> Self::Output {
+                return <Lax as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<Lax> for Lax {
             #[inline(always)]
             #[track_caller]
@@ -12317,32 +12579,27 @@ mod __lax {
                 };
             }
         }
-        impl<T> core::ops::SubAssign<T> for Lax
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Sub<u8> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::SubAssign<u8> for Lax {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for Lax
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                *self = <u8 as SubRhs>::sub(*self, rhs);
             }
         }
         impl MulRhs for Lax {
@@ -12373,6 +12630,19 @@ mod __lax {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<Lax> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: Lax,
+            ) -> Self::Output {
+                return <Lax as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<Lax> for Lax {
             #[inline(always)]
             #[track_caller]
@@ -12414,32 +12684,27 @@ mod __lax {
                 };
             }
         }
-        impl<T> core::ops::MulAssign<T> for Lax
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Mul<u8> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::MulAssign<u8> for Lax {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for Lax
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                *self = <u8 as MulRhs>::mul(*self, rhs);
             }
         }
         impl DivRhs for Lax {
@@ -12472,6 +12737,19 @@ mod __lax {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<Lax> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: Lax,
+            ) -> Self::Output {
+                return <Lax as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<Lax> for Lax {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -12516,33 +12794,28 @@ mod __lax {
                 };
             }
         }
-        impl<T> core::ops::DivAssign<T> for Lax
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Div<u8> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::DivAssign<u8> for Lax {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as DivRhs>::div(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for Lax
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                *self = <u8 as DivRhs>::div(*self, rhs);
             }
         }
         impl RemRhs for Lax {
@@ -12575,6 +12848,19 @@ mod __lax {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<Lax> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: Lax,
+            ) -> Self::Output {
+                return <Lax as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::RemAssign<Lax> for Lax {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -12619,32 +12905,28 @@ mod __lax {
                 };
             }
         }
-        impl<T> core::ops::RemAssign<T> for Lax
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Rem<u8> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<u8> for Lax {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitAnd<T> for Lax
-        where
-            T: BitAndRhs,
-        {
-            type Output = <T as BitAndRhs>::Output;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                *self = <u8 as RemRhs>::rem(*self, rhs);
             }
         }
         impl BitAndRhs for Lax {
@@ -12676,6 +12958,18 @@ mod __lax {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<Lax> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: Lax,
+            ) -> Self::Output {
+                return <Lax as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<Lax> for Lax {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -12718,32 +13012,26 @@ mod __lax {
                 };
             }
         }
-        impl<T> core::ops::BitAndAssign<T> for Lax
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<u8> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAndAssign<u8> for Lax {
             #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as BitAndRhs>::bitand(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitOr<T> for Lax
-        where
-            T: BitOrRhs,
-        {
-            type Output = <T as BitOrRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+                *self = <u8 as BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl BitOrRhs for Lax {
@@ -12774,6 +13062,19 @@ mod __lax {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<Lax> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: Lax,
+            ) -> Self::Output {
+                return <Lax as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<Lax> for Lax {
             #[inline(always)]
             #[track_caller]
@@ -12815,32 +13116,27 @@ mod __lax {
                 };
             }
         }
-        impl<T> core::ops::BitOrAssign<T> for Lax
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<u8> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOrAssign<u8> for Lax {
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as BitOrRhs>::bitor(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitXor<T> for Lax
-        where
-            T: BitXorRhs,
-        {
-            type Output = <T as BitXorRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+                *self = <u8 as BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl BitXorRhs for Lax {
@@ -12871,6 +13167,19 @@ mod __lax {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<Lax> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: Lax,
+            ) -> Self::Output {
+                return <Lax as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<Lax> for Lax {
             #[inline(always)]
             #[track_caller]
@@ -12912,17 +13221,27 @@ mod __lax {
                 };
             }
         }
-        impl<T> core::ops::BitXorAssign<T> for Lax
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u8> for Lax {
+            type Output = Lax;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXorAssign<u8> for Lax {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as BitXorRhs>::bitxor(*self, rhs);
+                *self = <u8 as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for Lax {
@@ -13027,60 +13346,60 @@ mod __lax {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for Lax
+        impl PartialEq<u8> for Lax
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_lax(*rhs);
+                let rhs = <u8 as Seal>::conv_lax(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for Lax
+        impl PartialOrd<u8> for Lax
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_lax(*rhs);
+                let rhs = <u8 as Seal>::conv_lax(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_lax(*rhs);
+                return Self::raw(*self) < <u8 as Seal>::conv_lax(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_lax(*rhs);
+                return Self::raw(*self) <= <u8 as Seal>::conv_lax(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_lax(*rhs);
+                return Self::raw(*self) > <u8 as Seal>::conv_lax(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_lax(*rhs);
+                return Self::raw(*self) >= <u8 as Seal>::conv_lax(*rhs);
             }
         }
         impl PartialOrd for Lax {

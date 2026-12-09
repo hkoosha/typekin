@@ -159,8 +159,8 @@ and Serde `with` functions, and use it through `#[serde(with = "...")]` on every
 - `stable`: `count`, `raw` (named `get` until ADR 0058), `try_from_count`, `try_make`, the `checked_*` forms, and the
   errors' `message()` are `const fn`, and the literal macro is generated. `nightly` adds `const impl` for the operators
   and their assignments, `From<Self> for Duration`, and the friend protocol with `of` (`const trait`; a `Make` friend's
-  conversion must then be const, as `Duration`'s own is). Comparisons, `Rel` included, stay non-const: core's
-  `Duration` comparisons are not `const`, and the derives are structural.
+  conversion must then be const, as `Duration`'s own is). Comparisons, `Rel` included, stay non-const: core's `Duration`
+  comparisons are not `const`, and the derives are structural.
 
 ### Unsupported keys
 
@@ -181,3 +181,8 @@ and Serde `with` functions, and use it through `#[serde(with = "...")]` on every
 - `LitMacro` gained `constructing_with`; integral and bitflag expansions are unchanged.
 - `Key::Unit` is a new key: every other family reports it as before (unknown attribute, or `packed`'s "does not
   support").
+
+## Amendment 2026-12-09: concrete comparison impls (ADR 0059)
+
+- `Rel` generates `PartialEq<R>` and `PartialOrd<R>` for each `Rel` friend `R`, bounded on `R: Copy`, instead of one
+  impl over every `T: Rel + Copy`.

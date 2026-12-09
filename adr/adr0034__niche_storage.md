@@ -716,11 +716,11 @@ costs two extra instructions under flip. A signed domain `-1000..=1000` with fli
   other storages.
 - **Requirements and precedence** (diagnostics at the flag, `niche storage needs …`): a domain that admits 0 at every
   pointer width (a domain without 0, or `with = non_zero`, already has `NonZero` storage: an error), that excludes a
-  value at every width, a private field, generated field access (no custom `_or_panic`), and no `Wrapping`
-  storage. An explicit `with = niche_storage` turns default enum storage off; beside an explicit `enum_storage`,
-  `narrow_storage` or `pattern_storage` it is an error (`Cfg::sole_storage`). `enforcement = lax` keeps it: lax's
-  guarded checks skip validation in release builds, but the write's `NonZero::new` still refuses the value that encodes
-  to 0. An explicit `with = as_ref_` is an error.
+  value at every width, a private field, generated field access (no custom `_or_panic`), and no `Wrapping` storage. An
+  explicit `with = niche_storage` turns default enum storage off; beside an explicit `enum_storage`, `narrow_storage` or
+  `pattern_storage` it is an error (`Cfg::sole_storage`). `enforcement = lax` keeps it: lax's guarded checks skip
+  validation in release builds, but the write's `NonZero::new` still refuses the value that encodes to 0. An explicit
+  `with = as_ref_` is an error.
 - **Bitflag value types** take it through `integral = [with = niche_storage]`.
 - **Tests.** `src/ztests/e2e/test_niche_storage.rs` (layout per encoding, the stored bits per encoding via `transmute`,
   round trips at the domain's edges and at the value moved onto 0, decoded operators, ordering, equality, `Hash`,

@@ -86,3 +86,9 @@ A type-wide output policy (`out_type`, now `produce`) cannot express "`A + B` an
 
 - Every wrapper dispatches through `{Op}Rhs`, facets or not, and each impl also holds `checked_op`'s body (ADR 0037).
 - `enforcement` and `unsafe_code` are wrapper-wide; facets reject them (ADR 0036, ADR 0039).
+
+## Amendment 2026-12-09: concrete operator impls (ADR 0059)
+
+- The std-operator impl is no longer one blanket impl per operator: each right-hand type of each slot gets its own
+  `impl Op<R> for W`, forwarding to `R`'s `{Op}Rhs` impl, and so does each assignment. A caller's own `Op<Other>` beside
+  the generated ones then compiles, also on a generic wrapper.

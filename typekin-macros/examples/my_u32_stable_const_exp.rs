@@ -1703,21 +1703,6 @@ mod __my_u32 {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for MyU32
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for MyU32 {
             type Output = MyU32;
             #[inline(always)]
@@ -1746,6 +1731,19 @@ mod __my_u32 {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<MyU32> for MyU32 {
             #[inline(always)]
             #[track_caller]
@@ -1787,32 +1785,27 @@ mod __my_u32 {
                 };
             }
         }
-        impl<T> core::ops::AddAssign<T> for MyU32
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Add<u32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::AddAssign<u32> for MyU32 {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as AddRhs>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for MyU32
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                *self = <u32 as AddRhs>::add(*self, rhs);
             }
         }
         impl SubRhs for MyU32 {
@@ -1843,6 +1836,19 @@ mod __my_u32 {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<MyU32> for MyU32 {
             #[inline(always)]
             #[track_caller]
@@ -1884,32 +1890,27 @@ mod __my_u32 {
                 };
             }
         }
-        impl<T> core::ops::SubAssign<T> for MyU32
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Sub<u32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::SubAssign<u32> for MyU32 {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for MyU32
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                *self = <u32 as SubRhs>::sub(*self, rhs);
             }
         }
         impl MulRhs for MyU32 {
@@ -1940,6 +1941,19 @@ mod __my_u32 {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<MyU32> for MyU32 {
             #[inline(always)]
             #[track_caller]
@@ -1981,32 +1995,27 @@ mod __my_u32 {
                 };
             }
         }
-        impl<T> core::ops::MulAssign<T> for MyU32
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Mul<u32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::MulAssign<u32> for MyU32 {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for MyU32
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                *self = <u32 as MulRhs>::mul(*self, rhs);
             }
         }
         impl DivRhs for MyU32 {
@@ -2037,6 +2046,19 @@ mod __my_u32 {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<MyU32> for MyU32 {
             #[inline(always)]
             #[track_caller]
@@ -2078,32 +2100,27 @@ mod __my_u32 {
                 };
             }
         }
-        impl<T> core::ops::DivAssign<T> for MyU32
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Div<u32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::DivAssign<u32> for MyU32 {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as DivRhs>::div(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for MyU32
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                *self = <u32 as DivRhs>::div(*self, rhs);
             }
         }
         impl RemRhs for MyU32 {
@@ -2134,6 +2151,19 @@ mod __my_u32 {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::RemAssign<MyU32> for MyU32 {
             #[inline(always)]
             #[track_caller]
@@ -2175,31 +2205,27 @@ mod __my_u32 {
                 };
             }
         }
-        impl<T> core::ops::RemAssign<T> for MyU32
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Rem<u32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<u32> for MyU32 {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitAnd<T> for MyU32
-        where
-            T: BitAndRhs,
-        {
-            type Output = <T as BitAndRhs>::Output;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                *self = <u32 as RemRhs>::rem(*self, rhs);
             }
         }
         impl BitAndRhs for MyU32 {
@@ -2216,6 +2242,18 @@ mod __my_u32 {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<MyU32> for MyU32 {
             #[inline(always)]
             fn bitand_assign(
@@ -2242,30 +2280,25 @@ mod __my_u32 {
                 return value;
             }
         }
-        impl<T> core::ops::BitAndAssign<T> for MyU32
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<u32> for MyU32 {
+            type Output = MyU32;
             #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as BitAndRhs>::bitand(*self, rhs);
+            fn bitand(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitAndRhs>::bitand(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitOr<T> for MyU32
-        where
-            T: BitOrRhs,
-        {
-            type Output = <T as BitOrRhs>::Output;
+        impl core::ops::BitAndAssign<u32> for MyU32 {
             #[inline(always)]
-            fn bitor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+            fn bitand_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl BitOrRhs for MyU32 {
@@ -2282,6 +2315,18 @@ mod __my_u32 {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<MyU32> for MyU32 {
             #[inline(always)]
             fn bitor_assign(
@@ -2308,30 +2353,25 @@ mod __my_u32 {
                 return value;
             }
         }
-        impl<T> core::ops::BitOrAssign<T> for MyU32
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<u32> for MyU32 {
+            type Output = MyU32;
             #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as BitOrRhs>::bitor(*self, rhs);
+            fn bitor(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitOrRhs>::bitor(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitXor<T> for MyU32
-        where
-            T: BitXorRhs,
-        {
-            type Output = <T as BitXorRhs>::Output;
+        impl core::ops::BitOrAssign<u32> for MyU32 {
             #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+            fn bitor_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl BitXorRhs for MyU32 {
@@ -2348,6 +2388,18 @@ mod __my_u32 {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<MyU32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: MyU32,
+            ) -> Self::Output {
+                return <MyU32 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<MyU32> for MyU32 {
             #[inline(always)]
             fn bitxor_assign(
@@ -2374,16 +2426,25 @@ mod __my_u32 {
                 return value;
             }
         }
-        impl<T> core::ops::BitXorAssign<T> for MyU32
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u32> for MyU32 {
+            type Output = MyU32;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXorAssign<u32> for MyU32 {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as BitXorRhs>::bitxor(*self, rhs);
+                *self = <u32 as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for MyU32 {
@@ -2485,60 +2546,60 @@ mod __my_u32 {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for MyU32
+        impl PartialEq<u32> for MyU32
         where
-            T: Rel + Seal + Copy,
+            u32: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_my_u32(*rhs);
+                let rhs = <u32 as Seal>::conv_my_u32(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for MyU32
+        impl PartialOrd<u32> for MyU32
         where
-            T: Rel + Seal + Copy,
+            u32: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_my_u32(*rhs);
+                let rhs = <u32 as Seal>::conv_my_u32(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_my_u32(*rhs);
+                return Self::raw(*self) < <u32 as Seal>::conv_my_u32(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_my_u32(*rhs);
+                return Self::raw(*self) <= <u32 as Seal>::conv_my_u32(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_my_u32(*rhs);
+                return Self::raw(*self) > <u32 as Seal>::conv_my_u32(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_my_u32(*rhs);
+                return Self::raw(*self) >= <u32 as Seal>::conv_my_u32(*rhs);
             }
         }
         impl PartialOrd for MyU32 {

@@ -304,3 +304,100 @@ pub(crate) const OUTGOING_MODE: ModeTagged<{ Mode::Outgoing }> =
         Ok(value) => value,
         Err(_) => panic!("valid generic value rejected"),
     };
+
+/// A sequence position without facets: typekin generates `-` between two
+/// positions, the caller adds and subtracts a shift by hand.
+#[typekin::integral(
+    profile = [circular, point],
+    tree = Flow { Upstream, Downstream },
+    produce = Self::into_shift(_) -> Shift<F>,
+)]
+pub(crate) struct Position<F: Flow>(u32);
+
+#[typekin::delta]
+pub(crate) struct Shift<F: Flow>(i32);
+
+impl<F: Flow> Position<F> {
+    fn into_shift(raw: u32) -> Shift<F> {
+        return Shift::make(raw as i32);
+    }
+}
+
+impl<F: Flow> core::ops::Add<Shift<F>> for Position<F> {
+    type Output = Self;
+
+    fn add(
+        self,
+        rhs: Shift<F>,
+    ) -> Self {
+        return Self::make(self.raw().wrapping_add(rhs.raw() as u32));
+    }
+}
+
+impl<F: Flow> core::ops::Sub<Shift<F>> for Position<F> {
+    type Output = Self;
+
+    fn sub(
+        self,
+        rhs: Shift<F>,
+    ) -> Self {
+        return Self::make(self.raw().wrapping_sub(rhs.raw() as u32));
+    }
+}
+
+/// A generic wrapper with a `Math` friend, whose generated `-=` takes the
+/// friend and whose generated `==` and `<` take itself and its primitive,
+/// beside the caller's `-`, `-=`, `==`, and `<` with a bonus.
+#[typekin::integral(friend = Self::step_raw(Step<F>) -> Math)]
+pub(crate) struct Tally<F: Flow>(u32);
+
+#[typekin::integral]
+pub(crate) struct Step<F: Flow>(u32);
+
+/// A right-hand type typekin does not know.
+#[derive(Clone, Copy)]
+pub(crate) struct Bonus<F: Flow>(pub(crate) u32, pub(crate) PhantomData<F>);
+
+impl<F: Flow> Tally<F> {
+    fn step_raw(step: Step<F>) -> u32 {
+        return step.raw();
+    }
+}
+
+impl<F: Flow> core::ops::Sub<Bonus<F>> for Tally<F> {
+    type Output = Self;
+
+    fn sub(
+        self,
+        rhs: Bonus<F>,
+    ) -> Self {
+        return Self::make(self.raw() - rhs.0);
+    }
+}
+
+impl<F: Flow> core::ops::SubAssign<Bonus<F>> for Tally<F> {
+    fn sub_assign(
+        &mut self,
+        rhs: Bonus<F>,
+    ) {
+        *self = *self - rhs;
+    }
+}
+
+impl<F: Flow> PartialEq<Bonus<F>> for Tally<F> {
+    fn eq(
+        &self,
+        rhs: &Bonus<F>,
+    ) -> bool {
+        return self.raw() == rhs.0;
+    }
+}
+
+impl<F: Flow> PartialOrd<Bonus<F>> for Tally<F> {
+    fn partial_cmp(
+        &self,
+        rhs: &Bonus<F>,
+    ) -> Option<core::cmp::Ordering> {
+        return self.raw().partial_cmp(&rhs.0);
+    }
+}

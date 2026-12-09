@@ -578,20 +578,6 @@ mod __position {
                 return f.debug_tuple("Position").field(&self.0).finish();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for Position
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
-            }
-        }
         impl SubRhs for Position {
             type Output = f32;
             #[inline(always)]
@@ -603,6 +589,17 @@ mod __position {
                 let rhs = Position::raw(rhs);
                 let value = lhs - rhs;
                 return value;
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Position> for Position {
+            type Output = f32;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: Position,
+            ) -> Self::Output {
+                return <Position as SubRhs>::sub(self, rhs);
             }
         }
         impl<T> SubRhs for T

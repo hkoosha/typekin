@@ -1615,72 +1615,75 @@ impl DurationMaker {
         };
     }
 
-    /// `PartialEq<T>` and `PartialOrd<T>` for every `Rel` friend `T`, by
-    /// its `Duration`, and on the left of each `Duration` friend.
+    /// `PartialEq<R>` and `PartialOrd<R>` for every `Rel` friend `R`, by
+    /// its `Duration`, one impl per friend (ADR 0059), and on the left of
+    /// each `Duration` friend.
     fn make_rel(&self) -> TokenStream {
-        if !any_friend_has(&self.cfg.friends, Capability::Rel) {
-            return TokenStream::new();
-        }
         let ty = &self.ty;
         let seal = self.names.get(DurationName::SealTrait);
-        let rel = self.names.get(DurationName::RelTrait);
         let conversion = self.names.get(DurationName::Conversion);
-        let duration_left = self
+        let friends = self
             .cfg
             .friends
             .iter()
-            .filter(|it| it.has(Capability::Rel) && is_duration(it.ty.path()))
-            .map(|_| {
+            .filter(|it| it.has(Capability::Rel))
+            .map(|friend| {
+                let rhs = friend.ty.path();
+                let duration_left = is_duration(rhs).then(|| {
+                    return quote! {
+                        impl ::core::cmp::PartialEq<#ty> for ::core::time::Duration {
+                            #[inline(always)]
+                            fn eq(&self, rhs: &#ty) -> bool {
+                                return *self == rhs.0;
+                            }
+                        }
+
+                        impl ::core::cmp::PartialOrd<#ty> for ::core::time::Duration {
+                            #[inline(always)]
+                            fn partial_cmp(
+                                &self,
+                                rhs: &#ty,
+                            ) -> ::core::option::Option<::core::cmp::Ordering> {
+                                return ::core::option::Option::Some(
+                                    ::core::cmp::Ord::cmp(self, &rhs.0),
+                                );
+                            }
+                        }
+                    };
+                });
                 return quote! {
-                    impl ::core::cmp::PartialEq<#ty> for ::core::time::Duration {
+                    impl ::core::cmp::PartialEq<#rhs> for #ty
+                    where
+                        #rhs: ::core::marker::Copy,
+                    {
                         #[inline(always)]
-                        fn eq(&self, rhs: &#ty) -> bool {
-                            return *self == rhs.0;
+                        fn eq(&self, rhs: &#rhs) -> bool {
+                            return self.0 == <#rhs as #seal>::#conversion(*rhs);
                         }
                     }
 
-                    impl ::core::cmp::PartialOrd<#ty> for ::core::time::Duration {
+                    impl ::core::cmp::PartialOrd<#rhs> for #ty
+                    where
+                        #rhs: ::core::marker::Copy,
+                    {
                         #[inline(always)]
                         fn partial_cmp(
                             &self,
-                            rhs: &#ty,
+                            rhs: &#rhs,
                         ) -> ::core::option::Option<::core::cmp::Ordering> {
+                            let rhs = <#rhs as #seal>::#conversion(*rhs);
                             return ::core::option::Option::Some(
-                                ::core::cmp::Ord::cmp(self, &rhs.0),
+                                ::core::cmp::Ord::cmp(&self.0, &rhs),
                             );
                         }
                     }
+
+                    #duration_left
                 };
             });
 
         return quote! {
-            impl<T> ::core::cmp::PartialEq<T> for #ty
-            where
-                T: #rel + ::core::marker::Copy,
-            {
-                #[inline(always)]
-                fn eq(&self, rhs: &T) -> bool {
-                    return self.0 == <T as #seal>::#conversion(*rhs);
-                }
-            }
-
-            impl<T> ::core::cmp::PartialOrd<T> for #ty
-            where
-                T: #rel + ::core::marker::Copy,
-            {
-                #[inline(always)]
-                fn partial_cmp(
-                    &self,
-                    rhs: &T,
-                ) -> ::core::option::Option<::core::cmp::Ordering> {
-                    let rhs = <T as #seal>::#conversion(*rhs);
-                    return ::core::option::Option::Some(
-                        ::core::cmp::Ord::cmp(&self.0, &rhs),
-                    );
-                }
-            }
-
-            #(#duration_left)*
+            #(#friends)*
         };
     }
 

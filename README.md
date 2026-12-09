@@ -342,12 +342,12 @@ pub struct Byte(u16);
 ```
 
 Sources are integral wrappers, bitflag value types, packed records, or primitive integers. Wrappers publish documented
-constants for the proof (`WITHIN_RAW`, `WITHIN_FORM`, `WITHIN_NO_FORM`, `WITHIN_TABLE`, `WITHIN_LAX`, and
-`within_read`) unless `without = within_source`, and the proof reads the value through `raw()`, which every wrapper
-has. `Within` converts through the raw value, so it takes no explicit conversion. It is the `typekin` marker plus the
-requirement that nothing is left to check. `valid` callbacks are opaque to the proof except for 8-bit sources, whose
-validation table rustc checks against the target's own validation. Generic targets prove where they are instantiated,
-so `cargo build`, not `cargo check`, reports their failures.
+constants for the proof (`WITHIN_RAW`, `WITHIN_FORM`, `WITHIN_NO_FORM`, `WITHIN_TABLE`, `WITHIN_LAX`, and `within_read`)
+unless `without = within_source`, and the proof reads the value through `raw()`, which every wrapper has. `Within`
+converts through the raw value, so it takes no explicit conversion. It is the `typekin` marker plus the requirement that
+nothing is left to check. `valid` callbacks are opaque to the proof except for 8-bit sources, whose validation table
+rustc checks against the target's own validation. Generic targets prove where they are instantiated, so `cargo build`,
+not `cargo check`, reports their failures.
 
 ## Hiding (`hide_in`)
 

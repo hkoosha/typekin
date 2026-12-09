@@ -97,8 +97,8 @@ rules.
 - Below `pub` the macro is a `macro_rules!` made path-addressable by a `use`; `pub` types export it with
   `#[macro_export]` under a mangled name and re-export it beside the type, because rustc rejects absolute paths to
   macro-expanded exports. The mangling hash is FNV-1a over the type name and its source location, so same-named `pub`
-  types in different modules don't collide at the crate root. With `lit_path`, ADR 0057 names the export after the
-  path and replaces the guard with a check beside the type.
+  types in different modules don't collide at the crate root. With `lit_path`, ADR 0057 names the export after the path
+  and replaces the guard with a check beside the type.
 
 - Without a macro, `try_make` in a `const` item stays available:
 

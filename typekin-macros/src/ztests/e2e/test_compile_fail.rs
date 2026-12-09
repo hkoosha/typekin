@@ -44,6 +44,11 @@ mod friends {
     fn integral_rejects_a_float_newtype_friend() {
         assert_rejected(&CHECKED, &FLOAT_FRIEND_OF_INTEGRAL);
     }
+
+    #[test]
+    fn integral_rejects_a_non_copy_rel_friend() {
+        assert_rejected(&CHECKED, &NON_COPY_REL_FRIEND);
+    }
 }
 
 #[cfg(test)]

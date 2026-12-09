@@ -96,12 +96,11 @@ that invariant, and mutation that can fail has to decide what happens to the val
   of `String`'s own message. This deviates from ADR 0035, which reuse existing rows for `strict` prechecks: no existing
   row describes an index.
 - **`typekin` friends**: `friend = typekin _(Source) -> Make`, where `Source` is a typekin text type, converts through
-  `Source::into_inner`. Every text type publishes `TEXT_VALUES` (its literal domain; `None` without
-  one, with `valid` callbacks, or under `lax`) and `TEXT_LAX`. The target's private
-  `__TYPEKIN_TEXT_IMPLIED_{n}`, evaluated by `cargo check`, is true when every source literal lies in the target's
-  literal domain; construction then skips validation, otherwise it validates and panics as before. A target with `valid`
-  callbacks is never implied. Errors: a `lax` source (fails to compile), `Self`, an explicit conversion, a friend
-  without `Make`.
+  `Source::into_inner`. Every text type publishes `TEXT_VALUES` (its literal domain; `None` without one, with `valid`
+  callbacks, or under `lax`) and `TEXT_LAX`. The target's private `__TYPEKIN_TEXT_IMPLIED_{n}`, evaluated by
+  `cargo check`, is true when every source literal lies in the target's literal domain; construction then skips
+  validation, otherwise it validates and panics as before. A target with `valid` callbacks is never implied. Errors: a
+  `lax` source (fails to compile), `Self`, an explicit conversion, a friend without `Make`.
 
 ## Amendment 2026-11-29: `Rel` rejected, checked edits without a closure
 

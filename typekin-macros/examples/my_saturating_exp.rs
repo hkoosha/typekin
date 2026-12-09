@@ -911,21 +911,6 @@ mod __volume {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for Volume
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
@@ -968,6 +953,19 @@ mod __volume {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<Volume> for Volume {
+            type Output = Volume;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: Volume,
+            ) -> Self::Output {
+                return <Volume as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<Volume> for Volume {
             #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -1024,35 +1022,6 @@ mod __volume {
                 };
             }
         }
-        impl<T> core::ops::AddAssign<T> for Volume
-        where
-            T: Math + Seal,
-        {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as AddRhs>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for Volume
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
-            }
-        }
         impl SubRhs for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
@@ -1095,6 +1064,19 @@ mod __volume {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Volume> for Volume {
+            type Output = Volume;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: Volume,
+            ) -> Self::Output {
+                return <Volume as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<Volume> for Volume {
             #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -1151,35 +1133,6 @@ mod __volume {
                 };
             }
         }
-        impl<T> core::ops::SubAssign<T> for Volume
-        where
-            T: Math + Seal,
-        {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for Volume
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
-            }
-        }
         impl MulRhs for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
@@ -1222,6 +1175,19 @@ mod __volume {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<Volume> for Volume {
+            type Output = Volume;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: Volume,
+            ) -> Self::Output {
+                return <Volume as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<Volume> for Volume {
             #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -1278,35 +1244,6 @@ mod __volume {
                 };
             }
         }
-        impl<T> core::ops::MulAssign<T> for Volume
-        where
-            T: Math + Seal,
-        {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for Volume
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
-            }
-        }
         impl DivRhs for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
@@ -1349,6 +1286,19 @@ mod __volume {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<Volume> for Volume {
+            type Output = Volume;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: Volume,
+            ) -> Self::Output {
+                return <Volume as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<Volume> for Volume {
             #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -1403,20 +1353,6 @@ mod __volume {
                     Some(value) => Volume::_make(value),
                     None => None,
                 };
-            }
-        }
-        impl<T> core::ops::DivAssign<T> for Volume
-        where
-            T: Math + Seal,
-        {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as DivRhs>::div(*self, rhs);
             }
         }
         impl core::fmt::Binary for Volume {
@@ -2409,21 +2345,6 @@ mod __balance {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for Balance
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
@@ -2466,6 +2387,19 @@ mod __balance {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<Balance> for Balance {
+            type Output = Balance;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: Balance,
+            ) -> Self::Output {
+                return <Balance as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<Balance> for Balance {
             #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2522,35 +2456,6 @@ mod __balance {
                 };
             }
         }
-        impl<T> core::ops::AddAssign<T> for Balance
-        where
-            T: Math + Seal,
-        {
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as AddRhs>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for Balance
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
-            }
-        }
         impl SubRhs for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
@@ -2593,6 +2498,19 @@ mod __balance {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Balance> for Balance {
+            type Output = Balance;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: Balance,
+            ) -> Self::Output {
+                return <Balance as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<Balance> for Balance {
             #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2649,35 +2567,6 @@ mod __balance {
                 };
             }
         }
-        impl<T> core::ops::SubAssign<T> for Balance
-        where
-            T: Math + Seal,
-        {
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for Balance
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
-            }
-        }
         impl MulRhs for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
@@ -2720,6 +2609,19 @@ mod __balance {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<Balance> for Balance {
+            type Output = Balance;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: Balance,
+            ) -> Self::Output {
+                return <Balance as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<Balance> for Balance {
             #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2776,35 +2678,6 @@ mod __balance {
                 };
             }
         }
-        impl<T> core::ops::MulAssign<T> for Balance
-        where
-            T: Math + Seal,
-        {
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for Balance
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
-            }
-        }
         impl DivRhs for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
@@ -2848,6 +2721,19 @@ mod __balance {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<Balance> for Balance {
+            type Output = Balance;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: Balance,
+            ) -> Self::Output {
+                return <Balance as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<Balance> for Balance {
             #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2903,20 +2789,6 @@ mod __balance {
                     Some(value) => Balance::_make_proven(value),
                     None => None,
                 };
-            }
-        }
-        impl<T> core::ops::DivAssign<T> for Balance
-        where
-            T: Math + Seal,
-        {
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as DivRhs>::div(*self, rhs);
             }
         }
         impl core::ops::Neg for Balance {

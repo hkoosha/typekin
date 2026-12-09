@@ -429,28 +429,28 @@ mod __timeout {
                 return <T as Make>::try_make(it);
             }
         }
-        impl<T> PartialEq<T> for Timeout
+        impl PartialEq<Duration> for Timeout
         where
-            T: Rel + Copy,
+            Duration: Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &Duration,
             ) -> bool {
-                return self.0 == <T as Seal>::conv_timeout(*rhs);
+                return self.0 == <Duration as Seal>::conv_timeout(*rhs);
             }
         }
-        impl<T> PartialOrd<T> for Timeout
+        impl PartialOrd<Duration> for Timeout
         where
-            T: Rel + Copy,
+            Duration: Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &Duration,
             ) -> Option<core::cmp::Ordering> {
-                let rhs = <T as Seal>::conv_timeout(*rhs);
+                let rhs = <Duration as Seal>::conv_timeout(*rhs);
                 return Some(Ord::cmp(&self.0, &rhs));
             }
         }

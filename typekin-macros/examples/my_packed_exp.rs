@@ -2416,21 +2416,6 @@ mod __page_id {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for PageId
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for PageId {
             type Output = PageId;
             #[inline(always)]
@@ -2461,6 +2446,19 @@ mod __page_id {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<PageId> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<PageId> for PageId {
             #[inline(always)]
             #[track_caller]
@@ -2504,32 +2502,27 @@ mod __page_id {
                 };
             }
         }
-        impl<T> core::ops::AddAssign<T> for PageId
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Add<u8> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::AddAssign<u8> for PageId {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as AddRhs>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for PageId
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                *self = <u8 as AddRhs>::add(*self, rhs);
             }
         }
         impl SubRhs for PageId {
@@ -2561,6 +2554,19 @@ mod __page_id {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<PageId> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<PageId> for PageId {
             #[inline(always)]
             #[track_caller]
@@ -2603,32 +2609,27 @@ mod __page_id {
                 };
             }
         }
-        impl<T> core::ops::SubAssign<T> for PageId
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Sub<u8> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::SubAssign<u8> for PageId {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for PageId
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                *self = <u8 as SubRhs>::sub(*self, rhs);
             }
         }
         impl MulRhs for PageId {
@@ -2661,6 +2662,19 @@ mod __page_id {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<PageId> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<PageId> for PageId {
             #[inline(always)]
             #[track_caller]
@@ -2703,32 +2717,27 @@ mod __page_id {
                 };
             }
         }
-        impl<T> core::ops::MulAssign<T> for PageId
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Mul<u8> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::MulAssign<u8> for PageId {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for PageId
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                *self = <u8 as MulRhs>::mul(*self, rhs);
             }
         }
         impl DivRhs for PageId {
@@ -2760,6 +2769,19 @@ mod __page_id {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<PageId> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<PageId> for PageId {
             #[inline(always)]
             #[track_caller]
@@ -2802,32 +2824,27 @@ mod __page_id {
                 };
             }
         }
-        impl<T> core::ops::DivAssign<T> for PageId
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Div<u8> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::DivAssign<u8> for PageId {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as DivRhs>::div(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for PageId
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                *self = <u8 as DivRhs>::div(*self, rhs);
             }
         }
         impl RemRhs for PageId {
@@ -2859,6 +2876,19 @@ mod __page_id {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<PageId> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::RemAssign<PageId> for PageId {
             #[inline(always)]
             #[track_caller]
@@ -2901,32 +2931,27 @@ mod __page_id {
                 };
             }
         }
-        impl<T> core::ops::RemAssign<T> for PageId
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Rem<u8> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<u8> for PageId {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitAnd<T> for PageId
-        where
-            T: BitAndRhs,
-        {
-            type Output = <T as BitAndRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                *self = <u8 as RemRhs>::rem(*self, rhs);
             }
         }
         impl BitAndRhs for PageId {
@@ -2958,6 +2983,19 @@ mod __page_id {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<PageId> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<PageId> for PageId {
             #[inline(always)]
             #[track_caller]
@@ -3000,32 +3038,27 @@ mod __page_id {
                 };
             }
         }
-        impl<T> core::ops::BitAndAssign<T> for PageId
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<u8> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAndAssign<u8> for PageId {
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as BitAndRhs>::bitand(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitOr<T> for PageId
-        where
-            T: BitOrRhs,
-        {
-            type Output = <T as BitOrRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+                *self = <u8 as BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl BitOrRhs for PageId {
@@ -3059,6 +3092,19 @@ mod __page_id {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<PageId> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<PageId> for PageId {
             #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -3104,33 +3150,28 @@ mod __page_id {
                 };
             }
         }
-        impl<T> core::ops::BitOrAssign<T> for PageId
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<u8> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOrAssign<u8> for PageId {
             #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as BitOrRhs>::bitor(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitXor<T> for PageId
-        where
-            T: BitXorRhs,
-        {
-            type Output = <T as BitXorRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+                *self = <u8 as BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl BitXorRhs for PageId {
@@ -3162,6 +3203,19 @@ mod __page_id {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<PageId> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<PageId> for PageId {
             #[inline(always)]
             #[track_caller]
@@ -3204,17 +3258,27 @@ mod __page_id {
                 };
             }
         }
-        impl<T> core::ops::BitXorAssign<T> for PageId
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u8> for PageId {
+            type Output = PageId;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXorAssign<u8> for PageId {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as BitXorRhs>::bitxor(*self, rhs);
+                *self = <u8 as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for PageId {
@@ -3317,60 +3381,60 @@ mod __page_id {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for PageId
+        impl PartialEq<u8> for PageId
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_page_id(*rhs);
+                let rhs = <u8 as Seal>::conv_page_id(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for PageId
+        impl PartialOrd<u8> for PageId
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_page_id(*rhs);
+                let rhs = <u8 as Seal>::conv_page_id(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_page_id(*rhs);
+                return Self::raw(*self) < <u8 as Seal>::conv_page_id(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_page_id(*rhs);
+                return Self::raw(*self) <= <u8 as Seal>::conv_page_id(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_page_id(*rhs);
+                return Self::raw(*self) > <u8 as Seal>::conv_page_id(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_page_id(*rhs);
+                return Self::raw(*self) >= <u8 as Seal>::conv_page_id(*rhs);
             }
         }
         impl PartialOrd for PageId {
@@ -5724,21 +5788,6 @@ mod __version {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for Version
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for Version {
             type Output = Version;
             #[inline(always)]
@@ -5768,6 +5817,19 @@ mod __version {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<Version> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: Version,
+            ) -> Self::Output {
+                return <Version as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<Version> for Version {
             #[inline(always)]
             #[track_caller]
@@ -5810,32 +5872,27 @@ mod __version {
                 };
             }
         }
-        impl<T> core::ops::AddAssign<T> for Version
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Add<u8> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::AddAssign<u8> for Version {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as AddRhs>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for Version
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                *self = <u8 as AddRhs>::add(*self, rhs);
             }
         }
         impl SubRhs for Version {
@@ -5868,6 +5925,19 @@ mod __version {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Version> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: Version,
+            ) -> Self::Output {
+                return <Version as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<Version> for Version {
             #[inline(always)]
             #[track_caller]
@@ -5911,32 +5981,27 @@ mod __version {
                 };
             }
         }
-        impl<T> core::ops::SubAssign<T> for Version
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Sub<u8> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::SubAssign<u8> for Version {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for Version
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                *self = <u8 as SubRhs>::sub(*self, rhs);
             }
         }
         impl MulRhs for Version {
@@ -5968,6 +6033,19 @@ mod __version {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<Version> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: Version,
+            ) -> Self::Output {
+                return <Version as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<Version> for Version {
             #[inline(always)]
             #[track_caller]
@@ -6010,32 +6088,27 @@ mod __version {
                 };
             }
         }
-        impl<T> core::ops::MulAssign<T> for Version
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Mul<u8> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::MulAssign<u8> for Version {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for Version
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                *self = <u8 as MulRhs>::mul(*self, rhs);
             }
         }
         impl DivRhs for Version {
@@ -6069,6 +6142,19 @@ mod __version {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<Version> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: Version,
+            ) -> Self::Output {
+                return <Version as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<Version> for Version {
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -6114,33 +6200,28 @@ mod __version {
                 };
             }
         }
-        impl<T> core::ops::DivAssign<T> for Version
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Div<u8> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::DivAssign<u8> for Version {
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as DivRhs>::div(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for Version
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                *self = <u8 as DivRhs>::div(*self, rhs);
             }
         }
         impl RemRhs for Version {
@@ -6174,6 +6255,19 @@ mod __version {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<Version> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: Version,
+            ) -> Self::Output {
+                return <Version as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::RemAssign<Version> for Version {
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -6219,33 +6313,28 @@ mod __version {
                 };
             }
         }
-        impl<T> core::ops::RemAssign<T> for Version
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Rem<u8> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<u8> for Version {
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitAnd<T> for Version
-        where
-            T: BitAndRhs,
-        {
-            type Output = <T as BitAndRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                *self = <u8 as RemRhs>::rem(*self, rhs);
             }
         }
         impl BitAndRhs for Version {
@@ -6279,6 +6368,19 @@ mod __version {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<Version> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: Version,
+            ) -> Self::Output {
+                return <Version as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<Version> for Version {
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -6324,33 +6426,28 @@ mod __version {
                 };
             }
         }
-        impl<T> core::ops::BitAndAssign<T> for Version
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<u8> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAndAssign<u8> for Version {
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as BitAndRhs>::bitand(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitOr<T> for Version
-        where
-            T: BitOrRhs,
-        {
-            type Output = <T as BitOrRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+                *self = <u8 as BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl BitOrRhs for Version {
@@ -6384,6 +6481,19 @@ mod __version {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<Version> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: Version,
+            ) -> Self::Output {
+                return <Version as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<Version> for Version {
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -6427,32 +6537,27 @@ mod __version {
                 };
             }
         }
-        impl<T> core::ops::BitOrAssign<T> for Version
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<u8> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOrAssign<u8> for Version {
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as BitOrRhs>::bitor(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitXor<T> for Version
-        where
-            T: BitXorRhs,
-        {
-            type Output = <T as BitXorRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+                *self = <u8 as BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl BitXorRhs for Version {
@@ -6486,6 +6591,19 @@ mod __version {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<Version> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: Version,
+            ) -> Self::Output {
+                return <Version as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<Version> for Version {
             #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -6529,17 +6647,27 @@ mod __version {
                 };
             }
         }
-        impl<T> core::ops::BitXorAssign<T> for Version
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u8> for Version {
+            type Output = Version;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXorAssign<u8> for Version {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as BitXorRhs>::bitxor(*self, rhs);
+                *self = <u8 as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for Version {
@@ -6644,60 +6772,60 @@ mod __version {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for Version
+        impl PartialEq<u8> for Version
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_version(*rhs);
+                let rhs = <u8 as Seal>::conv_version(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for Version
+        impl PartialOrd<u8> for Version
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_version(*rhs);
+                let rhs = <u8 as Seal>::conv_version(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_version(*rhs);
+                return Self::raw(*self) < <u8 as Seal>::conv_version(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_version(*rhs);
+                return Self::raw(*self) <= <u8 as Seal>::conv_version(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_version(*rhs);
+                return Self::raw(*self) > <u8 as Seal>::conv_version(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_version(*rhs);
+                return Self::raw(*self) >= <u8 as Seal>::conv_version(*rhs);
             }
         }
         impl PartialOrd for Version {
@@ -8383,21 +8511,6 @@ mod __page_state {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for PageStateValue
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for PageStateValue {
             type Output = PageStateValue;
             #[inline(always)]
@@ -8426,6 +8539,19 @@ mod __page_state {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<PageStateValue> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                return <PageStateValue as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<PageStateValue> for PageStateValue {
             #[inline(always)]
             #[track_caller]
@@ -8467,32 +8593,27 @@ mod __page_state {
                 };
             }
         }
-        impl<T> core::ops::AddAssign<T> for PageStateValue
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Add<u8> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::AddAssign<u8> for PageStateValue {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as AddRhs>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for PageStateValue
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                *self = <u8 as AddRhs>::add(*self, rhs);
             }
         }
         impl SubRhs for PageStateValue {
@@ -8523,6 +8644,19 @@ mod __page_state {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<PageStateValue> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                return <PageStateValue as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<PageStateValue> for PageStateValue {
             #[inline(always)]
             #[track_caller]
@@ -8564,32 +8698,27 @@ mod __page_state {
                 };
             }
         }
-        impl<T> core::ops::SubAssign<T> for PageStateValue
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Sub<u8> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::SubAssign<u8> for PageStateValue {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for PageStateValue
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                *self = <u8 as SubRhs>::sub(*self, rhs);
             }
         }
         impl MulRhs for PageStateValue {
@@ -8620,6 +8749,19 @@ mod __page_state {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<PageStateValue> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                return <PageStateValue as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<PageStateValue> for PageStateValue {
             #[inline(always)]
             #[track_caller]
@@ -8661,32 +8803,27 @@ mod __page_state {
                 };
             }
         }
-        impl<T> core::ops::MulAssign<T> for PageStateValue
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Mul<u8> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::MulAssign<u8> for PageStateValue {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for PageStateValue
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                *self = <u8 as MulRhs>::mul(*self, rhs);
             }
         }
         impl DivRhs for PageStateValue {
@@ -8717,6 +8854,19 @@ mod __page_state {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<PageStateValue> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                return <PageStateValue as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<PageStateValue> for PageStateValue {
             #[inline(always)]
             #[track_caller]
@@ -8758,32 +8908,27 @@ mod __page_state {
                 };
             }
         }
-        impl<T> core::ops::DivAssign<T> for PageStateValue
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Div<u8> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::DivAssign<u8> for PageStateValue {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as DivRhs>::div(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for PageStateValue
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                *self = <u8 as DivRhs>::div(*self, rhs);
             }
         }
         impl RemRhs for PageStateValue {
@@ -8814,6 +8959,19 @@ mod __page_state {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<PageStateValue> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                return <PageStateValue as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::RemAssign<PageStateValue> for PageStateValue {
             #[inline(always)]
             #[track_caller]
@@ -8855,31 +9013,27 @@ mod __page_state {
                 };
             }
         }
-        impl<T> core::ops::RemAssign<T> for PageStateValue
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Rem<u8> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<u8> for PageStateValue {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: u8,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitAnd<T> for PageStateValue
-        where
-            T: BitAndRhs,
-        {
-            type Output = <T as BitAndRhs>::Output;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                *self = <u8 as RemRhs>::rem(*self, rhs);
             }
         }
         impl BitAndRhs for PageStateValue {
@@ -8896,6 +9050,18 @@ mod __page_state {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<PageStateValue> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                return <PageStateValue as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<PageStateValue> for PageStateValue {
             #[inline(always)]
             fn bitand_assign(
@@ -8922,30 +9088,46 @@ mod __page_state {
                 return value;
             }
         }
-        impl<T> core::ops::BitAndAssign<T> for PageStateValue
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<PageState> for PageStateValue {
+            type Output = PageStateValue;
             #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as BitAndRhs>::bitand(*self, rhs);
+            fn bitand(
+                self,
+                rhs: PageState,
+            ) -> Self::Output {
+                return <PageState as BitAndRhs>::bitand(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitOr<T> for PageStateValue
-        where
-            T: BitOrRhs,
-        {
-            type Output = <T as BitOrRhs>::Output;
+        impl core::ops::BitAnd<u8> for PageStateValue {
+            type Output = PageStateValue;
             #[inline(always)]
-            fn bitor(
+            fn bitand(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+                return <u8 as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAndAssign<PageState> for PageStateValue {
+            #[inline(always)]
+            fn bitand_assign(
+                &mut self,
+                rhs: PageState,
+            ) {
+                *self = <PageState as BitAndRhs>::bitand(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAndAssign<u8> for PageStateValue {
+            #[inline(always)]
+            fn bitand_assign(
+                &mut self,
+                rhs: u8,
+            ) {
+                *self = <u8 as BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl BitOrRhs for PageStateValue {
@@ -8962,6 +9144,18 @@ mod __page_state {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<PageStateValue> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                return <PageStateValue as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<PageStateValue> for PageStateValue {
             #[inline(always)]
             fn bitor_assign(
@@ -8988,30 +9182,46 @@ mod __page_state {
                 return value;
             }
         }
-        impl<T> core::ops::BitOrAssign<T> for PageStateValue
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<PageState> for PageStateValue {
+            type Output = PageStateValue;
             #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as BitOrRhs>::bitor(*self, rhs);
+            fn bitor(
+                self,
+                rhs: PageState,
+            ) -> Self::Output {
+                return <PageState as BitOrRhs>::bitor(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitXor<T> for PageStateValue
-        where
-            T: BitXorRhs,
-        {
-            type Output = <T as BitXorRhs>::Output;
+        impl core::ops::BitOr<u8> for PageStateValue {
+            type Output = PageStateValue;
             #[inline(always)]
-            fn bitxor(
+            fn bitor(
                 self,
-                rhs: T,
+                rhs: u8,
             ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+                return <u8 as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOrAssign<PageState> for PageStateValue {
+            #[inline(always)]
+            fn bitor_assign(
+                &mut self,
+                rhs: PageState,
+            ) {
+                *self = <PageState as BitOrRhs>::bitor(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOrAssign<u8> for PageStateValue {
+            #[inline(always)]
+            fn bitor_assign(
+                &mut self,
+                rhs: u8,
+            ) {
+                *self = <u8 as BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl BitXorRhs for PageStateValue {
@@ -9028,6 +9238,18 @@ mod __page_state {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<PageStateValue> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: PageStateValue,
+            ) -> Self::Output {
+                return <PageStateValue as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<PageStateValue> for PageStateValue {
             #[inline(always)]
             fn bitxor_assign(
@@ -9054,16 +9276,46 @@ mod __page_state {
                 return value;
             }
         }
-        impl<T> core::ops::BitXorAssign<T> for PageStateValue
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<PageState> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: PageState,
+            ) -> Self::Output {
+                return <PageState as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u8> for PageStateValue {
+            type Output = PageStateValue;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXorAssign<PageState> for PageStateValue {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                rhs: T,
+                rhs: PageState,
             ) {
-                *self = <T as BitXorRhs>::bitxor(*self, rhs);
+                *self = <PageState as BitXorRhs>::bitxor(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXorAssign<u8> for PageStateValue {
+            #[inline(always)]
+            fn bitxor_assign(
+                &mut self,
+                rhs: u8,
+            ) {
+                *self = <u8 as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for PageStateValue {
@@ -9156,60 +9408,64 @@ mod __page_state {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for PageStateValue
+        impl PartialEq<u8> for PageStateValue
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_page_state_value(*rhs);
+                let rhs = <u8 as Seal>::conv_page_state_value(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for PageStateValue
+        impl PartialOrd<u8> for PageStateValue
         where
-            T: Rel + Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_page_state_value(*rhs);
+                let rhs = <u8 as Seal>::conv_page_state_value(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_page_state_value(*rhs);
+                return Self::raw(*self)
+                    < <u8 as Seal>::conv_page_state_value(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_page_state_value(*rhs);
+                return Self::raw(*self)
+                    <= <u8 as Seal>::conv_page_state_value(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_page_state_value(*rhs);
+                return Self::raw(*self)
+                    > <u8 as Seal>::conv_page_state_value(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_page_state_value(*rhs);
+                return Self::raw(*self)
+                    >= <u8 as Seal>::conv_page_state_value(*rhs);
             }
         }
         impl PartialOrd for PageStateValue {

@@ -666,20 +666,6 @@ mod __seq_point {
             }
         }
         impl<D: Direction> Eq for SeqPoint<D> {}
-        #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Add<T> for SeqPoint<D>
-        where
-            T: AddRhs<D>,
-        {
-            type Output = <T as AddRhs<D>>::Output;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs<D>>::add(self, rhs);
-            }
-        }
         impl<D: Direction> AddRhs<D> for SeqOffset<D> {
             type Output = SeqPoint<D>;
             #[inline(always)]
@@ -694,6 +680,18 @@ mod __seq_point {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Add<SeqOffset<D>> for SeqPoint<D> {
+            type Output = SeqPoint<D>;
+            #[inline(always)]
+            fn add(
+                self,
+                rhs: SeqOffset<D>,
+            ) -> Self::Output {
+                return <SeqOffset<D> as AddRhs<D>>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl<D: Direction> core::ops::AddAssign<SeqOffset<D>> for SeqPoint<D> {
             #[inline(always)]
             fn add_assign(
@@ -701,20 +699,6 @@ mod __seq_point {
                 rhs: SeqOffset<D>,
             ) {
                 *self = <SeqOffset<D> as AddRhs<D>>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Sub<T> for SeqPoint<D>
-        where
-            T: SubRhs<D>,
-        {
-            type Output = <T as SubRhs<D>>::Output;
-            #[inline(always)]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs<D>>::sub(self, rhs);
             }
         }
         impl<D: Direction> SubRhs<D> for SeqPoint<D> {
@@ -730,6 +714,17 @@ mod __seq_point {
                 return <SeqPoint<D>>::into_offset(value);
             }
         }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Sub<SeqPoint<D>> for SeqPoint<D> {
+            type Output = SeqOffset<D>;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: SeqPoint<D>,
+            ) -> Self::Output {
+                return <SeqPoint<D> as SubRhs<D>>::sub(self, rhs);
+            }
+        }
         impl<D: Direction> SubRhs<D> for SeqOffset<D> {
             type Output = SeqPoint<D>;
             #[inline(always)]
@@ -742,6 +737,17 @@ mod __seq_point {
                 let value = lhs.wrapping_sub(rhs);
                 let value = <SeqPoint<D>>::_or_panic(value);
                 return value;
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Sub<SeqOffset<D>> for SeqPoint<D> {
+            type Output = SeqPoint<D>;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: SeqOffset<D>,
+            ) -> Self::Output {
+                return <SeqOffset<D> as SubRhs<D>>::sub(self, rhs);
             }
         }
         impl<D: Direction> core::fmt::Binary for SeqPoint<D> {
@@ -784,17 +790,17 @@ mod __seq_point {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<D: Direction, T> PartialEq<T> for SeqPoint<D>
+        impl<D: Direction> PartialEq<SeqPoint<D>> for SeqPoint<D>
         where
-            T: Rel<D> + Seal<D> + Copy,
+            SeqPoint<D>: Seal<D> + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &SeqPoint<D>,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <T as Seal<D>>::conv_seq_point(*rhs);
+                let rhs = <SeqPoint<D> as Seal<D>>::conv_seq_point(*rhs);
                 return lhs == rhs;
             }
         }
@@ -1441,20 +1447,6 @@ mod __seq_offset {
             }
         }
         impl<D: Direction> Eq for SeqOffset<D> {}
-        #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Add<T> for SeqOffset<D>
-        where
-            T: AddRhs<D>,
-        {
-            type Output = <T as AddRhs<D>>::Output;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs<D>>::add(self, rhs);
-            }
-        }
         impl<D: Direction, T> AddRhs<D> for T
         where
             T: Math<D> + Seal<D>,
@@ -1472,30 +1464,25 @@ mod __seq_offset {
                 return value;
             }
         }
-        impl<D: Direction, T> core::ops::AddAssign<T> for SeqOffset<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Add<SeqOffset<D>> for SeqOffset<D> {
+            type Output = SeqOffset<D>;
             #[inline(always)]
-            fn add_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as AddRhs<D>>::add(*self, rhs);
+            fn add(
+                self,
+                rhs: SeqOffset<D>,
+            ) -> Self::Output {
+                return <SeqOffset<D> as AddRhs<D>>::add(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Sub<T> for SeqOffset<D>
-        where
-            T: SubRhs<D>,
-        {
-            type Output = <T as SubRhs<D>>::Output;
+        impl<D: Direction> core::ops::AddAssign<SeqOffset<D>> for SeqOffset<D> {
             #[inline(always)]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs<D>>::sub(self, rhs);
+            fn add_assign(
+                &mut self,
+                rhs: SeqOffset<D>,
+            ) {
+                *self = <SeqOffset<D> as AddRhs<D>>::add(*self, rhs);
             }
         }
         impl<D: Direction, T> SubRhs<D> for T
@@ -1515,16 +1502,25 @@ mod __seq_offset {
                 return value;
             }
         }
-        impl<D: Direction, T> core::ops::SubAssign<T> for SeqOffset<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Sub<SeqOffset<D>> for SeqOffset<D> {
+            type Output = SeqOffset<D>;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: SeqOffset<D>,
+            ) -> Self::Output {
+                return <SeqOffset<D> as SubRhs<D>>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::SubAssign<SeqOffset<D>> for SeqOffset<D> {
             #[inline(always)]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: SeqOffset<D>,
             ) {
-                *self = <T as SubRhs<D>>::sub(*self, rhs);
+                *self = <SeqOffset<D> as SubRhs<D>>::sub(*self, rhs);
             }
         }
         impl<D: Direction> core::ops::Neg for SeqOffset<D> {
@@ -1576,17 +1572,17 @@ mod __seq_offset {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<D: Direction, T> PartialEq<T> for SeqOffset<D>
+        impl<D: Direction> PartialEq<SeqOffset<D>> for SeqOffset<D>
         where
-            T: Rel<D> + Seal<D> + Copy,
+            SeqOffset<D>: Seal<D> + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &SeqOffset<D>,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <T as Seal<D>>::conv_seq_offset(*rhs);
+                let rhs = <SeqOffset<D> as Seal<D>>::conv_seq_offset(*rhs);
                 return lhs == rhs;
             }
         }
@@ -3214,20 +3210,6 @@ mod __wrapping_counter {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for WrappingCounter
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for WrappingCounter {
             type Output = WrappingCounter;
             #[inline(always)]
@@ -3243,6 +3225,18 @@ mod __wrapping_counter {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<WrappingCounter> for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn add(
+                self,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                return <WrappingCounter as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<WrappingCounter> for WrappingCounter {
             #[inline(always)]
             fn add_assign(
@@ -3270,30 +3264,25 @@ mod __wrapping_counter {
                 return value;
             }
         }
-        impl<T> core::ops::AddAssign<T> for WrappingCounter
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Add<u32> for WrappingCounter {
+            type Output = WrappingCounter;
             #[inline(always)]
-            fn add_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as AddRhs>::add(*self, rhs);
+            fn add(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as AddRhs>::add(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for WrappingCounter
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
+        impl core::ops::AddAssign<u32> for WrappingCounter {
             #[inline(always)]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+            fn add_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as AddRhs>::add(*self, rhs);
             }
         }
         impl SubRhs for WrappingCounter {
@@ -3311,6 +3300,18 @@ mod __wrapping_counter {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<WrappingCounter> for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                return <WrappingCounter as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<WrappingCounter> for WrappingCounter {
             #[inline(always)]
             fn sub_assign(
@@ -3338,30 +3339,25 @@ mod __wrapping_counter {
                 return value;
             }
         }
-        impl<T> core::ops::SubAssign<T> for WrappingCounter
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Sub<u32> for WrappingCounter {
+            type Output = WrappingCounter;
             #[inline(always)]
-            fn sub_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
+            fn sub(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as SubRhs>::sub(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for WrappingCounter
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
+        impl core::ops::SubAssign<u32> for WrappingCounter {
             #[inline(always)]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+            fn sub_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as SubRhs>::sub(*self, rhs);
             }
         }
         impl MulRhs for WrappingCounter {
@@ -3379,6 +3375,18 @@ mod __wrapping_counter {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<WrappingCounter> for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn mul(
+                self,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                return <WrappingCounter as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<WrappingCounter> for WrappingCounter {
             #[inline(always)]
             fn mul_assign(
@@ -3406,31 +3414,25 @@ mod __wrapping_counter {
                 return value;
             }
         }
-        impl<T> core::ops::MulAssign<T> for WrappingCounter
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Mul<u32> for WrappingCounter {
+            type Output = WrappingCounter;
             #[inline(always)]
-            fn mul_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
+            fn mul(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as MulRhs>::mul(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for WrappingCounter
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
+        impl core::ops::MulAssign<u32> for WrappingCounter {
             #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+            fn mul_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as MulRhs>::mul(*self, rhs);
             }
         }
         impl DivRhs for WrappingCounter {
@@ -3469,6 +3471,19 @@ mod __wrapping_counter {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<WrappingCounter> for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                return <WrappingCounter as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<WrappingCounter> for WrappingCounter {
             #[inline(always)]
             #[track_caller]
@@ -3518,32 +3533,27 @@ mod __wrapping_counter {
                 };
             }
         }
-        impl<T> core::ops::DivAssign<T> for WrappingCounter
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Div<u32> for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::DivAssign<u32> for WrappingCounter {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as DivRhs>::div(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for WrappingCounter
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                *self = <u32 as DivRhs>::div(*self, rhs);
             }
         }
         impl RemRhs for WrappingCounter {
@@ -3582,6 +3592,19 @@ mod __wrapping_counter {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<WrappingCounter> for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                return <WrappingCounter as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::RemAssign<WrappingCounter> for WrappingCounter {
             #[inline(always)]
             #[track_caller]
@@ -3631,31 +3654,27 @@ mod __wrapping_counter {
                 };
             }
         }
-        impl<T> core::ops::RemAssign<T> for WrappingCounter
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Rem<u32> for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<u32> for WrappingCounter {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitAnd<T> for WrappingCounter
-        where
-            T: BitAndRhs,
-        {
-            type Output = <T as BitAndRhs>::Output;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                *self = <u32 as RemRhs>::rem(*self, rhs);
             }
         }
         impl BitAndRhs for WrappingCounter {
@@ -3672,6 +3691,18 @@ mod __wrapping_counter {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<WrappingCounter> for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                return <WrappingCounter as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<WrappingCounter> for WrappingCounter {
             #[inline(always)]
             fn bitand_assign(
@@ -3698,30 +3729,25 @@ mod __wrapping_counter {
                 return value;
             }
         }
-        impl<T> core::ops::BitAndAssign<T> for WrappingCounter
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<u32> for WrappingCounter {
+            type Output = WrappingCounter;
             #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as BitAndRhs>::bitand(*self, rhs);
+            fn bitand(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitAndRhs>::bitand(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitOr<T> for WrappingCounter
-        where
-            T: BitOrRhs,
-        {
-            type Output = <T as BitOrRhs>::Output;
+        impl core::ops::BitAndAssign<u32> for WrappingCounter {
             #[inline(always)]
-            fn bitor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+            fn bitand_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl BitOrRhs for WrappingCounter {
@@ -3738,6 +3764,18 @@ mod __wrapping_counter {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<WrappingCounter> for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                return <WrappingCounter as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<WrappingCounter> for WrappingCounter {
             #[inline(always)]
             fn bitor_assign(
@@ -3764,30 +3802,25 @@ mod __wrapping_counter {
                 return value;
             }
         }
-        impl<T> core::ops::BitOrAssign<T> for WrappingCounter
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<u32> for WrappingCounter {
+            type Output = WrappingCounter;
             #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as BitOrRhs>::bitor(*self, rhs);
+            fn bitor(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitOrRhs>::bitor(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<T> core::ops::BitXor<T> for WrappingCounter
-        where
-            T: BitXorRhs,
-        {
-            type Output = <T as BitXorRhs>::Output;
+        impl core::ops::BitOrAssign<u32> for WrappingCounter {
             #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+            fn bitor_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl BitXorRhs for WrappingCounter {
@@ -3804,6 +3837,18 @@ mod __wrapping_counter {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<WrappingCounter> for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: WrappingCounter,
+            ) -> Self::Output {
+                return <WrappingCounter as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<WrappingCounter> for WrappingCounter {
             #[inline(always)]
             fn bitxor_assign(
@@ -3830,16 +3875,25 @@ mod __wrapping_counter {
                 return value;
             }
         }
-        impl<T> core::ops::BitXorAssign<T> for WrappingCounter
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u32> for WrappingCounter {
+            type Output = WrappingCounter;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXorAssign<u32> for WrappingCounter {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as BitXorRhs>::bitxor(*self, rhs);
+                *self = <u32 as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for WrappingCounter {
@@ -3937,60 +3991,64 @@ mod __wrapping_counter {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for WrappingCounter
+        impl PartialEq<u32> for WrappingCounter
         where
-            T: Rel + Seal + Copy,
+            u32: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_wrapping_counter(*rhs);
+                let rhs = <u32 as Seal>::conv_wrapping_counter(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for WrappingCounter
+        impl PartialOrd<u32> for WrappingCounter
         where
-            T: Rel + Seal + Copy,
+            u32: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_wrapping_counter(*rhs);
+                let rhs = <u32 as Seal>::conv_wrapping_counter(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_wrapping_counter(*rhs);
+                return Self::raw(*self)
+                    < <u32 as Seal>::conv_wrapping_counter(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_wrapping_counter(*rhs);
+                return Self::raw(*self)
+                    <= <u32 as Seal>::conv_wrapping_counter(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_wrapping_counter(*rhs);
+                return Self::raw(*self)
+                    > <u32 as Seal>::conv_wrapping_counter(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_wrapping_counter(*rhs);
+                return Self::raw(*self)
+                    >= <u32 as Seal>::conv_wrapping_counter(*rhs);
             }
         }
         impl PartialOrd for WrappingCounter {
@@ -6311,21 +6369,6 @@ mod __non_zero_serial {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Add<T> for NonZeroSerial
-        where
-            T: AddRhs,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         impl AddRhs for NonZeroSerial {
             type Output = NonZeroSerial;
             #[inline(always)]
@@ -6358,6 +6401,19 @@ mod __non_zero_serial {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Add<NonZeroSerial> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                return <NonZeroSerial as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::AddAssign<NonZeroSerial> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
@@ -6403,32 +6459,27 @@ mod __non_zero_serial {
                 };
             }
         }
-        impl<T> core::ops::AddAssign<T> for NonZeroSerial
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Add<u32> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::AddAssign<u32> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as AddRhs>::add(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Sub<T> for NonZeroSerial
-        where
-            T: SubRhs,
-        {
-            type Output = <T as SubRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+                *self = <u32 as AddRhs>::add(*self, rhs);
             }
         }
         impl SubRhs for NonZeroSerial {
@@ -6463,6 +6514,19 @@ mod __non_zero_serial {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<NonZeroSerial> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                return <NonZeroSerial as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::SubAssign<NonZeroSerial> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
@@ -6508,32 +6572,27 @@ mod __non_zero_serial {
                 };
             }
         }
-        impl<T> core::ops::SubAssign<T> for NonZeroSerial
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Sub<u32> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::SubAssign<u32> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Mul<T> for NonZeroSerial
-        where
-            T: MulRhs,
-        {
-            type Output = <T as MulRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+                *self = <u32 as SubRhs>::sub(*self, rhs);
             }
         }
         impl MulRhs for NonZeroSerial {
@@ -6568,6 +6627,19 @@ mod __non_zero_serial {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<NonZeroSerial> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                return <NonZeroSerial as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::MulAssign<NonZeroSerial> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
@@ -6613,32 +6685,27 @@ mod __non_zero_serial {
                 };
             }
         }
-        impl<T> core::ops::MulAssign<T> for NonZeroSerial
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Mul<u32> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::MulAssign<u32> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Div<T> for NonZeroSerial
-        where
-            T: DivRhs,
-        {
-            type Output = <T as DivRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+                *self = <u32 as MulRhs>::mul(*self, rhs);
             }
         }
         impl DivRhs for NonZeroSerial {
@@ -6678,6 +6745,19 @@ mod __non_zero_serial {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Div<NonZeroSerial> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                return <NonZeroSerial as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::DivAssign<NonZeroSerial> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
@@ -6728,32 +6808,27 @@ mod __non_zero_serial {
                 };
             }
         }
-        impl<T> core::ops::DivAssign<T> for NonZeroSerial
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Div<u32> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::DivAssign<u32> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as DivRhs>::div(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::Rem<T> for NonZeroSerial
-        where
-            T: RemRhs,
-        {
-            type Output = <T as RemRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+                *self = <u32 as DivRhs>::div(*self, rhs);
             }
         }
         impl RemRhs for NonZeroSerial {
@@ -6793,6 +6868,19 @@ mod __non_zero_serial {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<NonZeroSerial> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                return <NonZeroSerial as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::RemAssign<NonZeroSerial> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
@@ -6843,32 +6931,27 @@ mod __non_zero_serial {
                 };
             }
         }
-        impl<T> core::ops::RemAssign<T> for NonZeroSerial
-        where
-            T: Math + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::Rem<u32> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<u32> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitAnd<T> for NonZeroSerial
-        where
-            T: BitAndRhs,
-        {
-            type Output = <T as BitAndRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+                *self = <u32 as RemRhs>::rem(*self, rhs);
             }
         }
         impl BitAndRhs for NonZeroSerial {
@@ -6900,6 +6983,19 @@ mod __non_zero_serial {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<NonZeroSerial> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                return <NonZeroSerial as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<NonZeroSerial> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
@@ -6942,32 +7038,27 @@ mod __non_zero_serial {
                 };
             }
         }
-        impl<T> core::ops::BitAndAssign<T> for NonZeroSerial
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<u32> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn bitand(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAndAssign<u32> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as BitAndRhs>::bitand(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitOr<T> for NonZeroSerial
-        where
-            T: BitOrRhs,
-        {
-            type Output = <T as BitOrRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+                *self = <u32 as BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl BitOrRhs for NonZeroSerial {
@@ -7001,6 +7092,19 @@ mod __non_zero_serial {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<NonZeroSerial> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                return <NonZeroSerial as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<NonZeroSerial> for NonZeroSerial {
             #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -7046,33 +7150,28 @@ mod __non_zero_serial {
                 };
             }
         }
-        impl<T> core::ops::BitOrAssign<T> for NonZeroSerial
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<u32> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOrAssign<u32> for NonZeroSerial {
             #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as BitOrRhs>::bitor(*self, rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl<T> core::ops::BitXor<T> for NonZeroSerial
-        where
-            T: BitXorRhs,
-        {
-            type Output = <T as BitXorRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+                *self = <u32 as BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl BitXorRhs for NonZeroSerial {
@@ -7104,6 +7203,19 @@ mod __non_zero_serial {
                 };
             }
         }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<NonZeroSerial> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: NonZeroSerial,
+            ) -> Self::Output {
+                return <NonZeroSerial as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<NonZeroSerial> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
@@ -7146,17 +7258,27 @@ mod __non_zero_serial {
                 };
             }
         }
-        impl<T> core::ops::BitXorAssign<T> for NonZeroSerial
-        where
-            T: Bit + Seal,
-        {
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u32> for NonZeroSerial {
+            type Output = NonZeroSerial;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXorAssign<u32> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: T,
+                rhs: u32,
             ) {
-                *self = <T as BitXorRhs>::bitxor(*self, rhs);
+                *self = <u32 as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<usize> for NonZeroSerial {
@@ -7259,60 +7381,64 @@ mod __non_zero_serial {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<T> PartialEq<T> for NonZeroSerial
+        impl PartialEq<u32> for NonZeroSerial
         where
-            T: Rel + Seal + Copy,
+            u32: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_non_zero_serial(*rhs);
+                let rhs = <u32 as Seal>::conv_non_zero_serial(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<T> PartialOrd<T> for NonZeroSerial
+        impl PartialOrd<u32> for NonZeroSerial
         where
-            T: Rel + Seal + Copy,
+            u32: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_non_zero_serial(*rhs);
+                let rhs = <u32 as Seal>::conv_non_zero_serial(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_non_zero_serial(*rhs);
+                return Self::raw(*self)
+                    < <u32 as Seal>::conv_non_zero_serial(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_non_zero_serial(*rhs);
+                return Self::raw(*self)
+                    <= <u32 as Seal>::conv_non_zero_serial(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_non_zero_serial(*rhs);
+                return Self::raw(*self)
+                    > <u32 as Seal>::conv_non_zero_serial(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_non_zero_serial(*rhs);
+                return Self::raw(*self)
+                    >= <u32 as Seal>::conv_non_zero_serial(*rhs);
             }
         }
         impl PartialOrd for NonZeroSerial {

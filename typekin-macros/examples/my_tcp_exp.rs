@@ -615,20 +615,6 @@ mod __seq_point {
             }
         }
         impl<D: Direction> Eq for SeqPoint<D> {}
-        #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Add<T> for SeqPoint<D>
-        where
-            T: AddRhs<D>,
-        {
-            type Output = <T as AddRhs<D>>::Output;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs<D>>::add(self, rhs);
-            }
-        }
         impl<D: Direction> AddRhs<D> for SeqOffset<D> {
             type Output = SeqPoint<D>;
             #[inline(always)]
@@ -644,17 +630,14 @@ mod __seq_point {
             }
         }
         #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Sub<T> for SeqPoint<D>
-        where
-            T: SubRhs<D>,
-        {
-            type Output = <T as SubRhs<D>>::Output;
+        impl<D: Direction> core::ops::Add<SeqOffset<D>> for SeqPoint<D> {
+            type Output = SeqPoint<D>;
             #[inline(always)]
-            fn sub(
+            fn add(
                 self,
-                rhs: T,
+                rhs: SeqOffset<D>,
             ) -> Self::Output {
-                return <T as SubRhs<D>>::sub(self, rhs);
+                return <SeqOffset<D> as AddRhs<D>>::add(self, rhs);
             }
         }
         impl<D: Direction> SubRhs<D> for SeqPoint<D> {
@@ -670,6 +653,17 @@ mod __seq_point {
                 return <SeqPoint<D>>::into_offset(value);
             }
         }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Sub<SeqPoint<D>> for SeqPoint<D> {
+            type Output = SeqOffset<D>;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: SeqPoint<D>,
+            ) -> Self::Output {
+                return <SeqPoint<D> as SubRhs<D>>::sub(self, rhs);
+            }
+        }
         impl<D: Direction> SubRhs<D> for SeqOffset<D> {
             type Output = SeqPoint<D>;
             #[inline(always)]
@@ -682,6 +676,17 @@ mod __seq_point {
                 let value = lhs.wrapping_sub(rhs);
                 let value = <SeqPoint<D>>::_or_panic(value);
                 return value;
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Sub<SeqOffset<D>> for SeqPoint<D> {
+            type Output = SeqPoint<D>;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: SeqOffset<D>,
+            ) -> Self::Output {
+                return <SeqOffset<D> as SubRhs<D>>::sub(self, rhs);
             }
         }
         impl<D: Direction> core::fmt::Binary for SeqPoint<D> {
@@ -724,17 +729,17 @@ mod __seq_point {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<D: Direction, T> PartialEq<T> for SeqPoint<D>
+        impl<D: Direction> PartialEq<SeqPoint<D>> for SeqPoint<D>
         where
-            T: Rel<D> + Seal<D> + Copy,
+            SeqPoint<D>: Seal<D> + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &SeqPoint<D>,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <T as Seal<D>>::conv_seq_point(*rhs);
+                let rhs = <SeqPoint<D> as Seal<D>>::conv_seq_point(*rhs);
                 return lhs == rhs;
             }
         }
@@ -1439,20 +1444,6 @@ mod __seq_offset {
             }
         }
         impl<D: Direction> Eq for SeqOffset<D> {}
-        #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Add<T> for SeqOffset<D>
-        where
-            T: AddRhs<D>,
-        {
-            type Output = <T as AddRhs<D>>::Output;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs<D>>::add(self, rhs);
-            }
-        }
         impl<D: Direction, T> AddRhs<D> for T
         where
             T: Math<D> + Seal<D>,
@@ -1470,30 +1461,25 @@ mod __seq_offset {
                 return value;
             }
         }
-        impl<D: Direction, T> core::ops::AddAssign<T> for SeqOffset<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Add<SeqOffset<D>> for SeqOffset<D> {
+            type Output = SeqOffset<D>;
             #[inline(always)]
-            fn add_assign(
-                &mut self,
-                rhs: T,
-            ) {
-                *self = <T as AddRhs<D>>::add(*self, rhs);
+            fn add(
+                self,
+                rhs: SeqOffset<D>,
+            ) -> Self::Output {
+                return <SeqOffset<D> as AddRhs<D>>::add(self, rhs);
             }
         }
         #[allow(private_bounds)]
-        impl<D: Direction, T> core::ops::Sub<T> for SeqOffset<D>
-        where
-            T: SubRhs<D>,
-        {
-            type Output = <T as SubRhs<D>>::Output;
+        impl<D: Direction> core::ops::AddAssign<SeqOffset<D>> for SeqOffset<D> {
             #[inline(always)]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs<D>>::sub(self, rhs);
+            fn add_assign(
+                &mut self,
+                rhs: SeqOffset<D>,
+            ) {
+                *self = <SeqOffset<D> as AddRhs<D>>::add(*self, rhs);
             }
         }
         impl<D: Direction, T> SubRhs<D> for T
@@ -1513,16 +1499,25 @@ mod __seq_offset {
                 return value;
             }
         }
-        impl<D: Direction, T> core::ops::SubAssign<T> for SeqOffset<D>
-        where
-            T: Math<D> + Seal<D>,
-        {
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::Sub<SeqOffset<D>> for SeqOffset<D> {
+            type Output = SeqOffset<D>;
+            #[inline(always)]
+            fn sub(
+                self,
+                rhs: SeqOffset<D>,
+            ) -> Self::Output {
+                return <SeqOffset<D> as SubRhs<D>>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl<D: Direction> core::ops::SubAssign<SeqOffset<D>> for SeqOffset<D> {
             #[inline(always)]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: SeqOffset<D>,
             ) {
-                *self = <T as SubRhs<D>>::sub(*self, rhs);
+                *self = <SeqOffset<D> as SubRhs<D>>::sub(*self, rhs);
             }
         }
         impl<D: Direction> core::ops::Neg for SeqOffset<D> {
@@ -1574,17 +1569,17 @@ mod __seq_offset {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<D: Direction, T> PartialEq<T> for SeqOffset<D>
+        impl<D: Direction> PartialEq<SeqOffset<D>> for SeqOffset<D>
         where
-            T: Rel<D> + Seal<D> + Copy,
+            SeqOffset<D>: Seal<D> + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &SeqOffset<D>,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <T as Seal<D>>::conv_seq_offset(*rhs);
+                let rhs = <SeqOffset<D> as Seal<D>>::conv_seq_offset(*rhs);
                 return lhs == rhs;
             }
         }

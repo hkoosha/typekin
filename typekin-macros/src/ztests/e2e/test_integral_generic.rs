@@ -457,3 +457,81 @@ mod tests {
         assert_eq!(raw, 7);
     }
 }
+
+#[cfg(test)]
+mod caller_operators {
+    use super::*;
+
+    #[test]
+    fn positions_subtract_to_a_shift() {
+        let later = Position::<Upstream>::make(7);
+        let earlier = Position::<Upstream>::make(10);
+
+        let shift = later - earlier;
+
+        assert_eq!(shift.raw(), -3);
+    }
+
+    #[test]
+    fn caller_shift_moves_a_position() {
+        let start = Position::<Upstream>::make(u32::MAX);
+        let shift = Shift::<Upstream>::make(2);
+
+        let forward = start + shift;
+        let back = forward - shift;
+
+        assert_eq!(forward.raw(), 1);
+        assert_eq!(back, start);
+    }
+
+    #[test]
+    fn generated_and_caller_subtraction_share_the_operator() {
+        let tally = Tally::<Downstream>::make(10);
+        let step = Step::<Downstream>::make(3);
+        let bonus = Bonus::<Downstream>(4, PhantomData);
+
+        let stepped = tally - step;
+        let rewarded = tally - bonus;
+        let own = tally - tally;
+
+        assert_eq!(stepped.raw(), 7);
+        assert_eq!(rewarded.raw(), 6);
+        assert_eq!(own.raw(), 0);
+    }
+
+    #[test]
+    fn generated_and_caller_assignment_share_the_operator() {
+        let mut tally = Tally::<Downstream>::make(10);
+        let step = Step::<Downstream>::make(3);
+        let bonus = Bonus::<Downstream>(4, PhantomData);
+
+        tally -= step;
+        tally -= bonus;
+
+        assert_eq!(tally.raw(), 3);
+    }
+
+    #[test]
+    fn generated_and_caller_equality_share_the_trait() {
+        let tally = Tally::<Downstream>::make(4);
+        let same = Tally::<Downstream>::make(4);
+        let raw = 4u32;
+        let bonus = Bonus::<Downstream>(4, PhantomData);
+
+        assert!(tally == same);
+        assert!(tally == raw);
+        assert!(tally == bonus);
+    }
+
+    #[test]
+    fn generated_and_caller_ordering_share_the_trait() {
+        let tally = Tally::<Downstream>::make(4);
+        let larger = Tally::<Downstream>::make(5);
+        let raw = 5u32;
+        let bonus = Bonus::<Downstream>(5, PhantomData);
+
+        assert!(tally < larger);
+        assert!(tally < raw);
+        assert!(tally < bonus);
+    }
+}

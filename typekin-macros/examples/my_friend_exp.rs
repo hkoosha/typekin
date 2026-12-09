@@ -1831,21 +1831,6 @@ mod __page_header {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        #[allow(private_bounds)]
-        const impl<T> core::ops::Add<T> for PageHeader
-        where
-            T: [const] AddRhs + [const] core::marker::Destruct,
-        {
-            type Output = <T as AddRhs>::Output;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as AddRhs>::add(self, rhs);
-            }
-        }
         const impl AddRhs for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
@@ -1874,6 +1859,19 @@ mod __page_header {
                 };
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::Add<PageHeader> for PageHeader {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: PageHeader,
+            ) -> Self::Output {
+                return <PageHeader as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::AddAssign<PageHeader> for PageHeader {
             #[inline(always)]
             #[track_caller]
@@ -1915,32 +1913,120 @@ mod __page_header {
                 };
             }
         }
-        const impl<T> core::ops::AddAssign<T> for PageHeader
+        #[allow(private_bounds)]
+        const impl core::ops::Add<PageData> for PageHeader
         where
-            T: Math + [const] Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: PageData,
+            ) -> Self::Output {
+                return <PageData as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Add<PageId> for PageHeader
+        where
+            PageId: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Add<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: PageState,
+            ) -> Self::Output {
+                return <PageState as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Add<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::AddAssign<PageData> for PageHeader
+        where
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: T,
+                rhs: PageData,
             ) {
-                *self = <T as AddRhs>::add(*self, rhs);
+                *self = <PageData as AddRhs>::add(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        const impl<T> core::ops::Sub<T> for PageHeader
+        const impl core::ops::AddAssign<PageId> for PageHeader
         where
-            T: [const] SubRhs + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
-            type Output = <T as SubRhs>::Output;
             #[inline(always)]
             #[track_caller]
-            fn sub(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as SubRhs>::sub(self, rhs);
+            fn add_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as AddRhs>::add(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::AddAssign<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: PageState,
+            ) {
+                *self = <PageState as AddRhs>::add(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::AddAssign<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as AddRhs>::add(*self, rhs);
             }
         }
         const impl SubRhs for PageHeader {
@@ -1971,6 +2057,19 @@ mod __page_header {
                 };
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::Sub<PageHeader> for PageHeader {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: PageHeader,
+            ) -> Self::Output {
+                return <PageHeader as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::SubAssign<PageHeader> for PageHeader {
             #[inline(always)]
             #[track_caller]
@@ -2012,32 +2111,120 @@ mod __page_header {
                 };
             }
         }
-        const impl<T> core::ops::SubAssign<T> for PageHeader
+        #[allow(private_bounds)]
+        const impl core::ops::Sub<PageData> for PageHeader
         where
-            T: Math + [const] Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: PageData,
+            ) -> Self::Output {
+                return <PageData as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Sub<PageId> for PageHeader
+        where
+            PageId: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Sub<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: PageState,
+            ) -> Self::Output {
+                return <PageState as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Sub<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::SubAssign<PageData> for PageHeader
+        where
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: T,
+                rhs: PageData,
             ) {
-                *self = <T as SubRhs>::sub(*self, rhs);
+                *self = <PageData as SubRhs>::sub(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        const impl<T> core::ops::Mul<T> for PageHeader
+        const impl core::ops::SubAssign<PageId> for PageHeader
         where
-            T: [const] MulRhs + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
-            type Output = <T as MulRhs>::Output;
             #[inline(always)]
             #[track_caller]
-            fn mul(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as MulRhs>::mul(self, rhs);
+            fn sub_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as SubRhs>::sub(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::SubAssign<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: PageState,
+            ) {
+                *self = <PageState as SubRhs>::sub(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::SubAssign<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as SubRhs>::sub(*self, rhs);
             }
         }
         const impl MulRhs for PageHeader {
@@ -2068,6 +2255,19 @@ mod __page_header {
                 };
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::Mul<PageHeader> for PageHeader {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: PageHeader,
+            ) -> Self::Output {
+                return <PageHeader as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::MulAssign<PageHeader> for PageHeader {
             #[inline(always)]
             #[track_caller]
@@ -2109,32 +2309,120 @@ mod __page_header {
                 };
             }
         }
-        const impl<T> core::ops::MulAssign<T> for PageHeader
+        #[allow(private_bounds)]
+        const impl core::ops::Mul<PageData> for PageHeader
         where
-            T: Math + [const] Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: PageData,
+            ) -> Self::Output {
+                return <PageData as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Mul<PageId> for PageHeader
+        where
+            PageId: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Mul<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: PageState,
+            ) -> Self::Output {
+                return <PageState as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Mul<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::MulAssign<PageData> for PageHeader
+        where
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: T,
+                rhs: PageData,
             ) {
-                *self = <T as MulRhs>::mul(*self, rhs);
+                *self = <PageData as MulRhs>::mul(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        const impl<T> core::ops::Div<T> for PageHeader
+        const impl core::ops::MulAssign<PageId> for PageHeader
         where
-            T: [const] DivRhs + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
-            type Output = <T as DivRhs>::Output;
             #[inline(always)]
             #[track_caller]
-            fn div(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as DivRhs>::div(self, rhs);
+            fn mul_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as MulRhs>::mul(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::MulAssign<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: PageState,
+            ) {
+                *self = <PageState as MulRhs>::mul(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::MulAssign<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as MulRhs>::mul(*self, rhs);
             }
         }
         const impl DivRhs for PageHeader {
@@ -2165,6 +2453,19 @@ mod __page_header {
                 };
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::Div<PageHeader> for PageHeader {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: PageHeader,
+            ) -> Self::Output {
+                return <PageHeader as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::DivAssign<PageHeader> for PageHeader {
             #[inline(always)]
             #[track_caller]
@@ -2206,32 +2507,120 @@ mod __page_header {
                 };
             }
         }
-        const impl<T> core::ops::DivAssign<T> for PageHeader
+        #[allow(private_bounds)]
+        const impl core::ops::Div<PageData> for PageHeader
         where
-            T: Math + [const] Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: PageData,
+            ) -> Self::Output {
+                return <PageData as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Div<PageId> for PageHeader
+        where
+            PageId: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Div<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: PageState,
+            ) -> Self::Output {
+                return <PageState as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Div<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::DivAssign<PageData> for PageHeader
+        where
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: T,
+                rhs: PageData,
             ) {
-                *self = <T as DivRhs>::div(*self, rhs);
+                *self = <PageData as DivRhs>::div(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        const impl<T> core::ops::Rem<T> for PageHeader
+        const impl core::ops::DivAssign<PageId> for PageHeader
         where
-            T: [const] RemRhs + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
-            type Output = <T as RemRhs>::Output;
             #[inline(always)]
             #[track_caller]
-            fn rem(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as RemRhs>::rem(self, rhs);
+            fn div_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as DivRhs>::div(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::DivAssign<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: PageState,
+            ) {
+                *self = <PageState as DivRhs>::div(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::DivAssign<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as DivRhs>::div(*self, rhs);
             }
         }
         const impl RemRhs for PageHeader {
@@ -2262,6 +2651,19 @@ mod __page_header {
                 };
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::Rem<PageHeader> for PageHeader {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: PageHeader,
+            ) -> Self::Output {
+                return <PageHeader as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::RemAssign<PageHeader> for PageHeader {
             #[inline(always)]
             #[track_caller]
@@ -2303,31 +2705,120 @@ mod __page_header {
                 };
             }
         }
-        const impl<T> core::ops::RemAssign<T> for PageHeader
+        #[allow(private_bounds)]
+        const impl core::ops::Rem<PageData> for PageHeader
         where
-            T: Math + [const] Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: PageData,
+            ) -> Self::Output {
+                return <PageData as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Rem<PageId> for PageHeader
+        where
+            PageId: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Rem<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: PageState,
+            ) -> Self::Output {
+                return <PageState as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::Rem<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::RemAssign<PageData> for PageHeader
+        where
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: T,
+                rhs: PageData,
             ) {
-                *self = <T as RemRhs>::rem(*self, rhs);
+                *self = <PageData as RemRhs>::rem(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        const impl<T> core::ops::BitAnd<T> for PageHeader
+        const impl core::ops::RemAssign<PageId> for PageHeader
         where
-            T: [const] BitAndRhs + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
-            type Output = <T as BitAndRhs>::Output;
             #[inline(always)]
-            fn bitand(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitAndRhs>::bitand(self, rhs);
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as RemRhs>::rem(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::RemAssign<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: PageState,
+            ) {
+                *self = <PageState as RemRhs>::rem(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::RemAssign<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as RemRhs>::rem(*self, rhs);
             }
         }
         const impl BitAndRhs for PageHeader {
@@ -2344,6 +2835,18 @@ mod __page_header {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::BitAnd<PageHeader> for PageHeader {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: PageHeader,
+            ) -> Self::Output {
+                return <PageHeader as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::BitAndAssign<PageHeader> for PageHeader {
             #[inline(always)]
             fn bitand_assign(
@@ -2370,30 +2873,112 @@ mod __page_header {
                 return value;
             }
         }
-        const impl<T> core::ops::BitAndAssign<T> for PageHeader
+        #[allow(private_bounds)]
+        const impl core::ops::BitAnd<PageData> for PageHeader
         where
-            T: Bit + [const] Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: PageData,
+            ) -> Self::Output {
+                return <PageData as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitAnd<PageId> for PageHeader
+        where
+            PageId: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitAnd<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: PageState,
+            ) -> Self::Output {
+                return <PageState as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitAnd<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitAndAssign<PageData> for PageHeader
+        where
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                rhs: T,
+                rhs: PageData,
             ) {
-                *self = <T as BitAndRhs>::bitand(*self, rhs);
+                *self = <PageData as BitAndRhs>::bitand(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        const impl<T> core::ops::BitOr<T> for PageHeader
+        const impl core::ops::BitAndAssign<PageId> for PageHeader
         where
-            T: [const] BitOrRhs + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
-            type Output = <T as BitOrRhs>::Output;
             #[inline(always)]
-            fn bitor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitOrRhs>::bitor(self, rhs);
+            fn bitand_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as BitAndRhs>::bitand(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitAndAssign<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            fn bitand_assign(
+                &mut self,
+                rhs: PageState,
+            ) {
+                *self = <PageState as BitAndRhs>::bitand(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitAndAssign<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            fn bitand_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as BitAndRhs>::bitand(*self, rhs);
             }
         }
         const impl BitOrRhs for PageHeader {
@@ -2410,6 +2995,18 @@ mod __page_header {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::BitOr<PageHeader> for PageHeader {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: PageHeader,
+            ) -> Self::Output {
+                return <PageHeader as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::BitOrAssign<PageHeader> for PageHeader {
             #[inline(always)]
             fn bitor_assign(
@@ -2436,30 +3033,112 @@ mod __page_header {
                 return value;
             }
         }
-        const impl<T> core::ops::BitOrAssign<T> for PageHeader
+        #[allow(private_bounds)]
+        const impl core::ops::BitOr<PageData> for PageHeader
         where
-            T: Bit + [const] Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: PageData,
+            ) -> Self::Output {
+                return <PageData as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitOr<PageId> for PageHeader
+        where
+            PageId: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitOr<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: PageState,
+            ) -> Self::Output {
+                return <PageState as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitOr<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitor(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitOrAssign<PageData> for PageHeader
+        where
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                rhs: T,
+                rhs: PageData,
             ) {
-                *self = <T as BitOrRhs>::bitor(*self, rhs);
+                *self = <PageData as BitOrRhs>::bitor(*self, rhs);
             }
         }
         #[allow(private_bounds)]
-        const impl<T> core::ops::BitXor<T> for PageHeader
+        const impl core::ops::BitOrAssign<PageId> for PageHeader
         where
-            T: [const] BitXorRhs + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
-            type Output = <T as BitXorRhs>::Output;
             #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: T,
-            ) -> Self::Output {
-                return <T as BitXorRhs>::bitxor(self, rhs);
+            fn bitor_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as BitOrRhs>::bitor(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitOrAssign<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            fn bitor_assign(
+                &mut self,
+                rhs: PageState,
+            ) {
+                *self = <PageState as BitOrRhs>::bitor(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitOrAssign<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            fn bitor_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as BitOrRhs>::bitor(*self, rhs);
             }
         }
         const impl BitXorRhs for PageHeader {
@@ -2476,6 +3155,18 @@ mod __page_header {
                 return value;
             }
         }
+        #[allow(private_bounds)]
+        const impl core::ops::BitXor<PageHeader> for PageHeader {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: PageHeader,
+            ) -> Self::Output {
+                return <PageHeader as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
         const impl core::ops::BitXorAssign<PageHeader> for PageHeader {
             #[inline(always)]
             fn bitxor_assign(
@@ -2502,16 +3193,112 @@ mod __page_header {
                 return value;
             }
         }
-        const impl<T> core::ops::BitXorAssign<T> for PageHeader
+        #[allow(private_bounds)]
+        const impl core::ops::BitXor<PageData> for PageHeader
         where
-            T: Bit + [const] Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: PageData,
+            ) -> Self::Output {
+                return <PageData as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitXor<PageId> for PageHeader
+        where
+            PageId: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: PageId,
+            ) -> Self::Output {
+                return <PageId as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitXor<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: PageState,
+            ) -> Self::Output {
+                return <PageState as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitXor<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            type Output = PageHeader;
+            #[inline(always)]
+            fn bitxor(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                return <u32 as BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitXorAssign<PageData> for PageHeader
+        where
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                rhs: T,
+                rhs: PageData,
             ) {
-                *self = <T as BitXorRhs>::bitxor(*self, rhs);
+                *self = <PageData as BitXorRhs>::bitxor(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitXorAssign<PageId> for PageHeader
+        where
+            PageId: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            fn bitxor_assign(
+                &mut self,
+                rhs: PageId,
+            ) {
+                *self = <PageId as BitXorRhs>::bitxor(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitXorAssign<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            fn bitxor_assign(
+                &mut self,
+                rhs: PageState,
+            ) {
+                *self = <PageState as BitXorRhs>::bitxor(*self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        const impl core::ops::BitXorAssign<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct,
+        {
+            #[inline(always)]
+            fn bitxor_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                *self = <u32 as BitXorRhs>::bitxor(*self, rhs);
             }
         }
         const impl core::ops::Shl<usize> for PageHeader {
@@ -2613,60 +3400,244 @@ mod __page_header {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        const impl<T> PartialEq<T> for PageHeader
+        const impl PartialEq<PageData> for PageHeader
         where
-            T: Rel + [const] Seal + [const] core::marker::Destruct + Copy,
+            PageData: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &T,
+                rhs: &PageData,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_page_header(*rhs);
+                let rhs = <PageData as Seal>::conv_page_header(*rhs);
                 return lhs == rhs;
             }
         }
-        const impl<T> PartialOrd<T> for PageHeader
+        const impl PartialEq<PageId> for PageHeader
         where
-            T: Rel + [const] Seal + [const] core::marker::Destruct + Copy,
+            PageId: [const] Seal + [const] core::marker::Destruct + Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &PageId,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs = <PageId as Seal>::conv_page_header(*rhs);
+                return lhs == rhs;
+            }
+        }
+        const impl PartialEq<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct + Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &PageState,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs = <PageState as Seal>::conv_page_header(*rhs);
+                return lhs == rhs;
+            }
+        }
+        const impl PartialEq<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct + Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &u32,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs = <u32 as Seal>::conv_page_header(*rhs);
+                return lhs == rhs;
+            }
+        }
+        const impl PartialOrd<PageData> for PageHeader
+        where
+            PageData: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &T,
+                rhs: &PageData,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = Seal::conv_page_header(*rhs);
+                let rhs = <PageData as Seal>::conv_page_header(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &T,
+                rhs: &PageData,
             ) -> bool {
-                return Self::raw(*self) < Seal::conv_page_header(*rhs);
+                return Self::raw(*self)
+                    < <PageData as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &T,
+                rhs: &PageData,
             ) -> bool {
-                return Self::raw(*self) <= Seal::conv_page_header(*rhs);
+                return Self::raw(*self)
+                    <= <PageData as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &T,
+                rhs: &PageData,
             ) -> bool {
-                return Self::raw(*self) > Seal::conv_page_header(*rhs);
+                return Self::raw(*self)
+                    > <PageData as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &T,
+                rhs: &PageData,
             ) -> bool {
-                return Self::raw(*self) >= Seal::conv_page_header(*rhs);
+                return Self::raw(*self)
+                    >= <PageData as Seal>::conv_page_header(*rhs);
+            }
+        }
+        const impl PartialOrd<PageId> for PageHeader
+        where
+            PageId: [const] Seal + [const] core::marker::Destruct + Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &PageId,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = <PageId as Seal>::conv_page_header(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &PageId,
+            ) -> bool {
+                return Self::raw(*self)
+                    < <PageId as Seal>::conv_page_header(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &PageId,
+            ) -> bool {
+                return Self::raw(*self)
+                    <= <PageId as Seal>::conv_page_header(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &PageId,
+            ) -> bool {
+                return Self::raw(*self)
+                    > <PageId as Seal>::conv_page_header(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &PageId,
+            ) -> bool {
+                return Self::raw(*self)
+                    >= <PageId as Seal>::conv_page_header(*rhs);
+            }
+        }
+        const impl PartialOrd<PageState> for PageHeader
+        where
+            PageState: [const] Seal + [const] core::marker::Destruct + Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &PageState,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = <PageState as Seal>::conv_page_header(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &PageState,
+            ) -> bool {
+                return Self::raw(*self)
+                    < <PageState as Seal>::conv_page_header(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &PageState,
+            ) -> bool {
+                return Self::raw(*self)
+                    <= <PageState as Seal>::conv_page_header(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &PageState,
+            ) -> bool {
+                return Self::raw(*self)
+                    > <PageState as Seal>::conv_page_header(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &PageState,
+            ) -> bool {
+                return Self::raw(*self)
+                    >= <PageState as Seal>::conv_page_header(*rhs);
+            }
+        }
+        const impl PartialOrd<u32> for PageHeader
+        where
+            u32: [const] Seal + [const] core::marker::Destruct + Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &u32,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = <u32 as Seal>::conv_page_header(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &u32,
+            ) -> bool {
+                return Self::raw(*self)
+                    < <u32 as Seal>::conv_page_header(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &u32,
+            ) -> bool {
+                return Self::raw(*self)
+                    <= <u32 as Seal>::conv_page_header(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &u32,
+            ) -> bool {
+                return Self::raw(*self)
+                    > <u32 as Seal>::conv_page_header(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &u32,
+            ) -> bool {
+                return Self::raw(*self)
+                    >= <u32 as Seal>::conv_page_header(*rhs);
             }
         }
         const impl PartialOrd for PageHeader {

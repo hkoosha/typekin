@@ -30,7 +30,6 @@ use crate::zmachinery::rt::base::{
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
-    any_friend_has,
 };
 use crate::zmachinery::zz_lib::{
     Check,
@@ -42,10 +41,7 @@ use crate::zmachinery::zz_lib::{
     OnInvalid,
     Output,
 };
-use crate::zmachinery::zz_runner::{
-    Merged,
-    ToCollection,
-};
+use crate::zmachinery::zz_runner::Merged;
 use crate::zmachinery::zz_values::{
     Num,
     OPS,
@@ -86,30 +82,44 @@ impl Maker {
         return self.make_fmt_traits(&FMT_TRAITS);
     }
 
-    /// The seal bound of a friend right-hand side, `[const]` under `is_konst`.
-    fn seal_bound(
+    /// One impl of `path(R)` for each `Rel` friend `R`, with `body(R, raw)`,
+    /// `raw` being the friend's raw value of `rhs`. Each impl names its
+    /// friend, never a parameter: a caller's own comparison with another
+    /// type overlaps none of them (ADR 0059). The friend's seal impl is
+    /// `[const]` under `is_konst`, as its conversion must be.
+    fn impl_rel_friends(
         &self,
         is_konst: bool,
+        path: impl Fn(&TokenStream) -> TokenStream,
+        body: impl Fn(&TokenStream, &TokenStream) -> TokenStream,
     ) -> TokenStream {
-        return Konst::bound(is_konst, self.ctx.friends.seal_with_arguments());
-    }
-
-    /// An impl of `path` over the friend right-hand side `T: #bounds`.
-    fn impl_rhs_trait(
-        &self,
-        is_konst: bool,
-        bounds: TokenStream,
-        path: TokenStream,
-        body: TokenStream,
-    ) -> TokenStream {
-        let rhs_ty = &self.ctx.rhs_ty;
-        return self.impl_trait_with(
-            is_konst,
-            &[parse_quote! { #rhs_ty }],
-            &[parse_quote! { #rhs_ty: #bounds }],
-            path,
-            body,
-        );
+        let seal = self.ctx.friends.seal_with_arguments();
+        let conversion = self.ctx.friends.conversion();
+        let bound = Konst::bound(is_konst, seal.clone());
+        return self
+            .ctx
+            .cfg
+            .friends
+            .iter()
+            .filter(|friend| friend.has(Capability::Rel))
+            .map(|friend| {
+                let friend_ty = friend.ty.path();
+                let rhs_ty =
+                    self.target.external_type(&parse_quote! { #friend_ty });
+                let raw = quote! { <#rhs_ty as #seal>::#conversion(*rhs) };
+                return self.impl_trait_with(
+                    is_konst,
+                    &[],
+                    &[
+                        parse_quote! {
+                            #rhs_ty: #bound + ::core::marker::Copy
+                        },
+                    ],
+                    path(&rhs_ty),
+                    body(&rhs_ty, &raw),
+                );
+            })
+            .merged();
     }
 
     /// `Step`, whose methods step the raw value by a count.
@@ -995,11 +1005,11 @@ impl Maker {
     }
 
     /// One operator's impls. A binary operator with an operand dispatches
-    /// every right-hand side through its `{Op}Rhs` trait: the `core::ops`
-    /// impl forwarding to it, which can panic when a slot it dispatches to
-    /// can, then for each slot its `{Op}Rhs` impl, which holds the body,
-    /// and its assignment, which forwards to that impl. A shift by a raw
-    /// amount and a unary operator carry the body in their own impls.
+    /// every right-hand side through its `{Op}Rhs` trait: for each slot its
+    /// `{Op}Rhs` impl, which holds the body, then the `core::ops` impl and
+    /// the assignment of each of its right-hand types, which forward to
+    /// that impl. A shift by a raw amount and a unary operator carry the
+    /// body in their own impls.
     fn make_operator(
         &self,
         operator: &OpSpec,
@@ -1012,34 +1022,28 @@ impl Maker {
                 .merged();
         }
         let konst = self.rhs_konst(operator);
-        let computed = slots
-            .iter()
-            .map(|slot| {
-                let body = self.compute(OpRef::Operator {
-                    spec: operator,
-                    slot,
-                    konst,
-                });
-                let forms = self.slot_forms(slot, &body);
-                return (slot, body, forms);
-            })
-            .vec();
-        let mut regular =
-            computed.iter().filter(|(slot, ..)| slot.regular).peekable();
         let mut stream = TokenStream::new();
-        if regular.peek().is_some() {
-            let panics = regular.any(|(slot, body, forms)| {
-                return self.rhs_panics(slot, body, &forms.value);
+        for slot in slots {
+            let body = self.compute(OpRef::Operator {
+                spec: operator,
+                slot,
+                konst,
             });
-            stream.extend(self.rhs_operator_impl(operator, panics));
-        }
-        for (slot, body, forms) in &computed {
-            stream.extend(self.rhs_impl(operator, slot, body, &forms.value));
-            if let Some(assign) = &forms.assign {
-                stream.extend(self.rhs_assign_impl(
+            let forms = self.slot_forms(slot, &body);
+            stream.extend(self.rhs_impl(operator, slot, &body, &forms.value));
+            if slot.regular {
+                stream.extend(self.rhs_operator_impls(
                     operator,
                     slot,
-                    self.rhs_panics(slot, body, assign),
+                    &body,
+                    &forms.value,
+                ));
+            }
+            if let Some(assign) = &forms.assign {
+                stream.extend(self.rhs_assign_impls(
+                    operator,
+                    slot,
+                    self.rhs_panics(slot, &body, assign),
                 ));
             }
         }
@@ -1248,44 +1252,39 @@ impl Maker {
         return stream;
     }
 
-    /// `PartialEq<T>` for every `Rel` friend `T`. The wrapper is one of them
+    /// `PartialEq<R>` for every `Rel` friend `R`. The wrapper is one of them
     /// unless its own `==` is structural (`Cfg::structural_eq`), which its
     /// declaration derives.
     pub(crate) fn make_partial_eq(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::PartialEq)
-            || !any_friend_has(&self.ctx.cfg.friends, Capability::Rel)
-        {
+        if !self.ctx.cfg.flags.has(IntegralFlag::PartialEq) {
             return TokenStream::new();
         }
 
-        let rhs_ty = &self.ctx.rhs_ty;
-        let fp_friend_conv = self.ctx.friends.conversion_path();
         let raw_fn = &self.ctx.raw_fn;
-        let trait_friend_rel = self.ctx.friends.bound(Capability::Rel);
         let is_konst = self.ctx.cfg.konst_for(&[
             Konsts::PartialEq,
             Konsts::Comparison,
         ]);
-        let bounds = self.seal_bound(is_konst);
-        return self.impl_rhs_trait(
+        return self.impl_rel_friends(
             is_konst,
-            quote! { #trait_friend_rel + #bounds + ::core::marker::Copy },
-            quote! { ::core::cmp::PartialEq<#rhs_ty> },
-            quote! {
-                #[inline(always)]
-                fn eq(
-                    &self,
-                    rhs: &#rhs_ty,
-                ) -> bool {
-                    let lhs = #raw_fn(*self);
-                    let rhs = #fp_friend_conv(*rhs);
-                    return lhs == rhs;
-                }
+            |rhs_ty| quote! { ::core::cmp::PartialEq<#rhs_ty> },
+            |rhs_ty, raw| {
+                return quote! {
+                    #[inline(always)]
+                    fn eq(
+                        &self,
+                        rhs: &#rhs_ty,
+                    ) -> bool {
+                        let lhs = #raw_fn(*self);
+                        let rhs = #raw;
+                        return lhs == rhs;
+                    }
+                };
             },
         );
     }
 
-    /// `PartialOrd<T>` for every `Rel` friend `T`, and for the wrapper itself
+    /// `PartialOrd<R>` for every `Rel` friend `R`, and for the wrapper itself
     /// where its `==` is structural, and it is no `Rel` friend.
     pub(crate) fn make_partial_ord(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::PartialOrd) {
@@ -1298,23 +1297,11 @@ impl Maker {
             Konsts::Comparison,
         ]);
         let lhs = quote! { #raw_fn(*self) };
-        let friends = any_friend_has(&self.ctx.cfg.friends, Capability::Rel)
-            .then(|| {
-                let rhs_ty = &self.ctx.rhs_ty;
-                let fp_friend_conv = self.ctx.friends.conversion_path();
-                let rel = self.ctx.friends.bound(Capability::Rel);
-                let bounds = self.seal_bound(is_konst);
-                return self.impl_rhs_trait(
-                    is_konst,
-                    quote! { #rel + #bounds + ::core::marker::Copy },
-                    quote! { ::core::cmp::PartialOrd<#rhs_ty> },
-                    Self::partial_ord_body(
-                        &quote! { #rhs_ty },
-                        &lhs,
-                        &quote! { #fp_friend_conv(*rhs) },
-                    ),
-                );
-            });
+        let friends = self.impl_rel_friends(
+            is_konst,
+            |rhs_ty| quote! { ::core::cmp::PartialOrd<#rhs_ty> },
+            |rhs_ty, raw| Self::partial_ord_body(rhs_ty, &lhs, raw),
+        );
         let same =
             self.ctx
                 .cfg
