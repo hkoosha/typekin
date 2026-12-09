@@ -191,6 +191,10 @@ pub(crate) fn parse_spanned_choice<T: Named>(
     return Ok((parse_choice(input)?, span));
 }
 
+/// The constness groups of generated items. Only `konst = none | stable |
+/// nightly` chooses among them (ADR 0062): a group is `const` where the
+/// master enables it, unless an owner (text) or the runtime (`konst_rt`)
+/// rules it out. Comments name a group `konst_{name}`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Konsts {
     Add,
@@ -232,155 +236,75 @@ pub(crate) enum Konsts {
     Xor,
 }
 
-/// The families whose `with`/`without` take `konst_*` flags.
-#[derive(Clone, Copy)]
-pub(crate) enum KonstFamily {
-    Integral,
-    Text,
-}
-
-impl KonstFamily {
-    /// The family's `konst_*` flags, in `Konsts` order.
-    pub(crate) fn konsts(self) -> impl Iterator<Item = Konsts> {
-        return Konsts::ROWS
-            .iter()
-            .filter(move |row| row.is_in(self))
-            .map(|row| row.konst);
-    }
-}
-
-/// One `konst_*` flag: its name after `konst_`, whether its items can be
-/// `const` on stable Rust, and the families that take it.
+/// One constness group: whether its items can be `const` on stable Rust,
+/// so `konst = stable` makes them `const`. `konst = nightly` makes every
+/// group `const`; `konst = none` none.
 struct KonstRow {
     konst: Konsts,
-    name: &'static str,
     stable: bool,
-    integral: bool,
-    text: bool,
 }
 
 impl KonstRow {
-    /// A nightly-only flag no family takes yet.
-    const fn of(
-        konst: Konsts,
-        name: &'static str,
-    ) -> Self {
+    /// A group `const` only under `konst = nightly`.
+    const fn nightly(konst: Konsts) -> Self {
         return Self {
             konst,
-            name,
             stable: false,
-            integral: false,
-            text: false,
         };
     }
 
-    const fn stable(mut self) -> Self {
-        self.stable = true;
-        return self;
-    }
-
-    const fn integral(mut self) -> Self {
-        self.integral = true;
-        return self;
-    }
-
-    const fn text(mut self) -> Self {
-        self.text = true;
-        return self;
-    }
-
-    fn is_in(
-        &self,
-        family: KonstFamily,
-    ) -> bool {
-        return match family {
-            KonstFamily::Integral => self.integral,
-            KonstFamily::Text => self.text,
+    /// A group `const` under `konst = stable` too.
+    const fn stable(konst: Konsts) -> Self {
+        return Self {
+            konst,
+            stable: true,
         };
     }
 }
 
 impl Konsts {
-    /// The flag prefix: `with = konst_{name}`.
-    const PREFIX: &str = "konst_";
-
     /// Every variant's row, in declaration order:
     /// `ROWS[i].konst as usize == i`.
     const ROWS: &[KonstRow] = &[
-        KonstRow::of(Self::Add, "add").integral(),
-        KonstRow::of(Self::And, "and").integral(),
-        KonstRow::of(Self::Bit, "bit").integral(),
-        KonstRow::of(Self::Comparison, "comparison").integral(),
-        KonstRow::of(Self::Conversion, "conversion").integral(),
-        KonstRow::of(Self::CoreFloat, "core_float")
-            .integral()
-            .stable(),
-        KonstRow::of(Self::CoreInt, "core_int").integral().stable(),
-        KonstRow::of(Self::Default, "default").integral().text(),
-        KonstRow::of(Self::Div, "div").integral(),
-        KonstRow::of(Self::Eq, "eq").integral(),
-        KonstRow::of(Self::Friendship, "friendship")
-            .integral()
-            .text(),
-        KonstRow::of(Self::From, "from").text(),
-        KonstRow::of(Self::Into, "into").integral(),
-        KonstRow::of(Self::Iterator, "iterator").integral(),
-        KonstRow::of(Self::Map, "map").integral(),
-        KonstRow::of(Self::Math, "math").integral(),
-        KonstRow::of(Self::Mul, "mul").integral(),
-        KonstRow::of(Self::Neg, "neg").integral(),
-        KonstRow::of(Self::Not, "not").integral(),
-        KonstRow::of(Self::Of, "of").integral(),
-        KonstRow::of(Self::Or, "or").integral(),
-        KonstRow::of(Self::Ord, "ord").integral(),
-        KonstRow::of(Self::PartialEq, "partial_eq").integral(),
-        KonstRow::of(Self::PartialOrd, "partial_ord").integral(),
-        KonstRow::of(Self::Rem, "rem").integral(),
-        KonstRow::of(Self::Rt, "rt").integral().text(),
-        KonstRow::of(Self::Shl, "shl").integral(),
-        KonstRow::of(Self::Shr, "shr").integral(),
-        KonstRow::of(Self::Sub, "sub").integral(),
-        KonstRow::of(Self::Text, "text").text(),
-        KonstRow::of(Self::TextAccess, "text_access")
-            .text()
-            .stable(),
-        KonstRow::of(Self::TryInto, "try_into").integral(),
-        KonstRow::of(Self::TryMake, "try_make")
-            .integral()
-            .text()
-            .stable(),
-        KonstRow::of(Self::Value, "value").integral().stable(),
-        KonstRow::of(Self::Xor, "xor").integral(),
+        KonstRow::nightly(Self::Add),
+        KonstRow::nightly(Self::And),
+        KonstRow::nightly(Self::Bit),
+        KonstRow::nightly(Self::Comparison),
+        KonstRow::nightly(Self::Conversion),
+        KonstRow::stable(Self::CoreFloat),
+        KonstRow::stable(Self::CoreInt),
+        KonstRow::nightly(Self::Default),
+        KonstRow::nightly(Self::Div),
+        KonstRow::nightly(Self::Eq),
+        KonstRow::nightly(Self::Friendship),
+        KonstRow::nightly(Self::From),
+        KonstRow::nightly(Self::Into),
+        KonstRow::nightly(Self::Iterator),
+        KonstRow::nightly(Self::Map),
+        KonstRow::nightly(Self::Math),
+        KonstRow::nightly(Self::Mul),
+        KonstRow::nightly(Self::Neg),
+        KonstRow::nightly(Self::Not),
+        KonstRow::nightly(Self::Of),
+        KonstRow::nightly(Self::Or),
+        KonstRow::nightly(Self::Ord),
+        KonstRow::nightly(Self::PartialEq),
+        KonstRow::nightly(Self::PartialOrd),
+        KonstRow::nightly(Self::Rem),
+        KonstRow::nightly(Self::Rt),
+        KonstRow::nightly(Self::Shl),
+        KonstRow::nightly(Self::Shr),
+        KonstRow::nightly(Self::Sub),
+        KonstRow::nightly(Self::Text),
+        KonstRow::stable(Self::TextAccess),
+        KonstRow::nightly(Self::TryInto),
+        KonstRow::stable(Self::TryMake),
+        KonstRow::stable(Self::Value),
+        KonstRow::nightly(Self::Xor),
     ];
 
-    fn row(self) -> &'static KonstRow {
-        return &Self::ROWS[self as usize];
-    }
-
     pub(crate) fn is_stable(self) -> bool {
-        return self.row().stable;
-    }
-
-    /// The flag as written: `konst_{name}`.
-    pub(crate) fn flag(self) -> String {
-        return format!("{}{}", Self::PREFIX, self.row().name);
-    }
-
-    /// The flag `konst_{name}`, of any family.
-    fn of(name: &str) -> Option<Self> {
-        let name = name.strip_prefix(Self::PREFIX)?;
-        return Self::ROWS
-            .iter()
-            .find(|row| row.name == name)
-            .map(|row| row.konst);
-    }
-
-    /// `name`'s `konst_*` flag, if `family` takes it.
-    pub(crate) fn of_in(
-        name: &str,
-        family: KonstFamily,
-    ) -> Option<Self> {
-        return Self::of(name).filter(|it| it.row().is_in(family));
+        return Self::ROWS[self as usize].stable;
     }
 }
 
@@ -394,9 +318,14 @@ const _: () = {
     }
 };
 
+/// `konst = none | read | stable | nightly`: which constness groups are
+/// `const`. `read` is `stable` except that nothing calling a `valid`
+/// callback is `const` (ADR 0063): the families decide which of their
+/// functions those are (`read_skips`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum Konst {
     None,
+    Read,
     #[default]
     Stable,
     Nightly,
@@ -405,6 +334,7 @@ pub(crate) enum Konst {
 impl Named for Konst {
     const TABLE: &'static [(Self, &'static str)] = &[
         (Self::None, "none"),
+        (Self::Read, "read"),
         (Self::Stable, "stable"),
         (Self::Nightly, "nightly"),
     ];
@@ -435,15 +365,28 @@ impl Parse for Konst {
 }
 
 impl Konst {
+    /// Whether `flags` are `const`: `read` enables what `stable` does; the
+    /// functions it leaves out are the families' (`read_skips`).
     pub(crate) fn enables(
         self,
         flags: &[Konsts],
     ) -> bool {
         return match self {
             Self::None => false,
-            Self::Stable => flags.iter().any(|flag| flag.is_stable()),
+            Self::Read | Self::Stable => {
+                flags.iter().any(|flag| flag.is_stable())
+            }
             Self::Nightly => true,
         };
+    }
+
+    /// Whether a function that calls `valid` callbacks loses `const`: under
+    /// `read`, where there are callbacks.
+    pub(crate) fn read_skips(
+        self,
+        has_callbacks: bool,
+    ) -> bool {
+        return self == Self::Read && has_callbacks;
     }
 
     pub(crate) fn bonst(is_const: bool) -> Option<TokenStream> {

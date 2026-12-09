@@ -21,16 +21,8 @@ pub(crate) struct Score(u8);
 #[typekin::integral(konst = none, panic_at = nothing)]
 pub(crate) struct Tally(u8);
 
-/// Only Rust's overflow checks may still panic.
-#[typekin::integral(konst = none, panic_at = overflow)]
-pub(crate) struct Gauge(u8);
-
-/// Only Rust's arithmetic may still panic.
-#[typekin::integral(konst = none, panic_at = arithmetic)]
-pub(crate) struct Meter(u8);
-
-/// `sequential` panics on overflow itself, which `arithmetic` reports.
-#[typekin::sequential(konst = none, panic_at = arithmetic)]
+/// `sequential` panics on overflow itself, which `nothing` reports.
+#[typekin::sequential(konst = none, panic_at = nothing)]
 pub(crate) struct Ticket(u8);
 
 /// Wrapping arithmetic only has division by zero to report.
@@ -64,10 +56,10 @@ impl From<HalfReading> for Half {
     }
 }
 
-/// A `via` friend keeps `of` below `panic_at = anything`.
+/// A `via` friend keeps `of` at `panic_at = nothing`.
 #[typekin::integral(
     konst = none,
-    panic_at = arithmetic,
+    panic_at = nothing,
     domain = 1..=100,
     friend = _(HalfReading) via Half -> Within,
 )]
@@ -77,7 +69,7 @@ pub(crate) struct ViaWhole(u8);
 /// `try_of`.
 #[typekin::integral(
     konst = none,
-    panic_at = arithmetic,
+    panic_at = nothing,
     domain = 1..=100,
     friend = raw_reading(HalfReading) -> Make,
 )]
@@ -93,7 +85,7 @@ pub(crate) const fn raw_reading(it: HalfReading) -> u8 {
 pub(crate) struct MaxFailures(u32);
 
 #[typekin::sequential(
-    panic_at = arithmetic,
+    panic_at = nothing,
     friend = _(MaxFailures) -> [Within, Rel],
     with = [self_friend_math_ops],
 )]
@@ -144,7 +136,7 @@ pub(crate) const CONST_SCORE_SUM: Result<ConstScore, Option<u8>> = {
 pub(crate) struct Turn(u8);
 
 /// Validated: `next` also fails past the domain.
-#[typekin::counter(panic_at = arithmetic, domain = 1..=100)]
+#[typekin::counter(panic_at = nothing, domain = 1..=100)]
 pub(crate) struct Lap(u8);
 
 pub(crate) const LAP_SECOND: Result<Lap, Option<u8>> = Lap::FIRST.next();

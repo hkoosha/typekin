@@ -21,8 +21,8 @@ pub mod net {
 "#;
 
 /// Depends on `literal_provider`, a sibling fixture directory; `rt_nightly`
-/// makes the runtime traits `const trait`s, and `konst_rt` the `TryInto`
-/// impls that call them `const`.
+/// makes the runtime traits `const trait`s, and `konst = nightly` the
+/// `TryInto` impls that call them `const`.
 pub(crate) const LITERAL_CONSUMER: Fixture = Fixture {
     name: "literal_consumer",
     toolchain: Toolchain::Nightly,
@@ -68,17 +68,17 @@ pub fn percent() -> u8 {
 "#,
 };
 
-/// `konst_rt`: the runtime traits' impls are `const impl`, usable in
+/// `konst = nightly`: the runtime traits' impls are `const impl`, usable in
 /// constants and `const fn`s.
 pub(crate) const RUNTIME_CONST: Case = Case {
-    name: "runtime_traits_are_const_with_konst_rt",
+    name: "runtime_traits_are_const_under_nightly_konst",
     source: r#"
 use typekin::rt::{Construct, Typekin};
 
-#[typekin::integral(domain = 1..=1023, with = [rt, konst_rt])]
+#[typekin::integral(domain = 1..=1023, konst = nightly, with = rt)]
 pub struct Port(u16);
 
-#[typekin::integral(with = [rt, konst_rt])]
+#[typekin::integral(konst = nightly, with = rt)]
 pub struct Plain(u32);
 
 pub const fn rebuild<T: [const] Typekin>(raw: T::Raw) -> Result<T, T::Error> {
@@ -122,14 +122,14 @@ pub const NARROW: u8 = narrow(300_u16);
 "#,
 };
 
-/// `konst_rt` with `konst_map`: the runtime's `map` and `try_map` in
-/// constants, with `const` closures.
+/// `konst = nightly`: the runtime's `map` and `try_map` in constants, with
+/// `const` closures.
 pub(crate) const RUNTIME_MAP_CONST: Case = Case {
-    name: "runtime_map_is_const_with_konst_rt",
+    name: "runtime_map_is_const_under_nightly_konst",
     source: r#"
 use typekin::rt::{Map, TryMap, Typekin};
 
-#[typekin::limit(domain = 1..=10, with = [rt, konst_rt, konst_map])]
+#[typekin::limit(domain = 1..=10, konst = nightly, with = rt)]
 pub struct Retries(u8);
 
 const THREE: Retries = match Retries::try_make(3) {
@@ -142,15 +142,15 @@ pub const TOO_MANY: bool = THREE.try_map(const |it| it + 8).is_err();
 "#,
 };
 
-/// `konst_rt` with `math = nightly`: the float wrapper traits in constants,
-/// `core_float` and the `const` float math, which the runtime reads from
-/// `::core::fNN::math`.
+/// `konst = nightly` with `math = nightly`: the float wrapper traits in
+/// constants, `core_float` and the `const` float math, which the runtime
+/// reads from `::core::fNN::math`.
 pub(crate) const RUNTIME_FLOAT_CONST: Case = Case {
-    name: "runtime_float_traits_are_const_with_konst_rt",
+    name: "runtime_float_traits_are_const_under_nightly_konst",
     source: r#"
 use typekin::rt::prelude::*;
 
-#[typekin::float(domain = 0.0..=1.0, math = nightly, with = [rt, konst_rt])]
+#[typekin::float(domain = 0.0..=1.0, math = nightly, konst = nightly, with = rt)]
 pub struct Fraction(f64);
 
 const fn fraction(raw: f64) -> Fraction {
@@ -166,17 +166,17 @@ pub const INVERSE: bool = fraction(0.5).checked_recip().is_none();
 "#,
 };
 
-/// `konst_rt`: the integer wrapper traits in constants, a validated
+/// `konst = nightly`: the integer wrapper traits in constants, a validated
 /// default method, a proven override, a conversion, and the counter.
 pub(crate) const RUNTIME_INT_CONST: Case = Case {
-    name: "runtime_integer_traits_are_const_with_konst_rt",
+    name: "runtime_integer_traits_are_const_under_nightly_konst",
     source: r#"
 use typekin::rt::prelude::*;
 
-#[typekin::integral(domain = 1..=1000, with = [rt, konst_rt])]
+#[typekin::integral(domain = 1..=1000, konst = nightly, with = rt)]
 pub struct Load(u16);
 
-#[typekin::counter(domain = 1..=3, with = [rt, konst_rt])]
+#[typekin::counter(domain = 1..=3, konst = nightly, with = rt)]
 pub struct Ticket(u8);
 
 const fn load(raw: u16) -> Load {
@@ -197,9 +197,9 @@ pub const LAST: Option<Ticket> = match Ticket::try_make(2) {
 };
 
 /// `konst = nightly`: the text reads of `Text` in constants, through the
-/// `const` `try_construct` that `konst_text`'s `const` validation allows.
+/// `const` `try_construct` that the `const` validation allows.
 pub(crate) const RUNTIME_TEXT_CONST: Case = Case {
-    name: "runtime_text_reads_are_const_with_konst_rt",
+    name: "runtime_text_reads_are_const_under_nightly_konst",
     source: r#"
 use typekin::rt::prelude::*;
 
@@ -227,7 +227,7 @@ pub const EMPTY: (usize, bool) = empty_length();
 
 /// `konst = nightly`: `UnitDuration`'s checked operations in constants.
 pub(crate) const RUNTIME_DURATION_CONST: Case = Case {
-    name: "runtime_duration_traits_are_const_with_konst_rt",
+    name: "runtime_duration_traits_are_const_under_nightly_konst",
     source: r#"
 use core::time::Duration;
 
@@ -252,7 +252,7 @@ pub const COUNT: u64 = UnitDuration::count(window(7));
 /// `konst = nightly`: `FlagEnum` and `FlagSet` in constants; matching
 /// `from_name` in a `const fn` needs `const_cmp`.
 pub(crate) const RUNTIME_BITFLAG_CONST: Case = Case {
-    name: "runtime_bitflag_traits_are_const_with_konst_rt",
+    name: "runtime_bitflag_traits_are_const_under_nightly_konst",
     source: r#"
 use typekin::rt::prelude::*;
 
@@ -273,7 +273,7 @@ pub const FLAG: Result<Perm, PermValue> = PermValue::Exec.into_flag();
 /// `konst = nightly`: the base traits of bytes and a packed record in
 /// constants.
 pub(crate) const RUNTIME_BYTES_PACKED_CONST: Case = Case {
-    name: "runtime_bytes_and_packed_base_traits_are_const_with_konst_rt",
+    name: "runtime_bytes_and_packed_base_traits_are_const_under_nightly_konst",
     source: r#"
 use typekin::rt::prelude::*;
 

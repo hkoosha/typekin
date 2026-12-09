@@ -30,7 +30,7 @@ mod tests {
     }
 
     #[test]
-    fn runtime_traits_are_const_with_konst_rt() {
+    fn runtime_traits_are_const_under_nightly_konst() {
         assert_compiles(&LITERAL, &RUNTIME_CONST);
     }
 
@@ -40,37 +40,37 @@ mod tests {
     }
 
     #[test]
-    fn runtime_map_is_const_with_konst_rt() {
+    fn runtime_map_is_const_under_nightly_konst() {
         assert_compiles(&LITERAL, &RUNTIME_MAP_CONST);
     }
 
     #[test]
-    fn runtime_integer_traits_are_const_with_konst_rt() {
+    fn runtime_integer_traits_are_const_under_nightly_konst() {
         assert_compiles(&LITERAL, &RUNTIME_INT_CONST);
     }
 
     #[test]
-    fn runtime_float_traits_are_const_with_konst_rt() {
+    fn runtime_float_traits_are_const_under_nightly_konst() {
         assert_compiles(&LITERAL, &RUNTIME_FLOAT_CONST);
     }
 
     #[test]
-    fn runtime_text_reads_are_const_with_konst_rt() {
+    fn runtime_text_reads_are_const_under_nightly_konst() {
         assert_compiles(&LITERAL, &RUNTIME_TEXT_CONST);
     }
 
     #[test]
-    fn runtime_duration_traits_are_const_with_konst_rt() {
+    fn runtime_duration_traits_are_const_under_nightly_konst() {
         assert_compiles(&LITERAL, &RUNTIME_DURATION_CONST);
     }
 
     #[test]
-    fn runtime_bitflag_traits_are_const_with_konst_rt() {
+    fn runtime_bitflag_traits_are_const_under_nightly_konst() {
         assert_compiles(&LITERAL, &RUNTIME_BITFLAG_CONST);
     }
 
     #[test]
-    fn runtime_bytes_and_packed_base_traits_are_const_with_konst_rt() {
+    fn runtime_bytes_and_packed_base_traits_are_const_under_nightly_konst() {
         assert_compiles(&LITERAL, &RUNTIME_BYTES_PACKED_CONST);
     }
 }

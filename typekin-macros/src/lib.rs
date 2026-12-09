@@ -48,7 +48,13 @@ mod ztests;
 ///
 /// # Configuration
 ///
-/// - `konst = none | stable | nightly`
+/// - `konst = none | read | stable | nightly`: `stable` (the default) makes
+///   what stable Rust allows `const` (validation, `try_make`, value reads,
+///   the `core` forwards); `read` the same except whatever calls a `valid`
+///   callback (`try_make`, `is_valid`, `next`, forwards that validate their
+///   result), so a callback need not be a `const fn`; `nightly` also the
+///   trait impls, operators, and friendship (`const_trait_impl` and related
+///   gates); `none` nothing
 /// - `valid = PATH | [PATH, ...]`, `domain = SET`, and `error = () | Name`.
 ///   `SET` combines ranges, rosters (`{1, 3}`), multiples (`mul(3)`), and
 ///   integer functions (`abs in ..=3`, `abs !in ..=3`, `count_ones in {1}`,
@@ -69,7 +75,7 @@ mod ztests;
 /// - `profile = PROFILE | [PROFILE, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `hide_in = MODULE | none`
-/// - `panic_at = anything | arithmetic | overflow | nothing`
+/// - `panic_at = anything | nothing`
 /// - `enforcement = lax | invariant | strict`
 /// - `unsafe_code = allow | deny`
 /// - `storage = default | enum | narrow | niche | pattern`: what the private
@@ -105,31 +111,22 @@ mod ztests;
 /// Every wrapper has `raw()`, under that name: its value as the primitive.
 ///
 /// `panic_at` says what generated code may still panic on: `anything` (the
-/// default), `arithmetic` (only Rust's division by zero and overflow),
-/// `overflow` (only Rust's `overflow-checks`, off in release builds), or
-/// `nothing`. Below `anything`, every operator returns
+/// default) or `nothing`. At `nothing`, every operator returns
 /// `Result<Output, Option<Raw>>`: `Err(Some(raw))` for a result that fails
-/// validation, `Err(None)` when there is no result (`sequential` overflow;
-/// division by zero and `MIN / -1` from `overflow`; any overflow at
-/// `nothing`). Every operator result is validated; closure proofs are off.
-/// Functions keep their signatures, so those that would have to panic are
-/// left out: assignment operators, `of` for friends that can fail
-/// (`try_of`, which every level has, returns `Result<Self, Raw>` for every
-/// friend), `map` (`try_map` remains), and the `core_int`, `core_float`,
-/// and `float_math` functions returning a validated `Self` (`checked_*` and
-/// reads remain). `of` stays for `Within` friends (`via` friends included),
-/// whose values are proven valid at compile time, and still constructs
-/// without a runtime check.
+/// validation, `Err(None)` when there is no result (overflow, division by
+/// zero, `MIN / -1`, a shift by `BITS` or more), and the compiler then
+/// guarantees that the type's generated API cannot panic. Every operator
+/// result is validated; closure proofs are off. Functions keep their
+/// signatures, so those that would have to panic are left out: assignment
+/// operators, `of` for friends that can fail (`try_of`, which both levels
+/// have, returns `Result<Self, Raw>` for every friend), `map` (`try_map`
+/// remains), and the `core_int`, `core_float`, and `float_math` functions
+/// returning a validated `Self` (`checked_*` and reads remain). `of` stays
+/// for `Within` friends (`via` friends included), whose values are proven
+/// valid at compile time, and still constructs without a runtime check.
 /// `Sum` and `Product` collect into the operators' `Result`.
-/// `default_or_panic` is an error, and so is `with = range` at
-/// `panic_at = nothing`.
-///
-/// | `panic_at`   | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS |
-/// |--------------|------------|-----------------------|-------------------|------------------------|
-/// | `anything`   | panics     | panics                | panics            | panics                 |
-/// | `arithmetic` | `Err`      | `Err`                 | panics            | panics                 |
-/// | `overflow`   | `Err`      | `Err`                 | `Err`             | panics                 |
-/// | `nothing`    | `Err`      | `Err`                 | `Err`             | `Err`                  |
+/// `default_or_panic` is an error, and so is `with = range` where a step
+/// can overflow.
 ///
 /// `enforcement` decides who checks a failure that panics, and when:
 ///
@@ -147,8 +144,8 @@ mod ztests;
 /// not validate, so a value can lie outside its domain; a `lax` type
 /// publishes no domain (it cannot be a `Within` or `typekin` friend source)
 /// and gets neither enum storage nor `unsafe` code. A failure reported as
-/// `Err` is always checked by typekin, in every build, so `lax` below
-/// `panic_at = anything` is an error and `strict` there expands as
+/// `Err` is always checked by typekin, in every build, so `lax` at
+/// `panic_at = nothing` is an error and `strict` there expands as
 /// `invariant` does.
 ///
 /// Every operation that can fail has a checked form, named and typed as in
@@ -177,8 +174,8 @@ mod ztests;
 /// formatted and never carrying the value. `error = Name` generates error
 /// types for the fallible results instead of the raw value and `()`,
 /// without growing any `Result`: the enum `Name` (`Invalid(Raw)` where there
-/// is validation, `Arithmetic` below `panic_at = anything`) for `try_make`,
-/// `try_map`, `try_of`, and operators below `anything`, and the zero-sized
+/// is validation, `Arithmetic` at `panic_at = nothing`) for `try_make`,
+/// `try_map`, `try_of`, and operators at `nothing`, and the zero-sized
 /// `{Type}ParseError` for `FromStr`. `try_into_*` keeps `()`. Each has
 /// `message()`, the panic literal, `Display`, and `core::error::Error`;
 /// `error = Name` without anything to reject is an error. Every message
@@ -265,8 +262,8 @@ mod ztests;
 /// assert!(Offset::from_f64_clamped(f64::NAN).is_none());
 /// ```
 ///
-/// `FLAG` is an integral generation, operation, friendship, storage, or
-/// `konst_*` flag. `Math` expands to `Make` and `Bit` for integral friends,
+/// `FLAG` is an integral generation, operation, friendship, or storage
+/// flag. `Math` expands to `Make` and `Bit` for integral friends,
 /// and `Bit` implies `Make`; that `Make` validates the friend's value:
 /// `of(friend)` panics on an invalid one and `try_of(friend)` returns it
 /// (`Result<Self, Raw>`, or `error = Name`), at every `panic_at` level.
@@ -333,7 +330,7 @@ mod ztests;
 /// `Percent` with `Into` (so `impl From<Reading> for Percent`), and the
 /// proof of `Percent` decides. `Type` may also be a primitive integer,
 /// decided at expansion. `Rel` and `Math` beside it convert the same way,
-/// and below `panic_at = anything` the friend keeps `of`. `typekin` and
+/// and at `panic_at = nothing` the friend keeps `of`. `typekin` and
 /// `Rescale` friends take `via` too (`typekin _(Reading) via Small -> Make`).
 /// Whatever the conversion returns is trusted as a valid `Type`, as every
 /// `Within` source is; `via` beside an explicit conversion, on a primitive
@@ -354,7 +351,7 @@ mod ztests;
 ///
 /// #[typekin::integral(
 ///     domain = ..=255,
-///     panic_at = arithmetic,
+///     panic_at = nothing,
 ///     friend = _(Reading) via Percent -> Within,
 /// )]
 /// struct Byte(u16);
@@ -380,7 +377,7 @@ mod ztests;
 /// is built without a runtime check, behind a `debug_assert!`. `Rescale`
 /// grants no `Make` (`of` would cast, not scale), converts through the
 /// source's raw value (no explicit conversion), takes `via`, and keeps
-/// `rescale` below `panic_at = anything`. A target with `refine` (whose
+/// `rescale` at `panic_at = nothing`. A target with `refine` (whose
 /// scale would change as `refine` widens), `valid` callbacks, or holes, and
 /// a float source or target reject it.
 ///
@@ -410,7 +407,7 @@ mod ztests;
 /// to 16, `without = proven` turns proofs off. `prove = [..]` lists
 /// operations that must be proven (and raises the budget to 16 too) and
 /// fails expansion with a counterexample otherwise.
-/// Below `panic_at = anything` and under `lax` nothing is proven.
+/// At `panic_at = nothing` and under `lax` nothing is proven.
 ///
 /// `refine` narrows what a type accepts without changing what other types
 /// see. `domain` stays the API domain: what `Within` targets and `typekin`
@@ -595,8 +592,8 @@ mod ztests;
 /// `valid` callbacks; otherwise it is an error. With callbacks, opt in with
 /// `with = default_or_panic` (instead of the derive): `Default` validates
 /// zero at runtime and **panics** when validation rejects it. Without
-/// callbacks, or below `panic_at = anything`, the flag is an error. Both are
-/// a `const impl` under `konst = nightly` or `with = konst_default`, like the
+/// callbacks, or at `panic_at = nothing`, the flag is an error. Both are
+/// a `const impl` under `konst = nightly`, like the
 /// other trait impls; the caller then needs
 /// `#![feature(const_trait_impl, const_default)]`.
 ///
@@ -660,15 +657,14 @@ mod ztests;
 /// # fn main() {}
 /// ```
 ///
-/// Const friendship also rejects a non-const callback:
+/// Const friendship (`konst = nightly`) also rejects a non-const callback:
 ///
 /// ```compile_fail
 /// #![feature(const_trait_impl)]
 /// struct Source;
 /// fn convert(_: Source) -> u32 { 0 }
 /// #[typekin::integral(
-///     konst = none,
-///     with = konst_friendship,
+///     konst = nightly,
 ///     friend = convert(Source) -> [],
 /// )]
 /// struct Value(u32);
@@ -726,8 +722,8 @@ pub fn integral(
 ///   `mul`, and `is_nan` alone, get only `DOMAIN`.
 /// - `make_clamped` clamps into a domain that is one interval of numbers,
 ///   NaN excluded (`0.0..1.0` clamps `1.0` to `MAX`), and **panics** on NaN,
-///   which has no nearest value, with the message `of` gives; below
-///   `panic_at = anything` it is left out. There is no `from_f64_clamped`.
+///   which has no nearest value, with the message `of` gives; at
+///   `panic_at = nothing` it is left out. There is no `from_f64_clamped`.
 ///
 /// ```
 /// #[typekin::float(domain = 0.0..=1.0)]
@@ -899,8 +895,8 @@ pub fn nominal(
 /// `next()`, `saturating_next()`, and `checked_next()`. It drops every
 /// operator, comparison with the primitive, and the `core_int` methods, like
 /// `sequential` without `+`, `-`, and `Neg`. `next()` is `self + 1` with
-/// checked arithmetic: past the maximum or the domain it panics, and below
-/// `panic_at = anything` it returns `Result<Self, Option<Raw>>` as the
+/// checked arithmetic: past the maximum or the domain it panics, and at
+/// `panic_at = nothing` it returns `Result<Self, Option<Raw>>` as the
 /// operators do. `saturating_next()` returns `self` where `next()` would fail,
 /// and `checked_next()` returns `None` there, at every `panic_at` level; it
 /// never panics.
@@ -1136,7 +1132,7 @@ pub fn tree(
 ///
 /// # Configuration
 ///
-/// - `konst = none | stable | nightly`
+/// - `konst = none | read | stable | nightly`
 /// - `value_name = Ident` (default `{Enum}Value`)
 /// - `serde = auto | name | value`: `Serialize` and `Deserialize` for the
 ///   enum and the value type, as names, hexadecimal unknown bits included,
@@ -1196,7 +1192,8 @@ pub fn bitflag(
 ///
 /// # Configuration
 ///
-/// - `konst = none | stable | nightly`
+/// - `konst = none | stable | nightly` (`read` is an error: every accessor
+///   validates through the fields)
 /// - `hide_in = MODULE | none`
 /// - `value_name = Ident` (default `{Type}Values`)
 /// - `error = () | Name`: `Name` replaces the raw value in `try_make`'s error
@@ -1275,15 +1272,16 @@ pub fn packed(
 ///   `Default`; no edits, no `capacity`, no `EMPTY`. An `Arc<str>` clone
 ///   shares the allocation, and its reads are not `const`.
 /// - `&'static str`: `Copy`, `EMPTY`, and `try_make` `const` on stable
-///   (`konst_try_make`, on under `konst = stable`), so the literal macro
+///   (under `konst = stable`), so the literal macro
 ///   yields a constant; no `FromStr`, `try_from_str`, or `Deserialize` (the
 ///   input does not live for `'static`): `with = serde` generates
 ///   `Serialize` only.
 ///
 /// What an owner cannot have is off by default; asking for it (`with =
-/// from_str`, a `konst_*` it cannot make `const`) is an error. Typekin never
-/// drops `const` because of what validation calls: a `&'static str` text's
-/// `valid` callbacks must be `const fn`s (or `without = konst_try_make`),
+/// from_str`) is an error, and `konst` makes `const` only what the owner
+/// can. Typekin never drops `const` because of what validation calls: a
+/// `&'static str` text's `valid` callbacks must be `const fn`s (or
+/// `konst = none`),
 /// and `parsed` beside its `const` `try_make` is an error. A `typekin`
 /// friend converts the source's value to the target's owner: moved for the
 /// same owner, else copied or converted by `From`; a `&'static str` target
@@ -1314,7 +1312,9 @@ pub fn packed(
 ///
 /// # Configuration
 ///
-/// - `std = bool` and `konst = none | stable | nightly`
+/// - `std = bool` and `konst = none | read | stable | nightly` (`read`:
+///   `try_make`, `is_valid`, and the literal macro are not `const` beside
+///   `valid` callbacks or `parsed`)
 /// - `valid = CALLBACK | [CALLBACK, ...]` or `domain = {"literal", ...}`,
 ///   where `CALLBACK` is `PATH` or `PATH -> Reason`
 /// - `len = RANGE`, `chars = MEMBERS`, `forbid = MEMBERS`,
@@ -1544,7 +1544,7 @@ pub fn packed(
 /// the derive): `Default` runs the callbacks on `""` and **panics** when they
 /// reject it. There is no `EMPTY`. Without callbacks the flag is an error:
 /// typekin decides `""` at expansion there. Both `Default` impls are
-/// `const` under `konst = nightly` or `with = konst_default` (nightly:
+/// `const` under `konst = nightly` (nightly:
 /// `#![feature(const_trait_impl, const_default)]`).
 ///
 /// ```
@@ -1593,7 +1593,8 @@ pub fn text(
 /// - `error = () | Name`
 /// - `noun = "words"` and `message = "words"`: the failure messages' words,
 ///   as in [`integral`]
-/// - `konst = none | stable | nightly`
+/// - `konst = none | read | stable | nightly` (`read`: `try_from_bytes` is not
+///   `const`)
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
 ///   `hash`, `ord`, and `repr` (on by default), `display`, `from_str`, and
 ///   `serde` (off by default)
@@ -1698,7 +1699,8 @@ pub fn bytes(
 ///
 /// - `domain = SET`: the counts of `unit` the type admits, in the integral
 ///   `domain` language over `u64` (`1..=300000`, `(1..=9 | 60..) & !{30}`)
-/// - `konst = none | stable | nightly`
+/// - `konst = none | read | stable | nightly` (`read` is `stable`: a duration
+///   has no callbacks)
 /// - `error = () | Name`
 /// - `noun = "words"` and `message = "words"`, as in [`integral`]
 /// - `friend = SPEC | [SPEC, ...]`, each `-> Make`, `-> Rel`, or both

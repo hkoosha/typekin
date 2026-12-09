@@ -142,10 +142,7 @@ impl TreeFlag {
 }
 
 /// The `without` grammar of a tree: its derive flags only.
-const GRAMMAR: FlagGrammar = FlagGrammar {
-    konsts: None,
-    removals: &[],
-};
+const GRAMMAR: FlagGrammar = FlagGrammar { removals: &[] };
 
 /// A node of the tree: a branch trait or a leaf struct, with its doc
 /// comments.

@@ -341,14 +341,14 @@ mod clamping_diagnostics {
     }
 
     #[test]
-    fn explicit_float_make_clamped_below_panic_at_anything_is_rejected() {
-        let config = "domain = 0.0..=1.0, panic_at = arithmetic, \
+    fn explicit_float_make_clamped_at_panic_at_nothing_is_rejected() {
+        let config = "domain = 0.0..=1.0, panic_at = nothing, \
             with = fn_make_clamped";
         let error = float_error(config, FLOAT);
 
         assert_eq!(
             error,
-            "`make_clamped` panics on NaN, which panic_at = arithmetic leaves \
+            "`make_clamped` panics on NaN, which panic_at = nothing leaves \
             out; remove `with = fn_make_clamped`"
         );
     }

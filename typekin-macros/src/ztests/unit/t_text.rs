@@ -356,67 +356,7 @@ mod tests {
             .expect_err("boolean konst values are no longer accepted");
         assert_eq!(
             error.to_string(),
-            "expected `none`, `stable`, or `nightly`",
-        );
-    }
-
-    #[test]
-    fn rejects_integral_only_const_flag() {
-        let result = syn::parse_str::<Cfg>("with = konst_add");
-        let error = result.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown flag");
-    }
-
-    #[test]
-    fn specific_const_disables_take_precedence_over_text_families() {
-        let input = "
-            konst = none,
-            with = konst_text,
-            without = [konst_text_access, konst_from]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        assert!(parsed.is_ok(), "{input}");
-        let config = parsed.unwrap();
-
-        assert!(
-            !config.konst_for(&[
-                Konsts::TextAccess,
-                Konsts::Text
-            ]),
-            "{input}",
-        );
-        assert!(
-            !config.konst_for(&[
-                Konsts::From,
-                Konsts::Text
-            ]),
-            "{input}",
-        );
-        assert!(
-            config.konst_for(&[
-                Konsts::Friendship,
-                Konsts::Text
-            ]),
-            "{input}"
-        );
-    }
-
-    #[test]
-    fn conflicting_const_flags_report_the_second_setting() {
-        let input = "without = konst_text_access, with = konst_text_access";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "flag specified in both `with` and `without`",
-            "{input}",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.rfind("konst_text_access").unwrap(),
-            "{input}",
+            "expected `none`, `read`, `stable`, or `nightly`",
         );
     }
 
@@ -668,52 +608,6 @@ mod owners {
     }
 
     #[test]
-    fn arc_str_rejects_const_reads() {
-        let input = "with = konst_text_access";
-        let (message, column) = owner_error(input, "struct Tag(Arc<str>);");
-        assert_eq!(
-            message,
-            "`Arc<str>` text cannot have `konst_text_access`: reading an \
-            `Arc<str>` is not const",
-        );
-        assert_eq!(column, input.find("konst_text_access").unwrap(), "{input}");
-    }
-
-    #[test]
-    fn box_str_rejects_const_ingress() {
-        let input = "with = konst_text";
-        let (message, _) = owner_error(input, "struct Tag(Box<str>);");
-        assert_eq!(
-            message,
-            "`Box<str>` text cannot have `konst_text`: a `Box<str>` has no \
-            const destructor",
-        );
-    }
-
-    #[test]
-    fn box_str_rejects_const_default() {
-        let input = "with = konst_default";
-        let (message, _) = owner_error(input, "struct Tag(Box<str>);");
-        assert_eq!(
-            message,
-            "`Box<str>` text cannot have `konst_default`: a `Box<str>` has \
-            no const destructor",
-        );
-    }
-
-    #[test]
-    fn string_rejects_stable_const_try_make() {
-        let input = "with = konst_try_make";
-        let (message, _) = owner_error(input, "struct Tag(String);");
-        assert_eq!(
-            message,
-            "`String` text cannot have `konst_try_make`: a `String` has no \
-            const destructor on stable; its `try_make` is const by \
-            `konst_text`",
-        );
-    }
-
-    #[test]
     fn static_str_rejects_parsed_beside_const_try_make() {
         let input = "parsed = u16";
         let (message, column) =
@@ -721,15 +615,15 @@ mod owners {
         assert_eq!(
             message,
             "`parsed` calls `FromStr`, which is not const, and a `&'static \
-            str` text's `try_make` is const by `konst_try_make`; add \
-            `without = konst_try_make`",
+            str` text's `try_make` is const under `konst = stable`; write \
+            `konst = read`",
         );
         assert_eq!(column, input.find("u16").unwrap(), "{input}");
     }
 
     #[test]
-    fn static_str_accepts_parsed_without_const_try_make() {
-        let input = "parsed = u16, without = konst_try_make";
+    fn static_str_accepts_parsed_without_konst() {
+        let input = "parsed = u16, konst = none";
         let config = syn::parse_str::<Cfg>(input);
         assert!(config.is_ok(), "{input}");
         let source = "struct Port(&'static str);";
@@ -899,8 +793,27 @@ mod literal_macro {
 
         assert_eq!(
             error.to_string(),
-            "`lit_macro` needs a const literal check (`konst_text_access`); \
-            remove `konst = none` or add `without = lit_macro`",
+            "`lit_macro` needs a const literal check, which `konst = none`, \
+            and `konst = read` beside `valid` callbacks, turn off; change \
+            `konst` or add `without = lit_macro`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("lit_macro").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn read_konst_beside_a_callback_rejects_lit_macro_at_the_flag() {
+        let input = "konst = read, valid = is_tag, with = lit_macro";
+        let error = expansion_error(input);
+
+        assert_eq!(
+            error.to_string(),
+            "`lit_macro` needs a const literal check, which `konst = none`, \
+            and `konst = read` beside `valid` callbacks, turn off; change \
+            `konst` or add `without = lit_macro`",
         );
         assert_eq!(
             error.span().start().column,

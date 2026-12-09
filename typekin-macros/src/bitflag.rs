@@ -63,7 +63,6 @@ use crate::zmachinery::zz_lib::{
     FnAttrs,
     Key,
     Konst,
-    KonstFamily,
     Konsts,
     Messages,
     NUMERIC_LINTS,
@@ -1796,10 +1795,7 @@ fn set_method(op: Op) -> Ident {
 // =============================================================================
 
 /// The `with`/`without` grammar of a bitflag root.
-const GRAMMAR: FlagGrammar = FlagGrammar {
-    konsts: Some(KonstFamily::Integral),
-    removals: &[],
-};
+const GRAMMAR: FlagGrammar = FlagGrammar { removals: &[] };
 
 /// A message a parse failure reports: a literal, or under `rt` the
 /// expression of the runtime's `Rejection::message()`.
@@ -1873,15 +1869,24 @@ impl Parse for Cfg {
 
         let outer = integral::cfg::WrapperWide {
             konst: this.konst,
-            konsts: this.settings.konsts().clone(),
             enforcement: this.enforcement,
             unsafe_code: this.unsafe_code,
             wording: this.wording.clone(),
             ..Default::default()
         };
-        this.int.wide.embed(&outer)?;
+        this.int.wide.embed(&outer);
         outer.validate()?;
-        // Named values are `const` items built through `_or_panic`.
+        // Named values are `const` items built through `_or_panic`, so the
+        // callbacks run in constants whatever `konst` says.
+        if this.konst == Konst::Read
+            && let Some(callback) = this.int.validation.callbacks.first()
+        {
+            return callback.fail(
+                "the flags are constants validated by the `valid` callbacks, \
+                which must be `const fn` under every `konst`; `konst = read` \
+                makes nothing more possible here: write `konst = stable`",
+            );
+        }
         this.int.const_validation_required = true;
         // The nested integral emits into the root's module, hidden or not.
         this.int.hide_in = this.hide_in.clone();
@@ -1889,7 +1894,6 @@ impl Parse for Cfg {
         this.int.embed_rt(
             this.bit.has(BitFlag::Rt),
             this.rt_path.take().map(syn::parse2).transpose()?,
-            this.settings.konsts(),
         )?;
 
         return Ok(this);

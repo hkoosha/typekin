@@ -75,13 +75,6 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_a_konst_flag() {
-        let input = "unit = secs, with = konst_value";
-        let error = parse_error(input, "konst_value");
-        assert_eq!(error, "unknown flag");
-    }
-
-    #[test]
     fn rejects_a_friend_without_capabilities() {
         let input = "unit = secs, friend = _(Duration) -> []";
         let error = parse_error(input, "Duration");

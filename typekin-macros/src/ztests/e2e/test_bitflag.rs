@@ -791,18 +791,6 @@ mod tests {
     }
 
     #[test]
-    fn nested_konst_value_makes_value_api_const() {
-        assert_eq!(FORWARDED_RETAINED.raw(), 0b111);
-        assert_eq!(FORWARDED_UNION.raw(), 0b11);
-    }
-
-    #[test]
-    fn konst_value_overrides_konst_none() {
-        assert_eq!(OVERRIDDEN_RETAINED.raw(), 0b111);
-        assert_eq!(OVERRIDDEN_UNION.raw(), 0b11);
-    }
-
-    #[test]
     fn explicit_derive_flags_generate_enum_traits() {
         accepts_copy_clone::<DerivedFlag>();
         accepts_hash::<DerivedFlag>();

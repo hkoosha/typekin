@@ -190,7 +190,7 @@ impl Maker {
         let body = self.construction(quote! { value }, check, OnInvalid::None);
         let konst = Konst::konst(
             !cfg.validation.has_validation()
-                || cfg.konst_for(&[Konsts::TryMake]),
+                || cfg.konst_validating(&[Konsts::TryMake]),
         );
         let FnAttrs {
             must_use,
@@ -285,7 +285,7 @@ impl Maker {
     pub(crate) fn validation_konst(&self) -> bool {
         let cfg = &self.ctx.cfg;
         let try_make = cfg.flags.has(IntegralFlag::FnTryMake)
-            && cfg.konst_for(&[Konsts::TryMake]);
+            && cfg.konst_validating(&[Konsts::TryMake]);
         let or_panic =
             cfg.flags.has(IntegralFlag::FnOrPanic) && cfg.helper_konst();
         return cfg.validation.callbacks.is_empty() || try_make || or_panic;

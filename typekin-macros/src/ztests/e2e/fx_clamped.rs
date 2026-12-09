@@ -13,7 +13,7 @@ pub(crate) struct Count(u64);
 #[typekin::integral(domain = ..=100, refine = ..=63)]
 pub(crate) struct Refined(u8);
 
-#[typekin::integral(domain = ..=100, panic_at = arithmetic)]
+#[typekin::integral(domain = ..=100, panic_at = nothing)]
 pub(crate) struct Reporting(u8);
 
 #[typekin::integral(domain = ..=10 | 20..=30)]
@@ -65,5 +65,5 @@ pub(crate) struct NotHalf(f64);
 #[typekin::float(konst = none)]
 pub(crate) struct Meters(f64);
 
-#[typekin::float(domain = 0.0..=1.0, panic_at = arithmetic)]
+#[typekin::float(domain = 0.0..=1.0, panic_at = nothing)]
 pub(crate) struct ReportingUnit(f64);

@@ -47,7 +47,6 @@ use crate::text::owner::{
 use crate::zmachinery::rt::base::{
     BaseParts,
     Rt,
-    check_runtime_konsts,
 };
 use crate::zmachinery::zz_flags::{
     Flag,
@@ -75,7 +74,6 @@ use crate::zmachinery::zz_lib::{
     Forward,
     Key,
     Konst,
-    KonstFamily,
     Konsts,
     Named as _,
     Output,
@@ -165,7 +163,6 @@ const _: () = {
 
 /// The `with`/`without` grammar of a text configuration.
 const GRAMMAR: FlagGrammar = FlagGrammar {
-    konsts: Some(KonstFamily::Text),
     removals: &[
         Form::Regular,
         Form::Try,
@@ -500,10 +497,15 @@ impl Cfg {
         &self,
         flags: &[Konsts],
     ) -> bool {
-        return self
-            .settings
-            .konsts()
-            .konst_for(flags, || self.konst.enables(flags));
+        return self.konst.enables(flags);
+    }
+
+    /// Whether `konst = read` takes `const` from what calls code the user
+    /// wrote: `valid` callbacks, or `parsed`'s `FromStr` (ADR 0063).
+    fn read_skips(&self) -> bool {
+        let user_code = !self.validation.callbacks().is_empty()
+            || self.constraints.parsed.is_some();
+        return self.konst.read_skips(user_code);
     }
 
     /// `::std::#path`, or `::alloc::#path` without `std`.
@@ -643,13 +645,7 @@ impl Cfg {
         path: Option<&Path>,
     ) -> syn::Result<()> {
         self.rt = Rt::of(self.flags.has(TextFlag::Rt), path)?;
-        if self.rt.is_none() {
-            return Ok(());
-        }
-        return check_runtime_konsts(
-            self.settings.konsts(),
-            self.konst_for(&[Konsts::Rt]),
-        );
+        return Ok(());
     }
 
     /// Whether the literal macro (`zz_lit`) is generated. Its check is a
@@ -659,7 +655,7 @@ impl Cfg {
     /// whether a `valid` callback is `const`, and `parsed` calls
     /// `FromStr`, which is not.
     fn lit_macro(&self) -> syn::Result<bool> {
-        let konst = self.konst_for(&[Konsts::TextAccess]);
+        let konst = self.konst_for(&[Konsts::TextAccess]) && !self.read_skips();
         let explicit = self.settings.flag(TextFlag::LitMacro);
         if let Some((true, span)) = explicit
             && konst
@@ -674,8 +670,9 @@ impl Cfg {
         return self.lit.resolve(
             explicit,
             konst,
-            "`lit_macro` needs a const literal check (`konst_text_access`); \
-            remove `konst = none` or add `without = lit_macro`",
+            "`lit_macro` needs a const literal check, which `konst = none`, \
+            and `konst = read` beside `valid` callbacks, turn off; change \
+            `konst` or add `without = lit_macro`",
             konst
                 && self.has_validation()
                 && self.validation.callbacks().is_empty()
@@ -1049,9 +1046,8 @@ impl TextMaker {
         });
     }
 
-    /// What the owner cannot have (ADR 0056): an explicit `konst_*` it
-    /// cannot make `const` and an explicit `from_str` are errors at the
-    /// flag; by default `from_str` is off where the owner cannot be built
+    /// What the owner cannot have (ADR 0056): an explicit `from_str` is
+    /// an error at the flag; by default `from_str` is off where the owner cannot be built
     /// from a `&str`. `parsed` is never `const`, so beside a `const`
     /// `try_make` (a `&'static str` text by `konst_try_make`) it is an
     /// error at its type.
@@ -1059,18 +1055,6 @@ impl TextMaker {
         owner: TextOwner,
         cfg: &mut Cfg,
     ) -> syn::Result<()> {
-        let konsts = cfg.settings.konsts();
-        for konst in KonstFamily::Text.konsts() {
-            if let Some((true, span)) = konsts.get(konst)
-                && let Some(refusal) = owner.konst_refusal(konst)
-            {
-                return span.fail(format!(
-                    "`{}` text cannot have `{}`: {refusal}",
-                    owner.name(),
-                    konst.flag(),
-                ));
-            }
-        }
         if !owner.builds_from_str() {
             if let Some((true, span)) = cfg.settings.flag(TextFlag::FromStr) {
                 return span.fail(format!(
@@ -1084,11 +1068,12 @@ impl TextMaker {
         if let Some(parsed) = &cfg.constraints.parsed
             && owner.ingress_konsts()[0] == Konsts::TryMake
             && cfg.konst_for(owner.ingress_konsts())
+            && !cfg.read_skips()
         {
             return parsed.ty.fail(format!(
                 "`parsed` calls `FromStr`, which is not const, and a `{}` \
-                text's `try_make` is const by `konst_try_make`; add \
-                `without = konst_try_make`",
+                text's `try_make` is const under `konst = stable`; write \
+                `konst = read`",
                 owner.name(),
             ));
         }
@@ -1109,6 +1094,12 @@ impl TextMaker {
     /// `konst_text` for the others.
     fn ingress_konst(&self) -> bool {
         return self.konst(self.owner.ingress_konsts());
+    }
+
+    /// `ingress_konst` of a function that validates: under `konst = read`
+    /// not beside code the user wrote (ADR 0063).
+    fn validating_konst(&self) -> bool {
+        return self.ingress_konst() && !self.cfg.read_skips();
     }
 
     /// The error of `error = Name`, declared with `visibility` beside the
@@ -1559,6 +1550,7 @@ impl TextMaker {
         let raw = &self.raw;
         let ty_string = &self.ty_string;
         let konst = Konst::konst(self.ingress_konst());
+        let validating = Konst::konst(self.validating_konst());
         let error = &self.error;
         let validation = self.validation_condition();
         let scan = self
@@ -1603,12 +1595,12 @@ impl TextMaker {
 
                 #[must_use]
                 #[inline(always)]
-                #konst fn is_valid(value: &str) -> bool {
+                #validating fn is_valid(value: &str) -> bool {
                     #validation
                 }
 
                 #[inline(always)]
-                pub #konst fn try_make(
+                pub #validating fn try_make(
                     value: #raw,
                 ) -> ::core::result::Result<Self, #error> {
                     #try_make
@@ -1716,8 +1708,9 @@ impl TextMaker {
                 zz::OnInvalid::Panic(violated.to_string()),
                 quote! { Self(#built) },
             );
-        let konst =
-            Konst::konst(!self.owner.builds_from_str() && self.ingress_konst());
+        let konst = Konst::konst(
+            !self.owner.builds_from_str() && self.validating_konst(),
+        );
         let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
         let ty = &self.ty;
 

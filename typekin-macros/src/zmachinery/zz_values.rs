@@ -829,7 +829,7 @@ impl OpKind {
     }
 }
 
-/// One operator: its `core::ops` trait and method, its `konst_*` flags, its
+/// One operator: its `core::ops` trait and method, its constness groups, its
 /// closure-proof operation and its symbol.
 pub(crate) struct OpSpec {
     pub(crate) op: Op,
@@ -838,7 +838,7 @@ pub(crate) struct OpSpec {
     /// `add`; the assignment method is `add_assign`.
     pub(crate) method: &'static str,
     pub(crate) kind: OpKind,
-    /// The family's `konst_*` flag: `Math` or `Bit`.
+    /// The family's constness group: `Math` or `Bit`.
     pub(crate) family: Konsts,
     pub(crate) konst: Konsts,
     /// What a closure proof asks about; `<<` is never proven.
@@ -856,7 +856,7 @@ impl OpSpec {
         return self.symbol.parse().expect("an operator symbol is a token");
     }
 
-    /// The `konst_*` flags of the operator and its assignment, first
+    /// The constness groups of the operator and its assignment, first
     /// decisive: `[X, family]`.
     pub(crate) fn konsts(&self) -> [Konsts; 2] {
         return [

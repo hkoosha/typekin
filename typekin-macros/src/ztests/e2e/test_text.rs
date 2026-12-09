@@ -944,16 +944,6 @@ mod tests {
     }
 
     #[test]
-    fn specific_const_enables_take_precedence_over_text_family() {
-        const fn length(text: &SpecificKonstText) -> usize {
-            return text.len();
-        }
-        const FROM: SpecificKonstText = SpecificKonstText::from(String::new());
-
-        assert_eq!(length(&FROM), 0);
-    }
-
-    #[test]
     fn without_fn_removes_only_the_named_text_methods() {
         let value = "draft";
         let text = WithoutSomeTextFns::from(value);
@@ -1335,7 +1325,7 @@ mod default {
     }
 
     #[test]
-    fn konst_default_makes_default_or_panic_const() {
+    fn nightly_konst_makes_default_or_panic_const() {
         let text = CONST_DEFAULT_SHORT;
 
         assert_eq!(text.as_str(), "");

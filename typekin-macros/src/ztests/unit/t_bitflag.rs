@@ -368,6 +368,26 @@ mod tests {
     }
 
     #[test]
+    fn rejects_read_konst_beside_nested_callbacks_at_the_callback() {
+        let it = "konst = read, integral = [valid = is_flag]";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "the flags are constants validated by the `valid` callbacks, \
+            which must be `const fn` under every `konst`; `konst = read` \
+            makes nothing more possible here: write `konst = stable`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.find("is_flag").unwrap(),
+            "{it}",
+        );
+    }
+
+    #[test]
     fn rejects_produce_in_integral() {
         let it = "
             integral = [
@@ -626,24 +646,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn conflicting_const_flags_report_the_second_setting() {
-        let input = "with = konst_value, without = konst_value";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "flag specified in both `with` and `without`",
-            "{input}",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.rfind("konst_value").unwrap(),
-            "{input}",
-        );
-    }
-
     /// The error of expanding `source` under `input`.
     fn expansion_error(
         input: &str,
@@ -667,7 +669,7 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "`error = PermError` needs something to reject: a `domain`, a \
-            `valid` callback, or `panic_at` below `anything`",
+            `valid` callback, or `panic_at = nothing`",
         );
     }
 
@@ -704,32 +706,6 @@ mod tests {
             error.to_string(),
             "enum storage needs a domain with one hull at every pointer width",
         );
-    }
-
-    #[test]
-    fn rejects_incompatible_konst() {
-        let input = "konst = none, with = konst_value, integral = [without = konst_value]";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "this value is not compatible with own konst config of bitflag",
-            "{input}",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.rfind("konst_value").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_text_only_konst_flag() {
-        let result = syn::parse_str::<Cfg>("with = [konst_text_access]");
-        let error = result.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown flag");
     }
 
     #[test]

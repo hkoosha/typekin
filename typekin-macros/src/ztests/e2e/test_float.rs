@@ -1474,7 +1474,7 @@ mod default {
     }
 
     #[test]
-    fn konst_default_makes_default_const() {
+    fn nightly_konst_makes_default_const() {
         let value = CONST_DEFAULT_RATIO;
 
         assert_eq!(value.raw().to_bits(), 0.0f64.to_bits());

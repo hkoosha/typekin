@@ -329,8 +329,8 @@ pub(crate) const fn is_positive(value: f32) -> bool {
 #[typekin::float(valid = is_positive, with = default_or_panic)]
 pub(crate) struct DefaultOrPanicScale(f32);
 
-/// `konst_default`: a `const impl Default`.
-#[typekin::float(domain = 0.0..=1.0, with = konst_default)]
+/// `konst = nightly`: a `const impl Default`.
+#[typekin::float(domain = 0.0..=1.0, konst = nightly)]
 #[derive(Default)]
 pub(crate) struct ConstDefaultRatio(f64);
 

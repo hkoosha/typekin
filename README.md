@@ -203,7 +203,7 @@ and right-hand-side type and at every pointer width, whether every result is val
 the operation and runs when each domain has at most 8 intervals at every width; `with = [proven]` raises that to 16 and
 `without = [proven]` turns proofs off. `valid` callbacks are opaque to it. Proven operations compile without validation
 and document "Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain rules out.
-The rest keep their check. Below `panic_at = anything` and under `enforcement = lax` nothing is proven. `prove` lists
+The rest keep their check. At `panic_at = nothing` and under `enforcement = lax` nothing is proven. `prove` lists
 operations that must be proven and fails expansion with a counterexample:
 
 ```rust
@@ -224,15 +224,17 @@ error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 
 ### Who checks: `enforcement` and `panic_at`
 
-Two wrapper-wide keys decide what happens on failure. `panic_at` decides which failures surface as `Result` instead of a
-panic; a function never changes its signature, so below `anything` a form that would have to panic is omitted:
+Two wrapper-wide keys decide what happens on failure. `panic_at = anything | nothing` decides whether failures surface
+as `Result` instead of a panic; a function never changes its signature, so at `nothing` a form that would have to panic
+is omitted, and the type's generated API cannot panic:
 
-| `panic_at`   | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS |
-| ------------ | ---------- | --------------------- | ----------------- | ---------------------- |
-| `anything`   | panics     | panics                | panics            | panics                 |
-| `arithmetic` | `Err`      | `Err`                 | panics            | panics                 |
-| `overflow`   | `Err`      | `Err`                 | `Err`             | panics                 |
-| `nothing`    | `Err`      | `Err`                 | `Err`             | `Err`                  |
+| `panic_at`           | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS |
+| -------------------- | ---------- | --------------------- | ----------------- | ---------------------- |
+| `anything` (default) | panics     | panics                | panics            | panics                 |
+| `nothing`            | `Err`      | `Err`                 | `Err`             | `Err`                  |
+
+For a fallible operation on a default type, use its `checked_*` form (`a.checked_add(b)`), which returns `None` on any
+failure.
 
 `enforcement = lax | invariant | strict` (default `invariant`) decides who checks a failure that panics, and when:
 
@@ -246,8 +248,8 @@ Class A panics in every build; class B only with `overflow-checks`, which releas
 arithmetic wraps there. `strict` tests every precondition first, in every build, and panics with typekin's message
 (`Ticket: arithmetic overflow`). `lax` is the release-build catch: validation on panicking paths compiles away, so a
 value can lie outside its domain. A `lax` type publishes no domain (it cannot be a `Within` or `typekin` friend source)
-and gets neither enum storage nor `unsafe` code. A failure reported as `Err` is always checked, so `lax` below
-`panic_at = anything` is an error.
+and gets neither enum storage nor `unsafe` code. A failure reported as `Err` is always checked, so `lax` at
+`panic_at = nothing` is an error.
 
 ```rust
 #[typekin::integral(domain = ..=100, enforcement = strict)]
@@ -605,7 +607,7 @@ their normal result types. Assignment operators are unavailable because they mus
 The raw result is computed with the wrapper's arithmetic (wrapping, checked, or primitive), but it is never validated as
 the source wrapper: neither its `domain`, its `valid` callbacks, nor `NonZero` storage reject it. A point's difference
 is not a position, so `Row(i32)` with `domain = 0..144` produces the offset `-40` from `10 - 50`. Validation is the
-target's job, typically in the callback's `make` or `try_make`. Below `panic_at = anything` the output is
+target's job, typically in the callback's `make` or `try_make`. At `panic_at = nothing` the output is
 `Result<Type, _>` and fails only where the operation has no result (overflow, division by zero). Rust checks the
 callback's visibility, signature, and constness. In a const operator, the callback must itself be const-callable.
 
@@ -623,8 +625,8 @@ fn main() {
 }
 ```
 
-`produce = f64` behaves like `produce = identity(_) -> f64`: the same arithmetic, `Result<f64, _>` below
-`panic_at = anything`, and no assignment operators. It must name the wrapper's own primitive;
+`produce = f64` behaves like `produce = identity(_) -> f64`: the same arithmetic, `Result<f64, _>` at
+`panic_at = nothing`, and no assignment operators. It must name the wrapper's own primitive;
 use a callback to convert to another. No profile defaults to it: an unsigned point such as `Row(u32)` would underflow on
 `10 - 50`.
 
@@ -1054,13 +1056,13 @@ Generation of individual features can be disabled with `without`; see the flag l
 
 ## Const mode
 
-`integral`, `float`, `bitflag`, `packed`, and `text` default to `konst = stable`. Set `konst = none` to disable optional
-const flags, or `konst = nightly` to enable const trait implementations and nightly-only integer operations. For
-integral, float, and bitflag, `stable` makes checked construction, raw value access, and core integer and float methods
-const. A `checked_op` form is `const` exactly when its operator is, so it needs `konst = nightly`. For packed records,
-it also makes `make`, `fields`, the getters, and the setters const. For text, it enables const read-only accessors;
-`nightly` additionally enables supported owned construction and conversion. `with`/`without` accept individual `konst_*`
-flags (except on `packed`, which takes `konst` only).
+`integral`, `float`, `bitflag`, `packed`, and `text` default to `konst = stable`. Set `konst = none` to make nothing
+optional const, `konst = read` to keep everything but what calls a `valid` callback, or `konst = nightly` to enable const
+trait implementations and nightly-only integer operations as well. For integral, float, and bitflag, `stable` makes
+checked construction, raw value access, and core integer and float methods const. A `checked_op` form is `const` exactly
+when its operator is, so it needs `konst = nightly`. For packed records, it also makes `make`, `fields`, the getters, and
+the setters const. For text, it enables const read-only accessors; `nightly` additionally enables supported owned
+construction and conversion. `konst` is the only constness setting.
 
 Full integral const generation requires `konst = nightly`. Until the relevant const features stabilize, it remains
 nightly-only. These gates are sufficient for the integral example below:
@@ -1103,14 +1105,21 @@ enum Permission {
 }
 ```
 
-Use `konst = none` to generate plain implementations by default, for instance when the validator cannot be const:
+A `valid` callback that is not a `const fn` needs `konst = read`: `try_make`, `next`, and the methods that validate their
+result are then plain functions, while `raw`, `count_ones`, and the other reads stay `const`. Without callbacks `read`
+equals `stable`. `packed` rejects it, as does a `bitflag` whose `integral = [valid = ..]` checks the flag constants. Use
+`konst = none` to make nothing const.
 
 ```rust
 // Not a const fn:
 fn is_valid(it: u32) -> bool {
-  return true;
+  return it % 2 == 0;
 }
 
-#[typekin::integral(konst = none, valid = is_valid)]
-struct Counter(u32);
+#[typekin::integral(konst = read, valid = is_valid)]
+struct Even(u32);
+
+const fn ones(it: Even) -> u32 {
+    return it.count_ones();
+}
 ```

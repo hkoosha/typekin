@@ -73,8 +73,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   primitive function of its own name. The forward emitter and the runtime's primitive layer build the functions from
   them, and `domain` typing reads which functions an expression may apply.
 - `src/zmachinery/zz_flags.rs`: typed `with`/`without` flags: the `Flag` trait each family's hand-written flag enum
-  implements with its `FlagRow` table, the `Flags` bitset, and the per-level `FlagSettings` with their `konst_*`
-  settings (`KonstFlags`) and removals.
+  implements with its `FlagRow` table, the `Flags` bitset, and the per-level `FlagSettings` with their removals.
 - `src/zmachinery/zz_names.rs`: generated-name tables: the `NameKey` trait each family's key enum implements, the names
   a user chose (`Names`), and the defaults with today's spans and collision rule (`ResolvedNames`).
 - `src/zmachinery/zz_lib.rs`: shared name tables (`Named`, `parse_choice`), validation and construction emission
@@ -184,7 +183,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   as they are.
 - `error = ()` is the default. `error = Name` (integral, float, the fixed-profile entry points, `text`, `packed`,
   `duration`, `bytes`, bitflag's `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where there is
-  validation and `Arithmetic` below `panic_at = anything` (variants follow the configuration), replacing `Raw` in
+  validation and `Arithmetic` at `panic_at = nothing` (variants follow the configuration), replacing `Raw` in
   `try_make`, `try_map`, `try_of` and the friend `Make::try_make`, and `Option<Raw>` in operator results; a zero-sized
   `{Type}ParseError` as `FromStr::Err`; text's own `Name` is zero-sized, except beside a `valid = check -> Reason`
   callback (`fn(&str) -> Result<(), Reason>`, `Reason: Display`), declarative constraints, or `parsed`: then an enum of
@@ -252,7 +251,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   accepted domain is one interval at every pointer width (floats: `ResolvedFloatDomain::interval`, NaN excluded;
   `from_f64_clamped` is integer-only); the default drops them elsewhere and an explicit `with` is an error. `nominal`,
   circular profiles, and bitflag value types (unless asked) have none. They build without validation behind a
-  `debug_assert!`; float `make_clamped` panics on NaN, so `panic_at` below `anything` leaves it out.
+  `debug_assert!`; float `make_clamped` panics on NaN, so `panic_at = nothing` leaves it out.
 - Every validated integral, float, and bitflag value type with a const `try_make` gets a literal macro named after the
   snake-cased type (`lit_name` overrides; `without = lit_macro` removes it). `name!(v)` checks `v` in a block-level
   `const` item (reported by `cargo check`); `name!(const v)` uses an inline `const` block for generic contexts. Below
@@ -265,12 +264,12 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   macros are rejected.
 - Text gets one too (ADR 0053), by default where its whole validation is typekin's const code (a literal `domain` or
   declarative constraints) and `konst_text_access` is on; `valid` callbacks leave it off (explicit `with = lit_macro`:
-  rustc reports a non-const callback), and `parsed` or `konst = none` with it is an error. `name!("lit")` is an
-  expression, not a constant: the hidden `const fn` check (`__typekin_literal`, validating as `try_make` does, a reason
-  forgotten rather than dropped) returns `Option<__{Type}Literal>`, a proof with a private field declared beside the
-  type; a `const _` item checks it for `cargo check`, an inline `const` block yields it, and `__typekin_literal_proven`
-  builds the owner from it behind a `debug_assert!`: at runtime, or for a `&'static str` text as a `const fn` (by
-  `konst_try_make`), so `name!("lit")` is then a constant (ADR 0056).
+  rustc reports a non-const callback), and `parsed`, `konst = none`, or `konst = read` beside callbacks with it is an
+  error. `name!("lit")` is an expression, not a constant: the hidden `const fn` check (`__typekin_literal`, validating
+  as `try_make` does, a reason forgotten rather than dropped) returns `Option<__{Type}Literal>`, a proof with a private
+  field declared beside the type; a `const _` item checks it for `cargo check`, an inline `const` block yields it, and
+  `__typekin_literal_proven` builds the owner from it behind a `debug_assert!`: at runtime, or for a `&'static str` text
+  as a `const fn` (by `konst_try_make`), so `name!("lit")` is then a constant (ADR 0056).
 - Float domains use float constants (`fNN::MAX`, `fNN::consts::PI`, emitted through `::core`). Ranges, rosters, and
   multiples reject NaN; complement is taken within the type, so `!{0.5}` admits NaN. A domain that rejects NaN (decided
   at parse time, type-independently) makes the type NaN-free: only then, and only with a private value field, are `Eq`,
@@ -289,10 +288,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   field or method of it, never a `match` on the field type in an emitter: `Box<str>` and `Arc<str>` have no edits,
   `capacity`, `into_bytes`, or `EMPTY`; `&'static str` is `Copy` and has no `FromStr`, `try_from_str`, `From<&str>`, or
   `Deserialize` (Serde generates `Serialize` only). What an owner cannot have is off by default, and an explicit `with`
-  of it (`from_str`, a `konst_*` the owner cannot make `const`: `TextOwner::konst_refusal`) is an error at the flag. A
+  of it (`from_str`) is an error at the flag; `konst` makes `const` only what the owner can (`TextOwner::allows`). A
   `&'static str` text's `try_make`, `is_valid`, `into_inner`, and literal constructor are `const` by `konst_try_make`
-  (stable, on under `konst = stable`), so its literal macro yields a constant; `parsed` beside it is an error, a
-  non-`const` callback rustc's.
+  (stable, on under `konst = stable`), so its literal macro yields a constant; `parsed` beside it is an error under
+  `stable` (`konst = read` accepts it), a non-`const` callback rustc's.
 - A text item's own `#[derive(Default)]` (written below the attribute; bare or `core`/`std::default::Default`) is
   consumed (`zz_lib::take_derive`): a derive inside the private module would build `""` without validation. typekin
   generates `Default` as the owner's empty text without a runtime check, and `pub const EMPTY: Self` where that is a
@@ -305,8 +304,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `settle_default` once the domain is resolved): typekin generates `Default` from the primitive's default (`0`, `+0.0`)
   without a runtime check and without bounds on generic parameters, allowed when the domain admits zero at every pointer
   width and there are no callbacks, an error at `Default` otherwise. With callbacks, `with = default_or_panic` validates
-  zero at runtime and panics; beside the derive, without callbacks, with a domain rejecting zero, or below
-  `panic_at = anything` it is an error. A bitflag value type takes the flag through its nested `integral = [..]`.
+  zero at runtime and panics; beside the derive, without callbacks, with a domain rejecting zero, or at
+  `panic_at = nothing` it is an error. A bitflag value type takes the flag through its nested `integral = [..]`.
   Neither family gets a zero constant.
 - Every generated `Default` (text, integral, float) is a `const impl` by the nightly-only `konst_default` (integral and
   text; text falls back to its `text` master), so `konst = nightly` turns it on and the caller needs `const_default`.
@@ -395,7 +394,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `Within` friend's `make`). `fn_conv_of` removes `of` and `try_of` together.
 - Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, `Within`, and `Rescale`, and the `typekin` marker.
   `Math` implies `Make` and `Bit`, `Bit` implies `Make`, and `Rel` enables comparisons with `Copy` friends. `Within`
-  implies `Make` and changes how `Make` constructs; it has a protocol trait only below `panic_at = anything`, where it
+  implies `Make` and changes how `Make` constructs; it has a protocol trait only at `panic_at = nothing`, where it
   keeps `of`. It converts through the source's raw value (a `via` friend through its `via` type's, after `Into`), so an
   explicit conversion beside it is an error; so does `Rescale`, whose own trait's `make` rescales instead of using the
   seal conversion.
@@ -473,20 +472,20 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `{Op}<Other>` compiles beside them, also on a generic wrapper (ADR 0059). A right-hand type with an output or an
   arithmetic of its own (`point ± offset` beside a generated `point - point`, `Current * Voltage = Power`) is the
   caller's hand-written impl, which builds through `make`/`try_make`; there is no per-right-hand-side configuration. An
-  explicit `assign_*` needs a `Self` output. An assignment is `const` exactly when its operator is (no `konst_*` flag of
-  its own).
+  explicit `assign_*` needs a `Self` output. An assignment is `const` exactly when its operator is.
 - `produce = callback(_) -> Type` calls the callback once on the operation's raw result (`fn(Raw) -> Type`), computed
   with the slot's arithmetic but never validated as `Self`: a point's difference is not a position, so only the target
-  validates. Below `panic_at = anything` it fails only where there is no result. `produce = P`, the wrapper's own
+  validates. At `panic_at = nothing` it fails only where there is no result. `produce = P`, the wrapper's own
   primitive, outputs that raw result without a callback (a different primitive is an error); no profile defaults to it.
   A non-`Self` output disables incompatible assignment operators.
-- `panic_at = anything | arithmetic | overflow | nothing` (wrapper-wide; not in bitflag's `integral = [..]`) names what
-  generated code may still panic on. Below `anything`: operators output `Result<T, Option<Raw>>` (`error = Name`:
-  `Result<T, Name>`) through the private `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result);
-  `Maker::compute` checks `sequential` always, division from `overflow`, overflow at `nothing`. Every operation result
-  is validated (no closure proofs, no `_proven`, no `_or_panic` on validated types), except a `saturating` one, which is
-  never invalid (above). A function never changes its signature with the level: one that would have to panic is omitted
-  (`translate` returns `None`: `of` over every friend, leaving `try_of`, which every level has; `map`, assignments,
+- `panic_at = anything | nothing` (wrapper-wide; not in bitflag's `integral = [..]`; ADR 0061) names what generated code
+  may still panic on. At `nothing`: operators output `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`)
+  through the private `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result); `Maker::compute` checks every
+  failure (`sequential` and `int` overflow, division by zero, `MIN / -1`), so the type's generated API cannot panic.
+  Every operation result is validated (no closure proofs, no `_proven`, no `_or_panic` on validated types), except a
+  `saturating` one, which is never invalid (above). A function never changes its signature with the level: one that
+  would have to panic is omitted
+  (`translate` returns `None`: `of` over every friend, leaving `try_of`, which both levels have; `map`, assignments,
   validated `core_*` and `float_math` forwards, `ilog*` where division is checked), and `Sum`/`Product` are impls on the
   `Result`. A `Within` friend's `make` cannot fail (a `via` friend's included), so `of` stays for them: the protocol
   then declares a `Within` trait whose `make` builds through `_within`, while `Make` has `try_make` alone. Explicit
@@ -494,8 +493,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `enforcement = lax | invariant | strict` (wrapper-wide, default `invariant`; integral, float, text; the bitflag root
   forwards it; packed rejects it) says who checks a failure that panics. `invariant`: rustc's checks follow the build,
   typekin's validation always runs. `lax`: typekin's checks that panic run only with debug assertions, so a release
-  build can hold an invalid value; a `lax` type publishes no `Within` form or text domain, and below
-  `panic_at = anything` it is an error. `strict`: typekin prechecks every failure rustc's own checks would catch
+  build can hold an invalid value; a `lax` type publishes no `Within` form or text domain, and at
+  `panic_at = nothing` it is an error. `strict`: typekin prechecks every failure rustc's own checks would catch
   (overflow, division, text indices), in every build, with its own messages. Failures `panic_at` reports as `Err` are
   always checked.
 - `storage = default | enum | narrow | niche | pattern` (wrapper-wide; integral, its entry points, bitflag's nested
@@ -584,23 +583,33 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 ### Constness is a caller-visible choice
 
 - `integral`, `float`, `bitflag`, and `text` default to `konst = stable`, on every toolchain; typekin has no Cargo
-  feature that changes it. Callers can explicitly choose `none`, `stable`, or `nightly`.
+  feature that changes it. Callers can explicitly choose `none`, `read`, `stable`, or `nightly`, and nothing else: there
+  are no per-group flags (ADR 0062). Internally each generated item belongs to a constness group (`Konsts`, named
+  `konst_*` in comments), and its `KonstRow` says whether `stable` enables it; `nightly` enables every group, `none`
+  none.
+- `read` (ADR 0063) is `stable` except that nothing calling code the user wrote is `const`, so a callback need not be a
+  `const fn`: with `valid` callbacks (text: or `parsed`), `try_make`, `is_valid`, `within_read`, `next` and its
+  relatives, the forwards whose result may fail validation (`fails`), the validating helpers, a text's literal macro,
+  and bytes' `try_from_bytes` lose `const` (`Konst::read_skips`; integral `Cfg::konst_validating`), while `raw()`, the
+  read forwards, `precedes`, `make_clamped`, and `message()` keep it. Without callbacks it equals `stable`. A `Within`
+  target under `read` cannot prove a source through its own validation, so callbacks make the proof fail. `packed`
+  rejects it (every accessor validates through the fields), and so does a bitflag root beside nested callbacks (its
+  flags are constants validated by them).
 - Integral and bitflag `stable` enable stable validation and value operations; `nightly` enables const trait
   implementations and nightly-only integer operations. Text `stable` enables read-only accessors (and a `&'static str`
-  text's `try_make` by `konst_try_make`), while `nightly` enables supported owned operations; an owner's `konst_refusal`
-  turns off what it cannot make `const`. Individual `konst_*` flags override each master.
-- Bitflag forwards its const configuration to its generated integral value. Nested integral `konst = ...` is rejected;
-  matching `konst_*` flags are accepted and conflicting ones are errors at those flags.
+  text's `try_make` by `konst_try_make`), while `nightly` enables supported owned operations; an owner turns off what it
+  cannot make `const` (`TextOwner::allows`).
+- Bitflag forwards its `konst` to its generated integral value; nested `integral = [konst = ...]` is rejected.
 - `math = core | std | nightly` selects float domain functions and the `float_math` API: `std` calls inherent methods,
   `nightly` calls `::core::fNN::math` (no_std, `core_float_math`). `rust-version` is 1.97, the oldest stable that
   compiles the default integral output; float constness (rounding family and `mul_add` const, `sqrt` and friends not)
   follows it.
 - `with = range` emits unstable `Step` even with `konst = none`; it is rejected with validation or circular profiles.
-  Individual const overrides can also require nightly feature gates.
-- Typekin never drops `const` because of what validation calls: only `konst` and `konst_*` decide, and rustc reports a
-  non-const call. The validating helper `_or_panic` is `const` iff a const item consumes it (any non-stable const flag,
-  or bitflag's named values); unvalidated helpers stay `const`, and so do unvalidated `make` and `try_make`, which call
-  `_or_panic` directly rather than through the `Make` friend. Keep stable use independent of nightly-only const support.
+- Typekin never drops `const` because of what validation calls: only `konst` decides (`read` by whether there are
+  callbacks, never by what they do), and rustc reports a non-const call. The validating helper `_or_panic` is `const`
+  iff a const item consumes it (`konst = nightly`, `next`, or bitflag's named values); unvalidated helpers stay `const`,
+  and so do unvalidated `make` and `try_make`, which call `_or_panic` directly rather than through the `Make` friend.
+  Keep stable use independent of nightly-only const support.
 - Names state what happens: `_or_panic` panics, `_make` returns `Option`, `try_make` returns `Result`. `checked_op`
   (`checked_add`, …) is the fallible form of every operation, as in core, and validates its result. Paths that skip
   validation carry a warning word (`_proven`, `_within`), never `trusted`.
@@ -620,7 +629,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `konst_rt` (nightly-only, on under `konst = nightly`) emits `const impl`; the runtime declares `const trait`s under
   its `nightly` feature (`rt_nightly` on `typekin`). Stable rejects `const trait` even where a `cfg` removes it, so the
   runtime holds each trait in `zz_gen_stable.rs` and `zz_gen_nightly.rs` and loads one. A group the runtime provides is
-  as `const` as its impls: an explicit `konst_*` of one (`RUNTIME_KONSTS`) that disagrees with `konst_rt` is an error.
+  as `const` as its impls.
 - Under `rt`, a moved function's inherent form is not emitted; its runtime trait (`TryMap`, `Map`, `CoreInt` and the
   other wrapper row traits of `rt::rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead, with an empty
   impl unless a body depends on the domain (a closed row, a lossless target, a `successor_closed` counter overrides with
@@ -690,11 +699,11 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   duplicating type tables.
 - Names are types, not strings. Strongly prefer an enum for a family of names that logic compares, matches, stores, or
   looks up: function names (`FnName`), flags (`IntegralFlag`, `TextFlag`, `BitFlag`, each implementing `Flag`),
-  `konst_*` names (`Konsts`), capabilities (`Capability`), profiles (`ProfileKind`), attribute keys (`Key`), primitive
+  constness groups (`Konsts`), capabilities (`Capability`), profiles (`ProfileKind`), attribute keys (`Key`), primitive
   types (`N`, `F`), and operators. Its text lives in one row table and nowhere else: `Named::TABLE` rows of
   `(variant, text)` with the default `name()` and `of()` (`zz_lib::Named`; callers import the trait), `FlagRow` rows for
-  a flag enum (name and default), `KonstRow` rows for `Konsts`. Each table keeps one compile-time assertion that row `i`
-  holds variant `i`, so a new name is a variant plus its row. Convert user input with `of()` (a single-word value:
+  a flag enum (name and default), `KonstRow` rows for `Konsts` (its stable bit). Each table keeps one compile-time
+  assertion that row `i` holds variant `i`, so a new name is a variant plus its row. Convert user input with `of()` (a single-word value:
   `parse_choice`) once at the parse boundary and work with the enum afterwards; never compare an `Ident`'s `to_string()`
   or a `&str` against a literal in logic. A lone name used in one or two places is a module-level `const`, not an enum.
   Text stays inline only for diagnostics, docs, `Debug` output, tokens inside `quote!`, an identifier emitted at a
@@ -704,10 +713,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   tables; never add a per-site list or order array beside one. To add
   - a flag: a variant and its `FlagRow`, plus the category lists it belongs to (`RESTRICTED_OPERATORS`,
     `INT_ONLY_FLAGS`, …);
-  - a `konst_*` name: a `Konsts` variant and its `KonstRow`;
+  - a constness group: a `Konsts` variant and its `KonstRow`;
   - a wrapper-wide key: a `Key` row, a `WrapperWide` field with its `parse_attr` arm, and a `REJECTIONS` row for each
     site that must reject it (a rejection is reported at the key);
-  - an operator: an `OpSpec` row in `OPS`, its `IntegralFlag::of_op` arm, and its flag and `konst_*` variants;
+  - an operator: an `OpSpec` row in `OPS`, its `IntegralFlag::of_op` arm, and its flag and `Konsts` variants;
   - an integral or float forward: a `CoreFwd` row, not a new `quote!` block;
   - a profile: a `ProfileKind` variant with its name and `ProfileSpec` rows;
   - a storage kind: a `Base` arm of `StoragePlan`, the only path that reads or writes the value field;

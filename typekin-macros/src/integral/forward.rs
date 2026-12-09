@@ -234,7 +234,7 @@ impl Maker {
         let declared = self.core_fwd_parameters(row);
         let parameters = receiver.into_iter().chain(declared);
         let output = row.ret.output(|it| it.concrete(self.num));
-        let konst = self.fwd_konst(row);
+        let konst = self.fwd_konst(row, body.fails);
         let panics = match row.ret {
             Ret::Raw(_) => body.panics,
             Ret::Wrap | Ret::Opt | Ret::Pair(..) => {
@@ -264,16 +264,29 @@ impl Maker {
         };
     }
 
-    /// A forward's `const`: by its row.
+    /// A forward's `const`: by its row, and for a result that may fail
+    /// validation (`fails`) as a function calling the callbacks does.
     fn fwd_konst(
         &self,
         row: &CoreFwd,
+        fails: bool,
     ) -> Option<TokenStream> {
         return match row.konst {
             FwdKonst::Always => Some(quote! { const }),
+            FwdKonst::Setting if fails => self.core_konst_validating(),
             FwdKonst::Setting => self.core_konst(),
             FwdKonst::Never => None,
         };
+    }
+
+    /// `core_konst` of a function that calls the `valid` callbacks: none
+    /// under `konst = read` where there are callbacks (ADR 0063).
+    fn core_konst_validating(&self) -> Option<TokenStream> {
+        let callbacks = !self.ctx.cfg.validation.callbacks.is_empty();
+        if self.ctx.cfg.wide.konst.read_skips(callbacks) {
+            return None;
+        }
+        return self.core_konst();
     }
 
     /// The parameters' declarations after the receiver.
@@ -633,7 +646,7 @@ impl Maker {
             unreachable!("a constructor has no checked form");
         };
         let declared = self.core_fwd_parameters(row);
-        let konst = self.fwd_konst(row);
+        let konst = self.fwd_konst(row, body.fails);
         let FnAttrs {
             must_use,
             track_caller,
@@ -687,7 +700,7 @@ impl Maker {
             return TokenStream::new();
         }
         let el = &self.el;
-        let konst = self.core_konst();
+        let konst = self.core_konst_validating();
         let body = self.construction(
             quote! { value },
             Check::Validate,
@@ -715,7 +728,8 @@ impl Maker {
     fn make_option_helpers(&self) -> TokenStream {
         let el = &self.el;
         let konst = Konst::konst(
-            self.core_konst().is_some() || self.ctx.cfg.helper_konst(),
+            self.core_konst_validating().is_some()
+                || self.ctx.cfg.helper_konst(),
         );
         let body = self.construction(
             quote! { value },

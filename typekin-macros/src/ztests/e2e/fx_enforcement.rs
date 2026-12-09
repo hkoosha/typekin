@@ -13,10 +13,6 @@ pub(crate) struct StrictInt(i32);
 #[typekin::wrapping(konst = none, enforcement = strict)]
 pub(crate) struct StrictPhase(u8);
 
-/// `strict` below `anything`: overflow still panics, typekin's first.
-#[typekin::integral(konst = none, enforcement = strict, panic_at = overflow)]
-pub(crate) struct StrictGauge(i8);
-
 /// `strict` beside `nothing` acts as `invariant`: every failure is
 /// reported.
 #[typekin::integral(konst = none, enforcement = strict, panic_at = nothing)]

@@ -1,6 +1,6 @@
 # ADR 0015: Constness (`konst`)
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); amended by ADR 0062 (`konst` only)
 - Date: 2026-11-04
 - Related: `src/zz_lib.rs` (`Konst`, `Konsts::is_stable`), `src/zz_flags.rs` (`konst_for`), `src/integral/cfg.rs`
   (`helper_konst`, `embed_konst`), `src/integral/forward.rs`, `Cargo.toml`, PHILOSOPHY.md "Constness Is Public API", ADR

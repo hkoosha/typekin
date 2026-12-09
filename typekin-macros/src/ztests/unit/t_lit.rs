@@ -159,8 +159,23 @@ mod tests {
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "`lit_macro` needs a const `try_make`; remove `konst = none` or \
-            add `without = lit_macro`"
+            "`lit_macro` needs a const `try_make`, which `konst = none`, and \
+            `konst = read` beside `valid` callbacks, turn off; change \
+            `konst` or add `without = lit_macro`"
+        );
+    }
+
+    #[test]
+    fn read_konst_beside_a_callback_rejects_lit_macro() {
+        let config = "konst = read, valid = is_port, with = lit_macro";
+        let expansion = expand(config, "struct Port(u16);");
+        assert!(expansion.is_err(), "{config}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "`lit_macro` needs a const `try_make`, which `konst = none`, and \
+            `konst = read` beside `valid` callbacks, turn off; change \
+            `konst` or add `without = lit_macro`"
         );
     }
 

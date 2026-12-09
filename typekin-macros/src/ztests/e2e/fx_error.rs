@@ -92,7 +92,7 @@ pub(crate) struct Tagged<D>(u8);
 pub(crate) struct InPlace(u8);
 
 // -----------------------------------------------------------------------------
-// Below `panic_at = anything`: `Arithmetic`
+// At `panic_at = nothing`: `Arithmetic`
 
 /// Validated: both variants.
 #[typekin::integral(
@@ -151,7 +151,7 @@ pub(crate) struct Gauge128(u128);
 #[typekin::integral(panic_at = nothing, domain = ..=100)]
 pub(crate) struct PlainGauge128(u128);
 
-/// `NonZero` storage below `anything`.
+/// `NonZero` storage at `nothing`.
 #[typekin::integral(panic_at = nothing, domain = 1..=100, error = StretchError)]
 pub(crate) struct Stretch(u32);
 

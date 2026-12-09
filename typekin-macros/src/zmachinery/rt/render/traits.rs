@@ -289,7 +289,7 @@ fn map_traits(variant: Variant) -> TokenStream {
     let map_doc = [
         doc("A wrapper whose `map` may panic on an invalid result."),
         doc(""),
-        doc("Not implemented below `panic_at = anything`, nor under \
+        doc("Not implemented at `panic_at = nothing`, nor under \
             `enforcement = lax`, whose inline `map` validates only with debug \
             assertions."),
     ];

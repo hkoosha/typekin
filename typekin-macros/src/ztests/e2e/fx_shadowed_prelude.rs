@@ -324,12 +324,12 @@ pub(crate) mod shadowed {
     #[typekin::integral(domain = 1..=200, storage = narrow)]
     pub(crate) struct Narrowed(u32);
 
-    #[typekin::integral(konst = none, hide_in = none, panic_at = arithmetic)]
+    #[typekin::integral(konst = none, hide_in = none, panic_at = nothing)]
     pub(crate) struct Visible(i32);
 
     #[typekin::integral(
         konst = none,
-        panic_at = overflow,
+        panic_at = nothing,
         domain = -1000..=1000,
         with = map,
     )]
@@ -571,8 +571,9 @@ pub(crate) mod shadowed_text {
     }
 
     #[typekin::text(
+        konst = nightly,
         valid = is_short,
-        with = [default_or_panic, konst_default],
+        with = default_or_panic,
     )]
     pub(crate) struct Short(String);
 

@@ -39,7 +39,7 @@ pub(crate) struct AllCycle(u8);
 )]
 pub(crate) struct Trimmed(u8);
 
-/// Below `panic_at = anything` the operators report failure.
+/// At `panic_at = nothing` the operators report failure.
 #[typekin::integral(konst = none, panic_at = nothing, domain = 1..=100)]
 pub(crate) struct Reported(u8);
 

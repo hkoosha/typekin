@@ -121,23 +121,6 @@ mod strict {
     }
 
     #[test]
-    #[should_panic(expected = "StrictGauge: operation has no result")]
-    fn overflow_left_to_panic_fails_first() {
-        let max = StrictGauge::make(i8::MAX);
-
-        let _ = max + StrictGauge::make(1);
-    }
-
-    #[test]
-    fn reported_division_by_zero_stays_reported() {
-        let zero = StrictGauge::make(0);
-
-        let quotient = StrictGauge::make(1) / zero;
-
-        assert_eq!(quotient.map(StrictGauge::raw), Err(None));
-    }
-
-    #[test]
     fn beside_nothing_every_failure_is_reported() {
         let max = StrictTally::make(u8::MAX);
 

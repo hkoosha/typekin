@@ -191,13 +191,6 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_a_konst_flag() {
-        let it = "with = konst_value";
-        let error = error(it, UID);
-        assert_eq!(error, "unknown flag", "{it}");
-    }
-
-    #[test]
     fn rejects_a_flag_in_with_and_without() {
         let it = "with = display, without = display";
         let error = error(it, UID);

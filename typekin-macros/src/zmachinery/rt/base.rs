@@ -13,10 +13,8 @@ use quote::{
 };
 use syn::Path;
 
-use crate::zmachinery::zz_flags::KonstFlags;
 use crate::zmachinery::zz_lib::{
     Failure,
-    Konsts,
     Messages,
 };
 use crate::zmachinery::zz_runner::MkErr as _;
@@ -25,37 +23,6 @@ use crate::zmachinery::zz_values::{
     by_width_grouped,
     pointer_width_cfg,
 };
-
-/// The `konst_*` flags of the groups the runtime's traits provide under
-/// `rt`: those are as `const` as the trait impls, which `konst_rt` decides.
-pub(crate) const RUNTIME_KONSTS: &[Konsts] = &[
-    Konsts::CoreInt,
-    Konsts::CoreFloat,
-    Konsts::Map,
-    Konsts::TryInto,
-    Konsts::TextAccess,
-];
-
-/// Under `rt`, an explicit `konst_*` among `konsts` of a group the runtime
-/// provides (`RUNTIME_KONSTS`) that disagrees with `konst_rt` is an error
-/// at the flag.
-pub(crate) fn check_runtime_konsts(
-    konsts: &KonstFlags,
-    konst_rt: bool,
-) -> syn::Result<()> {
-    for konst in RUNTIME_KONSTS {
-        if let Some((value, span)) = konsts.get(*konst)
-            && value != konst_rt
-        {
-            return span.fail(format!(
-                "under `rt`, the runtime's traits provide what `{}` makes \
-                `const`, and they are `const` by `konst_rt`",
-                konst.flag(),
-            ));
-        }
-    }
-    return Ok(());
-}
 
 /// One field of the runtime's `Messages`: the failure kind whose literal it
 /// holds, its name, and its documentation.

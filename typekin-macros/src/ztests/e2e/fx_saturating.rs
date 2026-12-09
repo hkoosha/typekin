@@ -36,14 +36,6 @@ pub(crate) struct Tenths(u8);
 #[typekin::saturating(domain = 0..=100)]
 pub(crate) struct Fill(u8);
 
-/// Admits zero; `arithmetic` leaves division by zero to Rust.
-#[typekin::saturating(domain = 0..=100, panic_at = arithmetic)]
-pub(crate) struct FillArithmetic(u8);
-
-/// Admits zero; `overflow` reports division by zero.
-#[typekin::saturating(domain = 0..=100, panic_at = overflow)]
-pub(crate) struct FillOverflow(u8);
-
 /// Admits zero; nothing panics.
 #[typekin::saturating(domain = 0..=100, panic_at = nothing)]
 pub(crate) struct FillNothing(u8);

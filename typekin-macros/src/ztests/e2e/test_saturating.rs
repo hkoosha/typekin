@@ -178,24 +178,6 @@ mod levels {
     }
 
     #[test]
-    fn arithmetic_leaves_division_by_zero_to_rust() {
-        let quotient: FillArithmetic =
-            fill_arithmetic!(5) / fill_arithmetic!(2);
-
-        assert_eq!(quotient.raw(), 2);
-        assert_panics(|| fill_arithmetic!(5) / fill_arithmetic!(0));
-    }
-
-    #[test]
-    fn overflow_reports_division_by_zero() {
-        let quotient = fill_overflow!(5) / fill_overflow!(0);
-        let sum: FillOverflow = fill_overflow!(90) + fill_overflow!(20);
-
-        assert_eq!(quotient.map(FillOverflow::raw), Err(None));
-        assert_eq!(sum.raw(), 100);
-    }
-
-    #[test]
     fn nothing_reports_division_by_zero() {
         let quotient = fill_nothing!(5) / fill_nothing!(0);
         let valid = fill_nothing!(5) / fill_nothing!(2);

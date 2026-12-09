@@ -983,16 +983,8 @@ mod tests {
             .expect_err("boolean konst values are no longer accepted");
         assert_eq!(
             error.to_string(),
-            "expected `none`, `stable`, or `nightly`",
+            "expected `none`, `read`, `stable`, or `nightly`",
         );
-    }
-
-    #[test]
-    fn rejects_text_only_konst_flag() {
-        let result = syn::parse_str::<Cfg>("with = [konst_text_access]");
-        let error = result.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown flag");
     }
 
     #[test]
@@ -1079,98 +1071,6 @@ mod tests {
     }
 
     #[test]
-    fn conflicting_profile_const_flags_report_the_second_setting() {
-        let input = "profile = int { with = konst_add, without = konst_add }";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "flag specified in both `with` and `without`",
-            "{input}",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.rfind("konst_add").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn later_profile_const_flags_disable_earlier_ones() {
-        let input = "
-            konst = none,
-            profile = [
-                int { with = [konst_add, konst_sub] },
-                int { without = [konst_add, konst_sub] },
-            ],
-            with = konst_add
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        assert!(parsed.is_ok(), "{input}");
-        let config = parsed.unwrap();
-
-        assert!(!config.konst_for(&[Konsts::Sub]), "{input}");
-    }
-
-    #[test]
-    fn konst_flags_leave_unselected_operations_non_const() {
-        let input = "konst = none";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let disabled = this.unwrap();
-        assert!(
-            !disabled.konst_for(&[
-                Konsts::Add,
-                Konsts::Math
-            ]),
-            "{input}"
-        );
-
-        let input = "konst = none, with = [konst_add]";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let enabled = this.unwrap();
-        assert!(
-            !enabled.konst_for(&[
-                Konsts::Sub,
-                Konsts::Math
-            ]),
-            "{input}"
-        );
-
-        let input = "konst = none, with = [konst_math], without = [konst_add]";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let operation_override = this.unwrap();
-        assert!(
-            !operation_override.konst_for(&[
-                Konsts::Add,
-                Konsts::Math
-            ]),
-            "{input}"
-        );
-
-        let input = "konst = nightly, without = [konst_add]";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let disabled = this.unwrap();
-        assert!(
-            !disabled.konst_for(&[
-                Konsts::Add,
-                Konsts::Math
-            ]),
-            "{input}"
-        );
-
-        let input = "konst = nightly, without = [konst_map]";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let map = this.unwrap();
-        assert!(!map.konst_for(&[Konsts::Map]), "{input}");
-    }
-
-    #[test]
     fn default_konst_is_stable() {
         let input = "";
         let this = syn::parse_str::<Cfg>(input);
@@ -1183,18 +1083,6 @@ mod tests {
         ]));
         assert!(!cfg.konst_for(&[Konsts::Friendship]));
         assert!(!cfg.konst_friendship());
-
-        let input = "without = [konst_try_make]";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let cfg = this.unwrap();
-        assert!(!cfg.konst_for(&[Konsts::TryMake]), "{input}");
-
-        let input = "with = [konst_add]";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let cfg = this.unwrap();
-        assert!(cfg.konst_friendship(), "{input}");
     }
 
     #[test]
@@ -1263,10 +1151,7 @@ mod tests {
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
-        assert_eq!(
-            error.to_string(),
-            "expected `anything`, `arithmetic`, `overflow`, or `nothing`",
-        );
+        assert_eq!(error.to_string(), "expected `anything` or `nothing`");
     }
 
     #[test]
@@ -1315,14 +1200,14 @@ mod tests {
 
     #[test]
     fn rejects_lax_when_operations_report_failure() {
-        let input = "konst = none, panic_at = arithmetic, enforcement = lax";
+        let input = "konst = none, panic_at = nothing, enforcement = lax";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
         assert_eq!(
             error.to_string(),
             "enforcement = lax guards checks that panic; panic_at = \
-            arithmetic reports every validation failure, which leaves \
+            nothing reports every validation failure, which leaves \
             nothing to guard",
         );
         assert_eq!(error.span().start().line, 1, "{input}");
@@ -1534,15 +1419,15 @@ mod tests {
     }
 
     #[test]
-    fn rejects_range_for_sequential_below_anything() {
-        let input = "profile = sequential, panic_at = arithmetic, with = range";
+    fn rejects_range_for_sequential_at_nothing() {
+        let input = "profile = sequential, panic_at = nothing, with = range";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
         let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "range cannot report failure; panic_at = arithmetic reports \
+            "range cannot report failure; panic_at = nothing reports \
             overflow, which `Step::forward` cannot return",
         );
     }
@@ -1646,7 +1531,7 @@ mod tests {
         assert_eq!(
             error,
             "`error = PlainError` needs something to reject: a `domain`, a \
-            `valid` callback, or `panic_at` below `anything`",
+            `valid` callback, or `panic_at = nothing`",
         );
     }
 
@@ -2277,7 +2162,7 @@ mod tests {
 
     #[test]
     fn default_or_panic_rejects_a_panic_free_level() {
-        let input = "konst = none, panic_at = overflow, valid = is_small, \
+        let input = "konst = none, panic_at = nothing, valid = is_small, \
             with = default_or_panic";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
@@ -2285,17 +2170,15 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "default_or_panic panics when validation rejects the default, \
-            which panic_at = overflow rules out",
+            which panic_at = nothing rules out",
         );
     }
 
     #[test]
-    fn default_is_const_only_by_konst_default() {
+    fn default_is_const_only_under_nightly_konst() {
         let source = "#[derive(Default)] struct Count(u8);";
         let stable = item_expansion("konst = stable", source).to_string();
-        let konst =
-            item_expansion("konst = stable, with = konst_default", source)
-                .to_string();
+        let konst = item_expansion("konst = nightly", source).to_string();
         let impl_default = "impl :: core :: default :: Default for Count";
 
         assert!(stable.contains(impl_default), "{stable}");

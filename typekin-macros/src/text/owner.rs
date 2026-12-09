@@ -193,7 +193,7 @@ impl TextOwner {
         return self.row().const_empty;
     }
 
-    /// The `konst_*` flags that decide whether `try_make` is `const`, most
+    /// The constness groups that decide whether `try_make` is `const`, most
     /// specific first: `konst_try_make`, on under `konst = stable`, where a
     /// `const fn` can drop the owner on stable, else `konst_text`.
     pub(crate) fn ingress_konsts(self) -> &'static [Konsts] {
@@ -214,36 +214,16 @@ impl TextOwner {
         self,
         konst: Konsts,
     ) -> bool {
-        return self.konst_refusal(konst).is_none();
-    }
-
-    /// Why an explicit `with = konst_*` cannot apply to this owner.
-    pub(crate) fn konst_refusal(
-        self,
-        konst: Konsts,
-    ) -> Option<String> {
         let row = self.row();
-        let name = row.name;
         return match konst {
-            Konsts::TextAccess if !row.const_read => {
-                Some(format!("reading an `{name}` is not const"))
-            }
-            Konsts::TryMake if row.const_move == ConstMove::Nightly => {
-                Some(format!(
-                    "a `{name}` has no const destructor on stable; its \
-                    `try_make` is const by `konst_text`"
-                ))
-            }
+            Konsts::TextAccess => row.const_read,
+            Konsts::TryMake if row.const_move == ConstMove::Nightly => false,
             Konsts::TryMake
             | Konsts::Text
             | Konsts::Friendship
             | Konsts::Default
-            | Konsts::Rt
-                if row.const_move == ConstMove::Never =>
-            {
-                Some(format!("a `{name}` has no const destructor"))
-            }
-            _ => None,
+            | Konsts::Rt => row.const_move != ConstMove::Never,
+            _ => true,
         };
     }
 

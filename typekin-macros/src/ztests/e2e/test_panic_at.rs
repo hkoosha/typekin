@@ -47,19 +47,7 @@ mod operators {
     }
 
     #[test]
-    fn overflow_reports_division_by_zero() {
-        let quotient = Gauge::make(1) / Gauge::make(0);
-
-        assert_eq!(quotient.map(Gauge::raw), Err(None));
-    }
-
-    #[test]
-    fn arithmetic_leaves_division_by_zero_to_rust() {
-        assert_panics(|| Meter::make(1) / Meter::make(0));
-    }
-
-    #[test]
-    fn arithmetic_reports_sequential_overflow() {
+    fn nothing_reports_sequential_overflow() {
         let sum = Ticket::make(u8::MAX) + Ticket::make(1);
 
         assert_eq!(sum.map(Ticket::raw), Err(None));
@@ -233,8 +221,10 @@ mod forwards {
 
     #[test]
     fn forwards_panicking_in_core_follow_the_level() {
+        let eight = Half::try_make(8).unwrap();
+
         assert_no_method!(Score, ilog2);
-        assert_eq!(Meter::make(8).ilog2(), 3);
+        assert_eq!(eight.ilog2(), 3, "{eight:?}");
     }
 
     #[test]

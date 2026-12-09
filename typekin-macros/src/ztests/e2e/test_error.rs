@@ -411,7 +411,7 @@ mod sizes {
     }
 
     #[test]
-    fn operator_below_anything_keeps_its_size() {
+    fn operator_at_nothing_keeps_its_size() {
         let gauge8 = Gauge8::try_make(1).unwrap();
         let plain8 = PlainGauge8::try_make(1).unwrap();
         assert_eq!(

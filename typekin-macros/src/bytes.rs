@@ -135,11 +135,8 @@ const ITEM_ATTRS: [(zz::ItemAttr, BytesFlag); 5] = [
 ];
 
 /// The `with`/`without` grammar of a bytes configuration: its own flags
-/// only, no `konst_*` flags and no removals.
-const GRAMMAR: FlagGrammar = FlagGrammar {
-    konsts: None,
-    removals: &[],
-};
+/// only, no removals.
+const GRAMMAR: FlagGrammar = FlagGrammar { removals: &[] };
 
 /// `fmt = ...`: how the bytes are written as text.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -546,6 +543,10 @@ impl BytesMaker {
                     None => quote! { bytes },
                 };
                 let body = self.validated(invalid);
+                // It calls the `valid` callbacks (ADR 0063).
+                let konst = Konst::konst(
+                    konst.is_some() && !self.cfg.konst.read_skips(true),
+                );
                 quote! {
                     #[inline(always)]
                     pub #konst fn #try_from_bytes(

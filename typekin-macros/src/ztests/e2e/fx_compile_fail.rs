@@ -670,7 +670,7 @@ pub struct Small(u32);
 "#,
 };
 
-/// Below `panic_at = anything`, `of` takes only the `Within` friends, whose
+/// At `panic_at = nothing`, `of` takes only the `Within` friends, whose
 /// values cannot be invalid; the others go through `try_of`.
 pub(crate) const WITHIN_OF_UNDER_PANIC_AT: Rejection = Rejection {
     name: "panic_at_of_takes_only_within_friends",

@@ -107,8 +107,8 @@ pub(crate) enum OpRef<'a> {
 /// An operation on the raw values.
 pub(crate) struct Body {
     /// The raw result, an expression of the raw operands (`lhs` and `rhs`;
-    /// a step's `start` and `count`; those its `OpRef` names). Below
-    /// `panic_at = anything` an operator's is an `Option` of that result:
+    /// a step's `start` and `count`; those its `OpRef` names). At
+    /// `panic_at = nothing` an operator's is an `Option` of that result:
     /// `None` where there is none.
     pub(crate) tokens: TokenStream,
     /// Whether the result can fail: it may be invalid, or there may be none.
@@ -262,18 +262,15 @@ impl Maker {
     /// Whether a forward's result can fail. A raw result is never invalid;
     /// there is none where the primitive function panics (`ilog*`) and
     /// `level` checks such input. A validated `Self` (also in an `Option`
-    /// or a tuple) fails like an operator's result: below `panic_at =
-    /// anything` always, else unless the type is unvalidated or the row is
-    /// closed.
+    /// or a tuple) fails like an operator's result: at `panic_at = nothing`
+    /// always, else unless the type is unvalidated or the row is closed.
     fn forward_fails(
         &self,
         row: &CoreFwd,
         level: PanicAt,
     ) -> bool {
         return match row.ret {
-            Ret::Raw(_) => {
-                row.panics != Panics::Never && level.checks_division()
-            }
+            Ret::Raw(_) => row.panics != Panics::Never && level.fallible(),
             Ret::Wrap | Ret::Opt | Ret::Pair(..) => {
                 level.fallible()
                     || (self.ctx.cfg.validation.has_validation()
@@ -346,7 +343,7 @@ impl Maker {
                 panics: false,
             };
         }
-        if self.ctx.cfg.wide.panic_at.checks_division() {
+        if self.ctx.cfg.wide.panic_at.fallible() {
             return Body {
                 tokens: quote! {
                     if rhs == 0 {
@@ -568,9 +565,9 @@ impl Maker {
     /// `spec` on the raw operands as an `Option` of the raw result: `None`
     /// where `level` reports a failure instead of panicking; and whether the
     /// expression can still panic. `sequential` always checks; `int` checks
-    /// division (zero and `MIN / -1`) from `overflow` and everything at
-    /// `nothing`; the wrapping profiles only have division by zero to check.
-    /// A failure `level` leaves to panic is `panicking`'s.
+    /// division (zero and `MIN / -1`) and overflow at `nothing`; the wrapping
+    /// profiles only have division by zero to check. A failure `level` leaves
+    /// to panic is `panicking`'s.
     fn reported(
         &self,
         arithmetic: Arithmetic,
@@ -580,10 +577,7 @@ impl Maker {
         let division = is_division(spec);
         let is_checked = match arithmetic {
             Arithmetic::Checked | Arithmetic::Saturating => true,
-            Arithmetic::Primitive => match division {
-                true => level.checks_division(),
-                false => level.checks_overflow(),
-            },
+            Arithmetic::Primitive => level.fallible(),
             Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
                 false
             }
@@ -591,7 +585,7 @@ impl Maker {
         if is_checked {
             return (checked(spec), false);
         }
-        if division && level.checks_division() {
+        if division && level.fallible() {
             let value = some(computed(arithmetic, spec));
             let guarded = quote! {
                 if rhs == 0 {

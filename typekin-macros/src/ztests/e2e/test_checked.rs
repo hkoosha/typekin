@@ -147,7 +147,7 @@ mod operators {
     }
 
     #[test]
-    fn below_anything_regular_form_reports_and_checked_form_is_an_option() {
+    fn at_nothing_regular_form_reports_and_checked_form_is_an_option() {
         let lhs = Reported::try_make(60).unwrap();
         let rhs = Reported::try_make(50).unwrap();
 

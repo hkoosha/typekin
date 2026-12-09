@@ -83,47 +83,6 @@ mod tests {
     }
 
     #[test]
-    fn bitflag_konst_try_into_under_rt_follows_konst_rt() {
-        let input = "with = [rt, konst_try_into]";
-        let error = bitflag_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "under `rt`, the runtime's traits provide what `konst_try_into` \
-            makes `const`, and they are `const` by `konst_rt`",
-        );
-    }
-
-    #[test]
-    fn konst_map_under_rt_follows_konst_rt() {
-        let input = "with = [rt, konst_map]";
-        let error = integral_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "under `rt`, the runtime's traits provide what `konst_map` makes \
-            `const`, and they are `const` by `konst_rt`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("konst_map").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn non_const_map_under_const_rt_is_rejected() {
-        let input = "konst = nightly, with = rt, without = konst_map";
-        let error = integral_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "under `rt`, the runtime's traits provide what `konst_map` makes \
-            `const`, and they are `const` by `konst_rt`",
-        );
-    }
-
-    #[test]
     fn runtime_forward_cannot_be_removed() {
         let input = "with = rt, without = fn_count_ones";
         let error = integral_error(input);
@@ -161,18 +120,6 @@ mod tests {
             error.to_string(),
             "under `rt`, `is_ascii_digit` is a method of the runtime's \
             `CoreAscii`, which `without` cannot remove",
-        );
-    }
-
-    #[test]
-    fn konst_try_into_under_rt_follows_konst_rt() {
-        let input = "with = [rt, konst_try_into]";
-        let error = integral_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "under `rt`, the runtime's traits provide what `konst_try_into` \
-            makes `const`, and they are `const` by `konst_rt`",
         );
     }
 
@@ -223,18 +170,6 @@ mod tests {
         assert_eq!(
             this.to_string(),
             "`fn_capacity` removes nothing: no generated function `capacity`",
-        );
-    }
-
-    #[test]
-    fn konst_text_access_under_rt_follows_konst_rt() {
-        let it = "with = [rt, konst_text_access]";
-        let this = text_error(it);
-        assert_eq!(
-            this.to_string(),
-            "under `rt`, the runtime's traits provide what \
-            `konst_text_access` makes `const`, and they are `const` by \
-            `konst_rt`",
         );
     }
 

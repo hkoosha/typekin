@@ -16,8 +16,6 @@ use syn::parse::ParseStream;
 
 use crate::zmachinery::zz_lib::{
     Form,
-    KonstFamily,
-    Konsts,
     Named as _,
     Removals,
     one_or_list,
@@ -183,8 +181,6 @@ impl<F: Flag> Debug for Flags<F> {
 
 /// What a family accepts in `with`/`without` besides its own flags.
 pub(crate) struct FlagGrammar {
-    /// The family whose `konst_*` names it accepts, if any.
-    pub(crate) konsts: Option<KonstFamily>,
     /// The forms `without = fn_{name}` removes a generated forward in:
     /// `fn_{name}` for `Regular`, `fn_try_{name}` for `Try`.
     pub(crate) removals: &'static [Form],
@@ -193,59 +189,14 @@ pub(crate) struct FlagGrammar {
 /// One `with`/`without` name, typed once.
 #[derive(Clone, Copy)]
 enum Setting<F> {
-    Konst(Konsts),
     Flag(F),
     Removal(Form, FnName),
-}
-
-/// Resolved or explicit `konst_*` settings, each with the span that set it.
-#[derive(Clone, Default)]
-pub(crate) struct KonstFlags(BTreeMap<Konsts, (bool, Span)>);
-
-impl KonstFlags {
-    pub(crate) fn get(
-        &self,
-        flag: Konsts,
-    ) -> Option<(bool, Span)> {
-        return self.0.get(&flag).copied();
-    }
-
-    pub(crate) fn insert(
-        &mut self,
-        flag: Konsts,
-        value: bool,
-        span: Span,
-    ) {
-        self.0.insert(flag, (value, span));
-    }
-
-    /// The first of `flags` set explicitly, else `fallback`.
-    pub(crate) fn konst_for(
-        &self,
-        flags: &[Konsts],
-        fallback: impl FnOnce() -> bool,
-    ) -> bool {
-        return flags
-            .iter()
-            .find_map(|flag| self.get(*flag).map(|(value, _)| value))
-            .unwrap_or_else(fallback);
-    }
-
-    /// Layers `that` over these settings.
-    pub(crate) fn extend(
-        &mut self,
-        that: &Self,
-    ) {
-        self.0
-            .extend(that.0.iter().map(|(flag, setting)| (*flag, *setting)));
-    }
 }
 
 /// The explicit `with`/`without` settings of one configuration level.
 #[derive(Clone)]
 pub(crate) struct FlagSettings<F> {
     flags: BTreeMap<F, (bool, Span)>,
-    konsts: KonstFlags,
     removals: Removals,
 }
 
@@ -253,7 +204,6 @@ impl<F> Default for FlagSettings<F> {
     fn default() -> Self {
         return Self {
             flags: BTreeMap::new(),
-            konsts: KonstFlags::default(),
             removals: Removals::default(),
         };
     }
@@ -276,10 +226,9 @@ impl<F: Flag> Debug for FlagSettings<F> {
 }
 
 impl<F: Flag> FlagSettings<F> {
-    /// One `with` (`value = true`) or `without` list. A name is a `konst_*`
-    /// flag of `grammar`, else a flag of `F`, else (when `grammar` allows)
-    /// a removal; a setting this level already holds is a duplicate, or a
-    /// conflict when its value differs.
+    /// One `with` (`value = true`) or `without` list. A name is a flag of
+    /// `F`, else (when `grammar` allows) a removal; a setting this level
+    /// already holds is a duplicate, or a conflict when its value differs.
     pub(crate) fn parse(
         &mut self,
         input: ParseStream,
@@ -295,9 +244,6 @@ impl<F: Flag> FlagSettings<F> {
             };
 
             let previous = match setting {
-                Setting::Konst(flag) => {
-                    self.konsts.get(flag).map(|(value, _)| value)
-                }
                 Setting::Flag(flag) => {
                     self.flags.get(&flag).map(|(value, _)| *value)
                 }
@@ -315,7 +261,6 @@ impl<F: Flag> FlagSettings<F> {
             }
 
             match setting {
-                Setting::Konst(flag) => self.konsts.insert(flag, value, span),
                 Setting::Flag(flag) => {
                     self.flags.insert(flag, (value, span));
                 }
@@ -339,12 +284,6 @@ impl<F: Flag> FlagSettings<F> {
         name: &str,
         grammar: &FlagGrammar,
     ) -> Option<Setting<F>> {
-        let konst = grammar
-            .konsts
-            .and_then(|family| Konsts::of_in(name, family));
-        if let Some(flag) = konst {
-            return Some(Setting::Konst(flag));
-        }
         if let Some(flag) = F::of(name) {
             return Some(Setting::Flag(flag));
         }
@@ -362,10 +301,6 @@ impl<F: Flag> FlagSettings<F> {
         return self.flags.get(&flag).copied();
     }
 
-    pub(crate) fn konsts(&self) -> &KonstFlags {
-        return &self.konsts;
-    }
-
     pub(crate) fn removals(&self) -> &Removals {
         return &self.removals;
     }
@@ -380,15 +315,13 @@ impl<F: Flag> FlagSettings<F> {
         }
     }
 
-    /// Layers this level: flags, removals, konst flags.
+    /// Layers this level: flags, removals.
     pub(crate) fn layer(
         &self,
         flags: &mut Flags<F>,
-        konsts: &mut KonstFlags,
         removals: &mut Removals,
     ) {
         self.apply(flags);
         removals.extend(&self.removals);
-        konsts.extend(&self.konsts);
     }
 }

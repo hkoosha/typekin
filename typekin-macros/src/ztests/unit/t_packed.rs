@@ -204,13 +204,6 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_konst_flag() {
-        let it = "repr = u32, with = konst_value";
-        let error = error(it, RECORD);
-        assert_eq!(error, "`packed` does not support `konst_value`", "{it}");
-    }
-
-    #[test]
     fn rejects_ord_without_eq() {
         let it = "repr = u32, with = ord, without = eq";
         let error = error(it, RECORD);
@@ -281,6 +274,27 @@ mod configuration {
         assert_eq!(
             error.span().start().column,
             it.find("unsafe_code").unwrap(),
+            "{it}",
+        );
+    }
+
+    #[test]
+    fn rejects_read_konst_at_the_value() {
+        let it = "repr = u32, konst = read";
+        let this = syn::parse_str::<crate::packed::Cfg>(it);
+        assert!(this.is_err(), "{it}");
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "`packed` validates through its fields' `try_make` in every \
+            accessor, so `konst = read` would make nothing `const`; write \
+            `konst = none`",
+            "{it}",
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.find("read").unwrap(),
             "{it}",
         );
     }

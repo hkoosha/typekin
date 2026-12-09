@@ -277,33 +277,6 @@ pub(crate) const DEFAULT_RETAINED: Thingies2 =
 pub(crate) const DEFAULT_UNION: Thingies2 =
     Thingies2::ReadThing.union(Thingies2::Execute);
 
-#[typekin::bitflag(repr = u8, integral = [with = [konst_value]])]
-pub(crate) enum ForwardedKonstFlag {
-    Read = 0b01,
-    Write = 0b10,
-}
-
-pub(crate) const FORWARDED_RETAINED: ForwardedKonstFlagValue =
-    ForwardedKonstFlag::from_bits_retain(0b111);
-pub(crate) const FORWARDED_UNION: ForwardedKonstFlagValue =
-    ForwardedKonstFlagValue::Read.union(ForwardedKonstFlagValue::Write);
-
-#[typekin::bitflag(
-    repr = u8,
-    konst = none,
-    with = konst_value,
-    integral = [with = konst_value],
-)]
-pub(crate) enum OverriddenKonstFlag {
-    Read = 0b01,
-    Write = 0b10,
-}
-
-pub(crate) const OVERRIDDEN_RETAINED: OverriddenKonstFlagValue =
-    OverriddenKonstFlag::from_bits_retain(0b111);
-pub(crate) const OVERRIDDEN_UNION: OverriddenKonstFlagValue =
-    OverriddenKonstFlagValue::Read.union(OverriddenKonstFlagValue::Write);
-
 // =============================================================================
 
 #[typekin::bitflag(repr = u8, with = [clone, copy, hash, debug, repr])]

@@ -47,7 +47,7 @@ pub(crate) struct Serial(u8);
 pub(crate) struct StrictLoad(u16);
 
 /// Failures are results: the forwards stay inline.
-#[typekin::integral(domain = 1..=1000, panic_at = arithmetic, with = rt)]
+#[typekin::integral(domain = 1..=1000, panic_at = nothing, with = rt)]
 pub(crate) struct CheckedLoad(u16);
 
 /// `lax` validates only with debug assertions: the forwards stay inline,

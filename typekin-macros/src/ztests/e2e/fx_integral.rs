@@ -37,25 +37,22 @@ pub(crate) struct PointerDomainIncludesMinimum(isize);
 )]
 pub(crate) struct PointerDomainExcludesMinimum(isize);
 
-#[typekin::integral(hide_in = none, konst = none, with = konst_add)]
-pub(crate) struct ConstAddOnly(u8);
+#[typekin::integral(hide_in = none, konst = nightly)]
+pub(crate) struct NightlyOperators(u8);
 
-pub(crate) const CONST_ADD_ONLY: ConstAddOnly =
-    ConstAddOnly(20) + ConstAddOnly(3);
+pub(crate) const CONST_ADD: NightlyOperators =
+    NightlyOperators(20) + NightlyOperators(3);
 
-#[typekin::integral(hide_in = none, konst = none, with = [konst_add, konst_or])]
-pub(crate) struct ConstAssignmentFollowsOperator(u8);
-
-pub(crate) const CONST_ADD_ASSIGN: ConstAssignmentFollowsOperator = {
-    let mut lhs = ConstAssignmentFollowsOperator(20);
-    let rhs = ConstAssignmentFollowsOperator(3);
+pub(crate) const CONST_ADD_ASSIGN: NightlyOperators = {
+    let mut lhs = NightlyOperators(20);
+    let rhs = NightlyOperators(3);
     lhs += rhs;
     lhs
 };
 
-pub(crate) const CONST_OR_ASSIGN: ConstAssignmentFollowsOperator = {
-    let mut lhs = ConstAssignmentFollowsOperator(0b1000);
-    let rhs = ConstAssignmentFollowsOperator(0b0011);
+pub(crate) const CONST_OR_ASSIGN: NightlyOperators = {
+    let mut lhs = NightlyOperators(0b1000);
+    let rhs = NightlyOperators(0b0011);
     lhs |= rhs;
     lhs
 };
@@ -988,49 +985,6 @@ impl CustomOrPanicWrapping {
 
 // ==============================================================================
 
-#[typekin::integral(hide_in = none, konst = none, with = konst_math)]
-pub(crate) struct KonstMathFamily(u8);
-
-pub(crate) const KONST_MATH_SUM: KonstMathFamily =
-    KonstMathFamily(20) + KonstMathFamily(3);
-
-#[typekin::integral(
-    hide_in = none,
-    konst = none,
-    with = konst_math,
-    without = konst_add,
-)]
-pub(crate) struct KonstMathWithoutAdd(u8);
-
-pub(crate) const KONST_MATH_DIFFERENCE: KonstMathWithoutAdd =
-    KonstMathWithoutAdd(20) - KonstMathWithoutAdd(3);
-
-#[typekin::integral(konst = nightly, without = konst_add)]
-pub(crate) struct KonstNightlyWithoutAdd(u8);
-
-pub(crate) const KONST_NIGHTLY_DIFFERENCE: KonstNightlyWithoutAdd =
-    KonstNightlyWithoutAdd::make(20) - KonstNightlyWithoutAdd::make(3);
-
-#[typekin::integral(hide_in = none, konst = none, with = konst_map)]
-pub(crate) struct KonstMapOnly(u8);
-
-pub(crate) const KONST_MAPPED: KonstMapOnly =
-    KonstMapOnly(20).map(const |value| value + 3);
-
-#[typekin::integral(
-    hide_in = none,
-    konst = none,
-    profile = [
-        int { with = [konst_add, konst_sub] },
-        int { without = [konst_add, konst_sub] },
-    ],
-    with = konst_add,
-)]
-pub(crate) struct ProfileKonstOverride(u8);
-
-pub(crate) const PROFILE_KONST_SUM: ProfileKonstOverride =
-    ProfileKonstOverride(20) + ProfileKonstOverride(3);
-
 #[typekin::integral(domain = 1..=100)]
 pub(crate) struct DefaultKonst(u8);
 
@@ -1038,12 +992,6 @@ pub(crate) const DEFAULT_KONST_ONES: u32 = match DefaultKonst::try_make(7) {
     Ok(value) => value.count_ones(),
     Err(_) => panic!("valid value rejected"),
 };
-
-#[typekin::integral(hide_in = none, with = konst_add)]
-pub(crate) struct DefaultKonstWithAdd(u8);
-
-pub(crate) const DEFAULT_KONST_SUM: DefaultKonstWithAdd =
-    DefaultKonstWithAdd(20) + DefaultKonstWithAdd(3);
 
 #[typekin::integral(konst = stable, domain = 1..)]
 pub(crate) struct KonstStable(u8);
@@ -1321,10 +1269,12 @@ pub(crate) struct NightlyDefaultCount(u32);
 pub(crate) const NIGHTLY_DEFAULT_COUNT: NightlyDefaultCount =
     NightlyDefaultCount::default();
 
-/// `konst_default` alone: the validation runs in a constant.
+/// `konst = nightly`: the validation of `default_or_panic` runs in a
+/// constant.
 #[typekin::integral(
+    konst = nightly,
     valid = is_single_digit,
-    with = [default_or_panic, konst_default],
+    with = default_or_panic,
 )]
 pub(crate) struct ConstDefaultOrPanicSmall(u8);
 

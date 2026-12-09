@@ -564,18 +564,18 @@ mod tests {
     }
 
     #[test]
-    fn selectively_enabled_add_is_const() {
-        assert_eq!(CONST_ADD_ONLY.raw(), 23);
+    fn add_is_const_under_nightly_konst() {
+        assert_eq!(CONST_ADD.raw(), 23);
     }
 
     #[test]
-    fn add_assignment_is_const_with_its_operator() {
+    fn add_assignment_is_const_under_nightly_konst() {
         let result = CONST_ADD_ASSIGN;
         assert_eq!(result.raw(), 23);
     }
 
     #[test]
-    fn or_assignment_is_const_with_its_operator() {
+    fn or_assignment_is_const_under_nightly_konst() {
         let result = CONST_OR_ASSIGN;
         assert_eq!(result.raw(), 0b1011);
     }
@@ -3239,38 +3239,8 @@ mod constness {
     use super::*;
 
     #[test]
-    fn konst_math_family_makes_addition_const() {
-        assert_eq!(KONST_MATH_SUM.raw(), 23);
-    }
-
-    #[test]
-    fn konst_family_stays_const_for_operations_not_overridden() {
-        assert_eq!(KONST_MATH_DIFFERENCE.raw(), 17);
-    }
-
-    #[test]
-    fn nightly_konst_stays_const_for_operations_not_overridden() {
-        assert_eq!(KONST_NIGHTLY_DIFFERENCE.raw(), 17);
-    }
-
-    #[test]
-    fn konst_map_makes_map_const_without_konst() {
-        assert_eq!(KONST_MAPPED.raw(), 23);
-    }
-
-    #[test]
-    fn root_const_flag_overrides_profile_const_flags() {
-        assert_eq!(PROFILE_KONST_SUM.raw(), 23);
-    }
-
-    #[test]
     fn default_konst_makes_validation_and_core_integer_methods_const() {
         assert_eq!(DEFAULT_KONST_ONES, 3);
-    }
-
-    #[test]
-    fn explicit_const_flag_extends_the_default_konst() {
-        assert_eq!(DEFAULT_KONST_SUM.raw(), 23);
     }
 
     #[test]
@@ -3731,7 +3701,7 @@ mod default {
     }
 
     #[test]
-    fn konst_default_makes_default_or_panic_const() {
+    fn nightly_konst_makes_default_or_panic_const() {
         let value = CONST_DEFAULT_SMALL;
 
         assert_eq!(value.raw(), 0);

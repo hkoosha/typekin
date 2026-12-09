@@ -65,7 +65,6 @@ use crate::zmachinery::zz_flags::{
     FlagRow,
     FlagSettings,
     Flags,
-    KonstFlags,
 };
 use crate::zmachinery::zz_hide::{
     Envelope,
@@ -80,7 +79,6 @@ use crate::zmachinery::zz_lib::{
     ItemAttr,
     Key,
     Konst,
-    KonstFamily,
     Konsts,
     NUMERIC_LINTS,
     Named as _,
@@ -117,10 +115,7 @@ use crate::{
 };
 
 /// The `with`/`without` grammar of `packed`: its own flags only.
-const GRAMMAR: FlagGrammar = FlagGrammar {
-    konsts: None,
-    removals: &[],
-};
+const GRAMMAR: FlagGrammar = FlagGrammar { removals: &[] };
 
 /// The item shape `packed` accepts.
 const SHAPE: &str = "`packed` needs a non-generic struct with named fields";
@@ -1365,7 +1360,7 @@ fn integral_cfg(
         wording: cfg.wording.clone(),
         ..Default::default()
     };
-    int.wide.embed(&outer)?;
+    int.wide.embed(&outer);
     int.wide.error = cfg.error.clone();
     int.verdict = Some("has unclaimed bits set or an invalid field".into());
     int.opaque = Some(Opaque::Packed);
@@ -1375,7 +1370,6 @@ fn integral_cfg(
     int.embed_rt(
         cfg.flags.has(PackedFlag::Rt),
         cfg.rt_path.clone().map(syn::parse2).transpose()?,
-        &KonstFlags::default(),
     )?;
     return Ok(Box::new(int));
 }
@@ -1439,7 +1433,17 @@ impl Cfg {
     ) -> syn::Result<bool> {
         match key {
             Key::Repr => self.repr = Some(parse_repr(rest)?),
-            Key::Konst => self.konst = rest.parse()?,
+            Key::Konst => {
+                let span = rest.span();
+                self.konst = rest.parse()?;
+                if self.konst == Konst::Read {
+                    return span.fail(
+                        "`packed` validates through its fields' `try_make` \
+                        in every accessor, so `konst = read` would make \
+                        nothing `const`; write `konst = none`",
+                    );
+                }
+            }
             Key::HideIn => self.hide_in = rest.parse()?,
             Key::ValueName => self.value_name = Some(rest.parse()?),
             Key::Error => self.error = parse_error(rest)?,
@@ -1498,15 +1502,13 @@ fn parse_repr(input: ParseStream) -> syn::Result<N> {
     };
 }
 
-/// An integral flag or `konst_*` flag `packed` does not take fails by name,
-/// before the generic "unknown flag".
+/// An integral flag `packed` does not take fails by name, before the
+/// generic "unknown flag".
 fn reject_integral_flags(input: ParseStream) -> syn::Result<()> {
     let fork = input.fork();
     for ident in one_or_list::<Ident>(&fork)? {
         let name = ident.to_string();
-        if PackedFlag::of(&name).is_none()
-            && (IntegralFlag::of(&name).is_some()
-                || Konsts::of_in(&name, KonstFamily::Integral).is_some())
+        if PackedFlag::of(&name).is_none() && IntegralFlag::of(&name).is_some()
         {
             return ident.fail(format!("`packed` does not support `{name}`"));
         }

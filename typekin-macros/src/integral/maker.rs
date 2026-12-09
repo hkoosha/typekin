@@ -1628,7 +1628,7 @@ pub(crate) struct Ctx {
     pub(crate) raw_fn: Path,
     pub(crate) fp_or_panic: Path,
     /// The error a failing operator passes on in its `Result` where it may
-    /// not panic (`panic_at` below `anything`): `Option<Raw>`, or the enum
+    /// not panic (`panic_at = nothing`): `Option<Raw>`, or the enum
     /// of `error = Name`.
     pub(crate) failure: Option<TokenStream>,
     /// The type's failure messages.

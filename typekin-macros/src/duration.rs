@@ -342,10 +342,7 @@ const _: () = {
 
 /// The `with`/`without` grammar of a duration: its own flags only; the
 /// `konst` master alone decides constness.
-const GRAMMAR: FlagGrammar = FlagGrammar {
-    konsts: None,
-    removals: &[],
-};
+const GRAMMAR: FlagGrammar = FlagGrammar { removals: &[] };
 
 /// What a duration item may write itself, with the flag of typekin's own:
 /// every trait it derives is typekin's.

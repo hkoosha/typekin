@@ -36,11 +36,7 @@ use crate::integral::profile::{
 };
 use crate::integral::proof::ProveItem;
 use crate::marker_tree;
-use crate::zmachinery::rt::base::{
-    RUNTIME_KONSTS,
-    Rt,
-    check_runtime_konsts,
-};
+use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::rt::rows::RowTrait;
 use crate::zmachinery::zz_flags::{
     Flag,
@@ -48,7 +44,6 @@ use crate::zmachinery::zz_flags::{
     FlagRow,
     FlagSettings,
     Flags,
-    KonstFlags,
 };
 use crate::zmachinery::zz_forward::Table;
 use crate::zmachinery::zz_friend::{
@@ -70,7 +65,6 @@ use crate::zmachinery::zz_lib::{
     Form,
     Key,
     Konst,
-    KonstFamily,
     Konsts,
     Named,
     Removals,
@@ -97,7 +91,6 @@ use crate::zmachinery::zz_values::{
 
 /// The `with`/`without` grammar of an integral configuration level.
 pub(crate) const GRAMMAR: FlagGrammar = FlagGrammar {
-    konsts: Some(KonstFamily::Integral),
     removals: &[
         Form::Regular,
         Form::Checked,
@@ -194,29 +187,23 @@ pub(crate) enum Kind {
     Float,
 }
 
-/// `panic_at = anything | arithmetic | overflow | nothing`: what generated
-/// code may still panic on. Below `anything`, an operation that could fail
-/// returns `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`):
-/// `Some(raw)` for an invalid result, `None` when there is no result
-/// (division by zero, checked overflow).
+/// `panic_at = anything | nothing`: what generated code may still panic on.
+/// At `nothing`, an operation that could fail returns
+/// `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`): `Some(raw)`
+/// for an invalid result, `None` when there is no result (division by zero,
+/// checked overflow), and a function that would have to panic is left out.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum PanicAt {
     /// Validation failures and arithmetic panic.
     #[default]
     Anything,
-    /// Only Rust's arithmetic panics: division by zero and overflow.
-    Arithmetic,
-    /// Only Rust's `overflow-checks`, which release builds turn off.
-    Overflow,
-    /// Nothing panics.
+    /// Nothing panics: every failure is reported.
     Nothing,
 }
 
 impl Named for PanicAt {
     const TABLE: &'static [(Self, &'static str)] = &[
         (Self::Anything, "anything"),
-        (Self::Arithmetic, "arithmetic"),
-        (Self::Overflow, "overflow"),
         (Self::Nothing, "nothing"),
     ];
 
@@ -239,17 +226,6 @@ impl PanicAt {
     /// Whether operations that could fail return `Result` instead of
     /// panicking.
     pub(crate) fn fallible(self) -> bool {
-        return self != Self::Anything;
-    }
-
-    /// Whether division and remainder check for a zero divisor and
-    /// `MIN / -1`.
-    pub(crate) fn checks_division(self) -> bool {
-        return matches!(self, Self::Overflow | Self::Nothing);
-    }
-
-    /// Whether overflow is checked rather than left to `overflow-checks`.
-    pub(crate) fn checks_overflow(self) -> bool {
         return self == Self::Nothing;
     }
 }
@@ -416,7 +392,7 @@ pub(crate) enum Translation {
 
 /// How a form whose body `fails` (an invalid result, or none) turns it into
 /// its output; `None` when no such form is generated. A failure panics at
-/// `panic_at = anything`. Below it a form returns the `Result`, unless its
+/// `panic_at = anything`. At `nothing` a form returns the `Result`, unless its
 /// output is fixed (an assignment, `of`, `map`, `Step`): a function never
 /// changes its signature with the level, so that form is left out.
 pub(crate) fn translate(
@@ -436,14 +412,12 @@ pub(crate) fn translate(
     };
 }
 
-/// The settings that hold for a whole wrapper: `konst`, the resolved
-/// `konst_*` settings, `panic_at`, `enforcement`, `error`, `unsafe_code`,
-/// `storage`, the failure messages' `noun` and `message`, `Rescale`'s
-/// `round`, and the runtime's `rt_path`.
+/// The settings that hold for a whole wrapper: `konst`, `panic_at`,
+/// `enforcement`, `error`, `unsafe_code`, `storage`, the failure messages'
+/// `noun` and `message`, `Rescale`'s `round`, and the runtime's `rt_path`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
-    pub(crate) konsts: KonstFlags,
     /// `panic_at = ...`: what generated code may still panic on.
     pub(crate) panic_at: PanicAt,
     /// `enforcement = ...` with the span of its value; `None` is the
@@ -509,7 +483,7 @@ impl WrapperWide {
     }
 
     /// What the settings rule out together: `lax` guards only checks that
-    /// panic, below `panic_at = anything` every validation is reported
+    /// panic, at `panic_at = nothing` every validation is reported
     /// instead, and `unsafe_code = allow` needs checks in every build.
     pub(crate) fn validate(&self) -> syn::Result<()> {
         if let Some((Enforcement::Lax, span)) = self.enforcement
@@ -541,33 +515,16 @@ impl WrapperWide {
     }
 
     /// Takes the constness, `enforcement`, `unsafe_code`, and wording of
-    /// the `outer` family this wrapper is nested in: each `konst_*` flag
-    /// takes the outer value, and a disagreeing nested explicit setting
-    /// fails at its span. `panic_at` stays: no outer family has one; so
-    /// does `error`.
-    /// Call after `Cfg::resolve`, which clears the konst flags.
+    /// the `outer` family this wrapper is nested in. `panic_at` stays: no
+    /// outer family has one; so does `error`.
     pub(crate) fn embed(
         &mut self,
         outer: &Self,
-    ) -> syn::Result<()> {
-        for flag in KonstFamily::Integral.konsts() {
-            let required = outer
-                .konsts
-                .konst_for(&[flag], || outer.konst.enables(&[flag]));
-            if let Some((value, span)) = self.konsts.get(flag)
-                && value != required
-            {
-                return span.fail(
-                    "this value is not compatible with own konst config of bitflag",
-                );
-            }
-            self.konsts.insert(flag, required, Span::call_site());
-        }
+    ) {
         self.konst = outer.konst;
         self.enforcement = outer.enforcement;
         self.unsafe_code = outer.unsafe_code;
         self.wording = outer.wording.clone();
-        return Ok(());
     }
 }
 
@@ -818,39 +775,27 @@ impl Cfg {
     }
 
     /// An integral another family embeds (a bitflag's value type, a packed
-    /// record) takes the outer `rt` and `rt_path`. The outer `konst`
-    /// reaches every integral group (`WrapperWide::embed`), so a group the
-    /// runtime provides follows `konst_rt` instead, unless the outer
-    /// `explicit` settings say otherwise, which is an error.
+    /// record) takes the outer `rt` and `rt_path`.
     pub(crate) fn embed_rt(
         &mut self,
         rt: bool,
         rt_path: Option<Path>,
-        explicit: &KonstFlags,
     ) -> syn::Result<()> {
         self.wide.rt_path = rt_path;
         if rt {
             self.flags.set(IntegralFlag::Rt, true);
-            let konst_rt = self.konst_for(&[Konsts::Rt]);
-            check_runtime_konsts(explicit, konst_rt)?;
-            for konst in RUNTIME_KONSTS {
-                self.wide.konsts.insert(*konst, konst_rt, Span::call_site());
-            }
         }
         return self.settle_rt();
     }
 
     /// The runtime this wrapper implements (`with = rt`, ADR 0051).
-    /// `rt_path` only says where `with = rt` finds the runtime; under `rt`,
-    /// a group the runtime provides is as `const` as its impls (`konst_rt`),
-    /// so its own `konst_*` may not say otherwise.
+    /// `rt_path` only says where `with = rt` finds the runtime.
     fn settle_rt(&mut self) -> syn::Result<()> {
         let enabled = self.flags.has(IntegralFlag::Rt);
         self.rt = Rt::of(enabled, self.wide.rt_path.as_ref())?;
         if !enabled {
             return Ok(());
         }
-        check_runtime_konsts(&self.wide.konsts, self.konst_for(&[Konsts::Rt]))?;
         for (form, function, span) in self.removals.iter() {
             let holder = Table::ALL.iter().find_map(|table| {
                 let row = table.rows().iter().find(|it| it.name == function)?;
@@ -911,7 +856,7 @@ impl Cfg {
 
     /// `rt` where the generated bodies are the runtime's default methods:
     /// `enforcement = invariant` (`lax` and `strict` check otherwise) and
-    /// `panic_at = anything` (below it, failures are results).
+    /// `panic_at = anything` (at `nothing`, failures are results).
     fn rt_inline_bodies(&self) -> bool {
         return self.flags.has(IntegralFlag::Rt)
             && self.wide.enforcement() == Enforcement::Invariant
@@ -1177,7 +1122,7 @@ impl Cfg {
         zz::reject_needless_error(
             &self.wide.error,
             rejects,
-            "a `domain`, a `valid` callback, or `panic_at` below `anything`",
+            "a `domain`, a `valid` callback, or `panic_at = nothing`",
         )?;
         return Ok(());
     }
@@ -1716,21 +1661,14 @@ impl Cfg {
             }
             Kind::Float => self.apply_float_defaults(),
         }
-        self.wide.konsts = KonstFlags::default();
         self.removals = Removals::default();
         for profile in self.profile.iter() {
             profile.apply(&mut self.flags);
-            profile.settings().layer(
-                &mut self.flags,
-                &mut self.wide.konsts,
-                &mut self.removals,
-            );
+            profile
+                .settings()
+                .layer(&mut self.flags, &mut self.removals);
         }
-        self.root.layer(
-            &mut self.flags,
-            &mut self.wide.konsts,
-            &mut self.removals,
-        );
+        self.root.layer(&mut self.flags, &mut self.removals);
     }
 
     /// What the layered flags rule out: float totality, linear ordering on
@@ -1785,8 +1723,9 @@ impl Cfg {
                     .fail("range is incompatible with circular profiles");
             }
             let reports_overflow = match self.profile.arithmetic() {
-                Arithmetic::Checked => self.wide.panic_at.fallible(),
-                Arithmetic::Primitive => self.wide.panic_at.checks_overflow(),
+                Arithmetic::Checked | Arithmetic::Primitive => {
+                    self.wide.panic_at.fallible()
+                }
                 Arithmetic::PrimitiveWrapping
                 | Arithmetic::WrapperWrapping
                 | Arithmetic::Saturating => false,
@@ -1815,7 +1754,7 @@ impl Cfg {
         return Ok(());
     }
 
-    /// What `panic_at` below `anything` rules out: assignment operators,
+    /// What `panic_at = nothing` rules out: assignment operators,
     /// which cannot report failure, and the panicking `default_or_panic`.
     fn settle_panic_at(&mut self) -> syn::Result<()> {
         let level = self.wide.panic_at.name();
@@ -1854,21 +1793,23 @@ impl Cfg {
         &self,
         flags: &[Konsts],
     ) -> bool {
-        return self
-            .wide
-            .konsts
-            .konst_for(flags, || self.wide.konst.enables(flags));
+        return self.wide.konst.enables(flags);
     }
 
-    pub(crate) fn konst_friendship(&self) -> bool {
-        if self.konst_for(&[Konsts::Friendship]) {
-            return true;
-        }
+    /// `konst_for` of a function that calls the `valid` callbacks: not
+    /// `const` under `konst = read` where there are callbacks (ADR 0063).
+    pub(crate) fn konst_validating(
+        &self,
+        flags: &[Konsts],
+    ) -> bool {
+        let callbacks = !self.validation.callbacks.is_empty();
+        return self.konst_for(flags) && !self.wide.konst.read_skips(callbacks);
+    }
 
-        return KonstFamily::Integral
-            .konsts()
-            .filter(|flag| *flag != Konsts::Friendship && !flag.is_stable())
-            .any(|flag| self.konst_for(&[flag]));
+    /// Whether the friend protocol is `const`: every nightly group is, so
+    /// only under `konst = nightly`.
+    pub(crate) fn konst_friendship(&self) -> bool {
+        return self.wide.konst == Konst::Nightly;
     }
 
     /// Whether the private helpers that run validation (`_or_panic` and the
@@ -1886,7 +1827,7 @@ impl Cfg {
             || self.const_validation_required
             || self.konst_friendship()
             || (self.flags.has(IntegralFlag::FnNext)
-                && self.konst_for(&[Konsts::Value]));
+                && self.konst_validating(&[Konsts::Value]));
     }
 
     /// Whether the literal macro (`zz_lit`) is generated. It evaluates
@@ -1895,12 +1836,13 @@ impl Cfg {
     pub(crate) fn lit_macro(&self) -> syn::Result<bool> {
         let const_try_make = self.flags.has(IntegralFlag::FnTryMake)
             && (!self.validation.has_validation()
-                || self.konst_for(&[Konsts::TryMake]));
+                || self.konst_validating(&[Konsts::TryMake]));
         return self.lit.resolve(
             self.explicit_flag(IntegralFlag::LitMacro),
             const_try_make,
-            "`lit_macro` needs a const `try_make`; remove `konst = none` or \
-            add `without = lit_macro`",
+            "`lit_macro` needs a const `try_make`, which `konst = none`, and \
+            `konst = read` beside `valid` callbacks, turn off; change \
+            `konst` or add `without = lit_macro`",
             const_try_make && self.validation.has_validation(),
         );
     }

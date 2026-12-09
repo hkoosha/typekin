@@ -827,7 +827,8 @@ impl Maker {
             self.ctx.cfg.validation.has_validation() && !body.fails,
             || self.next_proven(),
         );
-        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
+        let konst =
+            Konst::konst(self.ctx.cfg.konst_validating(&[Konsts::Value]));
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
         let raw_fn = &self.ctx.raw_fn;
         let el = &self.el;
@@ -882,7 +883,8 @@ impl Maker {
             self.ctx.cfg.validation.has_validation() && !body.fails,
             || self.next_proven(),
         );
-        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
+        let konst =
+            Konst::konst(self.ctx.cfg.konst_validating(&[Konsts::Value]));
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
         // `saturating_next` reads the field, so `self` stays whole for its
         // miss.
@@ -1222,7 +1224,7 @@ impl Maker {
         let el = &self.el;
         let rejection = self.rejection();
         let is_konst = !self.ctx.cfg.validation.has_validation()
-            || self.ctx.cfg.konst_for(&[Konsts::TryMake]);
+            || self.ctx.cfg.konst_validating(&[Konsts::TryMake]);
         let konst = Konst::konst(is_konst);
         let (track_caller, body) = self.try_make_body();
         return quote! {

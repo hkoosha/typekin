@@ -180,7 +180,7 @@ impl Maker {
     /// interval of numbers (`ResolvedFloatDomain::interval`), built without
     /// validation in release builds, except for NaN, which has no nearest
     /// member and panics with the ingress message in every build. It can
-    /// panic, so a `panic_at` below `anything` leaves it out; or what it
+    /// panic, so `panic_at = nothing` leaves it out; or what it
     /// lacks.
     pub(crate) fn float_make_clamped(&self) -> Result<TokenStream, String> {
         let Num::Float(float) = self.num
