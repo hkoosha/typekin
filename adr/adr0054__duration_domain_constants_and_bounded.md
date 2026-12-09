@@ -1,6 +1,6 @@
 # ADR 0054: Duration domain constants and the runtime's `Bounded`
 
-- Status: Accepted
+- Status: Accepted; operator, counter, clamping, and `map` flags superseded by ADR 0068
 - Date: 2026-12-02
 - Related: `src/duration.rs` (`DurationFlag::DomainConsts`, `FnFromCountClamped`, `DurationName::MinConst`, `MaxConst`,
   `DomainConst`, `FromCountClampedFn`, `Cfg::unwritten`, `domain_consts`, `make_from_count_clamped`, `count_hulls`,

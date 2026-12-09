@@ -385,20 +385,15 @@ impl Maker {
             from_str: cfg.int.flags.has(IntegralFlag::FromStr),
         };
         // Value types keep primitive storage, and publish no domain
-        // constants (their variants' constants share the namespace) and no
-        // clamping constructors (a set of flags has no nearest value),
-        // unless the user opts in.
+        // constants (their variants' constants share the namespace) unless
+        // the user opts in, and no clamping constructors (a set of flags has
+        // no nearest value).
         cfg.int
             .wide
             .storage
             .get_or_insert((Storage::Default, Span::call_site()));
         let domain_consts =
             cfg.int.explicit_flag(IntegralFlag::DomainConsts).is_some();
-        let clamped = IntegralFlag::CLAMPED
-            .iter()
-            .filter(|it| cfg.int.explicit_flag(**it).is_none())
-            .copied()
-            .collect::<Vec<_>>();
         let flags = &mut cfg.int.flags;
         for flag in [
             IntegralFlag::MathNot,
@@ -410,7 +405,7 @@ impl Maker {
         if !domain_consts {
             flags.set(IntegralFlag::DomainConsts, false);
         }
-        flags.clear(&clamped);
+        flags.clear(IntegralFlag::CLAMPED);
         if cfg.serde.is_some() {
             flags.set(IntegralFlag::Serde, false);
         }

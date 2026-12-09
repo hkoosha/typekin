@@ -94,15 +94,15 @@ pub struct EvenPercent(u8);
 #[typekin::integral(
     domain = ..=100,
     friend = self(u8) -> Math,
-    prove = [math_div, math_div(u8), math_rem, midpoint, isqrt],
+    prove = [div, div(u8), rem, midpoint, isqrt],
 )]
 pub struct ProvenPercent(u8);
 
-#[typekin::integral(domain = mul(3), prove = math_neg)]
+#[typekin::integral(domain = mul(3), prove = neg)]
 pub struct Triple(i32);
 
 /// A lens domain: its values are the interval `-1000..=1000`.
-#[typekin::integral(domain = abs in ..=1000, prove = [math_div, math_rem])]
+#[typekin::integral(domain = abs in ..=1000, prove = [div, rem])]
 pub struct Spread(i32);
 
 /// A domain with a hole: its values are two intervals.

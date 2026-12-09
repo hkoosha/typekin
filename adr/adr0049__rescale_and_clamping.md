@@ -1,6 +1,6 @@
 # ADR 0049: `Rescale` friends and clamping constructors
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); operator, counter, clamping, and `map` flags superseded by ADR 0068
 - Date: 2026-11-29
 - Related: `src/integral/rescale.rs` (`plan_rescale`, `interval_hulls`, `rescale_make`, `make_rescale`, `make_rescaled`,
   `make_rescale_hulls`, `ekran_rescale`), `src/integral/rescale_const.rs` (`__typekin_rescale`,

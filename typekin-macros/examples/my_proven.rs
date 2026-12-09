@@ -2,9 +2,9 @@
 //! They are on by default for every integer. `prove = [...]` lists operations
 //! that must be proven: expansion fails with a counterexample otherwise.
 
-// `math_add` in `prove` would not compile:
+// `add` in `prove` would not compile:
 // error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
-#[typekin::integral(domain = ..=100, prove = [math_div, math_rem, midpoint])]
+#[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]
 pub struct Percent(u8);
 
 #[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
@@ -12,7 +12,7 @@ pub struct Port(u16);
 
 // Holes and lenses prove as the intervals their values form:
 // `abs in ..=1000` is `-1000..=1000`.
-#[typekin::integral(domain = abs in ..=1000, prove = [math_div, math_rem])]
+#[typekin::integral(domain = abs in ..=1000, prove = [div, rem])]
 pub struct Spread(i32);
 
 fn main() {

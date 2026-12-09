@@ -1,6 +1,6 @@
 # ADR 0050: `version`, a format or protocol version
 
-- Status: Implemented
+- Status: Implemented; operator, counter, clamping, and `map` flags superseded by ADR 0068
 - Date: 2026-11-29
 - Related: `src/lib.rs` (`version`), `src/integral/profile.rs` (`ProfileKind::Version`, `ProfileSpec::entry_only`),
   `src/integral/cfg.rs` (`VersionCfg`, `Cfg::settle_version`, `Cfg::check_version`, `IntegralFlag::ARITHMETIC`,

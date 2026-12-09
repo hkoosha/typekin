@@ -173,16 +173,6 @@ mod obligations {
     }
 
     #[test]
-    fn sequential_division_keeps_its_result() {
-        let lhs = ticket(1000);
-        let rhs = ticket(7);
-
-        let quotient = lhs / rhs;
-
-        assert_eq!(quotient.raw(), 142, "{lhs:?} / {rhs:?}");
-    }
-
-    #[test]
     #[should_panic(expected = "NonZeroTicket: value not in 1..=1000")]
     fn sequential_sum_outside_the_domain_still_panics() {
         let max = ticket(1000);

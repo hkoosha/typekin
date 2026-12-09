@@ -32,9 +32,8 @@ pub(crate) struct PlainInt(i32);
 )]
 pub(crate) struct StrictScore(i32);
 
-/// `sequential` over a domain without 0, with division: it tests nothing
-/// first.
-#[typekin::sequential(konst = none, with = math_div, domain = 1..=1000)]
+/// `sequential` over a domain without 0.
+#[typekin::sequential(konst = none, domain = 1..=1000)]
 pub(crate) struct NonZeroTicket(u32);
 
 /// `lax` validation: debug builds, as tests build, still check.

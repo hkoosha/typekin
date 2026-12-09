@@ -2186,8 +2186,8 @@ impl Maker {
         let domain_consts = self.make_domain_consts(domain_consts);
         let first = self.make_first()?;
         let version = self.make_version();
-        let make_clamped = self.make_make_clamped()?;
-        let from_f64_clamped = self.make_from_f64_clamped()?;
+        let make_clamped = self.make_make_clamped();
+        let from_f64_clamped = self.make_from_f64_clamped();
         let items = [
             self.make_fn_conv_of(),
             self.make_rescale(),

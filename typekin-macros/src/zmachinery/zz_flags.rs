@@ -23,6 +23,9 @@ pub(crate) struct FlagRow<F> {
     pub(crate) flag: F,
     pub(crate) name: &'static str,
     pub(crate) on: bool,
+    /// Whether `with`/`without` may name it; a preset flag is the profiles'
+    /// alone, and its name only shows in `Debug` output.
+    pub(crate) user: bool,
 }
 
 impl<F> FlagRow<F> {
@@ -35,6 +38,7 @@ impl<F> FlagRow<F> {
             flag,
             name,
             on: true,
+            user: true,
         };
     }
 
@@ -47,6 +51,33 @@ impl<F> FlagRow<F> {
             flag,
             name,
             on: false,
+            user: true,
+        };
+    }
+
+    /// A preset flag, on by default: only the profiles turn it off.
+    pub(crate) const fn preset_on(
+        flag: F,
+        name: &'static str,
+    ) -> Self {
+        return Self {
+            flag,
+            name,
+            on: true,
+            user: false,
+        };
+    }
+
+    /// A preset flag, off by default: only the profiles turn it on.
+    pub(crate) const fn preset_off(
+        flag: F,
+        name: &'static str,
+    ) -> Self {
+        return Self {
+            flag,
+            name,
+            on: false,
+            user: false,
         };
     }
 }
@@ -65,10 +96,11 @@ pub(crate) trait Flag: Copy + Ord + 'static {
         return Self::ROWS[self.index() as usize].name;
     }
 
+    /// The flag `with`/`without` names `name`; a preset flag is none.
     fn of(name: &str) -> Option<Self> {
         return Self::ROWS
             .iter()
-            .find(|row| row.name == name)
+            .find(|row| row.user && row.name == name)
             .map(|row| row.flag);
     }
 }

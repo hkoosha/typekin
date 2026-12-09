@@ -1,6 +1,7 @@
 # ADR 0008: Friendship model
 
-- Status: Accepted (implemented); `self_friend_*`, `friend_seal`, `friendzone_*` superseded by ADR 0066; `fn_conv_*` superseded by ADR 0067
+- Status: Accepted (implemented); `self_friend_*`, `friend_seal`, `friendzone_*` superseded by ADR 0066; `fn_conv_*`
+  superseded by ADR 0067
 - Date: 2026-11-04
 - Related: `src/zz_friend.rs` (`Capability`, `emit_protocol`), `src/friendship.rs` (`emit_friendship`),
   `src/text/maker.rs` (`make_friendship`), `src/integral/friend.rs`, AGENTS.md "Make ownership and capability explicit",

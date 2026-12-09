@@ -1,11 +1,11 @@
 /// `point - point` is generated and gives an offset; `point ± offset` keeps
 /// the point, an output of its own, so it is written by hand below.
-#[typekin::circular(
+#[typekin::integral(
+    profile = [circular, point],
     tree = Direction {
         In,
         Out,
     },
-    without = math_add,
     produce = Self::into_offset(_) -> SeqOffset<D>,
 )]
 struct SeqPoint<D: Direction>(u32);

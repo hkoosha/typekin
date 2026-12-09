@@ -82,8 +82,8 @@ mod ztests;
 ///   value field holds (below)
 /// - `round = half_away | floor | ceil`: how `Rescale` friends round
 /// - `prove = OP | [OP, ...]`: operations that must be proven closed over the
-///   domain, each an operator flag (`math_add`, `math_add(Rhs)`) or a
-///   `core_int` method (`abs`)
+///   domain, each an operator by its `core::ops` method (`add`, `div(Rhs)`,
+///   `bitand`, `neg`) or a `core_int` method (`abs`)
 /// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal
 ///   macro
 /// - `noun = "words"` and `message = "words"`: failure messages in your own
@@ -91,7 +91,9 @@ mod ztests;
 ///
 /// `PROFILE` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
 /// `nominal`, `counter`, `limit`, or `saturating` ([`version`] is a macro of
-/// its own only). A profile body accepts `with` and `without`. A binary
+/// its own only). A profile body accepts `with` and `without`. The profiles
+/// alone decide which operators, `map`, the counter API (`FIRST`, `next`, …),
+/// and the clamping constructors exist; no flag names them. A binary
 /// operator with a `Self` output gets its assignment (`^=` beside `^`) while
 /// `assign` is on (the default); `without = assign` removes them all, and
 /// `produce` other than `Self` and `panic_at = nothing` leave them out
@@ -249,10 +251,7 @@ mod ztests;
 /// zero first and returns `None` only for NaN (the infinities clamp to the
 /// ends). Both build without a runtime check and are const like `next`
 /// (`konst_value`). A domain with holes, `valid` callbacks, no domain, the
-/// `nominal` and circular profiles, and bitflag value types (unless they
-/// ask) get neither; `without = fn_make_clamped` or
-/// `without = fn_from_f64_clamped` removes one, and asking for one where it
-/// cannot be generated is an error.
+/// `nominal` and circular profiles, and bitflag value types get neither.
 ///
 /// ```
 /// #[typekin::integral(domain = -50..=50)]
@@ -867,10 +866,8 @@ pub fn point(
 ///
 /// A nominal value keeps construction, `raw()`, `Eq`, `Hash`, `Debug`, `Copy`,
 /// and `Clone`, and drops every operator, linear ordering, conversion, radix
-/// formatting, `AsRef`, `FromStr`, `map`, and its `Within` source constants.
-/// Like `point` it selects no arithmetic, so `profile = [circular, nominal]`
-/// keeps circular arithmetic and `precedes` for the operators `with`
-/// re-enables.
+/// formatting, `AsRef`, `FromStr`, and `map`.
+/// Like `point` it selects no arithmetic.
 ///
 /// ```
 /// #[typekin::nominal(with = display)]
@@ -906,9 +903,7 @@ pub fn nominal(
 /// and `checked_next()` returns `None` there, at every `panic_at` level; it
 /// never panics.
 ///
-/// The four are the flags `first`, `fn_next`, `fn_saturating_next`, and
-/// `fn_checked_next`, which other linear profiles take too. `FIRST` is found
-/// at expansion, so `valid` callbacks need `without = first`.
+/// `FIRST` is found at expansion, so `valid` callbacks are an error.
 ///
 /// ```
 /// #[typekin::counter(domain = 1..)]
@@ -1154,8 +1149,7 @@ pub fn tree(
 /// `SPEC` uses the friend conversion grammar. The bracketed `integral`
 /// configuration accepts default-profile integral validation (`refine`
 /// included), friend, flag, and accessor settings; it rejects `profile`,
-/// `produce`, `tree`, nonzero storage, and `math_neg`: the value
-/// type has no `Neg`, since the complement of a set of flags is `!`. Its
+/// `produce`, `tree`, and nonzero storage: the value type has no `Neg`, since the complement of a set of flags is `!`. Its
 /// `storage` is `default` unless `storage = enum` or `storage = niche` asks
 /// otherwise; `narrow` and `pattern` are errors. Its `error = Name` names
 /// the value type's error enum, and the value type's `FromStr` fails with
@@ -1710,8 +1704,7 @@ pub fn bytes(
 /// - `lit_name = name` and `lit_path = crate::path::Type`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`:
 ///   `serde`, `from_str`, `display`, `math_add`, `math_sub`, `math_mul`,
-///   `math_div`, `lit_macro`, `rt`, and `repr`, `domain_consts`, and
-///   `fn_from_count_clamped` (on by default)
+///   `math_div`, `lit_macro`, `rt`, and `domain_consts` (on by default)
 /// - `hide_in = MODULE | none`
 ///
 /// The type holds its `Duration`, so `raw()` and `From<Self> for Duration`
@@ -1732,7 +1725,7 @@ pub fn bytes(
 /// `domain_consts`; a domain typekin cannot bound, such as
 /// `count_ones in {3}`, needs `without = domain_consts`).
 /// `from_count_clamped(u64)` clamps a count into a domain that is one
-/// interval (flag `fn_from_count_clamped`; dropped for a domain with holes);
+/// interval (none for a domain with holes);
 /// without a `domain` it clamps `mins` and `hours` to what a `Duration`
 /// holds and keeps every count of the other units.
 ///

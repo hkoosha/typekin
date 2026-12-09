@@ -24,10 +24,11 @@ owner's review: individual items are not configurable; profiles and trait flags 
 
 - The integral flags above and the `repr` flags of every family are gone; their names are unknown flags.
 - `of`, `try_of`, `try_make`, `_or_panic`, and the layout assertions always exist; `make(raw)` exists on every
-  unvalidated wrapper (its primitive is a `Make` friend), never on a validated one, also when the primitive is declared a
-  `Math` friend (formerly `fn_make`'s default). A packed record's integral core has no `of` (`Cfg::without_of`), as before.
-- Every wrapper is `#[repr(transparent)]`; an item's own `#[repr]` is an error ("typekin writes the item's
-  `#[repr]`"). `ItemAttr` keeps only derives.
+  unvalidated wrapper (its primitive is a `Make` friend), never on a validated one, also when the primitive is declared
+  a `Math` friend (formerly `fn_make`'s default). A packed record's integral core has no `of` (`Cfg::without_of`), as
+  before.
+- Every wrapper is `#[repr(transparent)]`; an item's own `#[repr]` is an error ("typekin writes the item's `#[repr]`").
+  `ItemAttr` keeps only derives.
 - A trait flag holds its inherent functions: `into` is `Into` and every `into_*`, `try_into` is `TryInto` and every
   `try_into_*`. `FALLIBLE_CONVERSIONS` is `try_into` alone, `NOMINAL_OFF` lists `into`, and `rt` moves the conversions
   into `TryIntoPrim` wherever `try_into` is on.
@@ -42,6 +43,6 @@ owner's review: individual items are not configurable; profiles and trait flags 
 
 ## Rejected alternatives
 
-- **Keep `fn_make` and `fn_conv_of` for API trimming.** A profile already owns the API's shape; one flag per item is
-  the surface ADR 0065 removed for forwards.
+- **Keep `fn_make` and `fn_conv_of` for API trimming.** A profile already owns the API's shape; one flag per item is the
+  surface ADR 0065 removed for forwards.
 - **Drop `as_ref` too.** It is a trait impl like `Debug` and `Hash`, which keep their opt-outs.

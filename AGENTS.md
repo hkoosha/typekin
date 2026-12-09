@@ -245,10 +245,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   by default); the map is exact for every integer type up to `u128`/`i128` (a 256-bit product where a span exceeds 64
   bits). A target with `refine`, callbacks, or holes, and float sources and targets are errors. `Rescale` grants no
   `Make`.
-- `make_clamped` and `from_f64_clamped` (flags `fn_make_clamped`, `fn_from_f64_clamped`, on by default) exist where the
-  accepted domain is one interval at every pointer width (floats: `ResolvedFloatDomain::interval`, NaN excluded;
-  `from_f64_clamped` is integer-only); the default drops them elsewhere and an explicit `with` is an error. `nominal`,
-  circular profiles, and bitflag value types (unless asked) have none. They build without validation behind a
+- `make_clamped` and `from_f64_clamped` (preset flags, ADR 0068) exist where the accepted domain is one interval at every
+  pointer width (floats: `ResolvedFloatDomain::interval`, NaN excluded; `from_f64_clamped` is integer-only), and nowhere
+  else. `nominal`, circular profiles, and bitflag value types have none. They build without validation behind a
   `debug_assert!`; float `make_clamped` panics on NaN, so `panic_at = nothing` leaves it out.
 - Every validated integral, float, and bitflag value type with a const `try_make` gets a literal macro named after the
   snake-cased type (`lit_name` overrides; `without = lit_macro` removes it). `name!(v)` checks `v` in a block-level
@@ -371,9 +370,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   count; `with = serde` also emits the `{type}_serde` module (and its `option` submodule) beside the type for plain
   `Duration` fields. A written domain publishes `MIN`, `MAX` (the durations of its least and greatest count), and
   `DOMAIN` as integral does (flag `domain_consts`, ADR 0054; the implicit bound of `mins` and `hours` is no domain, so
-  they publish nothing without one), and `from_count_clamped` (flag `fn_from_count_clamped`, `konst_value`) clamps a
-  count into a domain that is one interval behind a `debug_assert!`: without a domain into the implicit bound, or every
-  count; a domain with holes drops it by default and an explicit `with` is an error.
+  they publish nothing without one), and `from_count_clamped` (`konst_value`, no flag) clamps a count into a domain that
+  is one interval behind a `debug_assert!`: without a domain into the implicit bound, or every count; a domain with
+  holes has none.
 - `bytes` (ADR 0048; `hide_in` by default) takes a non-generic tuple struct with one `[u8; N]` field;
   `fmt = hex_lower | hex_upper` chooses what `Debug`, `Display`, and human-readable Serde write, and reading accepts
   either case. Without `valid`, `from_bytes` is infallible; with it, `try_from_bytes` and every ingress (`FromStr`,
@@ -429,20 +428,23 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Integral profiles resolve in order, then root `with`/`without` settings apply. `sequential` uses checked arithmetic;
   `circular` and `delta` wrap; `wrapping` uses `Wrapping` storage. `point` and `nominal` preserve the previously
   selected arithmetic policy; `nominal` keeps only identity (construction, `raw()`, `Eq`, `Hash`). Fixed-profile entry
-  points do not accept `profile`. `circular` always has `precedes`; `delta` never does.
+  points do not accept `profile`. `circular` always has `precedes`; `delta` never does. Which operators, `map`, the
+  counter API, and the clamping constructors exist is the profiles' alone (ADR 0068): their flags are preset flags
+  (`FlagRow::preset_on`/`preset_off`), which `with`/`without` cannot name, and a profile in a list only turns presets
+  on or off, so a later profile never brings back an operator an earlier one removed.
 - `saturating` (ADR 0055; integers only) saturates `+`, `-`, `*`, `/`, their assignments, and `Neg` at the accepted
   domain's bounds: `Maker::compute` writes the primitive's `saturating_*`, then a clamp to the hull per pointer width
   (`Maker::saturation`, `clamped_to_domain`; the test of an end that is the raw type's own is left out), and the result
   builds through `_proven` at every `panic_at` level, so the form is never a `Result` except for a division whose
   divisor may be 0 (a same-type divisor of a domain without 0 may not), which fails as division does. The accepted
   domain must be one interval at every width without `valid` callbacks (an error at the first callback, else the
-  domain). Its preset turns off `%` and the bitwise operators (`UNSATURATED`), whose explicit request is an error, and
-  what `sequential` turns off besides (`SATURATING_OFF`). `checked_*` forms keep core's checked arithmetic and validate;
+  domain). Its preset turns off `%` and the bitwise operators (`UNSATURATED`), and what `sequential` turns off besides
+  (`SATURATING_OFF`). `checked_*` forms keep core's checked arithmetic and validate;
   `range` stops at the raw type's ends.
-- `counter` is `sequential` without `+`, `-`, and `Neg`, and its preset turns on `first`, `fn_next`,
-  `fn_saturating_next`, and `fn_checked_next` (a profile's `preset_on`), which any linear profile may also enable;
-  circular profiles deny them. `FIRST` is the least value of the validation's `Within` form at each pointer width, built
-  without validation; a validation without a form (callbacks) is an error naming `without = first`. `next` is `self + 1`
+- `counter` is `sequential` without `+`, `-`, and `Neg`, and its preset turns on the counter API (`COUNTER`: `FIRST`,
+  `next`, `saturating_next`, `checked_next`; preset flags no `with` names), in a profile list beside the others;
+  circular profiles turn it off. `FIRST` is the least value of the validation's `Within` form at each pointer width, built
+  without validation; a validation without a form (callbacks) is an error. `next` is `self + 1`
   with checked arithmetic whatever the profile's, validated, and fails as an operator does at each `panic_at` level; it
   skips validation only when the domain is one interval up to the type's maximum at every width (`successor_closed`, a
   sound over-approximation with exhaustive `u8`/`i8` tests). `saturating_next` returns `self` and `checked_next` returns
@@ -522,7 +524,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Floats accept only the `int` and `point` profiles and reject integer-only flags (`bit_access`, `core_int`,
   `core_ascii`, bitwise operators, binary/octal/hex formatting, `range`, `non_zero`, `proven`, `max_proof_budget`;
   `storage` other than `default`). `point` dispatches on its field's type. Float-only flags (`core_float`, `float_math`,
-  `math_neg`, `sum`, `product`, and the key `math`) are rejected on integers; `fmt_exp_lower`/`fmt_exp_upper` are opt-in
+  `sum`, `product`, and the key `math`) are rejected on integers; `fmt_exp_lower`/`fmt_exp_upper` are opt-in
   for integers.
 - Float-to-integer `try_into_*` use the `as` round trip alone when the target's `MAX` is exact in the float and add
   `r < 2^bits` otherwise (per pointer width for `usize`/`isize`); `as` alone would saturate or round. Integer-to-float
@@ -535,17 +537,16 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   conversions.
 - `with = core_ascii` (opt-in, `u8` only; an error elsewhere) forwards `u8`'s stable ASCII methods from the `CORE_ASCII`
   rows; the case conversions return a validated `Self`.
-- Signed integers and floats get `Neg` (`math_neg`) by default except under `point`; integer `Neg` follows the profile's
-  arithmetic (primitive, wrapping, or checked). Unsigned integers drop it, and requesting it is an error. Bitflag value
-  types drop it whatever their sign (the complement of a set of flags is `Not`), and requesting it in `integral = [..]`
-  is an error.
+- Signed integers and floats get `Neg` by default except under `point`; integer `Neg` follows the profile's arithmetic
+  (primitive, wrapping, or checked). Unsigned integers and bitflag value types (the complement of a set of flags is
+  `Not`) have none.
 - `Neg` and `abs` skip validation only when the resolved domain proves the result valid: symmetric atoms for `Neg`, and
   additionally non-negative intervals and positive predicates for `abs`, with no callbacks and the generated
   `_or_panic`. The proof is structural per atom and must stay conservative.
 - Bitflag takes a non-generic enum with unit variants; its numeric representation is the required `repr = Type`, and a
   `#[repr(..)]` on the enum is an error (typekin writes it).
 - Bitflag's nested integral configuration uses only the default profile and rejects non-`Self` output, nested trees,
-  nonzero storage, and `math_neg`. Its declared domain must include zero. `from_bits` and `from_bits_truncate` first
+  and nonzero storage. Its declared domain must include zero. `from_bits` and `from_bits_truncate` first
   validate the retained input and may panic before rejecting or truncating bits.
 - Bitflag text uses an allocation-free retain grammar: names separated by ` | ` and hexadecimal unknown bits round-trip
   subject to nested validation.
@@ -712,7 +713,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   tables that are themselves the single boundary table (zz_lit's keyword lists, float constants).
 - Every concept has one owner: a table row, an enum with one name table, or one emitter (ADR 0033). Emitters iterate the
   tables; never add a per-site list or order array beside one. To add
-  - a flag: a variant and its `FlagRow`, plus the category lists it belongs to (`RESTRICTED_OPERATORS`,
+  - a flag: a variant and its `FlagRow` (`preset_*` where only profiles decide it), plus the category lists it belongs to (`RESTRICTED_OPERATORS`,
     `INT_ONLY_FLAGS`, …);
   - a constness group: a `Konsts` variant and its `KonstRow`;
   - a wrapper-wide key: a `Key` row, a `WrapperWide` field with its `parse_attr` arm, and a `REJECTIONS` row for each

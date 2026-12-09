@@ -28,7 +28,6 @@ use crate::integral::profile::{
     RhsKind,
     Slot,
 };
-use crate::zmachinery::zz_flags::Flag;
 use crate::zmachinery::zz_forward::Structural;
 use crate::zmachinery::zz_friend::{
     Friend,
@@ -432,18 +431,17 @@ impl Maker {
         );
     }
 
-    /// The question `prove` asks for `name`: an operator, whose flag
-    /// generates it, or a proven `core_int` method.
+    /// The question `prove` asks for `name`: an operator, named by its
+    /// `core::ops` method (`add`, `bitand`, `neg`), or a proven `core_int`
+    /// method.
     fn prove_target(
         &self,
         name: &Ident,
     ) -> Option<ProveTarget> {
         let text = name.to_string();
-        let operator = IntegralFlag::of(&text).and_then(|flag| {
-            let operator =
-                OPS.iter().find(|it| IntegralFlag::of_op(it.op) == flag)?;
-            let question = op_closure(operator, self.arithmetic_policy())?;
-            return Some((flag, operator, question));
+        let operator = OPS.iter().find(|it| it.method == text).and_then(|it| {
+            let question = op_closure(it, self.arithmetic_policy())?;
+            return Some((IntegralFlag::of_op(it.op), it, question));
         });
         if let Some((flag, operator, (op, policy, rhs))) = operator {
             return Some(ProveTarget {

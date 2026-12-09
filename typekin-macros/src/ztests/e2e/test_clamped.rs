@@ -233,14 +233,6 @@ mod absence {
     }
 
     #[test]
-    fn without_fn_make_clamped_keeps_from_f64_clamped() {
-        let rounded = Unclamped::from_f64_clamped(7.5).map(Unclamped::raw);
-
-        assert_no_associated_fn!(Unclamped, make_clamped);
-        assert_eq!(rounded, Some(8));
-    }
-
-    #[test]
     fn bitflag_value_has_no_clamping() {
         assert_no_associated_fn!(ModeValue, make_clamped);
         assert_no_associated_fn!(ModeValue, from_f64_clamped);

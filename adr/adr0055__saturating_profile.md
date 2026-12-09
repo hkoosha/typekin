@@ -1,6 +1,6 @@
 # ADR 0055: `saturating`, arithmetic that stops at the domain's bounds
 
-- Status: Accepted
+- Status: Accepted; operator, counter, clamping, and `map` flags superseded by ADR 0068
 - Date: 2026-12-02
 - Related: `src/lib.rs` (`saturating`), `src/integral/profile.rs` (`ProfileKind::Saturating`, `Arithmetic::Saturating`,
   `Slots::uses`), `src/integral/cfg.rs` (`IntegralFlag::UNSATURATED`, `SATURATING_OFF`, `Cfg::settle_flags`,

@@ -296,7 +296,6 @@ impl Rejection {
 pub(crate) enum DurationFlag {
     Display,
     DomainConsts,
-    FnFromCountClamped,
     FromStr,
     LitMacro,
     MathAdd,
@@ -311,7 +310,6 @@ impl Flag for DurationFlag {
     const ROWS: &'static [FlagRow<Self>] = &[
         FlagRow::off(Self::Display, "display"),
         FlagRow::on(Self::DomainConsts, "domain_consts"),
-        FlagRow::on(Self::FnFromCountClamped, "fn_from_count_clamped"),
         FlagRow::off(Self::FromStr, "from_str"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
         FlagRow::off(Self::MathAdd, "math_add"),
@@ -1110,23 +1108,10 @@ impl DurationMaker {
     /// interval, the default flag drops it and an explicit `with` is an
     /// error.
     fn make_from_count_clamped(&self) -> syn::Result<TokenStream> {
-        let flag = DurationFlag::FnFromCountClamped;
-        if !self.cfg.has(flag) {
-            return Ok(TokenStream::new());
-        }
         let name = self.names.get(DurationName::FromCountClampedFn);
-        let hulls = match self.count_hulls() {
-            Ok(hulls) => hulls,
-            Err(cause) => {
-                return match self.cfg.settings.flag(flag) {
-                    Some((true, span)) => span.fail(format!(
-                        "`{name}` clamps into a domain that is one interval, \
-                        but {cause}; remove `with = {}`",
-                        flag.name(),
-                    )),
-                    _ => Ok(TokenStream::new()),
-                };
-            }
+        let Ok(hulls) = self.count_hulls()
+        else {
+            return Ok(TokenStream::new());
         };
         let konst = Konst::konst(self.cfg.konst_value());
         let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);

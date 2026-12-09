@@ -1,6 +1,6 @@
 # ADR 0012: Sequence numbers, point/offset, generic markers
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); operator, counter, clamping, and `map` flags superseded by ADR 0068
 - Date: 2026-11-04
 - Related: `examples/my_tcp.rs`, `examples/my_sequence.rs`, `make_precedes` (`src/integral/items.rs`),
   `src/integral/profile.rs` (`circular`, `delta`, `point`), `src/integral/maker.rs` (phantom fields), README (generics

@@ -207,7 +207,7 @@ The rest keep their check. At `panic_at = nothing` and under `enforcement = lax`
 operations that must be proven and fails expansion with a counterexample:
 
 ```rust
-#[typekin::integral(domain = ..=100, prove = [math_div, math_rem, midpoint])]
+#[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]
 pub struct Percent(u8);
 
 #[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
@@ -215,7 +215,7 @@ pub struct Port(u16);
 ```
 
 ```text
-// with `math_add` added to `prove`:
+// with `add` added to `prove`:
 error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 ```
 
@@ -481,8 +481,8 @@ When the domain excludes zero, the generated private field uses the matching `co
 A private validated field whose domain hull holds at most 256 values at every pointer width, narrower than the raw type,
 is stored as a generated `__{Type}Storage` enum by default, so rustc knows the range; `size_of` is unchanged.
 `without = enum_storage` turns it off. Under `unsafe_code = deny` or `enforcement = lax` it is off unless
-`with = enum_storage` asks for it (then up to 4096 values), and an explicit `with = as_ref` keeps the primitive.
-Bitflag value types take it only on request. `with = narrow_storage` instead stores the narrowest primitive of the same
+`with = enum_storage` asks for it (then up to 4096 values), and an explicit `with = as_ref` keeps the primitive. Bitflag
+value types take it only on request. `with = narrow_storage` instead stores the narrowest primitive of the same
 signedness that holds the hull, which changes `size_of`; bitflag values reject it. `raw()` always returns the declared
 primitive.
 
@@ -678,7 +678,7 @@ and `without` are applied last. The last arithmetic profile selects the arithmet
 does not replace it.
 
 Empty bodies are optional for profiles: `profile = circular`, `profile = [circular, point]`, and `profile = delta` use
-defaults. Keep braces for configuration, such as `delta { with = math_mul }`.
+defaults. Keep braces for configuration, such as `delta { without = assign }`.
 
 `tree` uses its annotated trait as a seal rather than a marker node. It emits branch traits and zero-sized leaves that
 implement every ancestor branch. Each branch extends its semantic parent and the seal.
@@ -694,9 +694,9 @@ trait MakerSeal {}
 
 /// `point - point` is generated and gives an offset; `point + offset` keeps
 /// the point, so it is written by hand.
-#[typekin::circular(
+#[typekin::integral(
     konst = none,
-    without = math_add,
+    profile = [circular, point],
     produce = Self::into_offset(_) -> SeqOffset<D>,
 )]
 struct SeqPoint<D: Direction>(u32);

@@ -1146,12 +1146,7 @@ impl Cfg {
                 flag.name()
             );
         })?;
-        self.deny_flags(IntegralFlag::COUNTER, |flag| {
-            return format!(
-                "a version does not step; remove `with = {}`",
-                flag.name()
-            );
-        })?;
+        self.flags.clear(IntegralFlag::COUNTER);
         self.deny_flags(&[IntegralFlag::NonZero], |_| {
             return "a version accepts every raw value; `non_zero` would \
                 reject 0"
@@ -1573,10 +1568,8 @@ impl Cfg {
         if !matches!(raw, Num::Int(it) if !it.is_signed()) {
             return Ok(());
         }
-        return self.deny_flags(IntegralFlag::NEG, |flag| {
-            let name = flag.name();
-            return format!("{name} requires a signed integer or float type");
-        });
+        self.flags.clear(IntegralFlag::NEG);
+        return Ok(());
     }
 
     /// The ASCII forwards exist for `u8` only: asking for them on another
@@ -1676,20 +1669,9 @@ impl Cfg {
                 return "circular profiles do not support linear ordering"
                     .to_string();
             })?;
-            self.deny_flags(IntegralFlag::COUNTER, |flag| {
-                return format!(
-                    "{} steps through a linear order, which circular \
-                    profiles lack",
-                    flag.name(),
-                );
-            })?;
-            self.deny_flags(IntegralFlag::CLAMPED, |flag| {
-                return format!(
-                    "{} clamps into a linear order, which circular profiles \
-                    lack",
-                    flag.name(),
-                );
-            })?;
+            // No linear order to step through or clamp into.
+            self.flags.clear(IntegralFlag::COUNTER);
+            self.flags.clear(IntegralFlag::CLAMPED);
         }
 
         self.flags
@@ -1701,7 +1683,7 @@ impl Cfg {
             })?;
 
         if self.profile.arithmetic() == Arithmetic::Saturating {
-            self.deny_flags(IntegralFlag::UNSATURATED, unsaturated)?;
+            self.flags.clear(IntegralFlag::UNSATURATED);
         }
 
         if self.flags.has(IntegralFlag::Range) {
@@ -2001,19 +1983,6 @@ impl Parse for Cfg {
         this.resolve()?;
         return Ok(this);
     }
-}
-
-/// Why `saturating` rejects an explicit `flag` of `UNSATURATED`.
-fn unsaturated(flag: IntegralFlag) -> String {
-    let what = match flag {
-        IntegralFlag::MathRem => "a remainder",
-        _ => "a bit pattern",
-    };
-    return format!(
-        "`saturating` clamps results into the domain, which means nothing \
-        for {what}; remove `with = {}`",
-        flag.name(),
-    );
 }
 
 // =============================================================================
@@ -2595,7 +2564,7 @@ impl Flag for IntegralFlag {
         FlagRow::on(Self::CoreInt, "core_int"),
         FlagRow::off(Self::CoreAscii, "core_ascii"),
         FlagRow::on(Self::Into, "into"),
-        FlagRow::on(Self::Map, "map"),
+        FlagRow::preset_on(Self::Map, "map"),
         FlagRow::on(Self::Ord, "ord"),
         FlagRow::on(Self::PartialEq, "partial_eq"),
         FlagRow::on(Self::PartialOrd, "partial_ord"),
@@ -2606,14 +2575,14 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::Proven, "proven"),
         FlagRow::off(Self::MaxProofBudget, "max_proof_budget"),
         FlagRow::off(Self::CheckedAll, "checked_all"),
-        FlagRow::off(Self::First, "first"),
-        FlagRow::off(Self::FnNext, "fn_next"),
-        FlagRow::off(Self::FnSaturatingNext, "fn_saturating_next"),
-        FlagRow::off(Self::FnCheckedNext, "fn_checked_next"),
+        FlagRow::preset_off(Self::First, "first"),
+        FlagRow::preset_off(Self::FnNext, "fn_next"),
+        FlagRow::preset_off(Self::FnSaturatingNext, "fn_saturating_next"),
+        FlagRow::preset_off(Self::FnCheckedNext, "fn_checked_next"),
         FlagRow::on(Self::DomainConsts, "domain_consts"),
-        FlagRow::on(Self::FnMakeClamped, "fn_make_clamped"),
-        FlagRow::on(Self::FnFromF64Clamped, "fn_from_f64_clamped"),
-        FlagRow::off(Self::MathNeg, "math_neg"),
+        FlagRow::preset_on(Self::FnMakeClamped, "fn_make_clamped"),
+        FlagRow::preset_on(Self::FnFromF64Clamped, "fn_from_f64_clamped"),
+        FlagRow::preset_off(Self::MathNeg, "math_neg"),
         FlagRow::off(Self::CoreFloat, "core_float"),
         FlagRow::off(Self::FloatMath, "float_math"),
         FlagRow::off(Self::FmtExpLower, "fmt_exp_lower"),
@@ -2621,17 +2590,17 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::Sum, "sum"),
         FlagRow::off(Self::Product, "product"),
         FlagRow::on(Self::Assign, "assign"),
-        FlagRow::on(Self::MathAdd, "math_add"),
-        FlagRow::on(Self::MathAnd, "math_and"),
-        FlagRow::on(Self::MathDiv, "math_div"),
-        FlagRow::on(Self::MathMul, "math_mul"),
-        FlagRow::on(Self::MathNot, "math_not"),
-        FlagRow::on(Self::MathOr, "math_or"),
-        FlagRow::on(Self::MathRem, "math_rem"),
-        FlagRow::on(Self::MathShl, "math_shl"),
-        FlagRow::on(Self::MathShr, "math_shr"),
-        FlagRow::on(Self::MathSub, "math_sub"),
-        FlagRow::on(Self::MathXor, "math_xor"),
+        FlagRow::preset_on(Self::MathAdd, "math_add"),
+        FlagRow::preset_on(Self::MathAnd, "math_and"),
+        FlagRow::preset_on(Self::MathDiv, "math_div"),
+        FlagRow::preset_on(Self::MathMul, "math_mul"),
+        FlagRow::preset_on(Self::MathNot, "math_not"),
+        FlagRow::preset_on(Self::MathOr, "math_or"),
+        FlagRow::preset_on(Self::MathRem, "math_rem"),
+        FlagRow::preset_on(Self::MathShl, "math_shl"),
+        FlagRow::preset_on(Self::MathShr, "math_shr"),
+        FlagRow::preset_on(Self::MathSub, "math_sub"),
+        FlagRow::preset_on(Self::MathXor, "math_xor"),
         FlagRow::on(Self::SelfMath, "self_math"),
         FlagRow::on(Self::SelfBit, "self_bit"),
         FlagRow::off(Self::Rt, "rt"),

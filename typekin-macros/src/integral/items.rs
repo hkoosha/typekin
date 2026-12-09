@@ -22,7 +22,6 @@ use crate::integral::compute::OpRef;
 use crate::integral::forward::Site;
 use crate::integral::maker::Maker;
 use crate::zmachinery::rt::base::DomainConsts;
-use crate::zmachinery::zz_flags::Flag as _;
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
@@ -674,8 +673,8 @@ impl Maker {
         why: &Opaque,
     ) -> syn::Result<T> {
         return self.ctx.cfg.validation.fail_at(format!(
-            "`FIRST` needs the lowest valid value at expansion time, but {}; \
-            add `without = first`",
+            "`counter` needs the lowest valid value (`FIRST`) at expansion \
+            time, but {}",
             why.cause(),
         ));
     }
@@ -915,27 +914,24 @@ impl Maker {
 
     /// `make_clamped(raw) -> Self`: `raw` clamped into a domain that is one
     /// interval at every pointer width, built without validation (a float's
-    /// NaN panics). Where it cannot be generated, the default flag drops it
-    /// and an explicit `with` is an error.
-    pub(crate) fn make_make_clamped(&self) -> syn::Result<TokenStream> {
-        let flag = IntegralFlag::FnMakeClamped;
-        if !self.ctx.cfg.flags.has(flag) {
-            return Ok(TokenStream::new());
+    /// NaN panics). Where it cannot be generated, there is none.
+    pub(crate) fn make_make_clamped(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::FnMakeClamped) {
+            return TokenStream::new();
         }
         let made = match self.num {
             Num::Int(_) => self.int_make_clamped(),
             Num::Float(_) => self.float_make_clamped(),
         };
-        return self.clamped_or_error(flag, IntegralName::MakeClampedFn, made);
+        return made.unwrap_or_default();
     }
 
     /// `from_f64_clamped(value) -> Option<Self>` on integers: `value`
     /// rounded half away from zero and clamped as `make_clamped` clamps,
     /// `None` only for NaN. Generated where `make_clamped` can be.
-    pub(crate) fn make_from_f64_clamped(&self) -> syn::Result<TokenStream> {
-        let flag = IntegralFlag::FnFromF64Clamped;
-        if !self.ctx.cfg.flags.has(flag) {
-            return Ok(TokenStream::new());
+    pub(crate) fn make_from_f64_clamped(&self) -> TokenStream {
+        if !self.ctx.cfg.flags.has(IntegralFlag::FnFromF64Clamped) {
+            return TokenStream::new();
         }
         let made = self.clamp_hulls().map(|hulls| {
             return self.clamped_items(&hulls, |clamp, construct| {
@@ -994,33 +990,7 @@ impl Maker {
                 }
             }, true);
         });
-        return self.clamped_or_error(
-            flag,
-            IntegralName::FromF64ClampedFn,
-            made,
-        );
-    }
-
-    /// A clamping constructor's items; where it cannot be generated, why
-    /// fails at an explicit `with`, and the default flag drops it.
-    fn clamped_or_error(
-        &self,
-        flag: IntegralFlag,
-        name: IntegralName,
-        made: Result<TokenStream, String>,
-    ) -> syn::Result<TokenStream> {
-        let cause = match made {
-            Ok(items) => return Ok(items),
-            Err(cause) => cause,
-        };
-        return match self.ctx.cfg.explicit_flag(flag) {
-            Some((true, span)) => span.fail(format!(
-                "`{}` {cause}; remove `with = {}`",
-                self.ctx.names.get(name),
-                flag.name(),
-            )),
-            _ => Ok(TokenStream::new()),
-        };
+        return made.unwrap_or_default();
     }
 
     /// The integer `make_clamped`.

@@ -1,6 +1,6 @@
 # ADR 0009: Bitflag model
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); operator, counter, clamping, and `map` flags superseded by ADR 0068
 - Date: 2026-11-04
 - Related: `src/bitflag.rs`, `src/zz_friend.rs` (`BITFLAG_ROOT`, `ProtocolCapability`), PHILOSOPHY.md "Bitflags Follow
   an Established Text Model", ADR 0008, 0015, 0018, 0021, 0022, 0025

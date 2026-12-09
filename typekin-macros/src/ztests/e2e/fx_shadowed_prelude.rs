@@ -331,11 +331,10 @@ pub(crate) mod shadowed {
         konst = none,
         panic_at = nothing,
         domain = -1000..=1000,
-        with = map,
     )]
     pub(crate) struct Total(i32);
 
-    #[typekin::integral(domain = ..=100, prove = [math_div, math_rem])]
+    #[typekin::integral(domain = ..=100, prove = [div, rem])]
     pub(crate) struct Enumerated(u32);
 
     pub(crate) const FIVE: Score = score!(5);
