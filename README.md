@@ -275,7 +275,7 @@ LLVM the domain with `unsafe` (`assert_unchecked` on reads, `NonZero::new_unchec
 operations, `transmute` into enum storage). Each fact is `debug_assert!`ed first. The catch: a value outside its domain,
 which only your own `unsafe` code (`transmute`, FFI, `bytemuck`) can build, is undefined behavior at its first read or
 construction instead of an invalid but defined value. `unsafe_code = deny` restores fully safe generated code. `lax`
-defaults to `deny` and rejects `allow`; floats, facets, and text reject the key; packed records accept it and change
+defaults to `deny` and rejects `allow`; floats and text reject the key; packed records accept it and change
 nothing. rustc does not lint `unsafe` from an external proc macro, so a `#![forbid(unsafe_code)]` crate still compiles.
 
 ## Friendship
@@ -412,8 +412,8 @@ Type markers have Rust's normal ownership, variance, drop-check, `Send`, and `Sy
 Formatting, hashing, parsing, and Serde likewise operate only on the numeric value.
 
 Markers add no runtime state, size, alignment, allocation, or wire data. Storage selection still affects only field
-zero, and `raw()` returns the primitive even with `NonZero` or `Wrapping` storage. Friendship protocols and operator
-facets retain all generic arguments, so a friend of one instantiation is not implicitly a friend of another. Non-generic
+zero, and `raw()` returns the primitive even with `NonZero` or `Wrapping` storage. Friendship protocols and operators
+retain all generic arguments, so a friend of one instantiation is not implicitly a friend of another. Non-generic
 declarations acquire no marker fields. This generic support is specific to `integral` and `float`, not `text`,
 standalone `friends`, or `bitflag`.
 
@@ -624,7 +624,7 @@ fn main() {
 ```
 
 `produce = f64` behaves like `produce = identity(_) -> f64`: the same arithmetic, `Result<f64, _>` below
-`panic_at = anything`, no assignment operators, and facets may override it. It must name the wrapper's own primitive;
+`panic_at = anything`, and no assignment operators. It must name the wrapper's own primitive;
 use a callback to convert to another. No profile defaults to it: an unsigned point such as `Row(u32)` would underflow on
 `10 - 50`.
 
@@ -653,8 +653,13 @@ uses that profile's wrapping or checked policy. Bitwise operations retain ordina
 `point` models positions rather than offsets. It uses the same restricted API as `circular`, `delta`, and `sequential`,
 additionally disables `+` and `+=`, and leaves subtraction enabled. Compose it with an arithmetic profile, such as
 `[circular, point]` or `[sequential, point]`. It preserves that profile's arithmetic, storage, ordering, and `precedes`
-setting. Configure `produce` for point differences and explicit facets for point-plus-offset and point-minus-offset; the
-offset type and conversions are not inferred.
+setting. Configure `produce` for point differences; the offset type and conversions are not inferred.
+
+`produce` and the profile's arithmetic apply to every right-hand side: the wrapper, its own primitive, and every `Math`
+or `Bit` friend. A right-hand type with an output or arithmetic of its own, such as point-plus-offset beside a generated
+point-minus-point, or `Current * Voltage = Power`, is an ordinary `impl Add<Offset> for Point` you write. Typekin
+generates one concrete impl per right-hand type, so yours compiles beside them, also on generic wrappers. Build the
+result with `make` or `try_make` so it is validated like a generated one.
 
 `delta` inherits `circular` and fixes `precedes = false`. Use it for signed or unsigned relative changes, where serial
 precedence is meaningless. It keeps circular's primitive storage and wrapping arithmetic while omitting the `precedes`
@@ -674,14 +679,8 @@ profile's defaults and body in list order. Untouched settings carry forward, lat
 and `without` are applied last. The last arithmetic profile selects the arithmetic policy; a following `point` profile
 does not replace it.
 
-Empty bodies are optional for profiles and facets: `profile = circular`, `profile = [circular, point]`,
-`profile = delta`, and `facet = circular` use defaults. Keep braces for configuration, such as
-`delta { with = math_mul }`.
-
-`facet` accepts one declaration directly or a bracketed list. Facets select arithmetic and output conversion by the
-exact RHS type. Slots not claimed by an explicit facet use the root profile. A facet inherits root flags; use `with` to
-re-enable an operation disabled at the root. A `point` facet also inherits root arithmetic because it does not select an
-arithmetic policy.
+Empty bodies are optional for profiles: `profile = circular`, `profile = [circular, point]`, and `profile = delta` use
+defaults. Keep braces for configuration, such as `delta { with = math_mul }`.
 
 `tree` uses its annotated trait as a seal rather than a marker node. It emits branch traits and zero-sized leaves that
 implement every ancestor branch. Each branch extends its semantic parent and the seal.
@@ -695,15 +694,12 @@ implement every ancestor branch. Each branch extends its semantic parent and the
 )]
 trait MakerSeal {}
 
+/// `point - point` is generated and gives an offset; `point + offset` keeps
+/// the point, so it is written by hand.
 #[typekin::circular(
     konst = none,
     without = math_add,
     produce = Self::into_offset(_) -> SeqOffset<D>,
-    facet = circular {
-        with = math_add,
-        friend = Self::offset_raw(SeqOffset<D>) -> Math,
-        produce = Self,
-    },
 )]
 struct SeqPoint<D: Direction>(u32);
 
@@ -714,9 +710,16 @@ impl<D: Direction> SeqPoint<D> {
     fn into_offset(difference: u32) -> SeqOffset<D> {
         return SeqOffset::make(difference as i32);
     }
+}
 
-    fn offset_raw(offset: SeqOffset<D>) -> u32 {
-        return offset.raw() as u32;
+impl<D: Direction> core::ops::Add<SeqOffset<D>> for SeqPoint<D> {
+    type Output = Self;
+
+    fn add(
+        self,
+        offset: SeqOffset<D>,
+    ) -> Self {
+        return Self::make(self.raw().wrapping_add(offset.raw() as u32));
     }
 }
 
@@ -732,7 +735,7 @@ fn main() {
 `precedes` compares the backing bit patterns around the wrapping circle. Equality and values exactly half the numeric
 space apart do not precede each other. Use `raw()` for deliberate linear bit-pattern ordering. Matching `In` operations
 work independently; mixing `SeqPoint<Out>` with `SeqOffset<In>` or `SeqPoint<In>` does not compile. `Self`-qualified
-callbacks refer to the LHS wrapper even when dispatched through an RHS implementation.
+callbacks refer to the left-hand wrapper.
 
 Omitted node visibility inherits its parent; a top-level node inherits the seal's visibility. Add a visibility only
 where it differs, such as `pub(crate) In`.
@@ -801,7 +804,7 @@ pub struct PacketNumber<D: Direction>(u32);
 ## Floats - `#[typekin::float]`
 
 `float` takes the integral configuration (`konst`, `valid`, `domain`, `error`, `friend`, `with`, `without`, `produce`,
-`facet`, `tree`, `hide_in`, and the `int` or `point` profile), adds `math`, and applies float semantics:
+`tree`, `hide_in`, and the `int` or `point` profile), adds `math`, and applies float semantics:
 
 ```rust
 #[typekin::float(konst = none)]

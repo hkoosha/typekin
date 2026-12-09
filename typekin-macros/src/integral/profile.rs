@@ -1,7 +1,4 @@
-use std::collections::{
-    BTreeMap,
-    BTreeSet,
-};
+use std::collections::BTreeMap;
 use std::fmt::{
     Debug,
     Formatter,
@@ -11,14 +8,10 @@ use proc_macro2::{
     Ident,
     Span,
 };
-use quote::ToTokens;
+use syn::braced;
 use syn::parse::{
     Parse,
     ParseStream,
-};
-use syn::{
-    Path,
-    braced,
 };
 
 use crate::integral::cfg::{
@@ -28,11 +21,7 @@ use crate::integral::cfg::{
 };
 use crate::integral::conv::Produce;
 use crate::zmachinery::zz_flags::FlagSettings;
-use crate::zmachinery::zz_friend::{
-    Capability,
-    FACET,
-    Friend,
-};
+use crate::zmachinery::zz_friend::Capability;
 use crate::zmachinery::zz_lib::{
     self as zz,
     Key,
@@ -85,8 +74,6 @@ pub(crate) struct ProfileSpec {
     preset_on: &'static [IntegralFlag],
     /// Whether an `f32`/`f64` value field accepts the profile.
     pub(crate) float: bool,
-    /// Whether a facet can select the profile.
-    facet: bool,
     /// Whether the profile selects `Wrapping` storage.
     wrapping_storage: bool,
     /// Whether values wrap around: no linear ordering and no `range`.
@@ -106,7 +93,6 @@ const PROFILES: [ProfileSpec; 11] = [
         preset_off: &[],
         preset_on: &[],
         float: true,
-        facet: true,
         wrapping_storage: false,
         circular: false,
         precedes: false,
@@ -122,7 +108,6 @@ const PROFILES: [ProfileSpec; 11] = [
         ],
         preset_on: &[],
         float: false,
-        facet: true,
         wrapping_storage: false,
         circular: true,
         precedes: true,
@@ -139,7 +124,6 @@ const PROFILES: [ProfileSpec; 11] = [
         ],
         preset_on: &[],
         float: false,
-        facet: true,
         wrapping_storage: false,
         circular: true,
         precedes: false,
@@ -154,7 +138,6 @@ const PROFILES: [ProfileSpec; 11] = [
         ],
         preset_on: &[],
         float: false,
-        facet: true,
         wrapping_storage: false,
         circular: false,
         precedes: false,
@@ -166,7 +149,6 @@ const PROFILES: [ProfileSpec; 11] = [
         preset_off: &[],
         preset_on: &[],
         float: false,
-        facet: true,
         wrapping_storage: true,
         circular: false,
         precedes: false,
@@ -182,7 +164,6 @@ const PROFILES: [ProfileSpec; 11] = [
         ],
         preset_on: &[],
         float: true,
-        facet: true,
         wrapping_storage: false,
         circular: false,
         precedes: false,
@@ -201,7 +182,6 @@ const PROFILES: [ProfileSpec; 11] = [
         ],
         preset_on: &[],
         float: false,
-        facet: false,
         wrapping_storage: false,
         circular: false,
         precedes: false,
@@ -218,7 +198,6 @@ const PROFILES: [ProfileSpec; 11] = [
         ],
         preset_on: IntegralFlag::COUNTER,
         float: false,
-        facet: false,
         wrapping_storage: false,
         circular: false,
         precedes: false,
@@ -238,7 +217,6 @@ const PROFILES: [ProfileSpec; 11] = [
         ],
         preset_on: &[IntegralFlag::SelfFriendRel],
         float: false,
-        facet: false,
         wrapping_storage: false,
         circular: false,
         precedes: false,
@@ -258,7 +236,6 @@ const PROFILES: [ProfileSpec; 11] = [
         ],
         preset_on: &[],
         float: false,
-        facet: false,
         wrapping_storage: false,
         circular: false,
         precedes: false,
@@ -275,7 +252,6 @@ const PROFILES: [ProfileSpec; 11] = [
         ],
         preset_on: &[],
         float: false,
-        facet: true,
         wrapping_storage: false,
         circular: false,
         precedes: false,
@@ -292,7 +268,7 @@ const _: () = {
     }
 };
 
-/// A profile name: `profile = NAME`, a facet, or a fixed-profile macro.
+/// A profile name: `profile = NAME` or a fixed-profile macro.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum ProfileKind {
     Int,
@@ -469,19 +445,12 @@ impl Profiles {
     }
 
     pub(crate) fn arithmetic(&self) -> Arithmetic {
-        return self.arithmetic_or(Arithmetic::Primitive);
-    }
-
-    pub(crate) fn arithmetic_or(
-        &self,
-        fallback: Arithmetic,
-    ) -> Arithmetic {
         return self
             .0
             .iter()
             .rev()
             .find_map(Profile::arithmetic)
-            .unwrap_or(fallback);
+            .unwrap_or(Arithmetic::Primitive);
     }
 
     pub(crate) fn requires_wrapping_storage(&self) -> bool {
@@ -536,88 +505,6 @@ impl Parse for Profiles {
     }
 }
 
-// =============================================================================
-
-#[derive(Clone)]
-pub(crate) struct FacetCfg {
-    pub(crate) profile: Profiles,
-    pub(crate) friends: BTreeSet<Friend>,
-    pub(crate) ty_out: Option<Produce>,
-}
-
-impl Debug for FacetCfg {
-    fn fmt(
-        &self,
-        f: &mut Formatter<'_>,
-    ) -> std::fmt::Result {
-        return f
-            .debug_struct("FacetCfg")
-            .field("profile", &self.profile.arithmetic())
-            .field("friends", &self.friends)
-            .field(
-                "ty_out",
-                &self.ty_out.as_ref().is_some_and(|it| !it.is_self()),
-            )
-            .finish();
-    }
-}
-
-impl Parse for FacetCfg {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        let span = input.span();
-        let kind = input.parse::<ProfileKind>()?;
-        if !kind.spec().facet {
-            return span.fail(format!(
-                "a {} facet has no operators to select",
-                kind.name()
-            ));
-        }
-        let mut profile = Profile::from_name(kind);
-        let mut friends = BTreeSet::new();
-        let mut ty_out = None;
-
-        if input.peek(syn::token::Brace) {
-            let content;
-            let _ = braced!(content in input);
-            zz::parse_inner(&content, Site::Facet, |attr, rest| {
-                if profile.parse_attr(attr, rest)? {
-                    return Ok(true);
-                }
-
-                match attr {
-                    Key::Friend => {
-                        // Facets select Math and Bit operations independently.
-                        friends = FACET.parse_list(rest)?;
-                    }
-                    Key::Produce => ty_out = Some(rest.parse()?),
-                    _ => return Ok(false),
-                }
-
-                return Ok(true);
-            })?;
-        }
-
-        return Ok(Self {
-            profile: Profiles::one(profile),
-            friends,
-            ty_out,
-        });
-    }
-}
-
-impl FacetCfg {
-    pub(crate) fn requires_wrapping_storage(&self) -> bool {
-        return self.profile.requires_wrapping_storage();
-    }
-
-    pub(crate) fn explicit_flag(
-        &self,
-        flag: IntegralFlag,
-    ) -> Option<(bool, Span)> {
-        return self.profile.explicit_flag(flag);
-    }
-}
-
 /// What stands on an operator's right-hand side.
 #[derive(Clone)]
 pub(crate) enum RhsKind {
@@ -629,29 +516,22 @@ pub(crate) enum RhsKind {
     /// `{Op}Rhs` impl over `T: Math + Seal`, and `Add<F> for Ty` for each
     /// such friend `F`.
     Friend(Capability),
-    /// A facet slot, dispatched through its operator's `{Op}Rhs` trait: one
-    /// right-hand type (`None`: the wrapper itself) and the conversion its
-    /// friend declares.
-    Facet {
-        ty: Option<Path>,
-        conversion: Option<Path>,
-    },
     /// Nothing: a unary operator.
     Unary,
 }
 
 /// One right-hand side of an operator: who stands there, the arithmetic
-/// that combines the raw values, and what the result is produced as. Its
-/// owner (the root or a facet) also says which forms it gets.
+/// that combines the raw values, and what the result is produced as. The
+/// root's flags also say which forms it gets.
 #[derive(Clone)]
 pub(crate) struct Slot {
     pub(crate) rhs: RhsKind,
     pub(crate) arithmetic: Arithmetic,
     pub(crate) produce: Produce,
-    /// The operator itself: its owner has the `math_*` flag on.
+    /// The operator itself: the root has the `math_*` flag on.
     pub(crate) regular: bool,
-    /// `{Op}Assign`: its owner has the `assign_*` flag on and the output
-    /// is `Self`.
+    /// `{Op}Assign`: the root has the `assign_*` flag on and the output is
+    /// `Self`.
     pub(crate) assign: bool,
 }
 
@@ -664,10 +544,6 @@ impl Debug for Slot {
             RhsKind::Same => "Self".to_string(),
             RhsKind::Amount => "usize".to_string(),
             RhsKind::Friend(capability) => capability.name().to_string(),
-            RhsKind::Facet { ty: Some(ty), .. } => {
-                format!("facet {}", ty.to_token_stream())
-            }
-            RhsKind::Facet { ty: None, .. } => "facet Self".to_string(),
             RhsKind::Unary => "none".to_string(),
         };
         return f
@@ -682,31 +558,14 @@ impl Debug for Slot {
 }
 
 /// Every operator's right-hand sides: one ordered slot list per operator,
-/// built once from the facets or from the root configuration. Slot order is
-/// the same type first, then friends and facet slots as the configuration
-/// keeps them.
+/// built once from the root configuration. Slot order is the same type
+/// first, then the friends as the configuration keeps them.
 #[derive(Debug, Default)]
 pub(crate) struct Slots {
-    by_facets: bool,
     rows: BTreeMap<Op, Vec<Slot>>,
 }
 
 impl Slots {
-    /// An empty table; `by_facets` says which path the wrapper takes.
-    pub(crate) fn new(by_facets: bool) -> Self {
-        return Self {
-            by_facets,
-            rows: BTreeMap::new(),
-        };
-    }
-
-    /// Whether facets build the slots of the operators that take a value.
-    /// Otherwise, the root does, as it always does for shifts and unary
-    /// operators.
-    pub(crate) fn by_facets(&self) -> bool {
-        return self.by_facets;
-    }
-
     /// `op`'s slots, in slot order; none when nothing generates `op`.
     pub(crate) fn of(
         &self,

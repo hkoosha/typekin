@@ -1,7 +1,4 @@
-use std::collections::{
-    BTreeMap,
-    BTreeSet,
-};
+use std::collections::BTreeSet;
 use std::fmt::{
     Debug,
     Formatter,
@@ -12,17 +9,13 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::{
-    ToTokens,
-    quote,
-};
+use quote::quote;
 use syn::Path;
 use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
     ParseStream,
 };
-use syn::spanned::Spanned as _;
 
 use crate::domain::float::MathProvider;
 use crate::domain::int::ResolvedDomain;
@@ -34,7 +27,6 @@ use crate::integral::conv::Produce;
 use crate::integral::maker::Niche;
 use crate::integral::profile::{
     Arithmetic,
-    FacetCfg,
     Profile,
     ProfileKind,
     Profiles,
@@ -61,7 +53,6 @@ use crate::zmachinery::zz_flags::{
 use crate::zmachinery::zz_forward::Table;
 use crate::zmachinery::zz_friend::{
     Capability,
-    FACET_OPERATORS,
     FLOAT,
     Friend,
     INTEGRAL,
@@ -709,42 +700,27 @@ impl VersionCfg {
     }
 }
 
-/// Who opens a slot.
-#[derive(Clone, Copy, Eq, PartialEq)]
-enum Owner {
-    /// The root of a wrapper without facets.
-    Root,
-    /// The root as the default facet: it takes the slots no facet claimed.
-    Default,
-    /// The facet at this index.
-    Facet(usize),
-}
-
-/// A configuration level that opens operator slots: the root, or a facet
-/// over it.
+/// The root configuration as it opens operator slots.
 struct Level<'a> {
     flags: IntegralFlags,
     arithmetic: Arithmetic,
     produce: &'a Produce,
-    owner: Owner,
 }
 
 impl Level<'_> {
-    /// The level's slot of `operator` for `rhs`, with the forms its flags
+    /// The root's slot of `operator` for `rhs`, with the forms its flags
     /// turn on; `None` when it opens none. An assignment needs a `Self`
-    /// output. A facet opens a slot only for an operator it has on, while
-    /// the root keeps an assignment whose operator is off.
+    /// output, and the root keeps it while its operator is off.
     fn slot(
         &self,
         operator: &OpSpec,
         rhs: RhsKind,
     ) -> Option<Slot> {
         let flags = IntegralFlag::of_op(operator.op);
-        let root = self.owner == Owner::Root;
         let regular = self.flags.has(flags.math);
         let assign = self.produce.is_self()
             && flags.assign.is_some_and(|flag| self.flags.has(flag));
-        if !regular && !(root && assign) {
+        if !regular && !assign {
             return None;
         }
         return Some(Slot {
@@ -755,15 +731,6 @@ impl Level<'_> {
             assign,
         });
     }
-}
-
-/// A facet slot while the facets resolve: who claimed it, and where.
-struct Claim {
-    slot: Slot,
-    /// The right-hand type as written; `Self` for the wrapper itself.
-    identity: String,
-    owner: Owner,
-    span: Span,
 }
 
 #[derive(Default)]
@@ -783,11 +750,8 @@ pub(crate) struct Cfg {
     wrapping_storage: bool,
     pub(crate) ty_out: Produce,
     pub(crate) profile: Profiles,
-    pub(crate) facets: Vec<FacetCfg>,
-    /// Every operator's slots: the facets' rows from `resolve`, the root's
-    /// from `settle`.
+    /// Every operator's slots, from `settle`.
     pub(crate) slots: Slots,
-    facets_present: bool,
     /// Set by bitflag, whose named values are `const` items built through
     /// `_or_panic`: its validation must stay const-callable.
     pub(crate) const_validation_required: bool,
@@ -831,10 +795,6 @@ impl Cfg {
 
     pub(crate) fn requires_wrapping_storage(&self) -> bool {
         return self.wrapping_storage;
-    }
-
-    pub(crate) fn facets_present(&self) -> bool {
-        return self.facets_present;
     }
 
     /// The verdict of failure messages: the override, else validation's.
@@ -1012,266 +972,11 @@ impl Cfg {
         ));
     }
 
-    fn validate_facet(it: &FacetCfg) -> syn::Result<()> {
-        for profile in it.profile.iter() {
-            Self::validate_facet_settings(profile.settings())?;
-        }
-
-        return Self::validate_facet_friends(&it.friends);
-    }
-
-    /// A facet level's settings: konst flags, removals, then the flags in
-    /// name order.
-    fn validate_facet_settings(
-        settings: &FlagSettings<IntegralFlag>
-    ) -> syn::Result<()> {
-        if let Some(span) = settings.konsts().first_span() {
-            return span.fail(
-                "constness is wrapper-wide and cannot be configured inside a facet",
-            );
-        }
-        if let Some(span) = settings.removals().first_span() {
-            return span.fail(
-                "function removals are wrapper-wide and cannot be \
-                configured inside a facet",
-            );
-        }
-
-        for (flag, _, span) in settings.flags_by_name() {
-            if flag == IntegralFlag::NonZero {
-                return span.fail(
-                    "`non_zero` is wrapper-wide and cannot be configured inside a facet",
-                );
-            }
-
-            if !IntegralFlag::FACET_OPERANDS.contains(&flag)
-                && !IntegralFlag::FACET_ASSIGNMENTS.contains(&flag)
-            {
-                return span.fail(
-                    "attribute is wrapper-wide or has no operand \
-                    slot and cannot be configured inside a facet",
-                );
-            }
-        }
-
-        return Ok(());
-    }
-
-    /// Facet friends open operand slots only.
-    fn validate_facet_friends(friends: &BTreeSet<Friend>) -> syn::Result<()> {
-        for friend in friends {
-            for capability in &friend.capabilities {
-                if !FACET_OPERATORS
-                    .iter()
-                    .any(|(slot, _)| Capability::of(capability) == Some(*slot))
-                {
-                    return capability.fail(
-                        "facet friends only support `Math` and `Bit` capabilities",
-                    );
-                }
-            }
-        }
-
-        return Ok(());
-    }
-
-    pub(crate) fn resolved_facet_flags(
-        baseline: &IntegralFlags,
-        facet: &FacetCfg,
-    ) -> IntegralFlags {
-        let mut flags = *baseline;
-        for profile in facet.profile.iter() {
-            profile.apply(&mut flags);
-            profile.settings().apply(&mut flags);
-        }
-        return flags;
-    }
-
-    /// One slot per operator of `kind` that `level` has on, for the
-    /// right-hand type `ty` (`None`: the wrapper itself). An explicit facet
-    /// rejects a claimed slot; the default facet keeps it.
-    fn claim_slots(
-        claims: &mut BTreeMap<Op, Vec<Claim>>,
-        level: &Level,
-        kind: OpKind,
-        ty: Option<&Path>,
-        conversion: Option<&Path>,
-        span: Span,
-    ) -> syn::Result<()> {
-        let identity = ty.map_or_else(
-            || "Self".to_string(),
-            |ty| ty.to_token_stream().to_string(),
-        );
-
-        for operator in OPS.iter().filter(|it| it.kind == kind) {
-            let rhs = RhsKind::Facet {
-                ty: ty.cloned(),
-                conversion: conversion.cloned(),
-            };
-            let Some(slot) = level.slot(operator, rhs)
-            else {
-                continue;
-            };
-            let row = claims.entry(operator.op).or_default();
-            let previous = row.iter().find(|it| it.identity == identity);
-            match (previous, level.owner) {
-                (Some(previous), Owner::Facet(_)) => {
-                    return span.fail_combi(
-                        "duplicate explicit facet slot",
-                        previous.span,
-                        "the slot was first claimed here",
-                    );
-                }
-                (Some(_), Owner::Root | Owner::Default) => {}
-                (None, owner) => row.push(Claim {
-                    slot,
-                    identity: identity.clone(),
-                    owner,
-                    span,
-                }),
-            }
-        }
-
-        return Ok(());
-    }
-
-    /// A facet level's slots: each friend's capabilities in
-    /// `FACET_OPERATORS` order, then `self_math` and `self_bit` at their
-    /// spans.
-    fn claim_level_slots(
-        claims: &mut BTreeMap<Op, Vec<Claim>>,
-        level: &Level,
-        friends: &BTreeSet<Friend>,
-        self_math: Option<Span>,
-        self_bit: Option<Span>,
-    ) -> syn::Result<()> {
-        for friend in friends {
-            let span = friend.ty.path().span();
-            for (capability, kind) in FACET_OPERATORS {
-                if friend.has(capability) {
-                    Self::claim_slots(
-                        claims,
-                        level,
-                        kind,
-                        Some(friend.ty.path()),
-                        friend.conv.as_ref(),
-                        span,
-                    )?;
-                }
-            }
-        }
-
-        // `FACET_OPERATORS` lists `Math` first.
-        let self_slots = [
-            self_math,
-            self_bit,
-        ];
-        for ((_, kind), span) in FACET_OPERATORS.into_iter().zip(self_slots) {
-            if let Some(span) = span {
-                Self::claim_slots(claims, level, kind, None, None, span)?;
-            }
-        }
-
-        return Ok(());
-    }
-
-    /// The facets' rows of the slot table: each explicit facet's slots in
-    /// declaration order, then, as the default facet, the root's for what
-    /// no facet claimed. In a row the same type comes first; the friends
-    /// follow as claimed, in the order a level's friend set keeps them. A
-    /// wrapper without facets has no such row: its rows come from the root
-    /// once its flags are final (`settle_slots`).
-    fn resolve_facets(&mut self) -> syn::Result<()> {
-        self.slots = Slots::new(self.facets_present());
-        if !self.slots.by_facets() {
-            return Ok(());
-        }
-
-        let mut claims = BTreeMap::new();
-        for (index, facet) in self.facets.iter().enumerate() {
-            Self::validate_facet(facet)?;
-
-            let level = Level {
-                flags: Self::resolved_facet_flags(&self.flags, facet),
-                arithmetic: facet
-                    .profile
-                    .arithmetic_or(self.profile.arithmetic()),
-                produce: facet.ty_out.as_ref().unwrap_or(&self.ty_out),
-                owner: Owner::Facet(index),
-            };
-            if level.arithmetic == Arithmetic::Saturating
-                && let Some((flag, span)) =
-                    IntegralFlag::UNSATURATED.iter().find_map(|&flag| {
-                        return match facet.explicit_flag(flag) {
-                            Some((true, span)) => Some((flag, span)),
-                            _ => None,
-                        };
-                    })
-            {
-                return span.fail(unsaturated(flag));
-            }
-            let self_slot = |flag| {
-                return match facet.explicit_flag(flag) {
-                    Some((true, span)) => Some(span),
-                    _ => None,
-                };
-            };
-            Self::claim_level_slots(
-                &mut claims,
-                &level,
-                &facet.friends,
-                self_slot(IntegralFlag::SelfMath),
-                self_slot(IntegralFlag::SelfBit),
-            )?;
-            Self::check_facet_assignments(
-                &claims,
-                &level,
-                self.wide.panic_at,
-                |flag| facet.explicit_flag(flag),
-            )?;
-        }
-
-        let level = Level {
-            flags: self.flags,
-            arithmetic: self.profile.arithmetic(),
-            produce: &self.ty_out,
-            owner: Owner::Default,
-        };
-        let self_slot = |flag| self.flags.has(flag).then(Span::call_site);
-        Self::claim_level_slots(
-            &mut claims,
-            &level,
-            &self.friends,
-            self_slot(IntegralFlag::SelfMath),
-            self_slot(IntegralFlag::SelfBit),
-        )?;
-        Self::check_facet_assignments(
-            &claims,
-            &level,
-            self.wide.panic_at,
-            |flag| self.explicit_flag(flag),
-        )?;
-
-        for (op, mut row) in claims {
-            row.sort_by_key(|claim| {
-                return !matches!(
-                    claim.slot.rhs,
-                    RhsKind::Facet { ty: None, .. }
-                );
-            });
-            let row = row.into_iter().map(|claim| claim.slot).collect();
-            self.slots.set(op, row);
-        }
-        return Ok(());
-    }
-
     /// The root's rows of the slot table, built once its flags are final:
-    /// every operator's in a wrapper without facets, else only those that
-    /// facets do not dispatch (shifts and unary operators). A row is the
-    /// same type (`self_math`, `self_bit`) and then the capability's
-    /// friends, or a shift's amount. A `generic` wrapper has no same-type
-    /// slot: a separate `Self` impl would overlap its friend impl, so it is
-    /// its own `Math` or `Bit` friend instead.
+    /// for every operator, the same type (`self_math`, `self_bit`) and then
+    /// the capability's friends, or a shift's amount. A `generic` wrapper
+    /// has no same-type slot: a separate `Self` impl would overlap its
+    /// friend impl, so it is its own `Math` or `Bit` friend instead.
     fn settle_slots(
         &mut self,
         generic: bool,
@@ -1280,15 +985,11 @@ impl Cfg {
             flags: self.flags,
             arithmetic: self.profile.arithmetic(),
             produce: &self.ty_out,
-            owner: Owner::Root,
         };
         let same = |flag| {
             return (self.flags.has(flag) && !generic).then_some(RhsKind::Same);
         };
         for operator in OPS {
-            if operator.kind.has_operand() && self.slots.by_facets() {
-                continue;
-            }
             let rhs = match operator.kind {
                 OpKind::Arith => [
                     same(IntegralFlag::SelfMath),
@@ -1314,51 +1015,6 @@ impl Cfg {
                 .collect();
             self.slots.set(operator.op, row);
         }
-    }
-
-    /// Each assignment flag a facet level explicitly enables assigns through
-    /// that level's slots of its operator, which must output `Self`, and
-    /// only where a failure may panic: an assignment's output is fixed.
-    fn check_facet_assignments(
-        claims: &BTreeMap<Op, Vec<Claim>>,
-        level: &Level,
-        panic_at: PanicAt,
-        explicit: impl Fn(IntegralFlag) -> Option<(bool, Span)>,
-    ) -> syn::Result<()> {
-        for operator in OPS.iter().filter(|it| it.kind.has_operand()) {
-            let flags = IntegralFlag::of_op(operator.op);
-            let Some(flag) = flags.assign
-            else {
-                continue;
-            };
-            let Some((true, span)) = explicit(flag)
-            else {
-                continue;
-            };
-            if translate(true, panic_at, true).is_none() {
-                return span.fail(format!(
-                    "{} cannot report failure; panic_at = {} removes \
-                    assignment operators",
-                    flag.name(),
-                    panic_at.name(),
-                ));
-            }
-            if !level.produce.is_self() {
-                return span
-                    .fail("produce cannot generate assignment operators");
-            }
-            let owned = claims.get(&operator.op).is_some_and(|row| {
-                return row.iter().any(|claim| claim.owner == level.owner);
-            });
-            if !owned {
-                let math = flags.math.name();
-                return span.fail(format!(
-                    "`{}` needs a `{math}` slot to assign through",
-                    flag.name(),
-                ));
-            }
-        }
-        return Ok(());
     }
 
     pub(crate) fn explicit_flag(
@@ -1437,14 +1093,7 @@ impl Cfg {
                         `domain` itself",
                     );
                 }
-                if !self.profile.iter().all(Profile::accepts_float)
-                    || !self.facets.iter().all(|facet| {
-                        return facet
-                            .profile
-                            .iter()
-                            .all(Profile::accepts_float);
-                    })
-                {
+                if !self.profile.iter().all(Profile::accepts_float) {
                     return Span::call_site().fail(
                         "float types support only the int and point profiles",
                     );
@@ -1471,9 +1120,6 @@ impl Cfg {
                     let name = flag.name();
                     return span
                         .fail(format!("{name} requires an integer type"));
-                }
-                for facet in &self.facets {
-                    FLOAT.reject(&facet.friends)?;
                 }
             }
         }
@@ -1520,11 +1166,6 @@ impl Cfg {
     ) -> syn::Result<()> {
         self.validation.resolve(raw, self.math)?;
         self.ty_out.check_raw(raw)?;
-        for facet in &self.facets {
-            if let Some(produce) = &facet.ty_out {
-                produce.check_raw(raw)?;
-            }
-        }
         self.settle_neg(raw)?;
         self.settle_ascii(raw)?;
         self.settle_proven(raw)?;
@@ -2047,7 +1688,7 @@ impl Cfg {
         self.settle_flags()?;
         self.settle_rt()?;
         self.check_version()?;
-        self.resolve_facet_layer()?;
+        self.resolve_storage_layer();
         return Ok(());
     }
 
@@ -2201,15 +1842,12 @@ impl Cfg {
         });
     }
 
-    /// The facets' slots, then the storage the profiles require.
-    fn resolve_facet_layer(&mut self) -> syn::Result<()> {
-        self.resolve_facets()?;
+    /// The storage the profiles require, and `fn_make`'s default.
+    fn resolve_storage_layer(&mut self) {
         if self.validation.has_validation() {
             self.flags.set(IntegralFlag::FnMake, false);
         }
-        self.wrapping_storage = self.profile.requires_wrapping_storage()
-            || self.facets.iter().any(FacetCfg::requires_wrapping_storage);
-        return Ok(());
+        self.wrapping_storage = self.profile.requires_wrapping_storage();
     }
 
     pub(crate) fn konst_for(
@@ -2326,10 +1964,6 @@ impl Cfg {
                     self.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
                 }
                 Key::HideIn => self.hide_in = rest.parse()?,
-                Key::Facet => {
-                    self.facets = zz::one_or_list::<FacetCfg>(rest)?.collect();
-                    self.facets_present = true;
-                }
                 Key::LitName | Key::LitPath => {
                     return self.lit.parse_attr(attr, rest);
                 }
@@ -2716,33 +2350,6 @@ impl IntegralFlag {
         Self::FnFromF64Clamped,
     ];
 
-    /// The flags a facet may set: its operand slots.
-    pub(crate) const FACET_OPERANDS: &'static [Self] = &[
-        Self::MathAdd,
-        Self::MathSub,
-        Self::MathMul,
-        Self::MathDiv,
-        Self::MathRem,
-        Self::MathAnd,
-        Self::MathOr,
-        Self::MathXor,
-        Self::SelfMath,
-        Self::SelfBit,
-    ];
-
-    /// The assignment flags a facet may set: those of its operand operators
-    /// (shifts are wrapper-wide).
-    pub(crate) const FACET_ASSIGNMENTS: &'static [Self] = &[
-        Self::AssignAdd,
-        Self::AssignSub,
-        Self::AssignMul,
-        Self::AssignDiv,
-        Self::AssignRem,
-        Self::AssignAnd,
-        Self::AssignOr,
-        Self::AssignXor,
-    ];
-
     /// The flags of `op`: its operator and its assignment.
     pub(crate) fn of_op(op: Op) -> OpFlags {
         let (math, assign) = match op {
@@ -2785,7 +2392,8 @@ pub(crate) enum IntegralName {
     WithinTrait,
     /// `Rescale`: the trait whose infallible `make` `rescale` calls.
     RescaleTrait,
-    /// `{Op}Rhs`: a facet's right-hand-side trait.
+    /// `{Op}Rhs`: the trait a binary operator dispatches its right-hand
+    /// sides through.
     RhsTrait(Op),
     /// `conv_{snake}`: the seal's conversion.
     Conversion,

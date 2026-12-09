@@ -19,17 +19,12 @@ const fn is_valid_generic_point(_: u16) -> bool {
     return true;
 }
 
+/// `point - point` is generated and gives an offset; `point ± offset` keeps
+/// the point, so it is written by hand below.
 #[typekin::integral(
     valid = is_valid_generic_point,
     profile = [circular {}, point {}],
     produce = Self::into_offset(_) -> GenericOffset<D>,
-    facet = [
-        circular {
-            with = math_add,
-            friend = Self::offset_raw(GenericOffset<D>) -> Math,
-            produce = Self,
-        },
-    ],
 )]
 pub struct GenericPoint<D>(u16);
 
@@ -45,6 +40,42 @@ impl<D> GenericPoint<D> {
     #[inline(always)]
     fn offset_raw(offset: GenericOffset<D>) -> u16 {
         return offset.raw() as u16;
+    }
+
+    #[inline(always)]
+    fn from_raw(raw: u16) -> Self {
+        return match Self::try_make(raw) {
+            Ok(value) => value,
+            Err(_) => unreachable!(),
+        };
+    }
+}
+
+impl<D> core::ops::Add<GenericOffset<D>> for GenericPoint<D> {
+    type Output = Self;
+
+    #[inline(always)]
+    fn add(
+        self,
+        offset: GenericOffset<D>,
+    ) -> Self {
+        return Self::from_raw(
+            self.raw().wrapping_add(Self::offset_raw(offset)),
+        );
+    }
+}
+
+impl<D> core::ops::Sub<GenericOffset<D>> for GenericPoint<D> {
+    type Output = Self;
+
+    #[inline(always)]
+    fn sub(
+        self,
+        offset: GenericOffset<D>,
+    ) -> Self {
+        return Self::from_raw(
+            self.raw().wrapping_sub(Self::offset_raw(offset)),
+        );
     }
 }
 

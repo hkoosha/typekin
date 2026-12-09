@@ -293,27 +293,25 @@ mod tests {
     }
 
     #[test]
-    fn outgoing_facets_preserve_lifetime_type_and_const_arguments() {
+    fn outgoing_point_differences_preserve_lifetime_type_and_const_arguments() {
         let maximum = Point::<'static, Out, 7>::make(u32::MAX);
         let zero = Point::<'static, Out, 7>::make(0);
-        let offset: Offset<'static, Out, 7> = zero - maximum;
-        let wrapped: Point<'static, Out, 7> = maximum + offset;
-        let restored = wrapped - offset;
+        let forward: Offset<'static, Out, 7> = zero - maximum;
+        let backward: Offset<'static, Out, 7> = maximum - zero;
 
-        assert_eq!(offset.raw(), 1);
-        assert_eq!(wrapped.raw(), 0);
-        assert_eq!(restored.raw(), u32::MAX);
+        assert_eq!(forward.raw(), 1);
+        assert_eq!(backward.raw(), -1);
+        assert_not_impl!(Point<'static, Out, 7>: core::ops::Sub<Point<'static, Out, 9>>);
     }
 
     #[test]
-    fn incoming_facets_preserve_direction_identity() {
+    fn incoming_point_differences_preserve_direction_identity() {
         let source = Point::<'static, In, 9>::make(10);
-        let offset = Offset::<'static, In, 9>::make(-3);
-        let moved: Point<'static, In, 9> = source + offset;
+        let moved = Point::<'static, In, 9>::make(7);
         let difference: Offset<'static, In, 9> = moved - source;
 
-        assert_eq!(moved.raw(), 7);
         assert_eq!(difference.raw(), -3);
+        assert_not_impl!(Point<'static, In, 9>: core::ops::Sub<Point<'static, Out, 9>>);
     }
 
     #[test]
@@ -321,7 +319,7 @@ mod tests {
         assert_eq!(CONST_CLONED.raw(), 7);
         assert_eq!(CONST_ADDED.raw(), 5);
         assert_eq!(CONST_MAPPED.raw(), 5);
-        assert_eq!(CONST_FACET_RESULT.raw(), 1);
+        assert_eq!(CONST_FRIEND_RESULT.raw(), 1);
     }
 
     #[test]
@@ -349,15 +347,16 @@ mod tests {
     }
 
     #[test]
-    fn marks_and_gaps_combine_within_one_lane() {
+    fn marks_and_gaps_subtract_within_one_lane() {
         let start = Mark::<Outbound>::make(10);
+        let end = Mark::<Outbound>::make(15);
         let step = Gap::<Outbound>::make(5);
-        let moved = start + step;
-        let gap = moved - start;
+        let gap: Gap<Outbound> = end - start;
+        let back: Gap<Outbound> = end - step;
         let doubled = step + step;
 
-        assert_eq!(moved.raw(), 15);
         assert_eq!(gap.raw(), 5);
+        assert_eq!(back.raw(), 10);
         assert_eq!(doubled.raw(), 10);
     }
 

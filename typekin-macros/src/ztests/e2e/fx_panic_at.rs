@@ -125,16 +125,6 @@ impl Produced {
 )]
 pub(crate) struct ProducedRaw(u8);
 
-#[typekin::integral(
-    konst = none,
-    panic_at = nothing,
-    domain = 1..=100,
-    facet = int {
-        friend = raw_operand(RawOperand) -> Math,
-    },
-)]
-pub(crate) struct Faceted(u8);
-
 #[typekin::float(konst = none, panic_at = nothing, domain = 0.0..=1.0)]
 pub(crate) struct Share(f64);
 

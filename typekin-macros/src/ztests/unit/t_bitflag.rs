@@ -424,22 +424,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_facets_in_integral() {
-        let input = "
-            integral = [
-                facet = []
-            ]
-        ";
-        let error = syn::parse_str::<Cfg>(input)
-            .expect_err("bitflag values cannot use integral facets");
-
-        assert_eq!(
-            error.to_string(),
-            "bitflag integral configuration does not support facets",
-        );
-    }
-
-    #[test]
     fn rejects_non_zero_in_integral() {
         let error = syn::parse_str::<Cfg>("integral = [with = non_zero]")
             .expect_err("bitflag values require a zero identity");

@@ -118,16 +118,6 @@ mod operators {
     }
 
     #[test]
-    fn facet_saturates_its_slots() {
-        let high = Mixed::try_make(90).unwrap();
-        let step = Mixed::try_make(20).unwrap();
-
-        assert_eq!((high + step).raw(), 100);
-        assert_eq!((step - high).raw(), 0);
-        assert_eq!((high % step).raw(), 10);
-    }
-
-    #[test]
     fn point_keeps_the_saturating_arithmetic() {
         let near = Position::try_make(5).unwrap();
         let far = Position::try_make(50).unwrap();

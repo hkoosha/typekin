@@ -1003,28 +1003,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn facet_bit_capability_is_rejected() {
-        let input = "facet = int { friend = convert(Other) -> Bit }";
-        let error = config_error(input);
-
-        assert!(
-            error.contains("the Bit capability requires an integer type"),
-            "{error}"
-        );
-    }
-
-    #[test]
-    fn circular_facet_is_rejected() {
-        let input = "facet = circular { friend = convert(Other) -> Math }";
-        let error = config_error(input);
-
-        assert!(
-            error.contains("float types support only the int and point"),
-            "{error}"
-        );
-    }
-
     // -------------------------------------------------------------------------
     // Profiles
 

@@ -229,9 +229,7 @@ impl Maker {
         return match (operator.kind, &slot.rhs) {
             (OpKind::Unary, _) => Rhs::Unary,
             (OpKind::Shift, _) => Rhs::Shift,
-            (_, RhsKind::Same | RhsKind::Facet { ty: None, .. }) => {
-                Rhs::SameDomain
-            }
+            (_, RhsKind::Same) => Rhs::SameDomain,
             _ => Rhs::Full,
         };
     }
@@ -639,11 +637,8 @@ impl OperatorProof {
         slot: &Slot,
     ) -> bool {
         return match slot.rhs {
-            RhsKind::Same | RhsKind::Facet { ty: None, .. } => self.same,
-            RhsKind::Amount
-            | RhsKind::Friend(_)
-            | RhsKind::Facet { ty: Some(_), .. }
-            | RhsKind::Unary => self.full,
+            RhsKind::Same => self.same,
+            RhsKind::Amount | RhsKind::Friend(_) | RhsKind::Unary => self.full,
         };
     }
 }

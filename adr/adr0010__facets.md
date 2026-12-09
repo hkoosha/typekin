@@ -1,6 +1,6 @@
 # ADR 0010: Facets
 
-- Status: Accepted (implemented)
+- Status: Superseded by ADR 0060 (facets removed)
 - Date: 2026-11-04
 - Related: `src/integral/friend.rs` (`make_rhs_traits`, `facet_rhs_impl`, `facet_operator_impl`, `facet_assign_impl`),
   `src/integral/cfg.rs` (`resolve_facets`, `claim_slots`), `src/integral/profile.rs` (`Slot`, `Slots`), README §facets,

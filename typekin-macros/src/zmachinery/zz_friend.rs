@@ -43,10 +43,7 @@ use crate::zmachinery::zz_runner::{
     ToCollection,
     spelled,
 };
-use crate::zmachinery::zz_values::{
-    Num,
-    OpKind,
-};
+use crate::zmachinery::zz_values::Num;
 
 #[derive(Clone)]
 pub(crate) struct Friend {
@@ -126,11 +123,6 @@ impl Capability {
     pub(crate) fn flag_ident(self) -> Ident {
         return format_ident!("Flag{}", self.name());
     }
-
-    /// `Math` and `Bit`, the capabilities that grant operators.
-    pub(crate) fn is_operator(self) -> bool {
-        return matches!(self, Self::Math | Self::Bit);
-    }
 }
 
 /// Which capabilities a friend site accepts, grants, and rejects.
@@ -209,24 +201,6 @@ pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
     via: Some(VIA_TARGET),
 };
 
-/// Facet friends select `Math` and `Bit` operations independently; the
-/// facet checks run where the facet resolves.
-pub(crate) const FACET: CapabilityPolicy = CapabilityPolicy {
-    accepts: INTEGRAL_ACCEPTS,
-    defaults: &[Capability::Math],
-    implies: &[],
-    rejects: &[],
-    unknown: "unknown capability",
-    typekin: Some(
-        "facet friends select operators; `typekin` changes how `Make` \
-        constructs, so declare it on the root friend",
-    ),
-    via: Some(
-        "facet friends select operators; `via` changes how `Make` \
-        constructs, so declare it on the root friend",
-    ),
-};
-
 /// Text friends: `Make`, with a conversion or `typekin` from a text source.
 /// Text always compares with itself, so a `Rel` friend would generate
 /// nothing: it is rejected.
@@ -287,13 +261,6 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
         `integral = [friend = ...]`",
     ),
 };
-
-/// The facet slot capabilities and the kind of operators each one opens,
-/// `Math` first.
-pub(crate) const FACET_OPERATORS: [(Capability, OpKind); 2] = [
-    (Capability::Math, OpKind::Arith),
-    (Capability::Bit, OpKind::Bitwise),
-];
 
 impl CapabilityPolicy {
     /// One friend or a bracketed list: an `accepts` pass over every friend,

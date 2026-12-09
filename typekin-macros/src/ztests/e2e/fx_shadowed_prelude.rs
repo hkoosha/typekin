@@ -354,11 +354,7 @@ pub(crate) mod shadowed {
         konst = none,
         profile = [circular, point],
         produce = Self::into_offset(_) -> SeqOffset<D>,
-        facet = circular {
-            with = [math_add, assign_add],
-            friend = Self::offset_raw(SeqOffset<D>) -> Math,
-            produce = Self,
-        },
+        friend = Self::offset_raw(SeqOffset<D>) -> Math,
     )]
     pub(crate) struct SeqPoint<D: Direction>(u32);
 

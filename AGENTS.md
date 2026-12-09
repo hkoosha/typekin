@@ -47,14 +47,14 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `src/integral/`: `maker.rs` holds the integral entry (`ekran`, `ekran_with`), the target and storage model, and the
   emitter orchestration; its siblings hold the rest: `cfg.rs` (configuration, the wrapper-wide settings `WrapperWide`,
   flags, resolution, the slot builder, and `translate`), `compute.rs` (`Maker::compute`: the one writer of an
-  operation's computation), `friend.rs` (friend protocol and facet dispatch), `impls.rs` (trait and operator impls),
+  operation's computation), `friend.rs` (friend protocol and operator dispatch), `impls.rs` (trait and operator impls),
   `items.rs` (inherent items), `forward.rs` (the emitter of the `core` forwards, integer and float, from their rows),
   `proof.rs` (closure-proof use and `prove`), `error.rs` (the error types of `error = Name`), `within.rs` (`Within`
   friends and the constants sources publish for them), `rescale.rs` (`Rescale` friends; their map and hull check,
   `rescale_const.rs`, are compiled and emitted with their items private, as `src/domain/within_const.rs` is), `float.rs`
   (the float-only `impl Maker` emitters: the float constants, domain-decided queries, exponent formatting,
   `Sum`/`Product`, `make_clamped`), `profile.rs` and `conv.rs` (the integral profile table `ProfileKind` and `PROFILES`,
-  facet resolution, and operator-output conversion), and `cast.rs` (the bodies of the fallible `try_into_*` conversions:
+  and operator-output conversion), and `cast.rs` (the bodies of the fallible `try_into_*` conversions:
   round trip, sign, `2^bits` bounds per pointer width; the integral wrappers and the runtime's `TryIntoPrim` share
   them).
 - `src/text/`: `maker.rs` holds the text entry (`ekran`), its configuration, and its emitter (`TextMaker`);
@@ -170,7 +170,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   the validation as written (`not in {domain}`, `rejected by {callbacks}`, both, a text set with members in `str`
   `Debug` form, packed's own). `noun = "..."` replaces `{Type}: value` in the ingress (`Value`) message and `{Type}` in
   the others; `message = "..."` replaces the whole ingress message. Both are wrapper-wide (integral and its entry
-  points, float, text, packed, duration, bytes, and the bitflag root, which forwards them) and rejected in facets and
+  points, float, text, packed, duration, bytes, and the bitflag root, which forwards them) and rejected in
   `integral = [..]`. Every runtime panic is the static part alone, never formatted and never carrying the value; code
   typekin emits writes it with `zz_lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which
   keeps a formatting argument in the code. Code in `typekin-rt` panics with `rt::fail(Self::MESSAGES.kind)`, an
@@ -203,7 +203,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   are errors. NonZero storage is inferred only from an exact zero probe, so validated construction never reaches the
   zero test of `NonZeroX::new` (or the debug-build zero test before `new_unchecked`); keep the probe and the emitter on
   the same resolved tree.
-- `refine = SET` (integral, fixed-profile entry points, bitflag's `integral = [..]`; floats, facets, `text`, and
+- `refine = SET` (integral, fixed-profile entry points, bitflag's `integral = [..]`; floats, `text`, and
   `packed` reject it; it needs a `domain`) is the accepted domain, and `domain` is then the API domain (ADR 0041).
   Expansion checks that `refine` lies in `domain` at every pointer width with the shared `Form` subset check
   (`check_refines`) and fails with a counterexample. `refine = [domain = SET, valid = CALLBACKS]` adds callbacks only
@@ -398,7 +398,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   implies `Make` and changes how `Make` constructs; it has a protocol trait only below `panic_at = anything`, where it
   keeps `of`. It converts through the source's raw value (a `via` friend through its `via` type's, after `Into`), so an
   explicit conversion beside it is an error; so does `Rescale`, whose own trait's `make` rescales instead of using the
-  seal conversion. Facet friends accept only `Math` and `Bit`, without expanding `Math`.
+  seal conversion.
 - Each `Rel` friend `R` (a duration's included) gets its own `PartialEq<R>` and `PartialOrd<R>`, bounded on `R: Copy`,
   never one impl over a parameter, so a caller's own comparison with another type compiles beside them (ADR 0059); a
   `Rel` friend without `Copy` fails that bound.
@@ -421,13 +421,13 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   the wrapper as a friend.
 - Prefer consuming transformations over cloning or rollback allocation.
 
-### Preserve profiles, facets, and storage
+### Preserve profiles, operators, and storage
 
 - Integral profiles resolve in order, then root `with`/`without` settings apply. `sequential` uses checked arithmetic;
   `circular` and `delta` wrap; `wrapping` uses `Wrapping` storage. `point` and `nominal` preserve the previously
-  selected arithmetic policy; `nominal` keeps only identity (construction, `raw()`, `Eq`, `Hash`) and cannot be a facet.
+  selected arithmetic policy; `nominal` keeps only identity (construction, `raw()`, `Eq`, `Hash`).
   Fixed-profile entry points do not accept `profile`. `circular` always has `precedes`; `delta` never does.
-- `saturating` (ADR 0055; root and facets, integers only) saturates `+`, `-`, `*`, `/`, their assignments, and `Neg` at
+- `saturating` (ADR 0055; integers only) saturates `+`, `-`, `*`, `/`, their assignments, and `Neg` at
   the accepted domain's bounds: `Maker::compute` writes the primitive's `saturating_*`, then a clamp to the hull per
   pointer width (`Maker::saturation`, `clamped_to_domain`; the test of an end that is the raw type's own is left out),
   and the result builds through `_proven` at every `panic_at` level, so the form is never a `Result` except for a
@@ -438,7 +438,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   validate; `range` stops at the raw type's ends.
 - `counter` is `sequential` without `+`, `-`, and `Neg`, and its preset turns on `first`, `fn_next`,
   `fn_saturating_next`, and `fn_checked_next` (a profile's `preset_on`), which any linear profile may also enable;
-  circular profiles deny them, and `counter` cannot be a facet. `FIRST` is the least value of the validation's `Within`
+  circular profiles deny them. `FIRST` is the least value of the validation's `Within`
   form at each pointer width, built without validation; a validation without a form (callbacks) is an error naming
   `without = first`. `next` is `self + 1` with checked arithmetic whatever the profile's, validated, and fails as an
   operator does at each `panic_at` level; it skips validation only when the domain is one interval up to the type's
@@ -458,21 +458,23 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `limit` is `int` without operators (`ADDITIVE_MATH` beside the restricted math), `Neg`, `core_int`, and the fallible
   conversions (`FALLIBLE_CONVERSIONS`: `TryInto`, every `try_into_*`). It keeps linear ordering, the lossless
   conversions, and comparison with its primitive: the restricted math clears `self_friend_rel`, so its `preset_on` sets
-  it again. Like `point` it selects no arithmetic, and it cannot be a facet.
+  it again. Like `point` it selects no arithmetic.
 - `version` (ADR 0050) is `nominal` with linear ordering, only through its own macro (`ProfileSpec::entry_only`:
-  `profile = version` and facets are errors), on an unsigned field. `supported = SET` (domain language, resolved per
+  `profile = version` is an error), on an unsigned field. `supported = SET` (domain language, resolved per
   pointer width) is no validation: every raw value constructs and deserializes. `current = VALUE` must lie in it at
   every width (checked at expansion). It generates `CURRENT`, `SUPPORTED`, and the `konst_value` `is_supported` and
   `require_supported`, whose error `{Type}Unsupported(Raw)` (`error = Name` names it; `error = ()` is an error) has the
   `Failure::Version` message. Keys that validate, compute, or panic, the `ARITHMETIC` and counter flags, `non_zero`, and
   `Math`/`Bit` friends are errors.
-- Facets inherit root settings and dispatch by operator and exact RHS type. Explicit slots cannot overlap; even
-  `facet = []` enables facet dispatch. Constness, `non_zero`, and `storage` are wrapper-wide. Each right-hand type of a
-  slot (the wrapper, a facet's type, every friend holding the slot's capability) gets a concrete `{Op}<Rhs>`, and where
-  the output is `Self` and its owner (facet or root) has the `assign_*` flag on a concrete `{Op}Assign<Rhs>`, both
-  forwarding to its `{Op}Rhs` impl; never a blanket impl over a parameter, so a caller's own `{Op}<Other>` compiles
-  beside them, also on a generic wrapper (ADR 0059). An explicit `assign_*` needs a `Self` output and an owned slot of
-  its operator. An assignment is `const` exactly when its operator is (no `konst_*` flag of its own).
+- One root configuration builds every operator's slots (ADR 0060): its `produce` and its profile's arithmetic apply to
+  every right-hand side (the wrapper, its own primitive, every friend holding the slot's capability). Each right-hand
+  type gets a concrete `{Op}<Rhs>`, and where the output is `Self` and the `assign_*` flag is on a concrete
+  `{Op}Assign<Rhs>`, both forwarding to its `{Op}Rhs` impl; never a blanket impl over a parameter, so a caller's own
+  `{Op}<Other>` compiles beside them, also on a generic wrapper (ADR 0059). A right-hand type with an output or an
+  arithmetic of its own (`point ± offset` beside a generated `point - point`, `Current * Voltage = Power`) is the
+  caller's hand-written impl, which builds through `make`/`try_make`; there is no per-right-hand-side configuration. An
+  explicit `assign_*` needs a `Self` output. An assignment is `const` exactly when its operator is (no `konst_*` flag of
+  its own).
 - `produce = callback(_) -> Type` calls the callback once on the operation's raw result (`fn(Raw) -> Type`), computed
   with the slot's arithmetic but never validated as `Self`: a point's difference is not a position, so only the target
   validates. Below `panic_at = anything` it fails only where there is no result. `produce = P`, the wrapper's own
@@ -497,7 +499,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   (overflow, division, text indices), in every build, with its own messages. Failures `panic_at` reports as `Err` are
   always checked.
 - `storage = default | enum | narrow | niche | pattern` (wrapper-wide; integral, its entry points, bitflag's nested
-  `integral = [..]`; facets reject it, floats take only `default`) chooses how a private field is stored. Omitted, it is
+  `integral = [..]`; floats take only `default`) chooses how a private field is stored. Omitted, it is
   automatic: an integral domain excluding zero selects `NonZero` storage, `wrapping` can select `Wrapping` storage, and
   a private validated integral whose domain hull has at most 256 values at every pointer width and is narrower than the
   raw type is stored as a generated `__{Type}Storage` enum (same `size_of`; rustc knows the range) under
@@ -515,7 +517,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   automatic enum storage included, is an error naming `storage = default`); `NonZero` storage has `AsRef<raw>` only
   under `unsafe_code = allow` (U7; requesting it under `deny` is an error). `without = non_zero` suppresses the
   `NonZero` choice, not the declared domain's validation.
-- Floats accept only the `int` and `point` profiles (root and facets) and reject integer-only flags (`bit_access`,
+- Floats accept only the `int` and `point` profiles and reject integer-only flags (`bit_access`,
   `core_int`, `core_ascii`, bitwise operators, binary/octal/hex formatting, `range`, `non_zero`, `proven`,
   `max_proof_budget`; `storage` other than `default`). `point` dispatches on its field's type. Float-only flags
   (`core_float`, `float_math`, `math_neg`, `sum`, `product`, and the key `math`) are rejected on integers;
@@ -540,7 +542,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `_or_panic`. The proof is structural per atom and must stay conservative.
 - Bitflag takes a non-generic enum with unit variants; its numeric representation is the required `repr = Type`, and a
   `#[repr(..)]` on the enum is an error (typekin writes it).
-- Bitflag's nested integral configuration uses only the default profile and rejects facets, non-`Self` output, nested
+- Bitflag's nested integral configuration uses only the default profile and rejects non-`Self` output, nested
   trees, nonzero storage, and `math_neg`. Its declared domain must include zero. `from_bits` and `from_bits_truncate`
   first validate the retained input and may panic before rejecting or truncating bits.
 - Bitflag text uses an allocation-free retain grammar: names separated by ` | ` and hexadecimal unknown bits round-trip
@@ -562,7 +564,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   (`storage = pattern`), U7 `AsRef<raw>` on `NonZero` storage by a pointer cast (to be replaced by
   `From<&NonZero<T>> for &T` once `rust-version` reaches 1.101). Each form keeps a `debug_assert!` of its assumption.
   `allow` is the default, except under `enforcement = lax` (default `deny`; explicit `allow` is an error) and for
-  floats, which reject the key, as do facets, text, packed, and bitflag's nested `integral = [..]`; the bitflag root
+  floats, which reject the key, as do text, packed, and bitflag's nested `integral = [..]`; the bitflag root
   forwards it. `deny` restores fully safe output (`NonZeroX::new`/`get()`, no unchecked arithmetic, no `AsRef<raw>` on
   `NonZero` storage); validated construction rejects `NonZeroX::new`'s `None` with the invalid values. rustc does not
   lint `unsafe` from external proc macros, so `#![forbid(unsafe_code)]` consumers still compile. An unsound proof or a
@@ -663,7 +665,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   and passes through `Removals::keep`, so `without = fn_<generated name>` removes it (`fn_round_ties_even`,
   `fn_count_ones`, `fn_try_push`). A removal is keyed by `(Form, FnName)`: `fn_try_push` is the `Try` form of `push`,
   and a family's `FlagGrammar` lists the forms it has. Removal is opt-out only (`with = fn_…` is an error), applies at
-  the root and in profile bodies but not in facets, and naming a function the configuration does not generate is an
+  the root and in profile bodies, and naming a function the configuration does not generate is an
   error. Generated code never calls these public functions; it uses the raw value or field, so every removal still
   compiles. Constants (`BITS`, `RADIX`, …) stay with their family flag.
 - `friend` accepts one declaration or a bracketed list. A declaration uses `conversion(SourceType)` or typed
@@ -673,7 +675,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Typed `_` uses implicit conversion in integral and bitflag protocols. Text requires a callback for `Make` (`typekin`
   friends convert through `into_inner` instead); standalone `friends` requires an explicit conversion when expanded. Do
   not restore the obsolete `conv`/`cap` argument grammar.
-- `facet` accepts one declaration or a bracketed list; profile and facet bodies are optional when empty. Standalone
+- Profile bodies are optional when empty. Standalone
   `tree` uses a safe, empty, non-generic, non-auto root trait without supertraits as a seal. Embedded
   `tree = NODE | [NODE | without = FLAGS, ...]` generates a private seal and re-exports its nodes; branches are traits,
   leaves are zero-sized, and omitted visibility inherits from the parent. Node names must be unique and branches must
@@ -723,17 +725,17 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   The orchestrators (integral's `ekran` with its sections `ekran_declarations`, `ekran_items`, and `ekran_impls`; text's
   and bitflag's `ekran`) are section lists: after the annotated item come declarations, protocol traits, inherent items,
   and trait impls. Inside a section the order follows the tables: rows in table order (`OPS`, the forward rows), each
-  row's slots in slot order (same type, then friends or the raw amount; facet claims in declaration order, the default
-  facet last), and each slot's forms in form order (regular, then assignment). That order is deterministic but not part
+  row's slots in slot order (same type, then friends or the raw amount), and each slot's forms in form order (regular,
+  then assignment). That order is deterministic but not part
   of the public output; only "the annotated item comes first" is promised. Keep logic functions under about 100 lines;
   only data tables and single straight `quote!` impls (`ekran_iter`) are longer.
 - Every generated operation passes through five stages, each with one owner (ADR 0033): the operation is a row
   (`OpSpec`, `CoreFwd`) or an ingress constructor; its right-hand side is a `Slot` of the wrapper's `Slots` (`RhsKind`,
-  arithmetic, `produce`), built once from the root or the facets; `Maker::compute(row)` alone writes the computation
+  arithmetic, `produce`), built once from the root; `Maker::compute(row)` alone writes the computation
   (profile arithmetic, the `panic_at` level, `Step`, a forward's call, a fold) and says whether it can fail or panic
   (`Body`); construction goes through `Maker::construction`; and
   `integral::cfg::translate(fails, panic_at, fixed_output)` alone decides whether a form exists and whether a failure is
-  passed on or panics. Do not branch on `panic_at`, a proof, or "facets or not" in an emitter; read the slot, the
+  passed on or panics. Do not branch on `panic_at` or a proof in an emitter; read the slot, the
   `Body`, and the `Translation`.
 - Match local style. Explicit `return` is intentional (`needless_return = "allow"`). rustfmt uses an 80-column limit,
   vertical imports and parameters, and `ClosingNextLine` braces.

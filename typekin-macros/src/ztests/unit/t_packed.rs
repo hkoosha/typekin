@@ -153,13 +153,6 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_facet() {
-        let it = "repr = u32, facet = point";
-        let error = error(it, RECORD);
-        assert_eq!(error, "`packed` does not support `facet`", "{it}");
-    }
-
-    #[test]
     fn rejects_produce() {
         let it = "repr = u32, produce = wrap(_) -> Other";
         let error = error(it, RECORD);

@@ -180,17 +180,6 @@ mod rescale_diagnostics {
     }
 
     #[test]
-    fn facet_friend_is_rejected() {
-        let config = "facet = int { friend = _(u8) -> Rescale }";
-        let error = error(config, SOURCE);
-
-        assert_eq!(
-            error,
-            "facet friends only support `Math` and `Bit` capabilities"
-        );
-    }
-
-    #[test]
     fn float_target_is_rejected() {
         let config = "friend = _(u8) -> Rescale";
         let error = float_error(config, "pub struct Unit(f64);");
@@ -237,17 +226,6 @@ mod rescale_diagnostics {
         let error = error(config, SOURCE);
 
         assert_eq!(error, "expected `half_away`, `floor`, or `ceil`");
-    }
-
-    #[test]
-    fn round_in_a_facet_is_rejected() {
-        let config = "facet = int { round = floor }";
-        let error = error(config, SOURCE);
-
-        assert_eq!(
-            error,
-            "`round` is wrapper-wide and cannot be configured inside a facet"
-        );
     }
 }
 

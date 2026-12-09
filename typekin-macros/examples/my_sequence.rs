@@ -5,15 +5,12 @@
 )]
 trait MakerSeal {}
 
+/// `point - point` is generated and gives an offset; `point + offset` has
+/// another output, so it is written by hand below.
 #[typekin::integral(
     konst = none,
     profile = [circular, point],
     produce = Self::into_offset(_) -> SeqOffset<D>,
-    facet = circular {
-        with = [math_add, assign_add],
-        friend = Self::offset_raw(SeqOffset<D>) -> Math,
-        produce = Self,
-    },
 )]
 struct SeqPoint<D: Direction>(u32);
 
@@ -34,9 +31,25 @@ impl<D: Direction> SeqPoint<D> {
     fn into_offset(difference: u32) -> SeqOffset<D> {
         return SeqOffset::make(difference as i32);
     }
+}
 
-    fn offset_raw(offset: SeqOffset<D>) -> u32 {
-        return offset.raw() as u32;
+impl<D: Direction> core::ops::Add<SeqOffset<D>> for SeqPoint<D> {
+    type Output = Self;
+
+    fn add(
+        self,
+        offset: SeqOffset<D>,
+    ) -> Self {
+        return Self::make(self.raw().wrapping_add(offset.raw() as u32));
+    }
+}
+
+impl<D: Direction> core::ops::AddAssign<SeqOffset<D>> for SeqPoint<D> {
+    fn add_assign(
+        &mut self,
+        offset: SeqOffset<D>,
+    ) {
+        *self = *self + offset;
     }
 }
 

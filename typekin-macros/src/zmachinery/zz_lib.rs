@@ -2428,7 +2428,6 @@ pub(crate) enum Key {
     Enforcement,
     Error,
     ExtraCaps,
-    Facet,
     Fmt,
     Forbid,
     Friend,
@@ -2478,7 +2477,6 @@ impl Named for Key {
         (Self::Enforcement, "enforcement"),
         (Self::Error, "error"),
         (Self::ExtraCaps, "extra_caps"),
-        (Self::Facet, "facet"),
         (Self::Fmt, "fmt"),
         (Self::Forbid, "forbid"),
         (Self::Friend, "friend"),
@@ -2546,8 +2544,6 @@ pub(crate) enum Site {
     Version,
     /// Bitflag's `integral = [..]`.
     Nested,
-    /// A facet body.
-    Facet,
     /// The arguments of `packed`.
     Packed,
     /// The arguments of `text`.
@@ -2593,31 +2589,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         "hide_in belongs on the bitflag root, not in integral = [..]",
     ),
     (
-        Site::Facet,
-        Key::Enforcement,
-        "`enforcement` is wrapper-wide and cannot be configured inside a facet",
-    ),
-    (
-        Site::Facet,
-        Key::Round,
-        "`round` is wrapper-wide and cannot be configured inside a facet",
-    ),
-    (
-        Site::Facet,
-        Key::UnsafeCode,
-        "`unsafe_code` is wrapper-wide and cannot be configured inside a facet",
-    ),
-    (
-        Site::Facet,
-        Key::Storage,
-        "`storage` is wrapper-wide and cannot be configured inside a facet",
-    ),
-    (
-        Site::Facet,
-        Key::RtPath,
-        "`rt_path` is wrapper-wide and cannot be configured inside a facet",
-    ),
-    (
         Site::Nested,
         Key::RtPath,
         "rt_path belongs on the bitflag root, not in integral = [..]",
@@ -2633,24 +2604,9 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         "`text` does not support `unsafe_code`",
     ),
     (
-        Site::Facet,
-        Key::Refine,
-        "`refine` is wrapper-wide and cannot be configured inside a facet",
-    ),
-    (
         Site::Text,
         Key::Refine,
         "`text` does not support `refine`; its `domain` is a set of literals",
-    ),
-    (
-        Site::Facet,
-        Key::Noun,
-        "`noun` is wrapper-wide and cannot be configured inside a facet",
-    ),
-    (
-        Site::Facet,
-        Key::Message,
-        "`message` is wrapper-wide and cannot be configured inside a facet",
     ),
     (
         Site::Nested,
@@ -2684,11 +2640,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Key::Valid,
         "a version accepts every raw value; check it with \
         `require_supported` after construction",
-    ),
-    (
-        Site::Version,
-        Key::Facet,
-        "a version has no operators for a facet to select",
     ),
     (
         Site::Version,
@@ -2771,7 +2722,6 @@ impl Site {
             | Self::FixedProfile
             | Self::Version
             | Self::Nested
-            | Self::Facet
             | Self::Text => None,
         };
     }

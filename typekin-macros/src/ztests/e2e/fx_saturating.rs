@@ -63,13 +63,6 @@ pub(crate) struct ConstVolume(u8);
 pub(crate) const CONST_LOUD: ConstVolume =
     const_volume!(90) + const_volume!(20);
 
-/// A facet saturates its slots; the root stays `int`.
-#[typekin::integral(
-    domain = 0..=100,
-    facet = saturating { with = self_math },
-)]
-pub(crate) struct Mixed(u8);
-
 /// `point` after `saturating` keeps the saturating arithmetic.
 #[typekin::integral(
     profile = [saturating, point],

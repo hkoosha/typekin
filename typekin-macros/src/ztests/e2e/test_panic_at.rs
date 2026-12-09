@@ -19,6 +19,16 @@ mod operators {
     }
 
     #[test]
+    fn invalid_friend_results_report_their_raw_value() {
+        let near_limit = score(99);
+        let operand = RawOperand(5);
+
+        let sum = near_limit + operand;
+
+        assert_eq!(sum.map(Score::raw), Err(Some(104)));
+    }
+
+    #[test]
     fn division_by_zero_reports_no_value() {
         let quotient = score(10) / RawOperand(0);
 
@@ -79,7 +89,6 @@ mod operators {
         assert_not_impl!(Score: core::ops::AddAssign<RawOperand>);
         assert_not_impl!(Tally: core::ops::BitXorAssign<Tally>);
         assert_not_impl!(Tally: core::ops::ShlAssign<usize>);
-        assert_not_impl!(Faceted: core::ops::AddAssign<RawOperand>);
     }
 }
 
@@ -195,16 +204,6 @@ mod outputs {
 
         assert_eq!(three - ninety, Err(None));
         assert_eq!(hundred * hundred, Err(None));
-    }
-
-    #[test]
-    fn facets_report_failure() {
-        let near_limit = Faceted::try_make(99).unwrap();
-        let sum = near_limit + RawOperand(5);
-        let quotient = near_limit / RawOperand(0);
-
-        assert_eq!(sum.map(Faceted::raw), Err(Some(104)));
-        assert_eq!(quotient.map(Faceted::raw), Err(None));
     }
 
     #[test]

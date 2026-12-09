@@ -553,24 +553,6 @@ pub(crate) const fn wrapping_point_storage(
     return value.0;
 }
 
-#[typekin::integral(
-    konst = none,
-    profile = [circular, point],
-    produce = Self::into_difference(_) -> u8,
-    facet = point {
-        with = math_add,
-        friend = facet_offset_raw(FacetOffset) -> Math,
-        produce = Self,
-    },
-)]
-pub struct SurfaceFacetPoint(u8);
-
-impl SurfaceFacetPoint {
-    fn into_difference(raw: u8) -> u8 {
-        return raw;
-    }
-}
-
 /// A point with a narrow domain: its differences lie outside it.
 #[typekin::point(
     konst = none,
@@ -700,149 +682,6 @@ pub(crate) struct SelfRelated(u8);
 
 pub(crate) const SELF_RELATED_ONE: SelfRelated = SelfRelated::make(1);
 
-#[derive(Debug, Eq, PartialEq)]
-pub struct FacetResult(pub(crate) u8);
-
-#[derive(Copy, Clone)]
-pub struct FacetOffset(pub(crate) u8);
-
-#[derive(Copy, Clone)]
-pub struct FacetChecked(pub(crate) u8);
-
-#[derive(Copy, Clone)]
-pub struct FacetBits(pub(crate) u8);
-
-#[derive(Copy, Clone)]
-pub struct FacetWrapping(pub(crate) u8);
-
-pub(crate) fn facet_offset_raw(value: FacetOffset) -> u8 {
-    return value.0;
-}
-
-pub(crate) fn facet_checked_raw(value: FacetChecked) -> u8 {
-    return value.0;
-}
-
-pub(crate) fn facet_bits_raw(value: FacetBits) -> u8 {
-    return value.0;
-}
-
-pub(crate) fn facet_wrapping_raw(value: FacetWrapping) -> u8 {
-    return value.0;
-}
-
-#[typekin::integral(
-    hide_in = none,
-    konst = none,
-    profile = circular {},
-    produce = FacetPoint::into_result(_) -> FacetResult,
-    facet = [
-        circular {
-            friend = facet_offset_raw(FacetOffset) -> Math,
-            produce = Self,
-        },
-        sequential {
-            friend = facet_checked_raw(FacetChecked) -> Math,
-            without = math_sub,
-            produce = Self,
-        },
-        int {
-            friend = facet_bits_raw(FacetBits) -> Bit,
-            with = math_xor,
-            produce = Self,
-        },
-        wrapping {
-            friend = facet_wrapping_raw(FacetWrapping) -> Math,
-            produce = Self,
-        },
-    ],
-)]
-pub struct FacetPoint(u8);
-
-pub(crate) const fn facet_point_storage(
-    value: FacetPoint
-) -> core::num::Wrapping<u8> {
-    return value.0;
-}
-
-impl FacetPoint {
-    fn into_result(raw: u8) -> FacetResult {
-        return FacetResult(raw);
-    }
-}
-
-#[derive(Copy, Clone)]
-pub(crate) struct FacetConstOffset(u8);
-
-pub(crate) const fn facet_const_offset_raw(value: FacetConstOffset) -> u8 {
-    return value.0;
-}
-
-#[typekin::integral(
-    hide_in = none,
-    konst = nightly,
-    facet = [
-        wrapping {
-            friend = facet_const_offset_raw(FacetConstOffset) -> Math,
-            without = math_sub,
-        },
-    ],
-)]
-pub(crate) struct FacetConstPoint(u8);
-
-pub(crate) const fn facet_const_point_storage(
-    value: FacetConstPoint
-) -> core::num::Wrapping<u8> {
-    return value.0;
-}
-
-pub(crate) const FACET_CONST_RESULT: FacetConstPoint =
-    FacetConstPoint::make(2) + FacetConstOffset(3);
-
-pub(crate) const FACET_CONST_ASSIGNED: FacetConstPoint = {
-    let mut point = FacetConstPoint::make(2);
-    point += FacetConstOffset(3);
-    point
-};
-
-#[derive(Debug, Eq, PartialEq)]
-pub(crate) struct FacetValidatedResult(pub(crate) u8);
-
-pub(crate) static FACET_OUTPUTS: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
-
-pub(crate) const fn facet_valid(value: u8) -> bool {
-    return value != 5;
-}
-
-#[typekin::integral(
-    hide_in = none,
-    konst = none,
-    valid = facet_valid,
-    with = non_zero,
-    produce = FacetValidated::into_result(_) -> FacetValidatedResult,
-    facet = [
-        wrapping {
-            with = self_math,
-        },
-    ],
-    without = domain_consts,
-)]
-pub(crate) struct FacetValidated(u8);
-
-pub(crate) const fn facet_validated_storage(
-    value: FacetValidated
-) -> core::num::Wrapping<core::num::NonZeroU8> {
-    return value.0;
-}
-
-impl FacetValidated {
-    fn into_result(raw: u8) -> FacetValidatedResult {
-        FACET_OUTPUTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        return FacetValidatedResult(raw);
-    }
-}
-
 #[typekin::integral(konst = none, valid = is_even)]
 pub(crate) struct ValidatedWithoutMake(u8);
 
@@ -959,35 +798,6 @@ pub(crate) struct BareCircularWithoutAdd(u8);
 )]
 pub(crate) struct BareMixedProfiles(u8);
 
-#[typekin::integral(
-    konst = none,
-    facet = [circular],
-    without = math_add,
-)]
-pub(crate) struct BareFacetWithoutAdd(u8);
-
-#[typekin::integral(
-    konst = none,
-    facet = circular,
-    without = math_add,
-)]
-pub(crate) struct SingleFacetWithoutAdd(u8);
-
-#[typekin::integral(
-    konst = none,
-    profile = circular {},
-    facet = [
-        int,
-        sequential {
-            with = math_mul,
-            friend = facet_offset_raw(FacetOffset) -> Math,
-        },
-        circular,
-    ],
-    without = math_add,
-)]
-pub struct BareFacetDispatch(u8);
-
 #[typekin::integral(konst = none, profile = [circular {}, point {}])]
 pub(crate) struct CircularPoint(u8);
 
@@ -1030,24 +840,6 @@ pub(crate) struct WrappingThenCircular(u8);
 pub(crate) const fn wrapping_then_circular_storage(
     value: WrappingThenCircular
 ) -> u8 {
-    return value.0;
-}
-
-#[typekin::integral(
-    hide_in = none,
-    konst = none,
-    profile = wrapping {},
-    facet = [
-        int {
-            friend = facet_offset_raw(FacetOffset) -> Math,
-        },
-    ],
-)]
-pub struct WrappingWithIntFacet(u8);
-
-pub(crate) const fn wrapping_with_int_facet_storage(
-    value: WrappingWithIntFacet
-) -> core::num::Wrapping<u8> {
     return value.0;
 }
 
@@ -1108,170 +900,33 @@ pub(crate) fn root_rhs_raw(value: RootRhs) -> u8 {
     return value.0;
 }
 
+pub struct RootBits(pub(crate) u8);
+
+pub(crate) fn root_bits_raw(value: RootBits) -> u8 {
+    return value.0;
+}
+
+/// The root output and the profile's policy apply to every right-hand side,
+/// `Math` and `Bit` friends included.
 #[typekin::integral(
     konst = none,
     profile = sequential {
         without = math_add,
     },
-    with = math_add,
-    friend = root_rhs_raw(RootRhs) -> Math,
-    produce = Self::into_root(_) -> RootOutput,
-    facet = [
-        circular {
-            friend = facet_offset_raw(FacetOffset) -> Math,
-            with = [math_add, math_sub],
-            produce = Self,
-        },
-        int {
-            friend = facet_bits_raw(FacetBits) -> Bit,
-            with = math_or,
-            without = math_sub,
-        },
+    with = [math_add, math_or],
+    friend = [
+        root_rhs_raw(RootRhs) -> Math,
+        root_bits_raw(RootBits) -> Bit,
     ],
+    produce = Self::into_root(_) -> RootOutput,
 )]
-pub struct ExplicitFacets(u8);
+pub struct RootProduced(u8);
 
-impl ExplicitFacets {
+impl RootProduced {
     fn into_root(raw: u8) -> RootOutput {
         return RootOutput(raw);
     }
 }
-
-#[typekin::integral(
-    konst = none,
-    facet = int {
-        friend = facet_checked_raw(FacetChecked)
-    },
-)]
-pub struct DefaultFacetFriend(u8);
-
-#[typekin::integral(
-    konst = none,
-    profile = circular,
-    facet = sequential {
-        with = math_add,
-        friend = facet_offset_raw(FacetOffset) -> Math,
-        produce = Self,
-    },
-    without = math_add,
-    produce = Self::into_result(_) -> FacetResult,
-)]
-pub struct SingleConfiguredFacet(u8);
-
-impl SingleConfiguredFacet {
-    fn into_result(raw: u8) -> FacetResult {
-        return FacetResult(raw);
-    }
-}
-
-#[derive(Debug, Eq, PartialEq)]
-pub struct SlotSelfOutput(pub(crate) u8);
-
-#[typekin::integral(
-    konst = none,
-    profile = circular {},
-    friend = facet_offset_raw(FacetOffset) -> Math,
-    produce = Self::into_result(_) -> FacetResult,
-    facet = [
-        sequential {
-            friend = facet_offset_raw(FacetOffset) -> Math,
-            without = math_sub,
-            produce = Self,
-        },
-        circular {
-            with = [self_math, math_sub],
-            without = math_add,
-            produce = Self::into_self_output(_) -> SlotSelfOutput,
-        },
-    ],
-)]
-pub struct SlotResolution(u8);
-
-impl SlotResolution {
-    fn into_result(raw: u8) -> FacetResult {
-        return FacetResult(raw);
-    }
-
-    fn into_self_output(raw: u8) -> SlotSelfOutput {
-        return SlotSelfOutput(raw);
-    }
-}
-
-pub(crate) fn doubled_facet_offset_raw(value: FacetOffset) -> u8 {
-    return value.0 * 2;
-}
-
-#[typekin::integral(
-    konst = none,
-    facet = [
-        circular {
-            friend = facet_offset_raw(FacetOffset) -> Math,
-            without = math_sub,
-        },
-        circular {
-            friend = doubled_facet_offset_raw(FacetOffset) -> Math,
-            without = math_add,
-        },
-    ],
-)]
-pub struct DistinctFacetOperations(u8);
-
-#[typekin::integral(
-    konst = none,
-    profile = circular {},
-    friend = facet_offset_raw(FacetOffset) -> [Math, Rel],
-    facet = [
-        circular {
-            friend = facet_wrapping_raw(FacetWrapping) -> Math,
-        },
-    ],
-)]
-pub struct FacetDispatchOperators(u8);
-
-/// The root produces another type, so it has no assignments to pass down;
-/// its `produce = Self` facet asks for `+=` alone.
-#[typekin::integral(
-    konst = none,
-    profile = circular {},
-    produce = Self::into_offset(_) -> FacetOffset,
-    facet = circular {
-        friend = facet_offset_raw(FacetOffset) -> Math,
-        with = assign_add,
-        produce = Self,
-    },
-)]
-pub struct FacetAssignedPoint(u8);
-
-impl FacetAssignedPoint {
-    fn into_offset(raw: u8) -> FacetOffset {
-        return FacetOffset(raw);
-    }
-}
-
-/// The facet inherits the root's `assign_xor`.
-#[typekin::integral(
-    konst = none,
-    facet = int {
-        friend = facet_bits_raw(FacetBits) -> Bit,
-    },
-)]
-pub struct FacetXorAssigned(u8);
-
-#[typekin::integral(
-    konst = none,
-    facet = int {
-        friend = facet_bits_raw(FacetBits) -> Bit,
-    },
-    without = assign_xor,
-)]
-pub struct FacetWithoutXorAssign(u8);
-
-#[typekin::integral(
-    konst = none,
-    friend = facet_offset_raw(FacetOffset) -> [Math, Rel],
-    facet = [],
-)]
-pub struct FacetedFriendship(u8);
 
 // ==============================================================================
 

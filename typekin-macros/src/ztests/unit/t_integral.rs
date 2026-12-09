@@ -13,11 +13,7 @@ mod tests {
         ekran,
         ekran_with,
     };
-    use crate::integral::profile::{
-        Arithmetic,
-        ProfileKind,
-        RhsKind,
-    };
+    use crate::integral::profile::ProfileKind;
     use crate::zmachinery::zz_lib::{
         Konst,
         Konsts,
@@ -25,7 +21,6 @@ mod tests {
     use crate::zmachinery::zz_values::{
         Int,
         N,
-        Op,
         Width,
     };
 
@@ -122,19 +117,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unsafe_code_in_a_facet() {
-        let input = "facet = int { unsafe_code = deny }";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "`unsafe_code` is wrapper-wide and cannot be configured inside a \
-            facet",
-        );
-    }
-
-    #[test]
     fn fixed_profile_parser_rejects_profile_override() {
         let input = "konst = none, profile = wrapping";
         let this = profile_config(ProfileKind::Delta, input);
@@ -159,18 +141,6 @@ mod tests {
     }
 
     #[test]
-    fn nominal_facet_is_rejected() {
-        let input = "facet = nominal { friend = raw(Source) -> Math }";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "a nominal facet has no operators to select",
-        );
-    }
-
-    #[test]
     fn nominal_profile_rejects_a_float_field() {
         let source = "struct Ratio(f64);";
         let tokens = source.parse::<proc_macro2::TokenStream>();
@@ -185,18 +155,6 @@ mod tests {
     }
 
     #[test]
-    fn counter_facet_is_rejected() {
-        let input = "facet = counter";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "a counter facet has no operators to select",
-        );
-    }
-
-    #[test]
     fn counter_profile_rejects_a_float_field() {
         let source = "struct Ratio(f64);";
         let tokens = source.parse::<proc_macro2::TokenStream>();
@@ -207,18 +165,6 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "the counter profile requires an integer value field",
-        );
-    }
-
-    #[test]
-    fn limit_facet_is_rejected() {
-        let input = "facet = limit";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "a limit facet has no operators to select",
         );
     }
 
@@ -566,18 +512,6 @@ mod tests {
         let error = this.unwrap_err();
 
         assert_eq!(error.to_string(), "duplicated arg");
-    }
-
-    #[test]
-    fn facet_rejects_wrapper_wide_storage_at_the_key() {
-        let input = "konst = none, facet = int { storage = enum }";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`storage` is wrapper-wide and cannot be configured inside a facet",
-        );
     }
 
     #[test]
@@ -1019,23 +953,6 @@ mod tests {
     }
 
     #[test]
-    fn unknown_facet_friend_capability_reports_its_span() {
-        let input =
-            "konst = none, facet = int { friend = convert(Source) -> Unknown }";
-        let result = syn::parse_str::<Cfg>(input);
-        assert!(result.is_err(), "{input}");
-        let error = result.unwrap_err();
-
-        assert_eq!(error.to_string(), "unknown capability", "{input}");
-        assert_eq!(error.span().start().line, 1, "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.find("Unknown").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
     fn rejects_unknown_attribute_after_implicit_friend() {
         let input = "
             konst = none,
@@ -1162,27 +1079,6 @@ mod tests {
     }
 
     #[test]
-    fn facet_rejects_function_removals() {
-        let input = "
-            konst = none,
-            facet = [
-                int {
-                    friend = convert(Source) -> Math,
-                    without = fn_abs,
-                },
-            ]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "function removals are wrapper-wide and cannot be configured \
-            inside a facet",
-        );
-    }
-
-    #[test]
     fn conflicting_profile_const_flags_report_the_second_setting() {
         let input = "profile = int { with = konst_add, without = konst_add }";
         let parsed = syn::parse_str::<Cfg>(input);
@@ -1215,24 +1111,6 @@ mod tests {
         let config = parsed.unwrap();
 
         assert!(!config.konst_for(&[Konsts::Sub]), "{input}");
-    }
-
-    #[test]
-    fn facet_const_flag_reports_its_identifier() {
-        let input = "facet = int { with = konst_add }";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "constness is wrapper-wide and cannot be configured inside a facet",
-            "{input}",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("konst_add").unwrap(),
-            "{input}",
-        );
     }
 
     #[test]
@@ -1329,32 +1207,6 @@ mod tests {
     }
 
     #[test]
-    fn bare_facet_resolves_its_profile() {
-        let input = "
-            konst = none,
-            facet = [circular],
-            without = math_add
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let config = this.unwrap();
-
-        assert_eq!(
-            config.facets[0].profile.arithmetic(),
-            Arithmetic::PrimitiveWrapping,
-        );
-    }
-
-    #[test]
-    fn bare_facets_require_separators() {
-        let input = "facet = [circular point]";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
-
-        assert_eq!(error.span().start().column, input.find("point").unwrap(),);
-    }
-
-    #[test]
     fn point_profile_preserves_circular_ordering_restriction() {
         let input = "
             profile = [circular {}, point {}],
@@ -1389,68 +1241,6 @@ mod tests {
     }
 
     #[test]
-    fn facet_friend_capabilities_do_not_include_make() {
-        let input = "
-            konst = none,
-            facet = int {
-                friend = convert(Source)
-            }
-        ";
-        let result = syn::parse_str::<Cfg>(input);
-        assert!(result.is_ok(), "{input}");
-        let config = result.unwrap();
-        let friend = config.facets[0].friends.iter().next().unwrap();
-        let make = format_ident!("Make");
-
-        assert!(!friend.capabilities.contains(&make), "{input}");
-    }
-
-    #[test]
-    fn empty_facets_still_materialize_the_default_facet() {
-        let input = "konst = none, facet = []";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let config = this.unwrap();
-
-        assert!(config.facets_present());
-        assert!(config.facets.is_empty());
-        assert!(config.slots.of(Op::Add).iter().any(|slot| {
-            return matches!(slot.rhs, RhsKind::Facet { ty: None, .. });
-        }));
-    }
-
-    #[test]
-    fn omitted_facets_do_not_materialize_facet_configuration() {
-        let input = "konst = none";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let config = this.unwrap();
-
-        assert!(!config.facets_present());
-        assert!(config.facets.is_empty());
-        assert!(!config.slots.of(Op::Add).iter().any(|slot| {
-            return matches!(slot.rhs, RhsKind::Facet { .. });
-        }));
-    }
-
-    #[test]
-    fn single_facet_resolves_its_profile() {
-        let input = "
-            konst = none,
-            facet = circular,
-            without = math_add
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let config = this.unwrap();
-
-        assert_eq!(
-            config.facets[0].profile.arithmetic(),
-            Arithmetic::PrimitiveWrapping,
-        );
-    }
-
-    #[test]
     fn rejects_friend_flag() {
         let input = "konst = none, without = friend";
         let this = syn::parse_str::<Cfg>(input);
@@ -1465,172 +1255,6 @@ mod tests {
         let this = syn::parse_str::<Cfg>(input);
 
         assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_plural_facet_argument() {
-        let input = "facets = circular";
-        let this = syn::parse_str::<Cfg>(input);
-
-        assert!(this.is_err(), "{input}");
-    }
-
-    #[test]
-    fn rejects_duplicate_facet_fields() {
-        let input = "
-            facet = [
-                int {
-                    produce = Self,
-                    produce = Self,
-                },
-            ]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(error.to_string(), "duplicated arg", "{input}");
-    }
-
-    #[test]
-    fn rejects_duplicate_explicit_facet_slots() {
-        let input = "
-            konst = none,
-            facet = [
-                circular {
-                    friend = first(Offset) -> Math,
-                },
-                sequential {
-                    friend = second(Offset) -> Math,
-                },
-            ]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(error.to_string(), "duplicate explicit facet slot",);
-        assert_eq!(error.into_iter().count(), 2);
-    }
-
-    #[test]
-    fn rejects_unsupported_facet_friend_capabilities() {
-        let input = "
-            konst = none,
-            facet = [
-                int {
-                    friend = make(Source) -> Make,
-                },
-            ]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "facet friends only support `Math` and `Bit` capabilities",
-        );
-    }
-
-    #[test]
-    fn rejects_wrapper_wide_flags_in_a_facet() {
-        let input = "
-            konst = none,
-            facet = [
-                int {
-                    friend = convert(Source) -> Math,
-                    with = display,
-                },
-            ]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "attribute is wrapper-wide or has no operand slot and cannot be configured inside a facet",
-        );
-    }
-
-    #[test]
-    fn rejects_shift_assignment_in_a_facet() {
-        let input = "
-            konst = none,
-            facet = [
-                int {
-                    friend = convert(Source) -> Math,
-                    with = assign_shl,
-                },
-            ]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "attribute is wrapper-wide or has no operand slot and cannot be configured inside a facet",
-        );
-    }
-
-    #[test]
-    fn rejects_facet_assignment_of_a_non_self_output() {
-        let input = "
-            konst = none,
-            facet = [
-                int {
-                    friend = convert(Source) -> Math,
-                    produce = into_other(_) -> Other,
-                    with = assign_add,
-                },
-            ]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "produce cannot generate assignment operators",
-        );
-    }
-
-    #[test]
-    fn rejects_facet_assignment_without_its_operator_slot() {
-        let input = "
-            konst = none,
-            facet = [
-                int {
-                    friend = convert(Source) -> Math,
-                    without = math_add,
-                    with = assign_add,
-                },
-            ]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`assign_add` needs a `math_add` slot to assign through",
-        );
-    }
-
-    #[test]
-    fn rejects_facet_xor_assignment_without_its_operator_slot() {
-        let input = "
-            konst = none,
-            facet = [
-                int {
-                    friend = convert(Source) -> Bit,
-                    without = math_xor,
-                    with = assign_xor,
-                },
-            ]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`assign_xor` needs a `math_xor` slot to assign through",
-        );
     }
 
     #[test]
@@ -1666,27 +1290,6 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "assign_xor cannot report failure; panic_at = nothing removes assignment operators",
-        );
-    }
-
-    #[test]
-    fn rejects_facet_assignment_when_operations_report_failure() {
-        let input = "
-            konst = none,
-            panic_at = nothing,
-            facet = [
-                int {
-                    friend = convert(Source) -> Math,
-                    with = assign_add,
-                },
-            ]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "assign_add cannot report failure; panic_at = nothing removes assignment operators",
         );
     }
 
@@ -1727,45 +1330,6 @@ mod tests {
             error.span().start().column,
             input.find("lax").unwrap(),
             "{input}",
-        );
-    }
-
-    #[test]
-    fn facet_rejects_wrapper_wide_enforcement_at_the_key() {
-        let input = "konst = none, facet = int { enforcement = strict }";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`enforcement` is wrapper-wide and cannot be configured inside a facet",
-        );
-        assert_eq!(error.span().start().line, 1, "{input}");
-        assert_eq!(
-            error.span().start().column,
-            input.find("enforcement").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_contradictory_facet_flags() {
-        let input = "
-            konst = none,
-            facet = [
-                int {
-                    friend = convert(Source) -> Math,
-                    with = math_add,
-                    without = math_add,
-                },
-            ]
-        ";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "flag specified in both `with` and `without`",
         );
     }
 
@@ -1843,22 +1407,6 @@ mod tests {
             error.span().start().column,
             input.find("u16").unwrap(),
             "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_a_raw_produce_of_another_primitive_in_a_facet() {
-        let input = "facet = point { produce = i64 }";
-        let config = parse_test_config(input);
-        let item = syn::parse_str::<syn::ItemStruct>("struct Row(i32);");
-        assert!(item.is_ok(), "{input}");
-        let expansion = ekran(Box::new(config), item.unwrap());
-        let error = expansion.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "produce = i64 names a primitive other than the wrapper's i32; \
-            use a callback `conversion(_) -> i64` to convert",
         );
     }
 
@@ -2240,26 +1788,6 @@ mod tests {
         let error = resolve_error(input, N::I032);
 
         assert_eq!(error, "domain admits every i32 value; remove the domain");
-    }
-
-    #[test]
-    fn rejects_facet_local_non_zero() {
-        let error = syn::parse_str::<Cfg>(
-            "
-                konst = none,
-                facet = [
-                    int {
-                        with = non_zero,
-                    },
-                ]
-            ",
-        )
-        .expect_err("facets cannot choose physical storage");
-
-        assert_eq!(
-            error.to_string(),
-            "`non_zero` is wrapper-wide and cannot be configured inside a facet",
-        );
     }
 
     #[test]
@@ -2951,19 +2479,6 @@ mod tests {
     }
 
     #[test]
-    fn saturating_facet_rejects_an_explicit_remainder() {
-        let input = "facet = saturating { with = math_rem }";
-        let failure = syn::parse_str::<Cfg>(input).unwrap_err();
-
-        assert_eq!(
-            failure.to_string(),
-            "`saturating` clamps results into the domain, which means \
-            nothing for a remainder; remove `with = math_rem`",
-        );
-        assert_fails_at(&failure, input, "math_rem");
-    }
-
-    #[test]
     fn saturating_profile_rejects_a_float_field() {
         let source = "struct Ratio(f64);";
         let tokens = source.parse::<proc_macro2::TokenStream>();
@@ -3062,26 +2577,6 @@ mod wording {
         let input = "domain = 1..=10, noun = retry_limit";
         let parsed = syn::parse_str::<Cfg>(input);
         assert!(parsed.is_err(), "{input}");
-    }
-
-    #[test]
-    fn facet_rejects_the_noun_at_the_key() {
-        let input = r#"konst = none, facet = int { noun = "limit" }"#;
-        let error = error_at(input, "noun");
-        assert_eq!(
-            error,
-            "`noun` is wrapper-wide and cannot be configured inside a facet",
-        );
-    }
-
-    #[test]
-    fn facet_rejects_the_message_at_the_key() {
-        let input = r#"konst = none, facet = int { message = "bad" }"#;
-        let error = error_at(input, "message");
-        assert_eq!(
-            error,
-            "`message` is wrapper-wide and cannot be configured inside a facet",
-        );
     }
 
     #[test]

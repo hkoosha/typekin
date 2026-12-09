@@ -72,12 +72,12 @@ pub const GENERIC_SEQUENCE_OPERATIONS: &[Operation] = &[
         "wrapped_sub_generic_points",
     ),
     Operation::new(
-        "generic point plus offset facet",
+        "generic point plus offset by hand",
         "raw_add_generic_offset",
         "wrapped_add_generic_offset",
     ),
     Operation::new(
-        "generic point minus offset facet",
+        "generic point minus offset by hand",
         "raw_sub_generic_offset",
         "wrapped_sub_generic_offset",
     ),

@@ -15,7 +15,6 @@ use syn::{
 };
 
 use crate::integral::cfg::{
-    Cfg,
     IntegralFlag,
     IntegralFlags,
     IntegralName,
@@ -235,33 +234,12 @@ impl Maker {
     /// whether its check must be const-callable.
     fn empty_friends(&self) -> Vec<(&Friend, bool)> {
         let cfg = &self.ctx.cfg;
-        let mut friends = cfg
+        return cfg
             .friends
             .iter()
             .filter(|friend| friend.is_check_only())
             .map(|friend| (friend, cfg.konst_friendship()))
-            .collect::<Vec<_>>();
-
-        for facet in &cfg.facets {
-            let mut facet_friends = facet
-                .friends
-                .iter()
-                .filter(|friend| friend.is_check_only())
-                .peekable();
-            if facet_friends.peek().is_none() {
-                continue;
-            }
-
-            let flags = Cfg::resolved_facet_flags(&cfg.flags, facet);
-            let konst =
-                OPS.iter().filter(|it| it.kind.has_operand()).any(|it| {
-                    return flags.has(IntegralFlag::of_op(it.op).math)
-                        && cfg.konst_for(&it.konsts());
-                });
-            friends.extend(facet_friends.map(|friend| (friend, konst)));
-        }
-
-        return friends;
+            .collect();
     }
 
     fn empty_friend_check(
@@ -577,19 +555,7 @@ impl Maker {
             raw: quote! { #raw_fn(rhs) },
         };
         return match &slot.rhs {
-            RhsKind::Same | RhsKind::Facet { ty: None, .. } => same,
-            RhsKind::Facet {
-                ty: Some(ty),
-                conversion,
-            } => RhsSide {
-                ty: self.target.external_type(&parse_quote! { #ty }),
-                raw: self.friend_conversion_expression(
-                    ty,
-                    conversion.as_ref(),
-                    quote! { rhs },
-                ),
-                ..same
-            },
+            RhsKind::Same => same,
             RhsKind::Friend(capability) => {
                 let rhs_ty = &self.ctx.rhs_ty;
                 let friend = self.ctx.friends.bound(*capability);
@@ -796,27 +762,24 @@ impl Maker {
     }
 
     /// The right-hand types of `slot`, each of which gets its own
-    /// `core::ops` impls: the target, a facet slot's type, or every friend
-    /// holding the slot's capability, in the friends' order.
+    /// `core::ops` impls: the target, or every friend holding the slot's
+    /// capability, in the friends' order.
     fn rhs_types(
         &self,
         slot: &Slot,
     ) -> Vec<TokenStream> {
-        let external = |path: &Path| {
-            return self.target.external_type(&parse_quote! { #path });
-        };
         return match &slot.rhs {
-            RhsKind::Same | RhsKind::Facet { ty: None, .. } => {
-                vec![self.target.ty()]
-            }
-            RhsKind::Facet { ty: Some(ty), .. } => vec![external(ty)],
+            RhsKind::Same => vec![self.target.ty()],
             RhsKind::Friend(capability) => self
                 .ctx
                 .cfg
                 .friends
                 .iter()
                 .filter(|friend| friend.has(*capability))
-                .map(|friend| external(friend.ty.path()))
+                .map(|friend| {
+                    let ty = friend.ty.path();
+                    return self.target.external_type(&parse_quote! { #ty });
+                })
                 .vec(),
             RhsKind::Amount | RhsKind::Unary => {
                 unreachable!("only binary operators with operands dispatch")
@@ -1126,19 +1089,15 @@ impl Maker {
             .then(|| format!("`{}`", of.name()));
     }
 
-    /// The protocol trait of `capability`, unless facets dispatch operators.
-    /// `Within` changes how `Make` constructs; it has a trait of its own
-    /// only where `Make` reports failure, keeping the `make` that cannot
-    /// fail for the `of` its friends keep.
+    /// The protocol trait of `capability`. `Within` changes how `Make`
+    /// constructs; it has a trait of its own only where `Make` reports
+    /// failure, keeping the `make` that cannot fail for the `of` its
+    /// friends keep.
     fn emitted_trait(
         &self,
         capability: Capability,
     ) -> Option<Ident> {
-        let omitted = match capability {
-            Capability::Within => self.fixed_form().is_some(),
-            _ => self.ctx.cfg.slots.by_facets() && capability.is_operator(),
-        };
-        if omitted {
+        if capability == Capability::Within && self.fixed_form().is_some() {
             return None;
         }
         return Some(self.ctx.friends.of(capability).expect(TRAITS).clone());

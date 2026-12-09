@@ -1,3 +1,5 @@
+/// `point - point` is generated and gives an offset; `point ± offset` keeps
+/// the point, an output of its own, so it is written by hand below.
 #[typekin::circular(
     tree = Direction {
         In,
@@ -5,11 +7,6 @@
     },
     without = math_add,
     produce = Self::into_offset(_) -> SeqOffset<D>,
-    facet = circular {
-        with = math_add,
-        produce = Self,
-        friend = Self::offset_raw(SeqOffset<D>) -> Math,
-    },
 )]
 struct SeqPoint<D: Direction>(u32);
 
@@ -25,9 +22,29 @@ impl<D: Direction> SeqPoint<D> {
             Err(_) => panic!("unvalidated sequence offset rejected"),
         };
     }
+}
+
+impl<D: Direction> core::ops::Add<SeqOffset<D>> for SeqPoint<D> {
+    type Output = Self;
+
     #[inline(always)]
-    const fn offset_raw(offset: SeqOffset<D>) -> u32 {
-        return offset.raw() as u32;
+    fn add(
+        self,
+        offset: SeqOffset<D>,
+    ) -> Self {
+        return Self::make(self.raw().wrapping_add(offset.raw() as u32));
+    }
+}
+
+impl<D: Direction> core::ops::Sub<SeqOffset<D>> for SeqPoint<D> {
+    type Output = Self;
+
+    #[inline(always)]
+    fn sub(
+        self,
+        offset: SeqOffset<D>,
+    ) -> Self {
+        return Self::make(self.raw().wrapping_sub(offset.raw() as u32));
     }
 }
 

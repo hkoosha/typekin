@@ -67,7 +67,6 @@ mod ztests;
 ///   validates. `produce = P`, the wrapper's primitive (`produce = f64`),
 ///   outputs the raw result itself
 /// - `profile = PROFILE | [PROFILE, ...]`
-/// - `facet = FACET | [FACET, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `hide_in = MODULE | none`
 /// - `panic_at = anything | arithmetic | overflow | nothing`
@@ -86,17 +85,16 @@ mod ztests;
 ///
 /// `PROFILE` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
 /// `nominal`, `counter`, `limit`, or `saturating` ([`version`] is a macro of
-/// its own only). A profile body accepts `with` and `without`. `FACET` is one
-/// profile other than `nominal`, `counter`, and `limit`, with an optional body
-/// that accepts `with`, `without`, `friend`, and `produce`. A facet slot whose
-/// output is `Self` also gets its assignment operator (`+=` for a `math_add`
-/// slot) while its facet has the `assign_*` flag on; facets inherit the
-/// root's, and shift assignments stay wrapper-wide. Every binary operator has
-/// its own assignment flag (`assign_xor` for `^=`), on by default and
-/// independent of the operator's `math_*` flag. `TREE` uses the [`tree`] node
-/// grammar, and a bracketed list also takes the tree's `without`. Its private
-/// `MarkerTreeRoot` seal stays generated, while its nodes are re-exported
-/// beside the annotated item.
+/// its own only). A profile body accepts `with` and `without`. Every binary
+/// operator has its own assignment flag (`assign_xor` for `^=`), on by
+/// default and independent of the operator's `math_*` flag. `produce` and
+/// the profile's arithmetic apply to every right-hand side; a right-hand
+/// type with an output or arithmetic of its own (`Current * Voltage` giving
+/// `Power`) is written by hand as `impl Mul<Voltage> for Current`, which
+/// compiles beside the generated operators, one per right-hand type. `TREE`
+/// uses the [`tree`] node grammar, and a bracketed list also takes the
+/// tree's `without`. Its private `MarkerTreeRoot` seal stays generated,
+/// while its nodes are re-exported beside the annotated item.
 ///
 /// By default, the item and its generated code live in a private module named
 /// `__` plus the snake-cased type name (`hide_in = MODULE` picks the name) and
@@ -339,8 +337,8 @@ mod ztests;
 /// `Rescale` friends take `via` too (`typekin _(Reading) via Small -> Make`).
 /// Whatever the conversion returns is trusted as a valid `Type`, as every
 /// `Within` source is; `via` beside an explicit conversion, on a primitive
-/// friend, without `Within`, `Rescale`, or `typekin`, in facets, and outside
-/// integral targets is an error.
+/// friend, without `Within`, `Rescale`, or `typekin`, and outside integral
+/// targets is an error.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=100)]
@@ -383,8 +381,8 @@ mod ztests;
 /// grants no `Make` (`of` would cast, not scale), converts through the
 /// source's raw value (no explicit conversion), takes `via`, and keeps
 /// `rescale` below `panic_at = anything`. A target with `refine` (whose
-/// scale would change as `refine` widens), `valid` callbacks, or holes, a
-/// float source or target, and facets reject it.
+/// scale would change as `refine` widens), `valid` callbacks, or holes, and
+/// a float source or target reject it.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=255)]
@@ -426,9 +424,8 @@ mod ztests;
 /// decision: values `domain` admits but `refine` rejects are no longer
 /// accepted (`try_make` returns `Err`, `of` panics, deserializing fails), and
 /// because storage follows `refine`, narrowing it can change layout
-/// (`size_of::<Option<T>>()` once `refine` excludes zero). Floats, facets,
-/// `text`, and `packed` reject `refine`; bitflag's `integral = [..]` takes
-/// it.
+/// (`size_of::<Option<T>>()` once `refine` excludes zero). Floats, `text`,
+/// and `packed` reject `refine`; bitflag's `integral = [..]` takes it.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=100, refine = ..=63)]
@@ -572,15 +569,14 @@ mod ztests;
 /// its domain, which only user `unsafe` code (`transmute`, FFI) can build,
 /// is undefined behavior at its first read or construction, not merely an
 /// invalid value. `unsafe_code = deny` restores fully safe output. `lax`
-/// defaults to `deny`, and `allow` beside it is an error; floats, facets,
-/// and text reject the key. rustc does not lint `unsafe` from an external
+/// defaults to `deny`, and `allow` beside it is an error; floats and text
+/// reject the key. rustc does not lint `unsafe` from an external
 /// proc macro, so `#![forbid(unsafe_code)]` crates still compile.
 ///
 /// `without = fn_NAME` removes one generated function that forwards to
 /// `core` (`fn_count_ones`, `fn_checked_add`), so the caller can define their
 /// own; it is accepted only in `without`, and naming a function the type does
-/// not generate is an error. A profile body may remove functions too; a facet
-/// may not.
+/// not generate is an error. A profile body may remove functions too.
 ///
 /// The item and its field take doc comments and lint attributes (`allow`,
 /// `expect`, `warn`, `deny`, `forbid`). `#[repr(..)]` and `#[derive]` of
@@ -644,7 +640,7 @@ mod ztests;
 ///
 /// An explicit empty capability list adds no capabilities. Any supplied
 /// callback is still checked as `fn(Source) -> Primitive` without being called.
-/// Const friendship and const facet operators also require a const callback.
+/// Const friendship also requires a const callback.
 ///
 /// Incorrect input and output types are rejected:
 ///
@@ -701,7 +697,7 @@ pub fn integral(
 ///
 /// Floats share the integral configuration. Differences:
 ///
-/// - `profile` and facets take only `int` and `point`.
+/// - `profile` takes only `int` and `point`.
 /// - `prove` is rejected, and so are the integer-only flags (`proven`,
 ///   `non_zero`, `range`, `core_int`, `core_ascii`, `bit_access`, the bitwise
 ///   operators, binary/octal/hex formatting), and `storage` other than
@@ -1009,7 +1005,7 @@ pub fn saturating(
 ///
 /// It takes the item, an unsigned integer field, and every configuration
 /// argument of [`integral`] except `profile` and those that would validate,
-/// compute, or panic: `domain`, `refine`, `valid`, `facet`, `produce`,
+/// compute, or panic: `domain`, `refine`, `valid`, `produce`,
 /// `prove`, `panic_at`, `enforcement`, and `message`, the operator and
 /// `core_int` flags, the counter flags, `non_zero`, and `Math` or `Bit`
 /// friends are errors. Two keys are its own and required:
@@ -1158,7 +1154,7 @@ pub fn tree(
 /// `SPEC` uses the friend conversion grammar. The bracketed `integral`
 /// configuration accepts default-profile integral validation (`refine`
 /// included), friend, flag, and accessor settings; it rejects `profile`,
-/// `facet`, `produce`, `tree`, nonzero storage, and `math_neg`: the value
+/// `produce`, `tree`, nonzero storage, and `math_neg`: the value
 /// type has no `Neg`, since the complement of a set of flags is `!`. Its
 /// `storage` is `default` unless `storage = enum` or `storage = niche` asks
 /// otherwise; `narrow` and `pattern` are errors. Its `error = Name` names

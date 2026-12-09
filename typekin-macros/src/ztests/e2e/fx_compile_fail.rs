@@ -158,11 +158,7 @@ pub(crate) const FRIEND_DIRECTION: Rejection = Rejection {
     },
     without = math_add,
     produce = Self::into_gap(_) -> Gap<L>,
-    facet = circular {
-        with = math_add,
-        produce = Self,
-        friend = Self::gap_raw(Gap<L>) -> Math,
-    },
+    friend = Self::gap_raw(Gap<L>) -> Math,
 )]
 struct Mark<L: Lane>(u32);
 

@@ -1963,15 +1963,10 @@ impl Cfg {
 }
 
 /// The nested `integral = [..]` configuration (also `[]` when absent): the
-/// default profile, resolved, without facets, `produce`, `non_zero`,
+/// default profile, resolved, without `produce`, `non_zero`,
 /// `storage = narrow | pattern`, `Neg` or a domain that excludes zero.
 fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
     let mut int = integral::cfg::Cfg::parse_with_konst_unresolved(content)?;
-    if int.facets_present() {
-        return content
-            .span()
-            .fail("bitflag integral configuration does not support facets");
-    }
     if !int.ty_out.is_self() {
         return int
             .ty_out

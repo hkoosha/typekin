@@ -421,18 +421,6 @@ mod sites {
     }
 
     #[test]
-    fn rejects_refine_in_a_facet() {
-        let input = "facet = int { refine = ..=50 }";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-
-        assert_eq!(
-            this.err().unwrap().to_string(),
-            "`refine` is wrapper-wide and cannot be configured inside a facet"
-        );
-    }
-
-    #[test]
     fn rejects_refine_on_text() {
         let input = r#"domain = {"a", "b"}, refine = {"a"}"#;
         let this = syn::parse_str::<crate::text::maker::Cfg>(input);

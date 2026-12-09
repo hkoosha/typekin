@@ -274,17 +274,6 @@ mod tests {
         }
 
         #[test]
-        fn facet_is_rejected() {
-            let error =
-                config_error("supported = 1..=2, current = 1, facet = int");
-
-            assert_eq!(
-                error.to_string(),
-                "a version has no operators for a facet to select",
-            );
-        }
-
-        #[test]
         fn produce_is_rejected() {
             let error =
                 config_error("supported = 1..=2, current = 1, produce = u16");
@@ -374,18 +363,6 @@ mod tests {
                 error.span().start().column,
                 input.find("version").unwrap(),
                 "{input}",
-            );
-        }
-
-        #[test]
-        fn version_facet_is_rejected() {
-            let input = "facet = version";
-            let this = syn::parse_str::<Cfg>(input);
-            assert!(this.is_err(), "{input}");
-
-            assert_eq!(
-                this.unwrap_err().to_string(),
-                "a version facet has no operators to select",
             );
         }
     }

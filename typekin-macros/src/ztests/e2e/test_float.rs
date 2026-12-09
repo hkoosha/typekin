@@ -588,17 +588,17 @@ mod friends_constness_profiles {
     }
 
     #[test]
-    fn point_facet_offsets_by_its_friend() {
+    fn point_subtracts_its_friend_into_the_produced_primitive() {
         let start = Position::make(1.5);
+        let moved = Position::make(3.5);
         let offset = Offset(2.0);
 
-        let moved = start + offset;
-        let back = moved - offset;
+        let back: f64 = moved - offset;
         let difference: f64 = moved - start;
 
-        assert_eq!(moved.raw(), 3.5);
-        assert_eq!(back.raw(), 1.5);
+        assert_eq!(back, 1.5);
         assert_eq!(difference, 2.0);
+        assert_not_impl!(Position: core::ops::Add<Offset>);
     }
 
     #[test]

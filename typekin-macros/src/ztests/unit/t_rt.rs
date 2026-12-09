@@ -53,30 +53,6 @@ mod tests {
     }
 
     #[test]
-    fn rt_path_is_rejected_in_a_facet() {
-        let input = "facet = int { rt_path = crate::kin }";
-        let error = integral_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "`rt_path` is wrapper-wide and cannot be configured inside a \
-            facet",
-        );
-    }
-
-    #[test]
-    fn rt_is_rejected_in_a_facet() {
-        let input = "facet = int { with = rt }";
-        let error = integral_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "attribute is wrapper-wide or has no operand slot and cannot be \
-            configured inside a facet",
-        );
-    }
-
-    #[test]
     fn bitflag_nested_rt_belongs_on_the_root() {
         let input = "integral = [with = rt]";
         let error = bitflag_error(input);

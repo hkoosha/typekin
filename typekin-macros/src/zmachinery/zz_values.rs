@@ -823,7 +823,7 @@ pub(crate) enum OpKind {
 
 impl OpKind {
     /// The right-hand side is a value (same type, raw, or friend): the
-    /// operators that facets dispatch by slot.
+    /// operators that dispatch through their `{Op}Rhs` trait.
     pub(crate) fn has_operand(self) -> bool {
         return matches!(self, Self::Arith | Self::Bitwise);
     }

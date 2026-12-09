@@ -123,3 +123,8 @@ comparisons.
   caller's own impl as before. Sets with no shared operator are one trait per operator: today's `{Op}Rhs`. Rust has no
   trait whose impl provides other trait impls: a supertrait only requires them (E0277 "cannot add `F` to `W`"), and a
   trait alias cannot be implemented (E0404). Neither would reduce the impls rustc checks either.
+
+## Amendment 2026-12-09: facets removed (ADR 0060)
+
+- Facets are gone; slots are the root's alone (`RhsKind::Same`, `RhsKind::Friend`). The facet slot types named above no
+  longer exist, and a right-hand type with an output of its own is the caller's hand-written impl.

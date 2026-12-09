@@ -62,50 +62,6 @@ mod tests {
     }
 
     #[test]
-    fn empty_facet_friend_capabilities_do_not_call_conversion() {
-        struct Source;
-
-        #[deny(dead_code)]
-        fn convert(_: Source) -> u32 {
-            panic!("an empty facet friend must not be converted");
-        }
-
-        #[typekin::integral(
-            hide_in = none,
-            konst = none,
-            with = konst_friendship,
-            facet = int { friend = convert(Source) -> [] },
-        )]
-        struct Value(u32);
-
-        let raw = 7u32;
-        let value = Value::make(raw);
-        assert_eq!(value.raw(), raw);
-    }
-
-    #[test]
-    fn empty_const_facet_friend_does_not_call_conversion() {
-        struct Source;
-
-        #[deny(dead_code)]
-        const fn convert(_: Source) -> u32 {
-            panic!("an empty facet friend must not be converted");
-        }
-
-        #[typekin::integral(
-            hide_in = none,
-            konst = none,
-            with = konst_add,
-            facet = int { friend = convert(Source) -> [] },
-        )]
-        struct Value(u32);
-
-        let raw = 7u32;
-        let value = Value::make(raw);
-        assert_eq!(value.raw(), raw);
-    }
-
-    #[test]
     fn empty_generic_friend_does_not_shadow_its_callback() {
         struct Source<T>(core::marker::PhantomData<T>);
 
@@ -153,29 +109,6 @@ mod tests {
         let raw = 7u32;
         let value = Value::make(raw);
         assert_eq!(value.raw(), raw);
-    }
-
-    #[test]
-    fn facets_dispatch_by_rhs_with_independent_policies_and_outputs() {
-        let storage: core::num::Wrapping<u8> =
-            facet_point_storage(FacetPoint::make(1));
-        assert_eq!(storage.0, 1);
-
-        let wrapped = FacetPoint::make(u8::MAX) + FacetOffset(1);
-        assert_eq!(wrapped.raw(), 0);
-
-        let wrapped = FacetPoint::make(u8::MAX) + FacetWrapping(1);
-        assert_eq!(wrapped.raw(), 0);
-
-        let same_type = FacetPoint::make(2) + FacetPoint::make(3);
-        assert_eq!(same_type, FacetResult(5));
-
-        let bits = FacetPoint::make(0b1100) ^ FacetBits(0b1010);
-        assert_eq!(bits.raw(), 0b0110);
-
-        assert_panics(|| {
-            let _ = FacetPoint::make(u8::MAX) + FacetChecked(1);
-        });
     }
 
     #[test]
@@ -245,31 +178,6 @@ mod tests {
         let next = core::iter::Step::forward(last, 1);
 
         assert_eq!(next.raw(), 0, "{last:?}");
-    }
-
-    #[test]
-    fn facets_preserve_constness_and_produce_from_the_raw_result() {
-        assert_eq!(FACET_CONST_RESULT.raw(), 5);
-        let storage: core::num::Wrapping<u8> =
-            facet_const_point_storage(FACET_CONST_RESULT);
-        assert_eq!(storage.0, 5);
-
-        let lhs = FacetValidated::try_make(2).unwrap();
-        let storage: core::num::Wrapping<core::num::NonZeroU8> =
-            facet_validated_storage(lhs);
-        assert_eq!(storage.0.get(), 2);
-        let rhs = FacetValidated::try_make(3).unwrap();
-        FACET_OUTPUTS.store(0, std::sync::atomic::Ordering::Relaxed);
-
-        let result = lhs + rhs;
-
-        assert_eq!(result, FacetValidatedResult(5));
-        assert_eq!(FACET_OUTPUTS.load(std::sync::atomic::Ordering::Relaxed), 1,);
-    }
-
-    #[test]
-    fn const_facet_assignment_forwards_to_its_const_operator() {
-        assert_eq!(FACET_CONST_ASSIGNED.raw(), 5);
     }
 
     #[test]
@@ -431,17 +339,6 @@ mod tests {
         let difference: u8 = source - origin;
 
         assert_eq!(difference, u8::MAX);
-    }
-
-    #[test]
-    fn point_facet_preserves_root_wrapping_policy() {
-        let maximum = SurfaceFacetPoint::make(u8::MAX);
-        let offset = FacetOffset(1);
-        let wrapped = maximum + offset;
-        let restored = wrapped - offset;
-
-        assert_eq!(wrapped.raw(), 0);
-        assert_eq!(restored.raw(), maximum.raw());
     }
 
     #[test]
@@ -2600,40 +2497,6 @@ mod profiles {
     }
 
     #[test]
-    fn bare_facet_preserves_following_root_flags() {
-        let three = BareFacetWithoutAdd::make(3);
-        let one = BareFacetWithoutAdd::make(1);
-
-        assert_eq!((three - one).raw(), 2);
-        assert_not_impl!(
-            BareFacetWithoutAdd: core::ops::Add<BareFacetWithoutAdd>
-        );
-    }
-
-    #[test]
-    fn single_facet_preserves_following_root_flags() {
-        let three = SingleFacetWithoutAdd::make(3);
-        let one = SingleFacetWithoutAdd::make(1);
-
-        assert_eq!((three - one).raw(), 2);
-        assert_not_impl!(
-            SingleFacetWithoutAdd: core::ops::Add<SingleFacetWithoutAdd>
-        );
-    }
-
-    #[test]
-    fn bare_facets_keep_configured_dispatch() {
-        let small = BareFacetDispatch::make(10);
-        let offset = FacetOffset(3);
-        let product = small * offset;
-        let large = BareFacetDispatch::make(200);
-
-        assert_eq!(product.raw(), 30);
-        assert_panics(move || large * FacetOffset(2));
-        assert_not_impl!(BareFacetDispatch: core::ops::Add<FacetOffset>);
-    }
-
-    #[test]
     fn point_profile_keeps_subtraction_and_linear_ordering() {
         let lhs = PointOnly::make(5);
         let rhs = PointOnly::make(3);
@@ -3233,17 +3096,6 @@ mod profiles {
     }
 
     #[test]
-    fn root_wrapping_storage_survives_non_wrapping_facets() {
-        let value = WrappingWithIntFacet::make(7);
-        let storage: core::num::Wrapping<u8> =
-            wrapping_with_int_facet_storage(value);
-        let sum = value + FacetOffset(3);
-
-        assert_eq!(storage.0, 7);
-        assert_eq!(sum.raw(), 10);
-    }
-
-    #[test]
     fn root_flags_override_profile_body_regardless_of_attribute_order() {
         let root_first =
             RootAddBeforeProfile::make(u8::MAX) + RootAddBeforeProfile::make(1);
@@ -3277,34 +3129,15 @@ mod profiles {
 }
 
 #[cfg(test)]
-mod facets {
+mod output_types {
     use super::*;
 
     #[test]
-    fn explicit_facet_wraps_and_keeps_self_output() {
-        let maximum = ExplicitFacets::make(u8::MAX);
-        let sum: ExplicitFacets = maximum + FacetOffset(1);
-        let difference: ExplicitFacets = sum - FacetOffset(1);
-
-        assert_eq!(sum.raw(), 0);
-        assert_eq!(difference.raw(), u8::MAX);
-    }
-
-    #[test]
-    fn facet_without_output_inherits_the_root_output() {
-        let value = ExplicitFacets::make(0b1100);
-        let bits: RootOutput = value | FacetBits(0b0011);
-
-        assert_eq!(bits, RootOutput(0b1111));
-        assert_not_impl!(ExplicitFacets: core::ops::Sub<FacetBits>);
-    }
-
-    #[test]
-    fn root_fallback_uses_root_policy_output_and_construction() {
-        let constructed = ExplicitFacets::of(RootRhs(7));
+    fn root_output_and_policy_apply_to_math_friends() {
+        let constructed = RootProduced::of(RootRhs(7));
         let sum: RootOutput = constructed + RootRhs(3);
         let same_type: RootOutput = constructed + constructed;
-        let maximum = ExplicitFacets::make(u8::MAX);
+        let maximum = RootProduced::make(u8::MAX);
 
         assert_eq!(constructed.raw(), 7);
         assert_eq!(sum, RootOutput(10));
@@ -3313,139 +3146,13 @@ mod facets {
     }
 
     #[test]
-    fn facet_friend_defaults_to_math_without_bit() {
-        let value = DefaultFacetFriend::make(2);
-        let sum = value + FacetChecked(3);
+    fn root_output_applies_to_bit_friends() {
+        let value = RootProduced::make(0b1100);
+        let bits: RootOutput = value | RootBits(0b0011);
 
-        assert_eq!(sum.raw(), 5);
-        assert_not_impl!(DefaultFacetFriend: core::ops::BitOr<FacetChecked>);
+        assert_eq!(bits, RootOutput(0b1111));
+        assert_not_impl!(RootProduced: core::ops::Sub<RootBits>);
     }
-
-    #[test]
-    fn single_configured_facet_preserves_dispatch() {
-        let maximum = SingleConfiguredFacet::make(u8::MAX);
-        let sum: SingleConfiguredFacet =
-            SingleConfiguredFacet::make(2) + FacetOffset(3);
-        let zero = SingleConfiguredFacet::make(0);
-        let one = SingleConfiguredFacet::make(1);
-        let difference: FacetResult = zero - one;
-
-        assert_eq!(sum.raw(), 5);
-        assert_panics(move || maximum + FacetOffset(1));
-        assert_eq!(difference, FacetResult(u8::MAX));
-        assert_not_impl!(
-            SingleConfiguredFacet: core::ops::Add<SingleConfiguredFacet>
-        );
-    }
-
-    #[test]
-    fn explicit_facet_claims_its_slot() {
-        let maximum = SlotResolution::make(u8::MAX);
-        let sum: SlotResolution = SlotResolution::make(2) + FacetOffset(3);
-
-        assert_eq!(sum.raw(), 5);
-        assert_panics(move || maximum + FacetOffset(1));
-    }
-
-    #[test]
-    fn unclaimed_rhs_slot_keeps_the_root_facet() {
-        let zero = SlotResolution::make(0);
-        let difference: FacetResult = zero - FacetOffset(1);
-
-        assert_eq!(difference, FacetResult(u8::MAX));
-    }
-
-    #[test]
-    fn unclaimed_self_slot_keeps_the_root_facet() {
-        let maximum = SlotResolution::make(u8::MAX);
-        let one = SlotResolution::make(1);
-        let sum: FacetResult = maximum + one;
-
-        assert_eq!(sum, FacetResult(0));
-    }
-
-    #[test]
-    fn self_facet_claims_the_self_slot() {
-        let zero = SlotResolution::make(0);
-        let one = SlotResolution::make(1);
-        let difference: SlotSelfOutput = zero - one;
-
-        assert_eq!(difference, SlotSelfOutput(u8::MAX));
-    }
-
-    #[test]
-    fn distinct_facets_serve_different_operations_for_one_rhs() {
-        let value = DistinctFacetOperations::make(10);
-        let sum = value + FacetOffset(1);
-        let difference = value - FacetOffset(1);
-
-        assert_eq!(sum.raw(), 11);
-        assert_eq!(difference.raw(), 8);
-    }
-
-    #[test]
-    fn facets_dispatch_root_and_facet_friends_with_their_assignments() {
-        let maximum = FacetDispatchOperators::make(u8::MAX);
-        let by_facet = maximum + FacetWrapping(1);
-        let by_root = maximum + FacetOffset(1);
-        let by_self = maximum + FacetDispatchOperators::make(1);
-        let mut assigned = maximum;
-        assigned += FacetWrapping(1);
-        assigned += FacetOffset(1);
-        assigned += FacetDispatchOperators::make(1);
-
-        assert_eq!(by_facet.raw(), 0);
-        assert_eq!(by_root.raw(), 0);
-        assert_eq!(by_self.raw(), 0);
-        assert_eq!(assigned.raw(), 2);
-    }
-
-    #[test]
-    fn facet_producing_self_assigns_only_what_it_asks_for() {
-        let mut point = FacetAssignedPoint::make(u8::MAX);
-        point += FacetOffset(2);
-
-        assert_eq!(point.raw(), 1);
-        assert_not_impl!(FacetAssignedPoint: core::ops::SubAssign<FacetOffset>);
-        assert_not_impl!(
-            FacetAssignedPoint: core::ops::AddAssign<FacetAssignedPoint>
-        );
-    }
-
-    #[test]
-    fn facet_bitxor_slot_assigns_while_its_owner_assigns() {
-        let rhs = FacetBits(0b1010);
-        let mut value = FacetXorAssigned::make(0b1100);
-        value ^= rhs;
-
-        assert_eq!(value.raw(), 0b0110);
-    }
-
-    #[test]
-    fn facet_bitxor_slot_loses_its_assignment_with_the_flag() {
-        let rhs = FacetBits(0b1010);
-        let combined = FacetWithoutXorAssign::make(0b1100) ^ rhs;
-
-        assert_eq!(combined.raw(), 0b0110);
-        assert_not_impl!(
-            FacetWithoutXorAssign: core::ops::BitXorAssign<FacetBits>
-        );
-    }
-
-    #[test]
-    fn faceted_friendship_retains_make_and_rel_capabilities() {
-        let offset = FacetOffset(4);
-        let value = FacetedFriendship::of(offset);
-
-        assert_eq!(value.raw(), 4);
-        assert!(value == offset);
-        assert!(value < FacetOffset(5));
-    }
-}
-
-#[cfg(test)]
-mod output_types {
-    use super::*;
 
     #[test]
     fn produce_accepts_a_qualified_callback_and_generic_target() {

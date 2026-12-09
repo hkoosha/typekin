@@ -231,11 +231,6 @@ impl KonstFlags {
             .unwrap_or_else(fallback);
     }
 
-    /// The span of the first setting in `Konsts` order.
-    pub(crate) fn first_span(&self) -> Option<Span> {
-        return self.0.values().next().map(|(_, span)| *span);
-    }
-
     /// Layers `that` over these settings.
     pub(crate) fn extend(
         &mut self,
@@ -365,17 +360,6 @@ impl<F: Flag> FlagSettings<F> {
         flag: F,
     ) -> Option<(bool, Span)> {
         return self.flags.get(&flag).copied();
-    }
-
-    /// The explicit flags in name order.
-    pub(crate) fn flags_by_name(&self) -> Vec<(F, bool, Span)> {
-        let mut flags = self
-            .flags
-            .iter()
-            .map(|(flag, (value, span))| (*flag, *value, *span))
-            .collect::<Vec<_>>();
-        flags.sort_by_key(|(flag, ..)| flag.name());
-        return flags;
     }
 
     pub(crate) fn konsts(&self) -> &KonstFlags {

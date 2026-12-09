@@ -159,31 +159,10 @@ pub(crate) trait MkErr {
         return Err(self.errorful(msg));
     }
 
-    fn fail_combi<T>(
-        &self,
-        msg: impl Display,
-        spanned: impl MySpanned,
-        msg1: impl Display,
-    ) -> Result<T, Error> {
-        return Err(self.combine(msg, spanned, msg1));
-    }
-
     fn errorful(
         &self,
         msg: impl Display,
     ) -> Error;
-
-    fn combine(
-        &self,
-        msg0: impl Display,
-        spanned: impl MySpanned,
-        msg1: impl Display,
-    ) -> Error {
-        let mut lhs = self.errorful(msg0);
-        let rhs = spanned.errorful(msg1);
-        lhs.combine(rhs);
-        return lhs;
-    }
 }
 
 impl<U: MySpanned> MkErr for U {

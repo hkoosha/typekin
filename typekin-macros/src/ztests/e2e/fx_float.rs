@@ -81,11 +81,7 @@ pub(crate) fn offset_raw(offset: Offset) -> f64 {
 #[typekin::point(
     konst = none,
     produce = f64,
-    facet = point {
-        with = math_add,
-        friend = offset_raw(Offset) -> Math,
-        produce = Self,
-    },
+    friend = offset_raw(Offset) -> Math,
 )]
 pub struct Position(f64);
 

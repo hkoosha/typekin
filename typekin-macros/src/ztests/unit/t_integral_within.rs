@@ -107,17 +107,6 @@ mod diagnostics {
     }
 
     #[test]
-    fn facet_friend_is_rejected() {
-        let config = "facet = int { friend = _(Percent) -> Within }";
-        let error = error(config, "pub struct Byte(u16);");
-
-        assert_eq!(
-            error,
-            "facet friends only support `Math` and `Bit` capabilities"
-        );
-    }
-
-    #[test]
     fn float_target_is_rejected() {
         let config = "friend = _(u8) -> Within";
         let error = float_error(config);
@@ -499,18 +488,6 @@ mod typekin_diagnostics {
     }
 
     #[test]
-    fn facet_friend_is_rejected() {
-        let config = "facet = int { friend = typekin _(Small) -> Math }";
-        let error = error(config, SOURCE);
-
-        assert_eq!(
-            error,
-            "facet friends select operators; `typekin` changes how `Make` \
-            constructs, so declare it on the root friend"
-        );
-    }
-
-    #[test]
     fn conversion_path_named_typekin_is_no_marker() {
         let config = "friend = typekin::small(Small) -> Make";
         let expansion = expansion(config, SOURCE);
@@ -658,18 +635,6 @@ mod via {
         assert_eq!(
             error,
             "`Within` already reads the friend's domain; remove `typekin`"
-        );
-    }
-
-    #[test]
-    fn facet_friend_is_rejected() {
-        let config = "facet = int { friend = _(Reading) via Percent -> Math }";
-        let error = error(config, SOURCE);
-
-        assert_eq!(
-            error,
-            "facet friends select operators; `via` changes how `Make` \
-            constructs, so declare it on the root friend"
         );
     }
 

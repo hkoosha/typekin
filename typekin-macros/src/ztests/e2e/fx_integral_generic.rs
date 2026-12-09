@@ -137,12 +137,7 @@ pub(crate) struct OnlySelf;
 
 #[typekin::integral(
     profile = circular {},
-    facet = [
-        circular {
-            friend = Self::delta_raw(Tagged<T>) -> Math,
-            produce = Self,
-        },
-    ],
+    friend = Self::delta_raw(Tagged<T>) -> Math,
 )]
 pub(crate) struct WhereSelf<T>(u8)
 where
@@ -170,11 +165,6 @@ pub(crate) trait MakerSeal {}
 #[typekin::integral(
     profile = [circular, point],
     produce = Self::into_offset(_) -> Offset<'a, D, SPACE>,
-    facet = circular {
-        with = math_add,
-        friend = Self::offset_raw(Offset<'a, D, SPACE>) -> Math,
-        produce = Self,
-    },
 )]
 pub(crate) struct Point<'a, D: Direction, const SPACE: u8>(u32);
 
@@ -184,10 +174,6 @@ pub(crate) struct Offset<'a, D: Direction, const SPACE: u8>(i32);
 impl<'a, D: Direction, const SPACE: u8> Point<'a, D, SPACE> {
     fn into_offset(raw: u32) -> Offset<'a, D, SPACE> {
         return Offset::make(raw as i32);
-    }
-
-    fn offset_raw(offset: Offset<'a, D, SPACE>) -> u32 {
-        return offset.raw() as u32;
     }
 }
 
@@ -208,16 +194,12 @@ pub(crate) const STABLE_CHECKED: Checked<NotTraits> = match Checked::try_make(4)
 #[typekin::integral(
     konst = nightly,
     profile = circular {},
-    facet = [
-        circular {
-            friend = Tagged::raw(Tagged<T>) -> Math,
-        },
-    ],
+    friend = Tagged::raw(Tagged<T>) -> Math,
 )]
-pub(crate) struct ConstFacet<T>(u32);
+pub(crate) struct ConstFriend<T>(u32);
 
-pub(crate) const CONST_FACET_RESULT: ConstFacet<NotTraits> =
-    ConstFacet::make(u32::MAX)
+pub(crate) const CONST_FRIEND_RESULT: ConstFriend<NotTraits> =
+    ConstFriend::make(u32::MAX)
         + match Tagged::<NotTraits>::try_make(2) {
             Ok(value) => value,
             Err(_) => panic!("valid generic value rejected"),
@@ -260,11 +242,7 @@ pub(crate) trait TreeSeal {}
     tree = Lane { Inbound, Outbound },
     without = math_add,
     produce = Self::into_gap(_) -> Gap<L>,
-    facet = circular {
-        with = math_add,
-        produce = Self,
-        friend = Self::gap_raw(Gap<L>) -> Math,
-    },
+    friend = Self::gap_raw(Gap<L>) -> Math,
 )]
 pub(crate) struct Mark<L: Lane>(u32);
 
@@ -305,8 +283,8 @@ pub(crate) const OUTGOING_MODE: ModeTagged<{ Mode::Outgoing }> =
         Err(_) => panic!("valid generic value rejected"),
     };
 
-/// A sequence position without facets: typekin generates `-` between two
-/// positions, the caller adds and subtracts a shift by hand.
+/// A sequence position: typekin generates `-` between two positions, the
+/// caller adds and subtracts a shift by hand.
 #[typekin::integral(
     profile = [circular, point],
     tree = Flow { Upstream, Downstream },
