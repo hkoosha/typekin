@@ -210,6 +210,7 @@ mod __position {
             pub const fn make(it: f32) -> Position {
                 return Self::_or_panic(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> f32 {

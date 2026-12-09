@@ -156,11 +156,11 @@ and Serde `with` functions, and use it through `#[serde(with = "...")]` on every
 
 - `konst = none | stable | nightly`, default `stable`, the master only: `with = konst_*` is "unknown flag"
   (`FlagGrammar::konsts` is `None`). The surface is small, and integral's per-flag names would mostly not apply.
-- `stable`: `count`, `get`, `try_from_count`, `try_make`, the `checked_*` forms, and the errors' `message()` are
-  `const fn`, and the literal macro is generated. `nightly` adds `const impl` for the operators and their assignments,
-  `From<Self> for Duration`, and the friend protocol with `of` (`const trait`; a `Make` friend's conversion must then be
-  const, as `Duration`'s own is). Comparisons, `Rel` included, stay non-const: core's `Duration` comparisons are not
-  `const`, and the derives are structural.
+- `stable`: `count`, `raw` (named `get` until ADR 0058), `try_from_count`, `try_make`, the `checked_*` forms, and the
+  errors' `message()` are `const fn`, and the literal macro is generated. `nightly` adds `const impl` for the operators
+  and their assignments, `From<Self> for Duration`, and the friend protocol with `of` (`const trait`; a `Make` friend's
+  conversion must then be const, as `Duration`'s own is). Comparisons, `Rel` included, stay non-const: core's
+  `Duration` comparisons are not `const`, and the derives are structural.
 
 ### Unsupported keys
 

@@ -59,7 +59,7 @@ since a `String` cannot be built in one on stable (ADR 0053's literal macro is a
   `into_inner()` to the target's owner through a private trait the target declares in its scope (`TextOwnerInto`, one
   impl per owner): the same owner moves (`const` with the friendship), owned to owned and `&'static str` to owned
   convert with `From`, `Arc<str>` copies through `&str`. A source's owner is unknown at expansion, so every text
-  publishes `__TYPEKIN_TEXT_V1_OWNER`, and a `&'static str` target checks it in a `const _` item `cargo check`
+  publishes `TEXT_OWNER`, and a `&'static str` target checks it in a `const _` item `cargo check`
   evaluates: `Label: cannot borrow a `String` source for `'static`: Draft`. The impl for an owned source panics, which
   the check makes unreachable. Implied-validation skipping is unchanged.
 
@@ -73,7 +73,7 @@ since a `String` cannot be built in one on stable (ADR 0053's literal macro is a
 
 ## Consequences
 
-- Every text type publishes `__TYPEKIN_TEXT_V1_OWNER`, and a `String` text gains `FromStr` (`without = from_str` removes
+- Every text type publishes `TEXT_OWNER`, and a `String` text gains `FromStr` (`without = from_str` removes
   it); a consumer's own `FromStr` for a text type now conflicts.
 - A text with `typekin` friends names all four owners in its private `TextOwnerInto` impls, `Arc` included.
 - Hand-written `Text` impls implement `as_str` (and `TextString::as_string` for a `String`); generic code that edited

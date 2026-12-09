@@ -697,7 +697,7 @@ mod tests {
     #[test]
     fn niche_storage_rejects_a_hand_written_field_access() {
         let input = "domain = ..=100, storage = niche, \
-            get_raw = Self::raw_field, hide_in = none";
+            without = fn_or_panic, hide_in = none";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 

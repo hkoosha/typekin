@@ -335,7 +335,7 @@ mod tokens {
 
         assert!(
             expansion.contains(
-                "pub const __TYPEKIN_WITHIN_V1_FORM : :: core :: option :: \
+                "pub const WITHIN_FORM : :: core :: option :: \
                 Option < (u128 , & 'static [(u128 , bool , u128 , bool , \
                 u128)] ,) > = :: core :: option :: Option :: Some ((1u128 , & \
                 [(0u128 , false , 0u128 , false , 100u128)])) ;"
@@ -350,9 +350,7 @@ mod tokens {
         let expansion = expanded(config, "pub struct Index(usize);");
 
         assert_eq!(
-            expansion
-                .matches("pub const __TYPEKIN_WITHIN_V1_FORM")
-                .count(),
+            expansion.matches("pub const WITHIN_FORM").count(),
             3,
             "{config}: {expansion}"
         );
@@ -365,7 +363,7 @@ mod tokens {
 
         assert!(
             expansion.contains(
-                "pub const __TYPEKIN_WITHIN_V1_WHY : & 'static str = \
+                "pub const WITHIN_NO_FORM : & 'static str = \
                 \"the domain of Wide uses count_ones, which is opaque to \
                 subdomain proofs\" ;"
             ),
@@ -386,7 +384,7 @@ mod tokens {
         );
         assert!(
             expansion.contains(
-                "__TYPEKIN_WITHIN_V1_TABLE : :: core :: option :: Option < \
+                "WITHIN_TABLE : :: core :: option :: Option < \
                 [bool ; 256] > = :: core :: option :: Option :: Some ([true ; \
                 256]) ;"
             ),
@@ -401,7 +399,7 @@ mod tokens {
 
         assert!(
             expansion.contains(
-                "__TYPEKIN_WITHIN_V1_TABLE : :: core :: option :: Option < \
+                "WITHIN_TABLE : :: core :: option :: Option < \
                 [bool ; 256] > = :: core :: option :: Option :: None ;"
             ),
             "{config}: {expansion}"
@@ -414,11 +412,11 @@ mod tokens {
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
-            !expansion.contains("__TYPEKIN_WITHIN_V1_"),
+            !expansion.contains("const WITHIN_"),
             "{config}: {expansion}"
         );
         assert!(
-            !expansion.contains("__typekin_within_v1_raw"),
+            !expansion.contains("fn within_read"),
             "{config}: {expansion}"
         );
     }
@@ -712,7 +710,7 @@ mod via {
 
         assert!(
             expansion.contains(
-                "< Percent > :: __typekin_within_v1_raw (< Self as :: core :: \
+                "< Percent > :: raw (< Self as :: core :: \
                 convert :: Into < Percent >> :: into (self)) as u16"
             ),
             "{config}: {expansion}"
@@ -726,11 +724,11 @@ mod via {
         let expansion = expanded(config, SOURCE);
 
         assert!(
-            expansion.contains("< Percent > :: __TYPEKIN_WITHIN_V1_FORM"),
+            expansion.contains("< Percent > :: WITHIN_FORM"),
             "{config}: {expansion}"
         );
         assert!(
-            !expansion.contains("< Reading > :: __TYPEKIN_WITHIN_V1"),
+            !expansion.contains("< Reading > :: WITHIN_"),
             "{config}: {expansion}"
         );
     }

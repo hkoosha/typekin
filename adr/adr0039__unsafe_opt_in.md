@@ -31,7 +31,7 @@ default (amendment below); "the opt-in" below means `unsafe_code = allow`, now t
 
   | Form | Where | Replaces |
   | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-  | U1 `assert_unchecked(fact)` on every `raw()`/`get_raw` read; pure facts only: the hull, single excluded values, `mul(2^k)` | every validated integer wrapper | enum storage's role for LLVM (ADR 0038), at any hull size; enum storage remains only for niches |
+  | U1 `assert_unchecked(fact)` on every `raw()` read; pure facts only: the hull, single excluded values, `mul(2^k)` | every validated integer wrapper | enum storage's role for LLVM (ADR 0038), at any hull size; enum storage remains only for niches |
   | U2 `NonZero::new_unchecked` | construction after validation, or of a proven result | the safe constructor's zero test (`storage_expression`) |
   | U3 `unchecked_add`/`sub`/`mul`/`shl`/`shr` | operations proven free of overflow, shift amounts proven < BITS | `wrapping_*`; adds no-wrap facts |
   | U4 `assert_unchecked` before signed `/` and `%` | divisor proven ≠ 0 and `(MIN, -1)` proven impossible | rustc's class-A tests, which no safe form removes |

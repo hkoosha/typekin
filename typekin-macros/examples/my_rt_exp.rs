@@ -133,6 +133,7 @@ mod __port {
             {
                 return <T as Make>::try_make(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
@@ -715,6 +716,7 @@ mod __count {
             pub const fn make(it: u32) -> Count {
                 return Self::_or_panic(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
@@ -794,29 +796,38 @@ mod __count {
             pub(self) const fn _try_make(it: u32) -> Result<Self, u32> {
                 return Ok(Self::_or_panic(it));
             }
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u32::BITS);
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_FORM: Option<(
+            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
+            #[doc = r" proofs."]
+            pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
+            #[doc = r" The values this type can hold, for typekin's proofs:"]
+            #[doc = r" `Some((modulus, pieces))`, each piece"]
+            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
+            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
+            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
+            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
+            #[doc = r" says why. Per pointer width where they differ."]
+            pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 0u128, false, 4294967295u128)]));
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "";
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
-            #[doc(hidden)]
+            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
+            pub const WITHIN_NO_FORM: &'static str = "";
+            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
+            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
+            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
+            #[doc = r" validation cannot run in a constant."]
+            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
+            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
+            #[doc = r" outside the domain: proofs that trust the published values"]
+            #[doc = r" refuse this type."]
+            pub const WITHIN_LAX: bool = false;
+            #[doc = r" `value` as this type, `None` where validation rejects it,"]
+            #[doc = r" for typekin types that store this one (packed records)."]
+            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
+            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
-            pub const fn __typekin_within_v1_raw(self) -> u32 {
-                return self.0;
-            }
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn __typekin_within_v1_read(value: u32) -> Option<Self> {
+            pub const fn within_read(value: u32) -> Option<Self> {
                 return Some(Self(value));
             }
             #[must_use]
@@ -2144,6 +2155,7 @@ mod __retries {
             {
                 return <T as Make>::try_make(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -2392,17 +2404,27 @@ mod __retries {
                     }
                 });
             }
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_FORM: Option<(
+            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
+            #[doc = r" proofs."]
+            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
+            #[doc = r" The values this type can hold, for typekin's proofs:"]
+            #[doc = r" `Some((modulus, pieces))`, each piece"]
+            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
+            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
+            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
+            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
+            #[doc = r" says why. Per pointer width where they differ."]
+            pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 1u128, false, 10u128)]));
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "";
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = {
+            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
+            pub const WITHIN_NO_FORM: &'static str = "";
+            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
+            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
+            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
+            #[doc = r" validation cannot run in a constant."]
+            pub const WITHIN_TABLE: Option<[bool; 256]> = {
                 let mut table = [false; 256];
                 let mut index = 0;
                 while index < 256 {
@@ -2412,19 +2434,18 @@ mod __retries {
                 }
                 Some(table)
             };
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn __typekin_within_v1_raw(self) -> u8 {
-                return self.0 as u8;
-            }
-            #[doc(hidden)]
+            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
+            #[doc = r" outside the domain: proofs that trust the published values"]
+            #[doc = r" refuse this type."]
+            pub const WITHIN_LAX: bool = false;
+            #[doc = r" `value` as this type, `None` where validation rejects it,"]
+            #[doc = r" for typekin types that store this one (packed records)."]
+            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
+            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
+            pub const fn within_read(value: u8) -> Option<Self> {
                 if (value >= 1) & (value <= 10) {
                     if let Some(value) =
                         __RetriesStorage::__typekin_store(value)
@@ -2958,6 +2979,7 @@ mod __ticket {
             {
                 return <T as Make>::try_make(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -3214,17 +3236,27 @@ mod __ticket {
                     }
                 });
             }
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_FORM: Option<(
+            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
+            #[doc = r" proofs."]
+            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
+            #[doc = r" The values this type can hold, for typekin's proofs:"]
+            #[doc = r" `Some((modulus, pieces))`, each piece"]
+            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
+            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
+            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
+            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
+            #[doc = r" says why. Per pointer width where they differ."]
+            pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 1u128, false, 3u128)]));
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "";
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = {
+            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
+            pub const WITHIN_NO_FORM: &'static str = "";
+            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
+            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
+            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
+            #[doc = r" validation cannot run in a constant."]
+            pub const WITHIN_TABLE: Option<[bool; 256]> = {
                 let mut table = [false; 256];
                 let mut index = 0;
                 while index < 256 {
@@ -3234,19 +3266,18 @@ mod __ticket {
                 }
                 Some(table)
             };
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn __typekin_within_v1_raw(self) -> u8 {
-                return self.0 as u8;
-            }
-            #[doc(hidden)]
+            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
+            #[doc = r" outside the domain: proofs that trust the published values"]
+            #[doc = r" refuse this type."]
+            pub const WITHIN_LAX: bool = false;
+            #[doc = r" `value` as this type, `None` where validation rejects it,"]
+            #[doc = r" for typekin types that store this one (packed records)."]
+            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
+            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
+            pub const fn within_read(value: u8) -> Option<Self> {
                 if (value >= 1) & (value <= 3) {
                     if let Some(value) = __TicketStorage::__typekin_store(value)
                     {
@@ -3806,6 +3837,7 @@ mod __share {
             {
                 return <T as Make>::try_make(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> f64 {
@@ -4950,6 +4982,12 @@ mod __tag {
             pub fn into_inner(self) -> String {
                 return self.0;
             }
+            #[doc = r" The text."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn raw(&self) -> &str {
+                return self.0.as_str();
+            }
         }
         impl Tag {
             #[doc = r" The literal macro's check: `value`'s proof when"]
@@ -5139,19 +5177,25 @@ mod __tag {
             }
         }
         impl Tag {
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_VALUES: Option<
-                &'static [&'static str],
-            > = None;
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_LAX: bool = false;
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_LENGTH: (usize, usize) = (1, 8);
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_CHARS: &'static [(u32, u32)] =
-                &[(0x0, 0x10FFFF)];
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
+            #[doc = r" The literals this type admits, for `typekin` friends of"]
+            #[doc = r" other text types; `None` without a literal `domain` or"]
+            #[doc = r" under `enforcement = lax`."]
+            pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
+            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
+            #[doc = r" texts outside the validation: `typekin` friends then"]
+            #[doc = r" refuse this type."]
+            pub const TEXT_LAX: bool = false;
+            #[doc = r" The least and greatest byte length of this type's"]
+            #[doc = r" texts, for `typekin` friends; every length without"]
+            #[doc = r" `len` or under `lax`."]
+            pub const TEXT_LENGTH: (usize, usize) = (1, 8);
+            #[doc = r" The characters this type's texts hold, as sorted"]
+            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
+            #[doc = r" every character without character constraints or under"]
+            #[doc = r" `lax`."]
+            pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
+            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
+            pub const TEXT_OWNER: u8 = 0u8;
         }
     };
 }
@@ -5240,7 +5284,7 @@ mod __window {
             #[doc = r" The `Duration`."]
             #[must_use]
             #[inline(always)]
-            pub const fn get(self) -> Duration {
+            pub const fn raw(self) -> Duration {
                 return self.0;
             }
             #[doc = " The duration of `count` secs, when the domain admits the count."]
@@ -5426,9 +5470,10 @@ mod __uid {
             pub const fn bytes(&self) -> &[u8; 4] {
                 return &self.0;
             }
+            #[doc = r" The bytes."]
             #[must_use]
             #[inline(always)]
-            pub const fn to_bytes(self) -> [u8; 4] {
+            pub const fn raw(self) -> [u8; 4] {
                 return self.0;
             }
         }
@@ -5816,6 +5861,7 @@ mod __perm {
             pub const fn make(it: u8) -> PermValue {
                 return Self::_or_panic(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -5925,30 +5971,38 @@ mod __perm {
             pub(self) const fn _try_make(it: u8) -> Result<Self, u8> {
                 return Ok(Self::_or_panic(it));
             }
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_FORM: Option<(
+            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
+            #[doc = r" proofs."]
+            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
+            #[doc = r" The values this type can hold, for typekin's proofs:"]
+            #[doc = r" `Some((modulus, pieces))`, each piece"]
+            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
+            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
+            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
+            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
+            #[doc = r" says why. Per pointer width where they differ."]
+            pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 0u128, false, 255u128)]));
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "";
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> =
-                Some([true; 256]);
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
-            #[doc(hidden)]
+            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
+            pub const WITHIN_NO_FORM: &'static str = "";
+            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
+            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
+            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
+            #[doc = r" validation cannot run in a constant."]
+            pub const WITHIN_TABLE: Option<[bool; 256]> = Some([true; 256]);
+            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
+            #[doc = r" outside the domain: proofs that trust the published values"]
+            #[doc = r" refuse this type."]
+            pub const WITHIN_LAX: bool = false;
+            #[doc = r" `value` as this type, `None` where validation rejects it,"]
+            #[doc = r" for typekin types that store this one (packed records)."]
+            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
+            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
-            pub const fn __typekin_within_v1_raw(self) -> u8 {
-                return self.0;
-            }
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
+            pub const fn within_read(value: u8) -> Option<Self> {
                 return Some(Self(value));
             }
             #[must_use]
@@ -7304,6 +7358,7 @@ mod __frame {
             }
         }
         impl Frame {
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -7331,17 +7386,27 @@ mod __frame {
                     )
                 };
             }
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_FORM: Option<(
+            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
+            #[doc = r" proofs."]
+            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
+            #[doc = r" The values this type can hold, for typekin's proofs:"]
+            #[doc = r" `Some((modulus, pieces))`, each piece"]
+            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
+            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
+            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
+            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
+            #[doc = r" says why. Per pointer width where they differ."]
+            pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = None;
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "Frame is a packed record, whose validation of unclaimed bits and fields is opaque to subdomain proofs";
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = {
+            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
+            pub const WITHIN_NO_FORM: &'static str = "Frame is a packed record, whose validation of unclaimed bits and fields is opaque to subdomain proofs";
+            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
+            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
+            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
+            #[doc = r" validation cannot run in a constant."]
+            pub const WITHIN_TABLE: Option<[bool; 256]> = {
                 let mut table = [false; 256];
                 let mut index = 0;
                 while index < 256 {
@@ -7351,18 +7416,17 @@ mod __frame {
                 }
                 Some(table)
             };
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
-            #[doc(hidden)]
+            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
+            #[doc = r" outside the domain: proofs that trust the published values"]
+            #[doc = r" refuse this type."]
+            pub const WITHIN_LAX: bool = false;
+            #[doc = r" `value` as this type, `None` where validation rejects it,"]
+            #[doc = r" for typekin types that store this one (packed records)."]
+            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
+            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
-            pub const fn __typekin_within_v1_raw(self) -> u8 {
-                return self.0;
-            }
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
+            pub const fn within_read(value: u8) -> Option<Self> {
                 return if __typekin_packed_valid(value) {
                     Some(Self(value))
                 }
@@ -7539,7 +7603,7 @@ fn main() {
         0xef,
     ]);
     assert_eq!(uid.to_string(), "deadbeef");
-    assert_eq!(Uid::decode("DEADBEEF"), Ok(uid.to_bytes()));
+    assert_eq!(Uid::decode("DEADBEEF"), Ok(uid.raw()));
 
     let perms = Perm::Read | Perm::Exec;
     assert_eq!(perms.to_string(), "Read | Exec");

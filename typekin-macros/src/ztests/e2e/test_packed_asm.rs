@@ -15,8 +15,18 @@ mod tests {
     }
 
     #[test]
+    fn optimized_packed_make_not_longer_level1() {
+        assert_not_longer(&PACKED, OptLevel::O1, PACKED_MAKE_OPERATIONS);
+    }
+
+    #[test]
     fn optimized_packed_asm_level2() {
         assert_ok(&PACKED, OptLevel::O2, Expect::Match, PACKED_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_packed_make_asm_level2() {
+        assert_ok(&PACKED, OptLevel::O2, Expect::Match, PACKED_MAKE_OPERATIONS);
     }
 
     #[test]
@@ -25,8 +35,18 @@ mod tests {
     }
 
     #[test]
+    fn optimized_packed_make_asm_level3() {
+        assert_ok(&PACKED, OptLevel::O3, Expect::Match, PACKED_MAKE_OPERATIONS);
+    }
+
+    #[test]
     fn optimized_packed_asm_level_s() {
         assert_ok(&PACKED, OptLevel::Os, Expect::Match, PACKED_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_packed_make_not_longer_level_s() {
+        assert_not_longer(&PACKED, OptLevel::Os, PACKED_MAKE_OPERATIONS);
     }
 
     #[test]
@@ -47,6 +67,11 @@ mod opt_level_z {
     #[test]
     fn optimized_packed_asm_level_z() {
         assert_ok(&PACKED, OptLevel::Oz, Expect::Match, PACKED_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_packed_make_not_longer_level_z() {
+        assert_not_longer(&PACKED, OptLevel::Oz, PACKED_MAKE_OPERATIONS);
     }
 
     #[test]

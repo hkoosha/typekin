@@ -674,11 +674,11 @@ mod tokens {
             "{expansion}",
         );
         assert!(
-            expansion.contains("< PageId > :: __TYPEKIN_WITHIN_V1_RAW ;"),
+            expansion.contains("< PageId > :: WITHIN_RAW ;"),
             "{expansion}",
         );
         assert!(
-            expansion.contains("< StateValue > :: __TYPEKIN_WITHIN_V1_RAW ;"),
+            expansion.contains("< StateValue > :: WITHIN_RAW ;"),
             "{expansion}",
         );
     }

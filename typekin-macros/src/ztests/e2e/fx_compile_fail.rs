@@ -524,7 +524,7 @@ pub struct Spread(u64);
 /// `without = within_source` withholds the constants a target reads.
 pub(crate) const WITHIN_UNPUBLISHED_SOURCE: Rejection = Rejection {
     name: "within_needs_the_source_constants",
-    expected: "no associated function or constant named `__",
+    expected: "no associated function or constant named `WITHIN_",
     source: r#"
 #[typekin::integral(domain = ..=100, without = within_source)]
 pub struct Percent(u8);
@@ -573,7 +573,7 @@ pub struct Positive(u16);
 /// A `typekin` friend that is no typekin type has no published domain.
 pub(crate) const TYPEKIN_FRIEND_UNPUBLISHED: Rejection = Rejection {
     name: "typekin_friend_needs_the_source_constants",
-    expected: "named `__TYPEKIN_WITHIN_V1_",
+    expected: "named `WITHIN_",
     source: r#"
 pub struct Plain(u8);
 

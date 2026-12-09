@@ -99,7 +99,7 @@ mod __timeout {
                 <super::Timeout as serde::Deserialize<'de>>::deserialize(
                     deserializer,
                 )?;
-            return Ok(super::Timeout::get(value));
+            return Ok(super::Timeout::raw(value));
         }
         #[doc = r" The same format for an `Option<Duration>`."]
         pub mod option {
@@ -133,7 +133,7 @@ mod __timeout {
                         'de,
                     >>::deserialize(deserializer)?;
                 return Ok(match value {
-                    Some(value) => Some(super::super::Timeout::get(value)),
+                    Some(value) => Some(super::super::Timeout::raw(value)),
                     None => None,
                 });
             }
@@ -205,7 +205,7 @@ mod __timeout {
             #[doc = r" The `Duration`."]
             #[must_use]
             #[inline(always)]
-            pub const fn get(self) -> Duration {
+            pub const fn raw(self) -> Duration {
                 return self.0;
             }
             #[doc = " The duration of `count` millis, when the domain admits the count."]
@@ -621,7 +621,7 @@ mod __expiry {
             #[doc = r" The `Duration`."]
             #[must_use]
             #[inline(always)]
-            pub const fn get(self) -> Duration {
+            pub const fn raw(self) -> Duration {
                 return self.0;
             }
             #[doc = " The duration of `count` secs, when the domain admits the count."]
@@ -694,7 +694,7 @@ pub use __expiry::expiry;
 fn main() {
     let timeout = Timeout::try_from_count(500).unwrap();
     let duration: Duration = timeout.into();
-    assert_eq!(duration, timeout.get());
+    assert_eq!(duration, timeout.raw());
     assert_eq!(timeout.count(), 500);
     println!("timeout: {timeout} ms, {timeout:?}");
 
@@ -718,7 +718,7 @@ fn main() {
         Expiry::try_from_count(86_401).is_err()
     );
 
-    assert_eq!(Timeout::MIN.get(), Duration::from_millis(1));
+    assert_eq!(Timeout::MIN.raw(), Duration::from_millis(1));
     assert_eq!(Timeout::MAX.count(), 300_000);
     assert_eq!(Timeout::DOMAIN, "1..=300_000");
     let clamped = Timeout::from_count_clamped(400_000);

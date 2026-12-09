@@ -483,6 +483,7 @@ mod __meters {
             pub const fn make(it: f64) -> Meters {
                 return Self::_or_panic(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> f64 {

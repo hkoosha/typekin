@@ -205,9 +205,10 @@ mod __device_uid {
             pub const fn bytes(&self) -> &[u8; 12] {
                 return &self.0;
             }
+            #[doc = r" The bytes."]
             #[must_use]
             #[inline(always)]
-            pub const fn to_bytes(self) -> [u8; 12] {
+            pub const fn raw(self) -> [u8; 12] {
                 return self.0;
             }
         }
@@ -539,9 +540,10 @@ mod __mac {
             pub const fn bytes(&self) -> &[u8; 6] {
                 return &self.0;
             }
+            #[doc = r" The bytes."]
             #[must_use]
             #[inline(always)]
-            pub const fn to_bytes(self) -> [u8; 6] {
+            pub const fn raw(self) -> [u8; 6] {
                 return self.0;
             }
         }

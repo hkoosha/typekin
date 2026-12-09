@@ -38,7 +38,7 @@ and a typekin wrapper's API domain through the `Within` constants it publishes (
   - the target's accepted validation (its raw type without a domain), decided at expansion; a single value is allowed
     (everything maps onto it);
   - a primitive source's whole type, at expansion;
-  - a wrapper source's published API form (`__TYPEKIN_WITHIN_V1_FORM`) at the compiled width, in an associated constant
+  - a wrapper source's published API form (`WITHIN_FORM`) at the compiled width, in an associated constant
     `__TYPEKIN_RESCALE_{n}` that also holds the target's hull. It fails to compile, in ADR 0035's format, where the
     source publishes no form (`lax`, callbacks, …: its own reason), has holes, or holds a single value (no scale):
     `cannot rescale Sparse onto Percent: the domain of Sparse is not one interval`. Non-generic targets force it during

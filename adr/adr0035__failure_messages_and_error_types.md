@@ -165,7 +165,7 @@ words had to be escaped wherever a message was embedded in a quoted log or JSON 
   `Loose uses enforcement = lax and publishes no domain; remove typekin`). A packed field that does not fit appends the
   value after the bits it needs (`…: value needs more than 6 bits: 64`), and a proof that cannot run appends its reason
   (`cannot prove Wide within Narrow: the domain of Wide uses …`). A `Within` refutation's verdict is the target's
-  validation as its own messages write it (`value rejected by not_seven: 7`). The published `__TYPEKIN_WITHIN_V1_WHY`
+  validation as its own messages write it (`value rejected by not_seven: 7`). The published `WITHIN_NO_FORM`
   reasons use the same wording, and so do the expansion-time refutations of primitive `Within` sources, which run the
   same proof (2026-11-29, a follow-up to the first implementation, which had left proofs in their diagnostic style).
 

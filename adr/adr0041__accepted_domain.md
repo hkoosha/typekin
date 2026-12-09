@@ -32,7 +32,7 @@ proof then changes with it.
 
   | Domain | Decides |
   | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `domain` | the published `__TYPEKIN_WITHIN_V1_*` form and 8-bit table, the bounds of the lossless conversions (`Maker::held`), what `prove = [...]` checks, the "Cannot fail validation" doc lines |
+  | `domain` | the published `WITHIN_*` form and 8-bit table, the bounds of the lossless conversions (`Maker::held`), what `prove = [...]` checks, the "Cannot fail validation" doc lines |
   | `refine` | every ingress and result validation (`try_make`, `of`, parsing, Serde, literal macros, operators), failure messages, closure proofs that choose `_proven` or remove checks (`check_free`), `NonZero` inference, enum and narrow storage hulls, U1's assumed hull, `FIRST`, `next`, `successor_closed`, the target side of `Within` and `typekin` friends |
 
   In code, `ValidationCfg`'s accessors (`resolved`, `emit`, `form`, `domain_text`, `verdict`, the zero probes) describe

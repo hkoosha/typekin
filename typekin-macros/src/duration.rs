@@ -390,8 +390,8 @@ pub(crate) enum DurationName {
     TryOfFn,
     /// `count`: the count of units.
     CountFn,
-    /// `get`: the `Duration`.
-    GetFn,
+    /// `raw`: the `Duration`, under this name on every duration.
+    RawFn,
     /// `try_from_count`: validated construction from a count.
     TryFromCountFn,
     /// `try_make`: validated construction from a `Duration`.
@@ -444,7 +444,7 @@ impl NameKey for DurationName {
             Self::OfFn => "of".to_string(),
             Self::TryOfFn => "try_of".to_string(),
             Self::CountFn => "count".to_string(),
-            Self::GetFn => "get".to_string(),
+            Self::RawFn => "raw".to_string(),
             Self::TryFromCountFn => "try_from_count".to_string(),
             Self::TryMakeFn => "try_make".to_string(),
             Self::FromCountClampedFn => "from_count_clamped".to_string(),
@@ -992,12 +992,12 @@ impl DurationMaker {
         };
     }
 
-    /// `count`, `get`, `try_from_count`, and `try_make`.
+    /// `count`, `raw`, `try_from_count`, and `try_make`.
     fn make_core(&self) -> TokenStream {
         let ty = &self.ty;
         let konst = Konst::konst(self.cfg.konst_value());
         let count_fn = self.names.get(DurationName::CountFn);
-        let get = self.names.get(DurationName::GetFn);
+        let raw_fn = self.names.get(DurationName::RawFn);
         let try_from_count = self.names.get(DurationName::TryFromCountFn);
         let try_make = self.names.get(DurationName::TryMakeFn);
         let unit = self.unit.name();
@@ -1028,7 +1028,7 @@ impl DurationMaker {
                 /// The `Duration`.
                 #must_use
                 #[inline(always)]
-                pub #konst fn #get(self) -> ::core::time::Duration {
+                pub #konst fn #raw_fn(self) -> ::core::time::Duration {
                     return self.0;
                 }
 
@@ -1817,7 +1817,7 @@ impl DurationMaker {
         let module = self.names.get(DurationName::SerdeModule);
         let option = self.names.get(DurationName::SerdeOption);
         let checked = self.names.get(DurationName::SerdeChecked);
-        let get = self.names.get(DurationName::GetFn);
+        let raw_fn = self.names.get(DurationName::RawFn);
         let value = quote! { value };
         let count = quote! { count };
         let checks = self.checks(&value, |rejection| {
@@ -1883,7 +1883,7 @@ impl DurationMaker {
                         <super::#ty as ::serde::Deserialize<'de>>::deserialize(
                             deserializer,
                         )?;
-                    return ::core::result::Result::Ok(super::#ty::#get(value));
+                    return ::core::result::Result::Ok(super::#ty::#raw_fn(value));
                 }
 
                 /// The same format for an `Option<Duration>`.
@@ -1929,7 +1929,7 @@ impl DurationMaker {
                         return ::core::result::Result::Ok(match value {
                             ::core::option::Option::Some(value) => {
                                 ::core::option::Option::Some(
-                                    super::super::#ty::#get(value),
+                                    super::super::#ty::#raw_fn(value),
                                 )
                             }
                             ::core::option::Option::None => {

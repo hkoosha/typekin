@@ -61,7 +61,6 @@ mod ztests;
 ///   `conversion(Source) -> CAPABILITY | [CAPABILITY, ...]`, or
 ///   `[typekin] _(Source) [via Type] -> ...`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
-/// - `get_raw = PATH`
 /// - `produce = CALLBACK(_) -> Type`: operators output `CALLBACK(raw)`, the
 ///   raw result, computed with the slot's arithmetic but never validated as
 ///   `Self` (a point's difference need not be a position); the target
@@ -103,7 +102,9 @@ mod ztests;
 /// `__` plus the snake-cased type name (`hide_in = MODULE` picks the name) and
 /// are re-exported at the call site, so the tuple constructor and a private
 /// field stay unreachable even from the defining module. `hide_in = none`
-/// disables this; `get_raw` and a custom `_or_panic` require it.
+/// disables this; a custom `_or_panic` requires it.
+///
+/// Every wrapper has `raw()`, under that name: its value as the primitive.
 ///
 /// `panic_at` says what generated code may still panic on: `anything` (the
 /// default), `arithmetic` (only Rust's division by zero and overflow),
@@ -286,9 +287,11 @@ mod ztests;
 /// a bitflag value type, or a primitive integer) lies in the domain; a
 /// failed proof is a compile error naming a counterexample. `Within` implies
 /// `Make`, converts through the source's raw value, and takes no explicit
-/// conversion. Sources publish what the proofreads unless
-/// `without = within_source`; generic targets prove where they are
-/// instantiated, so `cargo build` reports their failures.
+/// conversion. Sources publish what the proof reads (`WITHIN_RAW`,
+/// `WITHIN_FORM`, `WITHIN_NO_FORM`, `WITHIN_TABLE`, `WITHIN_LAX`, and
+/// `within_read`, documented on each type) unless `without = within_source`;
+/// generic targets prove where they are instantiated, so `cargo build`
+/// reports their failures.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=100)]
@@ -1264,9 +1267,10 @@ pub fn packed(
 ///
 /// The field type decides what the text holds and what it can do. Every
 /// owner validates the same way and has `try_make(owner)`, `into_inner`,
-/// `as_str`, `as_bytes`, `len`, `is_empty`, `Deref<Target = str>`,
-/// `AsRef<str>`, `Borrow<str>`, `Display`, `Debug`, `Eq`, `Ord`, `Hash`,
-/// `Clone`, Serde's `Serialize`, friends, and the literal macro.
+/// `raw` (`&str`, or a `&'static str` text's `&'static str`), `as_str`,
+/// `as_bytes`, `len`, `is_empty`, `Deref<Target = str>`, `AsRef<str>`,
+/// `Borrow<str>`, `Display`, `Debug`, `Eq`, `Ord`, `Hash`, `Clone`, Serde's
+/// `Serialize`, friends, and the literal macro.
 ///
 /// - `String`: everything else below, including `capacity`, `into_bytes`,
 ///   `map`, `+`, and the checked edits (`try_push` … `try_pop`).
@@ -1606,7 +1610,7 @@ pub fn text(
 /// `try_from_bytes(bytes)` and `TryFrom<[u8; N]>` validate and return the
 /// rejected bytes, or `Name::Invalid(bytes)` with `error = Name`, an enum
 /// as large as the bytes. `bytes()`
-/// borrows the array, `to_bytes()` and `From<Type> for [u8; N]` return it,
+/// borrows the array, `raw()` and `From<Type> for [u8; N]` return it,
 /// and `AsRef<[u8]>` views it. Under the default `konst = stable` the
 /// inherent functions are `const`, so `valid` callbacks must be `const fn`
 /// (`konst = none` drops that); `konst = nightly` also derives `Clone` and
@@ -1709,7 +1713,7 @@ pub fn bytes(
 ///   `fn_from_count_clamped` (on by default)
 /// - `hide_in = MODULE | none`
 ///
-/// The type holds its `Duration`, so `get()` and `From<Self> for Duration`
+/// The type holds its `Duration`, so `raw()` and `From<Self> for Duration`
 /// are free; `count()` is the number of units it holds. `try_from_count(u64)`
 /// and `try_make(Duration)` validate: `try_make` rejects a duration that is
 /// no whole number of units (never rounding) and, below a second, one whose
@@ -1793,7 +1797,7 @@ pub fn bytes(
 /// (`PartialEq` and `PartialOrd`); `_(Duration) -> Rel` also compares a
 /// `Duration` on the left.
 ///
-/// `konst = stable` (the default) makes `count`, `get`, `try_from_count`,
+/// `konst = stable` (the default) makes `count`, `raw`, `try_from_count`,
 /// `try_make`, and the `checked_*` forms `const`, and generates the literal
 /// macro (`timeout!(500)`, a compile-time checked count) where the count is
 /// validated. `nightly` also makes the operators, `From<Self> for Duration`,

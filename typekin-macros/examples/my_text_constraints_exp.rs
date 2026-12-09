@@ -244,6 +244,12 @@ mod __display_name {
             pub fn into_inner(self) -> String {
                 return self.0;
             }
+            #[doc = r" The text."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn raw(&self) -> &str {
+                return self.0.as_str();
+            }
         }
         impl DisplayName {
             #[doc = r" The literal macro's check: `value`'s proof when"]
@@ -535,16 +541,23 @@ mod __display_name {
             }
         }
         impl DisplayName {
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_VALUES: Option<
-                &'static [&'static str],
-            > = None;
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_LAX: bool = false;
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_LENGTH: (usize, usize) = (3, 30);
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_CHARS: &'static [(u32, u32)] = &[
+            #[doc = r" The literals this type admits, for `typekin` friends of"]
+            #[doc = r" other text types; `None` without a literal `domain` or"]
+            #[doc = r" under `enforcement = lax`."]
+            pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
+            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
+            #[doc = r" texts outside the validation: `typekin` friends then"]
+            #[doc = r" refuse this type."]
+            pub const TEXT_LAX: bool = false;
+            #[doc = r" The least and greatest byte length of this type's"]
+            #[doc = r" texts, for `typekin` friends; every length without"]
+            #[doc = r" `len` or under `lax`."]
+            pub const TEXT_LENGTH: (usize, usize) = (3, 30);
+            #[doc = r" The characters this type's texts hold, as sorted"]
+            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
+            #[doc = r" every character without character constraints or under"]
+            #[doc = r" `lax`."]
+            pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x20, 0x20),
                 (0x2D, 0x2D),
                 (0x30, 0x39),
@@ -552,8 +565,8 @@ mod __display_name {
                 (0x5F, 0x5F),
                 (0x61, 0x7A),
             ];
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
+            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
+            pub const TEXT_OWNER: u8 = 0u8;
         }
     };
 }
@@ -739,6 +752,12 @@ mod __tool_id {
             #[inline(always)]
             pub fn into_inner(self) -> String {
                 return self.0;
+            }
+            #[doc = r" The text."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn raw(&self) -> &str {
+                return self.0.as_str();
             }
         }
         impl ToolId {
@@ -1026,23 +1045,29 @@ mod __tool_id {
             }
         }
         impl ToolId {
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_VALUES: Option<
-                &'static [&'static str],
-            > = None;
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_LAX: bool = false;
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_LENGTH: (usize, usize) =
-                (1, usize::MAX);
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_CHARS: &'static [(u32, u32)] = &[
+            #[doc = r" The literals this type admits, for `typekin` friends of"]
+            #[doc = r" other text types; `None` without a literal `domain` or"]
+            #[doc = r" under `enforcement = lax`."]
+            pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
+            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
+            #[doc = r" texts outside the validation: `typekin` friends then"]
+            #[doc = r" refuse this type."]
+            pub const TEXT_LAX: bool = false;
+            #[doc = r" The least and greatest byte length of this type's"]
+            #[doc = r" texts, for `typekin` friends; every length without"]
+            #[doc = r" `len` or under `lax`."]
+            pub const TEXT_LENGTH: (usize, usize) = (1, usize::MAX);
+            #[doc = r" The characters this type's texts hold, as sorted"]
+            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
+            #[doc = r" every character without character constraints or under"]
+            #[doc = r" `lax`."]
+            pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x21, 0x21),
                 (0x23, 0x2E),
                 (0x30, 0x7E),
             ];
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
+            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
+            pub const TEXT_OWNER: u8 = 0u8;
         }
     };
 }
@@ -1182,6 +1207,12 @@ mod __field_value {
             #[inline(always)]
             pub fn into_inner(self) -> String {
                 return self.0;
+            }
+            #[doc = r" The text."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn raw(&self) -> &str {
+                return self.0.as_str();
             }
         }
         impl FieldValue {
@@ -1470,24 +1501,30 @@ mod __field_value {
             }
         }
         impl FieldValue {
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_VALUES: Option<
-                &'static [&'static str],
-            > = None;
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_LAX: bool = false;
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_LENGTH: (usize, usize) =
-                (0, usize::MAX);
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_CHARS: &'static [(u32, u32)] = &[
+            #[doc = r" The literals this type admits, for `typekin` friends of"]
+            #[doc = r" other text types; `None` without a literal `domain` or"]
+            #[doc = r" under `enforcement = lax`."]
+            pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
+            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
+            #[doc = r" texts outside the validation: `typekin` friends then"]
+            #[doc = r" refuse this type."]
+            pub const TEXT_LAX: bool = false;
+            #[doc = r" The least and greatest byte length of this type's"]
+            #[doc = r" texts, for `typekin` friends; every length without"]
+            #[doc = r" `len` or under `lax`."]
+            pub const TEXT_LENGTH: (usize, usize) = (0, usize::MAX);
+            #[doc = r" The characters this type's texts hold, as sorted"]
+            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
+            #[doc = r" every character without character constraints or under"]
+            #[doc = r" `lax`."]
+            pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x9, 0x9),
                 (0x20, 0x40),
                 (0x5B, 0x7E),
                 (0x80, 0x10FFFF),
             ];
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
+            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
+            pub const TEXT_OWNER: u8 = 0u8;
         }
     };
 }
@@ -1674,6 +1711,12 @@ mod __label {
             #[inline(always)]
             pub fn into_inner(self) -> String {
                 return self.0;
+            }
+            #[doc = r" The text."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn raw(&self) -> &str {
+                return self.0.as_str();
             }
         }
         impl Label {
@@ -1968,12 +2011,12 @@ mod __label {
         impl Label {
             #[doc(hidden)]
             const __TYPEKIN_TEXT_IMPLIED_0: bool = {
-                if <DisplayName>::__TYPEKIN_TEXT_V1_LAX {
+                if <DisplayName>::TEXT_LAX {
                     core::panic!(
                         "DisplayName uses enforcement = lax and publishes no domain; remove typekin"
                     );
                 }
-                <DisplayName>::__TYPEKIN_TEXT_V1_LENGTH.1 <= 64 && {
+                <DisplayName>::TEXT_LENGTH.1 <= 64 && {
                     const fn covered(
                         source: &[(u32, u32)],
                         target: &[(u32, u32)],
@@ -1999,7 +2042,7 @@ mod __label {
                         return true;
                     }
                     covered(
-                        <DisplayName>::__TYPEKIN_TEXT_V1_CHARS,
+                        <DisplayName>::TEXT_CHARS,
                         &[
                             (0x20, 0x20),
                             (0x2D, 0x2E),
@@ -2009,7 +2052,7 @@ mod __label {
                             (0x61, 0x7A),
                         ],
                     )
-                } || match <DisplayName>::__TYPEKIN_TEXT_V1_VALUES {
+                } || match <DisplayName>::TEXT_VALUES {
                     None => false,
                     Some(values) => {
                         let mut index = 0;
@@ -2108,16 +2151,23 @@ mod __label {
             }
         }
         impl Label {
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_VALUES: Option<
-                &'static [&'static str],
-            > = None;
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_LAX: bool = false;
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_LENGTH: (usize, usize) = (0, 64);
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_CHARS: &'static [(u32, u32)] = &[
+            #[doc = r" The literals this type admits, for `typekin` friends of"]
+            #[doc = r" other text types; `None` without a literal `domain` or"]
+            #[doc = r" under `enforcement = lax`."]
+            pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
+            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
+            #[doc = r" texts outside the validation: `typekin` friends then"]
+            #[doc = r" refuse this type."]
+            pub const TEXT_LAX: bool = false;
+            #[doc = r" The least and greatest byte length of this type's"]
+            #[doc = r" texts, for `typekin` friends; every length without"]
+            #[doc = r" `len` or under `lax`."]
+            pub const TEXT_LENGTH: (usize, usize) = (0, 64);
+            #[doc = r" The characters this type's texts hold, as sorted"]
+            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
+            #[doc = r" every character without character constraints or under"]
+            #[doc = r" `lax`."]
+            pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x20, 0x20),
                 (0x2D, 0x2E),
                 (0x30, 0x39),
@@ -2125,8 +2175,8 @@ mod __label {
                 (0x5F, 0x5F),
                 (0x61, 0x7A),
             ];
-            #[doc(hidden)]
-            pub const __TYPEKIN_TEXT_V1_OWNER: u8 = 0u8;
+            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
+            pub const TEXT_OWNER: u8 = 0u8;
         }
     };
 }

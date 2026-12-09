@@ -228,17 +228,18 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   same-type operands applies only to the same-type impls. Proven items carry a generated "Cannot fail validation" doc
   line, only where the proof also holds over the API domain (`domain`), which it names.
 - `Within` friends (`_(Source) -> Within`, `domain::within`) construct without validation once a proof shows every
-  source value in the target's domain. Every integral wrapper, bitflag value types included, publishes hidden versioned
-  constants (`__TYPEKIN_WITHIN_V1_*`: raw type, per-width form or why it has none, an 8-bit validation table, all of the
-  API domain `domain`, never `refine`) unless `without = within_source`. A target proves each wrapper source in an
-  associated constant rustc evaluates: the source's table against the target's own validation when both are
-  const-callable, else the two forms with the shared subset check. Non-generic targets force it during `cargo check`;
-  generic ones in the friend's conversion, so where it is instantiated. Primitive sources are decided at expansion. A
-  friend that is no typekin type proves itself through one it converts into: `_(Foo) via Bar -> Within` converts with
-  `Into<Bar>` and reads `Bar`'s raw value; `Bar`'s proof (wrapper or primitive) decides (ADR 0042). Forms must be exact:
-  a source's holds every value it can hold (every raw value with a visible field), a target's only valid ones; keep the
-  forms, the tables, and `contains` agreeing and the differential tests exhaustive. Proven values construct through
-  `_within`, which keeps a `debug_assert!`, so a wrong proof can break the domain invariant.
+  source value in the target's domain. Every integral wrapper, bitflag value types included, publishes documented public
+  items for these proofs (ADR 0058: `WITHIN_RAW`, per-width `WITHIN_FORM` or `WITHIN_NO_FORM` why it has none, an 8-bit
+  `WITHIN_TABLE`, `WITHIN_LAX`, and `within_read`; all of the API domain `domain`, never `refine`) and reads the raw
+  value through `raw()`, unless `without = within_source`. A target proves each wrapper source in an associated constant
+  rustc evaluates: the source's table against the target's own validation when both are const-callable, else the two
+  forms with the shared subset check. Non-generic targets force it during `cargo check`; generic ones in the friend's
+  conversion, so where it is instantiated. Primitive sources are decided at expansion. A friend that is no typekin type
+  proves itself through one it converts into: `_(Foo) via Bar -> Within` converts with `Into<Bar>` and reads `Bar`'s raw
+  value; `Bar`'s proof (wrapper or primitive) decides (ADR 0042). Forms must be exact: a source's holds every value it
+  can hold (every raw value with a visible field), a target's only valid ones; keep the forms, the tables, and
+  `contains` agreeing and the differential tests exhaustive. Proven values construct through `_within`, which keeps a
+  `debug_assert!`, so a wrong proof can break the domain invariant.
 - `Rescale` friends (`_(Source) -> Rescale`, ADR 0049) map the source's hull linearly onto the target's and construct
   through `_rescaled`, which keeps a `debug_assert!`. Both hulls must be one interval at every pointer width: the
   target's and a primitive source's are decided at expansion, a wrapper source's from its published `Within` form in an
@@ -311,6 +312,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   Its validation is written inline, never through a helper whose constness another flag decides.
 - The generated API cannot prevent direct access to a caller-declared public field. Keep validated value fields private
   for an external invariant boundary.
+- Every single-field wrapper has `raw()`, always generated and always under that name (ADR 0058): a `Copy` field by
+  value (integral and float `const fn raw(self) -> P`, a duration's `Duration`, bytes' `[u8; N]`, a `&'static str`
+  text's `&'static str`), any other by reference (an owned text lends `&str`, `const` where its `as_str` is). Generated
+  code and other typekin types read the value through it; there is no key that renames or removes it.
 - `hide_in` is on by default for `integral` (and its profile entry points), `text`, and the `bitflag` root: the item and
   its generated code move into a private module (`__` + snake-cased name, or `hide_in = name`) that holds the item
   first, then `use super::*` and the generated code, and `$vis use` re-exports the type (bitflag: enum and value type).
@@ -318,21 +323,21 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   deeper (private → `pub(super)`), never widened. `self::`/`super::` paths in the configuration and item gain one level,
   except inside visibilities (`pub(in …)`): those stay as written, and each consumer re-anchors them where its item
   lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports use them as written). String literals are not
-  rewritten; the attributes an item takes hold no paths in strings. `get_raw` and a custom `_or_panic` need field access
-  and are rejected while hidden. `hide_in = none` restores the unhidden expansion exactly. Fn-local declarations cannot
-  see fn-local items from the module; that is rustc's error, not a typekin diagnostic.
+  rewritten; the attributes an item takes hold no paths in strings. A custom `_or_panic` needs field access and is
+  rejected while hidden. `hide_in = none` restores the unhidden expansion exactly. Fn-local declarations cannot see
+  fn-local items from the module; that is rustc's error, not a typekin diagnostic.
 - Integral `typekin` friends (`friend = typekin _(Source) -> Make`, also with `Math` or `Bit`) take a typekin integral
   source: `Make` skips each conjunct of the target's validation that the source's published domain implies (hidden
   per-conjunct `__TYPEKIN_IMPLIED_{n}` constants) and validates the rest; with `via Bar` the friend converts into `Bar`
   with `Into` and `Bar`'s published domain is read. Text `typekin` friends (`-> Make` only, `Source` a typekin text
   type) convert through `Source::into_inner`, then to the target's owner (the private `TextOwnerInto`: moved for the
   same owner, else `From` or a copy through `&str`; an owned source of a `&'static str` target fails a `const` check on
-  its published `__TYPEKIN_TEXT_V1_OWNER`), and skip the implied part of validation when every literal of the source's
-  domain (`__TYPEKIN_TEXT_V1_VALUES`) lies in the target's literal domain, or when the source's published length and
-  characters (`__TYPEKIN_TEXT_V1_LENGTH`, `__TYPEKIN_TEXT_V1_CHARS`) or literals satisfy the target's declarative
-  constraints (`__TYPEKIN_TEXT_IMPLIED_{n}`, evaluated by `cargo check`); `parsed` and `valid` callbacks are never
-  implied and still run. A `lax` source fails to compile. A source holding an invalid value (built by the user's own
-  `unsafe`) is trusted and can break the target's invariant.
+  its published `TEXT_OWNER`), and skip the implied part of validation when every literal of the source's domain
+  (`TEXT_VALUES`) lies in the target's literal domain, or when the source's published length and characters
+  (`TEXT_LENGTH`, `TEXT_CHARS`) or literals satisfy the target's declarative constraints (`__TYPEKIN_TEXT_IMPLIED_{n}`,
+  evaluated by `cargo check`); `parsed` and `valid` callbacks are never implied and still run. A `lax` source fails to
+  compile. A source holding an invalid value (built by the user's own `unsafe`) is trusted and can break the target's
+  invariant.
 - Serde is opt-in with `with = serde`, or on a bitflag root with `serde = auto | name | value`; consuming crates supply
   `serde` directly. Deserialization is an ingress and must revalidate. A bitflag's `auto` uses text for human-readable
   serializers and raw bits otherwise.
@@ -597,7 +602,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `with = rt` (integral, float, text, duration, bytes, bitflag, and packed; ADR 0051 lists the phases) implements the
   traits of `typekin-rt` at `::typekin::rt`, or at `rt_path = PATH`. Both are wrapper-wide (bitflag: on the root,
   forwarded to the value type); `rt_path` without `with = rt` is an error. Without the flag the expansion stays
-  self-sufficient.
+  self-sufficient. The runtime is never a required dependency: no design may make generated code, a proof, or a
+  consumer need `typekin-rt` without `with = rt`.
 - The base trait `Typekin` (`Raw`, `Error`, `MESSAGES`, `try_construct`, `raw`) mirrors `try_make` and `raw`;
   `Construct` exists only where `make` does. Impls write their bodies from the storage (the shared `try_make_body` and
   `make_body`), never by calling the public functions. `make`, `of`, `try_make`, and `raw` stay inherent `const fn`s.
@@ -853,9 +859,10 @@ checks compile it as an object for `aarch64-unknown-linux-gnu`, `armv7-unknown-l
 `i686-unknown-linux-gnu` (nightly targets) and read it with `llvm-nm`/`llvm-objdump`. `just init` installs `expandem`,
 the four targets, and `llvm-tools`. Opt-levels 1, 2, 3, and s must match the raw code and level 0 must differ; below
 level 2 checked float conversions compare against the same check behind one `#[inline(always)]` layer, which changes
-instruction selection by itself. Opt-level z has its own `opt_level_z` modules: size optimizations such as the AArch64
-machine outliner move sequences repeated anywhere in a crate, hand-written code included, into shared functions, which
-typekin's erasure promise does not cover.
+instruction selection by itself, and a packed record's `make`, whose values-struct argument schedules the same
+instructions differently from plain arguments, compares instruction counts (`assert_not_longer`). Opt-level z has its
+own `opt_level_z` modules: size optimizations such as the AArch64 machine outliner move sequences repeated anywhere in
+a crate, hand-written code included, into shared functions, which typekin's erasure promise does not cover.
 
 Run a relevant example as a smoke test for the changed macro. On stable, `my_u32_non_const` exercises `konst = none`,
 while `my_u32_stable_const`, `my_tcp`, `my_text`, `my_flag`, `my_f64`, `my_unit`, `my_f32_point`, and `my_packed`

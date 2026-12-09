@@ -179,7 +179,7 @@ impl Maker {
         &self,
         part: N,
     ) -> TokenStream {
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let el = &self.el;
         let repr = self.repr();
         let bits = part.bits_for_pointer_width(Width::W64);
@@ -200,7 +200,7 @@ impl Maker {
                     #[must_use]
                     #[inline(always)]
                     pub const fn #name(self) -> #ty {
-                        return ((#get_raw(self) >> (#shift * #i)) & (#mask as #el)) as #ty;
+                        return ((#raw_fn(self) >> (#shift * #i)) & (#mask as #el)) as #ty;
                     }
                 });
             })
@@ -410,19 +410,18 @@ impl Maker {
         );
     }
 
-    pub(crate) fn make_fn_conv_raw(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::FnConvRaw) {
-            return TokenStream::new();
-        }
-
+    /// `raw`: the value as its primitive, on every integral and float
+    /// wrapper, always `const` and always under this name; generated code
+    /// and other typekin types read the value through it.
+    pub(crate) fn make_fn_raw(&self) -> TokenStream {
         let el = &self.el;
         let raw = &self.ctx.self_raw;
-        let get_raw_ident = &self.ctx.get_raw.segments.last().unwrap().ident;
-
+        let name = self.ctx.names.get(IntegralName::RawFn);
         return quote! {
+            /// The value as its primitive.
             #[must_use]
             #[inline(always)]
-            pub const fn #get_raw_ident(self) -> #el {
+            pub const fn #name(self) -> #el {
                 return #raw;
             }
         };
@@ -433,7 +432,7 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         return self
             .cast_targets(true)
             .map(|(it, cfg)| {
@@ -445,7 +444,7 @@ impl Maker {
                     #[inline(always)]
                     #[allow(clippy::unnecessary_cast)]
                     pub const fn #conv(self) -> #target {
-                        let it = #get_raw(self);
+                        let it = #raw_fn(self);
                         return it as #target;
                     }
                 };
@@ -464,7 +463,7 @@ impl Maker {
 
         let rt = self.ctx.cfg.rt.as_ref().is_some();
         let el = &self.el;
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Map]);
         let konst = Konst::konst(is_konst);
         let bound =
@@ -491,7 +490,7 @@ impl Maker {
                 where
                     #callback: #bound,
                 {
-                    let value = function(#get_raw(self));
+                    let value = function(#raw_fn(self));
                     #mapped
                 }
             }
@@ -514,7 +513,7 @@ impl Maker {
                 where
                     #callback: #bound,
                 {
-                    let value = function(#get_raw(self));
+                    let value = function(#raw_fn(self));
                     #result
                 }
             }
@@ -540,7 +539,7 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         return self.cast_targets(true)
             .map(|(it, cfg)| {
                 let target = format_ident!("{}", it.name());
@@ -551,7 +550,7 @@ impl Maker {
                     #[allow(clippy::unnecessary_cast)]
                     pub const fn #conv(self) -> ::core::result::Result<#target, ()> {
                         return ::core::result::Result::Ok(
-                            #get_raw(self) as #target
+                            #raw_fn(self) as #target
                         );
                     }
                 };
@@ -567,7 +566,7 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let held = self.held();
         return self.cast_targets(false)
             .flat_map(|(it, cfg)| {
@@ -582,7 +581,7 @@ impl Maker {
                         #[inline(always)]
                         #[allow(clippy::unnecessary_cast)]
                         pub const fn #name(self) -> ::core::result::Result<#target, ()> {
-                            let r = #get_raw(self);
+                            let r = #raw_fn(self);
                             #body
                         }
                     };
@@ -596,15 +595,15 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let unsigned = format_ident!("{}", self.repr().unsigned().name());
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         return quote! {
             #[must_use]
             #[inline(always)]
             pub #konst fn precedes(self, that: Self) -> bool {
-                let lhs = #get_raw(self) as #unsigned;
-                let rhs = #get_raw(that) as #unsigned;
+                let lhs = #raw_fn(self) as #unsigned;
+                let rhs = #raw_fn(that) as #unsigned;
                 let difference = rhs.wrapping_sub(lhs);
                 let half = (1 as #unsigned) << (#unsigned::BITS - 1);
                 return difference != 0 && difference < half;
@@ -830,7 +829,7 @@ impl Maker {
         );
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let el = &self.el;
         let expression = &body.tokens;
         let result = self.constructed(body.fails, translation, quote! { it });
@@ -841,7 +840,7 @@ impl Maker {
             #[inline(always)]
             #track_caller
             #visibility #konst fn #name(self) -> #output {
-                let lhs = #get_raw(self);
+                let lhs = #raw_fn(self);
                 let rhs: #el = 1;
                 let it = #expression;
                 return #result;
@@ -890,8 +889,8 @@ impl Maker {
         let lhs = match miss {
             Miss::Saturate => self.ctx.self_raw.clone(),
             Miss::Check => {
-                let get_raw = &self.ctx.get_raw;
-                quote! { #get_raw(self) }
+                let raw_fn = &self.ctx.raw_fn;
+                quote! { #raw_fn(self) }
             }
         };
         let el = &self.el;

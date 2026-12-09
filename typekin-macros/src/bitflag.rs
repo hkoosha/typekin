@@ -304,7 +304,7 @@ pub(crate) struct Maker {
     seal: Ident,
     /// The seal's conversion (`conv_{snake}`).
     fn_conv: Ident,
-    /// The value type's raw accessor: `get_raw`, else `#vl::raw`.
+    /// The value type's raw accessor, `#vl::raw`.
     raw: TokenStream,
     /// The unsigned type of the repr's width, for hexadecimal bits.
     unsigned: Ident,
@@ -338,10 +338,7 @@ impl Maker {
         }
         let names = names.resolve(ty.clone(), BTreeSet::new());
         let vl = names.get(BitflagName::Value);
-        let raw = match &cfg.int.get_raw {
-            Some(it) => quote! { #it },
-            None => quote! { #vl::raw },
-        };
+        let raw = quote! { #vl::raw };
         let value_text = Self::override_nested(&mut cfg);
         let messages = Messages::new(
             &vl,

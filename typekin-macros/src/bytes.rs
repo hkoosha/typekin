@@ -299,8 +299,8 @@ pub(crate) enum BytesName {
     TryFromBytes,
     /// `bytes`: the bytes by reference.
     Bytes,
-    /// `to_bytes`: the bytes by value.
-    ToBytes,
+    /// `raw`: the bytes by value, under this name on every bytes type.
+    RawFn,
     /// `error = Name`: the error of `try_from_bytes` and `TryFrom`, or
     /// without callbacks of `FromStr`. Only a chosen name is generated.
     Error,
@@ -320,7 +320,7 @@ impl NameKey for BytesName {
             Self::FromBytes => "from_bytes".to_string(),
             Self::TryFromBytes => "try_from_bytes".to_string(),
             Self::Bytes => "bytes".to_string(),
-            Self::ToBytes => "to_bytes".to_string(),
+            Self::RawFn => "raw".to_string(),
             Self::Error => format!("{}Error", owner.unraw()),
             Self::ParseError => format!("{}ParseError", owner.unraw()),
         };
@@ -519,14 +519,14 @@ impl BytesMaker {
         );
     }
 
-    /// `from_bytes` or `try_from_bytes`, `bytes`, and `to_bytes`.
+    /// `from_bytes` or `try_from_bytes`, `bytes`, and `raw`.
     fn make_core(&self) -> TokenStream {
         let ty = &self.ty;
         let array = self.array();
         let konst = self.konst();
         let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
         let bytes = self.names.get(BytesName::Bytes);
-        let to_bytes = self.names.get(BytesName::ToBytes);
+        let raw_fn = self.names.get(BytesName::RawFn);
         let construct = match self.validates() {
             false => {
                 let from_bytes = self.names.get(BytesName::FromBytes);
@@ -567,9 +567,10 @@ impl BytesMaker {
                     return &self.0;
                 }
 
+                /// The bytes.
                 #must_use
                 #[inline(always)]
-                pub #konst fn #to_bytes(self) -> #array {
+                pub #konst fn #raw_fn(self) -> #array {
                     return self.0;
                 }
             }

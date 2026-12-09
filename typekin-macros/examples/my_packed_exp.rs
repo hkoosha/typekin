@@ -1867,6 +1867,7 @@ mod __page_id {
             {
                 return <T as Make>::try_make(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -2192,17 +2193,27 @@ mod __page_id {
                     }
                 });
             }
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_FORM: Option<(
+            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
+            #[doc = r" proofs."]
+            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
+            #[doc = r" The values this type can hold, for typekin's proofs:"]
+            #[doc = r" `Some((modulus, pieces))`, each piece"]
+            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
+            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
+            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
+            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
+            #[doc = r" says why. Per pointer width where they differ."]
+            pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 1u128, false, 255u128)]));
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "";
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = {
+            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
+            pub const WITHIN_NO_FORM: &'static str = "";
+            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
+            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
+            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
+            #[doc = r" validation cannot run in a constant."]
+            pub const WITHIN_TABLE: Option<[bool; 256]> = {
                 let mut table = [false; 256];
                 let mut index = 0;
                 while index < 256 {
@@ -2212,19 +2223,18 @@ mod __page_id {
                 }
                 Some(table)
             };
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn __typekin_within_v1_raw(self) -> u8 {
-                return self.0 as u8;
-            }
-            #[doc(hidden)]
+            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
+            #[doc = r" outside the domain: proofs that trust the published values"]
+            #[doc = r" refuse this type."]
+            pub const WITHIN_LAX: bool = false;
+            #[doc = r" `value` as this type, `None` where validation rejects it,"]
+            #[doc = r" for typekin types that store this one (packed records)."]
+            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
+            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
+            pub const fn within_read(value: u8) -> Option<Self> {
                 if value >= 1 {
                     if let Some(value) = __PageIdStorage::__typekin_store(value)
                     {
@@ -5153,6 +5163,7 @@ mod __version {
             {
                 return <T as Make>::try_make(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -5484,17 +5495,27 @@ mod __version {
                     }
                 });
             }
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_FORM: Option<(
+            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
+            #[doc = r" proofs."]
+            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
+            #[doc = r" The values this type can hold, for typekin's proofs:"]
+            #[doc = r" `Some((modulus, pieces))`, each piece"]
+            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
+            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
+            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
+            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
+            #[doc = r" says why. Per pointer width where they differ."]
+            pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 0u128, false, 63u128)]));
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "";
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = {
+            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
+            pub const WITHIN_NO_FORM: &'static str = "";
+            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
+            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
+            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
+            #[doc = r" validation cannot run in a constant."]
+            pub const WITHIN_TABLE: Option<[bool; 256]> = {
                 let mut table = [false; 256];
                 let mut index = 0;
                 while index < 256 {
@@ -5504,19 +5525,18 @@ mod __version {
                 }
                 Some(table)
             };
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn __typekin_within_v1_raw(self) -> u8 {
-                return self.0 as u8;
-            }
-            #[doc(hidden)]
+            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
+            #[doc = r" outside the domain: proofs that trust the published values"]
+            #[doc = r" refuse this type."]
+            pub const WITHIN_LAX: bool = false;
+            #[doc = r" `value` as this type, `None` where validation rejects it,"]
+            #[doc = r" for typekin types that store this one (packed records)."]
+            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
+            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
+            pub const fn within_read(value: u8) -> Option<Self> {
                 if value < 64 {
                     if let Some(value) =
                         __VersionStorage::__typekin_store(value)
@@ -7984,6 +8004,7 @@ mod __page_state {
             pub const fn make(it: u8) -> PageStateValue {
                 return Self::_or_panic(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -8189,30 +8210,38 @@ mod __page_state {
             pub(self) const fn _try_make(it: u8) -> Result<Self, u8> {
                 return Ok(Self::_or_panic(it));
             }
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u8::BITS);
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_FORM: Option<(
+            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
+            #[doc = r" proofs."]
+            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
+            #[doc = r" The values this type can hold, for typekin's proofs:"]
+            #[doc = r" `Some((modulus, pieces))`, each piece"]
+            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
+            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
+            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
+            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
+            #[doc = r" says why. Per pointer width where they differ."]
+            pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 0u128, false, 255u128)]));
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "";
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> =
-                Some([true; 256]);
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
-            #[doc(hidden)]
+            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
+            pub const WITHIN_NO_FORM: &'static str = "";
+            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
+            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
+            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
+            #[doc = r" validation cannot run in a constant."]
+            pub const WITHIN_TABLE: Option<[bool; 256]> = Some([true; 256]);
+            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
+            #[doc = r" outside the domain: proofs that trust the published values"]
+            #[doc = r" refuse this type."]
+            pub const WITHIN_LAX: bool = false;
+            #[doc = r" `value` as this type, `None` where validation rejects it,"]
+            #[doc = r" for typekin types that store this one (packed records)."]
+            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
+            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
-            pub const fn __typekin_within_v1_raw(self) -> u8 {
-                return self.0;
-            }
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn __typekin_within_v1_read(value: u8) -> Option<Self> {
+            pub const fn within_read(value: u8) -> Option<Self> {
                 return Some(Self(value));
             }
             #[must_use]
@@ -10027,6 +10056,7 @@ mod __page_header {
             }
         }
         impl PageHeader {
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
@@ -10054,30 +10084,39 @@ mod __page_header {
                     "PageHeader: value has unclaimed bits set or an invalid field"
                 )
             }
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_RAW: (bool, u32) = (false, u32::BITS);
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_FORM: Option<(
+            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
+            #[doc = r" proofs."]
+            pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
+            #[doc = r" The values this type can hold, for typekin's proofs:"]
+            #[doc = r" `Some((modulus, pieces))`, each piece"]
+            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
+            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
+            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
+            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
+            #[doc = r" says why. Per pointer width where they differ."]
+            pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = None;
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_WHY: &'static str = "PageHeader is a packed record, whose validation of unclaimed bits and fields is opaque to subdomain proofs";
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_TABLE: Option<[bool; 256]> = None;
-            #[doc(hidden)]
-            pub const __TYPEKIN_WITHIN_V1_LAX: bool = false;
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn __typekin_within_v1_raw(self) -> u32 {
-                return self.0.get();
-            }
-            #[doc(hidden)]
+            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
+            pub const WITHIN_NO_FORM: &'static str = "PageHeader is a packed record, whose validation of unclaimed bits and fields is opaque to subdomain proofs";
+            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
+            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
+            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
+            #[doc = r" validation cannot run in a constant."]
+            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
+            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
+            #[doc = r" outside the domain: proofs that trust the published values"]
+            #[doc = r" refuse this type."]
+            pub const WITHIN_LAX: bool = false;
+            #[doc = r" `value` as this type, `None` where validation rejects it,"]
+            #[doc = r" for typekin types that store this one (packed records)."]
+            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
+            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn __typekin_within_v1_read(value: u32) -> Option<Self> {
+            pub const fn within_read(value: u32) -> Option<Self> {
                 if value != 0 && __typekin_packed_valid(value) {
                     if let Some(value) = core::num::NonZeroU32::new(value) {
                         return Some(Self(value));
@@ -10117,7 +10156,7 @@ mod __page_header {
             if raw & 0x100 != 0 {
                 return false;
             }
-            if <PageId>::try_make(if <PageId>::__TYPEKIN_WITHIN_V1_RAW.0 {
+            if <PageId>::try_make(if <PageId>::WITHIN_RAW.0 {
                 (((raw >> 24 & 0xff) << 24) as i32 >> 24) as _
             }
             else {
@@ -10127,19 +10166,17 @@ mod __page_header {
             {
                 return false;
             }
-            if <PageStateValue>::try_make(
-                if <PageStateValue>::__TYPEKIN_WITHIN_V1_RAW.0 {
-                    (((raw >> 16 & 0xff) << 24) as i32 >> 24) as _
-                }
-                else {
-                    (raw >> 16 & 0xff) as _
-                },
-            )
+            if <PageStateValue>::try_make(if <PageStateValue>::WITHIN_RAW.0 {
+                (((raw >> 16 & 0xff) << 24) as i32 >> 24) as _
+            }
+            else {
+                (raw >> 16 & 0xff) as _
+            })
             .is_err()
             {
                 return false;
             }
-            if <Version>::try_make(if <Version>::__TYPEKIN_WITHIN_V1_RAW.0 {
+            if <Version>::try_make(if <Version>::WITHIN_RAW.0 {
                 (((raw >> 10 & 0x3f) << 26) as i32 >> 26) as _
             }
             else {
@@ -10160,9 +10197,8 @@ mod __page_header {
             #[track_caller]
             pub const fn make(values: PageHeaderValues) -> Self {
                 let raw: u32 = {
-                    let bits =
-                        <PageId>::__typekin_within_v1_raw(values.id) as u32;
-                    if <PageId>::__TYPEKIN_WITHIN_V1_RAW.0 {
+                    let bits = <PageId>::raw(values.id) as u32;
+                    if <PageId>::WITHIN_RAW.0 {
                         bits & 0xff
                     }
                     else {
@@ -10170,10 +10206,8 @@ mod __page_header {
                     }
                 } << 24
                     | {
-                        let bits = <PageStateValue>::__typekin_within_v1_raw(
-                            values.state,
-                        ) as u32;
-                        if <PageStateValue>::__TYPEKIN_WITHIN_V1_RAW.0 {
+                        let bits = <PageStateValue>::raw(values.state) as u32;
+                        if <PageStateValue>::WITHIN_RAW.0 {
                             bits & 0xff
                         }
                         else {
@@ -10181,10 +10215,8 @@ mod __page_header {
                         }
                     } << 16
                     | {
-                        let bits =
-                            <Version>::__typekin_within_v1_raw(values.version)
-                                as u32;
-                        if <Version>::__TYPEKIN_WITHIN_V1_RAW.0 {
+                        let bits = <Version>::raw(values.version) as u32;
+                        if <Version>::WITHIN_RAW.0 {
                             bits & 0x3f
                         }
                         else {
@@ -10223,14 +10255,12 @@ mod __page_header {
             #[track_caller]
             pub const fn id(self) -> PageId {
                 let raw: u32 = self.0.get();
-                return match <PageId>::__typekin_within_v1_read(
-                    if <PageId>::__TYPEKIN_WITHIN_V1_RAW.0 {
-                        (((raw >> 24 & 0xff) << 24) as i32 >> 24) as _
-                    }
-                    else {
-                        (raw >> 24 & 0xff) as _
-                    },
-                ) {
+                return match <PageId>::within_read(if <PageId>::WITHIN_RAW.0 {
+                    (((raw >> 24 & 0xff) << 24) as i32 >> 24) as _
+                }
+                else {
+                    (raw >> 24 & 0xff) as _
+                }) {
                     Some(value) => value,
                     None => {
                         core::panic!("typekin packed field invariant violated")
@@ -10246,8 +10276,8 @@ mod __page_header {
                 id: PageId,
             ) -> Self {
                 let raw: u32 = self.0.get() & 0xffffff | {
-                    let bits = <PageId>::__typekin_within_v1_raw(id) as u32;
-                    if <PageId>::__TYPEKIN_WITHIN_V1_RAW.0 {
+                    let bits = <PageId>::raw(id) as u32;
+                    if <PageId>::WITHIN_RAW.0 {
                         bits & 0xff
                     }
                     else {
@@ -10270,8 +10300,8 @@ mod __page_header {
             #[track_caller]
             pub const fn state(self) -> PageStateValue {
                 let raw: u32 = self.0.get();
-                return match <PageStateValue>::__typekin_within_v1_read(
-                    if <PageStateValue>::__TYPEKIN_WITHIN_V1_RAW.0 {
+                return match <PageStateValue>::within_read(
+                    if <PageStateValue>::WITHIN_RAW.0 {
                         (((raw >> 16 & 0xff) << 24) as i32 >> 24) as _
                     }
                     else {
@@ -10292,9 +10322,8 @@ mod __page_header {
                 state: PageStateValue,
             ) -> Self {
                 let raw: u32 = self.0.get() & 0xff00ffff | {
-                    let bits =
-                        <PageStateValue>::__typekin_within_v1_raw(state) as u32;
-                    if <PageStateValue>::__TYPEKIN_WITHIN_V1_RAW.0 {
+                    let bits = <PageStateValue>::raw(state) as u32;
+                    if <PageStateValue>::WITHIN_RAW.0 {
                         bits & 0xff
                     }
                     else {
@@ -10318,8 +10347,8 @@ mod __page_header {
             #[track_caller]
             pub const fn version(self) -> Version {
                 let raw: u32 = self.0.get();
-                return match <Version>::__typekin_within_v1_read(
-                    if <Version>::__TYPEKIN_WITHIN_V1_RAW.0 {
+                return match <Version>::within_read(
+                    if <Version>::WITHIN_RAW.0 {
                         (((raw >> 10 & 0x3f) << 26) as i32 >> 26) as _
                     }
                     else {
@@ -10341,9 +10370,8 @@ mod __page_header {
                 version: Version,
             ) -> Self {
                 let raw: u32 = self.0.get() & 0xffff03ff | {
-                    let bits =
-                        <Version>::__typekin_within_v1_raw(version) as u32;
-                    if <Version>::__TYPEKIN_WITHIN_V1_RAW.0 {
+                    let bits = <Version>::raw(version) as u32;
+                    if <Version>::WITHIN_RAW.0 {
                         bits & 0x3f
                     }
                     else {
@@ -10774,7 +10802,7 @@ mod __page_header {
             core::panic!("{}", text.as_str());
         }
         const _: () = {
-            let (signed, bits): (bool, u32) = <PageId>::__TYPEKIN_WITHIN_V1_RAW;
+            let (signed, bits): (bool, u32) = <PageId>::WITHIN_RAW;
             if bits < 8 {
                 __typekin_within_refute(
                     "PageId does not fit bits 24..32 of PageHeader: window wider than the bits of PageId: ",
@@ -10791,7 +10819,7 @@ mod __page_header {
                     };
                 let window: &[__TypekinWithinPiece] =
                     &[(0, min.0, min.1, max.0, max.1)];
-                match <PageId>::__TYPEKIN_WITHIN_V1_FORM {
+                match <PageId>::WITHIN_FORM {
                     Some(source) => {
                         match __typekin_within_subset(
                             source,
@@ -10817,14 +10845,13 @@ mod __page_header {
                     }
                     None => __typekin_within_explain(
                         "cannot prove PageId fits bits 24..32 of PageHeader: ",
-                        <PageId>::__TYPEKIN_WITHIN_V1_WHY,
+                        <PageId>::WITHIN_NO_FORM,
                     ),
                 }
             }
         };
         const _: () = {
-            let (signed, bits): (bool, u32) =
-                <PageStateValue>::__TYPEKIN_WITHIN_V1_RAW;
+            let (signed, bits): (bool, u32) = <PageStateValue>::WITHIN_RAW;
             if bits < 8 {
                 __typekin_within_refute(
                     "PageStateValue does not fit bits 16..24 of PageHeader: window wider than the bits of PageStateValue: ",
@@ -10841,7 +10868,7 @@ mod __page_header {
                     };
                 let window: &[__TypekinWithinPiece] =
                     &[(0, min.0, min.1, max.0, max.1)];
-                match <PageStateValue>::__TYPEKIN_WITHIN_V1_FORM {
+                match <PageStateValue>::WITHIN_FORM {
                     Some(source) => {
                         match __typekin_within_subset(
                             source,
@@ -10867,14 +10894,13 @@ mod __page_header {
                     }
                     None => __typekin_within_explain(
                         "cannot prove PageStateValue fits bits 16..24 of PageHeader: ",
-                        <PageStateValue>::__TYPEKIN_WITHIN_V1_WHY,
+                        <PageStateValue>::WITHIN_NO_FORM,
                     ),
                 }
             }
         };
         const _: () = {
-            let (signed, bits): (bool, u32) =
-                <Version>::__TYPEKIN_WITHIN_V1_RAW;
+            let (signed, bits): (bool, u32) = <Version>::WITHIN_RAW;
             if bits < 6 {
                 __typekin_within_refute(
                     "Version does not fit bits 10..16 of PageHeader: window wider than the bits of Version: ",
@@ -10891,7 +10917,7 @@ mod __page_header {
                     };
                 let window: &[__TypekinWithinPiece] =
                     &[(0, min.0, min.1, max.0, max.1)];
-                match <Version>::__TYPEKIN_WITHIN_V1_FORM {
+                match <Version>::WITHIN_FORM {
                     Some(source) => {
                         match __typekin_within_subset(
                             source,
@@ -10915,7 +10941,7 @@ mod __page_header {
                             }
                         }
                     }
-                    None => match <Version>::__TYPEKIN_WITHIN_V1_TABLE {
+                    None => match <Version>::WITHIN_TABLE {
                         Some(table) => {
                             let (lo, hi): (i16, i16) = if signed {
                                 (-32i16, 31i16)
@@ -10945,7 +10971,7 @@ mod __page_header {
                         }
                         None => __typekin_within_explain(
                             "cannot prove Version fits bits 10..16 of PageHeader: ",
-                            <Version>::__TYPEKIN_WITHIN_V1_WHY,
+                            <Version>::WITHIN_NO_FORM,
                         ),
                     },
                 }
@@ -10953,7 +10979,7 @@ mod __page_header {
         };
         const _: () = {
             if !(false
-                || match <PageId>::__TYPEKIN_WITHIN_V1_FORM {
+                || match <PageId>::WITHIN_FORM {
                     Some(form) => matches!(
                         __typekin_within_subset(
                             (1, &[(0, false, 0, false, 0)]),
@@ -10963,9 +10989,26 @@ mod __page_header {
                         ),
                         __TypekinWithin::Domain(..)
                     ),
-                    None => match <PageId>::__TYPEKIN_WITHIN_V1_TABLE {
+                    None => match <PageId>::WITHIN_TABLE {
                         Some(table) => {
-                            !table[if <PageId>::__TYPEKIN_WITHIN_V1_RAW.0 {
+                            !table[if <PageId>::WITHIN_RAW.0 { 128 } else { 0 }]
+                        }
+                        None => false,
+                    },
+                }
+                || match <PageStateValue>::WITHIN_FORM {
+                    Some(form) => matches!(
+                        __typekin_within_subset(
+                            (1, &[(0, false, 0, false, 0)]),
+                            form,
+                            (false, 0),
+                            (false, 0),
+                        ),
+                        __TypekinWithin::Domain(..)
+                    ),
+                    None => match <PageStateValue>::WITHIN_TABLE {
+                        Some(table) => {
+                            !table[if <PageStateValue>::WITHIN_RAW.0 {
                                 128
                             }
                             else {
@@ -10975,7 +11018,7 @@ mod __page_header {
                         None => false,
                     },
                 }
-                || match <PageStateValue>::__TYPEKIN_WITHIN_V1_FORM {
+                || match <Version>::WITHIN_FORM {
                     Some(form) => matches!(
                         __typekin_within_subset(
                             (1, &[(0, false, 0, false, 0)]),
@@ -10985,38 +11028,10 @@ mod __page_header {
                         ),
                         __TypekinWithin::Domain(..)
                     ),
-                    None => {
-                        match <PageStateValue>::__TYPEKIN_WITHIN_V1_TABLE {
-                            Some(table) => !table
-                                [if <PageStateValue>::__TYPEKIN_WITHIN_V1_RAW.0
-                                {
-                                    128
-                                }
-                                else {
-                                    0
-                                }],
-                            None => false,
-                        }
-                    }
-                }
-                || match <Version>::__TYPEKIN_WITHIN_V1_FORM {
-                    Some(form) => matches!(
-                        __typekin_within_subset(
-                            (1, &[(0, false, 0, false, 0)]),
-                            form,
-                            (false, 0),
-                            (false, 0),
-                        ),
-                        __TypekinWithin::Domain(..)
-                    ),
-                    None => match <Version>::__TYPEKIN_WITHIN_V1_TABLE {
+                    None => match <Version>::WITHIN_TABLE {
                         Some(table) => {
-                            !table[if <Version>::__TYPEKIN_WITHIN_V1_RAW.0 {
-                                128
-                            }
-                            else {
-                                0
-                            }]
+                            !table
+                                [if <Version>::WITHIN_RAW.0 { 128 } else { 0 }]
                         }
                         None => false,
                     },

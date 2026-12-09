@@ -26,7 +26,7 @@ mod base {
             3,
             4,
         ];
-        assert_eq!(Uid::construct(bytes).to_bytes(), bytes);
+        assert_eq!(Uid::construct(bytes).raw(), bytes);
     }
 
     #[test]
@@ -131,7 +131,7 @@ mod formatting {
     fn from_str_parses_and_validates() {
         let (valid, zero, short) = ("0a0B", "0000", "0a");
         assert_eq!(
-            valid.parse::<Serial>().unwrap().to_bytes(),
+            valid.parse::<Serial>().unwrap().raw(),
             [
                 0x0a,
                 0x0b

@@ -316,9 +316,9 @@ impl Maker {
         &self,
         fold: &Fold,
     ) -> TokenStream {
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let item = fold.item();
-        let items = quote! { iter.map(|it| #get_raw(#item)) };
+        let items = quote! { iter.map(|it| #raw_fn(#item)) };
         let body = self.compute(OpRef::Fold {
             method: &fold.method,
             items: &items,

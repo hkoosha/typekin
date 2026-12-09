@@ -29,7 +29,7 @@ pub(crate) struct DeviceUid([u8; 12]);
 
 pub(crate) const UID: DeviceUid = DeviceUid::from_bytes(UID_BYTES);
 
-pub(crate) const UID_RAW: [u8; 12] = UID.to_bytes();
+pub(crate) const UID_RAW: [u8; 12] = UID.raw();
 
 #[typekin::bytes(fmt = hex_upper, with = [serde, display])]
 pub(crate) struct UpperMac([u8; 6]);

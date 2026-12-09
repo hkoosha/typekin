@@ -130,6 +130,7 @@ mod __port {
             pub const fn make(it: u16) -> Port {
                 return Self::_or_panic(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
@@ -320,6 +321,7 @@ mod __echo_id {
             pub const fn make(it: u16) -> EchoId {
                 return Self::_or_panic(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
@@ -520,6 +522,7 @@ mod __header_words {
             {
                 return <T as Make>::try_make(it);
             }
+            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {

@@ -12,9 +12,9 @@ mod units {
     fn nanos_hold_every_count() {
         let count = u64::MAX;
         let built = Nanos::try_from_count(count).unwrap();
-        assert_eq!(built.get(), Duration::from_nanos(count), "{count}");
+        assert_eq!(built.raw(), Duration::from_nanos(count), "{count}");
         assert_eq!(built.count(), count);
-        assert_eq!(Nanos::try_make(built.get()), Ok(built));
+        assert_eq!(Nanos::try_make(built.raw()), Ok(built));
     }
 
     #[test]
@@ -35,9 +35,9 @@ mod units {
     fn micros_hold_every_count() {
         let count = u64::MAX;
         let built = Micros::try_from_count(count).unwrap();
-        assert_eq!(built.get(), Duration::from_micros(count), "{count}");
+        assert_eq!(built.raw(), Duration::from_micros(count), "{count}");
         assert_eq!(built.count(), count);
-        assert_eq!(Micros::try_make(built.get()), Ok(built));
+        assert_eq!(Micros::try_make(built.raw()), Ok(built));
     }
 
     #[test]
@@ -52,9 +52,9 @@ mod units {
     fn millis_hold_every_count() {
         let count = u64::MAX;
         let built = Millis::try_from_count(count).unwrap();
-        assert_eq!(built.get(), Duration::from_millis(count), "{count}");
+        assert_eq!(built.raw(), Duration::from_millis(count), "{count}");
         assert_eq!(built.count(), count);
-        assert_eq!(Millis::try_make(built.get()), Ok(built));
+        assert_eq!(Millis::try_make(built.raw()), Ok(built));
     }
 
     #[test]
@@ -68,24 +68,24 @@ mod units {
     fn secs_hold_every_count() {
         let count = u64::MAX;
         let built = Secs::try_from_count(count).unwrap();
-        assert_eq!(built.get(), Duration::from_secs(count), "{count}");
+        assert_eq!(built.raw(), Duration::from_secs(count), "{count}");
         assert_eq!(built.count(), count);
-        assert_eq!(Secs::try_make(built.get()), Ok(built));
+        assert_eq!(Secs::try_make(built.raw()), Ok(built));
     }
 
     #[test]
     fn secs_hold_zero() {
         let built = Secs::try_from_count(0).unwrap();
-        assert_eq!(built.get(), Duration::ZERO);
+        assert_eq!(built.raw(), Duration::ZERO);
     }
 
     #[test]
     fn mins_hold_the_most_a_duration_holds() {
         let count = u64::MAX / 60;
         let built = Mins::try_from_count(count).unwrap();
-        assert_eq!(built.get(), Duration::from_secs(count * 60), "{count}");
+        assert_eq!(built.raw(), Duration::from_secs(count * 60), "{count}");
         assert_eq!(built.count(), count);
-        assert_eq!(Mins::try_make(built.get()), Ok(built));
+        assert_eq!(Mins::try_make(built.raw()), Ok(built));
     }
 
     #[test]
@@ -105,9 +105,9 @@ mod units {
     fn hours_hold_the_most_a_duration_holds() {
         let count = u64::MAX / 3_600;
         let built = Hours::try_from_count(count).unwrap();
-        assert_eq!(built.get(), Duration::from_secs(count * 3_600), "{count}");
+        assert_eq!(built.raw(), Duration::from_secs(count * 3_600), "{count}");
         assert_eq!(built.count(), count);
-        assert_eq!(Hours::try_make(built.get()), Ok(built));
+        assert_eq!(Hours::try_make(built.raw()), Ok(built));
     }
 
     #[test]
@@ -173,7 +173,7 @@ mod whole {
         let duration = Duration::from_secs(2);
         let built = Timeout::try_make(duration).unwrap();
         assert_eq!(built.count(), 2_000);
-        assert_eq!(built.get(), duration);
+        assert_eq!(built.raw(), duration);
     }
 
     #[test]
@@ -194,8 +194,8 @@ mod whole {
     fn domain_ends_are_valid() {
         let low = Timeout::try_from_count(1).unwrap();
         let high = Timeout::try_from_count(300_000).unwrap();
-        assert_eq!(low.get(), Duration::from_millis(1));
-        assert_eq!(high.get(), Duration::from_secs(300));
+        assert_eq!(low.raw(), Duration::from_millis(1));
+        assert_eq!(high.raw(), Duration::from_secs(300));
     }
 }
 
@@ -208,7 +208,7 @@ mod access {
         let timeout = Timeout::try_from_count(500).unwrap();
         let duration: Duration = timeout.into();
         assert_eq!(duration, Duration::from_millis(500));
-        assert_eq!(timeout.get(), duration);
+        assert_eq!(timeout.raw(), duration);
     }
 
     #[test]
@@ -250,7 +250,7 @@ mod access {
     #[test]
     fn hide_in_none_keeps_the_type_in_place() {
         let visible = Visible::try_from_count(3).unwrap();
-        assert_eq!(visible.get(), Duration::from_secs(3));
+        assert_eq!(visible.raw(), Duration::from_secs(3));
     }
 
     #[test]
@@ -281,7 +281,7 @@ mod konst {
         const MADE: Result<Timeout, Duration> =
             Timeout::try_make(Duration::from_millis(5));
         const COUNT: u64 = timeout!(5).count();
-        const DURATION: Duration = timeout!(5).get();
+        const DURATION: Duration = timeout!(5).raw();
         const SUM: Option<Timeout> = timeout!(5).checked_add(timeout!(6));
         const CLAMPED: Timeout = Timeout::from_count_clamped(0);
         assert_eq!(BUILT, Ok(timeout!(5)));
@@ -329,7 +329,7 @@ mod literal {
     #[test]
     fn takes_its_lit_name() {
         let built = digit_secs!(9);
-        assert_eq!(built.get(), Duration::from_secs(9));
+        assert_eq!(built.raw(), Duration::from_secs(9));
     }
 }
 
@@ -787,7 +787,7 @@ mod friends {
     fn builds_from_a_duration() {
         let duration = Duration::from_millis(750);
         let built = Timeout::of(duration);
-        assert_eq!(built.get(), duration);
+        assert_eq!(built.raw(), duration);
     }
 
     #[test]
@@ -801,7 +801,7 @@ mod friends {
     fn try_of_builds_from_a_duration() {
         let duration = Duration::from_millis(750);
         let built = Timeout::try_of(duration);
-        assert_eq!(built.map(Timeout::get), Ok(duration));
+        assert_eq!(built.map(Timeout::raw), Ok(duration));
     }
 
     #[test]
@@ -841,16 +841,16 @@ mod bounds {
     #[test]
     fn constants_publish_the_domain() {
         let (min, max) = (Timeout::MIN, Timeout::MAX);
-        assert_eq!(min.get(), Duration::from_millis(1));
-        assert_eq!(max.get(), Duration::from_millis(300_000));
+        assert_eq!(min.raw(), Duration::from_millis(1));
+        assert_eq!(max.raw(), Duration::from_millis(300_000));
         assert_eq!(Timeout::DOMAIN, "1..=300_000");
     }
 
     #[test]
     fn constants_are_durations_of_the_unit() {
         let (min, max) = (Shift::MIN, Shift::MAX);
-        assert_eq!(min.get(), Duration::from_secs(3_600));
-        assert_eq!(max.get(), Duration::from_secs(24 * 3_600));
+        assert_eq!(min.raw(), Duration::from_secs(3_600));
+        assert_eq!(max.raw(), Duration::from_secs(24 * 3_600));
         assert_eq!(Shift::DOMAIN, "1..=24");
     }
 

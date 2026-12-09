@@ -94,22 +94,6 @@ mod tests {
     }
 
     #[test]
-    fn get_raw_is_rejected_when_hidden() {
-        let expansion = expand(
-            "konst = none, without = fn_conv_raw, get_raw = Self::value",
-            "struct P(u8);",
-        );
-        assert!(expansion.is_err(), "{expansion:?}");
-
-        assert!(
-            expansion
-                .unwrap_err()
-                .to_string()
-                .starts_with("get_raw needs access to the value field"),
-        );
-    }
-
-    #[test]
     fn custom_or_panic_is_rejected_when_hidden() {
         let expansion =
             expand("konst = none, without = fn_or_panic", "struct P(u8);");

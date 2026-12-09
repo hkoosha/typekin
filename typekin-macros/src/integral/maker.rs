@@ -353,12 +353,6 @@ fn value_privacy(
 
 /// Features that need the value field, which `hide_in` hides.
 fn hidden_access_checks(cfg: &Cfg) -> syn::Result<()> {
-    if let Some(get_raw) = &cfg.get_raw {
-        return get_raw.fail(
-            "get_raw needs access to the value field, which hide_in hides; \
-            set hide_in = none",
-        );
-    }
     if !cfg.flags.has(IntegralFlag::FnOrPanic) {
         return cfg.explicit_span(IntegralFlag::FnOrPanic).fail(
             "a custom or_panic constructor needs access to the value \
@@ -1630,7 +1624,8 @@ pub(crate) struct Ctx {
     pub(crate) rhs_ty: Ident,
     pub(crate) validation: TokenStream,
     pub(crate) self_raw: TokenStream,
-    pub(crate) get_raw: Path,
+    /// `Self::raw`, through which generated code reads the value.
+    pub(crate) raw_fn: Path,
     pub(crate) fp_or_panic: Path,
     /// The error a failing operator passes on in its `Result` where it may
     /// not panic (`panic_at` below `anything`): `Option<Raw>`, or the enum
@@ -1669,10 +1664,8 @@ impl Ctx {
         let arguments = target.arguments();
         let or_panic = names.get(IntegralName::OrPanic);
         let fp_or_panic = parse_quote! { Self::#or_panic };
-        let get_raw = cfg
-            .get_raw
-            .clone()
-            .unwrap_or_else(|| parse_quote! { Self::raw });
+        let raw = names.get(IntegralName::RawFn);
+        let raw_fn = parse_quote! { Self::#raw };
         let rhs_ty = target.fresh_ident("T");
         let friends = FriendTraits::new(
             &names,
@@ -1703,7 +1696,7 @@ impl Ctx {
             rhs_ty,
             validation,
             self_raw,
-            get_raw,
+            raw_fn,
             fp_or_panic,
             failure,
             messages,
@@ -2234,7 +2227,7 @@ impl Maker {
             self.make_fn_conv_of(),
             self.make_rescale(),
             self.make_fn_make(),
-            self.make_fn_conv_raw(),
+            self.make_fn_raw(),
             self.make_fn_conv_into(),
             self.make_map(),
             self.make_fn_conv_try_into_lossless(),

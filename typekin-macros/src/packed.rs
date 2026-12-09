@@ -172,7 +172,6 @@ const CORE: &[IntegralFlag] = &[
     IntegralFlag::Repr,
     IntegralFlag::Assertions,
     IntegralFlag::FnTryMake,
-    IntegralFlag::FnConvRaw,
     IntegralFlag::FnOrPanic,
     IntegralFlag::WithinSource,
     IntegralFlag::FriendSeal,
@@ -642,7 +641,7 @@ impl Maker {
     fn reject_collisions(&self) -> syn::Result<()> {
         let mut taken = INTEGRAL_FNS.map(str::to_string).to_vec();
         taken.push(self.integral.get(IntegralName::OrPanic).to_string());
-        taken.push(self.integral.get(IntegralName::WithinRawFn).to_string());
+        taken.push(self.integral.get(IntegralName::RawFn).to_string());
         taken.push(self.integral.get(IntegralName::WithinReadFn).to_string());
         if self.cfg.flags.has(PackedFlag::ValuesStruct) {
             taken.push(self.names.get(PackedName::MakeFn).to_string());
@@ -785,7 +784,7 @@ impl Maker {
             }
             Shape::Wrapper => {
                 let ty = &field.ty;
-                let raw = self.integral.get(IntegralName::WithinRawFn);
+                let raw = self.integral.get(IntegralName::RawFn);
                 let raw_type = self.integral.get(IntegralName::WithinRaw);
                 let ones = Self::mask(ones(field.window.width()));
                 quote! {
@@ -1205,7 +1204,7 @@ impl Maker {
     ) -> TokenStream {
         let ty = &field.ty;
         let width = field.window.width();
-        let why = self.integral.get(IntegralName::WithinWhy);
+        let why = self.integral.get(IntegralName::WithinNoForm);
         let FitTexts { head, cannot, .. } = texts;
         let explain = quote! { __typekin_within_explain(#cannot, <#ty>::#why) };
         if width >= 8 {

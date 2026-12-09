@@ -14,7 +14,7 @@ pub struct Expiry(Duration);
 fn main() {
     let timeout = Timeout::try_from_count(500).unwrap();
     let duration: Duration = timeout.into();
-    assert_eq!(duration, timeout.get());
+    assert_eq!(duration, timeout.raw());
     assert_eq!(timeout.count(), 500);
     println!("timeout: {timeout} ms, {timeout:?}");
 
@@ -38,7 +38,7 @@ fn main() {
         Expiry::try_from_count(86_401).is_err()
     );
 
-    assert_eq!(Timeout::MIN.get(), Duration::from_millis(1));
+    assert_eq!(Timeout::MIN.raw(), Duration::from_millis(1));
     assert_eq!(Timeout::MAX.count(), 300_000);
     assert_eq!(Timeout::DOMAIN, "1..=300_000");
     let clamped = Timeout::from_count_clamped(400_000);

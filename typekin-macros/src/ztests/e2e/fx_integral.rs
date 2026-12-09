@@ -105,40 +105,8 @@ pub(crate) const FULLY_GENERATED_CLONE: FullyGeneratedConst =
 #[derive(Copy, Clone)]
 pub(crate) struct ManuallyDerivedIntegral(u8);
 
-#[typekin::integral(
-    hide_in = none,
-    without = fn_conv_raw,
-    get_raw = Self::decoded,
-)]
-pub(crate) struct AccessedMap(u8);
-
-pub(crate) const fn accessed_map_storage(value: AccessedMap) -> u8 {
-    return value.0;
-}
-
-impl AccessedMap {
-    const fn decoded(self) -> u8 {
-        return self.0 - 100;
-    }
-}
-
 #[typekin::integral(konst = nightly, with = display)]
 pub(crate) struct MyI32(i32);
-
-#[typekin::integral(
-    hide_in = none,
-    konst = nightly,
-    with = display,
-    without = fn_conv_raw,
-    get_raw = Self::decoded,
-)]
-pub(crate) struct EncodedDisplay(i32);
-
-impl EncodedDisplay {
-    const fn decoded(self) -> i32 {
-        self.0 - 100
-    }
-}
 
 pub(crate) const CONST_NUMBER: My32 = match My32::try_make(23) {
     Ok(number) => number,
@@ -202,22 +170,6 @@ pub(crate) struct NonZeroU32(u32);
 /// `NonZeroU32` without `unsafe`: no `AsRef<u32>`.
 #[typekin::integral(konst = none, domain = 1.., unsafe_code = deny)]
 pub(crate) struct DeniedNonZeroU32(u32);
-
-#[typekin::integral(
-    hide_in = none,
-    konst = none,
-    domain = 1..,
-    profile = wrapping {},
-    without = fn_conv_raw,
-    get_raw = Self::value,
-)]
-pub(crate) struct CustomStoredRaw(u32);
-
-impl CustomStoredRaw {
-    pub(crate) const fn value(self) -> u32 {
-        return self.0.0.get();
-    }
-}
 
 #[typekin::integral(konst = none, domain = 1..)]
 pub(crate) struct NonZeroU64(u64);
@@ -317,7 +269,6 @@ pub(crate) const RANGED_NUMBER: Ranged = match Ranged::try_make(3) {
     hide_in = none,
     konst = nightly,
     friend = self(u16) -> [Math, Rel],
-    get_raw = Self::value
 )]
 pub(crate) struct CustomRaw(u16);
 
@@ -374,26 +325,6 @@ pub(crate) struct Number(u8);
 
 #[typekin::integral(with = display)]
 pub(crate) struct NumWithDisplay(i32);
-
-#[typekin::integral(
-    hide_in = none,
-    with = display,
-    without = fn_conv_raw,
-    get_raw = Self::decoded,
-)]
-pub(crate) struct EncodedWithDisplay(i32);
-
-pub(crate) const fn encoded_with_display_storage(
-    value: EncodedWithDisplay
-) -> i32 {
-    return value.0;
-}
-
-impl EncodedWithDisplay {
-    const fn decoded(self) -> i32 {
-        self.0 - 100
-    }
-}
 
 // ==============================================================================
 
@@ -938,20 +869,6 @@ pub(crate) fn bit_source_raw(source: BitSource) -> u8 {
     friend = bit_source_raw(BitSource) -> Bit,
 )]
 pub(crate) struct BitFriendNumber(u8);
-
-#[typekin::integral(
-    konst = none,
-    hide_in = none,
-    without = fn_conv_raw,
-    get_raw = Self::value,
-)]
-pub(crate) struct WithoutRaw(u8);
-
-impl WithoutRaw {
-    pub(crate) const fn value(self) -> u8 {
-        return self.0;
-    }
-}
 
 #[typekin::integral(konst = none, without = self_math)]
 pub(crate) struct WithoutSelfMath(u8);

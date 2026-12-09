@@ -772,7 +772,6 @@ pub(crate) struct Cfg {
     root: FlagSettings<IntegralFlag>,
     /// `without = fn_{name}` from the profiles and the root.
     pub(crate) removals: Removals,
-    pub(crate) get_raw: Option<Path>,
     /// The `Default` taken from the item's `#[derive]`, which typekin
     /// generates instead.
     pub(crate) derived_default: Option<Path>,
@@ -1914,7 +1913,7 @@ impl Cfg {
         if self.wrapping_storage {
             return Err("a field outside `Wrapping` storage".to_string());
         }
-        if self.get_raw.is_some() || !self.flags.has(IntegralFlag::FnOrPanic) {
+        if !self.flags.has(IntegralFlag::FnOrPanic) {
             return Err("generated field access only".to_string());
         }
         return Ok(int);
@@ -2331,7 +2330,6 @@ impl Cfg {
                     self.facets = zz::one_or_list::<FacetCfg>(rest)?.collect();
                     self.facets_present = true;
                 }
-                Key::GetRaw => self.get_raw = Some(rest.parse()?),
                 Key::LitName | Key::LitPath => {
                     return self.lit.parse_attr(attr, rest);
                 }
@@ -2414,7 +2412,6 @@ impl Debug for Cfg {
         return f
             .debug_struct("IntegralCfg")
             .field("konst", &self.wide.konst)
-            .field("get_raw", &self.get_raw.to_token_stream().to_string())
             .field("validation", &self.validation)
             .field("friends", &self.friends)
             .field("non_zero", &self.non_zero)
@@ -2828,22 +2825,23 @@ pub(crate) enum IntegralName {
     WithinFn,
     /// `__TYPEKIN_WITHIN_PROOF_{n}`: the `n`th `Within` friend's proof.
     WithinProof(usize),
-    /// `__TYPEKIN_WITHIN_V1_RAW`: a source's signedness and bit width.
+    /// `raw`: the value as its primitive, under this name on every
+    /// wrapper.
+    RawFn,
+    /// `WITHIN_RAW`: a source's signedness and bit width.
     WithinRaw,
-    /// `__TYPEKIN_WITHIN_V1_FORM`: a source's form, if it has one.
+    /// `WITHIN_FORM`: a source's form, if it has one.
     WithinForm,
-    /// `__TYPEKIN_WITHIN_V1_WHY`: why a source has no form.
-    WithinWhy,
-    /// `__TYPEKIN_WITHIN_V1_TABLE`: an 8-bit source's validation table.
+    /// `WITHIN_NO_FORM`: why a source has no form.
+    WithinNoForm,
+    /// `WITHIN_TABLE`: an 8-bit source's validation table.
     WithinTable,
-    /// `__typekin_within_v1_raw`: a source's raw value.
-    WithinRawFn,
-    /// `__typekin_within_v1_read`: a source built from a raw value that
-    /// another typekin type stored, `None` where validation rejects it.
-    /// `enforcement = lax` validates it only with debug assertions.
+    /// `within_read`: a source built from a raw value that another typekin
+    /// type stored, `None` where validation rejects it. `enforcement =
+    /// lax` validates it only with debug assertions.
     WithinReadFn,
-    /// `__TYPEKIN_WITHIN_V1_LAX`: whether a source's validation is `lax`,
-    /// so that it holds unchecked values in release builds.
+    /// `WITHIN_LAX`: whether a source's validation is `lax`, so that it
+    /// holds unchecked values in release builds.
     WithinLax,
     /// `__TYPEKIN_IMPLIED_{n}`: which checks the `n`th `typekin` friend's
     /// domain implies.
@@ -2953,13 +2951,13 @@ impl NameKey for IntegralName {
             Self::WithinProof(index) => {
                 format!("__TYPEKIN_WITHIN_PROOF_{index}")
             }
-            Self::WithinRaw => "__TYPEKIN_WITHIN_V1_RAW".to_string(),
-            Self::WithinForm => "__TYPEKIN_WITHIN_V1_FORM".to_string(),
-            Self::WithinWhy => "__TYPEKIN_WITHIN_V1_WHY".to_string(),
-            Self::WithinTable => "__TYPEKIN_WITHIN_V1_TABLE".to_string(),
-            Self::WithinRawFn => "__typekin_within_v1_raw".to_string(),
-            Self::WithinReadFn => "__typekin_within_v1_read".to_string(),
-            Self::WithinLax => "__TYPEKIN_WITHIN_V1_LAX".to_string(),
+            Self::RawFn => "raw".to_string(),
+            Self::WithinRaw => "WITHIN_RAW".to_string(),
+            Self::WithinForm => "WITHIN_FORM".to_string(),
+            Self::WithinNoForm => "WITHIN_NO_FORM".to_string(),
+            Self::WithinTable => "WITHIN_TABLE".to_string(),
+            Self::WithinReadFn => "within_read".to_string(),
+            Self::WithinLax => "WITHIN_LAX".to_string(),
             Self::TypekinImplied(index) => {
                 format!("__TYPEKIN_IMPLIED_{index}")
             }
@@ -3130,7 +3128,6 @@ pub(crate) enum IntegralFlag {
     SelfBit,
     FnConvInto,
     FnConvOf,
-    FnConvRaw,
     FnConvTryIntoLossy,
     FnConvTryIntoLossless,
     FnOrPanic,
@@ -3229,7 +3226,6 @@ impl Flag for IntegralFlag {
         FlagRow::on(Self::SelfBit, "self_bit"),
         FlagRow::on(Self::FnConvInto, "fn_conv_into"),
         FlagRow::on(Self::FnConvOf, "fn_conv_of"),
-        FlagRow::on(Self::FnConvRaw, "fn_conv_raw"),
         FlagRow::on(Self::FnConvTryIntoLossy, "fn_conv_try_into_lossy"),
         FlagRow::on(Self::FnConvTryIntoLossless, "fn_conv_try_into_lossless"),
         FlagRow::on(Self::FnOrPanic, "fn_or_panic"),

@@ -329,7 +329,7 @@ impl Maker {
         }
 
         let el = &self.el;
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let serializer = self.target.fresh_ident("S");
         let deserializer = self.target.fresh_ident("D");
         let de = self.target.fresh_lifetime("de");
@@ -354,7 +354,7 @@ impl Maker {
                 );
                 (
                     quote! {
-                        let value = #get_raw(*self);
+                        let value = #raw_fn(*self);
                         return <#el as ::serde::Serialize>::serialize(
                             &value,
                             serializer,
@@ -664,7 +664,7 @@ impl Maker {
             return TokenStream::new();
         }
         let held = self.held();
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let overrides = Num::items().filter_map(|target| {
             let cfg = pointer_width_cfg(|width| {
                 return self.lossless(&held, target, width)
@@ -677,7 +677,7 @@ impl Maker {
                 #[inline(always)]
                 #[allow(clippy::unnecessary_cast)]
                 fn #name(self) -> ::core::result::Result<#target, ()> {
-                    return ::core::result::Result::Ok(#get_raw(self) as #target);
+                    return ::core::result::Result::Ok(#raw_fn(self) as #target);
                 }
             });
         });
@@ -801,11 +801,11 @@ impl Maker {
             },
             // NaN-free: no panic path, const on every konst mode.
             Num::Float(_) => {
-                let get_raw = &self.ctx.get_raw;
+                let raw_fn = &self.ctx.raw_fn;
                 let compared = Self::float_cmp();
                 quote! {
-                    let lhs = #get_raw(*self);
-                    let rhs = #get_raw(*that);
+                    let lhs = #raw_fn(*self);
+                    let rhs = #raw_fn(*that);
                     #compared
                 }
             }
@@ -930,7 +930,7 @@ impl Maker {
         });
         let value_ty =
             self.output_of(slot, false, false, Translation::Pass).ty();
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let result = self.checked_result(slot, &body, false);
         let parameter =
             (operator.kind == OpKind::Shift).then(|| quote! { rhs: usize, });
@@ -952,7 +952,7 @@ impl Maker {
                 self,
                 #parameter
             ) -> ::core::option::Option<#value_ty> {
-                let lhs = #get_raw(self);
+                let lhs = #raw_fn(self);
                 #result
             }
         };
@@ -1125,7 +1125,7 @@ impl Maker {
         let output_ty = output.ty();
         let trait_name = format_ident!("{}", operator.trait_name);
         let method = format_ident!("{}", operator.method);
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let tokens = &body.tokens;
         let result = match slot.produce.is_self() {
             true => {
@@ -1168,7 +1168,7 @@ impl Maker {
                     self,
                     #parameter
                 ) -> Self::Output {
-                    let lhs = #get_raw(self);
+                    let lhs = #raw_fn(self);
                     #result
                 }
             },
@@ -1187,7 +1187,7 @@ impl Maker {
     ) -> TokenStream {
         let trait_name = format_ident!("{}Assign", operator.trait_name);
         let method = format_ident!("{}_assign", operator.method);
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let tokens = &body.tokens;
         let constructed =
             self.constructed(body.fails, form.translation, quote! { value });
@@ -1205,7 +1205,7 @@ impl Maker {
                     &mut self,
                     rhs: usize,
                 ) {
-                    let lhs = #get_raw(*self);
+                    let lhs = #raw_fn(*self);
                     let value = #tokens;
                     *self = #constructed;
                 }
@@ -1219,7 +1219,7 @@ impl Maker {
         &self,
         traits: &[(IntegralFlag, &str)],
     ) -> TokenStream {
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
 
         let mut stream = TokenStream::new();
 
@@ -1238,7 +1238,7 @@ impl Maker {
                         &self,
                         f: &mut ::core::fmt::Formatter<'_>,
                     ) -> ::core::fmt::Result {
-                        let raw = #get_raw(*self);
+                        let raw = #raw_fn(*self);
                         return ::core::fmt::#format::fmt(&raw, f);
                     }
                 },
@@ -1260,7 +1260,7 @@ impl Maker {
 
         let rhs_ty = &self.ctx.rhs_ty;
         let fp_friend_conv = self.ctx.friends.conversion_path();
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let trait_friend_rel = self.ctx.friends.bound(Capability::Rel);
         let is_konst = self.ctx.cfg.konst_for(&[
             Konsts::PartialEq,
@@ -1277,7 +1277,7 @@ impl Maker {
                     &self,
                     rhs: &#rhs_ty,
                 ) -> bool {
-                    let lhs = #get_raw(*self);
+                    let lhs = #raw_fn(*self);
                     let rhs = #fp_friend_conv(*rhs);
                     return lhs == rhs;
                 }
@@ -1292,12 +1292,12 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let is_konst = self.ctx.cfg.konst_for(&[
             Konsts::PartialOrd,
             Konsts::Comparison,
         ]);
-        let lhs = quote! { #get_raw(*self) };
+        let lhs = quote! { #raw_fn(*self) };
         let friends = any_friend_has(&self.ctx.cfg.friends, Capability::Rel)
             .then(|| {
                 let rhs_ty = &self.ctx.rhs_ty;
@@ -1326,7 +1326,7 @@ impl Maker {
                         Self::partial_ord_body(
                             &quote! { Self },
                             &lhs,
-                            &quote! { #get_raw(*rhs) },
+                            &quote! { #raw_fn(*rhs) },
                         ),
                     );
                 });
@@ -1399,7 +1399,7 @@ impl Maker {
         let flags = &self.ctx.cfg.flags;
         let ty = &self.ctx.ty;
         // `Self` is the primitive in these impls.
-        let get_raw = self.target.qualify_path(&self.ctx.get_raw);
+        let raw_fn = self.target.qualify_path(&self.ctx.raw_fn);
         let eq = flags.has(IntegralFlag::PartialEq).then(|| {
             let is_konst = self.ctx.cfg.konst_for(&[
                 Konsts::PartialEq,
@@ -1414,7 +1414,7 @@ impl Maker {
                         &self,
                         rhs: &#ty,
                     ) -> bool {
-                        return *self == #get_raw(*rhs);
+                        return *self == #raw_fn(*rhs);
                     }
                 },
             );
@@ -1430,7 +1430,7 @@ impl Maker {
                 Self::partial_ord_body(
                     ty,
                     &quote! { *self },
-                    &quote! { #get_raw(*rhs) },
+                    &quote! { #raw_fn(*rhs) },
                 ),
             );
         });

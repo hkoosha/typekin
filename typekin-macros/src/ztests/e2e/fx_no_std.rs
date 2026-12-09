@@ -726,7 +726,7 @@ pub fn doubled(timeout: Timeout) -> Option<Timeout> {
 }
 
 pub fn digits(uid: Uid) -> [u8; 8] {
-    return Uid::encode(&uid.to_bytes());
+    return Uid::encode(&uid.raw());
 }
 "#,
 };

@@ -21,7 +21,7 @@ mod construction {
     use super::*;
 
     #[test]
-    fn from_bytes_round_trips_through_bytes_and_to_bytes() {
+    fn from_bytes_round_trips_through_bytes_and_raw() {
         let raw = [
             1,
             2,
@@ -29,11 +29,11 @@ mod construction {
         ];
         let value = Bare::from_bytes(raw);
         assert_eq!(value.bytes(), &raw);
-        assert_eq!(value.to_bytes(), raw);
+        assert_eq!(value.raw(), raw);
     }
 
     #[test]
-    fn from_bytes_and_to_bytes_are_const() {
+    fn from_bytes_and_raw_are_const() {
         assert_eq!(UID_RAW, UID_BYTES);
         const BORROWED: &[u8; 12] = UID.bytes();
         assert_eq!(BORROWED, &UID_BYTES);
@@ -114,7 +114,7 @@ mod construction {
             3,
         ]);
         assert_eq!(
-            MADE.unwrap().to_bytes(),
+            MADE.unwrap().raw(),
             [
                 0,
                 1,

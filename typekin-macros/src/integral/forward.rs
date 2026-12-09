@@ -290,15 +290,15 @@ impl Maker {
         &self,
         arg: Arg,
     ) -> TokenStream {
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         return match arg {
             Arg::Wrapped(name) => {
                 let name = format_ident!("{}", name);
-                quote! { #get_raw(#name) }
+                quote! { #raw_fn(#name) }
             }
             Arg::Ref(name) => {
                 let name = format_ident!("{}", name);
-                quote! { &#get_raw(*#name) }
+                quote! { &#raw_fn(*#name) }
             }
             Arg::Plain(name, _) => {
                 let name = format_ident!("{}", name);
@@ -327,7 +327,7 @@ impl Maker {
         function: FnName,
     ) -> TokenStream {
         let el = &self.el;
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let name = format_ident!("{}", function.name());
         let passed = row.args.iter().map(|it| self.core_fwd_passed(*it));
         if flag == IntegralFlag::FloatMath {
@@ -335,7 +335,7 @@ impl Maker {
                 MathProvider::Std => {}
                 MathProvider::Nightly => {
                     return quote! {
-                        ::core::#el::math::#name(#get_raw(self) #(, #passed)*)
+                        ::core::#el::math::#name(#raw_fn(self) #(, #passed)*)
                     };
                 }
                 MathProvider::Core => {
@@ -344,8 +344,8 @@ impl Maker {
             }
         }
         return match row.recv {
-            Recv::Value => quote! { #get_raw(self).#name(#(#passed),*) },
-            Recv::Ref => quote! { #get_raw(*self).#name(#(#passed),*) },
+            Recv::Value => quote! { #raw_fn(self).#name(#(#passed),*) },
+            Recv::Ref => quote! { #raw_fn(*self).#name(#(#passed),*) },
             Recv::Assoc => quote! { #el::#name(#(#passed),*) },
         };
     }

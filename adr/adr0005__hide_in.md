@@ -30,8 +30,8 @@ the type's own field.
   re-anchors its own. Rewriting them up front moved a tree's re-exports one module too high.
 - String literals are not rewritten, because typekin "cannot know which strings are paths". A non-doc attribute string
   starting with `"super::…"` is an error, because it would silently resolve one module lower.
-- While hidden, these are targeted errors: `get_raw = path`, and a user-written `_or_panic` (`without = fn_or_panic`).
-  Both need field access, and both errors name `hide_in = none` as the fix.
+- While hidden, a user-written `_or_panic` (`without = fn_or_panic`) is a targeted error: it needs field access, and the
+  error names `hide_in = none` as the fix. (`get_raw = path` was one too, until ADR 0058 removed the key.)
 - `_blind_trust` was `pub(super)` when hidden: the one explicit way in for the defining module. Removed with blind trust
   (2026-11-28 amendment).
 

@@ -712,11 +712,6 @@ mod tests {
     }
 
     #[test]
-    fn exposes_configured_raw_value() {
-        assert_eq!(CustomRaw::make(23).value(), 23);
-    }
-
-    #[test]
     fn try_make_accepts_unvalidated_value() {
         let it = My32::make(23);
         assert_eq!(My32::try_make(23), Ok(it));
@@ -743,16 +738,6 @@ mod tests {
         assert_panics(|| {
             let _ = Mapped::try_make(3).unwrap().map(|_| 1);
         });
-    }
-
-    #[test]
-    fn map_uses_the_configured_raw_accessor() {
-        let mapped = AccessedMap::make(123).map(|value| {
-            assert_eq!(value, 23);
-            return 42;
-        });
-
-        assert_eq!(accessed_map_storage(mapped), 42);
     }
 
     #[test]
@@ -1432,18 +1417,6 @@ mod tests {
     }
 
     #[test]
-    fn rewritten_storage_preserves_a_custom_primitive_raw_accessor() {
-        let value = CustomStoredRaw::try_make(7).unwrap();
-        assert_eq!(value.value(), 7);
-
-        let mapped = value.map(|raw| raw + 2);
-        assert_eq!(mapped.value(), 9);
-
-        let sum = mapped + CustomStoredRaw::try_make(3).unwrap();
-        assert_eq!(sum.value(), 12);
-    }
-
-    #[test]
     fn non_zero_storage_preserves_serde_wire_values() {
         assert_tokens(
             &NonZeroSerde::try_make(7).unwrap().readable(),
@@ -2110,14 +2083,6 @@ mod tests {
     }
 
     #[test]
-    fn const_mode_display_uses_configured_raw_accessor() {
-        let value = EncodedWithDisplay::make(123);
-        assert_eq!(encoded_with_display_storage(value), 123);
-        assert_eq!(format!("{}", value), "23");
-        assert_eq!(format!("{:+06}", value), "+00023");
-    }
-
-    #[test]
     fn formats_debug() {
         let it = My32::make(23);
         assert_eq!(format!("{:?}", it), "My32(23)");
@@ -2243,14 +2208,6 @@ mod tests {
     }
 
     #[test]
-    fn display_uses_configured_raw_accessor() {
-        let value = EncodedWithDisplay::make(123);
-        assert_eq!(encoded_with_display_storage(value), 123);
-        assert_eq!(format!("{}", value), "23");
-        assert_eq!(format!("{:+06}", value), "+00023");
-    }
-
-    #[test]
     fn traits_and_layout_can_be_supplied_by_the_caller() {
         accepts_copy::<IntegralWithCallerProvidedRepr>();
         assert_eq!(IntegralWithCallerProvidedRepr::make(1).raw(), 1);
@@ -2282,14 +2239,6 @@ mod tests {
 
         assert_eq!(combined.raw(), 3);
         assert_not_impl!(BitFriendNumber: core::ops::Add<BitSource>);
-    }
-
-    #[test]
-    fn without_removes_raw() {
-        let value = WithoutRaw::make(3);
-
-        assert_eq!(value.value(), 3);
-        assert_no_method!(WithoutRaw, raw);
     }
 
     #[test]

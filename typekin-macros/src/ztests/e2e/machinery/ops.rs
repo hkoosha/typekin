@@ -577,10 +577,16 @@ pub const WITHIN_CONTROL_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// Packed record accessors: `make`, `with_*`, and proven getters must compile
-/// to the hand-written shifts and masks.
+/// `make` from the values struct must compile to the hand-written shifts and
+/// masks from opt-level 2. Below it, the struct argument schedules the same
+/// instructions differently from plain arguments, as it does in hand-written
+/// code taking a struct, so those levels compare instruction counts.
+pub const PACKED_MAKE_OPERATIONS: &[Operation] =
+    &[Operation::new("packed make", "raw_packed_make", "wrapped_packed_make")];
+
+/// Packed record accessors: `with_*` and proven getters must compile to the
+/// hand-written shifts and masks.
 pub const PACKED_OPERATIONS: &[Operation] = &[
-    Operation::new("packed make", "raw_packed_make", "wrapped_packed_make"),
     Operation::new(
         "packed with_state",
         "raw_packed_with_state",

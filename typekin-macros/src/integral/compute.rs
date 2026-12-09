@@ -194,11 +194,11 @@ impl Maker {
             },
             OpRef::FoldStep { spec, item } => {
                 // `Self` is not the target where a fold takes steps.
-                let get_raw = self.target.qualify_path(&self.ctx.get_raw);
+                let raw_fn = self.target.qualify_path(&self.ctx.raw_fn);
                 let symbol = spec.token();
                 Body {
                     tokens: quote! {
-                        #get_raw(folded) #symbol #get_raw(#item)
+                        #raw_fn(folded) #symbol #raw_fn(#item)
                     },
                     fails: level.fallible() || validated,
                     panics: false,
@@ -716,8 +716,8 @@ impl Maker {
                 false => call,
             },
             Panics::RhsZero => {
-                let get_raw = &self.ctx.get_raw;
-                test_first(quote! { #get_raw(rhs) == 0 })
+                let raw_fn = &self.ctx.raw_fn;
+                test_first(quote! { #raw_fn(rhs) == 0 })
             }
             Panics::AmountPastBits => {
                 let el = &self.el;
@@ -776,8 +776,8 @@ impl Maker {
         return match row.panics {
             Panics::Never => value.clone(),
             Panics::RhsZero => {
-                let get_raw = &self.ctx.get_raw;
-                none_if(quote! { #get_raw(rhs) == 0 })
+                let raw_fn = &self.ctx.raw_fn;
+                none_if(quote! { #raw_fn(rhs) == 0 })
             }
             Panics::AmountPastBits => {
                 let el = &self.el;

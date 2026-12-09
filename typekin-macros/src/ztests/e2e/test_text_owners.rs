@@ -79,6 +79,28 @@ mod reads {
     }
 
     #[test]
+    fn owned_texts_lend_their_text_as_raw() {
+        let string = StringTag::try_from_str("abc").unwrap();
+        let boxed = BoxTag::try_from_str("abc").unwrap();
+        let shared = ArcTag::try_from_str("abc").unwrap();
+
+        let raws: [&str; 3] = [
+            string.raw(),
+            boxed.raw(),
+            shared.raw(),
+        ];
+
+        assert_eq!(raws, ["abc"; 3]);
+    }
+
+    #[test]
+    fn static_text_gives_its_static_str_as_raw_in_a_constant() {
+        const RAW: &'static str = HTTP.raw();
+
+        assert_eq!(RAW, "http");
+    }
+
+    #[test]
     fn every_owner_derefs_to_str() {
         let boxed = BoxTag::try_from_str("abc").unwrap();
         let shared = ArcTag::try_from_str("abc").unwrap();

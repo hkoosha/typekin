@@ -52,7 +52,7 @@ serve here only as a reference (U6, ADR 0039).
 - **One storage path.** Reads decode and writes encode only inside `StoragePlan`. Writes keep the safe `NonZero::new`
   zero test, which folds after validation in every probe below; under `unsafe_code = allow` it becomes U2. Traits,
   Serde, `Within` forms, packed fields and literal macros go through `raw()`, as for every rewritten storage (private
-  field, no `AsRef<raw>`, no `get_raw` field access).
+  field, no `AsRef<raw>`).
 
 - **Not "shift", not "swap".** The whole-gap shift and the zero swap are rejected below.
 
@@ -716,7 +716,7 @@ costs two extra instructions under flip. A signed domain `-1000..=1000` with fli
   other storages.
 - **Requirements and precedence** (diagnostics at the flag, `niche storage needs …`): a domain that admits 0 at every
   pointer width (a domain without 0, or `with = non_zero`, already has `NonZero` storage: an error), that excludes a
-  value at every width, a private field, generated field access (no `get_raw`, no custom `_or_panic`), and no `Wrapping`
+  value at every width, a private field, generated field access (no custom `_or_panic`), and no `Wrapping`
   storage. An explicit `with = niche_storage` turns default enum storage off; beside an explicit `enum_storage`,
   `narrow_storage` or `pattern_storage` it is an error (`Cfg::sole_storage`). `enforcement = lax` keeps it: lax's
   guarded checks skip validation in release builds, but the write's `NonZero::new` still refuses the value that encodes

@@ -87,8 +87,11 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Source side
 
-    /// The constants a `Within` target reads, and the raw accessor its
-    /// conversion calls.
+    /// What the type publishes for typekin's proofs over its values
+    /// (`Within`, `typekin`, and `Rescale` friends, packed fields): its
+    /// raw type, its form or why it has none, its 8-bit table, whether it
+    /// is `lax`, and `within_read`. Other types read them, from any crate,
+    /// together with `raw`.
     pub(crate) fn make_within_source(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::WithinSource) {
             return TokenStream::new();
@@ -98,7 +101,7 @@ impl Maker {
         let names = &self.ctx.names;
         let raw = names.get(IntegralName::WithinRaw);
         let form = names.get(IntegralName::WithinForm);
-        let why = names.get(IntegralName::WithinWhy);
+        let no_form = names.get(IntegralName::WithinNoForm);
         let table = names.get(IntegralName::WithinTable);
         let signed = self.repr().is_signed();
         let ty = self.target.ident.unraw().to_string();
@@ -112,13 +115,22 @@ impl Maker {
                 Err(_) => quote! { ::core::option::Option::None },
             };
         });
-        let why_values = forms.map(|it| {
+        let no_form_values = forms.map(|it| {
             let why = it.err().map(|it| it.describe(&ty)).unwrap_or_default();
             return why.into_token_stream();
         });
         let public = quote! { pub };
         let form = per_width_const(
             &public,
+            &quote! {
+                /// The values this type can hold, for typekin's proofs:
+                /// `Some((modulus, pieces))`, each piece
+                /// `(residue, lo_negative, lo, hi_negative, hi)` holding
+                /// `lo, lo + modulus, …, hi` (ends in sign and magnitude,
+                /// zero never negative), sorted by `(residue, lo)`. `None`
+                /// where the values have no such form; `WITHIN_NO_FORM`
+                /// says why. Per pointer width where they differ.
+            },
             &form,
             &quote! {
                 ::core::option::Option<(
@@ -128,57 +140,45 @@ impl Maker {
             },
             form_values,
         );
-        let why = per_width_const(
+        let no_form = per_width_const(
             &public,
-            &why,
+            &quote! {
+                /// Why `WITHIN_FORM` is `None`; empty where it is `Some`.
+            },
+            &no_form,
             &quote! { &'static str },
-            why_values,
+            no_form_values,
         );
         let table_value = self.within_table();
-        let raw_fn = self.within_raw_fn();
         let read_fn = self.within_read_fn();
         let lax = names.get(IntegralName::WithinLax);
         let is_lax = self.lax() && self.ctx.cfg.validation.has_validation();
 
         return quote! {
-            #[doc(hidden)]
+            /// Whether the raw type is signed, and its bits, for typekin's
+            /// proofs.
             pub const #raw: (bool, u32) = (#signed, #el::BITS);
             #form
-            #why
-            #[doc(hidden)]
+            #no_form
+            /// For an 8-bit raw type, whether this type can hold each
+            /// value, indexed by the value (offset by 128 when signed), for
+            /// typekin's proofs; `None` for a wider raw type or where
+            /// validation cannot run in a constant.
             pub const #table: ::core::option::Option<[bool; 256]> =
                 #table_value;
-            #[doc(hidden)]
+            /// Whether `enforcement = lax` lets release builds hold values
+            /// outside the domain: proofs that trust the published values
+            /// refuse this type.
             pub const #lax: bool = #is_lax;
-            #raw_fn
             #read_fn
         };
     }
 
-    /// The raw value a target's conversion reads, when the wrapper has a
-    /// raw getter.
-    fn within_raw_fn(&self) -> Option<TokenStream> {
-        let cfg = &self.ctx.cfg;
-        if !cfg.flags.has(IntegralFlag::FnConvRaw) && cfg.get_raw.is_none() {
-            return None;
-        }
-        let el = &self.el;
-        let raw = &self.ctx.self_raw;
-        let name = self.ctx.names.get(IntegralName::WithinRawFn);
-        return Some(quote! {
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn #name(self) -> #el {
-                return #raw;
-            }
-        });
-    }
-
-    /// The wrapper built from a raw value a packed record stored, `None`
-    /// where validation rejects it. Under `enforcement = lax` it validates
-    /// only with debug assertions, as the record's reads promise: release
-    /// builds return what was stored. `const` like `try_make`.
+    /// `within_read`: the wrapper built from a raw value another typekin
+    /// type stored (a packed record's field), `None` where validation
+    /// rejects it. Under `enforcement = lax` it validates only with debug
+    /// assertions, as the record's reads promise: release builds return
+    /// what was stored. `const` like `try_make`.
     fn within_read_fn(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         let el = &self.el;
@@ -197,7 +197,10 @@ impl Maker {
             track_caller,
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
         return quote! {
-            #[doc(hidden)]
+            /// `value` as this type, `None` where validation rejects it,
+            /// for typekin types that store this one (packed records).
+            /// Under `enforcement = lax` only debug builds validate, as
+            /// everywhere else.
             #must_use
             #[inline(always)]
             #track_caller
@@ -523,7 +526,7 @@ impl Maker {
 
     /// The raw value of `friend`'s domain source (a `Within` or `Rescale`
     /// friend's), `as cast`: a primitive's own value, else what its
-    /// `WithinRawFn` reads; a `via` friend converts into its `via` type
+    /// `raw` reads; a `via` friend converts into its `via` type
     /// with `Into` first.
     pub(crate) fn domain_source_raw(
         &self,
@@ -541,7 +544,7 @@ impl Maker {
         return match friend.domain_primitive() {
             Some(_) => quote! { #friend_value as #cast },
             None => {
-                let raw = self.ctx.names.get(IntegralName::WithinRawFn);
+                let raw = self.ctx.names.get(IntegralName::RawFn);
                 quote! { <#source>::#raw(#friend_value) as #cast }
             }
         };
@@ -753,7 +756,7 @@ impl Maker {
                 let names = &self.ctx.names;
                 let table = names.get(IntegralName::WithinTable);
                 let form = names.get(IntegralName::WithinForm);
-                let why = names.get(IntegralName::WithinWhy);
+                let why = names.get(IntegralName::WithinNoForm);
                 (
                     quote! { <#path>::#table },
                     Some(self.within_form_tier(
@@ -1021,6 +1024,7 @@ impl Maker {
         });
         return per_width_const(
             &TokenStream::new(),
+            &TokenStream::new(),
             &name,
             &quote! { &'static [bool] },
             values,
@@ -1220,10 +1224,11 @@ fn message(
     return text.as_str().to_string();
 }
 
-/// `#[doc(hidden)] #vis const #name: #ty = #value;`, once, or once per
-/// pointer width when the values differ.
+/// `#doc #vis const #name: #ty = #value;`, once, or once per pointer width
+/// when the values differ.
 pub(crate) fn per_width_const(
     vis: &TokenStream,
+    doc: &TokenStream,
     name: &proc_macro2::Ident,
     ty: &TokenStream,
     values: [TokenStream; Width::COUNT],
@@ -1231,7 +1236,7 @@ pub(crate) fn per_width_const(
     let items = by_width(values).into_iter().map(|(cfg, value)| {
         return quote! {
             #cfg
-            #[doc(hidden)]
+            #doc
             #vis const #name: #ty = #value;
         };
     });

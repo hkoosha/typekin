@@ -164,9 +164,9 @@ impl Maker {
         value: TokenStream,
     ) -> TokenStream {
         if self.target.is_target(ty) {
-            let path = &self.ctx.get_raw;
-            let get_raw = self.target.qualify_path(path);
-            return quote! { #get_raw(#value) };
+            let path = &self.ctx.raw_fn;
+            let raw_fn = self.target.qualify_path(path);
+            return quote! { #raw_fn(#value) };
         }
 
         let relation = &self.el;
@@ -568,13 +568,13 @@ impl Maker {
         is_konst: bool,
     ) -> RhsSide {
         let target = self.target.ty();
-        let get_raw = self.target.qualify_path(&self.ctx.get_raw);
+        let raw_fn = self.target.qualify_path(&self.ctx.raw_fn);
         let (parameters, where_clause) = self.target.external_header(&[], &[]);
         let same = RhsSide {
             parameters,
             where_clause,
             ty: target.clone(),
-            raw: quote! { #get_raw(rhs) },
+            raw: quote! { #raw_fn(rhs) },
         };
         return match &slot.rhs {
             RhsKind::Same | RhsKind::Facet { ty: None, .. } => same,
@@ -649,7 +649,7 @@ impl Maker {
         let (_, arguments, _) = generics.split_for_impl();
         let trait_name = self.rhs_trait(operator.op);
         let method = format_ident!("{}", operator.method);
-        let get_raw = self.target.qualify_path(&self.ctx.get_raw);
+        let raw_fn = self.target.qualify_path(&self.ctx.raw_fn);
         let doc = self.slot_proof_doc(operator, slot);
         let output = self.output_of(slot, true, body.fails, translation);
         let output_ty = output.ty();
@@ -696,7 +696,7 @@ impl Maker {
                     lhs: #target,
                     rhs: #rhs_ty,
                 ) -> Self::Output {
-                    let lhs = #get_raw(lhs);
+                    let lhs = #raw_fn(lhs);
                     let rhs = #rhs;
                     let value = #operation;
                     #result
@@ -724,7 +724,7 @@ impl Maker {
         });
         let target = self.target.ty();
         let checked = format_ident!("{}", operator.checked.name());
-        let get_raw = self.target.qualify_path(&self.ctx.get_raw);
+        let raw_fn = self.target.qualify_path(&self.ctx.raw_fn);
         let value_ty =
             self.output_of(slot, true, false, Translation::Pass).ty();
         let doc = self.proof_doc(
@@ -749,7 +749,7 @@ impl Maker {
                 lhs: #target,
                 rhs: #rhs_ty,
             ) -> ::core::option::Option<Self::Value> {
-                let lhs = #get_raw(lhs);
+                let lhs = #raw_fn(lhs);
                 let rhs = #rhs;
                 #result
             }
@@ -891,11 +891,11 @@ impl Maker {
         visibility: &Visibility,
     ) -> TokenStream {
         let el = &self.el;
-        let get_raw = &self.ctx.get_raw;
+        let raw_fn = &self.ctx.raw_fn;
         let target_conversion =
             self.ctx.cfg.flags.has(IntegralFlag::FriendSeal).then(|| {
                 quote! {
-                    return #get_raw(self);
+                    return #raw_fn(self);
                 }
             });
         let friends = self

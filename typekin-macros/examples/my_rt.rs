@@ -104,7 +104,7 @@ fn main() {
         0xef,
     ]);
     assert_eq!(uid.to_string(), "deadbeef");
-    assert_eq!(Uid::decode("DEADBEEF"), Ok(uid.to_bytes()));
+    assert_eq!(Uid::decode("DEADBEEF"), Ok(uid.raw()));
 
     let perms = Perm::Read | Perm::Exec;
     assert_eq!(perms.to_string(), "Read | Exec");

@@ -213,6 +213,7 @@ impl Maker {
                 });
                 return per_width_const(
                     &TokenStream::new(),
+                    &TokenStream::new(),
                     &name,
                     &quote! { (u128, u128, u128, u128) },
                     values,
@@ -238,7 +239,7 @@ impl Maker {
         }
         let names = &self.ctx.names;
         let form = names.get(IntegralName::WithinForm);
-        let why = names.get(IntegralName::WithinWhy);
+        let why = names.get(IntegralName::WithinNoForm);
         let ty = self.target.ident.unraw();
         let domain = spelled(path);
         let cannot = format!("cannot rescale {} onto {ty}: ", friend.spelled());

@@ -122,7 +122,7 @@ pub trait Construct: Typekin {
   locals of the same word.
 - An `rt` target imports them under the names its generated code uses
   (`use ::typekin::rt::within::{subset as __typekin_within_subset, …}`) instead of the verbatim copy, so the proofs,
-  their forcing constants, and their messages are unchanged. Published `__TYPEKIN_WITHIN_V1_*` keep their format: `rt`
+  their forcing constants, and their messages are unchanged. Published `WITHIN_*` keep their format: `rt`
   and inline types are each other's sources and targets.
 
 ### Floats (phase 6)
@@ -161,7 +161,7 @@ pub trait Construct: Typekin {
 - `UnitDuration` (`Typekin<Raw = Duration>`; `const trait` in the nightly module) requires `type CountError`, `count`,
   and `try_from_count`, whose impls are the inherent bodies, and has `checked_add`, `checked_sub` (`Self`),
   `checked_mul`, and `checked_div` (`u64`) as defaults: every `rt` duration has all four, an inline one only those its
-  `math_*` flags opt into. The body is one owner's, `zz_methods_duration.rs`. `count`, `get`, `try_from_count`, and
+  `math_*` flags opt into. The body is one owner's, `zz_methods_duration.rs`. `count`, `raw`, `try_from_count`, and
   `try_make` stay inherent `const fn`s, and the operators stay generated (their bodies call `_count_or_panic`).
 - `HexBytes<N>` (`Typekin<Raw = [u8; N]>`) has `type Text`, the `[u8; 2N]` of the digits that stable Rust cannot name
   from `N`, with `BLANK` and `UPPER` (the case) as required constants, and `encode` and `decode` as defaults over
@@ -266,7 +266,7 @@ helpers).
 
 ### Interoperation
 
-Published constants (`__TYPEKIN_WITHIN_V1_*`, `__TYPEKIN_TEXT_V1_*`) keep their format: `rt` and inline types remain
+Published constants (`WITHIN_*`, `TEXT_*`) keep their format: `rt` and inline types remain
 each other's friends and `Within` sources.
 
 ## Plan

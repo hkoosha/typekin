@@ -28,7 +28,7 @@ friend whose domain is wholly inside the target's, and nothing covers partial ov
   - It is a property of the friend, not a capability: it applies to whatever the friend can do, construction (`Make`)
     and, where useful, the right-hand side of `Math` and `Bit`.
   - Primitive friends reject it with a targeted diagnostic: their domain is the whole type.
-  - A friend without the hidden `__TYPEKIN_WITHIN_V1_*` constants (not a typekin type, or `without = within_source`)
+  - A friend without the published `WITHIN_*` constants (not a typekin type, or `without = within_source`)
     fails to compile at the marker. A `lax` friend publishes none and fails too.
   - A friend whose published form is `Opaque` (callbacks, lenses, caps) gets full validation, apart from what its 8-bit
     table proves.
@@ -95,7 +95,7 @@ friend whose domain is wholly inside the target's, and nothing covers partial ov
   callbacks first, then the domain's top-level conjuncts (`ResolvedDomain::conjuncts`, each with its form from
   `conjunct_values`). An 8-bit source's table decides each const-callable check exactly; otherwise the source's form
   against each conjunct's form with the `Within` subset check (E11), callbacks staying checked. Sources publish
-  `__TYPEKIN_WITHIN_V1_LAX`, and a `lax` source fails to compile in that constant. Non-generic targets force it during
+  `WITHIN_LAX`, and a `lax` source fails to compile in that constant. Non-generic targets force it during
   `cargo check`, as `Within` proofs are.
 - `_typekin_{n}` is `_or_panic` (or `_or_err` below `panic_at = anything`) over `ValidationCfg::emit_skipping`: each
   check becomes `(IMPLIED[i] || check)`, evaluated in the usual order. The friend's `make` (or `try_make`) calls it

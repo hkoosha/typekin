@@ -104,8 +104,8 @@ Every key must matter; each error is at the member or key value:
 
 ### `typekin` friends (amends ADR 0040 and ADR 0021's 2026-11-29 amendment)
 
-- Every text type publishes two more hidden versioned constants: `__TYPEKIN_TEXT_V1_LENGTH: (usize, usize)`, the
-  inclusive length bounds of its values (`(0, usize::MAX)` without `len`), and `__TYPEKIN_TEXT_V1_CHARS: &[(u32, u32)]`,
+- Every text type publishes two more published constants: `TEXT_LENGTH: (usize, usize)`, the
+  inclusive length bounds of its values (`(0, usize::MAX)` without `len`), and `TEXT_CHARS: &[(u32, u32)]`,
   its accepted set as sorted ranges (every code point without a character constraint). A `lax` type publishes the
   unconstrained values, like its `None` literal domain. A source with callbacks or `parsed` still publishes its
   declarative facts: validation is an AND, so they hold for every value.
@@ -148,7 +148,7 @@ Every key must matter; each error is at the member or key value:
 
 ## Consequences
 
-- Every text type gains `__TYPEKIN_TEXT_V1_LENGTH` and `__TYPEKIN_TEXT_V1_CHARS`; every checked-in text expansion is
+- Every text type gains `TEXT_LENGTH` and `TEXT_CHARS`; every checked-in text expansion is
   stale until regenerated (`my_text_exp.rs`, and the new `my_text_constraints_exp.rs`).
 - The error-without-validation diagnostic now lists the constraint keys.
 - `src/ztests/e2e/test_text_constraints.rs`, `src/ztests/unit/t_text_constraints.rs`, and the `no_std` alloc case

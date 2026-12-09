@@ -880,17 +880,19 @@ pub(crate) enum TextName {
     /// `error = Name`: the error of fallible results, zero-sized or an
     /// enum of what failed. Only a chosen name is generated.
     Error,
-    /// `__TYPEKIN_TEXT_V1_VALUES`: the literal domain a text type
-    /// publishes for `typekin` friends.
+    /// `TEXT_VALUES`: the literal domain a text type publishes for
+    /// `typekin` friends.
     SourceValues,
-    /// `__TYPEKIN_TEXT_V1_LAX`: whether a source's validation is `lax`.
+    /// `TEXT_LAX`: whether a source's validation is `lax`.
     SourceLax,
-    /// `__TYPEKIN_TEXT_V1_LENGTH`: the inclusive byte-length bounds of a
-    /// source's values (ADR 0045).
+    /// `TEXT_LENGTH`: the inclusive byte-length bounds of a source's values
+    /// (ADR 0045).
     SourceLength,
-    /// `__TYPEKIN_TEXT_V1_CHARS`: the characters a source's values hold,
-    /// as sorted ranges of code points (ADR 0045).
+    /// `TEXT_CHARS`: the characters a source's values hold, as sorted
+    /// ranges of code points (ADR 0045).
     SourceChars,
+    /// `raw`: the text, under this name on every text type.
+    RawFn,
     /// `__TYPEKIN_TEXT_IMPLIED_{n}`: whether the `n`th `typekin` friend's
     /// published domain implies this one.
     TypekinImplied(usize),
@@ -907,8 +909,8 @@ pub(crate) enum TextName {
     LiteralProven,
     /// `__{Type}Literal`: the proof, which only the check builds.
     LiteralProof,
-    /// `__TYPEKIN_TEXT_V1_OWNER`: the index of a source's owner
-    /// (`TextOwner`), which a `&'static str` target checks (ADR 0056).
+    /// `TEXT_OWNER`: the index of a source's owner (`TextOwner`), which a
+    /// `&'static str` target checks (ADR 0056).
     SourceOwner,
     /// `TextOwnerInto`: the private trait that converts a `typekin`
     /// friend's value to this text's owner (ADR 0056).
@@ -929,10 +931,11 @@ impl NameKey for TextName {
                 format!("{}{}", form.prefix(), function.name())
             }
             Self::Error => format!("{}Error", owner.unraw()),
-            Self::SourceValues => "__TYPEKIN_TEXT_V1_VALUES".to_string(),
-            Self::SourceLax => "__TYPEKIN_TEXT_V1_LAX".to_string(),
-            Self::SourceLength => "__TYPEKIN_TEXT_V1_LENGTH".to_string(),
-            Self::SourceChars => "__TYPEKIN_TEXT_V1_CHARS".to_string(),
+            Self::SourceValues => "TEXT_VALUES".to_string(),
+            Self::SourceLax => "TEXT_LAX".to_string(),
+            Self::SourceLength => "TEXT_LENGTH".to_string(),
+            Self::SourceChars => "TEXT_CHARS".to_string(),
+            Self::RawFn => "raw".to_string(),
             Self::TypekinImplied(index) => {
                 format!("__TYPEKIN_TEXT_IMPLIED_{index}")
             }
@@ -941,7 +944,7 @@ impl NameKey for TextName {
             Self::LiteralCheck => "__typekin_literal".to_string(),
             Self::LiteralProven => "__typekin_literal_proven".to_string(),
             Self::LiteralProof => format!("__{}Literal", owner.unraw()),
-            Self::SourceOwner => "__TYPEKIN_TEXT_V1_OWNER".to_string(),
+            Self::SourceOwner => "TEXT_OWNER".to_string(),
             Self::OwnerTrait => "TextOwnerInto".to_string(),
         };
     }
@@ -1593,6 +1596,7 @@ impl TextMaker {
             };
         });
 
+        let raw_fn = self.raw_fn();
         return quote! {
             impl #ty {
                 #scan
@@ -1619,6 +1623,39 @@ impl TextMaker {
                 pub #konst fn into_inner(self) -> #raw {
                     return self.0;
                 }
+
+                #raw_fn
+            }
+        };
+    }
+
+    /// `raw`: the text, under this name on every text type. A `&'static str`
+    /// text is `Copy` and gives its `&'static str`; the others lend `&str`,
+    /// `const` where their `as_str` is.
+    fn raw_fn(&self) -> TokenStream {
+        let name = self.names.get(TextName::RawFn);
+        if self.owner.is_copy() {
+            let konst = Konst::konst(self.ingress_konst());
+            return quote! {
+                /// The text.
+                #[must_use]
+                #[inline(always)]
+                pub #konst fn #name(self) -> &'static str {
+                    return self.0;
+                }
+            };
+        }
+        let konst = Konst::konst(self.konst(&[
+            Konsts::TextAccess,
+            Konsts::Text,
+        ]));
+        let text = self.owner.as_str(&quote! { self.0 });
+        return quote! {
+            /// The text.
+            #[must_use]
+            #[inline(always)]
+            pub #konst fn #name(&self) -> &str {
+                return #text;
             }
         };
     }
@@ -2472,17 +2509,32 @@ impl TextMaker {
         let chars = published.published_chars();
         let owner = self.owner as u8;
 
+        let owners = TextOwner::all()
+            .map(|it| format!("`{}` `{}`", it as u8, it.name()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let owner_doc =
+            format!(" This type's owner, for `typekin` friends: {owners}.");
         return quote! {
             impl #ty {
-                #[doc(hidden)]
+                /// The literals this type admits, for `typekin` friends of
+                /// other text types; `None` without a literal `domain` or
+                /// under `enforcement = lax`.
                 pub const #source_values: ::core::option::Option<&'static [&'static str]> = #values;
-                #[doc(hidden)]
+                /// Whether `enforcement = lax` lets release builds hold
+                /// texts outside the validation: `typekin` friends then
+                /// refuse this type.
                 pub const #source_lax: bool = #lax;
-                #[doc(hidden)]
+                /// The least and greatest byte length of this type's
+                /// texts, for `typekin` friends; every length without
+                /// `len` or under `lax`.
                 pub const #source_length: (usize, usize) = #length;
-                #[doc(hidden)]
+                /// The characters this type's texts hold, as sorted
+                /// inclusive ranges of code points, for `typekin` friends;
+                /// every character without character constraints or under
+                /// `lax`.
                 pub const #source_chars: &'static [(u32, u32)] = #chars;
-                #[doc(hidden)]
+                #[doc = #owner_doc]
                 pub const #source_owner: u8 = #owner;
             }
         };

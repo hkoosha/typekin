@@ -36,9 +36,9 @@ accepts either case, and Serde through the string.
   `TryFrom<[u8; N]>` with the same error; there is then no `from_bytes` (a function never changes its signature, and an
   unchecked constructor would skip validation). `E` is the rejected `[u8; N]` with `error = ()`, as integral's
   `try_make` returns its raw value, and `Name` with `error = Name`. There is no panicking constructor: nothing calls
-  one, and `try_from_bytes(..).unwrap()` says what it does. `bytes(&self) -> &[u8; N]`, `to_bytes(self) -> [u8; N]`
-  (`to_` because the type is `Copy`), `From<Type> for [u8; N]`, and `AsRef<[u8]>`. The public function names come from
-  the `BytesName` table.
+  one, and `try_from_bytes(..).unwrap()` says what it does. `bytes(&self) -> &[u8; N]`, `raw(self) -> [u8; N]`
+  (`to_bytes` until ADR 0058; by value because the type is `Copy`), `From<Type> for [u8; N]`, and `AsRef<[u8]>`. The
+  public function names come from the `BytesName` table.
 
 - **Constness.** `konst = none | stable | nightly`, `stable` by default, with no `konst_*` flags (the shared `Konsts`
   table is untouched). `stable` and `nightly` make every inherent function `const`, `try_from_bytes` included, so
