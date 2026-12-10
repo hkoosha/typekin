@@ -92,7 +92,7 @@ pub(crate) enum OpRef<'a> {
     /// `int` follows the primitive's own (a panic under `overflow-checks`,
     /// a wrap otherwise), the wrapping profiles wrap, `sequential` panics
     /// with its `overflow` message, and `saturating` stops at the raw
-    /// type's end (`forward`: its maximum). Where `panic_at` would report
+    /// type's end (`forward`: its maximum). Where `checked` would report
     /// that overflow, `range` is rejected (`Cfg::settle`).
     StepOrPanic { direction: &'a Ident, forward: bool },
     /// `next`, or `saturating_next`, which keeps `self` where `next`
@@ -104,7 +104,7 @@ pub(crate) enum OpRef<'a> {
 pub(crate) struct Body {
     /// The raw result, an expression of the raw operands (`lhs` and `rhs`;
     /// a step's `start` and `count`; those its `OpRef` names). At
-    /// `panic_at = nothing` an operator's is an `Option` of that result:
+    /// `checked` an operator's is an `Option` of that result:
     /// `None` where there is none.
     pub(crate) tokens: TokenStream,
     /// Whether the result can fail: it may be invalid, or there may be none.
@@ -117,11 +117,11 @@ pub(crate) struct Body {
 
 impl Maker {
     /// What `row` computes, whether that can fail and whether it can
-    /// panic. An operator follows its slot's arithmetic. At `panic_at =
-    /// anything` it panics as that arithmetic does, and its result fails
-    /// unless the type is unvalidated, a proof shows the result valid, or
-    /// the slot produces its output from the raw result, which no `Self`
-    /// validates. Below it every operator reports through `_or_err` (a raw
+    /// panic. An operator follows its slot's arithmetic. Without `checked`
+    /// it panics as that arithmetic does, and its result fails unless the
+    /// type is unvalidated, a proof shows the result valid, or the slot
+    /// produces its output from the raw result, which no `Self` validates.
+    /// Under `checked` every operator reports through `_or_err` (a raw
     /// `produce`: its missing result), so each counts as failing. A
     /// forward's failure is `forward_fails`, and it panics
     /// as its row says. A fold is a float's: it never panics and no proof
@@ -258,7 +258,7 @@ impl Maker {
     /// Whether a forward's result can fail. A raw result is never invalid;
     /// there is none where the primitive function panics (`ilog*`) and
     /// `level` checks such input. A validated `Self` (also in an `Option`
-    /// or a tuple) fails like an operator's result: at `panic_at = nothing`
+    /// or a tuple) fails like an operator's result: under `checked`
     /// always, else unless the type is unvalidated or the row is closed.
     fn forward_fails(
         &self,
@@ -313,7 +313,7 @@ impl Maker {
 
     /// `spec` saturating at the accepted domain's bounds (ADR 0055): the
     /// primitive's `saturating_*`, then clamped to the domain's hull, so
-    /// every result is valid at every `panic_at` level. Only a division
+    /// every result is valid at with and without `checked`. Only a division
     /// can fail, on a zero divisor the domain does not exclude for `rhs`:
     /// it panics as division does, or reports no result where the level
     /// checks division. Signed `MIN / -1` is `saturating_div`'s.

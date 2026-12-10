@@ -1,16 +1,16 @@
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = 1..=100,
 )]
 struct Percent(u8);
 
-#[typekin::integral(konst = none, panic_at = nothing)]
+#[typekin::integral(konst = none, profile = checked)]
 struct Count(u8);
 
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = ..=1000,
     friend = _(Percent) -> Within,
 )]

@@ -345,7 +345,7 @@ mod configured_variants {
     }
 
     #[test]
-    fn panic_at_without_validation_has_only_arithmetic() {
+    fn checked_without_validation_has_only_arithmetic() {
         let is_arithmetic = |error: CountError| -> bool {
             return match error {
                 CountError::Arithmetic => true,

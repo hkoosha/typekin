@@ -321,7 +321,7 @@ mod friends {
     }
 
     #[test]
-    fn panic_at_nothing_keeps_rescale() {
+    fn checked_keeps_rescale() {
         let quiet: Quiet = Quiet::rescale(128u8);
 
         assert_eq!(quiet.raw(), 50);

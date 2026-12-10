@@ -88,12 +88,12 @@ pub(crate) struct PlainSlot128(u128);
 pub(crate) struct Tagged<D>(u8);
 
 // -----------------------------------------------------------------------------
-// At `panic_at = nothing`: `Arithmetic`
+// Under `checked`: `Arithmetic`
 
 /// Validated: both variants.
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = ..=1000,
     friend = _(u16) -> Make,
     error = GaugeError,
@@ -102,7 +102,7 @@ pub(crate) struct Gauge(u32);
 
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = ..=1000,
     friend = _(u16) -> Make,
 )]
@@ -111,7 +111,7 @@ pub(crate) struct PlainGauge(u32);
 /// A float fold passing the enum on.
 #[typekin::float(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = 0.0..=1.0,
     with = sum,
     error = PortionError,
@@ -119,45 +119,45 @@ pub(crate) struct PlainGauge(u32);
 pub(crate) struct Portion(f64);
 
 /// Unvalidated: `Arithmetic` only.
-#[typekin::integral(konst = none, panic_at = nothing, error = CountError)]
+#[typekin::integral(konst = none, profile = checked, error = CountError)]
 pub(crate) struct Count(u32);
 
-#[typekin::integral(konst = none, panic_at = nothing)]
+#[typekin::integral(konst = none, profile = checked)]
 pub(crate) struct PlainCount(u32);
 
-#[typekin::integral(panic_at = nothing, domain = ..=100, error = Gauge8Error)]
+#[typekin::integral(profile = checked, domain = ..=100, error = Gauge8Error)]
 pub(crate) struct Gauge8(u8);
 
-#[typekin::integral(panic_at = nothing, domain = ..=100)]
+#[typekin::integral(profile = checked, domain = ..=100)]
 pub(crate) struct PlainGauge8(u8);
 
-#[typekin::integral(panic_at = nothing, domain = ..=100, error = Gauge64Error)]
+#[typekin::integral(profile = checked, domain = ..=100, error = Gauge64Error)]
 pub(crate) struct Gauge64(u64);
 
-#[typekin::integral(panic_at = nothing, domain = ..=100)]
+#[typekin::integral(profile = checked, domain = ..=100)]
 pub(crate) struct PlainGauge64(u64);
 
 #[typekin::integral(
-    panic_at = nothing,
+    profile = checked,
     domain = ..=100,
     error = Gauge128Error,
 )]
 pub(crate) struct Gauge128(u128);
 
-#[typekin::integral(panic_at = nothing, domain = ..=100)]
+#[typekin::integral(profile = checked, domain = ..=100)]
 pub(crate) struct PlainGauge128(u128);
 
-/// `NonZero` storage at `nothing`.
-#[typekin::integral(panic_at = nothing, domain = 1..=100, error = StretchError)]
+/// `NonZero` storage under `checked`.
+#[typekin::integral(profile = checked, domain = 1..=100, error = StretchError)]
 pub(crate) struct Stretch(u32);
 
-#[typekin::integral(panic_at = nothing, domain = 1..=100)]
+#[typekin::integral(profile = checked, domain = 1..=100)]
 pub(crate) struct PlainStretch(u32);
 
 /// Const operators passing the enum on.
 #[typekin::integral(
     konst = nightly,
-    panic_at = nothing,
+    profile = checked,
     domain = 1..=100,
     error = ConstScoreError,
 )]
@@ -174,7 +174,7 @@ pub(crate) const CONST_SCORE_SUM: Result<ConstScore, ConstScoreError> = {
 /// `produce` outputs.
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = ..=1000,
     produce = Self::is_large(_) -> bool,
     error = LargeError,
@@ -189,7 +189,7 @@ impl Large {
 
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = ..=1000,
     produce = Self::is_large(_) -> bool,
 )]
@@ -203,7 +203,7 @@ impl PlainLarge {
 
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = ..=1000,
     produce = Self::widened(_) -> u64,
     error = WidenedError,
@@ -218,7 +218,7 @@ impl Widened {
 
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = ..=1000,
     produce = Self::widened(_) -> u64,
 )]
@@ -232,7 +232,7 @@ impl PlainWidened {
 
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = ..=1000,
     produce = Self::successor(_) -> core::num::NonZeroU64,
     error = SuccessorError,
@@ -247,7 +247,7 @@ impl Successor {
 
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = ..=1000,
     produce = Self::successor(_) -> core::num::NonZeroU64,
 )]

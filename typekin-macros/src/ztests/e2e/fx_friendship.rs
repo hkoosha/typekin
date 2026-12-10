@@ -534,7 +534,7 @@ pub(crate) const fn probe_raw(probe: Probe) -> u8 {
     return probe.0;
 }
 
-/// `of` and `try_of` side by side at the default `panic_at`.
+/// `of` and `try_of` side by side without `checked`.
 #[typekin::integral(domain = 1..=10, friend = probe_raw(Probe) -> Make)]
 pub(crate) struct Level(u8);
 
@@ -550,7 +550,7 @@ pub(crate) struct Grade(u8);
 #[typekin::integral]
 pub(crate) struct SampleValue(u8);
 
-/// A `typekin` friend at the default `panic_at`.
+/// A `typekin` friend without `checked`.
 #[typekin::integral(domain = 0..=100, friend = typekin _(SampleValue) -> Make)]
 pub(crate) struct Percent(u8);
 

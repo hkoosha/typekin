@@ -142,7 +142,7 @@ pub const TOO_MANY: bool = THREE.try_map(const |it| it + 8).is_err();
 "#,
 };
 
-/// `konst = nightly` with `math = nightly`: the float wrapper traits in
+/// `konst = nightly` with `with = nightly`: the float wrapper traits in
 /// constants, `core_float` and the `const` float math, which the runtime
 /// reads from `::core::fNN::math`.
 pub(crate) const RUNTIME_FLOAT_CONST: Case = Case {
@@ -150,7 +150,7 @@ pub(crate) const RUNTIME_FLOAT_CONST: Case = Case {
     source: r#"
 use typekin::rt::prelude::*;
 
-#[typekin::float(domain = 0.0..=1.0, math = nightly, konst = nightly, with = rt)]
+#[typekin::float(domain = 0.0..=1.0, konst = nightly, with = [rt, nightly])]
 pub struct Fraction(f64);
 
 const fn fraction(raw: f64) -> Fraction {

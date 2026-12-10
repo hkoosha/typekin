@@ -196,8 +196,8 @@ mod within {
     }
 
     #[test]
-    fn panic_at_of_takes_only_within_friends() {
-        assert_rejected(&CHECKED, &WITHIN_OF_UNDER_PANIC_AT);
+    fn checked_of_takes_only_within_friends() {
+        assert_rejected(&CHECKED, &WITHIN_OF_UNDER_CHECKED);
     }
 
     #[test]

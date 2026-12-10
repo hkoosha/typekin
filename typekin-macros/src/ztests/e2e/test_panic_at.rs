@@ -36,7 +36,7 @@ mod operators {
     }
 
     #[test]
-    fn nothing_reports_overflow() {
+    fn checked_reports_overflow() {
         let sum = Tally::make(u8::MAX) + Tally::make(1);
         let shifted = Tally::make(1) << 9usize;
         let in_range = Tally::make(1) << 1usize;
@@ -47,7 +47,7 @@ mod operators {
     }
 
     #[test]
-    fn nothing_reports_sequential_overflow() {
+    fn checked_reports_sequential_overflow() {
         let sum = Ticket::make(u8::MAX) + Ticket::make(1);
 
         assert_eq!(sum.map(Ticket::raw), Err(None));
@@ -63,7 +63,20 @@ mod operators {
     }
 
     #[test]
-    fn nothing_reports_negating_the_minimum() {
+    fn checked_combines_with_a_profile_in_either_order() {
+        let checked_last = Phase::make(u8::MAX) + Phase::make(1);
+        let checked_first = Cycle::make(u8::MAX) + Cycle::make(1);
+        let by_zero = Cycle::make(1) / Cycle::make(0);
+
+        assert_eq!(checked_last.map(Phase::raw), Ok(0));
+        assert_eq!(checked_first.map(Cycle::raw), Ok(0));
+        assert_eq!(by_zero.map(Cycle::raw), Err(None));
+        assert_not_impl!(Phase: core::ops::AddAssign<Phase>);
+        assert_not_impl!(Cycle: core::ops::AddAssign<Cycle>);
+    }
+
+    #[test]
+    fn checked_reports_negating_the_minimum() {
         let minimum = -Lean::make(i8::MIN);
         let five = -Lean::make(5);
 

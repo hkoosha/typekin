@@ -85,10 +85,14 @@ pub(crate) struct ProfileSpec {
     /// Whether only its own macro selects the profile: `profile = NAME`
     /// rejects it.
     entry_only: bool,
+    /// Whether the profile reports every failure instead of panicking
+    /// (`PanicAt::Nothing`, ADR 0072): `checked`, a modifier that selects
+    /// no arithmetic and combines with any other profile.
+    checked: bool,
 }
 
 /// Every profile's row, at its kind's index.
-const PROFILES: [ProfileSpec; 11] = [
+const PROFILES: [ProfileSpec; 12] = [
     ProfileSpec {
         kind: ProfileKind::Int,
         arithmetic: Some(Arithmetic::Primitive),
@@ -100,6 +104,7 @@ const PROFILES: [ProfileSpec; 11] = [
         circular: false,
         precedes: false,
         entry_only: false,
+        checked: false,
     },
     ProfileSpec {
         kind: ProfileKind::Circular,
@@ -116,6 +121,7 @@ const PROFILES: [ProfileSpec; 11] = [
         circular: true,
         precedes: true,
         entry_only: false,
+        checked: false,
     },
     // `circular` with `precedes` off.
     ProfileSpec {
@@ -133,6 +139,7 @@ const PROFILES: [ProfileSpec; 11] = [
         circular: true,
         precedes: false,
         entry_only: false,
+        checked: false,
     },
     ProfileSpec {
         kind: ProfileKind::Sequential,
@@ -148,6 +155,7 @@ const PROFILES: [ProfileSpec; 11] = [
         circular: false,
         precedes: false,
         entry_only: false,
+        checked: false,
     },
     ProfileSpec {
         kind: ProfileKind::Wrapping,
@@ -160,6 +168,7 @@ const PROFILES: [ProfileSpec; 11] = [
         circular: false,
         precedes: false,
         entry_only: false,
+        checked: false,
     },
     ProfileSpec {
         kind: ProfileKind::Point,
@@ -176,6 +185,7 @@ const PROFILES: [ProfileSpec; 11] = [
         circular: false,
         precedes: false,
         entry_only: false,
+        checked: false,
     },
     ProfileSpec {
         kind: ProfileKind::Nominal,
@@ -195,6 +205,7 @@ const PROFILES: [ProfileSpec; 11] = [
         circular: false,
         precedes: false,
         entry_only: false,
+        checked: false,
     },
     // `sequential` without operators, stepped by `next` from `FIRST`.
     ProfileSpec {
@@ -212,6 +223,7 @@ const PROFILES: [ProfileSpec; 11] = [
         circular: false,
         precedes: false,
         entry_only: false,
+        checked: false,
     },
     // `int` without operators or fallible conversions: compared with the
     // primitive and converted losslessly, never computed.
@@ -231,6 +243,7 @@ const PROFILES: [ProfileSpec; 11] = [
         circular: false,
         precedes: false,
         entry_only: false,
+        checked: false,
     },
     // `nominal` with linear ordering: versions compare. Only
     // `#[typekin::version]` selects it, which adds the supported set.
@@ -251,6 +264,7 @@ const PROFILES: [ProfileSpec; 11] = [
         circular: false,
         precedes: false,
         entry_only: true,
+        checked: false,
     },
     // Arithmetic that saturates at the accepted domain's bounds: `+`, `-`,
     // `*`, `/`, and `Neg`, never `%` or a bitwise operator (ADR 0055).
@@ -268,6 +282,24 @@ const PROFILES: [ProfileSpec; 11] = [
         circular: false,
         precedes: false,
         entry_only: false,
+        checked: false,
+    },
+    // Every failure reported, none panicking: operators return `Result`,
+    // arithmetic is checked in every build, and a form that would have to
+    // panic is left out. It changes nothing else, so it stands beside any
+    // profile, before or after.
+    ProfileSpec {
+        kind: ProfileKind::Checked,
+        arithmetic: None,
+        preset_off: &[],
+        preset_on: &[],
+        primitive: None,
+        float: true,
+        wrapping_storage: false,
+        circular: false,
+        precedes: false,
+        entry_only: false,
+        checked: true,
     },
 ];
 
@@ -294,6 +326,7 @@ pub(crate) enum ProfileKind {
     Limit,
     Version,
     Saturating,
+    Checked,
 }
 
 impl Named for ProfileKind {
@@ -309,6 +342,7 @@ impl Named for ProfileKind {
         (Self::Limit, "limit"),
         (Self::Version, "version"),
         (Self::Saturating, "saturating"),
+        (Self::Checked, "checked"),
     ];
 
     fn index(self) -> usize {
@@ -373,6 +407,11 @@ impl Profile {
 
     pub(crate) fn arithmetic(&self) -> Option<Arithmetic> {
         return self.kind.spec().arithmetic;
+    }
+
+    /// Whether the profile reports every failure (`checked`).
+    pub(crate) fn checks(&self) -> bool {
+        return self.kind.spec().checked;
     }
 
     pub(crate) fn accepts_float(&self) -> bool {

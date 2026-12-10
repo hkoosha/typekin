@@ -6,7 +6,7 @@
 //! `Eq`/`Ord`/`Hash`. The `core` queries (`is_nan`, `is_normal`, …) become
 //! constants when the domain admits values of one answer only.
 //! Functions beyond stable `core` need a math provider: `math = std`
-//! (inherent methods) or `math = nightly` (`::core::fNN::math::f(…)`,
+//! (inherent methods) or `with = nightly` (`::core::fNN::math::f(…)`,
 //! no_std).
 
 use std::collections::BTreeMap;
@@ -65,6 +65,8 @@ pub(crate) enum MathProvider {
     #[default]
     Core,
     Std,
+    /// `::core::fNN::math`: `with = nightly` selects it, so `math` names no
+    /// row of it (ADR 0073).
     Nightly,
 }
 
@@ -72,7 +74,6 @@ impl Named for MathProvider {
     const TABLE: &'static [(Self, &'static str)] = &[
         (Self::Core, "core"),
         (Self::Std, "std"),
-        (Self::Nightly, "nightly"),
     ];
 
     fn index(self) -> usize {
@@ -152,7 +153,7 @@ fn nan_atom(
 enum Provided {
     /// Stable `core` inherent method.
     Core,
-    /// Needs `math = std` or `math = nightly`.
+    /// Needs `math = std` or `with = nightly`.
     Provider,
 }
 
@@ -237,7 +238,7 @@ fn float_function(
     else if let Some(row) = domain_row(FLOAT_MATH, lens, InDomain::Float) {
         if math == MathProvider::Core {
             return lens.name.fail(format!(
-                "{name} needs math = std (std) or math = nightly (no_std, \
+                "{name} needs math = std (std) or with = nightly (no_std, \
                 nightly core_float_math)"
             ));
         }

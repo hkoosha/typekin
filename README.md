@@ -203,8 +203,8 @@ and right-hand-side type and at every pointer width, whether every result is val
 the operation and runs when each domain has at most 8 intervals at every width; `with = [proven]` raises that to 16 and
 `without = [proven]` turns proofs off. `valid` callbacks are opaque to it. Proven operations compile without validation
 and document "Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain rules out.
-The rest keep their check. At `panic_at = nothing` nothing is proven. `prove` lists
-operations that must be proven and fails expansion with a counterexample:
+The rest keep their check. Under `checked` nothing is proven. `prove` lists operations that must be proven and fails
+expansion with a counterexample:
 
 ```rust
 #[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]
@@ -222,18 +222,20 @@ error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 `Port | Port` is proven here, but `Port | u16` is not, so it keeps its check. The runnable
 [proofs example](examples/my_proven.rs) uses both types.
 
-### Who checks: `panic_at`
+### Who checks: the `checked` profile
 
 Validation always runs, in every build. Arithmetic overflow and shifts past the bit width follow Cargo's
 `overflow-checks`, as in plain Rust: they panic in debug builds and wrap in release builds unless the release profile
-sets `overflow-checks = true`; `/ 0` and `MIN / -1` panic in every build. `panic_at = anything | nothing` decides
-whether failures surface as `Result` instead of a panic; a function never changes its signature, so at `nothing` a form
-that would have to panic is omitted, and the type's generated API cannot panic:
+sets `overflow-checks = true`; `/ 0` and `MIN / -1` panic in every build. The `checked` profile makes failures surface
+as `Result` instead of a panic. It selects no arithmetic, so it combines with any other profile in either order
+(`profile = [sequential, checked]`); fixed-profile macros take no `profile`, so write such a type with `integral` or
+`float`. A function never changes its signature, so under `checked` a form that would have to panic is omitted, and the
+type's generated API cannot panic:
 
-| `panic_at`           | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS        |
-| -------------------- | ---------- | --------------------- | ----------------- | ----------------------------- |
-| `anything` (default) | panics     | panics                | panics            | as `overflow-checks` says     |
-| `nothing`            | `Err`      | `Err`                 | `Err`             | `Err`                         |
+| Profile           | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS    |
+| ----------------- | ---------- | --------------------- | ----------------- | ------------------------- |
+| without `checked` | panics     | panics                | panics            | as `overflow-checks` says |
+| with `checked`    | `Err`      | `Err`                 | `Err`             | `Err`                     |
 
 For a fallible operation on a default type, use its `checked_*` form (`a.checked_add(b)`), which returns `None` on any
 failure.
@@ -484,14 +486,16 @@ fn main() {
 }
 ```
 
-`with = range` emits the nightly `core::iter::Step` implementation, allowing ordinary wrapper ranges to iterate values.
-It requires `#![feature(step_trait)]`; `konst = nightly` also makes that implementation const. `Step` cannot represent
-validation holes, so `range` is rejected with `domain`, `valid`, `non_zero`, or a circular profile.
+`with = nightly` turns on every nightly-only item that is not constness: `core::iter::Step`, so ordinary wrapper ranges
+iterate values (the crate needs `#![feature(step_trait)]`), `storage = pattern`, and for floats `core::fNN::math`.
+`konst = nightly` stays separate and also makes the `Step` implementation const. `Step` cannot represent validation
+holes or report overflow, so a type with `domain`, `valid`, `non_zero`, a circular profile, or a `checked` step that can
+overflow gets no `Step`.
 
 ```rust
 #![feature(step_trait)]
 
-#[typekin::integral(konst = none, with = range)]
+#[typekin::integral(konst = none, with = nightly)]
 struct Ordinal(u8);
 
 fn main() {
@@ -593,8 +597,8 @@ their normal result types. Assignment operators are unavailable because they mus
 The raw result is computed with the wrapper's arithmetic (wrapping, checked, or primitive), but it is never validated as
 the source wrapper: neither its `domain`, its `valid` callbacks, nor `NonZero` storage reject it. A point's difference
 is not a position, so `Row(i32)` with `domain = 0..144` produces the offset `-40` from `10 - 50`. Validation is the
-target's job, typically in the callback's `make` or `try_make`. At `panic_at = nothing` the output is `Result<Type, _>`
-and fails only where the operation has no result (overflow, division by zero). Rust checks the callback's visibility,
+target's job, typically in the callback's `make` or `try_make`. Under `checked` the output is `Result<Type, _>` and
+fails only where the operation has no result (overflow, division by zero). Rust checks the callback's visibility,
 signature, and constness. In a const operator, the callback must itself be const-callable.
 
 When the raw result is the output, name the wrapper's primitive instead of a callback:
@@ -611,9 +615,9 @@ fn main() {
 }
 ```
 
-`produce = f64` behaves like `produce = identity(_) -> f64`: the same arithmetic, `Result<f64, _>` at
-`panic_at = nothing`, and no assignment operators. It must name the wrapper's own primitive; use a callback to convert
-to another. No profile defaults to it: an unsigned point such as `Row(u32)` would underflow on `10 - 50`.
+`produce = f64` behaves like `produce = identity(_) -> f64`: the same arithmetic, `Result<f64, _>` under `checked`, and
+no assignment operators. It must name the wrapper's own primitive; use a callback to convert to another. No profile
+defaults to it: an unsigned point such as `Row(u32)` would underflow on `10 - 50`.
 
 Profiles select the ordinary arithmetic policy and default API surface:
 
@@ -844,8 +848,8 @@ The catches:
 - Integers convert to floats: `into_f64` where every value is exact, `try_into_f32` (and the like) otherwise, which
   rejects rounding.
 - `floor`, `sqrt`, and friends are not in stable `core`. `math = std` enables them in domains and as methods through
-  `std`; `math = nightly` uses `core::f64::math` (no_std, `#![feature(core_float_math)]`). Divisors such as `mul(0.25)`
-  must be exactly representable; `mul(0.1)` is an error.
+  `std`; `with = nightly` uses `core::f64::math` instead (no_std, `#![feature(core_float_math)]`). Divisors such as
+  `mul(0.25)` must be exactly representable; `mul(0.1)` is an error.
 
 ## Text - `#[typekin::text]`
 

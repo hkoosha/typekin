@@ -320,37 +320,37 @@ mod tests {
     #[test]
     fn rejects_max_proof_budget_when_operations_report_failure() {
         let input =
-            "panic_at = nothing, with = max_proof_budget, domain = ..=100";
+            "profile = checked, with = max_proof_budget, domain = ..=100";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "panic_at = nothing validates every result and takes no closure proofs"
+            "the `checked` profile validates every result and takes no closure proofs"
         );
     }
 
     #[test]
     fn rejects_proofs_when_operations_report_failure() {
-        let input = "panic_at = nothing, with = proven, domain = ..=100";
+        let input = "profile = checked, with = proven, domain = ..=100";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "panic_at = nothing validates every result and takes no closure proofs"
+            "the `checked` profile validates every result and takes no closure proofs"
         );
     }
 
     #[test]
     fn rejects_prove_when_operations_report_failure() {
-        let input = "panic_at = nothing, domain = ..=100, prove = rem";
+        let input = "profile = checked, domain = ..=100, prove = rem";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "panic_at = nothing validates every result and takes no `prove`"
+            "the `checked` profile validates every result and takes no `prove`"
         );
     }
 

@@ -37,11 +37,11 @@ pub(crate) struct Tenths(u8);
 pub(crate) struct Fill(u8);
 
 /// Admits zero; nothing panics.
-#[typekin::saturating(domain = 0..=100, panic_at = nothing)]
+#[typekin::integral(profile = [saturating, checked], domain = 0..=100)]
 pub(crate) struct FillNothing(u8);
 
 /// Excludes zero; nothing panics, and no division can fail.
-#[typekin::saturating(domain = 1..=100, panic_at = nothing)]
+#[typekin::integral(profile = [saturating, checked], domain = 1..=100)]
 pub(crate) struct VolumeNothing(u8);
 
 /// Const operators.

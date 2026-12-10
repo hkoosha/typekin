@@ -31,8 +31,8 @@ pub(crate) struct Cycle(u8);
 #[typekin::wrapping(konst = none, with = checked_all)]
 pub(crate) struct AllCycle(u8);
 
-/// At `panic_at = nothing` the operators report failure.
-#[typekin::integral(konst = none, panic_at = nothing, domain = 1..=100)]
+/// Under the `checked` profile the operators report failure.
+#[typekin::integral(konst = none, profile = checked, domain = 1..=100)]
 pub(crate) struct Reported(u8);
 
 /// Operators that produce an `Option` of their own.

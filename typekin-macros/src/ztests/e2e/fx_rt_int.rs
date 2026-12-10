@@ -43,7 +43,7 @@ pub(crate) struct Ticket(u8);
 pub(crate) struct Serial(u8);
 
 /// Failures are results: the forwards stay inline.
-#[typekin::integral(domain = 1..=1000, panic_at = nothing, with = rt)]
+#[typekin::integral(domain = 1..=1000, profile = checked, with = rt)]
 pub(crate) struct CheckedLoad(u16);
 
 pub(crate) fn is_core_int<T: CoreInt>() {}

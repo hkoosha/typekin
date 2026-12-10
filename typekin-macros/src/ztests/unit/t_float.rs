@@ -299,7 +299,7 @@ mod tests {
 
     #[test]
     fn provider_function_resolves_with_nightly_core_math() {
-        let input = "math = nightly, domain = sqrt in ..=2.0";
+        let input = "with = nightly, domain = sqrt in ..=2.0";
         let emitted = emitted(input, F::F032);
 
         assert_eq!(
@@ -916,14 +916,6 @@ mod tests {
     }
 
     #[test]
-    fn range_is_rejected() {
-        let input = "with = range";
-        let error = config_error(input);
-
-        assert!(error.contains("range requires an integer"), "{error}");
-    }
-
-    #[test]
     fn self_bit_is_rejected() {
         let input = "with = self_bit";
         let error = config_error(input);
@@ -1008,8 +1000,8 @@ mod tests {
     // Math provider
 
     #[test]
-    fn nightly_math_enables_float_math() {
-        let input = "math = nightly";
+    fn nightly_selects_core_math_with_float_math() {
+        let input = "with = nightly";
         let config = config(input);
 
         assert_eq!(config.math, MathProvider::Nightly, "{input}");
@@ -1017,14 +1009,30 @@ mod tests {
     }
 
     #[test]
+    fn math_beside_nightly_is_rejected_at_math() {
+        let input = "with = nightly, math = std";
+        let this = syn::parse_str::<FloatCfg>(input);
+        assert!(this.is_err(), "{input}");
+        let error = this.err().unwrap();
+
+        assert_eq!(
+            error.to_string(),
+            "`with = nightly` reads float math from `::core::fNN::math`; \
+            remove `math`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("std").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
     fn unknown_math_provider_is_rejected() {
         let input = "math = libm";
         let error = config_error(input);
 
-        assert!(
-            error.contains("expected `core`, `std`, or `nightly`"),
-            "{error}"
-        );
+        assert!(error.contains("expected `core` or `std`"), "{error}");
     }
 
     #[test]
@@ -1079,12 +1087,12 @@ mod tests {
 
     #[test]
     fn rejects_float_math_when_operations_report_failure() {
-        let input = "math = std, with = float_math, panic_at = nothing";
+        let input = "math = std, with = float_math, profile = checked";
         let error = config_error(input);
 
         assert_eq!(
             error,
-            "float_math returns `Self` from results it would have to panic on; panic_at = nothing leaves it out",
+            "float_math returns `Self` from results it would have to panic on; the `checked` profile leaves it out",
         );
     }
 

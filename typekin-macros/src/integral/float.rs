@@ -40,7 +40,6 @@ use crate::zmachinery::zz_lib::{
     FnAttrs,
     Konst,
     Konsts,
-    Named as _,
     OnInvalid,
     Output,
 };
@@ -180,7 +179,7 @@ impl Maker {
     /// interval of numbers (`ResolvedFloatDomain::interval`), built without
     /// validation in release builds, except for NaN, which has no nearest
     /// member and panics with the ingress message in every build. It can
-    /// panic, so `panic_at = nothing` leaves it out; or what it
+    /// panic, so `checked` leaves it out; or what it
     /// lacks.
     pub(crate) fn float_make_clamped(&self) -> Result<TokenStream, String> {
         let Num::Float(float) = self.num
@@ -188,10 +187,10 @@ impl Maker {
             unreachable!("float clamping is a float's");
         };
         if self.fixed_form().is_none() {
-            return Err(format!(
-                "panics on NaN, which panic_at = {} leaves out",
-                self.ctx.cfg.wide.panic_at.name(),
-            ));
+            return Err(
+                "panics on NaN, which the `checked` profile leaves out"
+                    .to_string(),
+            );
         }
         let validation = &self.ctx.cfg.validation;
         let domain = validation

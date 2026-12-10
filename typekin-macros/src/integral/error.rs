@@ -73,7 +73,7 @@ impl Maker {
     }
 
     /// The enum: `Invalid(Raw)` where there is validation, `Arithmetic`
-    /// at `panic_at = nothing` (D2e); `message()` is const like
+    /// under `checked` (D2e); `message()` is const like
     /// `try_make`.
     fn error_enum(
         &self,

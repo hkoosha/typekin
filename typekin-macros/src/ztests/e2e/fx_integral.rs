@@ -76,11 +76,16 @@ pub(crate) struct PlainMapped(u8);
 #[typekin::integral]
 pub(crate) struct FullyGenerated(u8);
 
-#[typekin::integral(konst = none, with = range)]
+#[typekin::integral(konst = none, with = nightly)]
 pub(crate) struct RangeValue(u8);
 
-#[typekin::sequential(konst = none, with = range)]
+#[typekin::sequential(konst = none, with = nightly)]
 pub(crate) struct SequentialRangeValue(u8);
+
+/// `with = nightly` on a validated integer, whose steps could leave the
+/// domain: no `Step`.
+#[typekin::integral(konst = none, domain = ..=100, with = nightly)]
+pub(crate) struct NightlyBounded(u8);
 
 #[typekin::integral(konst = nightly)]
 pub(crate) struct FullyGeneratedConst(u8);
@@ -430,7 +435,7 @@ pub(crate) struct WrappingSequence(u8);
 #[typekin::integral(
     konst = none,
     profile = wrapping {},
-    with = range,
+    with = nightly,
 )]
 pub(crate) struct WrappingRangeValue(u8);
 

@@ -3,7 +3,7 @@
 //! where overflow checks are off, as in this crate. The probes pass 128-bit
 //! values, which C has no type for; only Rust calls them.
 
-#[typekin::integral(konst = none, with = range)]
+#[typekin::integral(konst = none, with = nightly)]
 pub struct StepCount(u128);
 
 #[unsafe(no_mangle)]

@@ -1,6 +1,6 @@
 # ADR 0071: No `enforcement`
 
-- Status: Accepted
+- Status: Accepted; `panic_at = nothing`, named here, is now the `checked` profile (ADR 0072)
 - Date: 2026-12-10
 - Related: `typekin-macros/src/integral/cfg.rs` (`WrapperWide`), `typekin-macros/src/integral/maker.rs`,
   `typekin-macros/src/integral/compute.rs`, `typekin-macros/src/integral/within.rs`, `typekin-macros/src/domain/within.rs`,

@@ -66,7 +66,12 @@ mod ztests;
 /// - `friend = SPEC | [SPEC, ...]`, where `SPEC` is
 ///   `conversion(Source) -> CAPABILITY | [CAPABILITY, ...]`, or
 ///   `[typekin] _(Source) [via Type] -> ...`
-/// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
+/// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`;
+///   `with = nightly` turns on every nightly-only item that is no constness
+///   (`konst = nightly` stays separate): `core::iter::Step` on an
+///   unvalidated, non-circular integer whose step cannot report failure
+///   (the caller needs `#![feature(step_trait)]`), `storage = pattern`, and
+///   for floats `core::fNN::math`
 /// - `produce = CALLBACK(_) -> Type`: operators output `CALLBACK(raw)`, the
 ///   raw result, computed with the slot's arithmetic but never validated as
 ///   `Self` (a point's difference need not be a position); the target
@@ -74,7 +79,6 @@ mod ztests;
 ///   outputs the raw result itself
 /// - `profile = PROFILE | [PROFILE, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
-/// - `panic_at = anything | nothing`
 /// - `unsafe_code = allow | deny`
 /// - `storage = default | enum | narrow | niche | pattern`: what the private
 ///   value field holds (below)
@@ -88,21 +92,21 @@ mod ztests;
 ///   words (below)
 ///
 /// `PROFILE` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
-/// `nominal`, `counter`, `limit`, or `saturating` ([`version`] is a macro of
-/// its own only). A profile body accepts `with` and `without`. The profiles
-/// alone decide which operators, `map`, the counter API (`FIRST`, `next`, …),
-/// and the clamping constructors exist; no flag names them. A binary
-/// operator with a `Self` output gets its assignment (`^=` beside `^`) while
-/// `assign` is on (the default); `without = assign` removes them all, and
-/// `produce` other than `Self` and `panic_at = nothing` leave them out
-/// (an explicit `with = assign` is then an error). `produce` and
-/// the profile's arithmetic apply to every right-hand side; a right-hand
-/// type with an output or arithmetic of its own (`Current * Voltage` giving
-/// `Power`) is written by hand as `impl Mul<Voltage> for Current`, which
-/// compiles beside the generated operators, one per right-hand type. `TREE`
-/// uses the [`tree`] node grammar, and a bracketed list also takes the
-/// tree's `without`. Its private `MarkerTreeRoot` seal stays generated,
-/// while its nodes are re-exported beside the annotated item.
+/// `nominal`, `counter`, `limit`, `saturating`, or `checked` ([`version`] is a
+/// macro of its own only). A profile body accepts `with` and `without`. The
+/// profiles alone decide which operators, `map`, the counter API (`FIRST`,
+/// `next`, …), and the clamping constructors exist; no flag names them. A
+/// binary operator with a `Self` output gets its assignment (`^=` beside `^`)
+/// while `assign` is on (the default); `without = assign` removes them all, and
+/// `produce` other than `Self` and the `checked` profile leave them out (an
+/// explicit `with = assign` is then an error). `produce` and the profile's
+/// arithmetic apply to every right-hand side; a right-hand type with an output
+/// or arithmetic of its own (`Current * Voltage` giving `Power`) is written by
+/// hand as `impl Mul<Voltage> for Current`, which compiles beside the generated
+/// operators, one per right-hand type. `TREE` uses the [`tree`] node grammar,
+/// and a bracketed list also takes the tree's `without`. Its private
+/// `MarkerTreeRoot` seal stays generated, while its nodes are re-exported
+/// beside the annotated item.
 ///
 /// The item and its generated code live in a private module named `__` plus
 /// the snake-cased type name and are re-exported at the call site, so the
@@ -113,29 +117,32 @@ mod ztests;
 ///
 /// Every wrapper has `raw()`, under that name: its value as the primitive.
 ///
-/// `panic_at` says what generated code may still panic on: `anything` (the
-/// default) or `nothing`. At `nothing`, every operator returns
+/// The `checked` profile makes generated code report every failure instead
+/// of panicking. It selects no arithmetic, so it stands beside any other
+/// profile, in either order (`profile = [sequential, checked]`); a
+/// fixed-profile macro takes no `profile`, so such a type is written with
+/// [`integral`] or [`float`]. Under it, every operator returns
 /// `Result<Output, Option<Raw>>`: `Err(Some(raw))` for a result that fails
 /// validation, `Err(None)` when there is no result (overflow, division by
 /// zero, `MIN / -1`, a shift by `BITS` or more), and the compiler then
 /// guarantees that the type's generated API cannot panic. Every operator
 /// result is validated; closure proofs are off. Functions keep their
 /// signatures, so those that would have to panic are left out: assignment
-/// operators, `of` for friends that can fail (`try_of`, which both levels
-/// have, returns `Result<Self, Raw>` for every friend), `map` (`try_map`
+/// operators, `of` for friends that can fail (`try_of`, which every type
+/// has, returns `Result<Self, Raw>` for every friend), `map` (`try_map`
 /// remains), and the `core_int`, `core_float`, and `float_math` functions
 /// returning a validated `Self` (`checked_*` and reads remain). `of` stays
 /// for `Within` friends (`via` friends included), whose values are proven
 /// valid at compile time, and still constructs without a runtime check.
 /// `Sum` and `Product` collect into the operators' `Result`.
-/// `default_or_panic` is an error, and so is `with = range` where a step
-/// can overflow.
+/// `default_or_panic` is an error, and `with = nightly` adds no `Step`
+/// where a step can overflow.
 ///
 /// Validation always runs, in every build. Arithmetic overflow and shifts
 /// past the bit width follow Cargo's `overflow-checks`, as in plain Rust:
 /// they panic in debug builds and wrap in release builds, unless the release
 /// profile sets `overflow-checks = true`; `/ 0` and `MIN / -1` panic in every
-/// build. `panic_at = nothing` reports every failure as `Err` instead, in
+/// build. The `checked` profile reports every failure as `Err` instead, in
 /// every build.
 ///
 /// Every operation that can fail has a checked form, named and typed as in
@@ -164,8 +171,8 @@ mod ztests;
 /// formatted and never carrying the value. `error = Name` generates error
 /// types for the fallible results instead of the raw value and `()`,
 /// without growing any `Result`: the enum `Name` (`Invalid(Raw)` where there
-/// is validation, `Arithmetic` at `panic_at = nothing`) for `try_make`,
-/// `try_map`, `try_of`, and operators at `nothing`, and the zero-sized
+/// is validation, `Arithmetic` under `checked`) for `try_make`,
+/// `try_map`, `try_of`, and operators under `checked`, and the zero-sized
 /// `{Type}ParseError` for `FromStr`. `try_into_*` keeps `()`. Each has
 /// `message()`, the panic literal, `Display`, and `core::error::Error`;
 /// `error = Name` without anything to reject is an error. Every message
@@ -253,7 +260,7 @@ mod ztests;
 /// flag. `Math` expands to `Make` and `Bit` for integral friends,
 /// and `Bit` implies `Make`; that `Make` validates the friend's value:
 /// `of(friend)` panics on an invalid one and `try_of(friend)` returns it
-/// (`Result<Self, Raw>`, or `error = Name`), at every `panic_at` level.
+/// (`Result<Self, Raw>`, or `error = Name`), with or without `checked`.
 /// The wrapper's own primitive is a friend without being declared: `Math`,
 /// `Bit` (integers), and `Rel` under `int` and `wrapping`, `Rel` under
 /// `limit`, nothing under the other profiles, and `Make` for an
@@ -320,7 +327,7 @@ mod ztests;
 /// `Percent` with `Into` (so `impl From<Reading> for Percent`), and the
 /// proof of `Percent` decides. `Type` may also be a primitive integer,
 /// decided at expansion. `Rel` and `Math` beside it convert the same way,
-/// and at `panic_at = nothing` the friend keeps `of`. `typekin` and
+/// and under `checked` the friend keeps `of`. `typekin` and
 /// `Rescale` friends take `via` too (`typekin _(Reading) via Small -> Make`).
 /// Whatever the conversion returns is trusted as a valid `Type`, as every
 /// `Within` source is; `via` beside an explicit conversion, on a primitive
@@ -341,7 +348,7 @@ mod ztests;
 ///
 /// #[typekin::integral(
 ///     domain = ..=255,
-///     panic_at = nothing,
+///     profile = checked,
 ///     friend = _(Reading) via Percent -> Within,
 /// )]
 /// struct Byte(u16);
@@ -367,7 +374,7 @@ mod ztests;
 /// is built without a runtime check, behind a `debug_assert!`. `Rescale`
 /// grants no `Make` (`of` would cast, not scale), converts through the
 /// source's raw value (no explicit conversion), takes `via`, and keeps
-/// `rescale` at `panic_at = nothing`. A target with `refine` (whose
+/// `rescale` under `checked`. A target with `refine` (whose
 /// scale would change as `refine` widens), `valid` callbacks, or holes, and
 /// a float source or target reject it.
 ///
@@ -397,7 +404,7 @@ mod ztests;
 /// to 16, `without = proven` turns proofs off. `prove = [..]` lists
 /// operations that must be proven (and raises the budget to 16 too) and
 /// fails expansion with a counterexample otherwise.
-/// At `panic_at = nothing` nothing is proven.
+/// Under `checked` nothing is proven.
 ///
 /// `refine` narrows what a type accepts without changing what other types
 /// see. `domain` stays the API domain: what `Within` targets and `typekin`
@@ -520,7 +527,8 @@ mod ztests;
 ///   with no decoding, and every value past the hull is a niche
 ///   (`Option<Option<W>>` keeps the size too). Pattern types are an incomplete
 ///   nightly feature: the crate declaring the type needs
-///   `#![feature(pattern_types)]`, which typekin cannot enable. Writes and
+///   `#![feature(pattern_types)]`, which typekin cannot enable, and the type
+///   `with = nightly`. Writes and
 ///   reads `transmute` (U6): it needs `unsafe_code = allow`, writes after
 ///   validation test the hull only in debug builds, and bitflag value types
 ///   reject it. A pattern type implements no `PartialEq` and rustc cannot yet
@@ -579,7 +587,7 @@ mod ztests;
 /// `valid` callbacks; otherwise it is an error. With callbacks, opt in with
 /// `with = default_or_panic` (instead of the derive): `Default` validates
 /// zero at runtime and **panics** when validation rejects it. Without
-/// callbacks, or at `panic_at = nothing`, the flag is an error. Both are
+/// callbacks, or under `checked`, the flag is an error. Both are
 /// a `const impl` under `konst = nightly`, like the
 /// other trait impls; the caller then needs
 /// `#![feature(const_trait_impl, const_default)]`.
@@ -682,7 +690,7 @@ pub fn integral(
 ///
 /// - `profile` takes only `int` and `point`.
 /// - `prove` is rejected, and so are the integer-only flags (`proven`,
-///   `non_zero`, `range`, `core_int`, `core_ascii`, `bit_access`, the bitwise
+///   `non_zero`, `core_int`, `core_ascii`, `bit_access`, the bitwise
 ///   operators, binary/octal/hex formatting), and `storage` other than
 ///   `default`.
 /// - `domain` uses float constants (`0.0..=1.0 & !{0.5} & is_finite`).
@@ -690,9 +698,11 @@ pub fn integral(
 ///   admit it. A domain that rejects NaN makes the type NaN-free: it then gets
 ///   `Eq`, `Ord`, and `Hash` when its value field is private. Other
 ///   types have none of them, and asking for them is an error.
-/// - `math = core | std | nightly` selects where `floor`, `sqrt`, … come from
-///   in domains and the `float_math` API: `std` uses inherent methods,
-///   `nightly` uses `core::fNN::math` (no_std, `#![feature(core_float_math)]`).
+/// - `math = core | std` selects where `floor`, `sqrt`, … come from in
+///   domains and the `float_math` API: `std` uses inherent methods.
+///   `with = nightly` instead uses `core::fNN::math` (no_std,
+///   `#![feature(core_float_math)]`) and turns on `float_math`; `math` beside
+///   it is an error.
 /// - `Math` friends grant `Make` and arithmetic only; `Bit`, `Within`,
 ///   `Rescale`, and `typekin` friends are rejected, and so is `unsafe_code`:
 ///   float code has no `unsafe` form.
@@ -709,8 +719,8 @@ pub fn integral(
 ///   `mul`, and `is_nan` alone, get only `DOMAIN`.
 /// - `make_clamped` clamps into a domain that is one interval of numbers,
 ///   NaN excluded (`0.0..1.0` clamps `1.0` to `MAX`), and **panics** on NaN,
-///   which has no nearest value, with the message `of` gives; at
-///   `panic_at = nothing` it is left out. There is no `from_f64_clamped`.
+///   which has no nearest value, with the message `of` gives; under
+///   `checked` it is left out. There is no `from_f64_clamped`.
 ///
 /// ```
 /// #[typekin::float(domain = 0.0..=1.0)]
@@ -880,11 +890,11 @@ pub fn nominal(
 /// `next()`, `saturating_next()`, and `checked_next()`. It drops every
 /// operator, comparison with the primitive, and the `core_int` methods, like
 /// `sequential` without `+`, `-`, and `Neg`. `next()` is `self + 1` with
-/// checked arithmetic: past the maximum or the domain it panics, and at
-/// `panic_at = nothing` it returns `Result<Self, Option<Raw>>` as the
+/// checked arithmetic: past the maximum or the domain it panics, and under
+/// `checked` it returns `Result<Self, Option<Raw>>` as the
 /// operators do. `saturating_next()` returns `self` where `next()` would fail,
-/// and `checked_next()` returns `None` there, at every `panic_at` level; it
-/// never panics.
+/// and `checked_next()` returns `None` there, with or without `checked`;
+/// it never panics.
 ///
 /// `FIRST` is found at expansion, so `valid` callbacks are an error.
 ///
@@ -951,8 +961,8 @@ pub fn limit(
 /// `+`, `-`, `*`, `/`, their assignments, and signed `Neg` saturate at the
 /// bounds of the accepted domain (`refine` where given), not the primitive's:
 /// the primitive's `saturating_*` result clamped into the domain, which is
-/// the exact result clamped. No result fails validation, at every `panic_at`
-/// level, so only division by zero can fail, as division does; a domain
+/// the exact result clamped. No result fails validation, with or without
+/// `checked`, so only division by zero can fail, as division does; a domain
 /// without zero leaves no check. The domain must be one interval at every
 /// pointer width, without `valid` callbacks. `%` and the bitwise operators
 /// have no saturating form: requesting one is an error. The `checked_*`
@@ -985,7 +995,7 @@ pub fn saturating(
 /// It takes the item, an unsigned integer field, and every configuration
 /// argument of [`integral`] except `profile` and those that would validate,
 /// compute, or panic: `domain`, `refine`, `valid`, `produce`,
-/// `prove`, `panic_at`, and `message`, the operator and
+/// `prove`, and `message`, the operator and
 /// `core_int` flags, the counter flags, `non_zero`, and `Math` or `Bit`
 /// friends are errors. Two keys are its own and required:
 ///

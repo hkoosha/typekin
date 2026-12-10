@@ -16,7 +16,7 @@ pub(crate) struct Retries(u8);
 pub(crate) struct Attempts(u8);
 
 /// Failures are results: there is no panicking `map`.
-#[typekin::limit(domain = 1..=10, panic_at = nothing, with = rt)]
+#[typekin::integral(profile = [limit, checked], domain = 1..=10, with = rt)]
 pub(crate) struct CheckedRetries(u8);
 
 /// The same as `Retries` without the runtime.

@@ -146,10 +146,18 @@ fn every_signed_value_round_trips() {
 pub(crate) const MIRI_PATTERN_STORAGE: Case = Case {
     name: "pattern_storage",
     source: r#"
-#[typekin::integral(domain = -50..=50 & !{7}, storage = pattern)]
+#[typekin::integral(
+    domain = -50..=50 & !{7},
+    storage = pattern,
+    with = nightly,
+)]
 pub struct Level(i8);
 
-#[typekin::integral(domain = ..=4_294_967_290, storage = pattern)]
+#[typekin::integral(
+    domain = ..=4_294_967_290,
+    storage = pattern,
+    with = nightly,
+)]
 pub struct Reading(u32);
 
 #[test]

@@ -140,7 +140,7 @@ impl Maker {
 
     /// Whether the type has `_proven`: where proofs are available, and
     /// where saturating arithmetic clamps results into the domain (ADR
-    /// 0055), which holds at every `panic_at` level.
+    /// 0055), which holds at with and without `checked`.
     pub(crate) fn has_proven(&self) -> bool {
         return self.proofs_available() || self.saturation.is_some();
     }
@@ -198,7 +198,7 @@ impl Maker {
     }
 
     /// Whether a §4.1 obligation `holds` of the domain, so a check typekin
-    /// adds (`sequential`'s) can go: at `panic_at = anything`, with proofs
+    /// adds (`sequential`'s) can go: without `checked`, with proofs
     /// on and within budget. `valid` callbacks only reject more values, so
     /// the domain alone decides.
     pub(crate) fn obligation(

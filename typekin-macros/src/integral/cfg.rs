@@ -176,7 +176,8 @@ pub(crate) enum Kind {
     Float,
 }
 
-/// `panic_at = anything | nothing`: what generated code may still panic on.
+/// What generated code may still panic on: `Nothing` under the `checked`
+/// profile, else `Anything`.
 /// At `nothing`, an operation that could fail returns
 /// `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`): `Some(raw)`
 /// for an invalid result, `None` when there is no result (division by zero,
@@ -343,7 +344,7 @@ pub(crate) enum Translation {
 
 /// How a form whose body `fails` (an invalid result, or none) turns it into
 /// its output; `None` when no such form is generated. A failure panics at
-/// `panic_at = anything`. At `nothing` a form returns the `Result`, unless its
+/// no `checked`. At `nothing` a form returns the `Result`, unless its
 /// output is fixed (an assignment, `of`, `map`, `Step`): a function never
 /// changes its signature with the level, so that form is left out.
 pub(crate) fn translate(
@@ -363,13 +364,14 @@ pub(crate) fn translate(
     };
 }
 
-/// The settings that hold for a whole wrapper: `konst`, `panic_at`,
-/// `error`, `unsafe_code`, `storage`, the failure messages' `noun` and
+/// The settings that hold for a whole wrapper: `konst`, the `checked`
+/// profile's `panic_at`, `error`, `unsafe_code`, `storage`, the failure messages' `noun` and
 /// `message`, `Rescale`'s `round`, and the runtime's `rt_path`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
-    /// `panic_at = ...`: what generated code may still panic on.
+    /// What generated code may still panic on: `Nothing` under the
+    /// `checked` profile, else `Anything` (no key sets it).
     pub(crate) panic_at: PanicAt,
     /// `error = ...`: the error type of fallible results.
     pub(crate) error: zz::ErrorChoice,
@@ -397,7 +399,6 @@ impl WrapperWide {
     ) -> syn::Result<bool> {
         match attr {
             Key::Konst => self.konst = rest.parse()?,
-            Key::PanicAt => self.panic_at = zz::parse_choice(rest)?,
             Key::Error => self.error = zz::parse_error(rest)?,
             Key::Noun | Key::Message => {
                 return self.wording.parse_attr(attr, rest);
@@ -423,7 +424,7 @@ impl WrapperWide {
 
     /// Takes the constness, `unsafe_code`, and wording of the `outer`
     /// family this wrapper is nested in. `panic_at` stays: no outer family
-    /// has one; so does `error`.
+    /// has a `checked` profile; so does `error`.
     pub(crate) fn embed(
         &mut self,
         outer: &Self,
@@ -711,7 +712,7 @@ impl Cfg {
     /// Whether `rt` moves the forwards of `table` into the runtime's
     /// traits: those of its flag (`core_int`, `core_ascii`, `core_float`,
     /// `float_math`), where the traits' default bodies are the inline ones
-    /// (`panic_at = anything`). Elsewhere they stay inline.
+    /// (without `checked`). Elsewhere they stay inline.
     pub(crate) fn rt_forwards(
         &self,
         table: Table,
@@ -744,7 +745,7 @@ impl Cfg {
     }
 
     /// `rt` where the generated bodies are the runtime's default methods:
-    /// `panic_at = anything` (at `nothing`, failures are results).
+    /// no `checked` (at `nothing`, failures are results).
     fn rt_inline_bodies(&self) -> bool {
         return self.flags.has(IntegralFlag::Rt)
             && !self.wide.panic_at.fallible();
@@ -1020,7 +1021,7 @@ impl Cfg {
         zz::reject_needless_error(
             &self.wide.error,
             rejects,
-            "a `domain`, a `valid` callback, or `panic_at = nothing`",
+            "a `domain`, a `valid` callback, or the `checked` profile",
         )?;
         return Ok(());
     }
@@ -1306,6 +1307,11 @@ impl Cfg {
         else {
             return Ok(None);
         };
+        if !self.flags.has(IntegralFlag::Nightly) {
+            return span.fail(
+                "pattern storage is a nightly feature; add `with = nightly`",
+            );
+        }
         if !self.generates_unsafe(raw) {
             return span.fail("pattern storage needs `unsafe_code = allow`");
         }
@@ -1425,18 +1431,16 @@ impl Cfg {
         raw: Num,
     ) -> syn::Result<()> {
         if self.wide.panic_at.fallible() {
-            let level = self.wide.panic_at.name();
             if let Some(item) = self.prove.first() {
-                return item.name.fail(format!(
-                    "panic_at = {level} validates every result and takes no \
-                    `prove`"
-                ));
+                return item.name.fail(
+                    "the `checked` profile validates every result and takes \
+                    no `prove`",
+                );
             }
             return self.deny_flags(IntegralFlag::PROOFS, |_| {
-                return format!(
-                    "panic_at = {level} validates every result and takes no \
-                    closure proofs"
-                );
+                return "the `checked` profile validates every result and \
+                    takes no closure proofs"
+                    .to_string();
             });
         }
         if !matches!(raw, Num::Int(_)) {
@@ -1505,6 +1509,9 @@ impl Cfg {
     }
 
     pub(crate) fn resolve(&mut self) -> syn::Result<()> {
+        if self.profile.iter().any(Profile::checks) {
+            self.wide.panic_at = PanicAt::Nothing;
+        }
         self.check_kind_settings()?;
         self.resolve_non_zero();
         self.resolve_layers();
@@ -1590,32 +1597,7 @@ impl Cfg {
             self.flags.clear(IntegralFlag::UNSATURATED);
         }
 
-        if self.flags.has(IntegralFlag::Range) {
-            let span = self.explicit_span(IntegralFlag::Range);
-            if self.validation.has_validation() {
-                return span
-                    .fail("range requires an unvalidated integral type");
-            }
-            if self.profile.is_circular() {
-                return span
-                    .fail("range is incompatible with circular profiles");
-            }
-            let reports_overflow = match self.profile.arithmetic() {
-                Arithmetic::Checked | Arithmetic::Primitive => {
-                    self.wide.panic_at.fallible()
-                }
-                Arithmetic::PrimitiveWrapping
-                | Arithmetic::WrapperWrapping
-                | Arithmetic::Saturating => false,
-            };
-            if reports_overflow {
-                return span.fail(format!(
-                    "range cannot report failure; panic_at = {} reports \
-                    overflow, which `Step::forward` cannot return",
-                    self.wide.panic_at.name(),
-                ));
-            }
-        }
+        self.settle_nightly()?;
 
         if !self.ty_out.is_self() {
             self.deny_flags(&[IntegralFlag::Assign], |_| {
@@ -1632,27 +1614,64 @@ impl Cfg {
         return Ok(());
     }
 
-    /// What `panic_at = nothing` rules out: assignment operators,
-    /// which cannot report failure, and the panicking `default_or_panic`.
+    /// What `with = nightly` turns on: the float math provider
+    /// `::core::fNN::math` (with `float_math` unless turned off), and
+    /// `Step` on an unvalidated, linear integer whose step cannot report
+    /// failure (the `checked` profile reports overflow, which
+    /// `Step::forward` cannot return). Elsewhere it adds no `Step`.
+    fn settle_nightly(&mut self) -> syn::Result<()> {
+        if !self.flags.has(IntegralFlag::Nightly) {
+            return Ok(());
+        }
+        if self.kind == Kind::Float {
+            if let Some(span) = self.math_span {
+                return span.fail(
+                    "`with = nightly` reads float math from \
+                    `::core::fNN::math`; remove `math`",
+                );
+            }
+            self.math = MathProvider::Nightly;
+            if self.explicit_flag(IntegralFlag::FloatMath).is_none() {
+                self.flags.set(IntegralFlag::FloatMath, true);
+            }
+            return Ok(());
+        }
+        let reports_overflow = match self.profile.arithmetic() {
+            Arithmetic::Checked | Arithmetic::Primitive => {
+                self.wide.panic_at.fallible()
+            }
+            Arithmetic::PrimitiveWrapping
+            | Arithmetic::WrapperWrapping
+            | Arithmetic::Saturating => false,
+        };
+        let steps = !self.validation.has_validation()
+            && !self.profile.is_circular()
+            && !reports_overflow;
+        self.flags.set(IntegralFlag::Range, steps);
+        return Ok(());
+    }
+
+    /// What the `checked` profile rules out: assignment operators, which
+    /// cannot report failure, `float_math`, and the panicking
+    /// `default_or_panic`.
     fn settle_panic_at(&mut self) -> syn::Result<()> {
-        let level = self.wide.panic_at.name();
         self.deny_flags(&[IntegralFlag::FloatMath], |flag| {
             return format!(
                 "{} returns `Self` from results it would have to panic on; \
-                panic_at = {level} leaves it out",
+                the `checked` profile leaves it out",
                 flag.name(),
             );
         })?;
         self.deny_flags(&[IntegralFlag::DefaultOrPanic], |flag| {
             return format!(
-                "{} panics when validation rejects the default, which \
-                panic_at = {level} rules out",
+                "{} panics when validation rejects the default, which the \
+                `checked` profile rules out",
                 flag.name(),
             );
         })?;
         return self.deny_flags(&[IntegralFlag::Assign], |flag| {
             return format!(
-                "{} cannot report failure; panic_at = {level} removes \
+                "{} cannot report failure; the `checked` profile removes \
                 assignment operators",
                 flag.name(),
             );
@@ -2440,11 +2459,15 @@ pub(crate) enum IntegralFlag {
     SelfBit,
     /// The runtime traits' impls (ADR 0051).
     Rt,
+    /// Every nightly-only item that is no constness (ADR 0073): `Step`
+    /// where a step cannot fail, `::core::fNN::math` as the float math
+    /// provider, and `storage = pattern`. `konst = nightly` stays separate.
+    Nightly,
 }
 
 impl Flag for IntegralFlag {
     const ROWS: &'static [FlagRow<Self>] = &[
-        FlagRow::off(Self::Range, "range"),
+        FlagRow::preset_off(Self::Range, "range"),
         FlagRow::on(Self::AsRef, "as_ref"),
         FlagRow::on(Self::BitAccess, "bit_access"),
         FlagRow::on(Self::Clone, "clone"),
@@ -2502,6 +2525,7 @@ impl Flag for IntegralFlag {
         FlagRow::on(Self::SelfMath, "self_math"),
         FlagRow::on(Self::SelfBit, "self_bit"),
         FlagRow::off(Self::Rt, "rt"),
+        FlagRow::off(Self::Nightly, "nightly"),
     ];
 
     fn index(self) -> u32 {

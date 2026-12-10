@@ -47,7 +47,7 @@ mod integers {
     }
 
     #[test]
-    fn make_clamped_stays_at_panic_at_nothing() {
+    fn make_clamped_stays_under_checked() {
         let reporting: Reporting = Reporting::make_clamped(200);
 
         assert_eq!(reporting.raw(), 100);
@@ -254,7 +254,7 @@ mod absence {
     }
 
     #[test]
-    fn float_at_panic_at_nothing_has_no_make_clamped() {
+    fn checked_float_has_no_make_clamped() {
         assert_no_associated_fn!(ReportingUnit, make_clamped);
     }
 }

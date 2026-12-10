@@ -1,6 +1,6 @@
 # ADR 0028: `panic_at`
 
-- Status: Accepted (implemented); amended by ADR 0061 (two levels)
+- Status: Accepted (implemented); amended by ADR 0061 (two levels); the key replaced by the `checked` profile, ADR 0072
 - Date: 2026-11-06
 - Related: `src/integral/cfg.rs` (`PanicAt`, `settle_panic_at`, `translate`), `src/integral/compute.rs`
   (`Maker::compute`), `src/integral/items.rs` (`_or_err`, `try_of`), `src/integral/conv.rs` (`OperatorOutput`),

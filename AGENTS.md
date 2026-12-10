@@ -182,7 +182,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   as they are.
 - `error = ()` is the default. `error = Name` (integral, float, the fixed-profile entry points, `text`, `packed`,
   `duration`, `bytes`, bitflag's `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where there is
-  validation and `Arithmetic` at `panic_at = nothing` (variants follow the configuration), replacing `Raw` in
+  validation and `Arithmetic` under `checked` (variants follow the configuration), replacing `Raw` in
   `try_make`, `try_map`, `try_of` and the friend `Make::try_make`, and `Option<Raw>` in operator results; a zero-sized
   `{Type}ParseError` as `FromStr::Err`; text's own `Name` is zero-sized, except beside a `valid = check -> Reason`
   callback (`fn(&str) -> Result<(), Reason>`, `Reason: Display`), declarative constraints, or `parsed`: then an enum of
@@ -249,7 +249,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `make_clamped` and `from_f64_clamped` (preset flags, ADR 0068) exist where the accepted domain is one interval at
   every pointer width (floats: `ResolvedFloatDomain::interval`, NaN excluded; `from_f64_clamped` is integer-only), and
   nowhere else. `nominal`, circular profiles, and bitflag value types have none. They build without validation behind a
-  `debug_assert!`; float `make_clamped` panics on NaN, so `panic_at = nothing` leaves it out.
+  `debug_assert!`; float `make_clamped` panics on NaN, so the `checked` profile leaves it out.
 - Every validated integral, float, and bitflag value type with a const `try_make` gets a literal macro named after the
   snake-cased type (`lit_name` overrides; `without = lit_macro` removes it). `name!(v)` checks `v` in a block-level
   `const` item (reported by `cargo check`); `name!(const v)` uses an inline `const` block for generic contexts. Below
@@ -302,9 +302,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `settle_default` once the domain is resolved): typekin generates `Default` from the primitive's default (`0`, `+0.0`)
   without a runtime check and without bounds on generic parameters, allowed when the domain admits zero at every pointer
   width and there are no callbacks, an error at `Default` otherwise. With callbacks, `with = default_or_panic` validates
-  zero at runtime and panics; beside the derive, without callbacks, with a domain rejecting zero, or at
-  `panic_at = nothing` it is an error. A bitflag value type takes the flag through its nested `integral = [..]`. Neither
-  family gets a zero constant.
+  zero at runtime and panics; beside the derive, without callbacks, with a domain rejecting zero, or at the `checked`
+  profile it is an error. A bitflag value type takes the flag through its nested `integral = [..]`. Neither family gets
+  a zero constant.
 - Every generated `Default` (text, integral, float) is a `const impl` by the nightly-only `konst_default` (integral and
   text; text falls back to its `text` master), so `konst = nightly` turns it on and the caller needs `const_default`.
   Its validation is written inline, never through a helper whose constness another flag decides.
@@ -335,8 +335,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   its published `TEXT_OWNER`), and skip the implied part of validation when every literal of the source's domain
   (`TEXT_VALUES`) lies in the target's literal domain, or when the source's published length and characters
   (`TEXT_LENGTH`, `TEXT_CHARS`) or literals satisfy the target's declarative constraints (`__TYPEKIN_TEXT_IMPLIED_{n}`,
-  evaluated by `cargo check`); `parsed` and `valid` callbacks are never implied and still run. A source holding an invalid value (built by the user's own `unsafe`) is trusted and can break the target's
-  invariant.
+  evaluated by `cargo check`); `parsed` and `valid` callbacks are never implied and still run. A source holding an
+  invalid value (built by the user's own `unsafe`) is trusted and can break the target's invariant.
 - Serde is opt-in with `with = serde`, or on a bitflag root with `serde = auto | name | value`; consuming crates supply
   `serde` directly. Deserialization is an ingress and must revalidate. A bitflag's `auto` uses text for human-readable
   serializers and raw bits otherwise.
@@ -386,14 +386,14 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 
 - Friend conversions consume the friend and return the relation by value. Do not restore blanket forwarding through `&T`
   or `&mut T`. Friendship is an infallible contract; use Rust's `TryFrom`/`TryInto` for expected rejection.
-- Every type with `Make` friends has `try_of`, and the friend `Make` trait `try_make`, at every `panic_at` level (ADR
-  0052), reporting what the type's `try_make` reports; at `anything` they sit beside `of` and `make`. The shared
+- Every type with `Make` friends has `try_of`, and the friend `Make` trait `try_make`, with and without `checked`
+  (ADR 0052), reporting what the type's `try_make` reports; without it they sit beside `of` and `make`. The shared
   protocol emitter owns both (`Construction::reporting`: `_or_err` instead of `make`, or a reporting constructor beside
   it; `TryMakeWith` per friend: the target's, a `typekin` friend's own so implied checks stay skipped, or `Ok` of a
   `Within` friend's `make`). `of` and `try_of` always exist, except on a packed record's core (`Cfg::without_of`).
 - Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, `Within`, and `Rescale`, and the `typekin` marker.
   `Math` implies `Make` and `Bit`, `Bit` implies `Make`, and `Rel` enables comparisons with `Copy` friends. `Within`
-  implies `Make` and changes how `Make` constructs; it has a protocol trait only at `panic_at = nothing`, where it keeps
+  implies `Make` and changes how `Make` constructs; it has a protocol trait only under `checked`, where it keeps
   `of`. It converts through the source's raw value (a `via` friend through its `via` type's, after `Into`), so an
   explicit conversion beside it is an error; so does `Rescale`, whose own trait's `make` rescales instead of using the
   seal conversion.
@@ -437,20 +437,20 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `saturating` (ADR 0055; integers only) saturates `+`, `-`, `*`, `/`, their assignments, and `Neg` at the accepted
   domain's bounds: `Maker::compute` writes the primitive's `saturating_*`, then a clamp to the hull per pointer width
   (`Maker::saturation`, `clamped_to_domain`; the test of an end that is the raw type's own is left out), and the result
-  builds through `_proven` at every `panic_at` level, so the form is never a `Result` except for a division whose
+  builds through `_proven` with and without `checked`, so the form is never a `Result` except for a division whose
   divisor may be 0 (a same-type divisor of a domain without 0 may not), which fails as division does. The accepted
   domain must be one interval at every width without `valid` callbacks (an error at the first callback, else the
   domain). Its preset turns off `%` and the bitwise operators (`UNSATURATED`), and what `sequential` turns off besides
   (`SATURATING_OFF`). `checked_*` forms keep core's checked arithmetic and validate;
-  `range` stops at the raw type's ends.
+  `Step` (`with = nightly`) stops at the raw type's ends.
 - `counter` is `sequential` without `+`, `-`, and `Neg`, and its preset turns on the counter API (`COUNTER`: `FIRST`,
   `next`, `saturating_next`, `checked_next`; preset flags no `with` names), in a profile list beside the others;
   circular profiles turn it off. `FIRST` is the least value of the validation's `Within` form at each pointer width,
   built without validation; a validation without a form (callbacks) is an error. `next` is `self + 1` with checked
-  arithmetic whatever the profile's, validated, and fails as an operator does at each `panic_at` level; it skips
+  arithmetic whatever the profile's, validated, and fails as an operator does with and without `checked`; it skips
   validation only when the domain is one interval up to the type's maximum at every width (`successor_closed`, a sound
   over-approximation with exhaustive `u8`/`i8` tests). `saturating_next` returns `self` and `checked_next` returns
-  `None` where `next` fails; neither panics on a failure nor changes its signature with `panic_at` (ADR 0037). All three
+  `None` where `next` fails; neither panics on a failure nor changes its signature with `checked` (ADR 0037). All three
   are const by `konst_value`, which makes the validating helpers const too.
 - `MIN`, `MAX`, and `DOMAIN` (flag `domain_consts`, on by default; ADR 0043) publish the domain on every integral,
   float, and duration (ADR 0054) wrapper with one: `DOMAIN` is `ValidationCfg::domain_text()`, `MIN`/`MAX` the smallest
@@ -484,44 +484,46 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   is `const` exactly when its operator is.
 - `produce = callback(_) -> Type` calls the callback once on the operation's raw result (`fn(Raw) -> Type`), computed
   with the slot's arithmetic but never validated as `Self`: a point's difference is not a position, so only the target
-  validates. At `panic_at = nothing` it fails only where there is no result. `produce = P`, the wrapper's own primitive,
+  validates. Under `checked` it fails only where there is no result. `produce = P`, the wrapper's own primitive,
   outputs that raw result without a callback (a different primitive is an error); no profile defaults to it. A
   non-`Self` output disables incompatible assignment operators.
-- `panic_at = anything | nothing` (wrapper-wide; not in bitflag's `integral = [..]`; ADR 0061) names what generated code
-  may still panic on. At `nothing`: operators output `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`)
-  through the private `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result); `Maker::compute` checks every
-  failure (`sequential` and `int` overflow, division by zero, `MIN / -1`), so the type's generated API cannot panic.
-  Every operation result is validated (no closure proofs, no `_proven`, no `_or_panic` on validated types), except a
-  `saturating` one, which is never invalid (above). A function never changes its signature with the level: one that
-  would have to panic is omitted (`translate` returns `None`: `of` over every friend, leaving `try_of`, which both
-  levels have; `map`, assignments, validated `core_*` and `float_math` forwards, `ilog*` where division is checked), and
-  `Sum`/`Product` are impls on the `Result`. A `Within` friend's `make` cannot fail (a `via` friend's included), so `of`
-  stays for them: the protocol then declares a `Within` trait whose `make` builds through `_within`, while `Make` has
-  `try_make` alone. Explicit assignments, `proven`/`prove`, and `float_math` are errors.
+- The `checked` profile (ADR 0072, amending ADR 0061) sets the internal `PanicAt::Nothing`: generated
+  code may then panic on nothing. It selects no arithmetic and combines with any profile in either order; bitflag's
+  `integral = [..]` and `version` take no profile, so they have no checked form. Under it: operators output `Result<T,
+  Option<Raw>>` (`error = Name`: `Result<T, Name>`) through the private `_or_err(Option<Raw>)` (`Some(raw)` invalid,
+  `None` no result); `Maker::compute` checks every failure (`sequential` and `int` overflow, division by zero, `MIN /
+  -1`), so the type's generated API cannot panic. Every operation result is validated (no closure proofs, no `_proven`,
+  no `_or_panic` on validated types), except a `saturating` one, which is never invalid (above). A function never
+  changes its signature with `checked`: one that would have to panic is omitted (`translate` returns `None`: `of` over
+  every friend, leaving `try_of`, which every type has; `map`, assignments, validated `core_*` and `float_math`
+  forwards, `ilog*` where division is checked), and `Sum`/`Product` are impls on the `Result`. A `Within` friend's
+  `make` cannot fail (a `via` friend's included), so `of` stays for them: the protocol then declares a `Within` trait
+  whose `make` builds through `_within`, while `Make` has `try_make` alone. Explicit assignments, `proven`/`prove`, and
+  `float_math` are errors.
 - Typekin's validation runs in every build; rustc's own checks stay rustc's: overflow and shifts past the bit width
   follow Cargo's `overflow-checks`, and `/ 0`, `MIN / -1`, and text index errors panic in every build with rustc's or
-  `String`'s message. No key changes who checks (ADR 0071); `panic_at = nothing` reports every failure as `Err`.
+  `String`'s message. No key changes who checks (ADR 0071); the `checked` profile reports every failure as `Err`.
 - `storage = default | enum | narrow | niche | pattern` (wrapper-wide; integral, its entry points, bitflag's nested
   `integral = [..]`; floats take only `default`) chooses how a private field is stored. Omitted, it is automatic: an
   integral domain excluding zero selects `NonZero` storage, `wrapping` can select `Wrapping` storage, and a private
   validated integral whose domain hull has at most 256 values at every pointer width and is narrower than the raw type
   is stored as a generated `__{Type}Storage` enum (same `size_of`; rustc knows the range) under `unsafe_code = allow`,
-  never under `deny`, never on bitflag value types. `default` keeps the primitive (or `NonZero` for a domain
-  without zero), never enum. `enum` asks for enum storage (also under `deny`, up to 4096 values). `narrow`
-  (changes `size_of`) stores the narrowest primitive of the same signedness holding the hull; it is rejected on bitflag
-  values. `niche` (ADR 0034) stores a domain that admits 0 and excludes a value at every pointer width in `NonZero` with
-  an excluded value moved onto 0 (`!raw` for unsigned `MAX` or signed `-1`, `raw ^ MIN` for signed `MIN`, else
-  `raw.wrapping_sub(e)`, per pointer width where that differs); reads decode and writes encode only in `StoragePlan`.
-  `pattern` (U6) stores `core::pat::pattern_type!(raw is lo..=hi)` over the hull (same at every width, any size); it
-  needs `unsafe_code = allow` and the caller's `#![feature(pattern_types)]`, typekin writes its `Copy`/`Clone` and `==`
-  by hand (no structural `PartialEq`), and bitflag values reject it. Rewritten storage (enum, narrow, niche, pattern,
+  never under `deny`, never on bitflag value types. `default` keeps the primitive (or `NonZero` for a domain without
+  zero), never enum. `enum` asks for enum storage (also under `deny`, up to 4096 values). `narrow` (changes `size_of`)
+  stores the narrowest primitive of the same signedness holding the hull; it is rejected on bitflag values. `niche` (ADR
+  0034) stores a domain that admits 0 and excludes a value at every pointer width in `NonZero` with an excluded value
+  moved onto 0 (`!raw` for unsigned `MAX` or signed `-1`, `raw ^ MIN` for signed `MIN`, else `raw.wrapping_sub(e)`, per
+  pointer width where that differs); reads decode and writes encode only in `StoragePlan`. `pattern` (U6) stores
+  `core::pat::pattern_type!(raw is lo..=hi)` over the hull (same at every width, any size); it needs `with = nightly`,
+  `unsafe_code = allow`, and the caller's `#![feature(pattern_types)]`, typekin writes its `Copy`/`Clone` and `==` by
+  hand (no structural `PartialEq`), and bitflag values reject it. Rewritten storage (enum, narrow, niche, pattern,
   `Wrapping`) requires a private field and `raw()` still exposes the primitive; enum, narrow, niche, and pattern storage
   also reject `Wrapping` storage and `AsRef<raw>` (an explicit `with = as_ref` beside them, automatic enum storage
   included, is an error naming `storage = default`); `NonZero` storage has `AsRef<raw>` only under `unsafe_code = allow`
   (U7; requesting it under `deny` is an error). `without = non_zero` suppresses the `NonZero` choice, not the declared
   domain's validation.
 - Floats accept only the `int` and `point` profiles and reject integer-only flags (`bit_access`, `core_int`,
-  `core_ascii`, bitwise operators, binary/octal/hex formatting, `range`, `non_zero`, `proven`, `max_proof_budget`;
+  `core_ascii`, bitwise operators, binary/octal/hex formatting, `non_zero`, `proven`, `max_proof_budget`;
   `storage` other than `default`). `point` dispatches on its field's type. Float-only flags (`core_float`, `float_math`,
   `sum`, `product`, and the key `math`) are rejected on integers; `fmt_exp_lower`/`fmt_exp_upper` are opt-in
   for integers.
@@ -602,11 +604,15 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   text's `try_make` by `konst_try_make`), while `nightly` enables supported owned operations; an owner turns off what it
   cannot make `const` (`TextOwner::allows`).
 - Bitflag forwards its `konst` to its generated integral value; nested `integral = [konst = ...]` is rejected.
-- `math = core | std | nightly` selects float domain functions and the `float_math` API: `std` calls inherent methods,
-  `nightly` calls `::core::fNN::math` (no_std, `core_float_math`). `rust-version` is 1.97, the oldest stable that
+- `math = core | std` selects float domain functions and the `float_math` API: `std` calls inherent methods; `with =
+  nightly` selects `::core::fNN::math` instead (no_std, `core_float_math`; `MathProvider::Nightly`, which no `math`
+  names) and turns `float_math` on, and `math` beside it is an error. `rust-version` is 1.97, the oldest stable that
   compiles the default integral output; float constness (rounding family and `mul_add` const, `sqrt` and friends not)
   follows it.
-- `with = range` emits unstable `Step` even with `konst = none`; it is rejected with validation or circular profiles.
+- `with = nightly` (ADR 0073) turns on every nightly-only item that is no constness; `konst = nightly` stays separate.
+  It emits unstable `Step` (the preset flag `range`, even with `konst = none`) where a step cannot fail: an unvalidated,
+  non-circular integer, not under `checked` with checked or primitive arithmetic; elsewhere it adds no `Step`. It also
+  selects `::core::fNN::math` for floats and permits `storage = pattern`.
 - Typekin never drops `const` because of what validation calls: only `konst` decides (`read` by whether there are
   callbacks, never by what they do), and rustc reports a non-const call. The validating helper `_or_panic` is `const`
   iff a const item consumes it (`konst = nightly`, `next`, or bitflag's named values); unvalidated helpers stay `const`,
@@ -636,7 +642,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   other wrapper row traits of `rt::rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead, with an empty
   impl unless a body depends on the domain (a closed row, a lossless target, a `successor_closed` counter overrides with
   its inline body). The runtime builds only through `try_construct` and panics only through
-  `rt::fail(Self::MESSAGES.kind)`, so what it cannot express stays inline: the forwards and counter at `panic_at = nothing`
+  `rt::fail(Self::MESSAGES.kind)`, so what it cannot express stays inline: the forwards and counter under `checked`
   (`Cfg::rt_forwards`, `rt_counter`).
 - The `Within` check and the `Rescale` map exist once in the runtime (`rt::within`, `rt::rescale`, rendered from the
   same files typekin compiles and emits inline); an `rt` target imports them under the emitted names, so keep those
@@ -741,10 +747,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Every generated operation passes through five stages, each with one owner (ADR 0033): the operation is a row
   (`OpSpec`, `CoreFwd`) or an ingress constructor; its right-hand side is a `Slot` of the wrapper's `Slots` (`RhsKind`,
   arithmetic, `produce`), built once from the root; `Maker::compute(row)` alone writes the computation (profile
-  arithmetic, the `panic_at` level, `Step`, a forward's call, a fold) and says whether it can fail or panic (`Body`);
-  construction goes through `Maker::construction`; and `integral::cfg::translate(fails, panic_at, fixed_output)` alone
-  decides whether a form exists and whether a failure is passed on or panics. Do not branch on `panic_at` or a proof in
-  an emitter; read the slot, the `Body`, and the `Translation`.
+  arithmetic, `checked`, `Step`, a forward's call, a fold) and says whether it can fail or panic (`Body`); construction
+  goes through `Maker::construction`; and `integral::cfg::translate(fails, panic_at, fixed_output)` alone decides
+  whether a form exists and whether a failure is passed on or panics. Do not branch on `checked` (`panic_at`) or a proof
+  in an emitter; read the slot, the `Body`, and the `Translation`.
 - Match local style. Explicit `return` is intentional (`needless_return = "allow"`). rustfmt uses an 80-column limit,
   vertical imports and parameters, and `ClosingNextLine` braces.
 - Share genuinely common grammar and emission rules. Do not force integral ranges and text literal membership through

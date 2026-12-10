@@ -4,7 +4,7 @@
 #[typekin::counter(domain = 1..)]
 struct ControlRevision(u64);
 
-#[typekin::counter(panic_at = nothing, domain = ..=3)]
+#[typekin::integral(profile = [counter, checked], domain = ..=3)]
 struct Retry(u8);
 
 fn main() {

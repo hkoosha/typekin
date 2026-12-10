@@ -116,7 +116,7 @@ pub(crate) struct Tagged<D>(u8);
 
 #[typekin::integral(
     domain = ..=100,
-    panic_at = nothing,
+    profile = checked,
     friend = _(u8) -> Rescale,
 )]
 pub(crate) struct Quiet(u8);

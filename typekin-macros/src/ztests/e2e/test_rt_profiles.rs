@@ -68,7 +68,7 @@ mod map {
     }
 
     #[test]
-    fn panic_at_nothing_has_no_panicking_map() {
+    fn checked_has_no_panicking_map() {
         assert_not_impl!(CheckedRetries: Map);
         let retries = CheckedRetries::try_make(3).unwrap();
         assert_eq!(retries.try_map(|it| it + 1).map(|it| it.raw()), Ok(4));

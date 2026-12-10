@@ -54,13 +54,6 @@ mod configuration {
     }
 
     #[test]
-    fn names_an_unsupported_wrapper_wide_key() {
-        let input = "unit = secs, panic_at = nothing";
-        let error = parse_error(input, "panic_at");
-        assert_eq!(error, "`duration` does not support `panic_at`");
-    }
-
-    #[test]
     fn rejects_an_unknown_key() {
         let input = "unit = secs, scale = 2";
         let error = parse_error(input, "scale");

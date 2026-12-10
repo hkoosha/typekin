@@ -289,7 +289,7 @@ fn map_traits(variant: Variant) -> TokenStream {
     let map_doc = [
         doc("A wrapper whose `map` may panic on an invalid result."),
         doc(""),
-        doc("Not implemented at `panic_at = nothing`."),
+        doc("Not implemented under the `checked` profile."),
     ];
     let map_fn_doc = doc("`function` of the raw value, validated: the type's \
         `map`. Panics with `MESSAGES.map` on an invalid result.");

@@ -219,7 +219,7 @@ mod module_scope {
     }
 }
 
-/// `try_of` beside `of` at the default `panic_at = anything`.
+/// `try_of` beside `of` without the `checked` profile.
 #[cfg(test)]
 mod try_of {
     use super::*;

@@ -38,12 +38,12 @@ pub struct Positive(u16);
 #[typekin::integral(domain = -128..=127, friend = _(i8) -> Within)]
 pub struct Signed(i16);
 
-/// At `panic_at = nothing`, a `Within` friend keeps `of`.
+/// Under `checked`, a `Within` friend keeps `of`.
 #[typekin::integral(domain = ..=50)]
 pub struct Level(u8);
 
 #[typekin::integral(
-    panic_at = nothing,
+    profile = checked,
     domain = ..=1000,
     friend = _(Level) -> Within,
 )]

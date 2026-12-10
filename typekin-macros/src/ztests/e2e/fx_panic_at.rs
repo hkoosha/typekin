@@ -11,26 +11,30 @@ pub(crate) fn raw_operand(it: RawOperand) -> u8 {
 /// Validated; nothing panics.
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = 1..=100,
     friend = raw_operand(RawOperand) -> Math,
 )]
 pub(crate) struct Score(u8);
 
 /// Unvalidated; nothing panics, so overflow is reported too.
-#[typekin::integral(konst = none, panic_at = nothing)]
+#[typekin::integral(konst = none, profile = checked)]
 pub(crate) struct Tally(u8);
 
-/// `sequential` panics on overflow itself, which `nothing` reports.
-#[typekin::sequential(konst = none, panic_at = nothing)]
+/// `sequential` panics on overflow itself, which `checked` reports.
+#[typekin::integral(profile = [sequential, checked], konst = none)]
 pub(crate) struct Ticket(u8);
 
 /// Wrapping arithmetic only has division by zero to report.
-#[typekin::wrapping(konst = none, panic_at = nothing)]
+#[typekin::integral(profile = [wrapping, checked], konst = none)]
 pub(crate) struct Phase(u8);
 
+/// `Phase` with `checked` named first: the order does not matter.
+#[typekin::integral(profile = [checked, wrapping], konst = none)]
+pub(crate) struct Cycle(u8);
+
 /// Signed, for `-MIN`.
-#[typekin::integral(konst = none, panic_at = nothing)]
+#[typekin::integral(konst = none, profile = checked)]
 pub(crate) struct Lean(i8);
 
 /// A `Within` source of `Whole`.
@@ -39,7 +43,7 @@ pub(crate) struct Half(u8);
 
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = 1..=100,
     friend = _(Half) -> Within,
 )]
@@ -56,10 +60,10 @@ impl From<HalfReading> for Half {
     }
 }
 
-/// A `via` friend keeps `of` at `panic_at = nothing`.
+/// A `via` friend keeps `of` under `checked`.
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = 1..=100,
     friend = _(HalfReading) via Half -> Within,
 )]
@@ -69,7 +73,7 @@ pub(crate) struct ViaWhole(u8);
 /// `try_of`.
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = 1..=100,
     friend = raw_reading(HalfReading) -> Make,
 )]
@@ -84,19 +88,19 @@ pub(crate) const fn raw_reading(it: HalfReading) -> u8 {
 #[typekin::integral(domain = 1..=32)]
 pub(crate) struct MaxFailures(u32);
 
-#[typekin::sequential(
-    panic_at = nothing,
+#[typekin::integral(
+    profile = [sequential, checked],
     friend = [_(MaxFailures) -> [Within, Rel], _(u32) -> Math],
 )]
 pub(crate) struct FailureCount(u32);
 
 /// A primitive `Within` source, which typekin proves at expansion.
-#[typekin::integral(panic_at = nothing, domain = ..=1000, friend = _(u8) -> Within)]
+#[typekin::integral(profile = checked, domain = ..=1000, friend = _(u8) -> Within)]
 pub(crate) struct Widened(u32);
 
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = 1..=100,
     produce = Self::doubled(_) -> u16,
 )]
@@ -110,16 +114,16 @@ impl Produced {
 
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = 1..=100,
     produce = u8,
 )]
 pub(crate) struct ProducedRaw(u8);
 
-#[typekin::float(konst = none, panic_at = nothing, domain = 0.0..=1.0)]
+#[typekin::float(konst = none, profile = checked, domain = 0.0..=1.0)]
 pub(crate) struct Share(f64);
 
-#[typekin::integral(konst = nightly, panic_at = nothing, domain = 1..=100)]
+#[typekin::integral(konst = nightly, profile = checked, domain = 1..=100)]
 pub(crate) struct ConstScore(u8);
 
 pub(crate) const CONST_SCORE_SUM: Result<ConstScore, Option<u8>> = {
@@ -131,11 +135,11 @@ pub(crate) const CONST_SCORE_SUM: Result<ConstScore, Option<u8>> = {
 };
 
 /// Unvalidated: only overflow fails `next`.
-#[typekin::counter(panic_at = nothing)]
+#[typekin::integral(profile = [counter, checked])]
 pub(crate) struct Turn(u8);
 
 /// Validated: `next` also fails past the domain.
-#[typekin::counter(panic_at = nothing, domain = 1..=100)]
+#[typekin::integral(profile = [counter, checked], domain = 1..=100)]
 pub(crate) struct Lap(u8);
 
 pub(crate) const LAP_SECOND: Result<Lap, Option<u8>> = Lap::FIRST.next();

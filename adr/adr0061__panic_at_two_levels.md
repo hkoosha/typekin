@@ -1,6 +1,6 @@
 # ADR 0061: `panic_at` has two levels
 
-- Status: Accepted
+- Status: Accepted; the key `panic_at` replaced by the `checked` profile, ADR 0072
 - Date: 2026-12-09
 - Related: `typekin-macros/src/integral/cfg.rs` (`PanicAt`, `translate`), `typekin-macros/src/integral/compute.rs`
   (`Maker::reported`, `forward_fails`, the saturating division); amends ADR 0028; ADR 0036, ADR 0037, ADR 0052

@@ -336,8 +336,8 @@ impl Structural {
 }
 
 /// Whether the primitive function itself panics. A forward that can panic
-/// reports its caller, and `panic_at` leaves one out that would have to: it
-/// asks that only of a raw result, since at `nothing` a validated `Self` is
+/// reports its caller, and `checked` leaves one out that would have to: it
+/// asks that only of a raw result, since under it a validated `Self` is
 /// left out anyway.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Panics {

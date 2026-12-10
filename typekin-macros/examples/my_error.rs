@@ -43,7 +43,7 @@ pub struct RetryLimit(u8);
 
 #[typekin::integral(
     konst = none,
-    panic_at = nothing,
+    profile = checked,
     domain = ..=1000,
     error = GaugeError,
 )]
@@ -85,7 +85,7 @@ fn main() {
         "IntervalMs: text not a u32 or value not in 200..=60000",
     );
 
-    // At `panic_at = nothing`, a missing result is `Arithmetic`.
+    // Under the `checked` profile, a missing result is `Arithmetic`.
     let full = Gauge::try_make(1000).unwrap();
     assert_eq!((full + full).err(), Some(GaugeError::Invalid(2000)));
     let quotient = full / Gauge::try_make(0).unwrap();

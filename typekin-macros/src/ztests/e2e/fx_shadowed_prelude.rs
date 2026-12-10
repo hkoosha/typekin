@@ -295,7 +295,7 @@ pub(crate) mod shadowed {
 
     #[typekin::integral(
         konst = none,
-        panic_at = nothing,
+        profile = checked,
         domain = ..=1000,
         error = GaugeError,
         with = serde,
@@ -303,7 +303,7 @@ pub(crate) mod shadowed {
     )]
     pub(crate) struct Gauge(u16);
 
-    #[typekin::integral(konst = nightly, with = range)]
+    #[typekin::integral(konst = nightly, with = nightly)]
     #[derive(Default)]
     pub(crate) struct Nightly(u32);
 
@@ -325,7 +325,7 @@ pub(crate) mod shadowed {
 
     #[typekin::integral(
         konst = none,
-        panic_at = nothing,
+        profile = checked,
         domain = -1000..=1000,
     )]
     pub(crate) struct Total(i32);
@@ -377,7 +377,7 @@ pub(crate) mod shadowed {
     #[typekin::counter(domain = 1..=3)]
     pub(crate) struct Retry(u8);
 
-    #[typekin::counter(panic_at = nothing, domain = ..=3)]
+    #[typekin::integral(profile = [counter, checked], domain = ..=3)]
     pub(crate) struct Attempt(u8);
 
     #[typekin::limit(domain = 1..=65535)]
@@ -403,7 +403,7 @@ pub(crate) mod shadowed {
 
     #[typekin::float(
         konst = none,
-        panic_at = nothing,
+        profile = checked,
         domain = !is_nan,
         error = MetersError,
         friend = _(u16) -> Math,

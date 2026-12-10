@@ -9,7 +9,7 @@
 
 #[typekin::integral(
     konst = nightly,
-    with = range,
+    with = nightly,
     friend = MyFriend::my_conv(MyFriend) -> [],
 )]
 pub struct MyU32(u32);

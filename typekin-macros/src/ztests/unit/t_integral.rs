@@ -578,8 +578,30 @@ mod tests {
     }
 
     #[test]
+    fn pattern_storage_needs_with_nightly() {
+        let input = "domain = ..=100, storage = pattern";
+        let source = "struct Code(u32);";
+        let error = item_failure(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "pattern storage is a nightly feature; add `with = nightly`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("pattern").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
     fn pattern_storage_needs_allowed_unsafe_code() {
-        let input = "domain = ..=100, storage = pattern, unsafe_code = deny";
+        let input = "
+            domain = ..=100,
+            storage = pattern,
+            unsafe_code = deny,
+            with = nightly
+        ";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -588,7 +610,7 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_a_domain() {
-        let input = "storage = pattern";
+        let input = "storage = pattern, with = nightly";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -601,7 +623,7 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_a_private_field() {
-        let input = "domain = ..=100, storage = pattern";
+        let input = "domain = ..=100, storage = pattern, with = nightly";
         let source = "struct Code(pub u32);";
         let error = item_error(input, source);
 
@@ -610,7 +632,7 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_a_domain_narrower_than_the_raw_type() {
-        let input = "domain = !{5}, storage = pattern";
+        let input = "domain = !{5}, storage = pattern, with = nightly";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -622,7 +644,11 @@ mod tests {
 
     #[test]
     fn pattern_storage_rejects_as_ref() {
-        let input = "domain = ..=100, storage = pattern, with = as_ref";
+        let input = "
+            domain = ..=100,
+            storage = pattern,
+            with = [as_ref, nightly]
+        ";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -635,7 +661,7 @@ mod tests {
 
     #[test]
     fn pattern_storage_writes_clone_and_comparisons_by_hand() {
-        let input = "domain = ..=100, storage = pattern";
+        let input = "domain = ..=100, storage = pattern, with = nightly";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -683,7 +709,7 @@ mod tests {
 
     #[test]
     fn wrapping_storage_calls_no_unsafe_code() {
-        let input = "profile = wrapping {}, with = range";
+        let input = "profile = wrapping {}, with = nightly";
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source);
 
@@ -983,23 +1009,28 @@ mod tests {
     }
 
     #[test]
-    fn rejects_an_unknown_panic_level() {
-        let input = "panic_at = sometimes";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
+    fn panic_at_is_an_unknown_attribute() {
+        let input = "konst = none, panic_at = nothing";
+        let this = syn::parse_str::<Cfg>(input);
+        let error = this.unwrap_err();
 
-        assert_eq!(error.to_string(), "expected `anything` or `nothing`");
+        assert_eq!(error.to_string(), "unknown attribute", "{input}");
+        assert_eq!(
+            error.span().start().column,
+            input.find("panic_at").unwrap(),
+            "{input}",
+        );
     }
 
     #[test]
     fn rejects_assignment_when_operations_report_failure() {
-        let input = "konst = none, panic_at = nothing, with = assign";
+        let input = "konst = none, profile = checked, with = assign";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "assign cannot report failure; panic_at = nothing removes assignment operators",
+            "assign cannot report failure; the `checked` profile removes assignment operators",
         );
     }
 
@@ -1167,68 +1198,12 @@ mod tests {
     }
 
     #[test]
-    fn rejects_range_for_validated_integrals() {
-        let input = "
-            valid = is_valid,
-            with = range
-        ";
+    fn range_is_an_unknown_flag() {
+        let input = "with = range";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
-        let error = this.unwrap_err();
 
-        assert_eq!(
-            error.to_string(),
-            "range requires an unvalidated integral type",
-        );
-    }
-
-    #[test]
-    fn rejects_range_for_circular_profiles() {
-        let input = "
-            profile = circular {},
-            with = range
-        ";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "range is incompatible with circular profiles",
-        );
-    }
-
-    #[test]
-    fn rejects_range_where_overflow_is_reported() {
-        let input = "panic_at = nothing, with = range";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "range cannot report failure; panic_at = nothing reports \
-            overflow, which `Step::forward` cannot return",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("range").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn rejects_range_for_sequential_at_nothing() {
-        let input = "profile = sequential, panic_at = nothing, with = range";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "range cannot report failure; panic_at = nothing reports \
-            overflow, which `Step::forward` cannot return",
-        );
+        assert_eq!(this.unwrap_err().to_string(), "unknown flag", "{input}");
     }
 
     #[test]
@@ -1345,7 +1320,7 @@ mod tests {
         assert_eq!(
             error,
             "`error = PlainError` needs something to reject: a `domain`, a \
-            `valid` callback, or `panic_at = nothing`",
+            `valid` callback, or the `checked` profile",
         );
     }
 
@@ -1845,7 +1820,7 @@ mod tests {
         let input = "konst = none, unsafe_code = deny, domain = 1..";
         let non_zero = item_expansion(input, source).to_string();
         let fallible = "konst = none, unsafe_code = deny, domain = 1.., \
-            panic_at = nothing";
+            profile = checked";
         let reporting = item_expansion(fallible, source).to_string();
         let enumerated = "konst = none, domain = 1..=10";
         let enum_storage = item_expansion(enumerated, source).to_string();
@@ -1975,8 +1950,8 @@ mod tests {
     }
 
     #[test]
-    fn default_or_panic_rejects_a_panic_free_level() {
-        let input = "konst = none, panic_at = nothing, valid = is_small, \
+    fn default_or_panic_rejects_the_checked_profile() {
+        let input = "konst = none, profile = checked, valid = is_small, \
             with = default_or_panic";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
@@ -1984,7 +1959,7 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "default_or_panic panics when validation rejects the default, \
-            which panic_at = nothing rules out",
+            which the `checked` profile rules out",
         );
     }
 

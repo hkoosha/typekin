@@ -67,7 +67,7 @@ pub const trait TryMap: [const] Typekin {
 }
 /// A wrapper whose `map` may panic on an invalid result.
 ///
-/// Not implemented at `panic_at = nothing`.
+/// Not implemented under the `checked` profile.
 pub const trait Map: [const] TryMap {
     /// `function` of the raw value, validated: the type's `map`. Panics with `MESSAGES.map` on an invalid result.
     #[inline(always)]

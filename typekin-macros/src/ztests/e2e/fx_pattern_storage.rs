@@ -1,26 +1,39 @@
 use crate::*;
 
 /// Pattern storage over `0..=4_294_967_290`: five niches.
-#[typekin::integral(domain = ..=4_294_967_290, storage = pattern)]
+#[typekin::integral(
+    domain = ..=4_294_967_290,
+    storage = pattern,
+    with = nightly,
+)]
 pub(crate) struct Reading(u32);
 
 /// A signed hull around zero, too wide for default enum storage.
-#[typekin::integral(domain = -1000..=1000, storage = pattern)]
+#[typekin::integral(
+    domain = -1000..=1000,
+    storage = pattern,
+    with = nightly,
+)]
 pub(crate) struct Offset(i16);
 
 /// A hull no enum storage could cover.
 #[typekin::integral(
     domain = 10..=1_000_000_000_000,
     storage = pattern,
+    with = nightly,
 )]
 pub(crate) struct Distance(u64);
 
 /// A hole stays validation's: the pattern type holds the hull.
-#[typekin::integral(domain = ..=1000 & !{500}, storage = pattern)]
+#[typekin::integral(
+    domain = ..=1000 & !{500},
+    storage = pattern,
+    with = nightly,
+)]
 pub(crate) struct Holed(u32);
 
 /// A generic wrapper on pattern storage.
-#[typekin::integral(domain = 1..=100, storage = pattern)]
+#[typekin::integral(domain = 1..=100, storage = pattern, with = nightly)]
 pub(crate) struct Tagged<T>(u8);
 
 /// A constant built through the const `try_make`.
@@ -34,6 +47,7 @@ pub(crate) const READING: Reading = match Reading::try_make(7) {
 #[typekin::integral(
     domain = ..=100,
     storage = pattern,
+    with = nightly,
     konst = nightly,
 )]
 pub(crate) struct Konstant(u32);

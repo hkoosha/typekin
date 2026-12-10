@@ -1,0 +1,40 @@
+# ADR 0073: One `nightly` flag
+
+- Status: Accepted
+- Date: 2026-12-10
+- Related: `typekin-macros/src/integral/cfg.rs` (`IntegralFlag::Nightly`, `Cfg::settle_nightly`,
+  `settle_pattern_storage`), `typekin-macros/src/domain/float.rs` (`MathProvider`); ADR 0062 (`konst` is the only
+  constness setting)
+
+## Context
+
+Three settings generated code that only a nightly toolchain compiles, each opted into on its own and each failing in
+rustc, not at the key, when the feature gate was missing: `with = range` (`core::iter::Step`, `step_trait`),
+`storage = pattern` (`pattern_type!`, `pattern_types`), and `math = nightly` (`::core::fNN::math`, `core_float_math`).
+ADR 0062 already folded the per-group nightly constness into `konst = nightly`. The owner's decision: put the rest of the
+nightly-only output behind one flag, and keep `konst = nightly` separate, since a caller may want nightly items without
+nightly constness or the reverse.
+
+## Decision
+
+- `with = nightly` (integral, its entry points, float; off by default) turns on every nightly-only item that is no
+  constness:
+  - `Step` on an integer where a step cannot fail: unvalidated, not circular, and not a `checked` type whose checked or
+    primitive arithmetic would report overflow. Elsewhere it adds no `Step` and is no error. `range` is a preset flag that
+    `with` cannot name.
+  - On a float, `::core::fNN::math` as the math provider, with `float_math` on unless `without = float_math`. `math`
+    takes `core | std`; `math` beside `with = nightly` is an error at `math`.
+  - `storage = pattern` is an error without it.
+- `konst = nightly` is unchanged and independent.
+
+## Consequences
+
+- One flag shows, and one `without` removes, everything unstable a type's output uses besides constness.
+- The former range diagnostics (validation, circular, overflow reported) are gone: those types quietly get no `Step`,
+  as `with = nightly` on a validated float gets no `Step` either.
+
+## Rejected alternatives
+
+- **Cut the three features.** `Step` and pattern storage give what nothing on stable can, and `core::fNN::math` is the
+  only float math under `no_std`.
+- **Fold them into `konst = nightly`.** Constness and unstable items are separate choices.

@@ -2230,7 +2230,6 @@ pub(crate) enum Key {
     Math,
     Message,
     Noun,
-    PanicAt,
     Parsed,
     Produce,
     Profile,
@@ -2277,7 +2276,6 @@ impl Named for Key {
         (Self::Math, "math"),
         (Self::Message, "message"),
         (Self::Noun, "noun"),
-        (Self::PanicAt, "panic_at"),
         (Self::Parsed, "parsed"),
         (Self::Produce, "produce"),
         (Self::Profile, "profile"),
@@ -2358,11 +2356,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
     ),
     (
         Site::Nested,
-        Key::PanicAt,
-        "panic_at belongs on integral types, not in integral = [..]",
-    ),
-    (
-        Site::Nested,
         Key::Tree,
         "bitflag integral configuration does not support tree",
     ),
@@ -2428,11 +2421,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Site::Version,
         Key::Prove,
         "a version has no operations to prove",
-    ),
-    (
-        Site::Version,
-        Key::PanicAt,
-        "nothing in a version panics; `require_supported` returns its error",
     ),
     (
         Site::Version,

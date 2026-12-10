@@ -218,7 +218,7 @@ mod inline {
     use super::*;
 
     #[test]
-    fn panic_at_nothing_forwards_stay_inline() {
+    fn checked_forwards_stay_inline() {
         let load = CheckedLoad::try_make(7).unwrap();
         assert_not_impl!(CheckedLoad: CoreInt);
         assert_eq!(CheckedLoad::count_ones(load), 3, "{load:?}");

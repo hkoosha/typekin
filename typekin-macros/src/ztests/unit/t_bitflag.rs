@@ -287,24 +287,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_panic_at_in_nested_integral_configuration() {
-        let it = "integral = [panic_at = nothing]";
-        let this = syn::parse_str::<Cfg>(it);
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "panic_at belongs on integral types, not in integral = [..]",
-        );
-        assert_eq!(error.span().start().line, 1, "{it}");
-        assert_eq!(
-            error.span().start().column,
-            it.find("panic_at").unwrap(),
-            "{it}",
-        );
-    }
-
-    #[test]
     fn rejects_konst_in_nested_integral_configuration() {
         let it = "integral = [konst = stable]";
         let this = syn::parse_str::<Cfg>(it);
@@ -594,7 +576,7 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "`error = PermError` needs something to reject: a `domain`, a \
-            `valid` callback, or `panic_at = nothing`",
+            `valid` callback, or the `checked` profile",
         );
     }
 

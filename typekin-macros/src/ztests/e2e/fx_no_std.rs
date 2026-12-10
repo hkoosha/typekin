@@ -101,7 +101,7 @@ pub(crate) const NIGHTLY_MATH_FLOAT: Case = Case {
     source: r#"
 #[typekin::float(
     konst = none,
-    math = nightly,
+    with = nightly,
     domain = floor in {0.0},
     without = domain_consts,
 )]
@@ -127,7 +127,7 @@ pub(crate) const ERROR_TYPES: Case = Case {
 #[typekin::integral(domain = 1..=9, error = DigitError)]
 pub struct Digit(u8);
 
-#[typekin::integral(konst = none, panic_at = nothing, error = CountError)]
+#[typekin::integral(konst = none, profile = checked, error = CountError)]
 pub struct Count(u32);
 
 #[typekin::bitflag(repr = u8, integral = [domain = ..=3, error = PermError])]

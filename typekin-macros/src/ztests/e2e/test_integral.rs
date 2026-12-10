@@ -74,7 +74,7 @@ mod tests {
     }
 
     #[test]
-    fn range_flag_iterates_forward_and_backward() {
+    fn nightly_step_iterates_forward_and_backward() {
         let range = RangeValue::make(2)..RangeValue::make(5);
         assert_eq!(range.size_hint(), (3, Some(3)));
         let forward = range.map(RangeValue::raw).collect::<Vec<_>>();
@@ -102,7 +102,7 @@ mod tests {
     }
 
     #[test]
-    fn range_flag_supports_wrapping_storage() {
+    fn nightly_step_supports_wrapping_storage() {
         let values = (WrappingRangeValue::make(253)
             ..WrappingRangeValue::make(u8::MAX))
             .map(WrappingRangeValue::raw)
@@ -140,6 +140,11 @@ mod tests {
         let next = core::iter::Step::forward(last, 1);
 
         assert_eq!(next.raw(), 0, "{last:?}");
+    }
+
+    #[test]
+    fn nightly_adds_no_step_to_a_validated_integer() {
+        crate::assert_not_impl!(NightlyBounded: core::iter::Step);
     }
 
     #[test]

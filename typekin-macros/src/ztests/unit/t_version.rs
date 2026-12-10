@@ -236,19 +236,6 @@ mod tests {
         }
 
         #[test]
-        fn panic_at_is_rejected() {
-            let error = config_error(
-                "supported = 1..=2, current = 1, panic_at = nothing",
-            );
-
-            assert_eq!(
-                error.to_string(),
-                "nothing in a version panics; `require_supported` returns its \
-                error",
-            );
-        }
-
-        #[test]
         fn message_is_rejected() {
             let error = config_error(
                 "supported = 1..=2, current = 1, message = \"too new\"",

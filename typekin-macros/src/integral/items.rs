@@ -243,7 +243,7 @@ impl Maker {
 
     /// `of` and `try_of`. `of` takes the friends whose `make` cannot fail
     /// where a failure may not panic: every `Make` friend at
-    /// `panic_at = anything`, else only the `Within` friends, through their
+    /// no `checked`, else only the `Within` friends, through their
     /// own trait. `try_of` takes every `Make` friend at every level (ADR
     /// 0052).
     pub(crate) fn make_fn_conv_of(&self) -> TokenStream {
@@ -846,7 +846,7 @@ impl Maker {
 
     /// `saturating_next` or `checked_next` (`miss`), named `name`: `next`,
     /// else what `miss` returns where `next` would fail. Its sum is checked
-    /// at every `panic_at` level and an invalid successor is a miss, so it
+    /// at with and without `checked` and an invalid successor is a miss, so it
     /// never panics on either.
     pub(crate) fn bounded_next_tokens(
         &self,
@@ -1308,7 +1308,7 @@ impl Maker {
     /// `_try_make`: a friend's raw value, validated, its rejection reported
     /// as `try_make` reports it (the raw value, or `error = Name`), for the
     /// `Make::try_make` beside a `make` that panics on it. Only where
-    /// validation panics (`panic_at = anything`) and a friend constructs.
+    /// validation panics (without `checked`) and a friend constructs.
     pub(crate) fn make_try_make_friend(&self) -> TokenStream {
         if self.fixed_form().is_none()
             || !self.has_friend_with(Capability::Make)

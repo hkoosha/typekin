@@ -227,7 +227,7 @@ pub extern "C" fn wrapped_storage_quotient_safe(
 }
 
 /// Pattern storage over `1..=1000` (U6).
-#[typekin::integral(domain = 1..=1000, storage = pattern)]
+#[typekin::integral(domain = 1..=1000, storage = pattern, with = nightly)]
 pub struct Gauge(u32);
 
 pub static GAUGE_TABLE: [u32; 1001] = {
