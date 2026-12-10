@@ -172,12 +172,6 @@ mod levels {
     }
 
     #[test]
-    fn strict_tests_the_divisor() {
-        assert_panics(|| fill_strict!(5) / fill_strict!(0));
-        assert_eq!((fill_strict!(90) + fill_strict!(20)).raw(), 100);
-    }
-
-    #[test]
     fn nothing_reports_division_by_zero() {
         let quotient = fill_nothing!(5) / fill_nothing!(0);
         let valid = fill_nothing!(5) / fill_nothing!(2);

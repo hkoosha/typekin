@@ -15,10 +15,6 @@ pub(crate) struct Retries(u8);
 #[typekin::limit(domain = 1..=10, error = AttemptsError, with = rt)]
 pub(crate) struct Attempts(u8);
 
-/// `map` validates only with debug assertions: it stays inline.
-#[typekin::limit(domain = 1..=10, enforcement = lax, with = rt)]
-pub(crate) struct LaxRetries(u8);
-
 /// Failures are results: there is no panicking `map`.
 #[typekin::limit(domain = 1..=10, panic_at = nothing, with = rt)]
 pub(crate) struct CheckedRetries(u8);

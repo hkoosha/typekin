@@ -53,13 +53,13 @@ pub struct Count(u32);
 #[typekin::integral(domain = 1..=100_000, unsafe_code = deny)]
 pub struct SafeCount(u32);
 
-/// Proven operations: `unchecked_add` (U3), and a quotient whose divisor
-/// and overflow are assumed (U4).
-#[typekin::integral(enforcement = strict, domain = 1..=1000)]
+/// Proven operations: `sequential`'s `unchecked_add` (U3), and a quotient
+/// of raw values whose divisor the reads assume in the hull (U1).
+#[typekin::sequential(domain = 1..=1000)]
 pub struct Score(i32);
 
 /// `Score` in safe code.
-#[typekin::integral(enforcement = strict, domain = 1..=1000, unsafe_code = deny)]
+#[typekin::sequential(domain = 1..=1000, unsafe_code = deny)]
 pub struct SafeScore(i32);
 
 pub static PERCENT_TABLE: [u8; 101] = {

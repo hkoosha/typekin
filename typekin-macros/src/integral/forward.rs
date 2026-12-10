@@ -157,17 +157,6 @@ impl Maker {
             });
     }
 
-    /// Whether the primitive has `function`: always, unless a `CORE_INT`
-    /// row of that name does not apply to this wrapper (`checked_isqrt` is
-    /// signed only).
-    pub(crate) fn has_primitive(
-        &self,
-        function: FnName,
-    ) -> bool {
-        return CoreFwd::of(CORE_INT, function)
-            .is_none_or(|row| self.core_fwd_exists(row.when));
-    }
-
     /// The row's sign and gate hold for this wrapper.
     fn core_fwd_exists(
         &self,
@@ -326,20 +315,9 @@ impl Maker {
         row: &CoreFwd,
         flag: IntegralFlag,
     ) -> TokenStream {
-        return self.core_fwd_call_of(row, flag, row.name);
-    }
-
-    /// `core_fwd_call` of the primitive function `function`, with the
-    /// row's receiver and arguments: the row's own, or its checked twin.
-    pub(crate) fn core_fwd_call_of(
-        &self,
-        row: &CoreFwd,
-        flag: IntegralFlag,
-        function: FnName,
-    ) -> TokenStream {
         let el = &self.el;
         let raw_fn = &self.ctx.raw_fn;
-        let name = format_ident!("{}", function.name());
+        let name = format_ident!("{}", row.name.name());
         let passed = row.args.iter().map(|it| self.core_fwd_passed(*it));
         if flag == IntegralFlag::FloatMath {
             match self.ctx.cfg.math {

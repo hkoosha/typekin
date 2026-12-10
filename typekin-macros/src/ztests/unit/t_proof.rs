@@ -178,15 +178,15 @@ mod tests {
         return &body[..end];
     }
 
-    /// The `strict` same-type addition of `domain` under `unsafe_code =
+    /// The `sequential` same-type addition of `domain` under `unsafe_code =
     /// deny`: `wrapping_add` where a proof shows it cannot overflow,
     /// `checked_add` otherwise.
-    fn strict_add(
+    fn sequential_add(
         flags: &str,
         domain: &str,
     ) -> String {
         let input = format!(
-            "enforcement = strict, unsafe_code = deny, {flags} domain = \
+            "profile = sequential, unsafe_code = deny, {flags} domain = \
             {domain}"
         );
         let expansion = proven_expansion_of(&input, N::U016);
@@ -195,7 +195,7 @@ mod tests {
 
     #[test]
     fn default_budget_covers_eight_intervals() {
-        let body = strict_add("", EIGHT_INTERVALS);
+        let body = sequential_add("", EIGHT_INTERVALS);
 
         assert!(body.contains("wrapping_add"), "{body}");
         assert!(!body.contains("checked_add"), "{body}");
@@ -203,14 +203,14 @@ mod tests {
 
     #[test]
     fn default_budget_skips_nine_intervals() {
-        let body = strict_add("", NINE_INTERVALS);
+        let body = sequential_add("", NINE_INTERVALS);
 
         assert!(body.contains("checked_add"), "{body}");
     }
 
     #[test]
     fn max_proof_budget_raises_the_budget() {
-        let body = strict_add("with = max_proof_budget,", NINE_INTERVALS);
+        let body = sequential_add("with = max_proof_budget,", NINE_INTERVALS);
 
         assert!(body.contains("wrapping_add"), "{body}");
         assert!(!body.contains("checked_add"), "{body}");
@@ -218,21 +218,21 @@ mod tests {
 
     #[test]
     fn explicit_proven_keeps_the_default_budget() {
-        let body = strict_add("with = proven,", NINE_INTERVALS);
+        let body = sequential_add("with = proven,", NINE_INTERVALS);
 
         assert!(body.contains("checked_add"), "{body}");
     }
 
     #[test]
     fn opting_out_keeps_the_check() {
-        let body = strict_add("without = proven,", EIGHT_INTERVALS);
+        let body = sequential_add("without = proven,", EIGHT_INTERVALS);
 
         assert!(body.contains("checked_add"), "{body}");
     }
 
     #[test]
-    fn strict_neg_without_min_wraps() {
-        let input = "enforcement = strict, domain = -100..=100";
+    fn sequential_neg_without_min_wraps() {
+        let input = "profile = sequential, domain = -100..=100";
         let expansion = proven_expansion_of(input, N::I032);
         let body = impl_body(&expansion, ":: core :: ops :: Neg for Percent");
 
@@ -241,19 +241,8 @@ mod tests {
     }
 
     #[test]
-    fn strict_division_by_a_nonzero_domain_tests_nothing() {
-        let input = "enforcement = strict, unsafe_code = deny, domain = \
-            1..=1000";
-        let expansion = proven_expansion_of(input, N::U032);
-        let body = regular_form(&expansion, "DivRhs for Percent");
-
-        assert!(body.contains("wrapping_div"), "{input}: {body}");
-        assert!(!body.contains("rhs == 0"), "{input}: {body}");
-    }
-
-    #[test]
     fn proven_addition_is_unchecked_when_unsafe_is_allowed() {
-        let input = "enforcement = strict, domain = ..=1000";
+        let input = "profile = sequential, domain = ..=1000";
         let expansion = proven_expansion_of(input, N::U016);
         let body = regular_form(&expansion, "AddRhs for Percent");
 
@@ -262,46 +251,6 @@ mod tests {
             "{body}"
         );
         assert!(body.contains(":: core :: debug_assert !"), "{body}");
-    }
-
-    #[test]
-    fn proven_division_assumes_its_divisor_when_unsafe_is_allowed() {
-        let input = "enforcement = strict, domain = 1..=1000";
-        let expansion = proven_expansion_of(input, N::U032);
-        let body = regular_form(&expansion, "DivRhs for Percent");
-
-        assert!(
-            body.contains(":: core :: hint :: assert_unchecked"),
-            "{body}"
-        );
-        assert!(body.contains("lhs / rhs"), "{body}");
-    }
-
-    #[test]
-    fn signed_division_with_min_keeps_its_check() {
-        let input = "enforcement = strict, domain = ..=0";
-        let expansion = proven_expansion_of(input, N::I032);
-        let body = regular_form(&expansion, "DivRhs for Percent");
-
-        assert!(body.contains("checked_div"), "{input}: {body}");
-    }
-
-    #[test]
-    fn strict_ilog2_of_a_positive_domain_calls_the_function() {
-        let input = "enforcement = strict, with = core_int, domain = 1..";
-        let expansion = proven_expansion_of(input, N::U032);
-        let body = helper_body(&expansion, "ilog2");
-
-        assert!(!body.contains("checked_ilog2"), "{input}: {body}");
-    }
-
-    #[test]
-    fn strict_ilog2_of_a_domain_with_zero_tests_first() {
-        let input = "enforcement = strict, with = core_int, domain = ..=1000";
-        let expansion = proven_expansion_of(input, N::U032);
-        let body = helper_body(&expansion, "ilog2");
-
-        assert!(body.contains("checked_ilog2"), "{input}: {body}");
     }
 
     #[test]
@@ -327,7 +276,7 @@ mod tests {
         let symmetric = "-11..=-10 | -8..=-7 | -5..=-4 | -2..=-2 | 0..=0 \
             | 2..=2 | 4..=5 | 7..=8 | 10..=11";
         let input = format!(
-            "enforcement = strict, unsafe_code = deny, domain = {symmetric}, \
+            "profile = sequential, unsafe_code = deny, domain = {symmetric}, \
             prove = neg"
         );
         let expansion = proven_expansion_of(&input, N::I016);

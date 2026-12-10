@@ -105,11 +105,6 @@ pub const STEP: AsmCase = AsmCase {
     source: include_str!("../asm_case_step.rs"),
 };
 
-pub const ENFORCEMENT: AsmCase = AsmCase {
-    name: "enforcement",
-    source: include_str!("../asm_case_enforcement.rs"),
-};
-
 pub const STORAGE: AsmCase = AsmCase {
     name: "storage",
     source: include_str!("../asm_case_storage.rs"),
@@ -131,7 +126,7 @@ pub const SATURATING: AsmCase = AsmCase {
 };
 
 /// Every case; each build holds all of them.
-const CASES: [&AsmCase; 18] = [
+const CASES: [&AsmCase; 17] = [
     &MY_U32,
     &MY_U64_CONST,
     &MY_SEQUENCE,
@@ -145,7 +140,6 @@ const CASES: [&AsmCase; 18] = [
     &PACKED,
     &ERROR,
     &STEP,
-    &ENFORCEMENT,
     &STORAGE,
     &RT_INT,
     &RT_KINDS,

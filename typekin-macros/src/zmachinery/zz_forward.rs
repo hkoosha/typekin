@@ -67,9 +67,6 @@ pub(crate) struct CoreFwd {
     pub(crate) lens: InDomain,
     /// The forward's checked form.
     pub(crate) checked: CheckedForm,
-    /// What a domain proves so that the primitive function never panics
-    /// on valid values, and `strict` calls it without testing first.
-    pub(crate) relief: Relief,
 }
 
 impl CoreFwd {
@@ -338,46 +335,22 @@ impl Structural {
     }
 }
 
-/// Whether the primitive function itself panics, and what `enforcement =
-/// strict` tests first so that typekin fails before it does. A forward that
-/// can panic reports its caller, and `panic_at` leaves one out that would
-/// have to: it asks that only of a raw result, since at `nothing` a
-/// validated `Self` is left out anyway.
+/// Whether the primitive function itself panics. A forward that can panic
+/// reports its caller, and `panic_at` leaves one out that would have to: it
+/// asks that only of a raw result, since at `nothing` a validated `Self` is
+/// left out anyway.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Panics {
     Never,
-    /// On some inputs, with no test first: a float `clamp`'s bounds out of
-    /// order (`strict` acts as `invariant` on floats).
+    /// On some inputs, which nothing generated tests: `ilog2` on a
+    /// non-positive value, `pow` or `strict_add` overflowing, a float
+    /// `clamp`'s bounds out of order.
     Unchecked,
-    /// Where this checked twin, called with the same arguments, returns
-    /// `None`: `ilog2` on a non-positive value, `pow` overflowing. `strict`
-    /// calls the twin instead, where this wrapper has it (`isqrt` panics
-    /// only for signed values, which alone have `checked_isqrt`).
-    Twin(FnName),
     /// On a zero `rhs` only: the wrapping, overflowing and saturating
     /// divisions, `div_ceil`.
     RhsZero,
     /// On an amount `n` of at least `BITS`: the funnel shifts.
     AmountPastBits,
-}
-
-/// What a domain must hold for a `Panics::Twin` primitive function never to
-/// panic on valid values (ADR 0003 E14), so that `strict`
-/// calls it without testing first. A `Panics::RhsZero` function needs no
-/// row of its own: the domain excludes 0.
-#[derive(Clone, Copy, Eq, PartialEq)]
-pub(crate) enum Relief {
-    /// No proof removes the test.
-    None,
-    /// Every valid value, the receiver's and every same-type argument's,
-    /// is at least this: `ilog2` 1, `ilog` 2 (its base too), `isqrt` 0.
-    AtLeast(u8),
-    /// The domain excludes `MIN`: this wrapping function computes the same
-    /// (`abs` and `wrapping_abs`).
-    NotMin(FnName),
-    /// Every valid value is at most `2^(BITS - 1)`: `next_power_of_two`
-    /// fits the type.
-    HalfRange,
 }
 
 /// How a `domain` expression may use a forwarded function.
@@ -434,7 +407,6 @@ const fn row(
             Ret::Wrap => CheckedForm::Generated,
             Ret::Raw(_) | Ret::Opt | Ret::Pair(..) => CheckedForm::None,
         },
-        relief: Relief::None,
     };
 }
 
@@ -529,29 +501,13 @@ const fn lens(
     return CoreFwd { lens, ..it };
 }
 
-/// The primitive function panics where its checked twin `twin`, called
-/// with the same arguments, returns `None`; that twin, a row of its own,
-/// is the forward's checked form.
-const fn twin(
-    twin: FnName,
-    it: CoreFwd,
-) -> CoreFwd {
+/// The primitive function panics where its checked twin, a row of its own
+/// called with the same arguments, returns `None`; that twin is the
+/// forward's checked form.
+const fn twin(it: CoreFwd) -> CoreFwd {
     return CoreFwd {
-        panics: Panics::Twin(twin),
+        panics: Panics::Unchecked,
         checked: CheckedForm::Row,
-        ..it
-    };
-}
-
-/// `strict_*`: panics where its checked twin `twin` returns `None`, and
-/// has no checked form of its own (`checked_add` is `+`'s).
-const fn strict(
-    twin: FnName,
-    it: CoreFwd,
-) -> CoreFwd {
-    return CoreFwd {
-        panics: Panics::Twin(twin),
-        checked: CheckedForm::None,
         ..it
     };
 }
@@ -572,22 +528,14 @@ const fn past_bits(it: CoreFwd) -> CoreFwd {
     };
 }
 
-/// The primitive function panics on some inputs, with nothing to test
-/// first, so it has no checked form either.
+/// The primitive function panics on some inputs and has no checked form of
+/// its own: a float `clamp`, `strict_*` (`checked_add` is `+`'s).
 const fn unchecked(it: CoreFwd) -> CoreFwd {
     return CoreFwd {
         panics: Panics::Unchecked,
         checked: CheckedForm::None,
         ..it
     };
-}
-
-/// What a domain must hold for the primitive function never to panic.
-const fn relieved(
-    relief: Relief,
-    it: CoreFwd,
-) -> CoreFwd {
-    return CoreFwd { relief, ..it };
 }
 
 /// The `core_int` forwards, in emission order: the functions a `domain`
@@ -641,16 +589,10 @@ pub(crate) const CORE_INT: &[CoreFwd] = {
     &[
         signed(lens(
             Int(L::UnsignedAbs),
-            relieved(
-                Relief::NotMin(FnName::WrappingAbs),
-                twin(
-                    FnName::CheckedAbs,
-                    CoreFwd {
-                        structural: Some(Structural::Abs),
-                        ..proven(FnName::Abs, Wrap, UNARY, Abs, W)
-                    },
-                ),
-            ),
+            twin(CoreFwd {
+                structural: Some(Structural::Abs),
+                ..proven(FnName::Abs, Wrap, UNARY, Abs, W)
+            }),
         )),
         signed(lens(
             Int(L::UnsignedAbs),
@@ -666,27 +608,15 @@ pub(crate) const CORE_INT: &[CoreFwd] = {
         lens(Int(L::TrailingOnes), read(FnName::TrailingOnes, U32)),
         lens(
             Int(L::RemEuclid),
-            twin(
-                FnName::CheckedRemEuclid,
-                proven(FnName::RemEuclid, Wrap, SAME, RemEuclid, W),
-            ),
+            twin(proven(FnName::RemEuclid, Wrap, SAME, RemEuclid, W)),
         ),
         lens(
             Int(L::DivEuclid),
-            twin(
-                FnName::CheckedDivEuclid,
-                proven(FnName::DivEuclid, Wrap, SAME, DivEuclid, W),
-            ),
+            twin(proven(FnName::DivEuclid, Wrap, SAME, DivEuclid, W)),
         ),
         lens(
             Int(L::Isqrt),
-            relieved(
-                Relief::AtLeast(0),
-                twin(
-                    FnName::CheckedIsqrt,
-                    proven(FnName::Isqrt, Wrap, UNARY, Isqrt, C),
-                ),
-            ),
+            twin(proven(FnName::Isqrt, Wrap, UNARY, Isqrt, C)),
         ),
         unsigned(lens(Predicate, row(FnName::IsPowerOfTwo, Raw(Bool), UNARY))),
         signed(lens(Predicate, row(FnName::IsPositive, Raw(Bool), UNARY))),
@@ -695,26 +625,10 @@ pub(crate) const CORE_INT: &[CoreFwd] = {
         read(FnName::LowestOne, OptionU32),
         CoreFwd {
             args: BASE,
-            panics: Panics::Twin(FnName::CheckedIlog),
-            checked: CheckedForm::Row,
-            relief: Relief::AtLeast(2),
-            ..read(FnName::Ilog, U32)
+            ..twin(read(FnName::Ilog, U32))
         },
-        lens(
-            Int(L::Ilog2),
-            CoreFwd {
-                panics: Panics::Twin(FnName::CheckedIlog2),
-                checked: CheckedForm::Row,
-                relief: Relief::AtLeast(1),
-                ..read(FnName::Ilog2, U32)
-            },
-        ),
-        CoreFwd {
-            panics: Panics::Twin(FnName::CheckedIlog10),
-            checked: CheckedForm::Row,
-            relief: Relief::AtLeast(1),
-            ..read(FnName::Ilog10, U32)
-        },
+        lens(Int(L::Ilog2), twin(read(FnName::Ilog2, U32))),
+        twin(read(FnName::Ilog10, U32)),
         CoreFwd {
             args: BASE,
             ..read(FnName::CheckedIlog, OptionU32)
@@ -759,45 +673,18 @@ pub(crate) const CORE_INT: &[CoreFwd] = {
         row(FnName::WrappingShl, Wrap, RHS),
         proven(FnName::WrappingShr, Wrap, RHS, Shr, W),
         row(FnName::WrappingPow, Wrap, EXP),
-        twin(FnName::CheckedPow, row(FnName::Pow, Wrap, EXP)),
-        strict(
-            FnName::CheckedAdd,
-            proven(FnName::StrictAdd, Wrap, SAME, Add, C),
-        ),
-        strict(
-            FnName::CheckedSub,
-            proven(FnName::StrictSub, Wrap, SAME, Sub, C),
-        ),
-        strict(
-            FnName::CheckedNeg,
-            proven(FnName::StrictNeg, Wrap, UNARY, Neg, C),
-        ),
-        strict(
-            FnName::CheckedMul,
-            proven(FnName::StrictMul, Wrap, SAME, Mul, C),
-        ),
-        strict(
-            FnName::CheckedDiv,
-            proven(FnName::StrictDiv, Wrap, SAME, Div, C),
-        ),
-        strict(
-            FnName::CheckedRem,
-            proven(FnName::StrictRem, Wrap, SAME, Rem, C),
-        ),
-        strict(
-            FnName::CheckedDivEuclid,
-            proven(FnName::StrictDivEuclid, Wrap, SAME, DivEuclid, C),
-        ),
-        strict(
-            FnName::CheckedRemEuclid,
-            proven(FnName::StrictRemEuclid, Wrap, SAME, RemEuclid, C),
-        ),
-        strict(FnName::CheckedShl, row(FnName::StrictShl, Wrap, RHS)),
-        strict(
-            FnName::CheckedShr,
-            proven(FnName::StrictShr, Wrap, RHS, Shr, C),
-        ),
-        strict(FnName::CheckedPow, row(FnName::StrictPow, Wrap, EXP)),
+        twin(row(FnName::Pow, Wrap, EXP)),
+        unchecked(proven(FnName::StrictAdd, Wrap, SAME, Add, C)),
+        unchecked(proven(FnName::StrictSub, Wrap, SAME, Sub, C)),
+        unchecked(proven(FnName::StrictNeg, Wrap, UNARY, Neg, C)),
+        unchecked(proven(FnName::StrictMul, Wrap, SAME, Mul, C)),
+        unchecked(proven(FnName::StrictDiv, Wrap, SAME, Div, C)),
+        unchecked(proven(FnName::StrictRem, Wrap, SAME, Rem, C)),
+        unchecked(proven(FnName::StrictDivEuclid, Wrap, SAME, DivEuclid, C)),
+        unchecked(proven(FnName::StrictRemEuclid, Wrap, SAME, RemEuclid, C)),
+        unchecked(row(FnName::StrictShl, Wrap, RHS)),
+        unchecked(proven(FnName::StrictShr, Wrap, RHS, Shr, C)),
+        unchecked(row(FnName::StrictPow, Wrap, EXP)),
         proven(FnName::OverflowingAdd, OVERFLOWING, SAME, Add, W),
         proven(FnName::OverflowingSub, OVERFLOWING, SAME, Sub, W),
         proven(FnName::OverflowingNeg, OVERFLOWING, UNARY, Neg, W),
@@ -824,10 +711,7 @@ pub(crate) const CORE_INT: &[CoreFwd] = {
         signed(row(FnName::CastUnsigned, Raw(Unsigned), UNARY)),
         signed(proven(FnName::CheckedAbs, Opt, UNARY, Abs, C)),
         signed(proven(FnName::CheckedIsqrt, Opt, UNARY, Isqrt, C)),
-        signed(strict(
-            FnName::CheckedAbs,
-            proven(FnName::StrictAbs, Wrap, UNARY, Abs, C),
-        )),
+        signed(unchecked(proven(FnName::StrictAbs, Wrap, UNARY, Abs, C))),
         signed(proven(FnName::SaturatingNeg, Wrap, UNARY, Neg, S)),
         signed(proven(FnName::SaturatingAbs, Wrap, UNARY, Abs, S)),
         signed(proven(FnName::WrappingAbs, Wrap, UNARY, Abs, W)),
@@ -843,19 +727,10 @@ pub(crate) const CORE_INT: &[CoreFwd] = {
             past_bits(row(FnName::FunnelShr, Wrap, FUNNEL)),
         )),
         unsigned(row(FnName::IsMultipleOf, Raw(Bool), SAME)),
-        unsigned(relieved(
-            Relief::HalfRange,
-            twin(
-                FnName::CheckedNextPowerOfTwo,
-                row(FnName::NextPowerOfTwo, Wrap, UNARY),
-            ),
-        )),
+        unsigned(twin(row(FnName::NextPowerOfTwo, Wrap, UNARY))),
         unsigned(row(FnName::CheckedNextPowerOfTwo, Opt, UNARY)),
         unsigned(rhs_zero(row(FnName::DivCeil, Wrap, SAME))),
-        unsigned(twin(
-            FnName::CheckedNextMultipleOf,
-            row(FnName::NextMultipleOf, Wrap, SAME),
-        )),
+        unsigned(twin(row(FnName::NextMultipleOf, Wrap, SAME))),
         unsigned(row(FnName::CheckedNextMultipleOf, Opt, SAME)),
         unsigned(not_const(row(FnName::CarryingAdd, CARRIED, CARRY))),
         unsigned(not_const(row(FnName::BorrowingSub, BORROWED, BORROW))),

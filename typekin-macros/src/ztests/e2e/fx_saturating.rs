@@ -44,10 +44,6 @@ pub(crate) struct FillNothing(u8);
 #[typekin::saturating(domain = 1..=100, panic_at = nothing)]
 pub(crate) struct VolumeNothing(u8);
 
-/// `strict` tests the divisor itself.
-#[typekin::saturating(domain = 0..=100, enforcement = strict)]
-pub(crate) struct FillStrict(u8);
-
 /// Const operators.
 #[typekin::saturating(konst = nightly, domain = 1..=100)]
 pub(crate) struct ConstVolume(u8);

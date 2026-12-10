@@ -137,21 +137,6 @@ mod conversions {
     }
 }
 
-/// Where the runtime's default bodies are not the wrapper's: the forwards
-/// stay inherent.
-#[cfg(test)]
-mod inline {
-    use super::*;
-
-    #[test]
-    fn strict_forwards_stay_inline() {
-        let fraction = StrictFraction::try_make(0.25).unwrap();
-        assert_not_impl!(StrictFraction: CoreFloat);
-        assert_not_impl!(StrictFraction: FloatMath);
-        assert_eq!(StrictFraction::sqrt(fraction).raw(), 0.5);
-    }
-}
-
 #[cfg(test)]
 mod bounded {
     use super::*;

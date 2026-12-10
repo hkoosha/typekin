@@ -39,22 +39,10 @@ impl TextGroup {
     }
 }
 
-/// What a failing index test does before the `String` operation would
-/// panic on it: nothing, panic with typekin's message (`strict`, inline), or
-/// what the runtime's associated constant `STRICT` asks for.
-pub(crate) enum Precheck {
-    None,
-    Panic(TokenStream),
-    #[cfg_attr(not(test), allow(dead_code))]
-    Runtime,
-}
-
 /// Where the methods are written, and how they reach the value there.
 pub(crate) struct TextSite {
     /// The `String`, moved out of `self`.
     pub(crate) take: TokenStream,
-    /// The `String`, borrowed from `self` in an edit, which takes `self`.
-    pub(crate) borrow: TokenStream,
     /// The `String`, borrowed in a read, which takes `&self`.
     pub(crate) read: TokenStream,
     /// The value as `&str`, in a read, which takes `&self`.
@@ -70,7 +58,6 @@ pub(crate) struct TextSite {
     pub(crate) access_konst: Option<TokenStream>,
     /// `Vec`, from `std` or `alloc`.
     pub(crate) vec: TokenStream,
-    pub(crate) precheck: Precheck,
 }
 
 /// One method, rendered under the name its site gives it.
@@ -82,48 +69,21 @@ pub(crate) struct TextMethod<'a> {
 }
 
 impl TextSite {
-    /// The test that panics where `rejects` holds, before the `String`
-    /// operation would panic with its own message.
-    fn precheck(
-        &self,
-        rejects: Option<TokenStream>,
-    ) -> TokenStream {
-        let Some(rejects) = rejects
-        else {
-            return TokenStream::new();
-        };
-        return match &self.precheck {
-            Precheck::None => TokenStream::new(),
-            Precheck::Panic(panic) => quote! {
-                if #rejects {
-                    #panic;
-                }
-            },
-            // `rejects` may be a disjunction: it binds as one operand.
-            Precheck::Runtime => quote! {
-                if Self::STRICT && (#rejects) {
-                    crate::fail(Self::MESSAGES.text_index);
-                }
-            },
-        };
-    }
-
     /// `#[track_caller]` where the `String` operation can panic.
     fn track(panics: bool) -> Option<TokenStream> {
         return FnAttrs::of(panics, Output::MustUseType).track_caller;
     }
 
-    /// An edit: the `String` taken, `call` on it, then rebuilt. `rejects`:
-    /// where `call` panics on its index.
+    /// An edit: the `String` taken, `call` on it, then rebuilt. `panics`:
+    /// whether `call` panics on its index.
     fn edit<'a>(
         &'a self,
         name: FnName,
         parameters: TokenStream,
         call: TokenStream,
-        rejects: Option<TokenStream>,
+        panics: bool,
     ) -> TextMethod<'a> {
-        let track_caller = Self::track(rejects.is_some());
-        let precheck = self.precheck(rejects);
+        let track_caller = Self::track(panics);
         return TextMethod {
             form: Form::Try,
             name,
@@ -135,7 +95,6 @@ impl TextSite {
                     #[inline(always)]
                     #track_caller
                     #visibility fn #name(self #parameters) -> ::core::result::Result<Self, #error> {
-                        #precheck
                         let mut value = #take;
                         value.#call;
                         return #build(value);
@@ -182,46 +141,16 @@ impl TextSite {
         };
     }
 
-    /// `try_replace_range`'s test of its range: in order, and on character
-    /// boundaries.
-    fn range_rejects(&self) -> TokenStream {
-        let borrow = &self.borrow;
-        return quote! {
-            !{
-                let start = match range.start_bound() {
-                    ::core::ops::Bound::Included(start) => ::core::option::Option::Some(*start),
-                    ::core::ops::Bound::Excluded(start) => start.checked_add(1),
-                    ::core::ops::Bound::Unbounded => ::core::option::Option::Some(0),
-                };
-                let end = match range.end_bound() {
-                    ::core::ops::Bound::Included(end) => end.checked_add(1),
-                    ::core::ops::Bound::Excluded(end) => ::core::option::Option::Some(*end),
-                    ::core::ops::Bound::Unbounded => ::core::option::Option::Some(#borrow.len()),
-                };
-                match (start, end) {
-                    (::core::option::Option::Some(start), ::core::option::Option::Some(end)) => {
-                        start <= end
-                            && #borrow.is_char_boundary(start)
-                            && #borrow.is_char_boundary(end)
-                    }
-                    _ => false,
-                }
-            }
-        };
-    }
-
     /// The edits. Each `String` method is called in the function itself,
     /// not in a closure, so `#[track_caller]` reports the caller when it
     /// panics.
     fn edits(&self) -> Vec<TextMethod<'_>> {
-        let borrow = &self.borrow;
         let take = &self.take;
         let build = &self.build;
         let error = &self.error;
         let visibility = &self.visibility;
         let replace_range = {
             let track_caller = Self::track(true);
-            let precheck = self.precheck(Some(self.range_rejects()));
             TextMethod {
                 form: Form::Try,
                 name: FnName::ReplaceRange,
@@ -234,7 +163,6 @@ impl TextSite {
                         where
                             R: ::core::ops::RangeBounds<usize>,
                         {
-                            #precheck
                             let mut value = #take;
                             value.replace_range(range, text);
                             return #build(value);
@@ -266,43 +194,40 @@ impl TextSite {
                 FnName::Push,
                 quote! { , character: char },
                 quote! { push(character) },
-                None,
+                false,
             ),
             self.edit(
                 FnName::PushStr,
                 quote! { , text: &str },
                 quote! { push_str(text) },
-                None,
+                false,
             ),
             self.edit(
                 FnName::Insert,
                 quote! { , index: usize, character: char },
                 quote! { insert(index, character) },
-                Some(quote! { !#borrow.is_char_boundary(index) }),
+                true,
             ),
             self.edit(
                 FnName::InsertStr,
                 quote! { , index: usize, text: &str },
                 quote! { insert_str(index, text) },
-                Some(quote! { !#borrow.is_char_boundary(index) }),
+                true,
             ),
             replace_range,
             self.edit(
                 FnName::Truncate,
                 quote! { , length: usize },
                 quote! { truncate(length) },
-                Some(quote! {
-                    length <= #borrow.len() && !#borrow.is_char_boundary(length)
-                }),
+                true,
             ),
-            self.edit(FnName::Clear, quote! {}, quote! { clear() }, None),
+            self.edit(FnName::Clear, quote! {}, quote! { clear() }, false),
             retain,
         ];
     }
 
     /// The edits that also return what they take out, and the reads.
     fn reads(&self) -> Vec<TextMethod<'_>> {
-        let borrow = &self.borrow;
         let take = &self.take;
         let build = &self.build;
         let error = &self.error;
@@ -312,9 +237,6 @@ impl TextSite {
         // `String::remove` panics on an index out of bounds or inside a
         // character.
         let track_remove = Self::track(true);
-        let remove_precheck = self.precheck(Some(quote! {
-            index >= #borrow.len() || !#borrow.is_char_boundary(index)
-        }));
         let remove = TextMethod {
             form: Form::Try,
             name: FnName::Remove,
@@ -324,7 +246,6 @@ impl TextSite {
                     #[inline(always)]
                     #track_remove
                     #visibility fn #name(self, index: usize) -> ::core::result::Result<(Self, char), #error> {
-                        #remove_precheck
                         let mut value = #take;
                         let removed = value.remove(index);
                         return match #build(value) {

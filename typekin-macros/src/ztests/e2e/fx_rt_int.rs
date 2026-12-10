@@ -42,17 +42,9 @@ pub(crate) struct Ticket(u8);
 #[typekin::counter(domain = 1.., with = rt)]
 pub(crate) struct Serial(u8);
 
-/// `strict` prechecks rustc's failures: the forwards stay inline.
-#[typekin::integral(domain = 1..=1000, enforcement = strict, with = rt)]
-pub(crate) struct StrictLoad(u16);
-
 /// Failures are results: the forwards stay inline.
 #[typekin::integral(domain = 1..=1000, panic_at = nothing, with = rt)]
 pub(crate) struct CheckedLoad(u16);
-
-/// `lax` validates only with debug assertions: the forwards stay inline.
-#[typekin::integral(domain = 1..=1000, enforcement = lax, with = rt)]
-pub(crate) struct LaxLoad(u16);
 
 pub(crate) fn is_core_int<T: CoreInt>() {}
 

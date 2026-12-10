@@ -16,10 +16,6 @@ pub(crate) struct Tag(String);
 #[typekin::text(domain = {"red", "green"}, error = ColorError, with = rt)]
 pub(crate) struct Color(String);
 
-/// `strict`: the edits test an index first (`TextEdit::STRICT`).
-#[typekin::text(enforcement = strict, with = rt)]
-pub(crate) struct StrictNote(String);
-
 /// `std = false`: the same runtime traits over `alloc`'s `String`.
 #[typekin::text(std = false, with = rt)]
 pub(crate) struct CoreNote(String);

@@ -28,7 +28,6 @@ use syn::{
 };
 
 use crate::integral::cfg::{
-    Enforcement,
     IntegralFlag,
     IntegralName,
     Storage,
@@ -1805,8 +1804,6 @@ pub(crate) struct Cfg {
     pub(crate) tree: Option<marker_tree::Cfg>,
     repr: Option<N>,
     konst: Konst,
-    /// `enforcement = ...`, forwarded to the value type.
-    enforcement: Option<(Enforcement, Span)>,
     /// `unsafe_code = ...`, forwarded to the value type.
     unsafe_code: Option<(UnsafeCode, Span)>,
     /// `noun = "..."` and `message = "..."`, forwarded to the value type.
@@ -1835,7 +1832,6 @@ impl Parse for Cfg {
             tree: None,
             repr: None,
             konst: Konst::default(),
-            enforcement: None,
             unsafe_code: None,
             wording: zz::Wording::default(),
             settings: FlagSettings::default(),
@@ -1860,13 +1856,11 @@ impl Parse for Cfg {
 
         let outer = integral::cfg::WrapperWide {
             konst: this.konst,
-            enforcement: this.enforcement,
             unsafe_code: this.unsafe_code,
             wording: this.wording.clone(),
             ..Default::default()
         };
         this.int.wide.embed(&outer);
-        outer.validate()?;
         // Named values are `const` items built through `_or_panic`, so the
         // callbacks run in constants whatever `konst` says.
         if this.konst == Konst::Read
@@ -1915,9 +1909,6 @@ impl Cfg {
         match attr {
             Key::Konst => {
                 self.konst = rest.parse()?;
-            }
-            Key::Enforcement => {
-                self.enforcement = Some(zz::parse_spanned_choice(rest)?);
             }
             Key::UnsafeCode => {
                 self.unsafe_code = Some(zz::parse_spanned_choice(rest)?);

@@ -634,37 +634,6 @@ pub const STEP_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-pub const ENFORCEMENT_OPERATIONS: &[Operation] = &[
-    Operation::new("strict add", "raw_strict_add", "wrapped_strict_add"),
-    Operation::new("strict div", "raw_strict_div", "wrapped_strict_div"),
-    Operation::new(
-        "strict wrapping rem",
-        "raw_strict_wrapping_rem",
-        "wrapped_strict_wrapping_rem",
-    ),
-    Operation::new("lax mul", "raw_lax_mul", "wrapped_lax_mul"),
-    Operation::new(
-        "lax sequential sub",
-        "raw_lax_sequential_sub",
-        "wrapped_lax_sequential_sub",
-    ),
-    Operation::new(
-        "lax NaN-free float add",
-        "raw_lax_float_add",
-        "wrapped_lax_float_add",
-    ),
-    Operation::new(
-        "strict neg proven",
-        "raw_strict_proven_neg",
-        "wrapped_strict_proven_neg",
-    ),
-    Operation::new(
-        "strict NonZero div",
-        "raw_strict_non_zero_div",
-        "wrapped_strict_non_zero_div",
-    ),
-];
-
 /// `saturating` (ADR 0055) in safe code on primitive storage: `+` and `*`
 /// equal the hand-written `saturating_*` and clamp at every opt-level.
 pub const SATURATING_OPERATIONS: &[Operation] = &[

@@ -63,12 +63,6 @@ pub(crate) const RUNTIME_FAILURES: &[RuntimeFailure] = &[
             `Ticket: arithmetic overflow`.",
     },
     RuntimeFailure {
-        failure: Failure::TextIndex,
-        field: "text_index",
-        doc: "A text edit's index was out of bounds or inside a character, \
-            under `enforcement = strict` (`TextEdit::STRICT`).",
-    },
-    RuntimeFailure {
         failure: Failure::Syntax,
         field: "syntax",
         doc: "A text did not have the type's form (Serde of `bytes`): \

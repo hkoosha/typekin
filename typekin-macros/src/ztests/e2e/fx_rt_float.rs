@@ -20,15 +20,6 @@ pub(crate) struct Fraction(f64);
 #[typekin::float(domain = -1.0..=1.0, with = rt)]
 pub(crate) struct Unit(f32);
 
-/// `strict` prechecks with its own messages: the forwards stay inline.
-#[typekin::float(
-    domain = 0.0..=1.0,
-    enforcement = strict,
-    math = std,
-    with = rt,
-)]
-pub(crate) struct StrictFraction(f64);
-
 pub(crate) fn is_core_float<T: CoreFloat>() {}
 
 pub(crate) fn is_unordered<T: CoreFloatUnordered>() {}

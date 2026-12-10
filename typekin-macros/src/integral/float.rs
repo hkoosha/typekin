@@ -225,7 +225,7 @@ impl Maker {
         });
         let construct = self.construction(
             quote! { raw },
-            Check::Guarded(Some(quote! { raw.is_nan() })),
+            Check::Guarded(quote! { raw.is_nan() }),
             OnInvalid::Panic(self.message(Failure::Value)),
         );
         let el = &self.el;

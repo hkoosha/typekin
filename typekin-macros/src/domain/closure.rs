@@ -567,20 +567,6 @@ impl ResolvedDomain {
             return !self.contains(value(self.subject.at(width)), width);
         });
     }
-
-    /// Every value of the domain lies in `lo(ty)..=hi(ty)` at every width
-    /// (E14).
-    pub(crate) fn within(
-        &self,
-        lo: impl Fn(IntTy) -> Int,
-        hi: impl Fn(IntTy) -> Int,
-    ) -> bool {
-        return self.every_width(|ty, domain| {
-            return domain
-                .iter()
-                .all(|(dl, dh)| lo(ty) <= *dl && *dh <= hi(ty));
-        });
-    }
 }
 
 /// `node` as inclusive intervals on a value of `ty`, in any order, or the

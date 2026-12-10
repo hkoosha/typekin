@@ -931,8 +931,7 @@ impl Maker {
 
     /// `#[track_caller]` for a function that reads `fields`: a wrapper
     /// field's getter re-checks its bits through the field type's
-    /// `__typekin_within_v1_read` (validation, guarded where the field type
-    /// is `enforcement = lax`) and panics on `None`.
+    /// `__typekin_within_v1_read` (validation) and panics on `None`.
     fn track_read<'a>(
         fields: impl IntoIterator<Item = &'a Field>
     ) -> Option<TokenStream> {

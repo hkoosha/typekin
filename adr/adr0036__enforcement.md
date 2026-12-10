@@ -1,6 +1,6 @@
 # ADR 0036: `enforcement`: who checks what, and when
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); superseded by ADR 0071
 - Date: 2026-11-28
 - Related: `src/integral/cfg.rs` (`WrapperWide`, `settle_panic_at`, `translate`), `src/integral/compute.rs`
   (`Maker::compute`, `panicking`, `reported`, `checked`), `src/zz_lib.rs` (`Validation`, `Check`, `Failure`),

@@ -28,7 +28,6 @@ use syn::{
     Type,
 };
 
-use crate::integral::cfg::Enforcement;
 use crate::marker_tree;
 use crate::text::constraints::{
     CharRule,
@@ -36,7 +35,6 @@ use crate::text::constraints::{
     Rejection,
 };
 use crate::text::methods::{
-    Precheck,
     TextGroup,
     TextSite,
 };
@@ -469,10 +467,6 @@ pub(crate) struct Cfg {
     pub(crate) error: zz::ErrorChoice,
     /// `noun = "..."` and `message = "..."`.
     wording: zz::Wording,
-    /// `enforcement = ...`: `lax` checks panicking ingress only with debug
-    /// assertions, `strict` checks index arguments before a `String`
-    /// operation would panic on them; `None` is `invariant`.
-    pub(crate) enforcement: Option<(Enforcement, Span)>,
     /// The runtime of `with = rt`, at `rt_path = PATH` or `::typekin::rt`.
     rt: Option<Rt>,
     /// `lit_name` and `lit_path`.
@@ -617,13 +611,6 @@ impl Cfg {
         return (!parts.is_empty()).then(|| parts.join(" or "));
     }
 
-    /// The `enforcement` level, `invariant` by default.
-    fn enforcement(&self) -> Enforcement {
-        return self
-            .enforcement
-            .map_or(Enforcement::Invariant, |(it, _)| it);
-    }
-
     /// `rt_path` (`path`) only says where `with = rt` finds the runtime;
     /// under `rt`, the reads are as `const` as `Text`'s impl (`konst_rt`).
     fn settle_rt(
@@ -758,7 +745,6 @@ impl Cfg {
             hide_in: Default::default(),
             error: zz::ErrorChoice::Unit,
             wording: zz::Wording::default(),
-            enforcement: None,
             rt: None,
             lit: LitCfg::default(),
         };
@@ -803,9 +789,6 @@ impl Parse for Cfg {
                 Key::Error => this.error = zz::parse_error(rest)?,
                 Key::Noun | Key::Message => {
                     return this.wording.parse_attr(attr, rest);
-                }
-                Key::Enforcement => {
-                    this.enforcement = Some(zz::parse_spanned_choice(rest)?);
                 }
                 Key::Valid => {
                     this.check_no_validation(rest)?;
@@ -865,8 +848,6 @@ pub(crate) enum TextName {
     /// `TEXT_VALUES`: the literal domain a text type publishes for
     /// `typekin` friends.
     SourceValues,
-    /// `TEXT_LAX`: whether a source's validation is `lax`.
-    SourceLax,
     /// `TEXT_LENGTH`: the inclusive byte-length bounds of a source's values
     /// (ADR 0045).
     SourceLength,
@@ -914,7 +895,6 @@ impl NameKey for TextName {
             }
             Self::Error => format!("{}Error", owner.unraw()),
             Self::SourceValues => "TEXT_VALUES".to_string(),
-            Self::SourceLax => "TEXT_LAX".to_string(),
             Self::SourceLength => "TEXT_LENGTH".to_string(),
             Self::SourceChars => "TEXT_CHARS".to_string(),
             Self::RawFn => "raw".to_string(),
@@ -1406,8 +1386,8 @@ impl TextMaker {
     }
 
     /// `parsed(&self) -> T`: the value parsed again. Validation parsed it,
-    /// so the `Err` arm is typekin's invariant, reached only by a `lax`
-    /// release build or a `FromStr` that changes its answer.
+    /// so the `Err` arm is typekin's invariant, reached only by a `FromStr`
+    /// that changes its answer.
     fn make_parsed(&self) -> TokenStream {
         let Some(parsed) = &self.cfg.constraints.parsed
         else {
@@ -1463,8 +1443,7 @@ impl TextMaker {
     /// Under `rt`, the runtime's traits: `Typekin`, whose `try_construct` is
     /// `try_make`'s body, and `Text`, with the field as `as_str`; a
     /// `String` text also `TextString`, with the field as `as_string`, and
-    /// `TextEdit`, whose `STRICT` says whether its edits test an index
-    /// first.
+    /// `TextEdit`.
     fn make_rt(&self) -> TokenStream {
         let Some(rt) = self.cfg.rt.as_ref()
         else {
@@ -1502,11 +1481,8 @@ impl TextMaker {
         });
         let edit = self.owner.has(TextGroup::Edit).then(|| {
             let edit = rt.item("TextEdit");
-            let strict = self.cfg.enforcement() == Enforcement::Strict;
             return quote! {
-                impl #edit for #ty {
-                    const STRICT: bool = #strict;
-                }
+                impl #edit for #ty {}
             };
         });
         return quote! {
@@ -1804,18 +1780,10 @@ impl TextMaker {
     }
 
     /// The text methods as inherent functions: on the field, rebuilt
-    /// through `try_make`; `strict` tests an index argument first and
-    /// panics with typekin's message (`Failure::TextIndex`).
+    /// through `try_make`.
     fn inline_site(&self) -> TextSite {
-        let precheck = match self.cfg.enforcement() {
-            Enforcement::Strict => Precheck::Panic(zz::panic_with(
-                &self.messages.panic(Failure::TextIndex),
-            )),
-            Enforcement::Lax | Enforcement::Invariant => Precheck::None,
-        };
         return TextSite {
             take: quote! { self.0 },
-            borrow: quote! { self.0 },
             read: quote! { self.0 },
             text: self.owner.as_str(&quote! { self.0 }),
             build: quote! { Self::try_make },
@@ -1827,7 +1795,6 @@ impl TextMaker {
                 Konsts::Text,
             ])),
             vec: self.cfg.alloc_path(quote! { vec::Vec }),
-            precheck,
         };
     }
 
@@ -1837,18 +1804,9 @@ impl TextMaker {
         let ty = &self.ty;
         let as_str = self.owner.as_str(&quote! { self.0 });
         let add = self.owner.is_string().then(|| {
-            let added = self.lax_ingress(
-                zz::unwrap_or_panic(
-                    quote! { self.map(|value| value.push_str(text)) },
-                    &self.messages.panic(Failure::TextAdd),
-                ),
-                quote! {
-                    {
-                        let mut value = self.0;
-                        value.push_str(text);
-                        Self(value)
-                    }
-                },
+            let added = zz::unwrap_or_panic(
+                quote! { self.map(|value| value.push_str(text)) },
+                &self.messages.panic(Failure::TextAdd),
             );
             let FnAttrs { track_caller, .. } =
                 FnAttrs::of(self.validation_panics(), Output::Unmarked);
@@ -2131,7 +2089,7 @@ impl TextMaker {
         let empty = self.owner.empty(self.cfg.std);
         let calls = self.rest_conditions(&quote! { "" });
         let made = zz::Validation::calls(calls).construct(
-            self.ingress_check(),
+            zz::Check::Validate,
             zz::OnInvalid::Panic(self.messages.panic(Failure::Default)),
             quote! { Self(#empty) },
         );
@@ -2315,8 +2273,8 @@ impl TextMaker {
     /// publishes implies this validation's literal domain or declarative
     /// constraints, so its construction skips them. `parsed` and `valid`
     /// callbacks are never implied; without a domain or a declarative
-    /// constraint nothing is. A `lax` source publishes nothing to trust.
-    /// `const _` items evaluate them during `cargo check`.
+    /// constraint nothing is. `const _` items evaluate them during `cargo
+    /// check`.
     fn typekin_implied(&self) -> TokenStream {
         if !self.cfg.has_validation() {
             return TokenStream::new();
@@ -2355,30 +2313,26 @@ impl TextMaker {
         friend: &Friend,
     ) -> TokenStream {
         let source = self.friend_type(friend);
-        let source_lax = self.names.get(TextName::SourceLax);
         let source_values = self.names.get(TextName::SourceValues);
-        let lax = zz::panic_with(&format!(
-            "{} uses enforcement = lax and publishes no domain; remove \
-            typekin",
-            spelled(&source),
-        ));
         let same = same_fn();
-        let implied = match &self.cfg.validation {
+        return match &self.cfg.validation {
             TextValidation::Values(targets) => quote! {
-                #same
-                match <#source>::#source_values {
-                    ::core::option::Option::None => false,
-                    ::core::option::Option::Some(values) => {
-                        let mut index = 0;
-                        let mut every = true;
-                        while index < values.len() {
-                            let value = values[index];
-                            if !(#(same(value, #targets))||*) {
-                                every = false;
+                {
+                    #same
+                    match <#source>::#source_values {
+                        ::core::option::Option::None => false,
+                        ::core::option::Option::Some(values) => {
+                            let mut index = 0;
+                            let mut every = true;
+                            while index < values.len() {
+                                let value = values[index];
+                                if !(#(same(value, #targets))||*) {
+                                    every = false;
+                                }
+                                index += 1;
                             }
-                            index += 1;
+                            every
                         }
-                        every
                     }
                 }
             },
@@ -2387,15 +2341,6 @@ impl TextMaker {
             }
             TextValidation::Callbacks(_) | TextValidation::None => {
                 quote! { false }
-            }
-        };
-
-        return quote! {
-            {
-                if <#source>::#source_lax {
-                    #lax;
-                }
-                #implied
             }
         };
     }
@@ -2436,32 +2381,24 @@ impl TextMaker {
     }
 
     /// What every text type publishes for `typekin` friends of other text
-    /// types: its literal domain (`None` without one, with callbacks, or
-    /// under `lax`), the byte-length bounds and the characters its
-    /// declarative constraints allow (every length and character without
-    /// them or under `lax`), whether it is `lax`, and its owner. Friends
-    /// take its value with `into_inner`.
+    /// types: its literal domain (`None` without one or with callbacks),
+    /// the byte-length bounds and the characters its declarative
+    /// constraints allow (every length and character without them), and its
+    /// owner. Friends take its value with `into_inner`.
     fn make_typekin_source(&self) -> TokenStream {
         let ty = &self.ty;
         let source_values = self.names.get(TextName::SourceValues);
-        let source_lax = self.names.get(TextName::SourceLax);
         let source_length = self.names.get(TextName::SourceLength);
         let source_chars = self.names.get(TextName::SourceChars);
         let source_owner = self.names.get(TextName::SourceOwner);
-        let lax = self.cfg.enforcement() == Enforcement::Lax;
         let values = match &self.cfg.validation {
-            TextValidation::Values(values) if !lax => {
+            TextValidation::Values(values) => {
                 quote! { ::core::option::Option::Some(&[#(#values),*]) }
             }
             _ => quote! { ::core::option::Option::None },
         };
-        let unconstrained = Constraints::default();
-        let published = match lax {
-            true => &unconstrained,
-            false => &self.cfg.constraints,
-        };
-        let length = published.published_length();
-        let chars = published.published_chars();
+        let length = self.cfg.constraints.published_length();
+        let chars = self.cfg.constraints.published_chars();
         let owner = self.owner as u8;
 
         let owners = TextOwner::all()
@@ -2473,21 +2410,15 @@ impl TextMaker {
         return quote! {
             impl #ty {
                 /// The literals this type admits, for `typekin` friends of
-                /// other text types; `None` without a literal `domain` or
-                /// under `enforcement = lax`.
+                /// other text types; `None` without a literal `domain`.
                 pub const #source_values: ::core::option::Option<&'static [&'static str]> = #values;
-                /// Whether `enforcement = lax` lets release builds hold
-                /// texts outside the validation: `typekin` friends then
-                /// refuse this type.
-                pub const #source_lax: bool = #lax;
                 /// The least and greatest byte length of this type's
                 /// texts, for `typekin` friends; every length without
-                /// `len` or under `lax`.
+                /// `len`.
                 pub const #source_length: (usize, usize) = #length;
                 /// The characters this type's texts hold, as sorted
                 /// inclusive ranges of code points, for `typekin` friends;
-                /// every character without character constraints or under
-                /// `lax`.
+                /// every character without character constraints.
                 pub const #source_chars: &'static [(u32, u32)] = #chars;
                 #[doc = #owner_doc]
                 pub const #source_owner: u8 = #owner;
@@ -2579,37 +2510,6 @@ impl TextMaker {
         return self.cfg.has_validation();
     }
 
-    /// How ingress that panics on an invalid value checks it: always, or
-    /// under `enforcement = lax` only with debug assertions.
-    fn ingress_check(&self) -> zz::Check {
-        return match self.cfg.enforcement() {
-            Enforcement::Lax => zz::Check::Guarded(None),
-            Enforcement::Invariant | Enforcement::Strict => zz::Check::Validate,
-        };
-    }
-
-    /// `checked`, ingress that validates and panics, or under
-    /// `enforcement = lax` in a release build `unchecked`.
-    fn lax_ingress(
-        &self,
-        checked: TokenStream,
-        unchecked: TokenStream,
-    ) -> TokenStream {
-        if self.cfg.enforcement() != Enforcement::Lax
-            || !self.cfg.has_validation()
-        {
-            return checked;
-        }
-        return quote! {
-            if ::core::cfg!(debug_assertions) {
-                #checked
-            }
-            else {
-                #unchecked
-            }
-        };
-    }
-
     /// A friend's value of this text's owner, an expression of `self` (its
     /// conversion, or a `typekin` friend's `into_inner` through
     /// `TextOwnerInto`), and for a `typekin` friend the constant
@@ -2651,15 +2551,13 @@ impl TextMaker {
             return quote! { return #ty(#value); };
         }
         let message = self.messages.panic(Failure::TextFriend);
-        let made = self.lax_ingress(
-            zz::unwrap_or_panic(quote! { #ty::try_make(value) }, &message),
-            quote! { #ty(value) },
-        );
+        let made =
+            zz::unwrap_or_panic(quote! { #ty::try_make(value) }, &message);
         let implied = implied.map(|name| {
             let rest =
                 self.rest_conditions(&self.owner.as_str(&quote! { value }));
             let made = zz::Validation::calls(rest).construct(
-                self.ingress_check(),
+                zz::Check::Validate,
                 zz::OnInvalid::Panic(message.clone()),
                 quote! { #ty(value) },
             );

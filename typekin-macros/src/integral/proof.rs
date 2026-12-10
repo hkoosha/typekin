@@ -198,9 +198,9 @@ impl Maker {
     }
 
     /// Whether a §4.1 obligation `holds` of the domain, so a check typekin
-    /// adds (`strict`'s, `sequential`'s) can go: at `panic_at = anything`,
-    /// outside `lax`, with proofs on and within budget. `valid` callbacks
-    /// only reject more values, so the domain alone decides.
+    /// adds (`sequential`'s) can go: at `panic_at = anything`, with proofs
+    /// on and within budget. `valid` callbacks only reject more values, so
+    /// the domain alone decides.
     pub(crate) fn obligation(
         &self,
         holds: impl FnOnce(&ResolvedDomain) -> bool,
@@ -208,7 +208,6 @@ impl Maker {
         let cfg = &self.ctx.cfg;
         return matches!(self.num, Num::Int(_))
             && !cfg.wide.panic_at.fallible()
-            && !self.lax()
             && cfg.flags.has(IntegralFlag::Proven)
             && cfg
                 .validation
@@ -233,16 +232,13 @@ impl Maker {
 
     /// The overflow behavior of an arithmetic policy (ADR 0036). A primitive
     /// operator panics (debug) or wraps (release), and the wrapped results
-    /// cover both; `strict` checks it first, so its results never wrapped.
-    /// `lax` takes `invariant`'s policy: its validation runs only in debug
-    /// builds, where `sequential`'s check runs as well.
+    /// cover both.
     fn closure_policy(
         &self,
         arithmetic: Arithmetic,
     ) -> Policy {
         return match arithmetic {
             Arithmetic::Checked | Arithmetic::Saturating => Policy::Checked,
-            Arithmetic::Primitive if self.strict() => Policy::Checked,
             Arithmetic::Primitive
             | Arithmetic::PrimitiveWrapping
             | Arithmetic::WrapperWrapping => Policy::Wrapping,

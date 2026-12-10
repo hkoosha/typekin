@@ -334,11 +334,6 @@ mod friends {
         assert_eq!(AccessValue::rescale(top).bits(), 0b111);
         assert_eq!(AccessValue::rescale(0u8).bits(), 0);
     }
-
-    #[test]
-    fn lax_target_rescales() {
-        assert_eq!(Loose::rescale(255u8).raw(), 100);
-    }
 }
 
 #[cfg(test)]

@@ -250,14 +250,8 @@ mod __port {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -355,7 +349,6 @@ mod __port {
                 result: "Port: operation result not in 1..=1023",
                 map: "Port: map result not in 1..=1023",
                 overflow: "Port: arithmetic overflow",
-                text_index: "Port: index outside the text or inside a character",
                 syntax: "Port: text not a u16",
                 hex_digit: "Port: character not a hex digit",
             };
@@ -860,14 +853,8 @@ mod __count {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             pub const fn within_read(value: u32) -> Option<Self> {
@@ -2075,7 +2062,6 @@ mod __count {
                 result: "Count: operation result rejected",
                 map: "Count: map result rejected",
                 overflow: "Count: arithmetic overflow",
-                text_index: "Count: index outside the text or inside a character",
                 syntax: "Count: text not a u32",
                 hex_digit: "Count: character not a hex digit",
             };
@@ -2536,14 +2522,8 @@ mod __retries {
                 }
                 Some(table)
             };
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -2897,7 +2877,6 @@ mod __retries {
                 result: "Retries: operation result not in 1..=10",
                 map: "Retries: map result not in 1..=10",
                 overflow: "Retries: arithmetic overflow",
-                text_index: "Retries: index outside the text or inside a character",
                 syntax: "Retries: text not a u8",
                 hex_digit: "Retries: character not a hex digit",
             };
@@ -3365,14 +3344,8 @@ mod __ticket {
                 }
                 Some(table)
             };
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3617,7 +3590,6 @@ mod __ticket {
                 result: "Ticket: operation result not in 1..=3",
                 map: "Ticket: map result not in 1..=3",
                 overflow: "Ticket: arithmetic overflow",
-                text_index: "Ticket: index outside the text or inside a character",
                 syntax: "Ticket: text not a u8",
                 hex_digit: "Ticket: character not a hex digit",
             };
@@ -4941,7 +4913,6 @@ mod __share {
                 result: "Share: operation result not in 0.0..=1.0",
                 map: "Share: map result not in 0.0..=1.0",
                 overflow: "Share: arithmetic overflow",
-                text_index: "Share: index outside the text or inside a character",
                 syntax: "Share: text not an f64",
                 hex_digit: "Share: character not a hex digit",
             };
@@ -5165,7 +5136,6 @@ mod __tag {
                 result: "Tag: operation result rejected by len",
                 map: "Tag: map result rejected by len",
                 overflow: "Tag: arithmetic overflow",
-                text_index: "Tag: index outside the text or inside a character",
                 syntax: "Tag: text not ",
                 hex_digit: "Tag: character not a hex digit",
             };
@@ -5196,9 +5166,7 @@ mod __tag {
                 return &self.0;
             }
         }
-        impl TextEdit for Tag {
-            const STRICT: bool = false;
-        }
+        impl TextEdit for Tag {}
         impl core::ops::Add<&str> for Tag {
             type Output = Self;
             #[inline(always)]
@@ -5317,21 +5285,15 @@ mod __tag {
         }
         impl Tag {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" under `enforcement = lax`."]
+            #[doc = r" other text types; `None` without a literal `domain`."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
-            #[doc = r" texts outside the validation: `typekin` friends then"]
-            #[doc = r" refuse this type."]
-            pub const TEXT_LAX: bool = false;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or under `lax`."]
+            #[doc = r" `len`."]
             pub const TEXT_LENGTH: (usize, usize) = (1, 8);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or under"]
-            #[doc = r" `lax`."]
+            #[doc = r" every character without character constraints."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 0u8;
@@ -5488,7 +5450,6 @@ mod __window {
                 result: "Window: operation result not in 1..=60",
                 map: "Window: map result not in 1..=60",
                 overflow: "Window: arithmetic overflow",
-                text_index: "Window: index outside the text or inside a character",
                 syntax: "Window: text not a u64",
                 hex_digit: "Window: character not a hex digit",
             };
@@ -5572,7 +5533,6 @@ mod __uid {
                 result: "Uid: operation result rejected",
                 map: "Uid: map result rejected",
                 overflow: "Uid: arithmetic overflow",
-                text_index: "Uid: index outside the text or inside a character",
                 syntax: "Uid: text not 8 hex digits",
                 hex_digit: "Uid: character not a hex digit",
             };
@@ -6131,14 +6091,8 @@ mod __perm {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = Some([true; 256]);
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             pub const fn within_read(value: u8) -> Option<Self> {
@@ -7326,7 +7280,6 @@ mod __perm {
                 result: "PermValue: operation result rejected",
                 map: "PermValue: map result rejected",
                 overflow: "PermValue: arithmetic overflow",
-                text_index: "PermValue: index outside the text or inside a character",
                 syntax: "PermValue: text not a u8",
                 hex_digit: "PermValue: character not a hex digit",
             };
@@ -7669,14 +7622,8 @@ mod __frame {
                 }
                 Some(table)
             };
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             pub const fn within_read(value: u8) -> Option<Self> {
@@ -7720,7 +7667,6 @@ mod __frame {
                 result: "Frame: operation result has unclaimed bits set or an invalid field",
                 map: "Frame: map result has unclaimed bits set or an invalid field",
                 overflow: "Frame: arithmetic overflow",
-                text_index: "Frame: index outside the text or inside a character",
                 syntax: "Frame: text not a u8",
                 hex_digit: "Frame: character not a hex digit",
             };

@@ -13,7 +13,6 @@ use quote::{
 };
 
 use crate::text::methods::{
-    Precheck,
     TextGroup,
     TextSite,
 };
@@ -245,10 +244,8 @@ impl RowMethod<'_> {
             Panics::Never => None,
             Panics::RhsZero => Some(quote! { #int::is_zero(rhs) }),
             Panics::AmountPastBits => Some(quote! { n >= #int::BITS }),
-            Panics::Twin(_) | Panics::Unchecked => {
-                unreachable!(
-                    "a twin or an unchecked panic has no generated form"
-                )
+            Panics::Unchecked => {
+                unreachable!("an unchecked panic has no generated form")
             }
         };
         let guard = fails.map(|test| {
@@ -660,7 +657,6 @@ fn hex_bytes() -> TokenStream {
 fn text(variant: Variant) -> TokenStream {
     let site = TextSite {
         take: quote! { Typekin::raw(self) },
-        borrow: quote! { <Self as TextString>::as_string(&self) },
         read: quote! { <Self as TextString>::as_string(self) },
         text: quote! { <Self as Text>::as_str(self) },
         build: quote! { Self::try_construct },
@@ -669,7 +665,6 @@ fn text(variant: Variant) -> TokenStream {
         konst: None,
         access_konst: None,
         vec: quote! { ::alloc::vec::Vec },
-        precheck: Precheck::Runtime,
     };
     let methods = site.methods();
     let group = |group: TextGroup| {
@@ -701,9 +696,6 @@ fn text(variant: Variant) -> TokenStream {
         `String`, edits it, and validates the result through \
         `try_construct`.");
     let as_string_doc = doc("The `String` this text holds.");
-    let strict_doc = doc("Whether the edits test an index argument first and \
-        panic with `MESSAGES.text_index` (`enforcement = strict`), before \
-        the `String` operation would panic with its own message.");
     return quote! {
         #text_doc
         pub #konst trait Text: #typekin {
@@ -725,9 +717,6 @@ fn text(variant: Variant) -> TokenStream {
         #edit_doc
         #[cfg(feature = "alloc")]
         pub trait TextEdit: TextString {
-            #strict_doc
-            const STRICT: bool = false;
-
             #edits
         }
     };

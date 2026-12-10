@@ -219,47 +219,9 @@ impl PanicAt {
     }
 }
 
-/// `enforcement = lax | invariant | strict`: who checks a failure that
-/// panics, and when. A failure `panic_at` reports as `Err` is always checked
-/// by typekin.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) enum Enforcement {
-    /// rustc's checks follow the build; typekin's own checks on infallible
-    /// paths run only with `debug_assertions`.
-    Lax,
-    /// rustc's checks follow the build; typekin's own checks always run.
-    #[default]
-    Invariant,
-    /// Typekin checks every precondition itself, before the operation, in
-    /// every build.
-    Strict,
-}
-
-impl Named for Enforcement {
-    const TABLE: &'static [(Self, &'static str)] = &[
-        (Self::Lax, "lax"),
-        (Self::Invariant, "invariant"),
-        (Self::Strict, "strict"),
-    ];
-
-    fn index(self) -> usize {
-        return self as usize;
-    }
-}
-
-// Every row of `TABLE` is at its variant's index.
-const _: () = {
-    let table = Enforcement::TABLE;
-    let mut index = 0;
-    while index < table.len() {
-        assert!(table[index].0 as usize == index);
-        index += 1;
-    }
-};
-
 /// `unsafe_code = allow | deny`: whether generated code may use `unsafe`
 /// where it buys an optimization no safe form gives (ADR 0039). `allow` is
-/// the default, except under `enforcement = lax` and for floats.
+/// the default, except for floats.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum UnsafeCode {
     Allow,
@@ -402,16 +364,13 @@ pub(crate) fn translate(
 }
 
 /// The settings that hold for a whole wrapper: `konst`, `panic_at`,
-/// `enforcement`, `error`, `unsafe_code`, `storage`, the failure messages'
-/// `noun` and `message`, `Rescale`'s `round`, and the runtime's `rt_path`.
+/// `error`, `unsafe_code`, `storage`, the failure messages' `noun` and
+/// `message`, `Rescale`'s `round`, and the runtime's `rt_path`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
     /// `panic_at = ...`: what generated code may still panic on.
     pub(crate) panic_at: PanicAt,
-    /// `enforcement = ...` with the span of its value; `None` is the
-    /// default, `invariant`.
-    pub(crate) enforcement: Option<(Enforcement, Span)>,
     /// `error = ...`: the error type of fallible results.
     pub(crate) error: zz::ErrorChoice,
     /// `unsafe_code = ...` with the span of its value; `None` is the
@@ -439,9 +398,6 @@ impl WrapperWide {
         match attr {
             Key::Konst => self.konst = rest.parse()?,
             Key::PanicAt => self.panic_at = zz::parse_choice(rest)?,
-            Key::Enforcement => {
-                self.enforcement = Some(zz::parse_spanned_choice(rest)?);
-            }
             Key::Error => self.error = zz::parse_error(rest)?,
             Key::Noun | Key::Message => {
                 return self.wording.parse_attr(attr, rest);
@@ -460,58 +416,19 @@ impl WrapperWide {
         return Ok(true);
     }
 
-    /// Whether generated code may use `unsafe`: as written, else `allow`,
-    /// except under `enforcement = lax`, whose checks do not run in every
-    /// build.
+    /// Whether generated code may use `unsafe`: as written, else `allow`.
     pub(crate) fn unsafe_code(&self) -> UnsafeCode {
-        return match (self.unsafe_code, self.enforcement()) {
-            (Some((it, _)), _) => it,
-            (None, Enforcement::Lax) => UnsafeCode::Deny,
-            (None, _) => UnsafeCode::Allow,
-        };
+        return self.unsafe_code.map_or(UnsafeCode::Allow, |(it, _)| it);
     }
 
-    /// What the settings rule out together: `lax` guards only checks that
-    /// panic, at `panic_at = nothing` every validation is reported
-    /// instead, and `unsafe_code = allow` needs checks in every build.
-    pub(crate) fn validate(&self) -> syn::Result<()> {
-        if let Some((Enforcement::Lax, span)) = self.enforcement
-            && self.panic_at.fallible()
-        {
-            return span.fail(format!(
-                "enforcement = lax guards checks that panic; panic_at = {} \
-                reports every validation failure, which leaves nothing to \
-                guard",
-                self.panic_at.name(),
-            ));
-        }
-        if let Some((UnsafeCode::Allow, span)) = self.unsafe_code
-            && self.enforcement() == Enforcement::Lax
-        {
-            return span.fail(
-                "unsafe_code = allow rests on checks that run in every build; \
-                enforcement = lax runs them only with debug assertions",
-            );
-        }
-        return Ok(());
-    }
-
-    /// The `enforcement` level, `invariant` by default.
-    pub(crate) fn enforcement(&self) -> Enforcement {
-        return self
-            .enforcement
-            .map_or(Enforcement::Invariant, |(it, _)| it);
-    }
-
-    /// Takes the constness, `enforcement`, `unsafe_code`, and wording of
-    /// the `outer` family this wrapper is nested in. `panic_at` stays: no
-    /// outer family has one; so does `error`.
+    /// Takes the constness, `unsafe_code`, and wording of the `outer`
+    /// family this wrapper is nested in. `panic_at` stays: no outer family
+    /// has one; so does `error`.
     pub(crate) fn embed(
         &mut self,
         outer: &Self,
     ) {
         self.konst = outer.konst;
-        self.enforcement = outer.enforcement;
         self.unsafe_code = outer.unsafe_code;
         self.wording = outer.wording.clone();
     }
@@ -794,8 +711,7 @@ impl Cfg {
     /// Whether `rt` moves the forwards of `table` into the runtime's
     /// traits: those of its flag (`core_int`, `core_ascii`, `core_float`,
     /// `float_math`), where the traits' default bodies are the inline ones
-    /// (`enforcement = invariant`, `panic_at = anything`). Elsewhere they
-    /// stay inline.
+    /// (`panic_at = anything`). Elsewhere they stay inline.
     pub(crate) fn rt_forwards(
         &self,
         table: Table,
@@ -828,11 +744,9 @@ impl Cfg {
     }
 
     /// `rt` where the generated bodies are the runtime's default methods:
-    /// `enforcement = invariant` (`lax` and `strict` check otherwise) and
     /// `panic_at = anything` (at `nothing`, failures are results).
     fn rt_inline_bodies(&self) -> bool {
         return self.flags.has(IntegralFlag::Rt)
-            && self.wide.enforcement() == Enforcement::Invariant
             && !self.wide.panic_at.fallible();
     }
 
@@ -1277,11 +1191,9 @@ impl Cfg {
     /// the same at every pointer width, narrower than the raw type, and
     /// holds at most `ENUM_STORAGE_DEFAULT` values, except under
     /// `unsafe_code = deny`, where the safe construction's `match` can
-    /// compile to a table, and under `enforcement = lax`, whose release
-    /// builds keep values outside the domain, which the storage could not
-    /// hold. It needs the field to itself: a private field, no `Wrapping`
-    /// storage, no hand-written field access. `AsRef<raw>` is then off, and
-    /// asking for it is an error.
+    /// compile to a table. It needs the field to itself: a private field,
+    /// no `Wrapping` storage, no hand-written field access. `AsRef<raw>` is
+    /// then off, and asking for it is an error.
     pub(crate) fn settle_enum_storage(
         &mut self,
         raw: Num,
@@ -1293,8 +1205,7 @@ impl Cfg {
             None => None,
         };
         let deny = self.wide.unsafe_code() == UnsafeCode::Deny;
-        let lax = self.wide.enforcement() == Enforcement::Lax;
-        if explicit.is_none() && (deny || lax) {
+        if explicit.is_none() && deny {
             return Ok(None);
         }
         let limit = match explicit {
@@ -1396,13 +1307,7 @@ impl Cfg {
             return Ok(None);
         };
         if !self.generates_unsafe(raw) {
-            let lax = match self.wide.enforcement() == Enforcement::Lax {
-                true => ", which `enforcement = lax` rules out",
-                false => "",
-            };
-            return span.fail(format!(
-                "pattern storage needs `unsafe_code = allow`{lax}"
-            ));
+            return span.fail("pattern storage needs `unsafe_code = allow`");
         }
         let hull =
             self.enum_hull(raw, private, u128::MAX).or_else(|reason| {
@@ -1600,7 +1505,6 @@ impl Cfg {
     }
 
     pub(crate) fn resolve(&mut self) -> syn::Result<()> {
-        self.wide.validate()?;
         self.check_kind_settings()?;
         self.resolve_non_zero();
         self.resolve_layers();
@@ -2273,12 +2177,8 @@ pub(crate) enum IntegralName {
     /// `WITHIN_TABLE`: an 8-bit source's validation table.
     WithinTable,
     /// `within_read`: a source built from a raw value that another typekin
-    /// type stored, `None` where validation rejects it. `enforcement =
-    /// lax` validates it only with debug assertions.
+    /// type stored, `None` where validation rejects it.
     WithinReadFn,
-    /// `WITHIN_LAX`: whether a source's validation is `lax`, so that it
-    /// holds unchecked values in release builds.
-    WithinLax,
     /// `__TYPEKIN_IMPLIED_{n}`: which checks the `n`th `typekin` friend's
     /// domain implies.
     TypekinImplied(usize),
@@ -2393,7 +2293,6 @@ impl NameKey for IntegralName {
             Self::WithinNoForm => "WITHIN_NO_FORM".to_string(),
             Self::WithinTable => "WITHIN_TABLE".to_string(),
             Self::WithinReadFn => "within_read".to_string(),
-            Self::WithinLax => "WITHIN_LAX".to_string(),
             Self::TypekinImplied(index) => {
                 format!("__TYPEKIN_IMPLIED_{index}")
             }

@@ -42,15 +42,6 @@ pub(crate) struct Slot(usize);
 #[typekin::integral(domain = ..=4_294_967_290, storage = niche)]
 pub(crate) struct Tagged<T>(u32);
 
-/// Niche storage under `enforcement = lax`: the excluded value still
-/// cannot be stored.
-#[typekin::integral(
-    domain = ..=254,
-    storage = niche,
-    enforcement = lax,
-)]
-pub(crate) struct Loose(u8);
-
 /// A bitflag value type on niche storage, by the opt-in.
 #[typekin::bitflag(repr = u8, integral = [domain = ..=3, storage = niche])]
 pub(crate) enum Pair {

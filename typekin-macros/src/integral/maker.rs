@@ -33,7 +33,6 @@ use syn::{
 
 use crate::integral::cfg::{
     Cfg,
-    Enforcement,
     IntegralFlag,
     IntegralName,
     Kind,
@@ -1987,8 +1986,7 @@ impl Maker {
 
     /// The statements ending a constructor's body: the raw value named
     /// `raw` checked as `check` says, then `Self` built from it, else
-    /// `on_invalid`. Under `enforcement = lax`, validation whose failure
-    /// panics runs in debug builds only (`lax_check`).
+    /// `on_invalid`.
     pub(crate) fn construction(
         &self,
         raw: TokenStream,
@@ -2044,12 +2042,6 @@ impl Maker {
         on_invalid: OnInvalid,
     ) -> TokenStream {
         let force = self.refine_force();
-        let check = match (check, &on_invalid) {
-            (Check::Validate, OnInvalid::Panic(_)) if self.lax() => {
-                self.lax_check(&raw)
-            }
-            (check, _) => check,
-        };
         if let (Check::Validate, Some(stored)) =
             (&check, self.storage.refusable(&raw))
             && validation.checks()
@@ -2064,30 +2056,6 @@ impl Maker {
         let body =
             validation.construct(check, on_invalid, self.construct_self(raw));
         return quote! { #force #body };
-    }
-
-    /// Whether `enforcement = lax` guards this wrapper's checks.
-    pub(crate) fn lax(&self) -> bool {
-        return self.ctx.cfg.wide.enforcement() == Enforcement::Lax;
-    }
-
-    /// Whether `enforcement = strict` checks rustc's preconditions first:
-    /// on integers only, since rustc's float arithmetic never panics.
-    pub(crate) fn strict(&self) -> bool {
-        return self.ctx.cfg.wide.enforcement() == Enforcement::Strict
-            && matches!(self.num, Num::Int(_));
-    }
-
-    /// The `lax` guard of the raw value `raw`: validation in debug builds
-    /// only, but a NaN-free float rejects NaN in every build, since `Eq`,
-    /// `Ord` and `Hash` rest on it.
-    pub(crate) fn lax_check(
-        &self,
-        raw: &TokenStream,
-    ) -> Check {
-        let nan_free = matches!(self.num, Num::Float(_))
-            && !self.ctx.cfg.validation.admits_nan();
-        return Check::Guarded(nan_free.then(|| quote! { (#raw).is_nan() }));
     }
 
     /// The integer value type, for integer-only emitters (their flags are
@@ -2142,17 +2110,13 @@ impl Maker {
 
     /// The least and the greatest value an integer wrapper can hold at each
     /// width, from its API domain: `None` where the value field is visible
-    /// (any raw value can be stored), under `enforcement = lax` (release
-    /// builds store values outside the domain), without a domain, or where
-    /// the domain has no form. `valid` callbacks only reject more, so the
-    /// domain's bounds hold beside them, and so does `refine` (ADR 0041):
-    /// the generated conversions are API and do not follow it.
+    /// (any raw value can be stored), without a domain, or where the domain
+    /// has no form. `valid` callbacks only reject more, so the domain's
+    /// bounds hold beside them, and so does `refine` (ADR 0041): the
+    /// generated conversions are API and do not follow it.
     pub(crate) fn held(&self) -> [Option<(Int, Int)>; Width::COUNT] {
         return Width::ALL.map(|width| {
-            if self.ctx.cfg.visible_value
-                || self.lax()
-                || self.num.int().is_none()
-            {
+            if self.ctx.cfg.visible_value || self.num.int().is_none() {
                 return None;
             }
             let domain = self.ctx.cfg.validation.api_resolved()?;

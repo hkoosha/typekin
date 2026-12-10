@@ -177,7 +177,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   error's `Display` and typekin's Serde rejection append it, and the literal macro appends the literal's tokens
   (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never contain `'`, `"`, or a backtick (text set
   members excepted); a `noun` or `message` holding one is rejected at the key. Proof failures at const evaluation
-  (`Within`, packed fit and `non_zero`, a `lax` `typekin` source) follow the same format
+  (`Within`, packed fit and `non_zero`) follow the same format
   (`Byte not within Positive: value not in 1..: 0`). Typekin's internal invariant messages (`typekin … violated`) stay
   as they are.
 - `error = ()` is the default. `error = Name` (integral, float, the fixed-profile entry points, `text`, `packed`,
@@ -229,7 +229,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `Within` friends (`_(Source) -> Within`, `domain::within`) construct without validation once a proof shows every
   source value in the target's domain. Every integral wrapper, bitflag value types included, publishes documented public
   items for these proofs (ADR 0058: `WITHIN_RAW`, per-width `WITHIN_FORM` or `WITHIN_NO_FORM` why it has none, an 8-bit
-  `WITHIN_TABLE`, `WITHIN_LAX`, and `within_read`; all of the API domain `domain`, never `refine`) and reads the raw
+  `WITHIN_TABLE`, and `within_read`; all of the API domain `domain`, never `refine`) and reads the raw
   value through `raw()`; floats publish none, and no flag withdraws them (ADR 0066). A target proves each wrapper source
   in an associated constant rustc evaluates: the source's table against the target's own validation when both are
   const-callable, else the two forms with the shared subset check. Non-generic targets force it during `cargo check`;
@@ -335,8 +335,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   its published `TEXT_OWNER`), and skip the implied part of validation when every literal of the source's domain
   (`TEXT_VALUES`) lies in the target's literal domain, or when the source's published length and characters
   (`TEXT_LENGTH`, `TEXT_CHARS`) or literals satisfy the target's declarative constraints (`__TYPEKIN_TEXT_IMPLIED_{n}`,
-  evaluated by `cargo check`); `parsed` and `valid` callbacks are never implied and still run. A `lax` source fails to
-  compile. A source holding an invalid value (built by the user's own `unsafe`) is trusted and can break the target's
+  evaluated by `cargo check`); `parsed` and `valid` callbacks are never implied and still run. A source holding an invalid value (built by the user's own `unsafe`) is trusted and can break the target's
   invariant.
 - Serde is opt-in with `with = serde`, or on a bitflag root with `serde = auto | name | value`; consuming crates supply
   `serde` directly. Deserialization is an ingress and must revalidate. A bitflag's `auto` uses text for human-readable
@@ -499,19 +498,16 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `Sum`/`Product` are impls on the `Result`. A `Within` friend's `make` cannot fail (a `via` friend's included), so `of`
   stays for them: the protocol then declares a `Within` trait whose `make` builds through `_within`, while `Make` has
   `try_make` alone. Explicit assignments, `proven`/`prove`, and `float_math` are errors.
-- `enforcement = lax | invariant | strict` (wrapper-wide, default `invariant`; integral, float, text; the bitflag root
-  forwards it; packed rejects it) says who checks a failure that panics. `invariant`: rustc's checks follow the build,
-  typekin's validation always runs. `lax`: typekin's checks that panic run only with debug assertions, so a release
-  build can hold an invalid value; a `lax` type publishes no `Within` form or text domain, and at `panic_at = nothing`
-  it is an error. `strict`: typekin prechecks every failure rustc's own checks would catch (overflow, division, text
-  indices), in every build, with its own messages. Failures `panic_at` reports as `Err` are always checked.
+- Typekin's validation runs in every build; rustc's own checks stay rustc's: overflow and shifts past the bit width
+  follow Cargo's `overflow-checks`, and `/ 0`, `MIN / -1`, and text index errors panic in every build with rustc's or
+  `String`'s message. No key changes who checks (ADR 0071); `panic_at = nothing` reports every failure as `Err`.
 - `storage = default | enum | narrow | niche | pattern` (wrapper-wide; integral, its entry points, bitflag's nested
   `integral = [..]`; floats take only `default`) chooses how a private field is stored. Omitted, it is automatic: an
   integral domain excluding zero selects `NonZero` storage, `wrapping` can select `Wrapping` storage, and a private
   validated integral whose domain hull has at most 256 values at every pointer width and is narrower than the raw type
   is stored as a generated `__{Type}Storage` enum (same `size_of`; rustc knows the range) under `unsafe_code = allow`,
-  never under `deny` or `lax`, never on bitflag value types. `default` keeps the primitive (or `NonZero` for a domain
-  without zero), never enum. `enum` asks for enum storage (also under `deny` and `lax`, up to 4096 values). `narrow`
+  never under `deny`, never on bitflag value types. `default` keeps the primitive (or `NonZero` for a domain
+  without zero), never enum. `enum` asks for enum storage (also under `deny`, up to 4096 values). `narrow`
   (changes `size_of`) stores the narrowest primitive of the same signedness holding the hull; it is rejected on bitflag
   values. `niche` (ADR 0034) stores a domain that admits 0 and excludes a value at every pointer width in `NonZero` with
   an excluded value moved onto 0 (`!raw` for unsigned `MAX` or signed `-1`, `raw ^ MIN` for signed `MIN`, else
@@ -565,16 +561,15 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   add no runtime state.
 - `unsafe_code = allow | deny` (wrapper-wide) decides whether generated code uses `unsafe` where no safe form gives the
   same code: U1 `assert_unchecked` of the hull on reads of private fields, U2 `NonZero::new_unchecked` after validation,
-  U3 `unchecked_add/sub/mul` for proven operations, U4 `assert_unchecked` before proven `/`/`%`, U5 enum storage built
-  by a range test and `transmute`, U6 pattern-type storage written and read by `transmute` after validation
-  (`storage = pattern`), U7 `AsRef<raw>` on `NonZero` storage by a pointer cast (to be replaced by
-  `From<&NonZero<T>> for &T` once `rust-version` reaches 1.101). Each form keeps a `debug_assert!` of its assumption.
-  `allow` is the default, except under `enforcement = lax` (default `deny`; explicit `allow` is an error) and for
-  floats, which reject the key, as do text, packed, and bitflag's nested `integral = [..]`; the bitflag root forwards
-  it. `deny` restores fully safe output (`NonZeroX::new`/`get()`, no unchecked arithmetic, no `AsRef<raw>` on `NonZero`
-  storage); validated construction rejects `NonZeroX::new`'s `None` with the invalid values. rustc does not lint
-  `unsafe` from external proc macros, so `#![forbid(unsafe_code)]` consumers still compile. An unsound proof or a wrong
-  storage hull is undefined behavior under `allow`; keep the Miri tests passing.
+  U3 `unchecked_add/sub/mul` for proven operations (U4, an `assert_unchecked` before a checked `/`, is retired with
+  `strict`, ADR 0071), U5 enum storage built by a range test and `transmute`, U6 pattern-type storage written and read
+  by `transmute` after validation (`storage = pattern`), U7 `AsRef<raw>` on `NonZero` storage by a pointer cast (to be
+  replaced by `From<&NonZero<T>> for &T` once `rust-version` reaches 1.101). Each form keeps a `debug_assert!` of its
+  assumption. `allow` is the default; floats reject the key, as do text, packed, and bitflag's nested `integral = [..]`;
+  the bitflag root forwards it. `deny` restores fully safe output (`NonZeroX::new`/`get()`, no unchecked arithmetic, no
+  `AsRef<raw>` on `NonZero` storage); validated construction rejects `NonZeroX::new`'s `None` with the invalid values.
+  rustc does not lint `unsafe` from external proc macros, so `#![forbid(unsafe_code)]` consumers still compile. An
+  unsound proof or a wrong storage hull is undefined behavior under `allow`; keep the Miri tests passing.
 - Continue using `#[inline(always)]` on small generated forwarding and conversion paths where the existing generators
   do. `#[track_caller]` and `#[must_use]` follow one rule (`zz_lib::FnAttrs`), never a per-function choice:
   `#[track_caller]` on every generated function and trait method whose body can panic (validation that panics, rustc's
@@ -641,8 +636,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   other wrapper row traits of `rt::rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead, with an empty
   impl unless a body depends on the domain (a closed row, a lossless target, a `successor_closed` counter overrides with
   its inline body). The runtime builds only through `try_construct` and panics only through
-  `rt::fail(Self::MESSAGES.kind)`, so what it cannot express stays inline: a `lax` `map`, and the forwards and counter
-  outside `enforcement = invariant` with `panic_at = anything` (`Cfg::rt_forwards`, `rt_counter`).
+  `rt::fail(Self::MESSAGES.kind)`, so what it cannot express stays inline: the forwards and counter at `panic_at = nothing`
+  (`Cfg::rt_forwards`, `rt_counter`).
 - The `Within` check and the `Rescale` map exist once in the runtime (`rt::within`, `rt::rescale`, rendered from the
   same files typekin compiles and emits inline); an `rt` target imports them under the emitted names, so keep those
   files the single source of both.
@@ -650,7 +645,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   holds (`CoreFloatUnordered` without `Ord`, `FloatMathStd` under `math = std`), and float math needs the runtime's
   `std` feature on stable (`rt_std`) or its `nightly` module, which reads `::core::fNN::math`.
 - Text of every owner implements `Text` (its field as `as_str`; no runtime feature), and a `String` text also
-  `TextString` (its field as `as_string`) and `TextEdit` (`STRICT` under `enforcement = strict`) from the runtime's
+  `TextString` (its field as `as_string`) and `TextEdit` from the runtime's
   `alloc` feature (`rt_alloc`); `try_construct` is `try_make`'s body, so the edits validate as the inline ones do.
   `konst_rt` is off for owners whose reads or destructor are not `const` (`Box<str>`, `Arc<str>`).
 - A duration implements `UnitDuration` (every `checked_*` form; its operators stay generated) and bytes `HexBytes<N>`
@@ -897,8 +892,8 @@ its Cargo commands.
 ## Documentation and change discipline
 
 - Documentation should be practical, concise, and code-first. Do not write advertising copy.
-- Explain catches and deliberate omissions, especially panic-on-invalid operations, `enforcement = lax` release
-  behavior, the `unsafe_code` default and what `deny` restores, `typekin` friends' trust in their source, const
+- Explain catches and deliberate omissions, especially panic-on-invalid operations, overflow following
+  `overflow-checks`, the `unsafe_code` default and what `deny` restores, `typekin` friends' trust in their source, const
   toolchain requirements, and unavailable mutable text APIs.
 - Keep configuration examples explicit and compilable.
 - Public generated-API changes require coordinated updates to implementation, parser and consumer tests, and source

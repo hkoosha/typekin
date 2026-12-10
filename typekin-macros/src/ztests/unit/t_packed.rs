@@ -243,24 +243,6 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_enforcement_at_the_key() {
-        let it = "repr = u32, enforcement = strict";
-        let this = syn::parse_str::<crate::packed::Cfg>(it);
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "a packed record has no operations to check; remove `enforcement`",
-            "{it}",
-        );
-        assert_eq!(
-            error.span().start().column,
-            it.find("enforcement").unwrap(),
-            "{it}",
-        );
-    }
-
-    #[test]
     fn rejects_unsafe_code_at_the_key() {
         let it = "repr = u32, unsafe_code = deny";
         let this = syn::parse_str::<crate::packed::Cfg>(it);

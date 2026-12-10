@@ -46,11 +46,8 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_FAILING_CALLBACK,
             &WITHIN_OPAQUE_SOURCE,
             &WITHIN_OVER_BUDGET,
-            &WITHIN_LAX_SOURCE,
             &WITHIN_VIA_OUTSIDE_DOMAIN,
             &TYPEKIN_FRIEND_UNPUBLISHED,
-            &TYPEKIN_FRIEND_LAX_SOURCE,
-            &TYPEKIN_TEXT_FRIEND_LAX_SOURCE,
             &TYPEKIN_TEXT_FRIEND_OWNED_SOURCE,
             &WITHIN_OTHER_CRATE,
             &WITHIN_POINTER_WIDTH,
@@ -59,7 +56,6 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &REFINE_NON_CONST_CALLBACK,
             &RESCALE_HOLEY_SOURCE,
             &RESCALE_POINT_SOURCE,
-            &RESCALE_LAX_SOURCE,
             &RESCALE_GRANTS_NO_MAKE,
             &RT_WITHIN_OUTSIDE_DOMAIN,
             &RT_WITHIN_OPAQUE_SOURCE,
@@ -69,7 +65,6 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &PACKED_SIGNED_FIELD_TOO_WIDE,
             &PACKED_NON_ZERO_UNPROVEN,
             &PACKED_NON_CONST_FIELD,
-            &PACKED_LAX_FIELD_NARROW,
             &PACKED_PACKED_FIELD_NARROW,
         ]),
     );
@@ -535,20 +530,6 @@ pub struct Spread(u64);
 "#,
 };
 
-/// A `lax` source publishes no form: release builds hold values outside
-/// its domain.
-pub(crate) const WITHIN_LAX_SOURCE: Rejection = Rejection {
-    name: "within_rejects_a_lax_source",
-    expected: "cannot prove Loose within Tight: Loose has enforcement = lax, so release builds can hold values outside its domain",
-    source: r#"
-#[typekin::integral(domain = ..=100, enforcement = lax)]
-pub struct Loose(u16);
-
-#[typekin::integral(domain = ..=1000, friend = _(Loose) -> Within)]
-pub struct Tight(u16);
-"#,
-};
-
 /// A `via` friend is proven through its `via` type: a `via` type wider
 /// than the target fails with the proof's counterexample.
 pub(crate) const WITHIN_VIA_OUTSIDE_DOMAIN: Rejection = Rejection {
@@ -586,33 +567,6 @@ impl From<Plain> for u16 {
 
 #[typekin::integral(domain = ..=255, friend = typekin _(Plain) -> Make)]
 pub struct Byte(u16);
-"#,
-};
-
-/// A `lax` source holds unchecked values in release builds: its domain
-/// says nothing.
-pub(crate) const TYPEKIN_FRIEND_LAX_SOURCE: Rejection = Rejection {
-    name: "typekin_friend_rejects_a_lax_source",
-    expected: "Loose uses enforcement = lax and publishes no domain; remove typekin",
-    source: r#"
-#[typekin::integral(domain = 1..4, enforcement = lax)]
-pub struct Loose(u8);
-
-#[typekin::integral(domain = ..=100, friend = typekin _(Loose) -> Make)]
-pub struct Tight(u16);
-"#,
-};
-
-/// The text form: a `lax` text source publishes no literal domain.
-pub(crate) const TYPEKIN_TEXT_FRIEND_LAX_SOURCE: Rejection = Rejection {
-    name: "typekin_text_friend_rejects_a_lax_source",
-    expected: "Draft uses enforcement = lax and publishes no domain; remove typekin",
-    source: r#"
-#[typekin::text(domain = {"a", "b"}, enforcement = lax)]
-pub struct Draft(String);
-
-#[typekin::text(domain = {"a", "b", "c"}, friend = typekin _(Draft) -> Make)]
-pub struct Approved(String);
 "#,
 };
 
@@ -804,20 +758,6 @@ pub(crate) const RESCALE_POINT_SOURCE: Rejection = Rejection {
 pub struct Lone(u8);
 
 #[typekin::integral(domain = ..=100, friend = _(Lone) -> Rescale)]
-pub struct Percent(u8);
-"#,
-};
-
-/// A `lax` source publishes no form: release builds hold values outside
-/// its hull.
-pub(crate) const RESCALE_LAX_SOURCE: Rejection = Rejection {
-    name: "rescale_rejects_a_lax_source",
-    expected: "cannot rescale Loose onto Percent: Loose has enforcement = lax, so release builds can hold values outside its domain",
-    source: r#"
-#[typekin::integral(domain = ..=200, enforcement = lax)]
-pub struct Loose(u8);
-
-#[typekin::integral(domain = ..=100, friend = _(Loose) -> Rescale)]
 pub struct Percent(u8);
 "#,
 };
@@ -1027,22 +967,6 @@ pub struct Id(u8);
 pub struct Record {
     #[bits(0..8)]
     pub id: Id,
-}
-"#,
-};
-
-/// A `lax` field publishes no form: only its whole raw width holds it.
-pub(crate) const PACKED_LAX_FIELD_NARROW: Rejection = Rejection {
-    name: "packed_rejects_a_lax_field_narrower_than_its_raw_type",
-    expected: "cannot prove Level fits bits 0..4 of Record: Level has enforcement = lax, so release builds can hold values outside its domain",
-    source: r#"
-#[typekin::integral(domain = ..=9, enforcement = lax)]
-pub struct Level(u16);
-
-#[typekin::packed(repr = u16)]
-pub struct Record {
-    #[bits(0..4)]
-    pub level: Level,
 }
 "#,
 };

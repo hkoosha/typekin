@@ -1,6 +1,6 @@
 # ADR 0051: `typekin-rt`, shared runtime traits (`with = rt`)
 
-- Status: Accepted; implemented (phases 1 to 12)
+- Status: Accepted; implemented (phases 1 to 12); `enforcement` parts superseded by ADR 0071
 - Date: 2026-11-30
 - Related: the workspace (`typekin/`, `typekin-macros/`, `typekin-rt/`), `src/rt/base.rs` (`Rt`, `RUNTIME_FAILURES`,
   `BaseParts`), `src/rt/render/traits.rs`, `src/rt/render/num.rs` (`PRIM_TRAITS`), `src/integral/cast.rs`,

@@ -68,14 +68,6 @@ mod map {
     }
 
     #[test]
-    fn lax_map_stays_inline() {
-        assert_not_impl!(LaxRetries: Map);
-        let retries = LaxRetries::try_make(3).unwrap();
-        assert_eq!(retries.map(|it| it + 1).raw(), 4);
-        assert_eq!(retries.try_map(|it| it + 9).map(|it| it.raw()), Err(12));
-    }
-
-    #[test]
     fn panic_at_nothing_has_no_panicking_map() {
         assert_not_impl!(CheckedRetries: Map);
         let retries = CheckedRetries::try_make(3).unwrap();

@@ -654,9 +654,6 @@ pub(crate) enum Failure {
     TextAdd,
     /// Validation rejected an untrusted text friend's value.
     TextFriend,
-    /// `enforcement = strict`: a text index is out of bounds or inside a
-    /// character, so the `String` operation would panic.
-    TextIndex,
     /// The literal macro's constant, whose tokens follow the message.
     Literal,
     /// An operation has no result (`Name::Arithmetic`).
@@ -698,10 +695,6 @@ impl Named for Failure {
         (Self::Unstorable, "value outside the stored range"),
         (Self::TextAdd, "text addition result"),
         (Self::TextFriend, "friend value"),
-        (
-            Self::TextIndex,
-            "index outside the text or inside a character",
-        ),
         (Self::Literal, "literal"),
         (
             Self::Arithmetic,
@@ -742,7 +735,6 @@ impl Failure {
                 | Self::Zero
                 | Self::Unstorable
                 | Self::Arithmetic
-                | Self::TextIndex
                 | Self::Syntax
                 | Self::HexDigit
         );
@@ -1191,11 +1183,10 @@ impl ErrorEnum<'_> {
 #[derive(Clone)]
 pub(crate) enum Check {
     Validate,
-    /// Only with `debug_assertions` (`enforcement = lax` on a path whose
-    /// failure panics): release builds construct unchecked, except for
-    /// `always`, a test of an invalid value that runs in every build (a
-    /// NaN-free float's NaN).
-    Guarded(Option<TokenStream>),
+    /// Only with `debug_assertions` (a clamped value, valid unless NaN):
+    /// release builds construct unchecked, except for this test of an
+    /// invalid value, which runs in every build (a NaN-free float's NaN).
+    Guarded(TokenStream),
     /// In a `debug_assert!` with this message: a proof shows the value
     /// valid, so release builds construct unchecked.
     DebugOnly(&'static str),
@@ -1272,13 +1263,11 @@ impl Validation {
                     true => invalid,
                     false => quote! { return #invalid; },
                 };
-                let always = always.map(|test| {
-                    return quote! {
-                        if #test {
-                            #fail
-                        }
-                    };
-                });
+                let always = quote! {
+                    if #always {
+                        #fail
+                    }
+                };
                 let guarded = checked.then(|| {
                     return quote! {
                         if ::core::cfg!(debug_assertions) && !(#self) {
@@ -2228,7 +2217,6 @@ pub(crate) enum Key {
     Conversion,
     Current,
     Domain,
-    Enforcement,
     Error,
     ExtraCaps,
     Fmt,
@@ -2276,7 +2264,6 @@ impl Named for Key {
         (Self::Conversion, "conversion"),
         (Self::Current, "current"),
         (Self::Domain, "domain"),
-        (Self::Enforcement, "enforcement"),
         (Self::Error, "error"),
         (Self::ExtraCaps, "extra_caps"),
         (Self::Fmt, "fmt"),
@@ -2376,11 +2363,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
     ),
     (
         Site::Nested,
-        Key::Enforcement,
-        "enforcement belongs on the bitflag root, not in integral = [..]",
-    ),
-    (
-        Site::Nested,
         Key::Tree,
         "bitflag integral configuration does not support tree",
     ),
@@ -2454,11 +2436,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
     ),
     (
         Site::Version,
-        Key::Enforcement,
-        "nothing in a version panics, so there is no check to enforce",
-    ),
-    (
-        Site::Version,
         Key::Message,
         "a version accepts every raw value, so it has no ingress message; \
         `noun` words the message of `require_supported`",
@@ -2467,11 +2444,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Site::Bytes,
         Key::Len,
         "the length comes from the `[u8; N]` field; remove `len`",
-    ),
-    (
-        Site::Packed,
-        Key::Enforcement,
-        "a packed record has no operations to check; remove `enforcement`",
     ),
     (
         Site::Packed,

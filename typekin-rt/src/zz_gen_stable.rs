@@ -64,7 +64,7 @@ pub trait TryMap: Typekin {
 }
 /// A wrapper whose `map` may panic on an invalid result.
 ///
-/// Not implemented at `panic_at = nothing`, nor under `enforcement = lax`, whose inline `map` validates only with debug assertions.
+/// Not implemented at `panic_at = nothing`.
 pub trait Map: TryMap {
     /// `function` of the raw value, validated: the type's `map`. Panics with `MESSAGES.map` on an invalid result.
     #[inline(always)]
@@ -3775,8 +3775,6 @@ pub trait TextString: Text + Typekin<Raw = ::alloc::string::String> {
 /// A text wrapper's checked edits: each takes the `String`, edits it, and validates the result through `try_construct`.
 #[cfg(feature = "alloc")]
 pub trait TextEdit: TextString {
-    /// Whether the edits test an index argument first and panic with `MESSAGES.text_index` (`enforcement = strict`), before the `String` operation would panic with its own message.
-    const STRICT: bool = false;
     #[inline(always)]
     fn try_push(
         self,
@@ -3802,11 +3800,6 @@ pub trait TextEdit: TextString {
         index: usize,
         character: char,
     ) -> ::core::result::Result<Self, Self::Error> {
-        if Self::STRICT
-            && (!<Self as TextString>::as_string(&self).is_char_boundary(index))
-        {
-            crate::fail(Self::MESSAGES.text_index);
-        }
         let mut value = Typekin::raw(self);
         value.insert(index, character);
         return Self::try_construct(value);
@@ -3818,11 +3811,6 @@ pub trait TextEdit: TextString {
         index: usize,
         text: &str,
     ) -> ::core::result::Result<Self, Self::Error> {
-        if Self::STRICT
-            && (!<Self as TextString>::as_string(&self).is_char_boundary(index))
-        {
-            crate::fail(Self::MESSAGES.text_index);
-        }
         let mut value = Typekin::raw(self);
         value.insert_str(index, text);
         return Self::try_construct(value);
@@ -3837,45 +3825,6 @@ pub trait TextEdit: TextString {
     where
         R: ::core::ops::RangeBounds<usize>,
     {
-        if Self::STRICT
-            && (!{
-                let start = match range.start_bound() {
-                    ::core::ops::Bound::Included(start) => {
-                        ::core::option::Option::Some(*start)
-                    }
-                    ::core::ops::Bound::Excluded(start) => start.checked_add(1),
-                    ::core::ops::Bound::Unbounded => {
-                        ::core::option::Option::Some(0)
-                    }
-                };
-                let end = match range.end_bound() {
-                    ::core::ops::Bound::Included(end) => end.checked_add(1),
-                    ::core::ops::Bound::Excluded(end) => {
-                        ::core::option::Option::Some(*end)
-                    }
-                    ::core::ops::Bound::Unbounded => {
-                        ::core::option::Option::Some(
-                            <Self as TextString>::as_string(&self).len(),
-                        )
-                    }
-                };
-                match (start, end) {
-                    (
-                        ::core::option::Option::Some(start),
-                        ::core::option::Option::Some(end),
-                    ) => {
-                        start <= end
-                            && <Self as TextString>::as_string(&self)
-                                .is_char_boundary(start)
-                            && <Self as TextString>::as_string(&self)
-                                .is_char_boundary(end)
-                    }
-                    _ => false,
-                }
-            })
-        {
-            crate::fail(Self::MESSAGES.text_index);
-        }
         let mut value = Typekin::raw(self);
         value.replace_range(range, text);
         return Self::try_construct(value);
@@ -3886,13 +3835,6 @@ pub trait TextEdit: TextString {
         self,
         length: usize,
     ) -> ::core::result::Result<Self, Self::Error> {
-        if Self::STRICT
-            && (length <= <Self as TextString>::as_string(&self).len()
-                && !<Self as TextString>::as_string(&self)
-                    .is_char_boundary(length))
-        {
-            crate::fail(Self::MESSAGES.text_index);
-        }
         let mut value = Typekin::raw(self);
         value.truncate(length);
         return Self::try_construct(value);
@@ -3921,13 +3863,6 @@ pub trait TextEdit: TextString {
         self,
         index: usize,
     ) -> ::core::result::Result<(Self, char), Self::Error> {
-        if Self::STRICT
-            && (index >= <Self as TextString>::as_string(&self).len()
-                || !<Self as TextString>::as_string(&self)
-                    .is_char_boundary(index))
-        {
-            crate::fail(Self::MESSAGES.text_index);
-        }
         let mut value = Typekin::raw(self);
         let removed = value.remove(index);
         return match Self::try_construct(value) {

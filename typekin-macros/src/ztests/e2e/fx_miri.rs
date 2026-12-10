@@ -248,12 +248,11 @@ fn a_borrow_through_wrapping_reads_the_stored_value() {
 "#,
 };
 
-/// Proven operations: `unchecked_*` (U3) and a division whose divisor is
-/// assumed (U4).
+/// Proven `sequential` operations: `unchecked_*` (U3).
 pub(crate) const MIRI_PROVEN_OPERATIONS: Case = Case {
     name: "proven_operations",
     source: r#"
-#[typekin::integral(enforcement = strict, domain = 1..=1000)]
+#[typekin::sequential(domain = 1..=1000)]
 pub struct Score(i32);
 
 fn score(raw: i32) -> Score {
@@ -264,16 +263,6 @@ fn score(raw: i32) -> Score {
 fn sums_match_the_primitive() {
     for (lhs, rhs) in [(1, 1), (1, 999), (500, 500)] {
         assert_eq!((score(lhs) + score(rhs)).raw(), lhs + rhs);
-    }
-}
-
-#[test]
-fn quotients_match_the_primitive() {
-    for (lhs, rhs) in [(1, 1), (1000, 1), (1000, 7), (3, 1000)] {
-        let quotient = Score::try_make(lhs / rhs);
-        if let Ok(expected) = quotient {
-            assert_eq!(score(lhs) / score(rhs), expected);
-        }
     }
 }
 "#,

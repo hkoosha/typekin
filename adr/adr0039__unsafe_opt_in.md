@@ -1,6 +1,6 @@
 # ADR 0039: Opt-out `unsafe` code, and where UB can arise
 
-- Status: Implemented; opt-out since 2026-11-29; `as_ref_` renamed `as_ref` by ADR 0067
+- Status: Implemented; opt-out since 2026-11-29; `as_ref_` renamed `as_ref` by ADR 0067; `enforcement` parts superseded by ADR 0071; U4 retired
 - Date: 2026-11-28
 - Related: `src/integral/maker.rs` (`storage_expression`, `extract`), `src/integral/items.rs` (`_proven`),
   `src/integral/within.rs` (`_within`), AGENTS.md ("generated code calls no `unsafe`"); ADR 0003, ADR 0004, ADR 0019,

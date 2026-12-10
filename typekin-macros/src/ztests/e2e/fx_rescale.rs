@@ -121,13 +121,6 @@ pub(crate) struct Tagged<D>(u8);
 )]
 pub(crate) struct Quiet(u8);
 
-#[typekin::integral(
-    domain = ..=100,
-    enforcement = lax,
-    friend = _(u8) -> Rescale,
-)]
-pub(crate) struct Loose(u8);
-
 /// A bitflag value type takes `Rescale` in its nested configuration.
 #[typekin::bitflag(repr = u8, integral = [domain = ..=0b111, friend = _(u8) -> Rescale])]
 pub(crate) enum Access {

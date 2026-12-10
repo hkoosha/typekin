@@ -454,8 +454,7 @@ impl Maker {
 
     /// `try_map`, and `map` where an invalid mapped value may panic: `map`
     /// returns `Self`, and ingress keeps its own panic message. Under `rt`
-    /// the runtime's `TryMap` and `Map` provide them (`make_rt_map`), except
-    /// a `lax` `map`, which validates only with debug assertions.
+    /// the runtime's `TryMap` and `Map` provide them (`make_rt_map`).
     pub(crate) fn make_map(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Map) {
             return TokenStream::new();
@@ -469,7 +468,7 @@ impl Maker {
         let bound =
             Konst::bound(is_konst, quote! { ::core::ops::FnOnce(#el) -> #el });
         let callback = self.target.fresh_ident("F");
-        let map = self.fixed_form().filter(|_| !rt || self.lax()).map(|_| {
+        let map = self.fixed_form().filter(|_| !rt).map(|_| {
             let mapped = self.construction(
                 quote! { value },
                 Check::Validate,
@@ -526,9 +525,9 @@ impl Maker {
     }
 
     /// Whether the runtime's `Map` provides `map` under `rt`: where `map`
-    /// exists and validates in every build.
+    /// exists.
     pub(crate) fn rt_map(&self) -> bool {
-        return self.fixed_form().is_some() && !self.lax();
+        return self.fixed_form().is_some();
     }
 
     pub(crate) fn make_fn_conv_try_into_lossless(&self) -> TokenStream {

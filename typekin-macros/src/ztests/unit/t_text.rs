@@ -39,13 +39,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unknown_enforcement() {
-        let input = "enforcement = loose";
-        let parsed = syn::parse_str::<Cfg>(input);
-        assert!(parsed.is_err(), "{input}");
-    }
-
-    #[test]
     fn rejects_unsafe_code_at_the_key() {
         let input = "unsafe_code = deny";
         let parsed = syn::parse_str::<Cfg>(input);

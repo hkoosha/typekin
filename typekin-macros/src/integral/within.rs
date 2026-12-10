@@ -86,9 +86,9 @@ impl Maker {
 
     /// What the type publishes for typekin's proofs over its values
     /// (`Within`, `typekin`, and `Rescale` friends, packed fields): its
-    /// raw type, its form or why it has none, its 8-bit table, whether it
-    /// is `lax`, and `within_read`. Other types read them, from any crate,
-    /// together with `raw`.
+    /// raw type, its form or why it has none, its 8-bit table, and
+    /// `within_read`. Other types read them, from any crate, together with
+    /// `raw`.
     pub(crate) fn make_within_source(&self) -> TokenStream {
         if matches!(self.num, Num::Float(_)) {
             return TokenStream::new();
@@ -148,8 +148,6 @@ impl Maker {
         );
         let table_value = self.within_table();
         let read_fn = self.within_read_fn();
-        let lax = names.get(IntegralName::WithinLax);
-        let is_lax = self.lax() && self.ctx.cfg.validation.has_validation();
 
         return quote! {
             /// Whether the raw type is signed, and its bits, for typekin's
@@ -163,28 +161,22 @@ impl Maker {
             /// validation cannot run in a constant.
             pub const #table: ::core::option::Option<[bool; 256]> =
                 #table_value;
-            /// Whether `enforcement = lax` lets release builds hold values
-            /// outside the domain: proofs that trust the published values
-            /// refuse this type.
-            pub const #lax: bool = #is_lax;
             #read_fn
         };
     }
 
     /// `within_read`: the wrapper built from a raw value another typekin
     /// type stored (a packed record's field), `None` where validation
-    /// rejects it. Under `enforcement = lax` it validates only with debug
-    /// assertions, as the record's reads promise: release builds return
-    /// what was stored. `const` like `try_make`.
+    /// rejects it. `const` like `try_make`.
     fn within_read_fn(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         let el = &self.el;
         let name = self.ctx.names.get(IntegralName::WithinReadFn);
-        let check = match self.lax() {
-            true => self.lax_check(&quote! { value }),
-            false => Check::Validate,
-        };
-        let body = self.construction(quote! { value }, check, OnInvalid::None);
+        let body = self.construction(
+            quote! { value },
+            Check::Validate,
+            OnInvalid::None,
+        );
         let konst = Konst::konst(
             !cfg.validation.has_validation()
                 || cfg.konst_validating(&[Konsts::TryMake]),
@@ -196,8 +188,6 @@ impl Maker {
         return quote! {
             /// `value` as this type, `None` where validation rejects it,
             /// for typekin types that store this one (packed records).
-            /// Under `enforcement = lax` only debug builds validate, as
-            /// everywhere else.
             #must_use
             #[inline(always)]
             #track_caller
@@ -212,8 +202,7 @@ impl Maker {
     /// The values the wrapper can hold at `width`, as dependents see them:
     /// every raw value when its value field is visible, else what the API
     /// domain admits (ADR 0041: `refine` narrows what is held, never what
-    /// is published); none under `enforcement = lax`, whose release builds
-    /// hold values outside it.
+    /// is published).
     fn source_form(
         &self,
         width: Width,
@@ -222,9 +211,6 @@ impl Maker {
         let cfg = &self.ctx.cfg;
         if cfg.visible_value {
             return Ok(Form::full(repr, width));
-        }
-        if self.lax() && cfg.validation.has_validation() {
-            return Err(Opaque::Lax);
         }
         let form = cfg.validation.api_form(repr, width);
         return form.map_err(|it| cfg.opaque.clone().unwrap_or(it));
@@ -243,8 +229,7 @@ impl Maker {
 
     /// An 8-bit wrapper's API validation at every raw value, as
     /// `source_form` publishes it, when it is const-callable: entry `i`
-    /// holds raw `i` (`u8`) or `i - 128` (`i8`). None under
-    /// `enforcement = lax`, as for `source_form`.
+    /// holds raw `i` (`u8`) or `i - 128` (`i8`).
     fn within_table(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         let decode = match self.repr() {
@@ -256,7 +241,7 @@ impl Maker {
             return quote! { ::core::option::Option::Some([true; 256]) };
         }
         let api_callbacks = cfg.validation.api_view().callbacks.is_empty();
-        if self.lax() || !(api_callbacks || self.validation_konst()) {
+        if !(api_callbacks || self.validation_konst()) {
             return quote! { ::core::option::Option::None };
         }
         let el = &self.el;
@@ -991,8 +976,7 @@ impl Maker {
 
     /// `__TYPEKIN_IMPLIED_{index}`: per check of the type's validation
     /// (callbacks first, then the domain's conjuncts), whether every value
-    /// `friend` holds passes it, so that its `make` skips it. A `lax`
-    /// source holds unchecked values and fails to compile here.
+    /// `friend` holds passes it, so that its `make` skips it.
     fn typekin_implied(
         &self,
         index: usize,
@@ -1000,22 +984,9 @@ impl Maker {
     ) -> TokenStream {
         let name = self.ctx.names.get(IntegralName::TypekinImplied(index));
         let path = friend.domain_source();
-        let lax = self.ctx.names.get(IntegralName::WithinLax);
-        let message = format!(
-            "{} uses enforcement = lax and publishes no domain; remove \
-            typekin",
-            spelled(path)
-        );
         let values = Width::ALL.map(|width| {
             let tiers = self.typekin_tiers(path, width);
-            return quote! {
-                &{
-                    if <#path>::#lax {
-                        ::core::panic!(#message);
-                    }
-                    #tiers
-                }
-            };
+            return quote! { &{ #tiers } };
         });
         return per_width_const(
             &TokenStream::new(),

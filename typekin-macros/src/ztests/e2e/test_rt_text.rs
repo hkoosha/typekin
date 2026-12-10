@@ -100,39 +100,15 @@ mod edits {
 }
 
 #[cfg(test)]
-mod strict {
+mod index {
     use super::*;
 
     #[test]
-    fn strict_is_the_enforcement() {
-        assert!(<StrictNote as TextEdit>::STRICT, "strict");
-        assert!(!<Note as TextEdit>::STRICT, "invariant");
-    }
-
-    #[test]
-    #[should_panic(
-        expected = "StrictNote: index outside the text or inside a character"
-    )]
-    fn strict_edit_panics_with_the_index_message() {
-        let note = StrictNote::try_from_str("aé").unwrap();
-        let _ = note.try_insert(2, 'x');
-    }
-
-    #[test]
     #[should_panic(expected = "is not a char boundary")]
-    fn invariant_remove_leaves_the_index_to_string() {
+    fn remove_leaves_the_index_to_string() {
         let note = Note::try_from_str("aé").unwrap();
         let inside = 2;
         let _ = note.try_remove(inside);
-    }
-
-    #[test]
-    fn index_message_is_published() {
-        let this = messages::<StrictNote>();
-        assert_eq!(
-            this.text_index,
-            "StrictNote: index outside the text or inside a character"
-        );
     }
 }
 

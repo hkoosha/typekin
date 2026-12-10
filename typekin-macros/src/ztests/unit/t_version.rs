@@ -249,18 +249,6 @@ mod tests {
         }
 
         #[test]
-        fn enforcement_is_rejected() {
-            let error = config_error(
-                "supported = 1..=2, current = 1, enforcement = strict",
-            );
-
-            assert_eq!(
-                error.to_string(),
-                "nothing in a version panics, so there is no check to enforce",
-            );
-        }
-
-        #[test]
         fn message_is_rejected() {
             let error = config_error(
                 "supported = 1..=2, current = 1, message = \"too new\"",

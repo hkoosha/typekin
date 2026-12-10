@@ -218,24 +218,10 @@ mod inline {
     use super::*;
 
     #[test]
-    fn strict_forwards_stay_inline() {
-        let load = StrictLoad::try_make(7).unwrap();
-        assert_not_impl!(StrictLoad: CoreInt);
-        assert_eq!(StrictLoad::count_ones(load), 3, "{load:?}");
-    }
-
-    #[test]
     fn panic_at_nothing_forwards_stay_inline() {
         let load = CheckedLoad::try_make(7).unwrap();
         assert_not_impl!(CheckedLoad: CoreInt);
         assert_eq!(CheckedLoad::count_ones(load), 3, "{load:?}");
-    }
-
-    #[test]
-    fn lax_forwards_stay_inline() {
-        let load = LaxLoad::try_make(7).unwrap();
-        assert_not_impl!(LaxLoad: CoreInt);
-        assert_eq!(LaxLoad::count_zeros(load), 13, "{load:?}");
     }
 }
 

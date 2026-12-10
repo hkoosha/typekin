@@ -316,7 +316,6 @@ pub(crate) mod shadowed {
 
     #[typekin::integral(
         domain = -100..=100,
-        enforcement = strict,
         unsafe_code = deny,
     )]
     pub(crate) struct Offset(i16);
@@ -549,7 +548,6 @@ pub(crate) mod shadowed_text {
     #[typekin::text(
         valid = is_slug,
         error = SlugError,
-        enforcement = strict,
         with = [serde, default_or_panic],
         friend = typekin _(Tag) -> Make,
     )]
@@ -573,9 +571,6 @@ pub(crate) mod shadowed_text {
     #[typekin::text(konst = nightly)]
     #[derive(Default)]
     pub(crate) struct Plain(String);
-
-    #[typekin::text(enforcement = lax, valid = is_slug)]
-    pub(crate) struct LaxSlug(String);
 
     #[typekin::text(std = false, valid = is_slug, with = serde)]
     pub(crate) struct AllocSlug(String);

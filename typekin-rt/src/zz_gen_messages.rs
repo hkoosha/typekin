@@ -12,8 +12,6 @@ pub struct Messages {
     pub map: &'static str,
     /// Checked arithmetic overflowed (`next`): `Ticket: arithmetic overflow`.
     pub overflow: &'static str,
-    /// A text edit's index was out of bounds or inside a character, under `enforcement = strict` (`TextEdit::STRICT`).
-    pub text_index: &'static str,
     /// A text did not have the type's form (Serde of `bytes`): `DeviceUid: text not 24 hex digits`.
     pub syntax: &'static str,
     /// A character was no hex digit (Serde of `bytes`): `DeviceUid: character not a hex digit`.

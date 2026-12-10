@@ -203,7 +203,7 @@ and right-hand-side type and at every pointer width, whether every result is val
 the operation and runs when each domain has at most 8 intervals at every width; `with = [proven]` raises that to 16 and
 `without = [proven]` turns proofs off. `valid` callbacks are opaque to it. Proven operations compile without validation
 and document "Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain rules out.
-The rest keep their check. At `panic_at = nothing` and under `enforcement = lax` nothing is proven. `prove` lists
+The rest keep their check. At `panic_at = nothing` nothing is proven. `prove` lists
 operations that must be proven and fails expansion with a counterexample:
 
 ```rust
@@ -222,37 +222,24 @@ error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 `Port | Port` is proven here, but `Port | u16` is not, so it keeps its check. The runnable
 [proofs example](examples/my_proven.rs) uses both types.
 
-### Who checks: `enforcement` and `panic_at`
+### Who checks: `panic_at`
 
-Two wrapper-wide keys decide what happens on failure. `panic_at = anything | nothing` decides whether failures surface
-as `Result` instead of a panic; a function never changes its signature, so at `nothing` a form that would have to panic
-is omitted, and the type's generated API cannot panic:
+Validation always runs, in every build. Arithmetic overflow and shifts past the bit width follow Cargo's
+`overflow-checks`, as in plain Rust: they panic in debug builds and wrap in release builds unless the release profile
+sets `overflow-checks = true`; `/ 0` and `MIN / -1` panic in every build. `panic_at = anything | nothing` decides
+whether failures surface as `Result` instead of a panic; a function never changes its signature, so at `nothing` a form
+that would have to panic is omitted, and the type's generated API cannot panic:
 
-| `panic_at`           | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS |
-| -------------------- | ---------- | --------------------- | ----------------- | ---------------------- |
-| `anything` (default) | panics     | panics                | panics            | panics                 |
-| `nothing`            | `Err`      | `Err`                 | `Err`             | `Err`                  |
+| `panic_at`           | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS        |
+| -------------------- | ---------- | --------------------- | ----------------- | ----------------------------- |
+| `anything` (default) | panics     | panics                | panics            | as `overflow-checks` says     |
+| `nothing`            | `Err`      | `Err`                 | `Err`             | `Err`                         |
 
 For a fallible operation on a default type, use its `checked_*` form (`a.checked_add(b)`), which returns `None` on any
 failure.
 
-`enforcement = lax | invariant | strict` (default `invariant`) decides who checks a failure that panics, and when:
-
-| Failure that panics | `lax` | `invariant` | `strict` |
-| ------------------------------------------ | ------------------------------ | ------------------------------ | ---------------------------- |
-| validation, `sequential` overflow | typekin, debug builds only | typekin, every build | typekin, every build |
-| `/ 0`, `MIN / -1` (class A, §2.1) | rustc, every build | rustc, every build | typekin first, every build |
-| overflow, shift ≥ BITS (class B, §2.1) | rustc, per `overflow-checks` | rustc, per `overflow-checks` | typekin first, every build |
-
-Class A panics in every build; class B only with `overflow-checks`, which release builds turn off, so `invariant`
-arithmetic wraps there. `strict` tests every precondition first, in every build, and panics with typekin's message
-(`Ticket: arithmetic overflow`). `lax` is the release-build catch: validation on panicking paths compiles away, so a
-value can lie outside its domain. A `lax` type publishes no domain (it cannot be a `Within` or `typekin` friend source)
-and gets neither enum storage nor `unsafe` code. A failure reported as `Err` is always checked, so `lax` at
-`panic_at = nothing` is an error.
-
 ```rust
-#[typekin::integral(domain = ..=100, enforcement = strict)]
+#[typekin::integral(domain = ..=100)]
 pub struct Percent(u8);
 
 fn main() {
@@ -276,8 +263,8 @@ Integral wrappers default to `unsafe_code = allow`: where a validation has run o
 LLVM the domain with `unsafe` (`assert_unchecked` on reads, `NonZero::new_unchecked`, `unchecked_add` for proven
 operations, `transmute` into enum storage). Each fact is `debug_assert!`ed first. The catch: a value outside its domain,
 which only your own `unsafe` code (`transmute`, FFI, `bytemuck`) can build, is undefined behavior at its first read or
-construction instead of an invalid but defined value. `unsafe_code = deny` restores fully safe generated code. `lax`
-defaults to `deny` and rejects `allow`; floats and text reject the key; packed records accept it and change nothing.
+construction instead of an invalid but defined value. `unsafe_code = deny` restores fully safe generated code. Floats,
+text, and packed records reject the key.
 rustc does not lint `unsafe` from an external proc macro, so a `#![forbid(unsafe_code)]` crate still compiles.
 
 ## Friendship
@@ -313,7 +300,7 @@ fn main() {
 ```
 
 The source's domain is trusted: a source value that user `unsafe` code built outside it is not checked again, and under
-`unsafe_code = allow` it is undefined behavior. Primitive sources and `lax` sources are errors. For text,
+`unsafe_code = allow` it is undefined behavior. Primitive sources are errors. For text,
 `typekin _(Source) -> Make` converts through `Source::into_inner` and skips validation when every literal of the
 source's `domain` is in the target's; a target with `valid` callbacks always validates.
 
@@ -343,7 +330,7 @@ pub struct Byte(u16);
 ```
 
 Sources are integral wrappers, bitflag value types, packed records, or primitive integers. Wrappers publish documented
-constants for the proof (`WITHIN_RAW`, `WITHIN_FORM`, `WITHIN_NO_FORM`, `WITHIN_TABLE`, `WITHIN_LAX`, and
+constants for the proof (`WITHIN_RAW`, `WITHIN_FORM`, `WITHIN_NO_FORM`, `WITHIN_TABLE`, and
 `within_read`), and the proof reads the value through `raw()`, which every wrapper has. `Within` converts through the
 raw value, so it takes no explicit conversion. It is the `typekin` marker plus the requirement that nothing is left to
 check. `valid` callbacks are opaque to the proof except for 8-bit sources, whose validation table rustc checks against
@@ -481,7 +468,7 @@ When the domain excludes zero, the generated private field uses the matching `co
 
 A private validated field whose domain hull holds at most 256 values at every pointer width, narrower than the raw type,
 is stored as a generated `__{Type}Storage` enum by default, so rustc knows the range; `size_of` is unchanged.
-`without = enum_storage` turns it off. Under `unsafe_code = deny` or `enforcement = lax` it is off unless
+`without = enum_storage` turns it off. Under `unsafe_code = deny` it is off unless
 `with = enum_storage` asks for it (then up to 4096 values), and an explicit `with = as_ref` keeps the primitive. Bitflag
 value types take it only on request. `with = narrow_storage` instead stores the narrowest primitive of the same
 signedness that holds the hull, which changes `size_of`; bitflag values reject it. `raw()` always returns the declared
@@ -870,10 +857,8 @@ allocator crate in scope when not using std. Unlike other types, `Display` is ge
 Every text has `raw()`: a `String`, `Box<str>`, or `Arc<str>` text lends its `&str`, and a `&'static str` text gives its
 `&'static str` by value (`const`, so it works in constants). `into_inner` gives up the owner.
 
-Text takes `enforcement`. Under `lax`, panicking ingress (text `+`, friend `of`, `with = default_or_panic`) validates
-only with debug assertions, so a release build can hold a value outside the domain. Under `strict`, `try_insert`,
-`try_insert_str`, `try_replace_range`, `try_truncate`, and `try_remove` test their index first and panic with
-`Tag: index outside the text or inside a character` instead of `String`'s message. Text has no `unsafe_code` key;
+`try_insert`, `try_insert_str`, `try_replace_range`, `try_truncate`, and `try_remove` panic as `String`'s methods do on
+an index outside the text or inside a character. Text has no `unsafe_code` key;
 `typekin` text friends are described under [Friendship](#friends-with-a-typekin-domain).
 
 ```rust
@@ -1032,7 +1017,7 @@ the accessors.
   by the raw value and `with = serde` (de)serializes it. `without = debug`, `eq`, `hash`, and `values_struct` remove
   those items.
 - There are no operators or conversions besides `raw`. Integral keys such as `domain`, `valid`, `friend`, and `profile`
-  are rejected; `enforcement` and `unsafe_code` are accepted and change nothing.
+  are rejected, and so is `unsafe_code`.
 - Under the default `konst = stable`, the accessors are `const`, so each wrapper field type needs a const `try_make`; a
   field declared with `konst = none` needs `konst = none` on the record too.
 

@@ -1,6 +1,6 @@
 # ADR 0021: Text model
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); `enforcement` parts superseded by ADR 0071
 - Date: 2026-11-04
 - Related: `src/text/maker.rs`, `src/lib.rs` (`text` docs), README, PHILOSOPHY.md, AGENTS.md; ADR 0002, 0006, 0007,
   0008, 0015

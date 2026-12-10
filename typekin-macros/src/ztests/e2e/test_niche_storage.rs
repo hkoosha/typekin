@@ -59,11 +59,6 @@ mod layout {
     }
 
     #[test]
-    fn lax_wrapper_keeps_the_size() {
-        assert_eq!(size_of::<Option<Loose>>(), size_of::<u8>());
-    }
-
-    #[test]
     fn bitflag_value_opts_in() {
         assert_eq!(size_of::<Option<PairValue>>(), size_of::<u8>());
     }
@@ -223,13 +218,6 @@ mod round_trip {
         let tagged = Tagged::<()>::try_make(4_294_967_290).map(Tagged::raw);
 
         assert_eq!(tagged, Ok(4_294_967_290));
-    }
-
-    #[test]
-    fn lax_wrapper_round_trips() {
-        let loose = Loose::try_make(254).map(Loose::raw);
-
-        assert_eq!(loose, Ok(254));
     }
 
     #[test]

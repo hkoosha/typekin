@@ -29,7 +29,6 @@ pub mod machinery;
 
 mod asm_case_compile_time;
 mod asm_case_domain_int;
-mod asm_case_enforcement;
 mod asm_case_error;
 mod asm_case_my_f32;
 mod asm_case_my_f64;
@@ -56,7 +55,6 @@ mod fx_cross_asm;
 mod fx_domain;
 mod fx_domain_consts;
 mod fx_duration;
-mod fx_enforcement;
 mod fx_enum_storage;
 mod fx_error;
 mod fx_float;
@@ -107,7 +105,6 @@ mod test_clamped;
 mod test_domain;
 mod test_domain_consts;
 mod test_duration;
-mod test_enforcement;
 mod test_enum_storage;
 mod test_error;
 mod test_float;
@@ -158,8 +155,6 @@ mod test_compile_time_asm;
 mod test_cross_asm;
 #[cfg(feature = "default")]
 mod test_domain_asm;
-#[cfg(feature = "default")]
-mod test_enforcement_asm;
 #[cfg(feature = "default")]
 mod test_error_asm;
 #[cfg(feature = "default")]

@@ -243,19 +243,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_allowed_unsafe_code_beside_lax() {
-        let it = "enforcement = lax, unsafe_code = allow";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "unsafe_code = allow rests on checks that run in every build; \
-            enforcement = lax runs them only with debug assertions",
-        );
-    }
-
-    #[test]
     fn rejects_narrow_storage_in_nested_integral_configuration() {
         let it = "integral = [domain = ..=3, storage = narrow]";
         let this = syn::parse_str::<Cfg>(it);
@@ -313,24 +300,6 @@ mod tests {
         assert_eq!(
             error.span().start().column,
             it.find("panic_at").unwrap(),
-            "{it}",
-        );
-    }
-
-    #[test]
-    fn rejects_enforcement_in_nested_integral_configuration() {
-        let it = "integral = [enforcement = strict]";
-        let this = syn::parse_str::<Cfg>(it);
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "enforcement belongs on the bitflag root, not in integral = [..]",
-        );
-        assert_eq!(error.span().start().line, 1, "{it}");
-        assert_eq!(
-            error.span().start().column,
-            it.find("enforcement").unwrap(),
             "{it}",
         );
     }

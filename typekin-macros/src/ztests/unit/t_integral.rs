@@ -98,25 +98,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_allowed_unsafe_code_beside_lax() {
-        let input = "enforcement = lax, unsafe_code = allow";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "unsafe_code = allow rests on checks that run in every build; \
-            enforcement = lax runs them only with debug assertions",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("allow").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
     fn fixed_profile_parser_rejects_profile_override() {
         let input = "konst = none, profile = wrapping";
         let this = profile_config(ProfileKind::Delta, input);
@@ -606,19 +587,6 @@ mod tests {
     }
 
     #[test]
-    fn pattern_storage_rejects_lax() {
-        let input = "domain = ..=100, storage = pattern, enforcement = lax";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "pattern storage needs `unsafe_code = allow`, which \
-            `enforcement = lax` rules out",
-        );
-    }
-
-    #[test]
     fn pattern_storage_needs_a_domain() {
         let input = "storage = pattern";
         let source = "struct Code(u32);";
@@ -1036,41 +1004,15 @@ mod tests {
     }
 
     #[test]
-    fn strict_beside_panic_at_nothing_expands_as_invariant() {
-        let strict = "konst = none, panic_at = nothing, enforcement = strict";
-        let invariant = "konst = none, panic_at = nothing";
+    fn enforcement_is_an_unknown_attribute() {
+        let input = "konst = none, enforcement = strict";
+        let this = syn::parse_str::<Cfg>(input);
+        let error = this.unwrap_err();
 
-        assert_eq!(expansion_of(strict), expansion_of(invariant), "{strict}");
-    }
-
-    #[test]
-    fn rejects_an_unknown_enforcement_level() {
-        let input = "enforcement = loose";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "expected `lax`, `invariant`, or `strict`",
-        );
-    }
-
-    #[test]
-    fn rejects_lax_when_operations_report_failure() {
-        let input = "konst = none, panic_at = nothing, enforcement = lax";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "enforcement = lax guards checks that panic; panic_at = \
-            nothing reports every validation failure, which leaves \
-            nothing to guard",
-        );
-        assert_eq!(error.span().start().line, 1, "{input}");
+        assert_eq!(error.to_string(), "unknown attribute", "{input}");
         assert_eq!(
             error.span().start().column,
-            input.find("lax").unwrap(),
+            input.find("enforcement").unwrap(),
             "{input}",
         );
     }
