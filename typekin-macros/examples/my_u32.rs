@@ -9,6 +9,7 @@
 
 #[typekin::integral(
     konst = nightly,
+    profile = step,
     with = nightly,
     friend = MyFriend::my_conv(MyFriend) -> [],
 )]

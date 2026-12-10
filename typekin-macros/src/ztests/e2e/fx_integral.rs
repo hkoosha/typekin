@@ -76,16 +76,32 @@ pub(crate) struct PlainMapped(u8);
 #[typekin::integral]
 pub(crate) struct FullyGenerated(u8);
 
-#[typekin::integral(konst = none, with = nightly)]
+#[typekin::integral(konst = none, profile = step, with = nightly)]
 pub(crate) struct RangeValue(u8);
 
-#[typekin::sequential(konst = none, with = nightly)]
+#[typekin::integral(
+    konst = none,
+    profile = [sequential, step],
+    with = nightly,
+)]
 pub(crate) struct SequentialRangeValue(u8);
 
-/// `with = nightly` on a validated integer, whose steps could leave the
-/// domain: no `Step`.
-#[typekin::integral(konst = none, domain = ..=100, with = nightly)]
+/// The `step` profile on a domain that is one interval: `Step` stops at
+/// its ends.
+#[typekin::integral(profile = step, domain = 1..=100, with = nightly)]
 pub(crate) struct NightlyBounded(u8);
+
+/// `with = nightly` without the `step` profile: no `Step`.
+#[typekin::integral(konst = none, with = nightly)]
+pub(crate) struct NightlyWithoutStep(u8);
+
+/// A saturating type's `Step::forward` stops at the domain's ends.
+#[typekin::integral(
+    profile = [saturating, step],
+    domain = 10..=20,
+    with = nightly,
+)]
+pub(crate) struct NightlySaturating(u8);
 
 #[typekin::integral(konst = nightly)]
 pub(crate) struct FullyGeneratedConst(u8);
@@ -434,7 +450,7 @@ pub(crate) struct WrappingSequence(u8);
 
 #[typekin::integral(
     konst = none,
-    profile = wrapping {},
+    profile = [wrapping {}, step],
     with = nightly,
 )]
 pub(crate) struct WrappingRangeValue(u8);

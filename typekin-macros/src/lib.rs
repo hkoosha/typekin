@@ -67,11 +67,9 @@ mod ztests;
 ///   `conversion(Source) -> CAPABILITY | [CAPABILITY, ...]`, or
 ///   `[typekin] _(Source) [via Type] -> ...`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`;
-///   `with = nightly` turns on every nightly-only item that is no constness
-///   (`konst = nightly` stays separate): `core::iter::Step` on an
-///   unvalidated, non-circular integer whose step cannot report failure
-///   (the caller needs `#![feature(step_trait)]`), `storage = pattern`, and
-///   for floats `core::fNN::math`
+///   `with = nightly` permits every nightly-only item that is no constness
+///   (`konst = nightly` stays separate): the `step` profile,
+///   `storage = pattern`, and for floats `core::fNN::math`
 /// - `produce = CALLBACK(_) -> Type`: operators output `CALLBACK(raw)`, the
 ///   raw result, computed with the slot's arithmetic but never validated as
 ///   `Self` (a point's difference need not be a position); the target
@@ -92,21 +90,21 @@ mod ztests;
 ///   words (below)
 ///
 /// `PROFILE` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
-/// `nominal`, `counter`, `limit`, `saturating`, or `checked` ([`version`] is a
-/// macro of its own only). A profile body accepts `with` and `without`. The
-/// profiles alone decide which operators, `map`, the counter API (`FIRST`,
-/// `next`, …), and the clamping constructors exist; no flag names them. A
-/// binary operator with a `Self` output gets its assignment (`^=` beside `^`)
-/// while `assign` is on (the default); `without = assign` removes them all, and
-/// `produce` other than `Self` and the `checked` profile leave them out (an
-/// explicit `with = assign` is then an error). `produce` and the profile's
-/// arithmetic apply to every right-hand side; a right-hand type with an output
-/// or arithmetic of its own (`Current * Voltage` giving `Power`) is written by
-/// hand as `impl Mul<Voltage> for Current`, which compiles beside the generated
-/// operators, one per right-hand type. `TREE` uses the [`tree`] node grammar,
-/// and a bracketed list also takes the tree's `without`. Its private
-/// `MarkerTreeRoot` seal stays generated, while its nodes are re-exported
-/// beside the annotated item.
+/// `nominal`, `counter`, `limit`, `saturating`, `checked`, or `step`
+/// ([`version`] is a macro of its own only). A profile body accepts `with` and
+/// `without`. The profiles alone decide which operators, `map`, the counter API
+/// (`FIRST`, `next`, …), and the clamping constructors exist; no flag names
+/// them. A binary operator with a `Self` output gets its assignment (`^=`
+/// beside `^`) while `assign` is on (the default); `without = assign` removes
+/// them all, and `produce` other than `Self` and the `checked` profile leave
+/// them out (an explicit `with = assign` is then an error). `produce` and the
+/// profile's arithmetic apply to every right-hand side; a right-hand type with
+/// an output or arithmetic of its own (`Current * Voltage` giving `Power`) is
+/// written by hand as `impl Mul<Voltage> for Current`, which compiles beside
+/// the generated operators, one per right-hand type. `TREE` uses the [`tree`]
+/// node grammar, and a bracketed list also takes the tree's `without`. Its
+/// private `MarkerTreeRoot` seal stays generated, while its nodes are
+/// re-exported beside the annotated item.
 ///
 /// The item and its generated code live in a private module named `__` plus
 /// the snake-cased type name and are re-exported at the call site, so the
@@ -135,8 +133,18 @@ mod ztests;
 /// for `Within` friends (`via` friends included), whose values are proven
 /// valid at compile time, and still constructs without a runtime check.
 /// `Sum` and `Product` collect into the operators' `Result`.
-/// `default_or_panic` is an error, and `with = nightly` adds no `Step`
-/// where a step can overflow.
+/// `default_or_panic` is an error, and so is the `step` profile where a
+/// step can fail.
+///
+/// The `step` profile implements the nightly `core::iter::Step`, so ranges
+/// of the wrapper iterate (the crate needs `#![feature(step_trait)]` and the
+/// type `with = nightly`). Like `checked` it selects no arithmetic and
+/// stands beside any other profile. A domain must be one interval at every
+/// pointer width: a step past it is `None` from `forward_checked`, the end
+/// with the overflow flag from `forward_overflowing`, and from `forward`
+/// what the profile's arithmetic gives (a panic, or the end when
+/// saturating). Holes, `valid` callbacks, circular profiles, and floats are
+/// errors.
 ///
 /// Validation always runs, in every build. Arithmetic overflow and shifts
 /// past the bit width follow Cargo's `overflow-checks`, as in plain Rust:

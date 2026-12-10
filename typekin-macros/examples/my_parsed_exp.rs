@@ -388,21 +388,15 @@ mod __bind_address {
         }
         impl BindAddress {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" under `enforcement = lax`."]
+            #[doc = r" other text types; `None` without a literal `domain`."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
-            #[doc = r" texts outside the validation: `typekin` friends then"]
-            #[doc = r" refuse this type."]
-            pub const TEXT_LAX: bool = false;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or under `lax`."]
+            #[doc = r" `len`."]
             pub const TEXT_LENGTH: (usize, usize) = (0, usize::MAX);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or under"]
-            #[doc = r" `lax`."]
+            #[doc = r" every character without character constraints."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 0u8;

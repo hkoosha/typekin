@@ -74,7 +74,7 @@ mod tests {
     }
 
     #[test]
-    fn nightly_step_iterates_forward_and_backward() {
+    fn step_iterates_forward_and_backward() {
         let range = RangeValue::make(2)..RangeValue::make(5);
         assert_eq!(range.size_hint(), (3, Some(3)));
         let forward = range.map(RangeValue::raw).collect::<Vec<_>>();
@@ -102,7 +102,7 @@ mod tests {
     }
 
     #[test]
-    fn nightly_step_supports_wrapping_storage() {
+    fn step_supports_wrapping_storage() {
         let values = (WrappingRangeValue::make(253)
             ..WrappingRangeValue::make(u8::MAX))
             .map(WrappingRangeValue::raw)
@@ -143,8 +143,90 @@ mod tests {
     }
 
     #[test]
-    fn nightly_adds_no_step_to_a_validated_integer() {
-        crate::assert_not_impl!(NightlyBounded: core::iter::Step);
+    fn step_iterates_an_interval_domain() {
+        let first = nightly_bounded!(98);
+        let last = nightly_bounded!(100);
+
+        let values =
+            (first..=last).map(NightlyBounded::raw).collect::<Vec<_>>();
+
+        assert_eq!(
+            values,
+            [
+                98,
+                99,
+                100
+            ]
+        );
+    }
+
+    #[test]
+    fn step_counts_the_steps_of_an_interval_domain() {
+        let first = nightly_bounded!(1);
+        let last = nightly_bounded!(100);
+
+        let steps = core::iter::Step::steps_between(&first, &last);
+
+        assert_eq!(steps, (99, Some(99)), "{first:?}..{last:?}");
+    }
+
+    #[test]
+    fn checked_step_is_none_past_the_domain() {
+        let last = nightly_bounded!(100);
+        let first = nightly_bounded!(1);
+
+        let after = core::iter::Step::forward_checked(last, 1);
+        let before = core::iter::Step::backward_checked(first, 1);
+
+        assert_eq!(after, None, "{last:?}");
+        assert_eq!(before, None, "{first:?}");
+    }
+
+    #[test]
+    fn overflowing_step_stops_at_the_domain_end() {
+        let start = nightly_bounded!(50);
+
+        let inside = core::iter::Step::forward_overflowing(start, 50);
+        let past = core::iter::Step::forward_overflowing(start, 51);
+        let wrapped = core::iter::Step::forward_overflowing(start, 1000);
+
+        assert_eq!((inside.0.raw(), inside.1), (100, false), "{start:?}");
+        assert_eq!((past.0.raw(), past.1), (100, true), "{start:?}");
+        assert_eq!((wrapped.0.raw(), wrapped.1), (100, true), "{start:?}");
+    }
+
+    #[test]
+    fn overflowing_backward_step_stops_at_the_domain_start() {
+        let start = nightly_bounded!(3);
+
+        let past = core::iter::Step::backward_overflowing(start, 3);
+
+        assert_eq!((past.0.raw(), past.1), (1, true), "{start:?}");
+    }
+
+    #[test]
+    #[should_panic(expected = "NightlyBounded: value not in 1..=100")]
+    fn step_forward_panics_past_the_domain() {
+        let last = nightly_bounded!(100);
+
+        let _ = core::iter::Step::forward(last, 1);
+    }
+
+    #[test]
+    fn saturating_step_forward_stops_at_the_domain_ends() {
+        let high = nightly_saturating!(18);
+        let low = nightly_saturating!(12);
+
+        let up = core::iter::Step::forward(high, 9);
+        let down = core::iter::Step::backward(low, 9);
+
+        assert_eq!(up.raw(), 20, "{high:?}");
+        assert_eq!(down.raw(), 10, "{low:?}");
+    }
+
+    #[test]
+    fn nightly_without_the_step_profile_adds_no_step() {
+        crate::assert_not_impl!(NightlyWithoutStep: core::iter::Step);
     }
 
     #[test]

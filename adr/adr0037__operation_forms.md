@@ -1,6 +1,7 @@
 # ADR 0037: Operation forms: regular and checked
 
-- Status: Accepted (implemented); operator, counter, clamping, and `map` flags superseded by ADR 0068; `with = range` replaced by `with = nightly`, ADR 0073
+- Status: Accepted (implemented); operator, counter, clamping, and `map` flags superseded by ADR 0068; `with = range`
+  replaced by `with = nightly`, ADR 0073
 - Date: 2026-11-28
 - Related: `src/integral/compute.rs` (`Maker::compute`), `src/integral/cfg.rs` (`translate`), `src/integral/friend.rs`
   (`make_rhs_traits`, `facet_rhs_impl`), `src/integral/impls.rs` (`make_op_impl`, `make_math_unary`, `make_range`,

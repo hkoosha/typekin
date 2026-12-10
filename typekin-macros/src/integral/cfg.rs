@@ -343,10 +343,10 @@ pub(crate) enum Translation {
 }
 
 /// How a form whose body `fails` (an invalid result, or none) turns it into
-/// its output; `None` when no such form is generated. A failure panics at
-/// no `checked`. At `nothing` a form returns the `Result`, unless its
-/// output is fixed (an assignment, `of`, `map`, `Step`): a function never
-/// changes its signature with the level, so that form is left out.
+/// its output; `None` when no such form is generated. Without `checked` a
+/// failure panics. Under it a form returns the `Result`, unless its output
+/// is fixed (an assignment, `of`, `map`, `Step`): a function never changes
+/// its signature with `checked`, so that form is left out.
 pub(crate) fn translate(
     fails: bool,
     panic_at: PanicAt,
@@ -365,8 +365,9 @@ pub(crate) fn translate(
 }
 
 /// The settings that hold for a whole wrapper: `konst`, the `checked`
-/// profile's `panic_at`, `error`, `unsafe_code`, `storage`, the failure messages' `noun` and
-/// `message`, `Rescale`'s `round`, and the runtime's `rt_path`.
+/// profile's `panic_at`, `error`, `unsafe_code`, `storage`, the failure
+/// messages' `noun` and `message`, `Rescale`'s `round`, and the runtime's
+/// `rt_path`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
@@ -937,9 +938,12 @@ impl Cfg {
                         `domain` itself",
                     );
                 }
-                if !self.profile.iter().all(Profile::accepts_float) {
-                    return Span::call_site().fail(
-                        "float types support only the int and point profiles",
+                if let Some(profile) =
+                    self.profile.iter().find(|it| !it.accepts_float())
+                {
+                    return profile.span().fail(
+                        "float types support only the int, point, and \
+                        checked profiles",
                     );
                 }
                 if let Some((true, span)) =
@@ -1598,6 +1602,7 @@ impl Cfg {
         }
 
         self.settle_nightly()?;
+        self.settle_step()?;
 
         if !self.ty_out.is_self() {
             self.deny_flags(&[IntegralFlag::Assign], |_| {
@@ -1614,11 +1619,8 @@ impl Cfg {
         return Ok(());
     }
 
-    /// What `with = nightly` turns on: the float math provider
-    /// `::core::fNN::math` (with `float_math` unless turned off), and
-    /// `Step` on an unvalidated, linear integer whose step cannot report
-    /// failure (the `checked` profile reports overflow, which
-    /// `Step::forward` cannot return). Elsewhere it adds no `Step`.
+    /// What `with = nightly` turns on for floats: the float math provider
+    /// `::core::fNN::math`, with `float_math` unless turned off.
     fn settle_nightly(&mut self) -> syn::Result<()> {
         if !self.flags.has(IntegralFlag::Nightly) {
             return Ok(());
@@ -1634,20 +1636,54 @@ impl Cfg {
             if self.explicit_flag(IntegralFlag::FloatMath).is_none() {
                 self.flags.set(IntegralFlag::FloatMath, true);
             }
-            return Ok(());
         }
-        let reports_overflow = match self.profile.arithmetic() {
-            Arithmetic::Checked | Arithmetic::Primitive => {
-                self.wide.panic_at.fallible()
-            }
-            Arithmetic::PrimitiveWrapping
-            | Arithmetic::WrapperWrapping
-            | Arithmetic::Saturating => false,
+        return Ok(());
+    }
+
+    /// The `step` profile: `Step` (the preset flag `range`) on a linear
+    /// integer under `with = nightly`, without callbacks, whose step cannot
+    /// report failure (`Step::forward` cannot return what the `checked`
+    /// profile reports). `Maker::plan_step` checks that the domain is one
+    /// interval. Without the profile there is no `Step`.
+    fn settle_step(&mut self) -> syn::Result<()> {
+        let Some(span) = self.profile.step_span()
+        else {
+            return Ok(());
         };
-        let steps = !self.validation.has_validation()
-            && !self.profile.is_circular()
-            && !reports_overflow;
-        self.flags.set(IntegralFlag::Range, steps);
+        if !self.flags.has(IntegralFlag::Nightly) {
+            return span.fail(
+                "the `step` profile implements the nightly `Step`; add \
+                `with = nightly`",
+            );
+        }
+        if self.profile.is_circular() {
+            return span.fail(
+                "the `step` profile needs linear values; circular profiles \
+                wrap around",
+            );
+        }
+        if let Some(callback) = self.validation.callbacks.first() {
+            return callback.fail(
+                "the `step` profile steps through the domain, which a \
+                `valid` callback leaves unknown",
+            );
+        }
+        let arithmetic = self.profile.arithmetic();
+        let fails = match arithmetic {
+            Arithmetic::Checked | Arithmetic::Primitive => true,
+            Arithmetic::Saturating => false,
+            Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
+                self.validation.has_validation()
+            }
+        };
+        if fails && self.wide.panic_at.fallible() {
+            return span.fail(
+                "the `step` profile cannot report failure; the `checked` \
+                profile reports a step past the domain or the type, which \
+                `Step::forward` cannot return",
+            );
+        }
+        self.flags.set(IntegralFlag::Range, true);
         return Ok(());
     }
 

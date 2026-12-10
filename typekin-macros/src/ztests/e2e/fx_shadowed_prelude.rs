@@ -303,7 +303,7 @@ pub(crate) mod shadowed {
     )]
     pub(crate) struct Gauge(u16);
 
-    #[typekin::integral(konst = nightly, with = nightly)]
+    #[typekin::integral(konst = nightly, profile = step, with = nightly)]
     #[derive(Default)]
     pub(crate) struct Nightly(u32);
 

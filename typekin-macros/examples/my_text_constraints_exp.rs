@@ -542,21 +542,15 @@ mod __display_name {
         }
         impl DisplayName {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" under `enforcement = lax`."]
+            #[doc = r" other text types; `None` without a literal `domain`."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
-            #[doc = r" texts outside the validation: `typekin` friends then"]
-            #[doc = r" refuse this type."]
-            pub const TEXT_LAX: bool = false;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or under `lax`."]
+            #[doc = r" `len`."]
             pub const TEXT_LENGTH: (usize, usize) = (3, 30);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or under"]
-            #[doc = r" `lax`."]
+            #[doc = r" every character without character constraints."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x20, 0x20),
                 (0x2D, 0x2D),
@@ -1046,21 +1040,15 @@ mod __tool_id {
         }
         impl ToolId {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" under `enforcement = lax`."]
+            #[doc = r" other text types; `None` without a literal `domain`."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
-            #[doc = r" texts outside the validation: `typekin` friends then"]
-            #[doc = r" refuse this type."]
-            pub const TEXT_LAX: bool = false;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or under `lax`."]
+            #[doc = r" `len`."]
             pub const TEXT_LENGTH: (usize, usize) = (1, usize::MAX);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or under"]
-            #[doc = r" `lax`."]
+            #[doc = r" every character without character constraints."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x21, 0x21),
                 (0x23, 0x2E),
@@ -1502,21 +1490,15 @@ mod __field_value {
         }
         impl FieldValue {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" under `enforcement = lax`."]
+            #[doc = r" other text types; `None` without a literal `domain`."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
-            #[doc = r" texts outside the validation: `typekin` friends then"]
-            #[doc = r" refuse this type."]
-            pub const TEXT_LAX: bool = false;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or under `lax`."]
+            #[doc = r" `len`."]
             pub const TEXT_LENGTH: (usize, usize) = (0, usize::MAX);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or under"]
-            #[doc = r" `lax`."]
+            #[doc = r" every character without character constraints."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x9, 0x9),
                 (0x20, 0x40),
@@ -2010,12 +1992,7 @@ mod __label {
         }
         impl Label {
             #[doc(hidden)]
-            const __TYPEKIN_TEXT_IMPLIED_0: bool = {
-                if <DisplayName>::TEXT_LAX {
-                    core::panic!(
-                        "DisplayName uses enforcement = lax and publishes no domain; remove typekin"
-                    );
-                }
+            const __TYPEKIN_TEXT_IMPLIED_0: bool =
                 <DisplayName>::TEXT_LENGTH.1 <= 64 && {
                     const fn covered(
                         source: &[(u32, u32)],
@@ -2071,8 +2048,7 @@ mod __label {
                         }
                         every
                     }
-                }
-            };
+                };
         }
         const _: bool = Label::__TYPEKIN_TEXT_IMPLIED_0;
         trait TextOwnerInto {
@@ -2152,21 +2128,15 @@ mod __label {
         }
         impl Label {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" under `enforcement = lax`."]
+            #[doc = r" other text types; `None` without a literal `domain`."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
-            #[doc = r" texts outside the validation: `typekin` friends then"]
-            #[doc = r" refuse this type."]
-            pub const TEXT_LAX: bool = false;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or under `lax`."]
+            #[doc = r" `len`."]
             pub const TEXT_LENGTH: (usize, usize) = (0, 64);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or under"]
-            #[doc = r" `lax`."]
+            #[doc = r" every character without character constraints."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x20, 0x20),
                 (0x2D, 0x2E),

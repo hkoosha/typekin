@@ -5,9 +5,8 @@
 - Related: `typekin-macros/src/zmachinery/zz_flags.rs` (`FlagRow::preset_on`, `preset_off`, `Flag::of`),
   `typekin-macros/src/integral/cfg.rs` (the `IntegralFlag` rows, `COUNTER`, `CLAMPED`, `UNSATURATED`),
   `typekin-macros/src/integral/items.rs` (`make_make_clamped`, `make_from_f64_clamped`, `first_error`),
-  `typekin-macros/src/integral/proof.rs` (`prove_target`), `typekin-macros/src/duration.rs`
-  (`make_from_count_clamped`); supersedes the matching flags of ADR 0009, 0011, 0012, 0022, 0033, 0037, 0049, 0050,
-  0054, and 0055
+  `typekin-macros/src/integral/proof.rs` (`prove_target`), `typekin-macros/src/duration.rs` (`make_from_count_clamped`);
+  supersedes the matching flags of ADR 0009, 0011, 0012, 0022, 0033, 0037, 0049, 0050, 0054, and 0055
 
 ## Context
 
@@ -22,8 +21,8 @@ surface exposes nothing about them; the clamping constructors exist wherever the
 
 - Those integral flags are preset flags: rows built with `FlagRow::preset_on` / `preset_off`, which `Flag::of` never
   returns, so `with`/`without` report them as unknown flags. Their names stay in the rows for `Debug` output only.
-- Profiles keep setting them through their presets; in a profile list a profile only turns presets on or off, so a
-  later profile never restores an operator an earlier one removed. `counter` turns the counter API on beside any other
+- Profiles keep setting them through their presets; in a profile list a profile only turns presets on or off, so a later
+  profile never restores an operator an earlier one removed. `counter` turns the counter API on beside any other
   profile; circular profiles and `version` clear it.
 - The denials that guarded an explicit `with` (`saturating`'s `%` and bitwise operators, circular counter and clamping,
   unsigned `Neg`) became plain clears; the clamping constructors are dropped silently where the domain is not one

@@ -2104,14 +2104,8 @@ mod __interval_ms {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -5609,14 +5603,8 @@ mod __retry_limit {
                 }
                 Some(table)
             };
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -8085,14 +8073,8 @@ mod __gauge {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             pub fn within_read(value: u32) -> Option<Self> {
@@ -9532,21 +9514,15 @@ mod __slug {
         }
         impl Slug {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" under `enforcement = lax`."]
+            #[doc = r" other text types; `None` without a literal `domain`."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
-            #[doc = r" texts outside the validation: `typekin` friends then"]
-            #[doc = r" refuse this type."]
-            pub const TEXT_LAX: bool = false;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or under `lax`."]
+            #[doc = r" `len`."]
             pub const TEXT_LENGTH: (usize, usize) = (0, usize::MAX);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or under"]
-            #[doc = r" `lax`."]
+            #[doc = r" every character without character constraints."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 0u8;
@@ -9914,21 +9890,15 @@ mod __username {
         }
         impl Username {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" under `enforcement = lax`."]
+            #[doc = r" other text types; `None` without a literal `domain`."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold"]
-            #[doc = r" texts outside the validation: `typekin` friends then"]
-            #[doc = r" refuse this type."]
-            pub const TEXT_LAX: bool = false;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or under `lax`."]
+            #[doc = r" `len`."]
             pub const TEXT_LENGTH: (usize, usize) = (0, usize::MAX);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or under"]
-            #[doc = r" `lax`."]
+            #[doc = r" every character without character constraints."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 0u8;
@@ -9970,7 +9940,7 @@ fn main() {
         "IntervalMs: text not a u32 or value not in 200..=60000",
     );
 
-    // At `panic_at = nothing`, a missing result is `Arithmetic`.
+    // Under the `checked` profile, a missing result is `Arithmetic`.
     let full = Gauge::try_make(1000).unwrap();
     assert_eq!((full + full).err(), Some(GaugeError::Invalid(2000)));
     let quotient = full / Gauge::try_make(0).unwrap();

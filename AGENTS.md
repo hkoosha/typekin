@@ -177,13 +177,12 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   error's `Display` and typekin's Serde rejection append it, and the literal macro appends the literal's tokens
   (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never contain `'`, `"`, or a backtick (text set
   members excepted); a `noun` or `message` holding one is rejected at the key. Proof failures at const evaluation
-  (`Within`, packed fit and `non_zero`) follow the same format
-  (`Byte not within Positive: value not in 1..: 0`). Typekin's internal invariant messages (`typekin … violated`) stay
-  as they are.
+  (`Within`, packed fit and `non_zero`) follow the same format (`Byte not within Positive: value not in 1..: 0`).
+  Typekin's internal invariant messages (`typekin … violated`) stay as they are.
 - `error = ()` is the default. `error = Name` (integral, float, the fixed-profile entry points, `text`, `packed`,
   `duration`, `bytes`, bitflag's `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where there is
-  validation and `Arithmetic` under `checked` (variants follow the configuration), replacing `Raw` in
-  `try_make`, `try_map`, `try_of` and the friend `Make::try_make`, and `Option<Raw>` in operator results; a zero-sized
+  validation and `Arithmetic` under `checked` (variants follow the configuration), replacing `Raw` in `try_make`,
+  `try_map`, `try_of` and the friend `Make::try_make`, and `Option<Raw>` in operator results; a zero-sized
   `{Type}ParseError` as `FromStr::Err`; text's own `Name` is zero-sized, except beside a `valid = check -> Reason`
   callback (`fn(&str) -> Result<(), Reason>`, `Reason: Display`), declarative constraints, or `parsed`: then an enum of
   what failed (`Length`, `Chars`/`Forbid`/`Case` with the character and its offset, `Parse(T::Err)`, `Invalid` beside a
@@ -229,9 +228,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `Within` friends (`_(Source) -> Within`, `domain::within`) construct without validation once a proof shows every
   source value in the target's domain. Every integral wrapper, bitflag value types included, publishes documented public
   items for these proofs (ADR 0058: `WITHIN_RAW`, per-width `WITHIN_FORM` or `WITHIN_NO_FORM` why it has none, an 8-bit
-  `WITHIN_TABLE`, and `within_read`; all of the API domain `domain`, never `refine`) and reads the raw
-  value through `raw()`; floats publish none, and no flag withdraws them (ADR 0066). A target proves each wrapper source
-  in an associated constant rustc evaluates: the source's table against the target's own validation when both are
+  `WITHIN_TABLE`, and `within_read`; all of the API domain `domain`, never `refine`) and reads the raw value through
+  `raw()`; floats publish none, and no flag withdraws them (ADR 0066). A target proves each wrapper source in an
+  associated constant rustc evaluates: the source's table against the target's own validation when both are
   const-callable, else the two forms with the shared subset check. Non-generic targets force it during `cargo check`;
   generic ones in the friend's conversion, so where it is instantiated. Primitive sources are decided at expansion. A
   friend that is no typekin type proves itself through one it converts into: `_(Foo) via Bar -> Within` converts with
@@ -350,24 +349,23 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   standard trait only where the family's `ITEM_ATTRS` row names the flag of typekin's own and that flag is off
   (`without = clone` beside `#[derive(Clone)]`). Anything else, a `#[repr]` or another macro's attribute or derive
   included, is an error: it could reshape the type or build it without validation.
-- `packed` (hidden, exporting the record and its values struct) takes a non-generic named-field
-  struct and an unsigned fixed-width `repr` (no `usize`). Fields are typed: `bool` takes one bit, a primitive integer
-  exactly its width, and a typekin integer type (integral wrapper, bitflag value, packed record) any window that
-  provably holds it. Windows are proven, never masked: each wrapper field gets a constant rustc evaluates during
-  `cargo check` that its raw type is at least as wide as the window and, when wider, that its published form (or 8-bit
-  table) lies in the window's range (signed raw types sign-extend on read). Unclaimed bits are zero, so the
-  representation is canonical and raw `Eq`/`Hash` are field equality. `make` and `with_*` never validate: they build
-  behind a `debug_assert!`, through the same safe storage path as every other constructor. Raw ingress (`try_make`,
-  Serde) validates through one generated callback: unclaimed bits, then each wrapper field's `try_make`. Getters
-  re-check through the field's `try_make` with an unreachable `Err`, which LLVM folds when the window implies validity.
-  `with = non_zero` is opt-in: validation also rejects zero, and a constant proves some field excludes zero, so `make`
-  cannot panic. Encodings are typekin built-ins (v1: natural only); no user codecs. Integral keys and flags are rejected
-  with "`packed` does not support `KEY`".
-- `duration` (ADR 0047; hidden) takes a non-generic tuple struct with one private `Duration` field and a
-  required `unit`; `domain` is in counts of that unit over `u64`. For `mins` and `hours` the domain may not admit a
-  count a `Duration` cannot hold, so `count * unit` never overflows. `try_make(Duration)` rejects a duration that is no
-  whole number of units (never rounding); `try_from_count(u64)` validates the count. With `error = Name`, `try_make`
-  returns `Name` and `try_from_count` a separate `{Type}CountError`, so neither `Result` grows. Arithmetic is opt-in
+- `packed` (hidden, exporting the record and its values struct) takes a non-generic named-field struct and an unsigned
+  fixed-width `repr` (no `usize`). Fields are typed: `bool` takes one bit, a primitive integer exactly its width, and a
+  typekin integer type (integral wrapper, bitflag value, packed record) any window that provably holds it. Windows are
+  proven, never masked: each wrapper field gets a constant rustc evaluates during `cargo check` that its raw type is at
+  least as wide as the window and, when wider, that its published form (or 8-bit table) lies in the window's range
+  (signed raw types sign-extend on read). Unclaimed bits are zero, so the representation is canonical and raw
+  `Eq`/`Hash` are field equality. `make` and `with_*` never validate: they build behind a `debug_assert!`, through the
+  same safe storage path as every other constructor. Raw ingress (`try_make`, Serde) validates through one generated
+  callback: unclaimed bits, then each wrapper field's `try_make`. Getters re-check through the field's `try_make` with
+  an unreachable `Err`, which LLVM folds when the window implies validity. `with = non_zero` is opt-in: validation also
+  rejects zero, and a constant proves some field excludes zero, so `make` cannot panic. Encodings are typekin built-ins
+  (v1: natural only); no user codecs. Integral keys and flags are rejected with "`packed` does not support `KEY`".
+- `duration` (ADR 0047; hidden) takes a non-generic tuple struct with one private `Duration` field and a required
+  `unit`; `domain` is in counts of that unit over `u64`. For `mins` and `hours` the domain may not admit a count a
+  `Duration` cannot hold, so `count * unit` never overflows. `try_make(Duration)` rejects a duration that is no whole
+  number of units (never rounding); `try_from_count(u64)` validates the count. With `error = Name`, `try_make` returns
+  `Name` and `try_from_count` a separate `{Type}CountError`, so neither `Result` grows. Arithmetic is opt-in
   (`math_add`, `math_sub`, `math_mul`, `math_div`): checked, then validated, with `checked_*` forms. Serde writes the
   count; `with = serde` also emits the `{type}_serde` module (and its `option` submodule) beside the type for plain
   `Duration` fields. A written domain publishes `MIN`, `MAX` (the durations of its least and greatest count), and
@@ -375,28 +373,27 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   they publish nothing without one), and `from_count_clamped` (`konst_value`, no flag) clamps a count into a domain that
   is one interval behind a `debug_assert!`: without a domain into the implicit bound, or every count; a domain with
   holes has none.
-- `bytes` (ADR 0048; hidden) takes a non-generic tuple struct with one `[u8; N]` field;
-  `fmt = hex_lower | hex_upper` chooses what `Debug`, `Display`, and human-readable Serde write, and reading accepts
-  either case. Without `valid`, `from_bytes` is infallible; with it, `try_from_bytes` and every ingress (`FromStr`,
-  Serde) run the callbacks. `Display` and `FromStr` never allocate. With `error = Name`, the constructors' error holds
-  only the rejected bytes; parsing's context (length, digit) lives in `{Type}ParseError`, or in `Name` itself where
-  there is no `valid`.
+- `bytes` (ADR 0048; hidden) takes a non-generic tuple struct with one `[u8; N]` field; `fmt = hex_lower | hex_upper`
+  chooses what `Debug`, `Display`, and human-readable Serde write, and reading accepts either case. Without `valid`,
+  `from_bytes` is infallible; with it, `try_from_bytes` and every ingress (`FromStr`, Serde) run the callbacks.
+  `Display` and `FromStr` never allocate. With `error = Name`, the constructors' error holds only the rejected bytes;
+  parsing's context (length, digit) lives in `{Type}ParseError`, or in `Name` itself where there is no `valid`.
 
 ### Make ownership and capability explicit
 
 - Friend conversions consume the friend and return the relation by value. Do not restore blanket forwarding through `&T`
   or `&mut T`. Friendship is an infallible contract; use Rust's `TryFrom`/`TryInto` for expected rejection.
-- Every type with `Make` friends has `try_of`, and the friend `Make` trait `try_make`, with and without `checked`
-  (ADR 0052), reporting what the type's `try_make` reports; without it they sit beside `of` and `make`. The shared
-  protocol emitter owns both (`Construction::reporting`: `_or_err` instead of `make`, or a reporting constructor beside
-  it; `TryMakeWith` per friend: the target's, a `typekin` friend's own so implied checks stay skipped, or `Ok` of a
-  `Within` friend's `make`). `of` and `try_of` always exist, except on a packed record's core (`Cfg::without_of`).
+- Every type with `Make` friends has `try_of`, and the friend `Make` trait `try_make`, with and without `checked` (ADR
+  0052), reporting what the type's `try_make` reports; without it they sit beside `of` and `make`. The shared protocol
+  emitter owns both (`Construction::reporting`: `_or_err` instead of `make`, or a reporting constructor beside it;
+  `TryMakeWith` per friend: the target's, a `typekin` friend's own so implied checks stay skipped, or `Ok` of a `Within`
+  friend's `make`). `of` and `try_of` always exist, except on a packed record's core (`Cfg::without_of`).
 - Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, `Within`, and `Rescale`, and the `typekin` marker.
   `Math` implies `Make` and `Bit`, `Bit` implies `Make`, and `Rel` enables comparisons with `Copy` friends. `Within`
-  implies `Make` and changes how `Make` constructs; it has a protocol trait only under `checked`, where it keeps
-  `of`. It converts through the source's raw value (a `via` friend through its `via` type's, after `Into`), so an
-  explicit conversion beside it is an error; so does `Rescale`, whose own trait's `make` rescales instead of using the
-  seal conversion.
+  implies `Make` and changes how `Make` constructs; it has a protocol trait only under `checked`, where it keeps `of`.
+  It converts through the source's raw value (a `via` friend through its `via` type's, after `Into`), so an explicit
+  conversion beside it is an error; so does `Rescale`, whose own trait's `make` rescales instead of using the seal
+  conversion.
 - The wrapper's own primitive is a friend without being declared (ADR 0066): `Cfg::primitive`, `Math`, `Bit` (integers),
   and `Rel` by default, each profile's `ProfileSpec::primitive` replacing it (`Rel` under `limit`, nothing under the
   other restricted profiles), plus `Make` for an unvalidated wrapper (and every primitive that casts into it safely);
@@ -432,8 +429,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   selected arithmetic policy; `nominal` keeps only identity (construction, `raw()`, `Eq`, `Hash`). Fixed-profile entry
   points do not accept `profile`. `circular` always has `precedes`; `delta` never does. Which operators, `map`, the
   counter API, and the clamping constructors exist is the profiles' alone (ADR 0068): their flags are preset flags
-  (`FlagRow::preset_on`/`preset_off`), which `with`/`without` cannot name, and a profile in a list only turns presets
-  on or off, so a later profile never brings back an operator an earlier one removed.
+  (`FlagRow::preset_on`/`preset_off`), which `with`/`without` cannot name, and a profile in a list only turns presets on
+  or off, so a later profile never brings back an operator an earlier one removed.
 - `saturating` (ADR 0055; integers only) saturates `+`, `-`, `*`, `/`, their assignments, and `Neg` at the accepted
   domain's bounds: `Maker::compute` writes the primitive's `saturating_*`, then a clamp to the hull per pointer width
   (`Maker::saturation`, `clamped_to_domain`; the test of an end that is the raw type's own is left out), and the result
@@ -441,8 +438,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   divisor may be 0 (a same-type divisor of a domain without 0 may not), which fails as division does. The accepted
   domain must be one interval at every width without `valid` callbacks (an error at the first callback, else the
   domain). Its preset turns off `%` and the bitwise operators (`UNSATURATED`), and what `sequential` turns off besides
-  (`SATURATING_OFF`). `checked_*` forms keep core's checked arithmetic and validate;
-  `Step` (`with = nightly`) stops at the raw type's ends.
+  (`SATURATING_OFF`). `checked_*` forms keep core's checked arithmetic and validate; `Step` (the `step` profile) stops
+  at the domain's ends.
 - `counter` is `sequential` without `+`, `-`, and `Neg`, and its preset turns on the counter API (`COUNTER`: `FIRST`,
   `next`, `saturating_next`, `checked_next`; preset flags no `with` names), in a profile list beside the others;
   circular profiles turn it off. `FIRST` is the least value of the validation's `Within` form at each pointer width,
@@ -484,22 +481,22 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   is `const` exactly when its operator is.
 - `produce = callback(_) -> Type` calls the callback once on the operation's raw result (`fn(Raw) -> Type`), computed
   with the slot's arithmetic but never validated as `Self`: a point's difference is not a position, so only the target
-  validates. Under `checked` it fails only where there is no result. `produce = P`, the wrapper's own primitive,
-  outputs that raw result without a callback (a different primitive is an error); no profile defaults to it. A
-  non-`Self` output disables incompatible assignment operators.
-- The `checked` profile (ADR 0072, amending ADR 0061) sets the internal `PanicAt::Nothing`: generated
-  code may then panic on nothing. It selects no arithmetic and combines with any profile in either order; bitflag's
-  `integral = [..]` and `version` take no profile, so they have no checked form. Under it: operators output `Result<T,
-  Option<Raw>>` (`error = Name`: `Result<T, Name>`) through the private `_or_err(Option<Raw>)` (`Some(raw)` invalid,
-  `None` no result); `Maker::compute` checks every failure (`sequential` and `int` overflow, division by zero, `MIN /
-  -1`), so the type's generated API cannot panic. Every operation result is validated (no closure proofs, no `_proven`,
-  no `_or_panic` on validated types), except a `saturating` one, which is never invalid (above). A function never
-  changes its signature with `checked`: one that would have to panic is omitted (`translate` returns `None`: `of` over
-  every friend, leaving `try_of`, which every type has; `map`, assignments, validated `core_*` and `float_math`
-  forwards, `ilog*` where division is checked), and `Sum`/`Product` are impls on the `Result`. A `Within` friend's
-  `make` cannot fail (a `via` friend's included), so `of` stays for them: the protocol then declares a `Within` trait
-  whose `make` builds through `_within`, while `Make` has `try_make` alone. Explicit assignments, `proven`/`prove`, and
-  `float_math` are errors.
+  validates. Under `checked` it fails only where there is no result. `produce = P`, the wrapper's own primitive, outputs
+  that raw result without a callback (a different primitive is an error); no profile defaults to it. A non-`Self` output
+  disables incompatible assignment operators.
+- The `checked` profile (ADR 0072, amending ADR 0061) sets the internal `PanicAt::Nothing`: generated code may then
+  panic on nothing. It selects no arithmetic and combines with any profile in either order; bitflag's `integral = [..]`
+  and `version` take no profile, so they have no checked form. Under it: operators output `Result<T, Option<Raw>>`
+  (`error = Name`: `Result<T, Name>`) through the private `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no
+  result); `Maker::compute` checks every failure (`sequential` and `int` overflow, division by zero, `MIN / -1`), so the
+  type's generated API cannot panic. Every operation result is validated (no closure proofs, no `_proven`, no
+  `_or_panic` on validated types), except a `saturating` one, which is never invalid (above). A function never changes
+  its signature with `checked`: one that would have to panic is omitted (`translate` returns `None`: `of` over every
+  friend, leaving `try_of`, which every type has; `map`, assignments, validated `core_*` and `float_math` forwards,
+  `ilog*` where division is checked), and `Sum`/`Product` are impls on the `Result`. A `Within` friend's `make` cannot
+  fail (a `via` friend's included), so `of` stays for them: the protocol then declares a `Within` trait whose `make`
+  builds through `_within`, while `Make` has `try_make` alone. Explicit assignments, `proven`/`prove`, and `float_math`
+  are errors.
 - Typekin's validation runs in every build; rustc's own checks stay rustc's: overflow and shifts past the bit width
   follow Cargo's `overflow-checks`, and `/ 0`, `MIN / -1`, and text index errors panic in every build with rustc's or
   `String`'s message. No key changes who checks (ADR 0071); the `checked` profile reports every failure as `Err`.
@@ -512,21 +509,21 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   zero), never enum. `enum` asks for enum storage (also under `deny`, up to 4096 values). `narrow` (changes `size_of`)
   stores the narrowest primitive of the same signedness holding the hull; it is rejected on bitflag values. `niche` (ADR
   0034) stores a domain that admits 0 and excludes a value at every pointer width in `NonZero` with an excluded value
-  moved onto 0 (`!raw` for unsigned `MAX` or signed `-1`, `raw ^ MIN` for signed `MIN`, else `raw.wrapping_sub(e)`, per
-  pointer width where that differs); reads decode and writes encode only in `StoragePlan`. `pattern` (U6) stores
-  `core::pat::pattern_type!(raw is lo..=hi)` over the hull (same at every width, any size); it needs `with = nightly`,
-  `unsafe_code = allow`, and the caller's `#![feature(pattern_types)]`, typekin writes its `Copy`/`Clone` and `==` by
-  hand (no structural `PartialEq`), and bitflag values reject it. Rewritten storage (enum, narrow, niche, pattern,
-  `Wrapping`) requires a private field and `raw()` still exposes the primitive; enum, narrow, niche, and pattern storage
-  also reject `Wrapping` storage and `AsRef<raw>` (an explicit `with = as_ref` beside them, automatic enum storage
-  included, is an error naming `storage = default`); `NonZero` storage has `AsRef<raw>` only under `unsafe_code = allow`
-  (U7; requesting it under `deny` is an error). `without = non_zero` suppresses the `NonZero` choice, not the declared
-  domain's validation.
+  moved onto 0 (`!raw` for unsigned `MAX` or signed `-1`, `raw ^ MIN` for signed `MIN`, else
+  `raw.wrapping_sub(e)`, per pointer width where that differs); reads decode and writes encode only in
+  `StoragePlan`. `pattern` (U6) stores `core::pat::pattern_type!(raw is lo..=hi)` over the hull (same at every
+  width, any size); it needs `with = nightly`, `unsafe_code = allow`, and the caller's
+  `#![feature(pattern_types)]`, typekin writes its `Copy`/`Clone` and `==` by hand (no structural `PartialEq`),
+  and bitflag values reject it. Rewritten storage (enum, narrow, niche, pattern, `Wrapping`) requires a private
+  field and `raw()` still exposes the primitive; enum, narrow, niche, and pattern storage also reject `Wrapping`
+  storage and `AsRef<raw>` (an explicit `with = as_ref` beside them, automatic enum storage included, is an error
+  naming `storage = default`); `NonZero` storage has `AsRef<raw>` only under `unsafe_code = allow` (U7; requesting
+  it under `deny` is an error). `without = non_zero` suppresses the `NonZero` choice, not the declared domain's
+  validation.
 - Floats accept only the `int` and `point` profiles and reject integer-only flags (`bit_access`, `core_int`,
-  `core_ascii`, bitwise operators, binary/octal/hex formatting, `non_zero`, `proven`, `max_proof_budget`;
-  `storage` other than `default`). `point` dispatches on its field's type. Float-only flags (`core_float`, `float_math`,
-  `sum`, `product`, and the key `math`) are rejected on integers; `fmt_exp_lower`/`fmt_exp_upper` are opt-in
-  for integers.
+  `core_ascii`, bitwise operators, binary/octal/hex formatting, `non_zero`, `proven`, `max_proof_budget`; `storage`
+  other than `default`). `point` dispatches on its field's type. Float-only flags (`core_float`, `float_math`, `sum`,
+  `product`, and the key `math`) are rejected on integers; `fmt_exp_lower`/`fmt_exp_upper` are opt-in for integers.
 - Float-to-integer `try_into_*` use the `as` round trip alone when the target's `MAX` is exact in the float and add
   `r < 2^bits` otherwise (per pointer width for `usize`/`isize`); `as` alone would saturate or round. Integer-to-float
   conversions are `into_*` where every value is exact and otherwise `try_into_*` with the round trip plus `t < 2^bits`,
@@ -546,9 +543,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `_or_panic`. The proof is structural per atom and must stay conservative.
 - Bitflag takes a non-generic enum with unit variants; its numeric representation is the required `repr = Type`, and a
   `#[repr(..)]` on the enum is an error (typekin writes it).
-- Bitflag's nested integral configuration uses only the default profile and rejects non-`Self` output, nested trees,
-  and nonzero storage. Its declared domain must include zero. `from_bits` and `from_bits_truncate` first
-  validate the retained input and may panic before rejecting or truncating bits.
+- Bitflag's nested integral configuration uses only the default profile and rejects non-`Self` output, nested trees, and
+  nonzero storage. Its declared domain must include zero. `from_bits` and `from_bits_truncate` first validate the
+  retained input and may panic before rejecting or truncating bits.
 - Bitflag text uses an allocation-free retain grammar: names separated by ` | ` and hexadecimal unknown bits round-trip
   subject to nested validation.
 
@@ -604,15 +601,18 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   text's `try_make` by `konst_try_make`), while `nightly` enables supported owned operations; an owner turns off what it
   cannot make `const` (`TextOwner::allows`).
 - Bitflag forwards its `konst` to its generated integral value; nested `integral = [konst = ...]` is rejected.
-- `math = core | std` selects float domain functions and the `float_math` API: `std` calls inherent methods; `with =
-  nightly` selects `::core::fNN::math` instead (no_std, `core_float_math`; `MathProvider::Nightly`, which no `math`
-  names) and turns `float_math` on, and `math` beside it is an error. `rust-version` is 1.97, the oldest stable that
-  compiles the default integral output; float constness (rounding family and `mul_add` const, `sqrt` and friends not)
-  follows it.
-- `with = nightly` (ADR 0073) turns on every nightly-only item that is no constness; `konst = nightly` stays separate.
-  It emits unstable `Step` (the preset flag `range`, even with `konst = none`) where a step cannot fail: an unvalidated,
-  non-circular integer, not under `checked` with checked or primitive arithmetic; elsewhere it adds no `Step`. It also
-  selects `::core::fNN::math` for floats and permits `storage = pattern`.
+- `math = core | std` selects float domain functions and the `float_math` API: `std` calls inherent methods;
+  `with = nightly` selects `::core::fNN::math` instead (no_std, `core_float_math`; `MathProvider::Nightly`, which no
+  `math` names) and turns `float_math` on, and `math` beside it is an error. `rust-version` is 1.97, the oldest stable
+  that compiles the default integral output; float constness (rounding family and `mul_add` const, `sqrt` and friends
+  not) follows it.
+- `with = nightly` (ADR 0073) permits every nightly-only item that is no constness; `konst = nightly` stays separate.
+  The `step` profile (a modifier like `checked`; it needs `with = nightly`) emits unstable `Step` (the preset flag
+  `range`, even with `konst = none`), and nothing else does. `Cfg::settle_step` rejects it beside a circular profile,
+  callbacks, or `checked` where a step can fail, and on floats; `Maker::plan_step` where the accepted domain is not one
+  interval at every pointer width. Over a domain, `forward_checked` validates (`None` past it), `forward_overflowing`
+  clamps to the hull with the flag set (`Step`'s fold invariant), and `forward` fails as the profile's arithmetic does
+  (`saturating` clamps). It also selects `::core::fNN::math` for floats and permits `storage = pattern`.
 - Typekin never drops `const` because of what validation calls: only `konst` decides (`read` by whether there are
   callbacks, never by what they do), and rustc reports a non-const call. The validating helper `_or_panic` is `const`
   iff a const item consumes it (`konst = nightly`, `next`, or bitflag's named values); unvalidated helpers stay `const`,
@@ -651,9 +651,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   holds (`CoreFloatUnordered` without `Ord`, `FloatMathStd` under `math = std`), and float math needs the runtime's
   `std` feature on stable (`rt_std`) or its `nightly` module, which reads `::core::fNN::math`.
 - Text of every owner implements `Text` (its field as `as_str`; no runtime feature), and a `String` text also
-  `TextString` (its field as `as_string`) and `TextEdit` from the runtime's
-  `alloc` feature (`rt_alloc`); `try_construct` is `try_make`'s body, so the edits validate as the inline ones do.
-  `konst_rt` is off for owners whose reads or destructor are not `const` (`Box<str>`, `Arc<str>`).
+  `TextString` (its field as `as_string`) and `TextEdit` from the runtime's `alloc` feature (`rt_alloc`);
+  `try_construct` is `try_make`'s body, so the edits validate as the inline ones do. `konst_rt` is off for owners whose
+  reads or destructor are not `const` (`Box<str>`, `Arc<str>`).
 - A duration implements `UnitDuration` (every `checked_*` form; its operators stay generated) and bytes `HexBytes<N>`
   (the hex codec of `rt::hex` replaces the private helpers); their constructors and accessors stay inherent.
 - `Bounded` (`MIN`, `MAX`, `DOMAIN`; ADR 0054) is implemented wherever the inherent constants are published (integral,

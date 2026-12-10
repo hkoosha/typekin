@@ -42,10 +42,12 @@ use crate::zmachinery::zz_lib::{
 };
 use crate::zmachinery::zz_runner::Merged;
 use crate::zmachinery::zz_values::{
+    Int,
     Num,
     OPS,
     OpKind,
     OpSpec,
+    Width,
     pointer_width_cfg,
 };
 
@@ -121,18 +123,43 @@ impl Maker {
             .merged();
     }
 
+    /// The hull of a validated `step` type at each pointer width: its
+    /// accepted domain must be one interval at every width, so the raw
+    /// steps between two valid values are all valid and the primitive's
+    /// `steps_between` counts them.
+    pub(crate) fn plan_step(
+        &self
+    ) -> syn::Result<Option<[(Int, Int); Width::COUNT]>> {
+        let validation = &self.ctx.cfg.validation;
+        if !self.ctx.cfg.flags.has(IntegralFlag::Range)
+            || !validation.has_validation()
+        {
+            return Ok(None);
+        }
+        return match self.interval_hulls() {
+            Ok(hulls) => Ok(Some(hulls)),
+            Err(cause) => validation.fail_at(format!(
+                "the `step` profile steps through a domain that is one \
+                interval at every pointer width, but {cause}"
+            )),
+        };
+    }
+
     /// `Step`, whose methods step the raw value by a count.
     pub(crate) fn make_range(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Range) {
             return TokenStream::new();
         }
+        let hulls = self.step_hulls;
 
         let el = &self.el;
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Iterator]);
         let start = self.storage.extract(quote! { start.0 });
         let end = self.storage.extract(quote! { end.0 });
-        let (Some(forward), Some(backward)) =
-            (self.step_direction(true), self.step_direction(false))
+        let (Some(forward), Some(backward)) = (
+            self.step_direction(true, hulls.as_ref()),
+            self.step_direction(false, hulls.as_ref()),
+        )
         else {
             return TokenStream::new();
         };
@@ -162,9 +189,13 @@ impl Maker {
     /// each a step by a count: the checked and overflowing ones, then the
     /// one that overflows as the profile's arithmetic does. `Step` fixes
     /// their outputs: `None` where a step could fail and may not panic.
+    /// With the hulls of a validated domain, the checked step is `None`
+    /// past the domain, and the overflowing one stops at its end there,
+    /// as saturating steps do, which keeps `Step`'s fold invariant.
     fn step_direction(
         &self,
         forward: bool,
+        hulls: Option<&[(Int, Int); Width::COUNT]>,
     ) -> Option<TokenStream> {
         let panic_at = self.ctx.cfg.wide.panic_at;
         let direction = match forward {
@@ -180,22 +211,91 @@ impl Maker {
             direction: &plain,
             forward,
         });
-        let translation = translate(stepped.fails, panic_at, true)?;
         let fixed_translation = translate(fixed.fails, panic_at, true)?;
-        let constructed =
-            self.constructed(stepped.fails, translation, quote! { value });
         let fixed_constructed =
             self.constructed(fixed.fails, fixed_translation, quote! { value });
         let track = |panics| FnAttrs::of(panics, Output::Unmarked).track_caller;
-        let track_caller =
-            track(self.form_panics(stepped.panics, stepped.fails, translation));
         let fixed_track_caller = track(self.form_panics(
             fixed.panics,
             fixed.fails,
             fixed_translation,
         ));
-        let (stepped, wrapped, fixed) =
-            (stepped.tokens, wrapped.tokens, fixed.tokens);
+        let (checked_body, overflowing_body, track_caller) = match hulls {
+            Some(hulls) => {
+                let el = &self.el;
+                let wrapped = wrapped.tokens;
+                let end = match forward {
+                    true => quote! { #el::MAX },
+                    false => quote! { #el::MIN },
+                };
+                let stepped = stepped.tokens;
+                let valid = self.construction(
+                    quote! { value },
+                    Check::Validate,
+                    OnInvalid::None,
+                );
+                let clamped = self.clamped_into(
+                    hulls,
+                    quote! {
+                        if overflowed {
+                            #end
+                        }
+                        else {
+                            value
+                        }
+                    },
+                );
+                let built = self.construction_paired(
+                    quote! { raw },
+                    quote! { overflowed || raw != value },
+                );
+                let checked_body = quote! {
+                    let ::core::option::Option::Some(value) = #stepped
+                    else {
+                        return ::core::option::Option::None;
+                    };
+                    #valid
+                };
+                let overflowing_body = quote! {
+                    let (value, overflowed) = #wrapped;
+                    let raw = #clamped;
+                    #built
+                };
+                let panics = self.form_panics(false, true, Translation::Pass);
+                (checked_body, overflowing_body, track(panics))
+            }
+            None => {
+                let translation = translate(stepped.fails, panic_at, true)?;
+                let constructed = self.constructed(
+                    stepped.fails,
+                    translation,
+                    quote! { value },
+                );
+                let panics = self.form_panics(
+                    stepped.panics,
+                    stepped.fails,
+                    translation,
+                );
+                let stepped = stepped.tokens;
+                let wrapped = wrapped.tokens;
+                let checked_body = quote! {
+                    return match #stepped {
+                        ::core::option::Option::Some(value) => {
+                            ::core::option::Option::Some(#constructed)
+                        }
+                        ::core::option::Option::None => {
+                            ::core::option::Option::None
+                        }
+                    };
+                };
+                let overflowing_body = quote! {
+                    let (value, overflowed) = #wrapped;
+                    return (#constructed, overflowed);
+                };
+                (checked_body, overflowing_body, track(panics))
+            }
+        };
+        let fixed = fixed.tokens;
 
         return Some(quote! {
             #[inline(always)]
@@ -204,14 +304,7 @@ impl Maker {
                 start: Self,
                 count: usize,
             ) -> ::core::option::Option<Self> {
-                return match #stepped {
-                    ::core::option::Option::Some(value) => {
-                        ::core::option::Option::Some(#constructed)
-                    }
-                    ::core::option::Option::None => {
-                        ::core::option::Option::None
-                    }
-                };
+                #checked_body
             }
 
             #[inline(always)]
@@ -220,8 +313,7 @@ impl Maker {
                 start: Self,
                 count: usize,
             ) -> (Self, bool) {
-                let (value, overflowed) = #wrapped;
-                return (#constructed, overflowed);
+                #overflowing_body
             }
 
             #[inline(always)]

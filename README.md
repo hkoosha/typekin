@@ -10,8 +10,8 @@ expected, Rust's `TryFrom` or `TryInto` is likely better suited.
 
 The generated code adds no runtime dependencies. Optimized assembly comparisons for covered integral and float
 operations verify that wrapper code matches primitive equivalents after inlining. The annotated type is re-exported
-where it is declared, so additional inherent implementations and derives remain available (see
-[Hiding](#hiding)). Currently, Typekin provides:
+where it is declared, so additional inherent implementations and derives remain available (see [Hiding](#hiding)).
+Currently, Typekin provides:
 
 - friendship protocols for capability-gated construction and operations;
 - integer newtypes with validation and generated conversions, mathematical operations, and bitwise operations;
@@ -266,8 +266,8 @@ LLVM the domain with `unsafe` (`assert_unchecked` on reads, `NonZero::new_unchec
 operations, `transmute` into enum storage). Each fact is `debug_assert!`ed first. The catch: a value outside its domain,
 which only your own `unsafe` code (`transmute`, FFI, `bytemuck`) can build, is undefined behavior at its first read or
 construction instead of an invalid but defined value. `unsafe_code = deny` restores fully safe generated code. Floats,
-text, and packed records reject the key.
-rustc does not lint `unsafe` from an external proc macro, so a `#![forbid(unsafe_code)]` crate still compiles.
+text, and packed records reject the key. rustc does not lint `unsafe` from an external proc macro, so a
+`#![forbid(unsafe_code)]` crate still compiles.
 
 ## Friendship
 
@@ -302,9 +302,9 @@ fn main() {
 ```
 
 The source's domain is trusted: a source value that user `unsafe` code built outside it is not checked again, and under
-`unsafe_code = allow` it is undefined behavior. Primitive sources are errors. For text,
-`typekin _(Source) -> Make` converts through `Source::into_inner` and skips validation when every literal of the
-source's `domain` is in the target's; a target with `valid` callbacks always validates.
+`unsafe_code = allow` it is undefined behavior. Primitive sources are errors. For text, `typekin _(Source) -> Make`
+converts through `Source::into_inner` and skips validation when every literal of the source's `domain` is in the
+target's; a target with `valid` callbacks always validates.
 
 Standalone `friends` generates `Self::of` for the relationship and every declared friend; targets provide
 `fn of_parts(relation) -> Self`, and `scope` controls where the generated protocol is placed. It has no generated
@@ -332,19 +332,19 @@ pub struct Byte(u16);
 ```
 
 Sources are integral wrappers, bitflag value types, packed records, or primitive integers. Wrappers publish documented
-constants for the proof (`WITHIN_RAW`, `WITHIN_FORM`, `WITHIN_NO_FORM`, `WITHIN_TABLE`, and
-`within_read`), and the proof reads the value through `raw()`, which every wrapper has. `Within` converts through the
-raw value, so it takes no explicit conversion. It is the `typekin` marker plus the requirement that nothing is left to
-check. `valid` callbacks are opaque to the proof except for 8-bit sources, whose validation table rustc checks against
-the target's own validation. Generic targets prove where they are instantiated, so `cargo build`, not `cargo check`,
-reports their failures.
+constants for the proof (`WITHIN_RAW`, `WITHIN_FORM`, `WITHIN_NO_FORM`, `WITHIN_TABLE`, and `within_read`), and the
+proof reads the value through `raw()`, which every wrapper has. `Within` converts through the raw value, so it takes no
+explicit conversion. It is the `typekin` marker plus the requirement that nothing is left to check. `valid` callbacks
+are opaque to the proof except for 8-bit sources, whose validation table rustc checks against the target's own
+validation. Generic targets prove where they are instantiated, so `cargo build`, not `cargo check`, reports their
+failures.
 
 ## Hiding
 
-`integral` (and its profile entry points), `float`, `text`, `bitflag`, and `packed` place the annotated type
-and everything generated for it in a private module and re-export the type (and a bitflag's value type or a packed
-record's values struct) where the macro was written. The tuple constructor and a private value field are then
-unreachable even from the defining module, so the only ways in are the generated, validating constructors.
+`integral` (and its profile entry points), `float`, `text`, `bitflag`, and `packed` place the annotated type and
+everything generated for it in a private module and re-export the type (and a bitflag's value type or a packed record's
+values struct) where the macro was written. The tuple constructor and a private value field are then unreachable even
+from the defining module, so the only ways in are the generated, validating constructors.
 
 ```rust
 #[typekin::integral(domain = 1..=1023)]
@@ -435,8 +435,8 @@ An unvalidated integral has raw `make`. Configuring `domain` or `valid` suppress
 listed values (`{5}`, `{1, 3, 7}`), multiples (`mul(3)`), predicates (`is_power_of_two`, `is_positive`, `is_negative`),
 and the values for which a pure integer function lies in a set (`abs in ..=1000`, `count_ones in {1}`,
 `rem_euclid(16) in {3}`, `ilog2 in 3..=5`) or outside it (`abs !in ..=1000`). Zero has no `ilog2`: it is in no
-`ilog2 in S` and in every `ilog2 !in S`. Combine them with `!` (complement), `&` (intersection), `|`
-(union), and parentheses. One precedence rule applies: `&` binds tighter than `|`, as in Rust, so `..5 | 10.. & ..20` is
+`ilog2 in S` and in every `ilog2 !in S`. Combine them with `!` (complement), `&` (intersection), `|` (union), and
+parentheses. One precedence rule applies: `&` binds tighter than `|`, as in Rust, so `..5 | 10.. & ..20` is
 `..5 | (10.. & ..20)`. Wherever else two readings are possible, the domain is rejected and asks for parentheses: an `in`
 set is never followed by `|` or `&` (`abs in (..5 | 10..)` or `(abs in ..5) | 10..`, not `abs in ..5 | 10..`). `!` takes
 the set right after it, so `!1..5` needs no parentheses. A function's set is excluded with `!in`; a leading `!`, as in
@@ -470,11 +470,10 @@ When the domain excludes zero, the generated private field uses the matching `co
 
 A private validated field whose domain hull holds at most 256 values at every pointer width, narrower than the raw type,
 is stored as a generated `__{Type}Storage` enum by default, so rustc knows the range; `size_of` is unchanged.
-`without = enum_storage` turns it off. Under `unsafe_code = deny` it is off unless
-`with = enum_storage` asks for it (then up to 4096 values), and an explicit `with = as_ref` keeps the primitive. Bitflag
-value types take it only on request. `with = narrow_storage` instead stores the narrowest primitive of the same
-signedness that holds the hull, which changes `size_of`; bitflag values reject it. `raw()` always returns the declared
-primitive.
+`without = enum_storage` turns it off. Under `unsafe_code = deny` it is off unless `with = enum_storage` asks for it
+(then up to 4096 values), and an explicit `with = as_ref` keeps the primitive. Bitflag value types take it only on
+request. `with = narrow_storage` instead stores the narrowest primitive of the same signedness that holds the hull,
+which changes `size_of`; bitflag values reject it. `raw()` always returns the declared primitive.
 
 ```rust
 #[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
@@ -486,16 +485,19 @@ fn main() {
 }
 ```
 
-`with = nightly` turns on every nightly-only item that is not constness: `core::iter::Step`, so ordinary wrapper ranges
-iterate values (the crate needs `#![feature(step_trait)]`), `storage = pattern`, and for floats `core::fNN::math`.
-`konst = nightly` stays separate and also makes the `Step` implementation const. `Step` cannot represent validation
-holes or report overflow, so a type with `domain`, `valid`, `non_zero`, a circular profile, or a `checked` step that can
-overflow gets no `Step`.
+`with = nightly` permits every nightly-only item that is not constness: the `step` profile, `storage = pattern`, and for
+floats `core::fNN::math`. `konst = nightly` stays separate and also makes the `Step` implementation const. The `step`
+profile implements `core::iter::Step`, so ordinary wrapper ranges iterate values (the crate needs
+`#![feature(step_trait)]`); like `checked` it stands beside any other profile (`profile = [sequential, step]`). A domain
+must be one interval: a step past it is `None` from `forward_checked`, a panic from `forward` (a saturating type stops
+at the end), and the end with the overflow flag from `forward_overflowing`. `Step` cannot represent holes or report
+overflow, so `step` with a domain with holes, a `valid` callback, a circular profile, or a `checked` step that can fail
+is an error.
 
 ```rust
 #![feature(step_trait)]
 
-#[typekin::integral(konst = none, with = nightly)]
+#[typekin::integral(konst = none, profile = step, with = nightly)]
 struct Ordinal(u8);
 
 fn main() {
@@ -862,8 +864,8 @@ Every text has `raw()`: a `String`, `Box<str>`, or `Arc<str>` text lends its `&s
 `&'static str` by value (`const`, so it works in constants). `into_inner` gives up the owner.
 
 `try_insert`, `try_insert_str`, `try_replace_range`, `try_truncate`, and `try_remove` panic as `String`'s methods do on
-an index outside the text or inside a character. Text has no `unsafe_code` key;
-`typekin` text friends are described under [Friendship](#friends-with-a-typekin-domain).
+an index outside the text or inside a character. Text has no `unsafe_code` key; `typekin` text friends are described
+under [Friendship](#friends-with-a-typekin-domain).
 
 ```rust
 extern crate alloc;

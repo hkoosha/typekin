@@ -214,7 +214,7 @@ impl Maker {
                 let (tokens, panics) = self.step_or_panic(direction, forward);
                 Body {
                     tokens,
-                    fails: validated,
+                    fails: validated && self.saturation.is_none(),
                     panics,
                 }
             }
@@ -529,12 +529,12 @@ impl Maker {
                     true => quote! { #el::MAX },
                     false => quote! { #el::MIN },
                 };
-                let tokens = quote! {
+                let tokens = self.clamped_to_domain(quote! {
                     match #step::#checked(#start, count) {
                         ::core::option::Option::Some(value) => value,
                         ::core::option::Option::None => #end,
                     }
-                };
+                });
                 (tokens, false)
             }
             Arithmetic::Primitive => {

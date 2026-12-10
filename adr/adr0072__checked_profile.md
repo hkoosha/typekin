@@ -2,9 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-10
-- Related: `typekin-macros/src/integral/profile.rs` (`ProfileKind::Checked`, `ProfileSpec::checked`,
-  `Profile::checks`), `typekin-macros/src/integral/cfg.rs` (`Cfg::resolve`, `PanicAt`, `translate`,
-  `settle_panic_at`); amends ADR 0061
+- Related: `typekin-macros/src/integral/profile.rs` (`ProfileKind::Checked`, `ProfileSpec::checked`, `Profile::checks`),
+  `typekin-macros/src/integral/cfg.rs` (`Cfg::resolve`, `PanicAt`, `translate`, `settle_panic_at`); amends ADR 0061
 
 ## Context
 
@@ -26,8 +25,8 @@ operations exist and how they compute. The owner's decision: replace the key wit
 
 ## Consequences
 
-- A fixed-profile macro takes no `profile`, so a checked counter, limit, or saturating type is written with
-  `integral`: `#[typekin::integral(profile = [counter, checked])]`.
+- A fixed-profile macro takes no `profile`, so a checked counter, limit, or saturating type is written with `integral`:
+  `#[typekin::integral(profile = [counter, checked])]`.
 - Bitflag's `integral = [..]` (default profile only) and `version` (no profile) have no checked form; neither had a use
   for it.
 - `PanicAt` stays as the internal value every emitter reads; no code branches on the profile itself.

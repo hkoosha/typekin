@@ -43,6 +43,7 @@ use crate::integral::conv::{
     OperatorOutput,
     Produce,
 };
+use crate::integral::items::CLAMP_VIOLATED;
 use crate::integral::profile::Slot;
 use crate::integral::proof::{
     ProofMemo,
@@ -1694,6 +1695,9 @@ pub(crate) struct Maker {
     /// The hull saturating arithmetic clamps into at each pointer width;
     /// `None` where no slot saturates or there is no domain.
     pub(crate) saturation: Option<[(Int, Int); Width::COUNT]>,
+    /// The hull `Step` stops at at each pointer width; `None` without the
+    /// `step` profile or without a domain.
+    pub(crate) step_hulls: Option<[(Int, Int); Width::COUNT]>,
     /// The closure proofs already run.
     pub(crate) proofs: ProofMemo,
     /// The domain proofs read now (`Maker::on_api`).
@@ -1719,6 +1723,7 @@ impl Maker {
             within: Vec::new(),
             rescale: Vec::new(),
             saturation: None,
+            step_hulls: None,
             proofs: ProofMemo::default(),
             proving: Cell::default(),
         };
@@ -1729,6 +1734,7 @@ impl Maker {
         this.within = this.plan_within()?;
         this.rescale = this.plan_rescale()?;
         this.saturation = this.plan_saturation()?;
+        this.step_hulls = this.plan_step()?;
         this.check_typekin_targets()?;
 
         return Ok(this);
@@ -1995,6 +2001,24 @@ impl Maker {
     ) -> TokenStream {
         let validation = self.ctx.cfg.validation.emit(&raw);
         return self.construction_by(validation, raw, check, on_invalid);
+    }
+
+    /// `(Self, second)` from `raw`, a value clamped into the domain, built
+    /// as `make_clamped` builds it: checked only in debug builds.
+    pub(crate) fn construction_paired(
+        &self,
+        raw: TokenStream,
+        second: TokenStream,
+    ) -> TokenStream {
+        let force = self.refine_force();
+        let validation = self.ctx.cfg.validation.emit(&raw);
+        let built = self.construct_self(raw);
+        let body = validation.construct(
+            Check::DebugOnly(CLAMP_VIOLATED),
+            OnInvalid::Panic(CLAMP_VIOLATED.to_string()),
+            quote! { (#built, #second) },
+        );
+        return quote! { #force #body };
     }
 
     /// A constructor named `name` that a proof spares validation

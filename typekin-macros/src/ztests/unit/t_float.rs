@@ -967,7 +967,9 @@ mod tests {
         let error = config_error(input);
 
         assert!(
-            error.contains("float types support only the int and point"),
+            error.contains(
+                "float types support only the int, point, and checked"
+            ),
             "{error}"
         );
     }
@@ -977,7 +979,10 @@ mod tests {
         let input = "profile = delta";
         let error = config_error(input);
 
-        assert!(error.contains("only the int and point"), "{error}");
+        assert!(
+            error.contains("only the int, point, and checked"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -985,7 +990,10 @@ mod tests {
         let input = "profile = sequential";
         let error = config_error(input);
 
-        assert!(error.contains("only the int and point"), "{error}");
+        assert!(
+            error.contains("only the int, point, and checked"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -993,7 +1001,10 @@ mod tests {
         let input = "profile = wrapping";
         let error = config_error(input);
 
-        assert!(error.contains("only the int and point"), "{error}");
+        assert!(
+            error.contains("only the int, point, and checked"),
+            "{error}"
+        );
     }
 
     // -------------------------------------------------------------------------

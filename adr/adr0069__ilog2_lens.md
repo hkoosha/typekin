@@ -9,15 +9,15 @@
 ## Context
 
 The domain language has `is_power_of_two` and `count_ones in {1}` for powers of two, but no way to say "values of this
-magnitude", the binary-digit classes `2^k..2^(k + 1)`. The owner asked whether a `log2` could replace
-`is_power_of_two`; it cannot (no set of `ilog2` results is exactly the powers of two), but it is worth having beside it.
+magnitude", the binary-digit classes `2^k..2^(k + 1)`. The owner asked whether a `log2` could replace `is_power_of_two`;
+it cannot (no set of `ilog2` results is exactly the powers of two), but it is worth having beside it.
 
 ## Decision
 
 - `ilog2 in S` and `ilog2 !in S` are lens images over unsigned integers (signed is an error, as for `isqrt`). The lens
   result is `u32`.
-- Typing folds every `ilog2` atom into ranges of the value at each pointer width (`ilog2_preimage`): each result `k`
-  the atom accepts becomes `2^k..2^(k + 1)`, adjacent results merge, and no resolved node carries the lens. The emitted
+- Typing folds every `ilog2` atom into ranges of the value at each pointer width (`ilog2_preimage`): each result `k` the
+  atom accepts becomes `2^k..2^(k + 1)`, adjacent results merge, and no resolved node carries the lens. The emitted
   check is a range compare, never a call of `ilog2`, and the domain has an exact interval form, so closure and `Within`
   proofs, `MIN`/`MAX`, and clamping treat it as any interval union.
 - Zero has no `ilog2`. An atom holds for zero exactly when it is a complement (`!= k`, not a multiple), and a

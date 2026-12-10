@@ -483,14 +483,8 @@ mod __seq_point {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             pub const fn within_read(value: u32) -> Option<Self> {
@@ -1212,14 +1206,8 @@ mod __seq_offset {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             pub const fn within_read(value: i32) -> Option<Self> {
@@ -2914,14 +2902,8 @@ mod __wrapping_counter {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             pub const fn within_read(value: u32) -> Option<Self> {
@@ -6008,14 +5990,8 @@ mod __non_zero_serial {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]

@@ -3,9 +3,9 @@
 - Status: Accepted; `panic_at = nothing`, named here, is now the `checked` profile (ADR 0072)
 - Date: 2026-12-10
 - Related: `typekin-macros/src/integral/cfg.rs` (`WrapperWide`), `typekin-macros/src/integral/maker.rs`,
-  `typekin-macros/src/integral/compute.rs`, `typekin-macros/src/integral/within.rs`, `typekin-macros/src/domain/within.rs`,
-  `typekin-macros/src/text/maker.rs`, the runtime render (`TextEdit`); supersedes ADR 0036, removes `WITHIN_LAX` of ADR
-  0058, amends ADR 0021, ADR 0039, and ADR 0051
+  `typekin-macros/src/integral/compute.rs`, `typekin-macros/src/integral/within.rs`,
+  `typekin-macros/src/domain/within.rs`, `typekin-macros/src/text/maker.rs`, the runtime render (`TextEdit`); supersedes
+  ADR 0036, removes `WITHIN_LAX` of ADR 0058, amends ADR 0021, ADR 0039, and ADR 0051
 
 ## Context
 
@@ -23,8 +23,8 @@ possible.
 
 - `enforcement` is no key: `enforcement = …` is an unknown attribute in every family. Every type behaves as `invariant`
   did.
-- `lax` goes with everything it gated: the debug-only checks, `WITHIN_LAX` and the "has enforcement = lax" proof
-  errors, the `unsafe_code = deny` default under it, and its exclusions from enum storage, proofs, and the runtime.
+- `lax` goes with everything it gated: the debug-only checks, `WITHIN_LAX` and the "has enforcement = lax" proof errors,
+  the `unsafe_code = deny` default under it, and its exclusions from enum storage, proofs, and the runtime.
 - `strict` goes with its prechecks and messages, text's index prechecks, and the runtime's `TextEdit::STRICT`.
 
 ## Consequences

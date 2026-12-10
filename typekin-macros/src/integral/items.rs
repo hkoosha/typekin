@@ -1085,6 +1085,16 @@ impl Maker {
         else {
             return value;
         };
+        return self.clamped_into(hulls, value);
+    }
+
+    /// `value` clamped into `hulls`, the domain's hull at each pointer
+    /// width.
+    pub(crate) fn clamped_into(
+        &self,
+        hulls: &[(Int, Int); Width::COUNT],
+        value: TokenStream,
+    ) -> TokenStream {
         let clamps = by_width_grouped(self.hull_ends(hulls)).into_iter().map(
             |(cfg, ends)| {
                 let clamp = self.clamp_statement(ends);

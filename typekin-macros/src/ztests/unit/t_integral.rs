@@ -709,7 +709,7 @@ mod tests {
 
     #[test]
     fn wrapping_storage_calls_no_unsafe_code() {
-        let input = "profile = wrapping {}, with = nightly";
+        let input = "profile = [wrapping {}, step], with = nightly";
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source);
 
@@ -1195,6 +1195,119 @@ mod tests {
             input.rfind("ord").unwrap(),
             "{input}",
         );
+    }
+
+    #[test]
+    fn step_profile_needs_with_nightly() {
+        let input = "profile = step";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "the `step` profile implements the nightly `Step`; add \
+            `with = nightly`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("step").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn step_profile_rejects_circular_profiles() {
+        let input = "profile = [circular, step], with = nightly";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "the `step` profile needs linear values; circular profiles wrap \
+            around",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("step").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn step_profile_rejects_a_callback_at_the_callback() {
+        let input = "profile = step, with = nightly, valid = is_even";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "the `step` profile steps through the domain, which a `valid` \
+            callback leaves unknown",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("is_even").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn step_profile_rejects_a_domain_with_a_hole() {
+        let input = "profile = step, with = nightly, domain = ..10 | 20..";
+        let source = "struct Code(u8);";
+        let error = item_failure(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "the `step` profile steps through a domain that is one interval \
+            at every pointer width, but the domain is not one interval",
+        );
+    }
+
+    #[test]
+    fn step_profile_rejects_checked_overflow() {
+        let input = "profile = [step, checked], with = nightly";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "the `step` profile cannot report failure; the `checked` profile \
+            reports a step past the domain or the type, which \
+            `Step::forward` cannot return",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("step").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn step_profile_rejects_a_checked_wrapping_domain() {
+        let input = "profile = [wrapping, step, checked], with = nightly, \
+            domain = 1..=100";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+
+        assert!(
+            this.unwrap_err()
+                .to_string()
+                .starts_with("the `step` profile cannot report failure"),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn step_profile_accepts_checked_wrapping_without_a_domain() {
+        let input = "profile = [wrapping, step, checked], with = nightly";
+        let this = syn::parse_str::<Cfg>(input);
+
+        assert!(this.is_ok(), "{input}");
     }
 
     #[test]
@@ -2082,7 +2195,24 @@ mod tests {
 
         assert_eq!(
             failure.to_string(),
-            "float types support only the int and point profiles",
+            "float types support only the int, point, and checked profiles",
+        );
+    }
+
+    #[test]
+    fn float_rejects_the_step_profile_at_its_name() {
+        let input = "profile = step, with = nightly";
+        let failure =
+            syn::parse::Parser::parse_str(Cfg::parse_float, input).unwrap_err();
+
+        assert_eq!(
+            failure.to_string(),
+            "float types support only the int, point, and checked profiles",
+        );
+        assert_eq!(
+            failure.span().start().column,
+            input.find("step").unwrap(),
+            "{input}",
         );
     }
 }

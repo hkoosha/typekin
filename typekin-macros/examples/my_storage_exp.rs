@@ -1,10 +1,10 @@
 //! Storage that gives `Option` a niche where the domain leaves one.
 //! `storage = niche` stores the value in `NonZero` with an excluded value
 //! moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable, one
-//! instruction per read and write. `storage = pattern` stores a
-//! nightly pattern type over the domain's hull: free reads, every value
-//! past the hull a niche, but it needs `#![feature(pattern_types)]` here,
-//! in the crate that declares the type.
+//! instruction per read and write. `storage = pattern` (with
+//! `with = nightly`) stores a nightly pattern type over the domain's hull:
+//! free reads, every value past the hull a niche, but it needs
+//! `#![feature(pattern_types)]` here, in the crate that declares the type.
 
 #![feature(pattern_types)]
 
@@ -2077,14 +2077,8 @@ mod __reading {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -5645,14 +5639,8 @@ mod __sample {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" Whether `enforcement = lax` lets release builds hold values"]
-            #[doc = r" outside the domain: proofs that trust the published values"]
-            #[doc = r" refuse this type."]
-            pub const WITHIN_LAX: bool = false;
             #[doc = r" `value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
-            #[doc = r" Under `enforcement = lax` only debug builds validate, as"]
-            #[doc = r" everywhere else."]
             #[must_use]
             #[inline(always)]
             #[track_caller]

@@ -92,7 +92,7 @@ pub(crate) struct ProfileSpec {
 }
 
 /// Every profile's row, at its kind's index.
-const PROFILES: [ProfileSpec; 12] = [
+const PROFILES: [ProfileSpec; 13] = [
     ProfileSpec {
         kind: ProfileKind::Int,
         arithmetic: Some(Arithmetic::Primitive),
@@ -301,6 +301,22 @@ const PROFILES: [ProfileSpec; 12] = [
         entry_only: false,
         checked: true,
     },
+    // The nightly `Step` (ADR 0073): a modifier like `checked`, selecting
+    // no arithmetic; `Cfg::settle_step` checks that the type can step and
+    // turns `range` on.
+    ProfileSpec {
+        kind: ProfileKind::Step,
+        arithmetic: None,
+        preset_off: &[],
+        preset_on: &[],
+        primitive: None,
+        float: false,
+        wrapping_storage: false,
+        circular: false,
+        precedes: false,
+        entry_only: false,
+        checked: false,
+    },
 ];
 
 // Every row of `PROFILES` is at its kind's index.
@@ -327,6 +343,7 @@ pub(crate) enum ProfileKind {
     Version,
     Saturating,
     Checked,
+    Step,
 }
 
 impl Named for ProfileKind {
@@ -343,6 +360,7 @@ impl Named for ProfileKind {
         (Self::Version, "version"),
         (Self::Saturating, "saturating"),
         (Self::Checked, "checked"),
+        (Self::Step, "step"),
     ];
 
     fn index(self) -> usize {
@@ -381,6 +399,9 @@ impl Parse for ProfileKind {
 pub(crate) struct Profile {
     kind: ProfileKind,
     settings: FlagSettings<IntegralFlag>,
+    /// Where the profile is named; a fixed-profile macro's is the call
+    /// site.
+    span: Span,
 }
 
 impl Profile {
@@ -388,6 +409,7 @@ impl Profile {
         return Self {
             kind,
             settings: FlagSettings::default(),
+            span: Span::call_site(),
         };
     }
 
@@ -412,6 +434,11 @@ impl Profile {
     /// Whether the profile reports every failure (`checked`).
     pub(crate) fn checks(&self) -> bool {
         return self.kind.spec().checked;
+    }
+
+    /// Where the profile is named.
+    pub(crate) fn span(&self) -> Span {
+        return self.span;
     }
 
     pub(crate) fn accepts_float(&self) -> bool {
@@ -465,6 +492,7 @@ impl Parse for Profile {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let span = input.span();
         let mut profile = Self::from_name(input.parse()?);
+        profile.span = span;
         if profile.kind.spec().entry_only {
             return span.fail(format!(
                 "the {0} profile is its own macro; use #[typekin::{0}]",
@@ -533,6 +561,15 @@ impl Profiles {
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = &Profile> {
         return self.0.iter();
+    }
+
+    /// Where the `step` profile is named, if it is.
+    pub(crate) fn step_span(&self) -> Option<Span> {
+        return self
+            .0
+            .iter()
+            .find(|profile| profile.kind == ProfileKind::Step)
+            .map(|profile| profile.span);
     }
 
     /// The explicit setting of `flag` that survives the profiles in order:

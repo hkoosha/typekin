@@ -1,6 +1,7 @@
 # ADR 0022: Integral API surface
 
-- Status: Accepted (implemented); assignment flags superseded by ADR 0064; operator, counter, clamping, and `map` flags superseded by ADR 0068
+- Status: Accepted (implemented); assignment flags superseded by ADR 0064; operator, counter, clamping, and `map` flags
+  superseded by ADR 0068
 - Date: 2026-11-04
 - Related: `src/integral/items.rs`, `src/integral/impls.rs`, `src/integral/cfg.rs`, README "The Catch", PHILOSOPHY.md;
   ADR 0006, 0008, 0011, 0018, 0033

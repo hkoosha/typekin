@@ -1,6 +1,7 @@
 # ADR 0033: One operation model for code generation
 
-- Status: Accepted (implemented; "Left for the check-levels work" landed with it, see the 2026-11-28 amendment); operator, counter, clamping, and `map` flags superseded by ADR 0068
+- Status: Accepted (implemented; "Left for the check-levels work" landed with it, see the 2026-11-28 amendment);
+  operator, counter, clamping, and `map` flags superseded by ADR 0068
 - Date: 2026-11-09
 - Related: `AGENTS.md` (Implementation conventions), `src/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `rejection`,
   `Removals`, `Validation`), `src/zz_flags.rs` (`FlagRow`), `src/zz_values.rs` (`OpSpec`, `Width`, `IntTy`,
