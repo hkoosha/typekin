@@ -1,0 +1,121 @@
+# ADR 0040: Assembly verification of zero cost
+
+- Status: Accepted (implemented)
+- Date: 2026-11-04 (revised 2026-12-10)
+- Related: `typekin-macros/src/ztests/e2e/machinery/asm.rs` (`build`, `outlines`, `Build::assert_isolated`),
+  `typekin-macros/src/ztests/e2e/machinery/asserts.rs` (`Expect`, `assert_ok`, `assert_not_longer`),
+  `typekin-macros/src/ztests/e2e/machinery/ops.rs` (the probe pairs, `CLOSURE_CONTROL_OPERATIONS`),
+  `typekin-macros/src/ztests/e2e/machinery/fixture.rs` (`fixture_cargo`), `typekin-macros/src/ztests/e2e/asm_case_*.rs`,
+  `typekin-macros/src/ztests/e2e/test_*_asm.rs`, `typekin-macros/src/ztests/e2e/main.rs`, `PHILOSOPHY.md`, `AGENTS.md`
+  (assembly rules); ADR 0002, ADR 0004, ADR 0005, ADR 0007, ADR 0010, ADR 0011, ADR 0012, ADR 0014, ADR 0016, ADR 0019,
+  ADR 0026, ADR 0029, ADR 0034, ADR 0038, ADR 0039
+
+## Context
+
+Typekin promises that a wrapper vanishes: generated operations cost the same as hand-written code on the primitive. That
+claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels and on the targets consumers use.
+"Compilation or `#[inline]` alone is not proof" (AGENTS.md, PHILOSOPHY.md).
+
+## Decision
+
+### Proof is assembly
+
+- Each case (`asm_case_*.rs`) declares its own types and pairs of probes: `raw_*`, hand-written on the primitive, and
+  `wrapped_*`, the typekin operation (`extern "C"` functions with matching signatures). A test compares the pairs symbol
+  by symbol with `assert_ok(case, level, expect, operations)`.
+- **Opt-levels 1, 2, 3 and s must match the raw code; opt-level 0 must differ** (negative control). `Expect::Match`:
+  every pair is identical; `Expect::DiffEach`: every pair differs; `Expect::DiffAny`: at least one pair differs, for
+  cases whose single inline layer can vanish even at level 0.
+- **The O0 control is per fixture.** `#[inline(always)]` makes some pairs byte-identical even at O0 (see Evidence), so a
+  global "O0 differs" assumption is false; each fixture shows its own difference at O0, otherwise the comparison has not
+  shown it can detect anything. A case may also keep a control pair that must still differ when optimized (an unproven
+  operation keeps its validation: `CLOSURE_CONTROL_OPERATIONS` in `machinery/ops.rs`, compared by
+  `test_compile_time_asm.rs` on `asm_case_compile_time.rs`).
+- **Two comparisons are not byte equality.** Below opt-level 2, checked float conversions compare against the same check
+  behind one `#[inline(always)]` layer, which changes instruction selection by itself (ADR 0004); a packed record's
+  `make`, whose values-struct argument schedules the same instructions differently from plain arguments, compares
+  instruction counts (`assert_not_longer`: typekin's output is never longer; ADR 0029).
+- **The erasure cases pin `unsafe_code = deny`,** as their probes are safe code; the `unsafe` forms and the storage that
+  tells LLVM the domain have their own case and controls (`asm_case_storage.rs`; ADR 0011, ADR 0012).
+- **What each case compares belongs to its feature:** closure proofs and literal macros (`compile_time`, ADR 0005, ADR
+  0034), integer domains (`domain_int`, ADR 0002), error types (`error`, ADR 0007), floats (`my_f32`, `my_f64`,
+  `my_unit`, ADR 0004), integers and their profiles (`my_u32`, `my_i32`, `my_sequence`, ADR 0014), `konst = nightly`
+  arithmetic (`my_u64_const`, ADR 0010), packed (`packed`, ADR 0029), the runtime (`rt_int`, `rt_kinds`, ADR 0038),
+  saturation (`saturating`, ADR 0016), `Step` under the `step` profile (`step`, ADR 0014, ADR 0019), storage (`storage`,
+  ADR 0012), and `Within` (`within`, ADR 0026).
+
+### Targets and opt-levels
+
+- Host checks link and run the fixture crate and read it with `nm` and `objdump`. The cross checks compile it as an
+  object for `aarch64-unknown-linux-gnu`, `armv7-unknown-linux-gnueabihf` and `i686-unknown-linux-gnu` and read it with
+  `llvm-nm`/`llvm-objdump` (`test_cross_asm.rs`).
+- **Opt-level z** is compared too, in its own `opt_level_z` modules (cross: `aarch64_opt_level_z`) in the slow set. Size
+  optimizations such as the AArch64 machine outliner move instruction sequences repeated anywhere in a crate,
+  hand-written code included, into shared functions, which the erasure promise does not cover; the promise is opt-levels
+  1, 2, 3 and s.
+- The comparisons run in the slow set only (`#[cfg(feature = "default")]`, ADR 0039), kept apart from the compile-pass
+  and rejection fixtures, and are not changed for unrelated work.
+
+### Batching
+
+- **One fixture crate per (target, opt-level), one module per case,** built once per run as
+  `target/typekin-fixtures/asm_<target>_o<level>` (the first test builds it, concurrent tests wait). This is safe
+  because the checked paths are `#[inline(always)]`: `alwaysinline` ignores caller count and cost, so how widely a
+  helper is shared does not matter, and inline items are copied into every codegen unit that uses them, so the CGU split
+  does not block inlining. Effects within one case (instruction selection below O2, the extra `#[inline(always)]` layer
+  of checked float conversions) look the same batched or not.
+- **Cross-case merging is prevented in the source, not by flags.** LLVM can merge identical probes of different cases
+  into an alias or a jump, so each case declares its own types and gives its probes distinct bodies (`my_u32_const`
+  became `my_u64_const`, `my_sequence` uses `u16`/`i16`, five `my_unit` pairs take references). `Build::assert_isolated`
+  fails a case whose probe shares an address with, or refers to, another case's code.
+- **AArch64 at opt-level z builds one crate per case** (`outlines()`): the machine outliner, on by default there, would
+  otherwise move sequences shared with other cases into shared functions, and probes with distinct IR can still compile
+  to the same instructions.
+- **Normalization.** Panic locations, anonymous constants and local labels are numbered across the whole crate, so the
+  comparison renumbers them per crate; trailing `nop`/`int3` padding is dropped; crate names in generic paths become
+  `crate::` (only at a segment start); functions are cut at their `nm --format=sysv` size (armv7 literal pools follow
+  the code); relocated numbers are masked as `0x?` and relocations shown with `llvm-objdump --reloc` (i686 REL addends).
+- **Fixture builds strip `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS` and `CARGO_BUILD_RUSTFLAGS`** (`fixture_cargo`). The
+  `justfile`'s `-Zmacro-backtrace` moved const-panic diagnostics into `core/panic.rs` and broke three rejection tests,
+  and "any other flag could change the code under comparison."
+
+## Evidence
+
+- At O0, `#[inline(always)]` made 6 of 9 float domain pairs byte-identical.
+- Batching: the slow suite 121.6 s → 18.2 s (warm 3.5 s); cross targets 204.9 s → 24.3 s (warm 4.8 s). The per-test
+  `/tmp` crates had grown to about 15 GB (197 × about 79 MB).
+- Merging: a prototype found 16 merged groups across cases at every level ≥ O2; renaming probes alone did nothing,
+  because merging works on bodies.
+- Outlining: 36 probes differed batched against per-case at AArch64 z (21 outlined only when batched, 15 branching to
+  differently numbered `OUTLINED_FUNCTION_*`).
+- The batched-against-per-case equivalence check covered 269 probes, 4 targets and 6 levels; it was a throwaway, and
+  nothing in the repository reproduces it.
+
+## Rejected alternatives
+
+- **Trusting compilation or `#[inline]`.** Neither shows the optimizer removed the wrapper.
+- **Three separate crates** (`typekin_perf_types` with the definitions, `typekin_perf_ok` at opt-level 3, "must match",
+  and `typekin_perf_must_fail` unoptimized, "We expect the assembly to differ"), the first form from the user's prompts.
+  Folded into one test crate in `a2c7f6c`, which became the `e2e` target.
+- **One `[[bin]]` crate per test in a fresh `/tmp` directory** (the former "never batch" rule). Slow and disk-hungry
+  (see Evidence).
+- **`-Zmerge-functions=disabled`.** Forbidden by the user up front ("merging is not disabled with compiler flags"). No
+  further reason was recorded.
+- **`-Cllvm-args=-enable-machine-outliner=never`.** "A compiler flag that turns off a cross-function pass, close to the
+  rule against disabling merging, and aarch64 at opt-level z would then no longer test the code consumers actually get."
+- **Accepting outlining and normalizing outlined bodies.** "Batched still won't be identical to per-case."
+- **Reverting batching.** Loses the measured speedup; per-case crates for AArch64 z alone ("Keep aarch64 per-case") keep
+  it.
+- **Opt-level z as opt-in.** The user made z opt-in: "-z is inherently at odds with promises of `type` vanishes … Even
+  hand written code for plain numbers might be outlined too if pattern is repeated enough." Later the slow set was
+  changed to include z again; no reason recorded. The quote stands as why z is outside the promise.
+- **Dropping the `RUSTFLAGS` export from the `justfile`** instead of stripping it in fixture builds: not considered.
+
+## Consequences
+
+- Per-case types change coverage: `konst = nightly` arithmetic is tested on `u64`, not `u32`.
+- `outlines()` stays; removing it after z became opt-in was offered and never answered. Outlined-function numbers are
+  not normalized.
+- Changed cases were never compared with the pre-batching builds.
+- Proof of zero cost lives only in the slow set; the fast set has none (ADR 0039).
+- A feature that claims erasure adds a case with its own types, distinct probe bodies, and its own O0 control.

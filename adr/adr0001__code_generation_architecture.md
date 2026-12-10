@@ -1,0 +1,284 @@
+# ADR 0001: Code-generation architecture
+
+- Status: Accepted (implemented)
+- Date: 2026-11-04 (revised 2026-12-10)
+- Related: `typekin/`, `typekin-macros/`, `typekin-rt/`; `typekin-macros/src/lib.rs` (`expand`, `expand_hideable`),
+  `typekin-macros/src/zmachinery/zz_runner.rs` (`catching`), `typekin-macros/src/zmachinery/zz_lib.rs` (`Named`,
+  `parse_choice`, `Site`, `REJECTIONS`, `KonstRow`, `derive_attr`), `typekin-macros/src/zmachinery/zz_flags.rs`
+  (`FlagRow`, `FlagRow::preset_on`, `FlagRow::preset_off`, `Flag::of`, `Flags`),
+  `typekin-macros/src/zmachinery/zz_names.rs`, `typekin-macros/src/integral/maker.rs` (`ekran`),
+  `typekin-macros/src/ztests/unit/t_order.rs`, `typekin-macros/src/ztests/unit/t_runner.rs`,
+  `typekin-macros/src/ztests/e2e/test_shadowed_prelude.rs`, `AGENTS.md` (Implementation conventions); ADR 0010, ADR
+  0012, ADR 0013, ADR 0014, ADR 0019, ADR 0020, ADR 0022, ADR 0024, ADR 0030, ADR 0037, ADR 0038, ADR 0039
+
+## Context
+
+Typekin generates a lot of code from several families (integral and float, bitflag, packed, text, duration, bytes,
+marker trees, friends). These are the structural choices about how that code is written: how the crates and modules are
+laid out, what models a generated item, how names, flags and rejected keys are kept, how emitters and their output are
+ordered, and how a macro runs. Several were tried the other way first.
+
+Before the one-owner rule, every concept was written down several times in the source (see Evidence), and the emission
+order differed from site to site while being treated as public output.
+
+## Decision
+
+### Crates and modules
+
+- **Three crates.** `typekin` is the crate users depend on: it re-exports every macro of `typekin-macros` and, with its
+  `rt` feature, `typekin-rt` as `typekin::rt` (ADR 0038). `typekin-macros` is the proc-macro crate with its tests and
+  examples. `typekin-rt` holds the runtime traits generated code implements under `with = rt`.
+- **Entry points are thin.** `src/lib.rs` holds the `#[proc_macro_attribute]` entry points and their rustdoc, nothing
+  else. Each one follows the family-local shape: parse the configuration and the item, validate them, and emit the item
+  and the generated code through the shared machinery (integral may rewrite storage and append marker fields).
+- **A family split into parts, and an engine several families share, is a directory.** The approved levels are
+  `src/integral/`, `src/text/`, `src/domain/`, `src/zmachinery/` (with `rt/` and its test-only `render/`), and
+  `src/ztests/` (`unit/`, and `e2e/` with its `machinery/`; ADR 0039). A new generator family may add its own directory
+  at the root; any other new level (a directory, a module file under another module, a `mod` declared from a non-root
+  module, a `#[path]` module) needs the user's approval. A family without parts stays one file at the root
+  (`src/bitflag.rs`, `src/packed.rs`, `src/duration.rs`, `src/bytes.rs`, `src/friendship.rs`, `src/marker_tree.rs`).
+- **`mod.rs` declares, a named child holds the code.** A `mod.rs` holds only module declarations (with their attributes)
+  and comments. A directory's own code lives in a child named for what it holds (`integral/maker.rs`,
+  `domain/syntax.rs`, `rt/base.rs`), never in `mod.rs` and never in a child named after its parent. Children drop their
+  parent's prefix (`integral/cfg.rs`, not `integral/integral_cfg.rs`); a part split off a root file is named after it
+  with a suffix. The float emitters are `integral::float` (`integral/float.rs`), a child of `integral` that sees its
+  private items.
+- **`zz_` marks shared machinery,** never a macro entry point; the `zz_*` files live in `src/zmachinery/`. Shared
+  machinery (`zz_*`, `src/domain/`, and `src/zmachinery/rt/` apart from `render/`) never imports a family module. A
+  `zz_*` file that serves one family without a directory ends with that family's name (`zz_methods_bitflag`,
+  `zz_methods_duration`) and imports only that family; a module that serves a family with a directory lives in it.
+
+### Every concept has one owner
+
+A concept is a table row, an enum with one name table, or one emitter. Plain data rows sit beside `quote!` templates and
+say what to emit; templates emit it. A row is a constant, never a closure, and no macro is added to write rows. Emitters
+iterate the tables; no per-site list or order array is kept beside one.
+
+- **Names are types.** A family of names that logic compares, matches, stores or looks up is an enum whose text lives in
+  one row table: `Named::TABLE` rows of `(variant, text)` with the default `name()`, `of()` and `items()`
+  (`zz_lib::Named`): `FnName`, `Key`, `N`, `F`, `Capability`, `ProfileKind`, `PanicAt`, `MathProvider`, operators, and
+  the other single-word choices. `parse_choice::<T: Named>` parses a single-word value (keywords included:
+  `storage = enum`) and builds "expected `a`, `b`, or `c`" from the table. User input is converted with `of()` once at
+  the parse boundary; logic never compares an `Ident`'s `to_string()` or a `&str` against a literal.
+
+- **A lone name is a constant.** A name used in one or two places is a module-level `const` (`MUL`, `SHAPE`), not an
+  enum. Text stays inline only for diagnostics, docs, `Debug` output, tokens inside `quote!`, an identifier emitted at a
+  single place, Rust syntax checks (`self`, `super`, `crate`, `Self`), and data tables that are themselves the single
+  boundary (`zz_lit`'s keyword lists, the float constants).
+
+- **Flags are hand-written enums over a bitset.** Each family's flag enum (`IntegralFlag`, `TextFlag`, `BitFlag`, …)
+  implements `Flag` with one `FlagRow { flag, name, on, user }` table: its name, whether a configuration starts with it,
+  and whether `with`/`without` may name it. A preset flag (`FlagRow::preset_on`, `preset_off`) belongs to the profiles
+  alone (ADR 0014): `Flag::of`, the parse boundary, never returns it, so `with`/`without` report its name as an unknown
+  flag, and the name shows only in `Debug` output. `Flags<F>` is a `u128` (at most 128 flags per family), and
+  `FlagSettings<F>::parse` is the one parser of a level's `with`/`without` lists (duplicates and `with`/`without`
+  conflicts are errors). What the flags control is each family's ADR; which flags exist at all is ADR 0022.
+
+- **Constness groups are rows.** `Konsts` has one `KonstRow { konst, stable }` per group: whether `konst = stable` makes
+  the group `const` (ADR 0010 owns what the groups mean).
+
+- **Generated names come from a names table.** Each family's key enum (`IntegralName`, `BitflagName`, `TextName`,
+  `FriendsName`, `DurationName`, …) implements `zz_names::NameKey`. An emitter that spells a generated public name, or
+  one a user can choose, writes `let seal = names.get(IntegralName::SealTrait);` rather than `format_ident!` or
+  `fresh_ident`. The table keeps the defaults, their spans, and the generic-parameter collision rule; no logic compares
+  a generated name, decisions use the key.
+
+- **Rejected keys are a table, reported at the key.** `parse_inner` reads every `key = value` list at a `Site` (`Root`,
+  `FixedProfile`, `Version`, `Nested`, `Packed`, `Text`, `Bytes`, `Refine`, `Duration`). `REJECTIONS` holds
+  `(Site, Key, message)` rows, and `rejection(site, key)` is asked before the family sees the key, so a key a site rules
+  out is reported at the key, not at the call site or the value:
+
+  ``` text
+  error: unsafe_code belongs on the bitflag root, not in integral = [..]
+  ```
+
+  A key the family does not take is named by the site where that is clearer (`` `packed` does not support `KEY` ``,
+  `` `refine = [..]` takes `domain` and `valid`, not `KEY` ``) and is an unknown attribute elsewhere.
+
+- **Operations, forwards and profiles are rows.** `OpSpec` rows in `OPS` (the operators), `CoreFwd` rows in `CORE_INT`,
+  `CORE_FLOAT`, `FLOAT_MATH`, `CORE_ASCII` (every generated function that calls the primitive function of its own name,
+  shared by the integral and float forwards, the runtime's primitive layer, and `domain` typing), and one `ProfileSpec`
+  per profile in `PROFILES`. How a row becomes generated code (slots, `Maker::compute`, construction, `translate`) is
+  ADR 0020.
+
+- **Each table asserts its order.** Every table keeps one compile-time assertion that row `i` holds variant `i`, so a
+  new name is a variant plus its row:
+
+  ``` rust
+  const _: () = {
+      let table = Key::TABLE;
+      let mut index = 0;
+      while index < table.len() {
+          assert!(table[index].0 as usize == index);
+          index += 1;
+      }
+  };
+  ```
+
+- **Where a change lands:**
+
+  - a flag: a variant and its `FlagRow` (a user flag, or a preset flag the profiles set), plus the category lists it
+    belongs to (`RESTRICTED_OPERATORS`, `INT_ONLY_FLAGS`, …);
+  - a constness group: a `Konsts` variant and its `KonstRow`;
+  - a wrapper-wide key: a `Key` row, a `WrapperWide` field with its `parse_attr` arm, and a `REJECTIONS` row for each
+    site that must reject it;
+  - an operator: an `OpSpec` row in `OPS`, its `IntegralFlag::of_op` arm, and its preset flag and `Konsts` variants;
+  - an integral or float forward: a `CoreFwd` row, not a new `quote!` block;
+  - a profile: a `ProfileKind` variant with its name and its `ProfileSpec` row;
+  - a storage kind: a `Base` arm of `StoragePlan`, the only path that reads or writes the value field (ADR 0012);
+  - a constructor: a call of `Maker::construction` with its `Check` and `OnInvalid`, not a hand-written check (ADR
+    0020).
+
+- **Tokens, not re-parsed strings.** Paths and types stay as tokens or `Ident`s so they keep their spans
+  (`value_name: Option<Ident>`, `lowered_type`), and errors attach to the most relevant input span through the
+  `MkErr`/runner machinery.
+
+### Emitters and output order
+
+- **An emitter is a `&self` method returning one trait or impl group,** with its flag check as an early return. The
+  orchestrators (integral's `ekran` with its sections `ekran_declarations`, `ekran_items` and `ekran_impls`; text's and
+  bitflag's `ekran`) are section lists. Logic functions stay under about 100 lines; only data tables and single straight
+  `quote!` impls (`ekran_iter`) are longer.
+- **One canonical order, one promise.** Every macro emits the annotated item first; every generated module, type, trait,
+  impl, function, macro, constant and re-export follows it. The hidden module (ADR 0013) comes first and the item is its
+  first item (`t_order.rs`). After the item come declarations, protocol traits, inherent items, and trait impls; inside
+  a section the order follows the tables (for operations: rows, slots, forms; ADR 0020). That order is deterministic,
+  but only "the annotated item comes first" is promised; the rest may change between versions.
+- **Per-kind domain code.** The integer and float normalizers and emitters are separate (`domain/int.rs`,
+  `domain/float.rs`): the files are split by kind, not by stage. Only identical helpers are shared (`kleene`,
+  `group_in_order`, `collapse`, `listing` in `domain/syntax.rs`).
+- **The three friend-protocol emitters stay separate** rather than one configurable emitter (ADR 0024); the `of<T>`
+  makers likewise.
+- **Fully qualified paths.** Generated code reaches prelude names through `::core` (`::core::option::Option`,
+  `::core::result::Result::Ok`, `::core::iter::Iterator`, `::core::clone::Clone`, …), standard macros by path
+  (`::core::panic!`), and text's `String` and `Vec` through its configured `::std` or `::alloc` root (ADR 0030), so a
+  caller item that shadows a prelude name, a standard macro, or the `core`, `std` and `alloc` crates neither breaks nor
+  changes the expansion. `derive` and `derive_const` are prelude macros too, so they are emitted by path
+  (`#[::core::prelude::v1::derive(..)]`, `zz_lib::derive_attr`); built-in attributes (`inline`, `repr`, `doc`, …) cannot
+  be shadowed and stay bare. `test_shadowed_prelude.rs` (fixture `fx_shadowed_prelude.rs`) declares every family's items
+  under such shadows, in the defining module and in the hidden module that glob-imports it, including a `std = false`
+  text through the `e2e` target's `extern crate alloc`.
+- **Rustdoc of the fixed-profile macros and `float`** refers to `integral`'s configuration and names only the
+  differences ("it takes the item and every configuration argument of \[`integral`\] except `profile`").
+- **Parameter naming:** generated and internal method parameters are named `that`, not `other` (the user's request; no
+  reason recorded).
+- **Refactors leave the output alone.** A refactor keeps the set of generated items and the tokens inside each item
+  unchanged, compared with `expandem` over every `src/ztests/e2e` file with a typekin attribute, order-insensitively and
+  ignoring trailing commas and spacing. An intended output change is its own decision.
+- **No compatibility or migration code.** Typekin assumes no users before 1.0.0: a breaking syntax change ships without
+  aliases, legacy parsing, or diagnostics that explain what changed.
+
+### Panics in the macro runner
+
+Every entry point runs its expansion through `zz_runner::catching`, which can catch a panic of typekin's own code and
+turn it into `compile_error!` with a backtrace. That path is off, behind a source constant:
+
+``` rust
+// Can be enabled on demand, but MUST NOT be ever checked into the code,
+// released, or published as enabled.
+const TYPEKIN_MACHINERY_DEBUG: bool = false;
+
+pub(crate) fn typekin_catch_panics() -> bool {
+    return TYPEKIN_MACHINERY_DEBUG;
+}
+```
+
+- `catching` has one signature and picks a branch with `match typekin_catch_panics()`. Off: it runs the closure and
+  turns a `syn::Error` into `compile_error!`. On: it installs a panic hook that captures the message and a `Backtrace`,
+  runs the closure under `catch_unwind`, restores the hook, and emits the captured text as `::core::compile_error!`.
+- Both branches are compiled and type-checked in every build, and the unit tests (`t_runner.rs`) have no `cfg` gates.
+  The switch stays out of Cargo, there is no build script, and the machinery and its tests are unconditional with one
+  switch point.
+- Configuration and item parsing (and the re-parse for the hidden module) run in `expand`/`expand_hideable` before
+  `catching`, so a parse error is never inside it.
+
+## Evidence
+
+On 2026-11-08, before the one-owner rule: the operator set was listed in about 17 places, the 185 function names three
+times each, every flag three to four times. A new integral flag touched 5 places in `integral/cfg.rs`, a new constness
+group 4 in `zz_lib.rs`, a new wrapper-wide key 15 to 18 sites in six files, a new operator about 10 tables, a new
+forward a hand-written `quote!` block, and a new storage kind `StoragePlan` and its bypasses. About eleven constructors
+each spelled out "check the raw value, construct, else fail", and four representations of an integer value set
+coexisted.
+
+The source did not get smaller, against the estimate made beforehand (about 29.2k lines in the macro sources before and
+after): the tables and shared emitters removed about 750 lines, and the slot/`compute`/`translate` model and the
+function-attribute rule (ADR 0019) added them back while the old helper layer and both operator paths still stood. The
+gain is one place per concept, not fewer lines.
+
+## Rejected alternatives
+
+- **Typed code model ("lang" DSL).** `lang/{def,block,generate}.rs` and `value_ops.rs` (`Konst`, `Inline`, `Func`,
+  `Trait`, `Where`, `BinOp`, `Merge` fold), plus `Generator*`/`Impl*` objects in `src/dumpster`. Added in `455cb27`,
+  deleted in `3468e9a` ("cleanup"); no reason was recorded. It was half-commented-out from the start and had a
+  copy-paste bug (`ImplPartialOrd` emits `PartialEq`). The files remain under `455cb27:crates/typekin/src/`. Rows
+  describe what to emit, templates emit it.
+- **`mk_flags!` structs of bools** (trimmed in `2f0ccb7`, replaced in `7f20e09`). Its `parse_from`, `get`, `&str` arms
+  and `@str` arm were dead or broken; "the line count breaks even; the gain is that flags become data". AGENTS.md: do
+  not create macros solely to reduce repetition.
+- **Enums for every name.** User: "Don't go crazy though, for a single use case… maybe a global const is better than an
+  enum which pollutes the namespace."
+- **Flat module tree.** Every module a file directly in `src/`, split-off parts as suffixed files
+  (`zz_domain_closure.rs`, `zz_domain_within.rs`, `zz_profile_integral.rs`), and nested directories needing the user's
+  permission. Implemented first (the layout of `bce25fc`) and replaced by the directories above at the user's request.
+  The flat layout had forced naming workarounds: making `zz_profile` generic by injecting the integral grammar would not
+  have removed the coupling (`IntegralFlags` stays imported), and renaming it `integral_profile.rs` would have made
+  readers look for a macro entry point there.
+- **`float.rs` through `#[path]`** while staying private under `integral`. It "would keep everything private but let the
+  file location disagree with the module path". Under the flat layout the integral internals (`Ctx`, `Maker`,
+  `IntegralTarget`, `impl_header`, `fresh_ident`, `closed_result`) were widened to `pub(crate)` instead; the directory
+  layout makes `float` a child module without `#[path]`.
+- **`ctx: &Ctx` on every emitter, and `let mut stream; if flag {…}`.** There is one `Ctx::new`, and the argument was
+  always `&self.ctx`; an emitter is a `&self` method with an early return.
+- **Shared domain normalizer (`BoundRules`, about −190 lines) and emitter skeleton (about −70).** "every line it touches
+  is a tie-break that feeds the zero probe and therefore `NonZero` storage. Not worth it." The emitters must also stay
+  token-identical. Stage split: "Split by kind rather than by stage, because floats are already split that way."
+- **Shared Serde skeleton (`zz_serde.rs`).** It cost more lines than it saved (ADR 0037).
+- **Other sharing, refused to keep the output identical or readable:** a central flag-check table (a closure per entry),
+  an `#[inline(always)]` helper ("part of the visible item shape"), a cross-family fmt helper (four parameters for two
+  two-line impls), merged friend conversion bodies ("Same shape, different tokens"), cross-family "view" emitters,
+  folding `ClosureOp` into `OpSpec`, generating the `checked_*`/`wrapping_*` forward rows from operator × policy, and
+  merging analyses that only look alike (structural `Neg`/`abs` proofs, `clamp`, the untyped probes, the float class
+  analysis). `domain/within_const.rs` is emitted verbatim and stays out of the tables; the per-family flag enums,
+  `deny_flags` rules, friend grammars, and text's value-list membership stay per family.
+- **Text forwards as `CoreFwd` rows.** They take a different receiver, have generic `where` clauses, and mutate by
+  consuming `self`; text keeps its own method table (`TextSite`, ADR 0030).
+- **A per-site list of the keys `packed` takes.** `packed` names every key it does not take; the site only says that
+  such a key is reported by name.
+- **The full emission order as public output.** Each orchestrator's order once counted as output while the order
+  differed from site to site, so emitting from the tables in one canonical order would have been a breaking change at
+  every site. Only "the annotated item comes first" stays promised.
+- **Migration/compat framing.** User: "There is 'no current user'. Hence no migration."
+- **Trailing impl block on the struct** (`#[integral] struct Foo(u32) { fn bar(){} }` → `struct` + `impl`). Implemented,
+  then reverted at the user's request; no reason recorded.
+- **Catching panics through a Cargo feature `hidden`** (built). Rejected by "can the feature be hidden from cargo as
+  well?" A Cargo feature is public: it shows up in `cargo metadata` and on docs.rs, and features unify across the
+  dependency graph, so any dependent could turn it on for everyone. The built version also had two copies of `catching`,
+  and the default one dropped the `UnwindSafe` bound.
+- **A `build.rs` emitting a cfg.** Vetoed before it was written: "no build.rs allowed btw". The crate has no `build.rs`.
+- **Crate- or module-wide `#[cfg(typekin_hidden)]`** on imports, both `catching` copies and the tests (built). "Don't
+  use the feature globally. Keep the tests and machinery, only call the wrapper of some internal function returns true."
+- **`cfg!(typekin_hidden)` inside `typekin_catch_panics()`.** The first form of the switch, later replaced by the const;
+  no reason was recorded. As a cfg, turning it on took `RUSTFLAGS`, which rebuilds every dependency, collides with the
+  `RUSTFLAGS` the `justfile` exports, and does not reach proc macros under `--target`; it also needed an
+  `unexpected_cfgs` allowance. Declaring the cfg through `[lints.rust] unexpected_cfgs` was never considered.
+
+## Consequences
+
+- `name()`, `of()` and `items()` are trait methods: a file that calls them imports `zz_lib::Named`.
+- A table does not get the exhaustiveness check a `match` had. The index assertion catches a misplaced row; a variant
+  added at the end without a row surfaces as an unknown name.
+- At most 128 flags per family, from the `u128` bitset.
+- Duplication across the three protocol emitters and the two domain kinds is accepted; changes to them are checked with
+  `expandem` diffs.
+- No compatibility code: breaking syntax changes ship with no migration diagnostics, and former syntax is unknown
+  syntax.
+- Generated items moved relative to each other once when the canonical order was introduced; the checked-in `_exp.rs`
+  examples follow whatever order the tables give.
+- Panic catching is off. A panic inside typekin reaches rustc as a plain proc-macro panic, without typekin's
+  `compile_error!` or backtrace. No reason was recorded for the default. The hook is global to the compiler process,
+  `take_hook()` restores the default hook rather than the previous one, and rustc already reports proc-macro panics; a
+  review of the code called a global hook inside the compiler "a hacky pattern".
+- Turning panic catching on means editing the source, and it must never be committed as `true`. Every entry point stays
+  `UnwindSafe` even with catching off (the `expand`/`expand_hideable` bounds), and `catching` takes and returns
+  `proc_macro2::TokenStream` so unit tests can call it; `lib.rs` converts the result.

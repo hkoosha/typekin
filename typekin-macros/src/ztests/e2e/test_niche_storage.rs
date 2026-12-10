@@ -1,4 +1,4 @@
-//! Niche storage (ADR 0034): `NonZero` storage of the raw value encoded so
+//! Niche storage (ADR 0012): `NonZero` storage of the raw value encoded so
 //! that an excluded value lands on 0, which `Option` takes as its niche.
 
 use core::mem::size_of;
@@ -64,7 +64,7 @@ mod layout {
     }
 }
 
-/// The stored bits follow ADR 0034's table.
+/// The stored bits follow ADR 0012's table.
 #[cfg(test)]
 mod encoding {
     use super::*;

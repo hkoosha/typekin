@@ -322,7 +322,7 @@ pub fn length(tag: &Tag) -> usize {
 "#,
 };
 
-/// `Box<str>`, `Arc<str>`, and `&'static str` text over `alloc` (ADR 0056),
+/// `Box<str>`, `Arc<str>`, and `&'static str` text over `alloc` (ADR 0031),
 /// a `typekin` friend across owners, and the runtime's `Text` over each.
 pub(crate) const TEXT_OWNERS: Case = Case {
     name: "text_owners_compile_for_a_no_std_alloc_consumer",

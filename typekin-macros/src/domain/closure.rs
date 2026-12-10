@@ -115,7 +115,7 @@ pub(crate) enum Closure {
 }
 
 /// One row of written evidence: the combinations of an operation, the
-/// policies and the right-hand sides its lemmas cover (ADR 0003, "written
+/// policies and the right-hand sides its lemmas cover (ADR 0005, "written
 /// evidence").
 struct Evidence {
     ops: &'static [ClosureOp],

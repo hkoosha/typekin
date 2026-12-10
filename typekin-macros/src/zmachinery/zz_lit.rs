@@ -18,7 +18,7 @@
 //! written (`Port`, resolved at the call site), and a hidden guard method
 //! rejects a different type of the same name. With `lit_path` it names
 //! `$crate::…` instead, a check beside the type proves the path names it,
-//! and the export name follows the path (ADR 0057).
+//! and the export name follows the path (ADR 0034).
 
 use std::collections::BTreeSet;
 

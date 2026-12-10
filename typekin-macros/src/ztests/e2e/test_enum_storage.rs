@@ -1,4 +1,4 @@
-//! Enum storage (ADR 0038): the hull as the storage type, which rustc and
+//! Enum storage (ADR 0012): the hull as the storage type, which rustc and
 //! LLVM read; holes stay validation's.
 
 use core::mem::size_of;

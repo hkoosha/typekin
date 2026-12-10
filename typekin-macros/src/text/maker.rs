@@ -122,7 +122,7 @@ pub(crate) enum TextFlag {
     /// The literal macro (`zz_lit`): `name!("lit")`, checked at compile
     /// time. Its default is `Cfg::lit_macro`'s.
     LitMacro,
-    /// The runtime's traits (ADR 0051): `Typekin`, `Text`, and `TextEdit`
+    /// The runtime's traits (ADR 0038): `Typekin`, `Text`, and `TextEdit`
     /// instead of the inherent `String` methods.
     Rt,
     Serde,
@@ -168,7 +168,7 @@ const ITEM_ATTRS: [(zz::ItemAttr, TextFlag); 4] = [
 /// A text `valid` callback: `check`, a `fn(&str) -> bool`, or
 /// `check -> Reason`, a `fn(&str) -> Result<(), Reason>` with `Reason:
 /// Display`, whose reason the generated error carries and typekin's Serde
-/// rejection appends (ADR 0035, G4). Typekin cannot see a callback's
+/// rejection appends (ADR 0007, G4). Typekin cannot see a callback's
 /// signature, so the reason type is written here.
 #[derive(Clone)]
 struct TextCallback {
@@ -300,7 +300,7 @@ impl Debug for TextValidation {
 impl TextValidation {
     /// What validation demands, for failure messages: `rejected by
     /// {callbacks}` or `not in {"tcp", "udp"}`, each member in `str`'s
-    /// `Debug` form whatever its literal's (ADR 0035); `None` without
+    /// `Debug` form whatever its literal's (ADR 0007); `None` without
     /// validation.
     fn verdict(&self) -> Option<String> {
         return match self {
@@ -457,7 +457,7 @@ pub(crate) struct Cfg {
     pub(crate) tree: Option<marker_tree::Cfg>,
     validation: TextValidation,
     /// `len`, `chars`, `forbid`, `allow`, `case`, and `parsed`, which
-    /// combine with `valid` and exclude `domain` (ADR 0045, ADR 0046).
+    /// combine with `valid` and exclude `domain` (ADR 0032, ADR 0033).
     constraints: Constraints,
     pub(crate) friends: BTreeSet<Friend>,
     pub(crate) flags: TextFlags,
@@ -482,7 +482,7 @@ impl Cfg {
     }
 
     /// Whether `konst = read` takes `const` from what calls code the user
-    /// wrote: `valid` callbacks, or `parsed`'s `FromStr` (ADR 0063).
+    /// wrote: `valid` callbacks, or `parsed`'s `FromStr` (ADR 0010).
     fn read_skips(&self) -> bool {
         let user_code = !self.validation.callbacks().is_empty()
             || self.constraints.parsed.is_some();
@@ -849,10 +849,10 @@ pub(crate) enum TextName {
     /// `typekin` friends.
     SourceValues,
     /// `TEXT_LENGTH`: the inclusive byte-length bounds of a source's values
-    /// (ADR 0045).
+    /// (ADR 0032).
     SourceLength,
     /// `TEXT_CHARS`: the characters a source's values hold, as sorted
-    /// ranges of code points (ADR 0045).
+    /// ranges of code points (ADR 0032).
     SourceChars,
     /// `raw`: the text, under this name on every text type.
     RawFn,
@@ -862,7 +862,7 @@ pub(crate) enum TextName {
     /// The private scan for the first character the character constraints
     /// reject.
     CharacterScan,
-    /// `parsed`: the value as its `parsed = T` (ADR 0046).
+    /// `parsed`: the value as its `parsed = T` (ADR 0033).
     Parsed,
     /// `__typekin_literal`: the literal macro's hidden const check, which
     /// returns a proof of the literal's validity.
@@ -873,10 +873,10 @@ pub(crate) enum TextName {
     /// `__{Type}Literal`: the proof, which only the check builds.
     LiteralProof,
     /// `TEXT_OWNER`: the index of a source's owner (`TextOwner`), which a
-    /// `&'static str` target checks (ADR 0056).
+    /// `&'static str` target checks (ADR 0031).
     SourceOwner,
     /// `TextOwnerInto`: the private trait that converts a `typekin`
-    /// friend's value to this text's owner (ADR 0056).
+    /// friend's value to this text's owner (ADR 0031).
     OwnerTrait,
 }
 
@@ -927,7 +927,7 @@ impl From<(Form, FnName)> for TextName {
 pub(crate) struct TextMaker {
     item: ItemStruct,
     ty: Ident,
-    /// What the field holds the text in (ADR 0056).
+    /// What the field holds the text in (ADR 0031).
     owner: TextOwner,
     /// The owner's type, `String`, `Box` and `Arc` by their `std` or
     /// `alloc` path.
@@ -1011,7 +1011,7 @@ impl TextMaker {
         });
     }
 
-    /// What the owner cannot have (ADR 0056): an explicit `from_str` is
+    /// What the owner cannot have (ADR 0031): an explicit `from_str` is
     /// an error at the flag; by default `from_str` is off where the owner cannot be built
     /// from a `&str`. `parsed` is never `const`, so beside a `const`
     /// `try_make` (a `&'static str` text by `konst_try_make`) it is an
@@ -1062,7 +1062,7 @@ impl TextMaker {
     }
 
     /// `ingress_konst` of a function that validates: under `konst = read`
-    /// not beside code the user wrote (ADR 0063).
+    /// not beside code the user wrote (ADR 0010).
     fn validating_konst(&self) -> bool {
         return self.ingress_konst() && !self.cfg.read_skips();
     }
@@ -1182,7 +1182,7 @@ impl TextMaker {
         return self.messages.rejection(Failure::Value, &verdict);
     }
 
-    /// The error of a validation with parts (ADR 0035, G4; ADR 0045, ADR
+    /// The error of a validation with parts (ADR 0007, G4; ADR 0032, ADR
     /// 0046): an enum with a variant per way to fail. Each variant has its
     /// own `message()`, and `Display` appends its context: the length, the
     /// character (escaped as `char::escape_debug` does), the `FromStr`
@@ -1620,7 +1620,7 @@ impl TextMaker {
     /// builds; the constructor builds the owner from a proof without
     /// validation, which a `debug_assert!` still checks. A `&'static str`
     /// text keeps the literal, so its constructor is as `const` as
-    /// `try_make`, and the macro yields a constant (ADR 0056).
+    /// `try_make`, and the macro yields a constant (ADR 0031).
     fn make_literal(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::LitMacro) {
             return TokenStream::new();
@@ -2347,7 +2347,7 @@ impl TextMaker {
 
     /// Whether `source`'s values satisfy the declarative constraints: its
     /// published length range and characters lie in theirs, or every
-    /// literal of its published domain passes them (ADR 0045).
+    /// literal of its published domain passes them (ADR 0032).
     fn typekin_implied_declared(
         &self,
         source: &TokenStream,
@@ -2661,10 +2661,10 @@ impl TextMaker {
     /// `String` (never borrowing, so Serde's `rc` feature is not needed),
     /// validates it, and converts it to the owner. A rejection by a `valid`
     /// callback or a literal domain is the type's `Value` message, the
-    /// string, and a callback's reason, in that order (ADR 0035); one by a
+    /// string, and a callback's reason, in that order (ADR 0007); one by a
     /// declarative constraint or `parsed` is the error's `Display`: that
     /// part's message, then the length, the character, or the `FromStr`
-    /// error (ADR 0045, ADR 0046).
+    /// error (ADR 0032, ADR 0033).
     fn deserialize_body(&self) -> Option<TokenStream> {
         let owned = self.owner.of_string(self.cfg.std, &quote! { value })?;
         let ty_string = &self.ty_string;

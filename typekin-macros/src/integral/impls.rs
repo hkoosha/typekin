@@ -86,7 +86,7 @@ impl Maker {
     /// One impl of `path(R)` for each `Rel` friend `R`, with `body(R, raw)`,
     /// `raw` being the friend's raw value of `rhs`. Each impl names its
     /// friend, never a parameter: a caller's own comparison with another
-    /// type overlaps none of them (ADR 0059). The friend's seal impl is
+    /// type overlaps none of them (ADR 0020). The friend's seal impl is
     /// `[const]` under `is_konst`, as its conversion must be.
     fn impl_rel_friends(
         &self,
@@ -670,7 +670,7 @@ impl Maker {
         );
     }
 
-    /// The runtime's base traits (`with = rt`, ADR 0051): `Typekin`, and
+    /// The runtime's base traits (`with = rt`, ADR 0038): `Typekin`, and
     /// `Construct` where `make` exists; `const impl` by `konst_rt`.
     pub(crate) fn make_rt(&self) -> TokenStream {
         let Some(rt) = self.ctx.cfg.rt.as_ref()
@@ -714,7 +714,7 @@ impl Maker {
         };
     }
 
-    /// The runtime's `Bounded` (ADR 0054), where `MIN`, `MAX`, and
+    /// The runtime's `Bounded` (ADR 0038), where `MIN`, `MAX`, and
     /// `DOMAIN` are published: the same constants as the inherent ones.
     pub(crate) fn make_rt_bounded(
         &self,

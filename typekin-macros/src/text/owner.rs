@@ -1,4 +1,4 @@
-//! What a text holds its validated value in (ADR 0056): a `String`, a
+//! What a text holds its validated value in (ADR 0031): a `String`, a
 //! `Box<str>`, an `Arc<str>`, or a `&'static str`, decided once from the
 //! field type. Every capability that differs between them is a field of its
 //! row or a method here; the emitters ask the owner, never the field type.

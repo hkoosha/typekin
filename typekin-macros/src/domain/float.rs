@@ -66,7 +66,7 @@ pub(crate) enum MathProvider {
     Core,
     Std,
     /// `::core::fNN::math`: `with = nightly` selects it, so `math` names no
-    /// row of it (ADR 0073).
+    /// row of it (ADR 0010).
     Nightly,
 }
 
@@ -438,7 +438,7 @@ fn const_value(
 }
 
 /// `mul(c)`, `rem_euclid(c)`, `div_euclid(c)`: finite, positive, and exactly
-/// the written decimal (ADR 0006): `mul(0.1)` would test a different
+/// the written decimal (ADR 0002): `mul(0.1)` would test a different
 /// divisor than written.
 fn check_divisor(
     divisor: &Const,

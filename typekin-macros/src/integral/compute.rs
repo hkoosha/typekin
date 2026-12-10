@@ -311,7 +311,7 @@ impl Maker {
         };
     }
 
-    /// `spec` saturating at the accepted domain's bounds (ADR 0055): the
+    /// `spec` saturating at the accepted domain's bounds (ADR 0016): the
     /// primitive's `saturating_*`, then clamped to the domain's hull, so
     /// every result is valid at with and without `checked`. Only a division
     /// can fail, on a zero divisor the domain does not exclude for `rhs`:
@@ -360,7 +360,7 @@ impl Maker {
     }
 
     /// The hull of the accepted domain at each pointer width that
-    /// saturating arithmetic clamps into (ADR 0055); `None` where no slot
+    /// saturating arithmetic clamps into (ADR 0016); `None` where no slot
     /// saturates or there is no domain. The domain must be one interval at
     /// every width, without `valid` callbacks: else an error at the first
     /// callback, or at the domain.
@@ -408,7 +408,7 @@ impl Maker {
         return fail_on_none(checked(spec), &self.message(Failure::Overflow));
     }
 
-    /// `spec` without `sequential`'s check, where an obligation (ADR 0003
+    /// `spec` without `sequential`'s check, where an obligation (ADR 0005
     /// E13) shows it cannot fail on valid operands, `rhs` ranging as a
     /// proof says: the wrapping operation then computes the exact result.
     /// `sequential` has no division to prove. Under `unsafe_code = allow`,
@@ -451,7 +451,7 @@ impl Maker {
             Op::Add | Op::Sub | Op::Mul => {
                 let unchecked = format_ident!("unchecked_{}", spec.method);
                 quote! {
-                    // SAFETY: a proof (ADR 0003 E13) shows the result fits.
+                    // SAFETY: a proof (ADR 0005 E13) shows the result fits.
                     unsafe { lhs.#unchecked(rhs) }
                 }
             }

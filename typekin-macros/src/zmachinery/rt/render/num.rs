@@ -1,4 +1,4 @@
-//! Renders the runtime's primitive layer, `typekin::rt::num` (ADR 0051): the
+//! Renders the runtime's primitive layer, `typekin::rt::num` (ADR 0038): the
 //! primitives as traits, so that runtime code generic over a wrapper's raw
 //! type calls the functions typekin forwards. One method per row of the
 //! forward tables (`CORE_INT`, `CORE_FLOAT`, `CORE_ASCII`), core's checked

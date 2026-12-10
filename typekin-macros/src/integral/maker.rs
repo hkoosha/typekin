@@ -882,7 +882,7 @@ pub(crate) enum Base {
     NonZero,
     /// The enum `name`, `#[repr(raw)]`, with one variant per value of
     /// `lo..=hi`: rustc and LLVM know the hull, and nothing outside it can
-    /// be stored (ADR 0038).
+    /// be stored (ADR 0012).
     Enum { lo: Int, hi: Int, name: Ident },
     /// The narrower primitive `ty` of the raw type's signedness, which
     /// holds the hull (`storage = narrow`): `size_of` shrinks.
@@ -896,7 +896,7 @@ pub(crate) enum Base {
     Pattern { lo: Int, hi: Int },
 }
 
-/// How niche storage encodes the raw value at one pointer width (ADR 0034):
+/// How niche storage encodes the raw value at one pointer width (ADR 0012):
 /// the excluded value it moves onto 0 decides.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Niche {
@@ -938,7 +938,7 @@ pub(crate) struct StoragePlan {
     pub(crate) raw: Num,
     pub(crate) base: Base,
     pub(crate) wrapping: bool,
-    /// `unsafe_code = allow` (ADR 0039): writes that validation or a proof
+    /// `unsafe_code = allow` (ADR 0011): writes that validation or a proof
     /// already checked skip the storage's safe test (U2, U5), and `NonZero`
     /// storage lends the raw value by a pointer cast (U7).
     unchecked: bool,
@@ -1179,7 +1179,7 @@ impl StoragePlan {
                         if ::core::cfg!(debug_assertions) && value == 0 {
                             #panic
                         }
-                        // SAFETY: validation or a proof (ADR 0003) ruled
+                        // SAFETY: validation or a proof (ADR 0005) ruled
                         // zero out, or the value niche storage moves onto
                         // zero; debug builds test it above.
                         unsafe { ::core::num::#non_zero::new_unchecked(value) }
@@ -1203,7 +1203,7 @@ impl StoragePlan {
                         if ::core::cfg!(debug_assertions) && !held {
                             #panic
                         }
-                        // SAFETY: validation or a proof (ADR 0003) ruled out
+                        // SAFETY: validation or a proof (ADR 0005) ruled out
                         // every value outside the hull, which the pattern
                         // type holds (U6); debug builds test it above.
                         unsafe { ::core::mem::transmute::<#raw_ty, #pattern>(value) }
@@ -2136,7 +2136,7 @@ impl Maker {
     /// width, from its API domain: `None` where the value field is visible
     /// (any raw value can be stored), without a domain, or where the domain
     /// has no form. `valid` callbacks only reject more, so the domain's
-    /// bounds hold beside them, and so does `refine` (ADR 0041): the
+    /// bounds hold beside them, and so does `refine` (ADR 0006): the
     /// generated conversions are API and do not follow it.
     pub(crate) fn held(&self) -> [Option<(Int, Int)>; Width::COUNT] {
         return Width::ALL.map(|width| {

@@ -73,7 +73,7 @@ impl Maker {
     }
 
     /// The enum: `Invalid(Raw)` where there is validation, `Arithmetic`
-    /// under `checked` (D2e); `message()` is const like
+    /// under `checked` (ADR 0019); `message()` is const like
     /// `try_make`.
     fn error_enum(
         &self,
@@ -128,7 +128,7 @@ impl Maker {
         .tokens();
     }
 
-    /// A version's error (ADR 0050): the version `require_supported`
+    /// A version's error (ADR 0017): the version `require_supported`
     /// found outside `supported`, as its raw value. Its `message()` is
     /// const like `require_supported`, and `Display` appends the version.
     fn unsupported_error(

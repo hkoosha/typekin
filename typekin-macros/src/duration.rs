@@ -1,6 +1,6 @@
 //! `#[typekin::duration(..)]`: a `core::time::Duration` held as a whole
 //! number of one `unit`, whose count (a `u64`) an integral `domain`
-//! validates (ADR 0047). The item keeps its `Duration` field; `count()`
+//! validates (ADR 0035). The item keeps its `Duration` field; `count()`
 //! derives the count from it, and every ingress (`try_from_count`,
 //! `try_make`, friends' `of`, operators, `FromStr`, Serde) checks that the
 //! duration is a whole number of units, that the count fits a `u64`, and
@@ -768,7 +768,7 @@ impl DurationMaker {
         });
     }
 
-    /// The static message of `rejection` (ADR 0035): the ingress message
+    /// The static message of `rejection` (ADR 0007): the ingress message
     /// for the count, `{Type}: duration not a whole number of {unit}`, or
     /// `{Type}: duration longer than u64::MAX {unit}`; `message = ".."`
     /// replaces each, as it replaces every ingress rejection.
@@ -1039,7 +1039,7 @@ impl DurationMaker {
 
     /// `DOMAIN`, the written domain in counts, and `MIN` and `MAX`, the
     /// durations of the least and the greatest valid count, built without
-    /// validation (ADR 0054); `None` where the flag is off or, by default,
+    /// validation (ADR 0035); `None` where the flag is off or, by default,
     /// no domain is written (the implicit bound of `mins` and `hours`
     /// publishes nothing). Where the domain has no form the flag is an
     /// error, as integral's is; an explicit `with = domain_consts` is also
@@ -1099,13 +1099,12 @@ impl DurationMaker {
         return quote! { Self(#built) };
     }
 
-    /// `from_count_clamped(count) -> Self` (ADR 0054): `count` clamped
+    /// `from_count_clamped(count) -> Self` (ADR 0035): `count` clamped
     /// into the domain, built without validation behind a `debug_assert!`,
     /// at each pointer width where the domain is one interval. Without a
     /// written domain it clamps to the implicit bound of `mins` and
     /// `hours`, and to nothing for the other units. Where the domain is no
-    /// interval, the default flag drops it and an explicit `with` is an
-    /// error.
+    /// interval there is none.
     fn make_from_count_clamped(&self) -> syn::Result<TokenStream> {
         let name = self.names.get(DurationName::FromCountClampedFn);
         let Ok(hulls) = self.count_hulls()
@@ -1589,7 +1588,7 @@ impl DurationMaker {
     }
 
     /// `PartialEq<R>` and `PartialOrd<R>` for every `Rel` friend `R`, by
-    /// its `Duration`, one impl per friend (ADR 0059), and on the left of
+    /// its `Duration`, one impl per friend (ADR 0020), and on the left of
     /// each `Duration` friend.
     fn make_rel(&self) -> TokenStream {
         let ty = &self.ty;

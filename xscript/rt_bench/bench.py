@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The ADR 0051 gate: the same crate of N integer wrappers built without and
+"""The ADR 0038 gate: the same crate of N integer wrappers built without and
 with `with = rt`.
 
 For each N it writes two binary crates under `target/rt_bench/` that differ

@@ -1,6 +1,6 @@
 use crate::*;
 
-/// The worked example of ADR 0041: dependents see `..=100`, validation
+/// The worked example of ADR 0006: dependents see `..=100`, validation
 /// checks `..=63`, where `|` is closed.
 #[typekin::integral(domain = ..=100, refine = ..=63)]
 pub(crate) struct Pct(u8);

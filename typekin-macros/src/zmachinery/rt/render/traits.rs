@@ -1,4 +1,4 @@
-//! Renders `typekin-rt`'s generated modules (ADR 0051) from typekin's own
+//! Renders `typekin-rt`'s generated modules (ADR 0038) from typekin's own
 //! tables, so the runtime holds exactly what the macros expect of it. The
 //! staleness test (`src/ztests/unit/t_rt_gen.rs`) compares them with the
 //! checked-in files; `just rt-gen` rewrites those.
@@ -76,7 +76,7 @@ pub(crate) fn messages() -> TokenStream {
     let doc = [
         doc(
             "The failure messages of one type: the static literal each kind \
-            of failure panics with, as typekin writes them (ADR 0035).",
+            of failure panics with, as typekin writes them (ADR 0007).",
         ),
         doc(""),
         doc(
@@ -126,7 +126,7 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
     ];
     let construct_fn_doc = doc("`raw` as the wrapper.");
     let bounded_doc = [
-        doc("The published domain of a wrapper (ADR 0043)."),
+        doc("The published domain of a wrapper (ADR 0023)."),
         doc(""),
         doc(
             "typekin implements it where the type publishes `MIN`, `MAX`, \

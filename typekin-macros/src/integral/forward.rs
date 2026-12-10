@@ -267,7 +267,7 @@ impl Maker {
     }
 
     /// `core_konst` of a function that calls the `valid` callbacks: none
-    /// under `konst = read` where there are callbacks (ADR 0063).
+    /// under `konst = read` where there are callbacks (ADR 0010).
     fn core_konst_validating(&self) -> Option<TokenStream> {
         let callbacks = !self.ctx.cfg.validation.callbacks.is_empty();
         if self.ctx.cfg.wide.konst.read_skips(callbacks) {

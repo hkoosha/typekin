@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The ADR 0059 measurement: what one concrete `core::ops` impl per
+"""The ADR 0020 measurement: what one concrete `core::ops` impl per
 right-hand side costs against one blanket impl per operator.
 
 For each shape and N it writes a binary crate of N wrappers under

@@ -3,7 +3,7 @@
 //!
 //! A source publishes its raw type, its form per pointer width (or why it
 //! has none), and for 8-bit raw types the table of its validation, all from
-//! its API domain (`domain`, not `refine`; ADR 0041). A target proves each
+//! its API domain (`domain`, not `refine`; ADR 0006). A target proves each
 //! wrapper friend in an associated constant that rustc evaluates: the table
 //! against the target's own (accepted) validation when both are
 //! const-callable, else the source's form against the target's with the
@@ -201,7 +201,7 @@ impl Maker {
 
     /// The values the wrapper can hold at `width`, as dependents see them:
     /// every raw value when its value field is visible, else what the API
-    /// domain admits (ADR 0041: `refine` narrows what is held, never what
+    /// domain admits (ADR 0006: `refine` narrows what is held, never what
     /// is published).
     fn source_form(
         &self,
@@ -639,7 +639,7 @@ impl Maker {
     }
 
     /// The proof that `refine`'s callbacks reject every value its set
-    /// admits outside `domain` (ADR 0041), where it admits some: an
+    /// admits outside `domain` (ADR 0006), where it admits some: an
     /// associated constant rustc evaluates, calling the callbacks on each
     /// of those values (`ValidationCfg::escapes`) at the pointer width
     /// compiled for, and failing with the first they accept. A non-generic
@@ -1127,7 +1127,7 @@ impl Maker {
 }
 
 /// The message parts of one friend's proof: static heads, each followed by
-/// its context (ADR 0035).
+/// its context (ADR 0007).
 struct ProofTexts {
     /// "S not within T: value outside u8: ", before a counterexample
     /// outside the raw range.

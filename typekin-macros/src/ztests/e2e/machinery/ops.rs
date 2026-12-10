@@ -634,7 +634,7 @@ pub const STEP_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `saturating` (ADR 0055) in safe code on primitive storage: `+` and `*`
+/// `saturating` (ADR 0016) in safe code on primitive storage: `+` and `*`
 /// equal the hand-written `saturating_*` and clamp at every opt-level.
 pub const SATURATING_OPERATIONS: &[Operation] = &[
     Operation::new(

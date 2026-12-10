@@ -1,6 +1,6 @@
-//! The arithmetic of `duration` (ADR 0047): its operations and the body of
+//! The arithmetic of `duration` (ADR 0035): its operations and the body of
 //! their `checked_*` forms, which a type's inherent functions and the
-//! runtime's `UnitDuration` defaults (ADR 0051) both are.
+//! runtime's `UnitDuration` defaults (ADR 0038) both are.
 
 use proc_macro2::{
     Ident,

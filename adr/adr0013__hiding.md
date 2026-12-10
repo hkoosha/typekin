@@ -1,0 +1,103 @@
+# ADR 0013: Hiding
+
+- Status: Accepted (implemented)
+- Date: 2026-11-04 (revised 2026-12-10)
+- Related: `typekin-macros/src/zmachinery/zz_hide.rs` (`HideIn`, `ModuleName`, `HideCfg`, `rewrite_child_paths`,
+  `inner_visibility`, `Envelope`, `reparse`), `typekin-macros/src/lib.rs` (`expand_hideable`),
+  `typekin-macros/src/zmachinery/zz_lib.rs` (`check_attributes`), `typekin-macros/src/ztests/unit/t_hide.rs`,
+  `typekin-macros/src/ztests/e2e/test_hide.rs`, `typekin-macros/src/ztests/e2e/fx_hide.rs`; ADR 0001, ADR 0004, ADR
+  0005, ADR 0011, ADR 0012, ADR 0018, ADR 0024, ADR 0026
+
+## Context
+
+A private value field is still reachable from the defining module: that module can call the tuple constructor `Port(0)`
+or write `.0` and skip validation. Sealing typekin's own generated traits in an anonymous `const _: () = { … }` scope
+does not protect the type's own field, and neither does a named module for `friends` whose user paths are rewritten to
+`super::X`.
+
+Such a value is not just wrong. Generated code trusts the domain: proven results construct through `_proven` (ADR 0005),
+`Within` sources through `_within` (ADR 0026), enum, niche, pattern, and `NonZero` storage hold only valid values (ADR
+0012), and under the default `unsafe_code = allow` reads assume the hull (ADR 0011). A value outside the domain is then
+undefined behavior, reached from safe code in the defining module.
+
+## Decision
+
+- Hiding is always on for `integral` and its fixed-profile entry points, `float`, `text`, `packed`, `duration`, `bytes`,
+  and the `bitflag` root, and no key configures it. The item and all generated code move into
+  `#[doc(hidden)] mod __snake_name`, which holds the item first, then `use super::*;`, then the generated code;
+  `$vis use` re-exports the type at the call site (bitflag: the enum and the value type; packed: the record and its
+  values struct; also the generated error types and the literal macro).
+- The module is named `__` plus the snake-cased type name (a raw identifier's `r#` stripped), resolved through the
+  shared names table (`ModuleName`, ADR 0001). It is not configurable: nothing outside the expansion names it.
+- The item's visibility moves one level deeper (private → `pub(super)`, `pub(super)` → `pub(in super::super)`,
+  `pub(in path)` re-anchored, `pub`/`pub(crate)` unchanged), so privacy checks see the same nominal visibility as
+  without hiding. A field's restricted visibility is re-anchored the same way; `pub(self)` stays private to the module,
+  as an unmarked field does.
+- `use super::*` resolves relative names. Paths starting with `self::` or `super::` gain one level, in both the
+  configuration and the item: `expand_hideable` parses both again after `rewrite_child_paths`. `crate::` and `::` paths
+  are not changed.
+- Paths inside visibilities (`pub(in …)`) are not rewritten up front. A visibility in the configuration may apply at the
+  call site (an embedded tree's re-exports) or one level deeper (its nodes, a hidden item's fields), so each consumer
+  re-anchors its own (`inner_visibility`). Rewriting them up front moved a tree's re-exports one module too high.
+- String literals are not rewritten: typekin cannot know which strings are paths. The attributes an item takes (doc
+  comments, lint attributes, and standard derives; `check_attributes`) hold no paths in strings.
+- `HideIn` keeps two values: `Default`, which every configuration gets, and `Off`, the unhidden expansion, which only
+  typekin's own unit tests set on a parsed configuration to read the generated tokens. Its documentation records why no
+  configuration selects it: an unhidden private field makes the undefined behavior above reachable.
+
+``` rust
+#[typekin::integral(domain = 1..)]
+struct Port(u16);
+
+// Expands to (abridged):
+#[doc(hidden)]
+mod __port {
+    pub(super) struct Port(::core::num::NonZeroU16);
+    #[allow(unused_imports)]
+    use super::*;
+    // generated impls, which alone can reach `.0`
+}
+#[allow(unused_imports)]
+use __port::Port;
+```
+
+## Rejected alternatives
+
+- **A `hide_in` key** (`hide_in = name` for the module name, `hide_in = none` for the unhidden expansion). Nobody needs
+  to name the module, and `none` reopens the hole hiding closes: the defining module could store a value outside the
+  domain, which the generated code trusts, so it is undefined behavior rather than a wrong value.
+- **`hide_in = none` only beside `unsafe_code = allow`.** The unsoundness needs no `unsafe` in the user's code; safe
+  code in the defining module suffices, and `unsafe_code = deny` still keeps proofs and `NonZero` storage.
+- **Item `pub` inside the module (the embedded-tree shape).** Tried first. It is a hard E0446 ("private type in public
+  interface") for private `produce` outputs and other private types in associated types, e.g.
+  `impl Add for OutputSource { type Output = OperatorOutput; }`. The visibility is re-anchored instead.
+- **Per-path `super::` prefixing (`friendship::parent_path`).** It cannot reach bounds, `where` clauses, or attribute
+  tokens. `use super::*` covers them all.
+- **Callback bridges for fn-local declarations** (trait impls at the call site, which can name fn-local items). The
+  struct's own bounds and the friend types would still have to be named inside the module, and every bridge callable
+  from outside the module is also callable by the defining module. Fn-local declarations therefore cannot see the
+  function's items: a module inside a function cannot reach them (`use super::*` gives E0425; `super::super` gives
+  E0433). A macro cannot tell it is inside a function, so the error comes from rustc, not typekin.
+- **Hiding `friends` and `tree`.** They have no storage to seal, and `friends` needs a user-written `of_parts` that
+  constructs `Self`.
+- **Rewriting paths inside string literals.** It cannot be done reliably: typekin cannot tell a path from any other
+  string.
+- **Rejecting non-doc `"super::…"` attribute strings.** Implemented first and removed in `c73e0ef`: such a string would
+  silently resolve one module lower, but once an item takes only doc comments, lint attributes, and standard derives (a
+  `#[repr]` or another macro's attribute such as `#[serde(with = "super::codec")]` is an error), no attribute it takes
+  holds a path in a string.
+
+## Consequences
+
+- Hiding is a privacy boundary only and licenses no optimizer assumption by itself: what generated `unsafe` assumes
+  rests on validation and proofs (ADR 0011), and a float's `raw()` carries no assume hints (ADR 0004). Hiding is what
+  keeps those assumptions out of reach of safe code.
+- The defining module cannot use `.0` or the tuple constructor (E0423); `raw()`, `make`, `try_make`, and `of` serve
+  instead (ADR 0018, ADR 0024). Custom validation is a `valid` callback, never a hand-written constructor.
+- Declarations inside a function body cannot see items declared in that function; those items move to module level.
+  Doctests without an explicit `fn main` are wrapped by rustdoc into a function and hit the same limit.
+- A user item named like the hidden module collides with it; the user renames the item.
+- Typekin's own tests that read the unhidden tokens set `HideIn::Off` on the parsed configuration (unit tests); e2e
+  tests use the generated API, as a downstream crate does.
+- A `pub` field stays constructible. That is the caller's choice.
+- Embedded `tree` output stays beside the module, and the module sees it through `use super::*`.

@@ -56,7 +56,7 @@ pub mod num {
 
 /// Panics with `message` alone, the way all runtime code panics: through
 /// `Option::expect`, so the call site passes the message to core's cold
-/// `expect_failed` and formats nothing (ADR 0051).
+/// `expect_failed` and formats nothing (ADR 0038).
 #[inline(always)]
 #[track_caller]
 #[allow(

@@ -1,0 +1,341 @@
+# ADR 0026: `Within` friends and the items sources publish for proofs
+
+- Status: Accepted (implemented)
+- Date: 2026-11-04 (revised 2026-12-10)
+- Related: `typekin-macros/src/integral/within.rs` (`make_within_source`, `within_read_fn`, `source_form`,
+  `within_table`, `plan_within`, `within_proof_body`, `make_within`), `typekin-macros/src/domain/within.rs` (`Form`,
+  `Opaque`, `ResolvedDomain::values`, `MAX_MODULUS`, `MAX_EVALUATIONS`, `MAX_PIECES`),
+  `typekin-macros/src/domain/within_const.rs` (`__typekin_within_subset`, `__TYPEKIN_WITHIN_BUDGET`),
+  `typekin-macros/src/integral/cfg.rs` (`IntegralName::WithinRaw`, `WithinForm`, `WithinNoForm`, `WithinTable`,
+  `WithinReadFn`), `typekin-macros/src/zmachinery/zz_friend.rs` (`Capability::Within`, `check_within`),
+  `typekin-macros/examples/my_within.rs`; ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0010, ADR 0011, ADR 0012, ADR
+  0014, ADR 0017, ADR 0018, ADR 0024, ADR 0025, ADR 0027, ADR 0028, ADR 0029, ADR 0038, ADR 0040
+
+## Context
+
+Converting wrapper `S` into wrapper `T` when every value of `S` is valid in `T` otherwise needs either validation whose
+error path cannot be taken (`T::try_make(s.raw()).expect(..)`) or a construction that skips validation on the author's
+word. `Within` proves the subset at compile time, so the conversion has no branch and no panic path.
+
+A proc macro sees only its own item: the target cannot read the source's domain at expansion. So every wrapper publishes
+what it can hold, as items on the type that another type's generated code reads in constants rustc evaluates, from any
+crate. The same items serve every proof over another type's values: `Within`, `typekin` friends (ADR 0025), `Rescale`
+(ADR 0027), and packed fields (ADR 0029).
+
+## Decision
+
+### The capability
+
+``` rust
+#[typekin::integral(domain = ..=100)]
+pub struct Percent(u8);
+
+#[typekin::integral(domain = ..=255, friend = [_(Percent) -> Within, _(u8) -> Within])]
+pub struct Byte(u16);
+
+let byte = Byte::of(Percent::try_make(42).unwrap()); // a plain cast
+```
+
+- `Within` is a friend capability: `friend = _(Source) -> Within`, also in lists and beside `Rel`, `Math`, and `Bit`. It
+  implies `Make` and changes only how `Make` constructs; it grants nothing else and has no capability trait of its own
+  (its protocol trait under the `checked` profile, which keeps `of`, is ADR 0008's and ADR 0024's).
+- **Conversion.** `T::of(s)` converts through the source's raw value: a wrapper's `raw()` (ADR 0018), a primitive's own
+  value, cast `as` the target's raw type. The cast is lossless because the proof includes the target's raw range. An
+  explicit conversion beside `Within` is an error
+  (`` `Within` converts through the source's raw value; write `_(Percent)` ``). A friend that is no typekin type proves
+  itself through one it converts into, `_(Foo) via Bar -> Within` (ADR 0025).
+- **Sources** are integral wrappers, bitflag value types, packed records, and primitive integers. A float source is an
+  error (`` `Within` supports integer sources only ``); float targets, text, and duration reject the capability; the
+  bitflag root rejects it (`` `Within` belongs in the nested `integral = [...]` friend list ``), whose value types take
+  it (ADR 0028). `_(Self)` or the type's own name fails with `a type is always within itself; remove this friend`.
+- **Beside the `typekin` marker** it is an error: `Within` is the marker plus the requirement that nothing is left to
+  check (ADR 0025).
+- **Construction.** The proven constructor `_within` skips validation, writes through the same storage path as every
+  constructor (ADR 0012), and keeps `debug_assert!(…, "typekin within proof violated")`. The friend's `make` carries the
+  doc line "Cannot fail validation: every value of `Percent` lies in the domain of `Byte` (proven by rustc at compile
+  time)". The proof is forced in the friend's seal conversion, which `Make`, `Rel`, and `Math` share.
+
+### What a source publishes
+
+Every integer wrapper publishes documented public items for proofs over its values:
+
++--------------------+-------------------------------------------------------------+-----------------------------------+
+| Item               | Type                                                        | Meaning                           |
++====================+=============================================================+===================================+
+| `WITHIN_RAW`       | `(bool, u32)`                                               | whether the raw type is signed,   |
+|                    |                                                             | and its bits                      |
++--------------------+-------------------------------------------------------------+-----------------------------------+
+| `WITHIN_FORM`      | `Option<(u128, &'static [(u128, bool, u128, bool, u128)])>` | the values the type can hold as a |
+|                    |                                                             | form: a modulus and pieces        |
+|                    |                                                             | (below); per pointer width where  |
+|                    |                                                             | it differs; `None` where there is |
+|                    |                                                             | no form                           |
++--------------------+-------------------------------------------------------------+-----------------------------------+
+| `WITHIN_NO_FORM`   | `&'static str`                                              | why `WITHIN_FORM` is `None` (per  |
+|                    |                                                             | pointer width); empty where it is |
+|                    |                                                             | `Some`                            |
++--------------------+-------------------------------------------------------------+-----------------------------------+
+| `WITHIN_TABLE`     | `Option<[bool; 256]>`                                       | for an 8-bit raw type, whether    |
+|                    |                                                             | the type can hold each value      |
+|                    |                                                             | (offset by 128 when signed);      |
+|                    |                                                             | `None` for a wider raw type or    |
+|                    |                                                             | where validation cannot run in a  |
+|                    |                                                             | constant                          |
++--------------------+-------------------------------------------------------------+-----------------------------------+
+| `within_read(raw)` | `-> Option<Self>`                                           | the wrapper built from a raw      |
+|                    |                                                             | value another typekin type        |
+|                    |                                                             | stored, `None` where validation   |
+|                    |                                                             | rejects it                        |
++--------------------+-------------------------------------------------------------+-----------------------------------+
+
+- **Form pieces.** Each piece of `WITHIN_FORM` is `(residue, lo_negative, lo, hi_negative, hi)`, holding
+  `lo, lo + modulus, …, hi`, its ends in sign and magnitude (zero never negative); the pieces are sorted by
+  `(residue, lo)`.
+- **What they describe.** The API domain, `domain`, never `refine` (ADR 0006): it over-approximates every value the type
+  holds, so a dependent's proof stays sound when `refine` changes. With a visible value field the form is every raw
+  value (sound, proves nothing) and the table all `true`; so is a type without validation. The table runs the root's
+  callbacks only, and is published only where they are const-callable.
+- **`within_read`** validates as `try_make` does and returns `Option<Self>` whatever the source's `error`, so a packed
+  record reads each wrapper field through one signature. It is `const` exactly where `try_make` is (ADR 0010: it loses
+  `const` under `konst = read` beside callbacks). It is the only published constructor, and it validates.
+- **The value** is read through `raw()`, which every wrapper has under that name (ADR 0018); there is no separate
+  accessor for proofs.
+- **Who publishes.** Every integer wrapper: integral and every fixed-profile entry point, `nominal` and `version`
+  included (ADR 0014, ADR 0017), bitflag value types, and packed records, in their integral core. Floats publish
+  nothing. No flag withdraws the items, so every integer type is a source of every proof; a user item of the same name
+  (`WITHIN_RAW`, `within_read`, …) collides and is renamed.
+- **Documented API, no prefix.** The items are associated items on the type, `pub`, documented, without `__`, a version
+  tag, or `#[doc(hidden)]`: everything another crate's generated code reads is public, documented API. Text types
+  publish theirs under the same rule (ADR 0030). Constants the target computes for itself (`__TYPEKIN_WITHIN_PROOF_{n}`,
+  `__TYPEKIN_IMPLIED_{n}`) stay hidden: no other type reads them.
+
+### Forms
+
+- `ResolvedDomain::values(width) -> Result<Form, Opaque>` is the exact value set of a resolved integer domain per
+  pointer width, over the typed `Width` and `IntTy` bounds closure proofs share (ADR 0005). Each leaf contributes its
+  breakpoints and the period its truth repeats with; between consecutive breakpoints the domain is constant on each
+  residue class of the lcm of the periods, and one exact evaluation per segment and class decides it. The written proofs
+  are ADR 0005, E9–E11.
+- Forms must be exact: a source's holds every value it can hold, a target's only valid ones. An exact evaluator
+  (`ResolvedDomain::contains`, returning `bool`) handles every lens, value, and width, and is the oracle the
+  differential tests compare forms against.
+- **Caps.** `MAX_MODULUS = 1024` (the target-side check walks one progression per residue), `MAX_EVALUATIONS = 65_536`
+  (segments times modulus; bounds expansion time), `MAX_PIECES = 256` (bounds the published constant). Beyond them the
+  domain is `Opaque` with a reason, and so are `valid` callbacks (paths, not bodies), the `count_ones`/`count_zeros`
+  lenses (their results follow no interval or period), and `isqrt` with `mul`. The reasons follow ADR 0007's wording:
+  `the domain of Wide has 300 pieces, above the subdomain proof limit of 256`.
+
+### The proof
+
+- **One subset check.** `domain/within_const.rs` holds one plain stable `const fn` subset check over sign-magnitude
+  values (`__typekin_within_subset`), with a walk budget of `__TYPEKIN_WITHIN_BUDGET = 65_536` steps, far below rustc's
+  `long_running_const_eval`. Typekin compiles it for primitive sources and emits its text verbatim, items private, into
+  each target for rustc; an `rt` target imports the same file from `rt::within` (ADR 0038).
+- **Primitive sources** are decided at expansion (the macro sees both sides): the source's whole range per width against
+  the target's form. A refutation is an error at the friend with the least counterexample. Where the target has no form
+  (callbacks) and the source is 8-bit, rustc decides instead by running the target's validation on all 256 values, if
+  that validation is const-callable; otherwise the friend fails with `cannot prove …` and the reason.
+- **Wrapper sources** are proven in a hidden associated constant `__TYPEKIN_WITHIN_PROOF_{n}` that rustc evaluates:
+  - the **table tier** when the source publishes a table and the target's validation is const-callable: every value the
+    table admits must fit the target's raw range and pass the target's own validation, callbacks included. The table is
+    used even where a form exists: it is exact by construction, independent of the analyzer;
+  - otherwise the **form tier**: the source's `WITHIN_FORM` against the target's form at the compiled width, with the
+    shared check; a missing form on either side fails with its reason.
+- **Target side.** The target's form is its accepted validation (`refine` included, ADR 0006), so a target with
+  callbacks proves only through the table tier. Under `konst = read` a target's callbacks are not const-callable, so a
+  target with callbacks cannot prove a wrapper source (ADR 0010).
+- **Forcing.** Non-generic targets force each proof during `cargo check`
+  (`const _: () = <T>::__TYPEKIN_WITHIN_PROOF_0;`); generic ones force it in the friend's conversion, so `cargo build`
+  reports it where the conversion is instantiated.
+- **Failures** follow ADR 0007's format (`Byte not within Positive: value not in 1..: 0`); a missing form appends its
+  `WITHIN_NO_FORM` reason after `cannot prove Wide within Narrow:`.
+
+### Trust and soundness
+
+- A source's published values are trusted. A source value built outside its domain by user `unsafe` code is not checked
+  again in release builds.
+- A wrong proof, or such a value, stores an invalid value in release builds; under the default `unsafe_code = allow`
+  that is undefined behavior through the storage and read assumptions (U1, U2, U5; ADR 0011), and under `deny` it cannot
+  be. Debug builds panic first at `_within`'s `debug_assert!`.
+
+### Source-side `Within` is not provided
+
+A target declares its `Within` friends, so it must name the source. A target in an upstream crate cannot name a source
+in a downstream crate, so the downstream validates:
+
+``` rust
+// upstream crate
+#[typekin::limit(domain = 1..=65_536)]
+pub struct QueueCapacity(usize);
+
+// downstream crate
+#[typekin::limit(domain = 1..=1024)]
+pub struct ServerCapacity(usize);
+
+let capacity = QueueCapacity::try_make(server.raw()).expect("1..=1024 ⊂ 1..=65_536");
+```
+
+It writes `try_make` (with `error = Name` for a typed error), or the upstream names a type the downstream converts
+through, `_(Foo) via Bar -> Within` (ADR 0025). The reasons against a source-side declaration are under "Rejected
+alternatives".
+
+## Evidence
+
+- **8-bit tables only.** Exhaustive const evaluation of 2\^16 values checks in 0.22 s, while 2\^20 values trip the
+  deny-by-default `long_running_const_eval` lint after 2.35 s (development machine, rustc's evaluation of the table
+  walk).
+- **Zero cost.** The assembly case `typekin-macros/src/ztests/e2e/asm_case_within.rs` compares a proven `of` with the
+  bare cast at opt-levels 1, 2, 3, `s`, and `z` (`NonZero` storage on both sides and a signed primitive source
+  included); its control pairs the same casts with validating friends, which must still differ (ADR 0040).
+
+## Rejected alternatives
+
+- **Reading the source's domain in the macro, or copying it into the target's configuration.** A proc macro cannot see
+  other items; a copy of the source domain in the target's configuration would drift.
+
+- **An `unsafe` friend plus documentation.** The status quo `Within` replaces; the `unsafe` capability itself is gone
+  with blind trust (ADR 0025). "`Within` proves what `unsafe` trusts."
+
+- **A runtime check with a `#[cold]` panic.** Still a branch and a panic path; the assembly comparison would keep
+  differing from the bare cast.
+
+- **Exhaustive tables for 16-bit and wider sources.** 2\^20 already trips `long_running_const_eval`; 2\^16 is cheap but
+  excluded to keep compile cost flat (see Evidence).
+
+- **A form proof where a table is available.** The table is exact by construction, independent of the analyzer.
+
+- **Lenses modeled only at zero** (the first `lens_value`). Replaced by the exact evaluator, which is the oracle for
+  forms and tests.
+
+- **Unbounded forms.** The caps bound the target's loop, expansion time, and constant size, and stay well below the
+  `long_running_const_eval` threshold.
+
+- **Proving through `valid` callbacks, `count_ones`/`count_zeros`, `isqrt` with `mul`.** These stay opaque: callbacks
+  are paths, not bodies. The only way through is the 8-bit table when the callback is const-callable.
+
+- **Two subset checks** (one in the proc macro over `Int`, one in emitted tokens, pinned by differential tests). The
+  original design; the single `const fn` that typekin both compiles and emits replaced it.
+
+- **A required runtime helper crate for the proof.** Every helper the const proof needs is emitted at the target site;
+  the runtime is never a required dependency, and under `with = rt` it holds the same file (ADR 0038).
+
+- **A construction path of its own for proven values** (`new_unchecked` written into `_within`). `_within` uses the
+  storage path every constructor uses, so `unsafe_code` alone decides whether `unsafe` appears, and under
+  `unsafe_code = deny` a proof bug cannot become undefined behavior.
+
+- **No check on proven paths.** The `debug_assert!` stays as a safety net for analyzer bugs, free in release.
+
+- **A new configuration key.** As a capability it reuses friend parsing, `of`, and `Make` routing. The name `Within`
+  reads as "source is within target" and avoids `core::ops::Sub`.
+
+- **A generated `From`.** Friendship is not `From` (`PHILOSOPHY.md`); users write a one-line `From` that calls `of`.
+
+- **A generated narrowing `TryFrom` the other way.** Expected rejection belongs to user-written `TryFrom`.
+
+- **A user conversion function.** `Within` converts through the source's raw value (ADR 0025 owns this rejection).
+
+- **Floats, and `point` over a float.** Float rounding and NaN need a separate design.
+
+- **A capability trait for `Within`.** It only alters `Make` routing.
+
+- **A flag withdrawing the items (`without = within_source`), turned off by `nominal` and `version`.** Published items
+  are API the author may not want: dependents compile against the domain they describe, and their names are taken on the
+  type. But a colliding user item is cheaper to rename, the flag was the only reason `nominal` needed a special case,
+  and a `nominal` value's raw value is readable through `raw()` anyway.
+
+- **Hidden, versioned names** (`__TYPEKIN_WITHIN_V1_*`, `__typekin_within_v1_read`, `__TYPEKIN_TEXT_V1_*`,
+  `#[doc(hidden)]`). Implemented first and removed (`669e0b1`): they had to be `pub` for other crates, so they were
+  public API pretending to be internal. The hidden raw accessor beside them is ADR 0018's.
+
+- **A `{Type}Proof` module holding the items, its name configurable.** A consumer only sees the source as written
+  (`Port`) and cannot resolve where it lives, so it would read `PortProof::…`, and every consumer would import
+  `PortProof` beside `Port` or name the source by its path. A proc macro cannot place the module at the crate root (only
+  `#[macro_export]` macros go there), and a consumer could not name another crate's root anyway. Associated items are
+  reached through the type itself, with no import.
+
+- **A trait linking the type to its proof items** (`<Port as Published>::Proof`). The trait would have to live in a
+  crate every consumer depends on; the runtime is never a required dependency, and a new required crate would be one in
+  all but name.
+
+- **Source-side `Within`** (`#[typekin::limit(domain = 1..=1024, within = [upstream::QueueCapacity])]` emitting
+  `impl From<ServerCapacity> for QueueCapacity` through the target's `_within`, without validation). Target-side
+  `Within` proves inside the target's crate, with the target's own validation, and constructs through its private
+  `_within`; the source-side form inverts that: a downstream crate proves a claim about an upstream type it cannot see
+  and then builds that type without validation.
+
+  - *The target publishes the wrong set.* A proof needs an over-approximation of the source and an exact target. Every
+    wrapper publishes only the former, deliberately loose:
+
+    +---------------+------------------+------------------------------------------------------------------------------+
+    | Target has    | It publishes     | Read as the target's accepted set                                            |
+    +===============+==================+==============================================================================+
+    | `refine`      | the API domain   | a source within `domain` but outside `refine` is stored unvalidated:         |
+    |               | `domain`         | undefined behavior under `unsafe_code = allow` (U1, U2, U5, U6)              |
+    +---------------+------------------+------------------------------------------------------------------------------+
+    | `valid`       | no form, a       | provable only by calling the target's validation, which the table tier does  |
+    | callbacks     | reason           | for 8-bit sources alone                                                      |
+    +---------------+------------------+------------------------------------------------------------------------------+
+    | a visible     | every raw value  | sound, proves nothing                                                        |
+    | field         |                  |                                                                              |
+    +---------------+------------------+------------------------------------------------------------------------------+
+
+    A second published description per wrapper, its exact accepted domain, would make `refine` visible to downstream
+    crates, and narrowing it would break their builds, which ADR 0006 prevents.
+
+  - *It needs a public constructor that skips validation.* `_within` is private. A safe exported one lets any crate
+    build invalid values without `unsafe`: undefined behavior under the default `unsafe_code = allow` (enum and pattern
+    storage, U1's assumptions, `new_unchecked`). An `unsafe fn` (or an `unsafe` trait carrying the proof) is sound, but
+    the target's invariant then rests on generated code in other crates, possibly expanded by another typekin version,
+    and the target's author cannot audit who builds its values. The only published constructor, `within_read`,
+    validates.
+
+  - *The published items become a wider cross-version interface.* Crates in one graph may use different typekin versions
+    (semver-incompatible ones coexist). The source-side form adds the accepted-domain items and the unchecked
+    constructor to the interface that already crosses crates, so every later change of meaning needs a parallel one.
+
+  - *Its diagnostics cannot be targeted.* Expanding the source sees only a path. Whether it names a typekin wrapper, an
+    alias of a primitive, a float wrapper, or a type with `refine` or callbacks is unknown at expansion, so the targeted
+    diagnostics it would need become rustc's name-resolution errors or constant-evaluation failures; only a literal
+    primitive name can be rejected at expansion.
+
+  - *The upstream domain silently becomes a compatibility promise.* Narrowing `domain`, or adding `refine` (were it
+    published) or a callback, breaks downstream builds, each a breaking upstream release the upstream author cannot see
+    coming, since nothing upstream records the dependents.
+
+  - *It inverts ownership of friendship.* The target decides its friends and their capabilities (ADR 0024;
+    `PHILOSOPHY.md`, "Friendship Is an Infallible Contract"); the source-side form lets any downstream crate create an
+    infallible, validation-skipping conversion into the target without its consent.
+
+  - *The partial variant multiplies the interface.* A `typekin`-style source side (validate only what is not implied)
+    needs the target's per-conjunct implication items (`__TYPEKIN_IMPLIED_{n}`, computed inside the target for its named
+    friends) as a third cross-crate interface, and its panic path would have to follow whether the target is `checked`.
+
+  - *The gain is small.* The cost avoided is one validation per conversion, which the caller writes as `try_make` and
+    which LLVM can fold where the source's storage tells it the range (ADR 0012; not measured for this case). The
+    `expect` is ugly, not unsound.
+
+  Variants: the proposal as written (no opt-in, a safe hidden constructor) is unsound under `unsafe_code = allow`
+  through any downstream caller, and for targets with `refine`; trusting the published API domain as the target is
+  unsound for `refine` targets; rejecting only `refine` targets while keeping a safe constructor is still unsound. A
+  narrow, sound variant (a target-side opt-in such as `with = within_target` publishing the exact accepted domain and an
+  `unsafe fn` constructor, `refine` or callback targets rejected at constant evaluation, no partial variant) is as cheap
+  per conversion as target-side `Within` but still adds a cross-version unsafe interface, non-targeted diagnostics, and
+  an upstream compatibility promise for a saving of one folded check; it is the design to start from if the need
+  returns.
+
+## Consequences
+
+- 16-bit and wider sources with callbacks or very irregular domains cannot be proven (`Opaque`); users fall back to
+  `try_of`, a `typekin` friend (which skips what it can, ADR 0025), or validation.
+- Every integer wrapper's rustdoc shows the published items, and every integer type, `nominal` and `version` included,
+  can be a `Within`, `typekin`, and `Rescale` source; a user item named `within_read` or `WITHIN_*` on a typekin type
+  collides with the generated one and is renamed.
+- No wrapper publishes an accepted-domain form or an unchecked constructor; dependents see `domain`, and narrowing
+  `refine` never breaks them.
+- A wrong form or subset check can break the domain invariant (undefined behavior under `unsafe_code = allow`): keep the
+  forms, the tables, and `contains` agreeing and the differential tests exhaustive.
+- Tests: `typekin-macros/src/ztests/e2e/test_within.rs` (with `fx_within.rs`; construction, refutations, `via`,
+  `typekin` friends), `typekin-macros/src/ztests/e2e/test_rt_within.rs` (the runtime's engine),
+  `typekin-macros/src/ztests/e2e/test_within_asm.rs`, compile-fail cases for refuted, unprovable, other-crate,
+  pointer-width, and generic targets and for `of` under `checked`, `typekin-macros/src/ztests/unit/t_domain_within.rs`
+  (forms against `contains`), and `typekin-macros/src/ztests/unit/t_integral_within.rs` (diagnostics and tokens).

@@ -1,94 +1,175 @@
-# ADR 0004: Float totality and float semantics
+# ADR 0004: Float semantics
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04
-- Related: `src/integral/float.rs`, `src/integral/impls.rs` (Ord/Hash), `src/integral/items.rs` (`float_cmp`,
-  conversions), `src/integral/cfg.rs`, `src/integral/friend.rs`; ADR 0003 (proofs), ADR 0007 (PartialOrd methods, Eq),
-  ADR 0008 (friendship), ADR 0011 (profiles), ADR 0015 (konst); README float section, PHILOSOPHY.md, AGENTS.md
+- Date: 2026-11-04 (revised 2026-12-10)
+- Related: `typekin-macros/src/domain/float.rs` (`MathProvider`, `admits_nan_untyped`, `check_divisor`, `query`,
+  `neg_closed`), `typekin-macros/src/integral/float.rs` (`make_core_float`, `decided_query`, `make_iterator_folds`),
+  `typekin-macros/src/integral/impls.rs` (`Ord`, `Hash`), `typekin-macros/src/integral/items.rs` (`float_cmp`),
+  `typekin-macros/src/integral/cast.rs` (float conversions), `typekin-macros/src/integral/cfg.rs`
+  (`apply_float_defaults`, `apply_float_totality`, `require_private_totality`, `TOTALITY_FLAGS`, `check_kind_settings`,
+  `settle_nightly`), `typekin-macros/src/integral/profile.rs` (`ProfileSpec::float`, `Profile::accepts_float`),
+  `typekin-macros/src/integral/friend.rs` (`reject_lossy_float_relations`),
+  `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_FLOAT`, `FLOAT_MATH`, `CORE_FLOAT_CONSTS`, `Gate::Unordered`),
+  `typekin-macros/src/ztests/unit/t_float.rs`, `typekin-macros/src/ztests/e2e/test_float.rs`,
+  `typekin-macros/src/ztests/e2e/test_float_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_my_i32.rs`, PHILOSOPHY.md;
+  ADR 0002 (domain language), ADR 0005 (proofs), ADR 0008 (`checked`), ADR 0009 (rustc's checks), ADR 0010 (constness,
+  `with = nightly`), ADR 0011 (unsafe code), ADR 0014 (profiles), ADR 0018 (conversions), ADR 0019 (trait impls), ADR
+  0023 (`MIN`/`MAX`), ADR 0024 (friendship)
 
 ## Context
 
-Float newtypes reuse the integral generator, but `f32`/`f64` have NaN, two zeros, infinities and rounding. Each integral
-habit (`Ord` via `unwrap`, `as` round trips, bit ops, `NonZero`) had to be checked against IEEE semantics and zero-cost
-asm. This ADR records those per-feature decisions; the entry point and the `math` provider are out of scope.
+Float newtypes (`#[typekin::float]`, `point` over a float) reuse the integral generator, but `f32`/`f64` have NaN, two
+zeros, infinities and rounding. Each integral habit (`Ord` via `unwrap`, `as` round trips, bit operations, `NonZero`,
+closure proofs) has to be checked against IEEE semantics and zero-cost assembly. This ADR records those per-feature
+decisions.
 
 ## Decision
 
-- **Totality only for NaN-free domains with a private field.** `Eq`/`Ord`/`Hash`/`_cmp` exist only when the domain
-  proves NaN is rejected *and* the value field is private. Requesting them otherwise is an error
-  (`"{name} requires a NaN-free float type"`, `"{name} on a float type requires a private value field"`,
-  `src/integral/cfg.rs`), not a silent skip. PHILOSOPHY: "a diagnostic, not a silently weaker `Ord` that panics or
-  lies".
-- **`Ord::cmp` is branchy:** `if l < r {Less} else if l > r {Greater} else {Equal}` (`float_cmp`). 7/4/10 insns
-  (x86_64/aarch64/armv7, O3), no panic path, const on every konst mode. Integers keep `partial_cmp().unwrap()`.
-- **No assume hints in `raw()`** (`assert_unchecked` etc.); none emitted.
-- **Hash** = `(raw + 0.0).to_bits()` so `-0.0` and `+0.0` hash alike (4 insns, x86_64/aarch64). The `+ 0.0` is dropped
-  when the domain admits at most one zero.
-- **No inherent `min`/`max`/`clamp` on `Ord` types**: `Ord`'s versions select valid values without validation. Types
-  without `Ord` get inherent forwards that validate (`CORE_FLOAT_SELECTIONS`). Note `Ord::max(+0.0, -0.0)` follows `cmp`
-  (equal → returns the second argument), not IEEE `max`.
-- **`f64 → f32` narrowing keeps NaN and ±inf:** `t as f64 == r || r.is_nan()`; a finite value must round-trip.
-- **Float → int `try_into_*`:** `as` round trip alone when the target's `MAX` is exact in the float; otherwise round
-  trip plus `r < 2^bits` with folded exact bounds (`f32::INFINITY` stands in for 2^128). Per-pointer-width variants for
-  `usize`/`isize`. Rejects rounding, NaN, inf, out of range; `-0.0` is ok.
-- **Lossy primitive friends:** `Make` friends convert with `as` and may round; `Rel`/`Math` primitive friends must
-  convert exactly (`"… is lossy; float Rel and Math friends must convert exactly"`).
-- **`Sum`/`Product`:** fold raw from `-0.0`/`1.0` exactly as `core` does, validate the result once. On by default. Empty
-  sum is `-0.0`, so it panics when the domain excludes `-0.0`.
-- **`is_*` query folding:** each query depends only on sign × category (10 classes). If every class the domain admits
-  answers alike, the forward becomes a `const` `true`/`false` with a doc line. Exact for NaN/±inf/±0, conservative for
-  subnormal/normal. Only with a private field (`Cfg::visible_value` disables it, so `ExposedUnit(f64::NAN).is_nan()`
-  stays true); `valid` callbacks don't block it since they only narrow. `classify()` is not folded.
-- **Consts:** only format metadata is forwarded (`RADIX`, `MANTISSA_DIGITS`, `DIGITS`, `MIN/MAX_EXP`, `MIN/MAX_10_EXP`,
-  typed `u32`/`i32`, `CORE_FLOAT_CONSTS`). These describe the storage format, so no domain can invalidate them.
-  `Self`-typed consts (`MAX`, `NAN`, `EPSILON`, `PI`) are not forwarded.
-- **Non-goals:** no bit ops, `non_zero` storage, `Step`/`range`, or circular/delta/sequential/wrapping profiles; each is
-  a targeted error.
+### Float domains
+
+- Floats use the domain grammar of ADR 0002 with float constants (`fNN::MAX`, `fNN::INFINITY`, `fNN::consts::PI`,
+  emitted through `::core`); `fNN::NAN` is not a constant, and `{f64::NAN}` is an error
+  (`NaN never compares equal; use is_nan or !is_nan`).
+- Ranges, rosters and multiples never hold NaN; complement is taken within the type, so `!{0.5}` admits NaN. There is no
+  `>`: `0.0.. & !{0.0}` reads "positive" and compiles to the single comparison `> 0.0`.
+- Whether a domain admits NaN is decided at parse time, independent of `f32`/`f64` (`admits_nan_untyped`, both NaN signs
+  probed): every whitelisted function maps NaN to NaN. A domain that rejects NaN makes the type **NaN-free**. A domain
+  that admits NaN gets the hint `it admits NaN; write (domain) & !is_nan`.
+- Float divisors (`mul`, `rem_euclid`, `div_euclid`) must be finite, positive, and exactly the written decimal:
+  `mul(0.1)` is an error (`0.1 is not exactly representable as f64 (it is …); use a divisor such as 0.125`).
+- Domain functions: the stable `core` predicates (`is_nan`, `is_finite`, `is_infinite`, `is_normal`, `is_subnormal`,
+  `is_sign_positive`, `is_sign_negative`) and lenses (`abs`, `signum`, `copysign(c)`, `recip`, `to_degrees`,
+  `to_radians`); the rounding family, `fract`, `mul_add`, `sqrt`, `cbrt`, `rem_euclid` and `div_euclid` need a math
+  provider. `powi` is rejected (its rounding depends on the optimizer), and so are transcendentals.
+
+### The math provider
+
+- `math = core | std` (float only; on an integer it is an error:
+  `math selects the float math provider; integer domain functions are always available`) selects where functions beyond
+  stable `core` come from, for domains and for the `float_math` API. `core`, the default, has none: `float_math` is off
+  and such a lens is an error (`floor needs math = std (std) or with = nightly (no_std, nightly core_float_math)`).
+  `std` calls the inherent methods.
+- `with = nightly` (ADR 0010) selects `::core::fNN::math` instead (no_std, `#![feature(core_float_math)]`; internally
+  `MathProvider::Nightly`, which `math` names no row of) and turns `float_math` on unless `without = float_math`. `math`
+  beside it is an error at `math` (`` `with = nightly` reads float math from `::core::fNN::math`; remove `math` ``).
+- The `float_math` forwards follow the provider by default; the transcendentals (`exp`, `ln`, `sin`, `powf`, …) exist
+  under `std` only. The `checked` profile leaves `float_math` out, since its functions return `Self` from results they
+  would have to panic on (ADR 0008). Which of them are `const` is ADR 0010's.
+
+### Totality
+
+- `Eq`, `Ord` and `Hash` exist only when the type is NaN-free *and* its value field is private (a visible field lets
+  code outside store NaN). Requesting them otherwise is an error, not a silent skip
+  (`{name} requires a NaN-free float type; {hint}`, `{name} on a float type requires a private value field`).
+  PHILOSOPHY: "a diagnostic, not a silently weaker `Ord` that panics or lies".
+- A NaN-free float rejects NaN in every build (typekin's validation always runs, ADR 0009), so `Eq`, `Ord` and `Hash`
+  stay sound.
+- `Ord::cmp` is branchy, `if l < r {Less} else if l > r {Greater} else {Equal}` (`float_cmp`): 7/4/10 instructions
+  (x86_64/aarch64/armv7, O3), no panic path, so it is `const` wherever the `Ord` impl is. Integers keep
+  `partial_cmp().unwrap()`. `PartialOrd`'s explicit `lt`/`le`/`gt`/`ge` are ADR 0019's.
+- `Hash` hashes `to_bits()`, of `raw + 0.0` where the domain admits both zeros, so `-0.0` and `+0.0` hash alike (4
+  instructions, x86_64/aarch64); the `+ 0.0` is left out when the domain admits at most one zero.
+- `raw()` carries no assume hints (`assert_unchecked` and the like), and floats reject `unsafe_code` with a targeted
+  diagnostic (ADR 0011): float output never contains generated `unsafe`; a float form waits for a measured gain.
+- `min`, `max` and `clamp` are forwarded only to types without `Ord` (`Gate::Unordered`), validating their result; an
+  `Ord` type uses `Ord`'s, which select valid values without validation. `Ord::max(+0.0, -0.0)` follows `cmp` (equal →
+  the second argument), not IEEE `max`.
+
+### Queries and constants
+
+- `core_float` queries (`is_nan`, `is_normal`, …) depend only on sign × `FpCategory` (10 classes). Where every class the
+  domain may admit answers alike, the forward returns a constant with a doc line
+  (`` Always `false`: every value in the domain `…` answers alike (decided by typekin at expansion). ``). Exact for
+  NaN/±inf/±0, conservative for subnormal/normal. Only with a private field: `ExposedUnit(f64::NAN).is_nan()` stays
+  `true`. `valid` callbacks do not block it, since they only narrow. `classify()` is not folded.
+- Forwarded constants are only format metadata (`RADIX`, `MANTISSA_DIGITS`, `DIGITS`, `MIN_EXP`, `MAX_EXP`,
+  `MIN_10_EXP`, `MAX_10_EXP`, typed `u32`/`i32`; `CORE_FLOAT_CONSTS`): they describe the storage format, so no domain
+  can invalidate them. `Self`-typed primitive constants (`NAN`, `EPSILON`, `PI`, the primitive's `MAX`) are not
+  forwarded; typekin's `MIN`/`MAX` are the domain's extremes (ADR 0023).
+
+### Arithmetic and folds
+
+- rustc's float arithmetic never panics, so a float operation has no rustc check to leave to rustc (ADR 0009); typekin's
+  validation of the result is its only check. Float `clamp`'s out-of-order bounds panic in `core` with no typekin test
+  first.
+- `Neg` and `abs` skip validation where the domain is symmetric or `abs` maps it into itself (structural proofs, ADR
+  0005); there are no float closure proofs.
+- `Sum`/`Product` (on by default, off under `point`) fold the raw values as `core` does (from `-0.0` and `1.0`) and
+  validate the result once. An empty sum is `-0.0`, so it panics when the domain excludes `-0.0`. Under the `checked`
+  profile they are impls on the operators' `Result` (ADR 0008).
+
+### Conversions
+
+- `f64 → f32` narrowing keeps NaN and ±inf: `t as f64 == r || r.is_nan()`; a finite value must round-trip.
+- Float → integer `try_into_*`: the `as` round trip alone when the target's `MAX` is exact in the float (a saturated
+  result only equals `r` when `r` is `MIN` or `MAX` itself); otherwise the round trip plus `r < 2^bits` (`2^(bits-1)`
+  signed), with bounds emitted as exact decimal literals (`f32::INFINITY` for `2^128`), per pointer width for
+  `usize`/`isize`. It rejects rounding, NaN, ±inf and out-of-range values; `-0.0` converts.
+- Integer → float: `into_*` where every value the wrapper can hold is exact (`2^mantissa_digits` bounds the held
+  magnitude, ADR 0018), otherwise `try_into_*` with the round trip plus `t < 2^bits`, because `MAX` can round up to
+  `2^bits` and saturate back.
+- Primitive friends: `Make` friends convert with `as` and may round; `Rel` and `Math` primitive friends must convert
+  exactly at every width (`i64 -> f64 is lossy; float Rel and Math friends must convert exactly`).
+
+### Non-goals
+
+- No bit operations, `non_zero` or any `storage` but `default`, closure proofs (`proven`, `prove`, `max_proof_budget`),
+  `refine` (ADR 0006), or profiles other than `int`, `point`, and `checked`
+  (`float types support only the int, point, and checked profiles`), so no `step` profile and no `Step` (ADR 0014); each
+  is a targeted error.
+
+## Evidence
+
++--------------------------------------------------+----------------------------------------------------------+
+| Choice                                           | Instructions                                             |
++==================================================+==========================================================+
+| `cmp`, branchy (chosen)                          | 7 / 4 / 10 (x86_64 / aarch64 / armv7, O3), no panic path |
++--------------------------------------------------+----------------------------------------------------------+
+| `cmp` via `partial_cmp().unwrap()`               | 15 / 14, plus a panic path                               |
++--------------------------------------------------+----------------------------------------------------------+
+| `cmp` via `total_cmp`                            | 15 / 10, and wrong on ±0                                 |
++--------------------------------------------------+----------------------------------------------------------+
+| `Hash` of `(raw + 0.0).to_bits()`                | 4 (x86_64 / aarch64)                                     |
++--------------------------------------------------+----------------------------------------------------------+
+| `Ord::max` / `min` / `clamp` (chosen)            | 2 / 3 / 12 (x86)                                         |
++--------------------------------------------------+----------------------------------------------------------+
+| inherent NaN-propagating `max` / `min` / `clamp` | 9 / 10 / 20 (x86)                                        |
++--------------------------------------------------+----------------------------------------------------------+
+| float → int, bounds tested before the round trip | 1–2 more than the round trip first (O1/Os/Oz)            |
++--------------------------------------------------+----------------------------------------------------------+
 
 ## Rejected alternatives
 
-- **`Eq`/`Ord`/`Hash` on NaN-able types via `total_cmp`/bits (ordered-float style).** "Semantically surprising, diverges
-  from `PartialEq`."
-- **`cmp` via `partial_cmp().unwrap()`.** 15/14 insns plus a panic path.
-- **`cmp` via `total_cmp`.** 15/10 insns and wrong: `-0.0 < +0.0` contradicts `Eq`.
-- **`cmp` via `unreachable_unchecked` / assume hints in `raw()`.** Same speed as branchy but unsound: in-module code can
-  construct `Unit(f64::NAN)` safely. The same idea was rejected again for proofs (ADR 0003).
+- **`Eq`/`Ord`/`Hash` on NaN-able types via `total_cmp`/bits (ordered-float style).** Semantically surprising, and it
+  diverges from `PartialEq`.
+- **`cmp` via `partial_cmp().unwrap()`.** Twice the instructions plus a panic path (Evidence).
+- **`cmp` via `total_cmp`.** More instructions and wrong: `-0.0 < +0.0` contradicts `Eq`.
+- **`cmp` via `unreachable_unchecked` / assume hints in `raw()`.** As fast as the branchy form but unsound: in-module
+  code can construct `Unit(f64::NAN)` safely.
 - **Hashing raw bits.** Breaks `Hash`/`Eq` agreement on ±0.
-- **Inherent NaN-propagating `min`/`max`/`clamp` on NaN-free types.** They would shadow `Ord`'s faster ones: x86 `max` 2
-  vs 9 insns, `min` 3 vs 10, `clamp` 12 vs 20.
-- **`Err` on NaN in `try_into_f32`.** `Ok` was chosen instead; no further reason recorded.
-- **Integral's plain `as` round trip for float→int.** Accepts `2^63` (saturates to `i64::MAX`), verified.
-- **Bounds checked first (`r >= LO && r < HI` before the round trip).** The first form considered; measured 1–2 extra
-  insns at O1/Os/Oz.
-- **Unfolded `-(MIN as F)` bound.** Changed LLVM's instruction order at O2/O3.
-- **Lossy `Rel`/`Math` friends.** `src/integral/friend.rs:399-400`: "comparisons and arithmetic must not silently round,
-  so `Rel` and `Math` need an exact source."
-- **Per-element validation in `Sum`/`Product`.** "Slower, no semantic gain." Unvalidated fold is identical to raw
+- **Inherent NaN-propagating `min`/`max`/`clamp` on NaN-free types.** They would shadow `Ord`'s faster ones (Evidence).
+- **`Err` on NaN in `try_into_f32`.** `Ok` (NaN kept) was chosen; no further reason recorded.
+- **Integral's plain `as` round trip for float → int.** Accepts `2^63` (saturates to `i64::MAX`), verified.
+- **Bounds checked first (`r >= LO && r < HI` before the round trip).** The first form considered; 1–2 extra
+  instructions at O1/Os/Oz (Evidence).
+- **An unfolded `-(MIN as F)` bound.** Changed LLVM's instruction order at O2/O3.
+- **Lossy `Rel`/`Math` friends.** Comparisons and arithmetic must not silently round, so `Rel` and `Math` need an exact
+  source.
+- **Per-element validation in `Sum`/`Product`.** Slower, no semantic gain; the unvalidated fold is identical to raw
   `iter().sum::<f64>()`.
-- **`Sum`/`Product` off by default.** On by default was chosen instead; no further reason recorded.
-- **Forwarding `Self`-typed consts.** A domain can make them invalid (e.g. `NAN`, `MAX`).
+- **`Sum`/`Product` off by default.** On by default was chosen; no further reason recorded.
+- **Forwarding `Self`-typed constants.** A domain can make them invalid (`NAN`, `MAX`).
 - **Folding queries on `pub`-field types.** Users can store any value, so the answer would lie.
+- **`math = nightly` as a provider value.** The float math of `::core::fNN::math` is one of several nightly-only items;
+  `with = nightly` permits them all with one flag (ADR 0010), so `math` keeps only the stable choices.
 
 ## Consequences
 
 - `Ord` and `Hash` cost nothing beyond raw comparisons; NaN-able types simply lack them.
-- Below O2 the `#[inline(always)]` layer alone changes instruction selection for checked conversions, so asm tests
-  compare O1/Os/Oz against an inline-layer control, O2/O3 against raw (`src/ztests/e2e/asm_case_my_i32.rs`).
-- Integral↔float newtype friends fail with rustc's missing-`Into` error; the macro cannot see a friend's kind, so no
-  targeted error.
-- README's "Checked conversions reject … NaN" applies to float→int, not to `try_into_f32`.
-- Open: fold `classify()`; doc line that forwarded consts are "of the wrapped primitive float, independent of `domain`".
-
-## Amendment 2026-11-28: enforcement and `unsafe_code` (implemented)
-
-- Floats accept every `enforcement` value; rustc's float arithmetic never panics, so `strict` acts as `invariant` (ADR
-  0036).
-- A NaN-free float rejects NaN in every build, even at `lax`; only the rest of its domain is guarded, so `Eq`, `Ord` and
-  `Hash` stay sound.
-- Floats reject `unsafe_code` with a targeted diagnostic (ADR 0039); a float form waits for a measured gain. Float
-  output never contains generated `unsafe`.
-
-## Sources
-
-- `8d41b61:PHILOSOPHY.md`, `bfd34d0:crates/typekin/README.md`
-- `8f83c7f:PHILOSOPHY.md`
+- Below O2 the `#[inline(always)]` layer alone changes instruction selection for checked conversions, so assembly tests
+  compare O1/Os/Oz against an inline-layer control and O2/O3 against raw code (`asm_case_my_i32.rs`).
+- Integral↔float newtype friends fail with rustc's missing-`Into` error; the macro cannot see a friend's kind, so there
+  is no targeted error.
+- "Checked conversions reject NaN" applies to float → int, not to `try_into_f32`.
+- Open: `classify()` is not folded, and the forwarded constants carry no doc line saying they describe the primitive
+  float, independent of `domain`.

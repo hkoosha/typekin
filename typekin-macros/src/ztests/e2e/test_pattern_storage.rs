@@ -1,4 +1,4 @@
-//! Pattern-type storage (U6 of ADR 0039): the field is
+//! Pattern-type storage (U6 of ADR 0011): the field is
 //! `pattern_type!(raw is lo..=hi)` over the domain's hull, which rustc and
 //! LLVM read at any hull size.
 

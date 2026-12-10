@@ -1,4 +1,4 @@
-//! Versions (ADR 0050): every raw value constructs and deserializes;
+//! Versions (ADR 0017): every raw value constructs and deserializes;
 //! `supported` is checked only on request.
 
 use crate::*;

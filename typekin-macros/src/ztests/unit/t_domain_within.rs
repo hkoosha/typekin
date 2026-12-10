@@ -249,7 +249,7 @@ mod forms {
     }
 }
 
-/// The values a `refine` set admits outside `domain` (ADR 0041), which its
+/// The values a `refine` set admits outside `domain` (ADR 0006), which its
 /// callbacks must reject: at every 8-bit value and pointer width, a value
 /// is among them exactly when the set admits it and `domain` does not.
 #[cfg(test)]

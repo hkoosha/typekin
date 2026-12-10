@@ -39,7 +39,7 @@ pub const trait Construct: [const] Typekin {
     /// `raw` as the wrapper.
     fn construct(raw: Self::Raw) -> Self;
 }
-/// The published domain of a wrapper (ADR 0043).
+/// The published domain of a wrapper (ADR 0023).
 ///
 /// typekin implements it where the type publishes `MIN`, `MAX`, and `DOMAIN` (flag `domain_consts`), with the same constants.
 pub trait Bounded: Typekin {
@@ -5717,7 +5717,7 @@ pub mod serde {
             }
         };
     }
-    /// A rejection (ADR 0035): the static `message`, then `: ` and the
+    /// A rejection (ADR 0007): the static `message`, then `: ` and the
     /// `context` read.
     #[inline(always)]
     fn rejected<E>(

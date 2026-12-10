@@ -1,4 +1,4 @@
-//! The runtime's proof engines (ADR 0051, phase 5): the `Within` subset
+//! The runtime's proof engines (ADR 0038, phase 5): the `Within` subset
 //! check (`domain/within_const.rs`) and the `Rescale` arithmetic
 //! (`integral/rescale_const.rs`) as `typekin::rt::within` and
 //! `typekin::rt::rescale`. Typekin compiles each file and emits it, every

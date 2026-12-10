@@ -204,7 +204,7 @@ pub struct Count(u64);
 
 /// Comparisons take a `Rel` friend by value from a reference: the impl for
 /// each friend bounds it on `Copy`, which a friend without `Copy` fails
-/// (ADR 0059).
+/// (ADR 0020).
 pub(crate) const NON_COPY_REL_FRIEND: Rejection = Rejection {
     name: "integral_rejects_a_non_copy_rel_friend",
     expected: "the trait bound `integral_rejects_a_non_copy_rel_friend::Source: Copy` is not satisfied",
@@ -571,7 +571,7 @@ pub struct Byte(u16);
 };
 
 /// A `&'static str` text cannot borrow an owned source for `'static`; its
-/// owner check fails the `typekin` friend (ADR 0056).
+/// owner check fails the `typekin` friend (ADR 0031).
 pub(crate) const TYPEKIN_TEXT_FRIEND_OWNED_SOURCE: Rejection = Rejection {
     name: "typekin_text_friend_rejects_an_owned_source_of_a_static_target",
     expected: "Label: cannot borrow a `String` source for `'static`: Draft",

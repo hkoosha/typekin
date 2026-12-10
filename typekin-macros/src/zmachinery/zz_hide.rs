@@ -2,7 +2,7 @@
 //! a private module and re-exports the public surface at the call site, so
 //! the tuple constructor and the value field are unreachable even from the
 //! defining module. Every family hides; no configuration turns it off or
-//! names the module (ADR 0070).
+//! names the module (ADR 0013).
 
 use std::collections::BTreeSet;
 

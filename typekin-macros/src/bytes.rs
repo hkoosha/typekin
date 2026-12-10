@@ -1,5 +1,5 @@
 //! `bytes`: a fixed-width byte identifier, a `[u8; N]` newtype written as
-//! `2N` hex digits (ADR 0048).
+//! `2N` hex digits (ADR 0036).
 
 use std::collections::BTreeSet;
 use std::fmt::{
@@ -534,7 +534,7 @@ impl BytesMaker {
                     None => quote! { bytes },
                 };
                 let body = self.validated(invalid);
-                // It calls the `valid` callbacks (ADR 0063).
+                // It calls the `valid` callbacks (ADR 0010).
                 let konst = Konst::konst(
                     konst.is_some() && !self.cfg.konst.read_skips(true),
                 );
@@ -1149,7 +1149,7 @@ impl BytesMaker {
     /// constructors, only `Invalid`, and with `from_str`
     /// `{Type}ParseError`, which adds the parse failures `Length` and
     /// `Digit`. Without callbacks `Name` is the parse error, `Length` and
-    /// `Digit` only (ADR 0048).
+    /// `Digit` only (ADR 0036).
     fn ekran_errors(
         &self,
         visibility: &syn::Visibility,

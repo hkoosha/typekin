@@ -1,5 +1,5 @@
 //! Text's declarative constraints, `len`, `chars`, `forbid`, `allow`, and
-//! `case` (ADR 0045), and `parsed = T` (ADR 0046): their grammar, the
+//! `case` (ADR 0032), and `parsed = T` (ADR 0033): their grammar, the
 //! character sets typekin computes at expansion, and the checks, the
 //! published constants, and the implication test it emits from them.
 //!
@@ -531,7 +531,7 @@ impl CharRule {
     }
 }
 
-/// `parsed = T`: the text parses as `T` by `FromStr` (ADR 0046).
+/// `parsed = T`: the text parses as `T` by `FromStr` (ADR 0033).
 #[derive(Clone)]
 pub(crate) struct Parsed {
     pub(crate) ty: Type,

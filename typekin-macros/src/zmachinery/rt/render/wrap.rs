@@ -1,4 +1,4 @@
-//! Renders the runtime's wrapper traits (ADR 0051) into its trait modules:
+//! Renders the runtime's wrapper traits (ADR 0038) into its trait modules:
 //! the wrapper side of each row trait (`CoreInt`, `CoreAscii`, …), whose
 //! default methods call the raw type's primitive trait and validate every
 //! `Self` result; `TryIntoPrim`; and `Counter`.

@@ -1,7 +1,7 @@
 //! The value-type methods of `bitflag` as one table, with the bodies of its
 //! text grammar and iterators: a type's inherent functions and generated
 //! helpers are one instance, the runtime's `FlagSet`, `FlagSetNonConst`,
-//! `rt::flags::format`, `rt::flags::parse`, and iterators (ADR 0051) the
+//! `rt::flags::format`, `rt::flags::parse`, and iterators (ADR 0038) the
 //! other.
 
 use proc_macro2::{

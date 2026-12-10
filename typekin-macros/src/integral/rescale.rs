@@ -1,4 +1,4 @@
-//! `Rescale` friends of integral targets (ADR 0049): a source's hull mapped
+//! `Rescale` friends of integral targets (ADR 0027): a source's hull mapped
 //! linearly onto the target's, without validation.
 //!
 //! Both hulls must be one interval at every pointer width. The target's is

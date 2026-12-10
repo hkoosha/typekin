@@ -1,6 +1,6 @@
 use crate::*;
 
-/// Tests of the `unsafe` forms (ADR 0039) on valid values, under Miri;
+/// Tests of the `unsafe` forms (ADR 0011) on valid values, under Miri;
 /// pattern storage (U6) needs the nightly feature.
 pub(crate) const MIRI_SOUND: Fixture = Fixture {
     name: "miri_sound",

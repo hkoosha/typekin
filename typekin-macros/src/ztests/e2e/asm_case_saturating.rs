@@ -1,4 +1,4 @@
-//! `saturating` (ADR 0055): an operator is the primitive's `saturating_*`
+//! `saturating` (ADR 0016): an operator is the primitive's `saturating_*`
 //! clamped into the domain, built without validation. `raw_*` writes that
 //! by hand; `wrapped_*` is typekin's, in safe code on primitive storage
 //! (identical at every opt-level) and on the default enum storage, whose

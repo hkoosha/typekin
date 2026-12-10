@@ -184,7 +184,7 @@ pub(crate) fn parse_spanned_choice<T: Named>(
 }
 
 /// The constness groups of generated items. Only `konst = none | stable |
-/// nightly` chooses among them (ADR 0062): a group is `const` where the
+/// nightly` chooses among them (ADR 0010): a group is `const` where the
 /// master enables it, unless an owner (text) or the runtime (`konst_rt`)
 /// rules it out. Comments name a group `konst_{name}`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -214,7 +214,7 @@ pub(crate) enum Konsts {
     PartialEq,
     PartialOrd,
     Rem,
-    /// The impls of the runtime traits (`with = rt`, ADR 0051): `const impl`
+    /// The impls of the runtime traits (`with = rt`, ADR 0038): `const impl`
     /// needs nightly.
     Rt,
     Shl,
@@ -312,7 +312,7 @@ const _: () = {
 
 /// `konst = none | read | stable | nightly`: which constness groups are
 /// `const`. `read` is `stable` except that nothing calling a `valid`
-/// callback is `const` (ADR 0063): the families decide which of their
+/// callback is `const` (ADR 0010): the families decide which of their
 /// functions those are (`read_skips`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum Konst {
@@ -631,7 +631,7 @@ pub(crate) fn fail_on_none(
 }
 
 /// What failed: the subject of a generated message, `{Type}: {subject}
-/// {verdict}`. One message per type and kind (ADR 0035); `#[track_caller]`
+/// {verdict}`. One message per type and kind (ADR 0007); `#[track_caller]`
 /// already names the operation's line.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Failure {
@@ -670,17 +670,17 @@ pub(crate) enum Failure {
     /// `bytes`' `FromStr` or Serde read a character that is not a hex
     /// digit.
     HexDigit,
-    /// A text's byte length lies outside its `len` (ADR 0045); its verdict
+    /// A text's byte length lies outside its `len` (ADR 0032); its verdict
     /// is the range, given to `Messages::rejection`.
     TextLength,
     /// A text's character constraints (`chars`, `forbid`, `case`) reject
-    /// one of its characters (ADR 0045); the verdict names the key.
+    /// one of its characters (ADR 0032); the verdict names the key.
     TextCharacter,
-    /// A text does not parse as its `parsed = T` (ADR 0046); the verdict
+    /// A text does not parse as its `parsed = T` (ADR 0033); the verdict
     /// names `T`.
     TextParsed,
     /// A `Duration` is no whole number of a duration's unit, or holds more
-    /// of them than a `u64` counts (ADR 0047); the verdict says which.
+    /// of them than a `u64` counts (ADR 0035); the verdict says which.
     Duration,
 }
 
@@ -742,7 +742,7 @@ impl Failure {
 }
 
 /// `noun = "..."` and `message = "..."`: the consumer's words for the static
-/// part of failure messages (ADR 0035). Both are literals checked at the
+/// part of failure messages (ADR 0007). Both are literals checked at the
 /// key: not blank, and without a quote or a backtick.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Wording {
@@ -770,7 +770,7 @@ impl Wording {
 }
 
 /// A `noun` or `message` literal: it is written into failure messages as
-/// it stands, so it holds no quote or backtick (ADR 0035) and some text.
+/// it stands, so it holds no quote or backtick (ADR 0007) and some text.
 fn parse_words(input: ParseStream) -> syn::Result<String> {
     let words: syn::LitStr = input.parse()?;
     let value = words.value();
@@ -926,7 +926,7 @@ impl Messages {
     /// The static part of one ingress rejection whose verdict is its own,
     /// not the type's: a text whose validation has several parts rejects
     /// with the part that failed (`DisplayName: length not in 3..=30`,
-    /// `Username: value rejected by check`; ADR 0045). `message` replaces
+    /// `Username: value rejected by check`; ADR 0032). `message` replaces
     /// every such literal, as it replaces the ingress message; `noun`
     /// replaces `{Type}: value` for `Value` and `{Type}` otherwise, as in
     /// [`Messages::panic`].
@@ -1015,7 +1015,7 @@ pub(crate) fn error_derive(eq: bool) -> TokenStream {
     });
 }
 
-/// A zero-sized error with one fixed message (ADR 0035): the layout of
+/// A zero-sized error with one fixed message (ADR 0007): the layout of
 /// `()`, plus `message()`, `Display` and `core::error::Error`.
 pub(crate) fn unit_error(
     name: &Ident,
@@ -1086,7 +1086,7 @@ pub(crate) struct ErrorArm {
     pub(crate) context: Option<TokenStream>,
 }
 
-/// An error enum of `arms` (ADR 0035): `message()`, `Display` (the
+/// An error enum of `arms` (ADR 0007): `message()`, `Display` (the
 /// message, then `: ` and the arm's context), and `core::error::Error`.
 pub(crate) struct ErrorEnum<'a> {
     pub(crate) name: &'a Ident,
@@ -1237,7 +1237,7 @@ impl Validation {
     /// The statements ending a constructor's body: check the raw value,
     /// return `constructed` (built from it), else fail as `on_invalid`
     /// says. Without anything to check there is no invalid branch, whose
-    /// error might name a variant the configuration leaves out (D2e).
+    /// error might name a variant the configuration leaves out (ADR 0019).
     /// `Check::Guarded` and `Check::DebugOnly` check only in debug builds,
     /// and only when there is something to check.
     pub(crate) fn construct(
@@ -1431,7 +1431,7 @@ pub(crate) struct ValidationCfg {
 }
 
 /// `refine = SET`, or `refine = [domain = SET, valid = CALLBACKS]`: the
-/// accepted domain (ADR 0041). The list form adds callbacks that only the
+/// accepted domain (ADR 0006). The list form adds callbacks that only the
 /// accepted validation runs, after `valid`'s, and its `domain`, the
 /// accepted set, defaults to the root's.
 #[derive(Clone)]
@@ -1483,7 +1483,7 @@ impl Parse for Refine {
 
 impl ValidationCfg {
     /// The validation of `value`: the domain first, then callbacks in
-    /// declaration order (ADR 0006), so callbacks only see values the domain
+    /// declaration order (ADR 0002), so callbacks only see values the domain
     /// admits.
     pub(crate) fn emit(
         &self,
@@ -1635,7 +1635,7 @@ impl ValidationCfg {
 
     /// Per pointer width, the values the `refine` set admits outside
     /// `domain`, which `refine`'s callbacks must reject in a constant rustc
-    /// evaluates (ADR 0041); `None` where there are none at any width.
+    /// evaluates (ADR 0006); `None` where there are none at any width.
     pub(crate) fn escapes(&self) -> Option<&[Values; Width::COUNT]> {
         return self.escapes.as_ref();
     }

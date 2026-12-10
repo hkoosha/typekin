@@ -1,0 +1,132 @@
+# ADR 0028: Bitflag
+
+- Status: Accepted (implemented)
+- Date: 2026-11-04 (revised 2026-12-10)
+- Related: `typekin-macros/src/bitflag.rs` (`Cfg`, `parse_integral`, `Maker::override_nested`, `BitFlag`,
+  `BitflagName`), `typekin-macros/src/zmachinery/zz_methods_bitflag.rs` (`FlagSite`, `EnumSite`, the text grammar),
+  `typekin-macros/src/zmachinery/zz_friend.rs` (`BITFLAG_ROOT`), `typekin-macros/src/zmachinery/zz_lib.rs`
+  (`check_attributes`, `REJECTIONS`), `typekin-macros/examples/my_flag.rs`,
+  `typekin-macros/src/ztests/e2e/test_bitflag.rs`, `typekin-macros/src/ztests/unit/t_bitflag.rs`, PHILOSOPHY.md
+  "Bitflags Follow an Established Text Model"; ADR 0008, ADR 0010, ADR 0012, ADR 0013, ADR 0014, ADR 0021, ADR 0022, ADR
+  0023, ADR 0024, ADR 0027, ADR 0034, ADR 0037, ADR 0038
+
+## Context
+
+`#[typekin::bitflag]` turns a unit enum into a flag set. It has to decide the type shape, how the integer width is
+chosen, which friendship and integral features apply to flags, and how values print and parse.
+
+## Decision
+
+### Shape
+
+``` rust
+#[typekin::bitflag(repr = u8, with = [display])]
+pub enum Perm {
+    None = 0,
+    Read = 0b001,
+    Write = 0b010,
+    Exec = 0b100,
+}
+
+let rw = Perm::Read.inserted(Perm::Write);
+let mixed = PermValue::from_bits_retain(0b1011);
+assert_eq!(mixed.to_string(), "Read | Write | 0x8");
+assert_eq!(PermValue::from_bits(0b1011), None);
+assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
+```
+
+- The item is a non-generic enum with unit variants. The enum holds the flags; a separate value type, `{Enum}Value`
+  (`value_name = Name` chooses another name), holds a set: combined or unknown bits. The value type gets one named
+  `const` per variant, built through `_or_panic`.
+- **`repr = T` is required**, with no default. Typekin writes the enum's `#[repr(T)]`; a `#[repr(..)]` on the enum is an
+  error at that attribute ("typekin writes the item's `#[repr]`"), as on every typekin item (ADR 0022).
+- The enum derives `Clone` and the comparisons (`derive_const` where `konst` makes them `const`), and by default `Copy`,
+  `Hash`, and `Debug` (flags `clone`, `copy`, `hash`, `debug`); it may derive one of those four itself only where the
+  flag is off (ADR 0022). Its functions: `name`, `items`, `from_name`, `raw`, and `into_value`.
+- The value type is declared by typekin (`make_value`, on) with its integral impls (`impl_value`, on), and is
+  `#[repr(transparent)]` like every wrapper (ADR 0022). `without = make_value` lets the user declare it (typekin then
+  adds no derive to it); `without = impl_value` leaves out the integral impls, and `error`, `rt`, or `with = lit_macro`
+  beside it is an error.
+- The value type's methods: `bits`, `from_bits`, `from_bits_truncate`, `from_bits_retain`, `empty`, the `all*` values,
+  `contains*`, `intersects`, `insert`/`inserted`, `clear`, `difference`, `union`, `intersection`,
+  `symmetric_difference`, `complement`/`complemented`, `into_flag`, the known/unknown bit splits, and the name and flag
+  iterators. `from_bits` and `from_bits_truncate` first validate the retained input and may panic before rejecting or
+  truncating bits.
+- `union`, `intersection`, and `symmetric_difference` stay stable `const fn`s beside the bitwise operators, an exception
+  to the rule that an operator has no inherent duplicate besides its checked form (ADR 0021): the operator traits are
+  `const` only on nightly.
+- The root is hidden (ADR 0013), and the re-exports cover both the enum and the value type. An embedded `tree` is
+  accepted at the root.
+
+### The nested integral configuration
+
+- The value type is an integral wrapper configured by `integral = [..]`. Omitting it resolves exactly like
+  `integral = []`: one path, so the value type and `packed` (which embeds integral the same way) see one meaning.
+- The nested configuration uses the default profile only, so neither `checked` nor `step` (ADR 0008, ADR 0014), and
+  rejects `produce`, nested trees, `non_zero`, NonZero storage, and any domain that excludes zero: the empty set is 0.
+  Wrapper-wide keys (`konst`, `unsafe_code`, `noun`, `message`, `rt`, `rt_path`) are set on the root, which forwards
+  them, and are errors in `integral = [..]`; `error = Name` belongs there, since it configures the value type.
+- **No `Neg`**, whatever the sign of `repr`: two's-complement negation has no meaning for a set of flags, whose
+  complement is `!`. The nested configuration clears the `Neg` preset of a signed `repr`; operators are profile presets
+  that `with` cannot name (ADR 0014), so nothing turns it back on.
+- **`Not` is bitflag's own:** `!value` is `complemented()`, masked to the declared flags, instead of integral's bitwise
+  `Not`, so `!flags` stays within the declared flags.
+- The value type keeps primitive storage unless `integral = [..]` asks for `storage = enum` or `storage = niche` (ADR
+  0012). It publishes `MIN`, `MAX`, and `DOMAIN` only on request (`with = domain_consts`; ADR 0023), since they share
+  the namespace of the variants' constants, and has no clamping constructors: a set of flags has no nearest value (ADR
+  0027).
+
+### Friends
+
+- **Root friends accept only `Bit`**: they bound the enum's own bit operators
+  (`impl<T: FlagBit + FlagSeal> BitAnd<T> for Perm`, one blanket impl, since the enum is never generic and rustc rules
+  out overlap with a caller's impl). The root friend list defaults to no capabilities.
+- `Make`, `Math`, and `Cmp` at the root are rejected with a pointer to `integral = [friend = ..]`; so are `Within`,
+  `Rescale`, `typekin`, and `via`, which construct. Any other name is an unknown capability. A capability accepted while
+  its code is deliberately not generated would be a silent downgrade, so it is an error.
+- Value-level capabilities live under `integral = [friend = ..]` and use the integral capabilities, `Within` included
+  (ADR 0024). The enum is the value type's `Make` and `Bit` friend.
+
+### Text
+
+- The value type's text follows the `bitflags` retain grammar: names joined by `|`, unknown bits as `0x..` hex, unknown
+  bits retained, every bit round-trips, no allocation. `Display` comes from bitflag's `display` flag (or the nested
+  `display`), `FromStr` from the nested `from_str`. Under nested `error = Name`, the value's `FromStr::Err` is a
+  zero-sized `{Value}ParseError`; the enum's `FromStr` keeps `()`.
+
+### Constness, literal macro, Serde, and runtime
+
+- The root's `konst` is the value type's; `konst = read` beside nested callbacks is an error (ADR 0010).
+- The value type's literal macro follows ADR 0034; Serde is the root key `serde = auto | name | value` (ADR 0037);
+  `with = rt` on the root implements the runtime's flag traits (ADR 0038).
+
+## Rejected alternatives
+
+- **A `bitflags`-style struct with associated consts.** A `bitflags!` reference expansion (`my_thingy`, added in
+  `ef7c6e9`, removed in `455cb27`) was compared; the enum plus `{Enum}Value` design was chosen. No reason recorded.
+- **Optional repr with an `isize` fallback.** The user: "Do not use isize as fallback. Require either
+  `bitflag(repr = <N>)` or `#[repr(...)]`."
+- **`#[repr(T)]` on the enum as an alternative to `repr = T`.** Implemented first (`7f826e8`, with both forms an error
+  "even if their value matches") and removed in `42b03b9` ("config surface"); no further reason was recorded.
+- **`suffix = ".."` beside `value_name`.** Removed in `42b03b9` ("config surface") for `value_name = Ident` alone; no
+  further reason was recorded.
+- **Root `Make`/`Math`/`Cmp`/`unsafe` friends.** They "only implemented private marker traits that nothing bounds on"
+  (`10abfea`); a test even pinned that root `unsafe` granted nothing. Before `404be48` an unknown root capability
+  (`-> Inspector`) and `without = friend` were accepted and then failed in rustc.
+- **Deciding protocol traits by their emitted name** (`is_blind_trust_capability`). It misread a generic parameter that
+  renamed the trait and a `friends` capability whose name happened to match. The protocol carries the capability
+  (`ProtocolCapability`) instead.
+- **Skipping the nested `resolve()` when `integral = [..]` is absent.** Two paths for one meaning; `expandem` showed the
+  only difference was `Neg`/`_neg` for a signed repr (13 lines).
+- **Integral `Not` and `Neg` on the value.** `!flags` must stay within the declared flags, and negation means nothing
+  for a set. Signed values carried `Neg` until 2026-11-29.
+- **A `repr` flag for the value type's `#[repr(transparent)]`.** Single generated items are not configurable (ADR 0022);
+  the layout of a wrapper is part of its contract.
+- **Decimal unknown bits.** An early sketch; switched to `bitflags`-compatible hex rather than inventing another text
+  format.
+
+## Consequences
+
+- Value-level capabilities live only under `integral = [friend = ..]`.
+- Text compatibility with `bitflags` is grammar only; the type model stays typekin's.
+- A signed `repr` gives no `Neg` on the value type; code that negated flag values uses `!`.

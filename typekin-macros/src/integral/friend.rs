@@ -814,7 +814,7 @@ impl Maker {
     /// `core::ops::{Op}<R> for Target` for each right-hand type `R` of
     /// `slot`, forwarding to `R`'s `{Op}Rhs` impl. Each impl names its
     /// type, never a parameter: a caller's own `{Op}<Other> for Target`
-    /// overlaps none of them (ADR 0059).
+    /// overlaps none of them (ADR 0020).
     pub(crate) fn rhs_operator_impls(
         &self,
         operator: &OpSpec,

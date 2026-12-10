@@ -1,4 +1,4 @@
-//! The runtime's bitflag traits (ADR 0051): `FlagEnum` and
+//! The runtime's bitflag traits (ADR 0038): `FlagEnum` and
 //! `FlagEnumNonConst` for the enum, `FlagSet` and `FlagSetNonConst` for the
 //! value type, and the module `flags` with the text grammar and the
 //! iterators. Their bodies are the bitflag method table's

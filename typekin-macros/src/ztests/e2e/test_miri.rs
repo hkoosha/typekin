@@ -1,4 +1,4 @@
-//! Miri over the `unsafe` forms (ADR 0039): valid values never reach
+//! Miri over the `unsafe` forms (ADR 0011): valid values never reach
 //! undefined behavior, and a broken assumption is reported.
 
 use crate::fx_miri::*;

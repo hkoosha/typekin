@@ -86,7 +86,7 @@ use crate::zmachinery::zz_values::{
     Width,
 };
 
-/// The most values enum storage covers by default (ADR 0038, Q21).
+/// The most values enum storage covers by default (ADR 0012, Q21).
 const ENUM_STORAGE_DEFAULT: u128 = 256;
 
 /// The most values enum storage covers with `storage = enum`.
@@ -103,7 +103,7 @@ fn hull_values((lo, hi): (Int, Int)) -> Option<u128> {
     return span?.checked_add(1);
 }
 
-/// Niche storage's encoding of `subject` at `width` (ADR 0034): the
+/// Niche storage's encoding of `subject` at `width` (ADR 0012): the
 /// excluded value moved onto 0 is unsigned `MAX` or signed `-1` (`!raw`),
 /// signed `MIN` (`raw ^ MIN`), else the value past the domain's hull, else
 /// the excluded value next to a piece of the domain's form nearest to 0
@@ -221,7 +221,7 @@ impl PanicAt {
 }
 
 /// `unsafe_code = allow | deny`: whether generated code may use `unsafe`
-/// where it buys an optimization no safe form gives (ADR 0039). `allow` is
+/// where it buys an optimization no safe form gives (ADR 0011). `allow` is
 /// the default, except for floats.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum UnsafeCode {
@@ -300,7 +300,7 @@ pub(crate) enum Storage {
     /// The narrowest primitive of the raw type's signedness that holds the
     /// domain's hull: `size_of` changes.
     Narrow,
-    /// `NonZero` with an excluded value moved onto 0 (ADR 0034): `Option`
+    /// `NonZero` with an excluded value moved onto 0 (ADR 0012): `Option`
     /// keeps the size, reads decode.
     Niche,
     /// A pattern type over the domain's hull (U6): nightly `pattern_types`,
@@ -436,7 +436,7 @@ impl WrapperWide {
     }
 }
 
-/// The settings of `#[typekin::version]` (ADR 0050): the versions this
+/// The settings of `#[typekin::version]` (ADR 0017): the versions this
 /// build reads, the version it writes, and the name of the error
 /// `require_supported` returns. `supported` is the integral domain
 /// language, but no validation: every raw value is a version.
@@ -647,7 +647,7 @@ pub(crate) struct Cfg {
     /// `#[typekin::version]`'s own settings; `None` for every other entry
     /// point.
     pub(crate) version: Option<VersionCfg>,
-    /// The runtime this wrapper implements (`with = rt`, ADR 0051), at
+    /// The runtime this wrapper implements (`with = rt`, ADR 0038), at
     /// `rt_path` or `::typekin::rt`.
     pub(crate) rt: Option<Rt>,
 }
@@ -699,7 +699,7 @@ impl Cfg {
         return self.settle_rt();
     }
 
-    /// The runtime this wrapper implements (`with = rt`, ADR 0051).
+    /// The runtime this wrapper implements (`with = rt`, ADR 0038).
     /// `rt_path` only says where `with = rt` finds the runtime.
     fn settle_rt(&mut self) -> syn::Result<()> {
         let enabled = self.flags.has(IntegralFlag::Rt);
@@ -1031,7 +1031,7 @@ impl Cfg {
     }
 
     /// A version's `supported` and `current`, settled for the value type
-    /// `raw` of the field typed `field` (ADR 0050): an unsigned integer.
+    /// `raw` of the field typed `field` (ADR 0017): an unsigned integer.
     pub(crate) fn settle_version(
         &mut self,
         raw: Num,
@@ -1050,7 +1050,7 @@ impl Cfg {
         };
     }
 
-    /// What a version rules out once its flags are layered (ADR 0050):
+    /// What a version rules out once its flags are layered (ADR 0017):
     /// it needs `supported` and `current`, and it has no arithmetic, no
     /// steps, no `non_zero` validation, and no friend that computes.
     fn check_version(&mut self) -> syn::Result<()> {
@@ -1142,7 +1142,7 @@ impl Cfg {
         return Ok(());
     }
 
-    /// `NonZero` storage lends `&raw` only by a pointer cast (ADR 0039,
+    /// `NonZero` storage lends `&raw` only by a pointer cast (ADR 0011,
     /// U7), so under `unsafe_code = deny` `AsRef` defaults off there, and
     /// asking for it is an error.
     fn settle_as_ref(
@@ -1232,7 +1232,7 @@ impl Cfg {
         return Ok(Some(hull));
     }
 
-    /// Whether generated code uses `unsafe` (ADR 0039): integers under
+    /// Whether generated code uses `unsafe` (ADR 0011): integers under
     /// `unsafe_code = allow`.
     pub(crate) fn generates_unsafe(
         &self,
@@ -1727,7 +1727,7 @@ impl Cfg {
     }
 
     /// `konst_for` of a function that calls the `valid` callbacks: not
-    /// `const` under `konst = read` where there are callbacks (ADR 0063).
+    /// `const` under `konst = read` where there are callbacks (ADR 0010).
     pub(crate) fn konst_validating(
         &self,
         flags: &[Konsts],
@@ -1746,7 +1746,7 @@ impl Cfg {
     /// arithmetic and bitwise helpers) are `const fn`.
     ///
     /// Constness follows the configuration only, never what validation
-    /// calls (ADR 0015): the helpers are const when a const item consumes them.
+    /// calls (ADR 0010): the helpers are const when a const item consumes them.
     /// Every consumer (operators, assignments, `Step`, `of`/`make`, friend
     /// impls) uses a non-stable konst flag, which is exactly what
     /// `konst_friendship` tests, except `next`, which is const by the
@@ -1962,8 +1962,8 @@ impl IntegralFlag {
     ];
 
     /// The operators `saturating` has no form of: a clamped remainder or
-    /// bit pattern means nothing. Its preset turns them off, and an
-    /// explicit request is an error (ADR 0055).
+    /// bit pattern means nothing. Its preset turns them off, and no `with`
+    /// names them (ADR 0016).
     pub(crate) const UNSATURATED: &'static [Self] = &[
         Self::MathRem,
         Self::MathAnd,
@@ -2060,7 +2060,7 @@ impl IntegralFlag {
 
     /// What computes a value from others: the operators and their
     /// assignments (`assign`), same-type arithmetic, the `core_int`
-    /// methods, and `Step`. A version has none of it (ADR 0050).
+    /// methods, and `Step`. A version has none of it (ADR 0017).
     pub(crate) const ARITHMETIC: &'static [Self] = &[
         Self::MathAdd,
         Self::MathSub,
@@ -2493,9 +2493,9 @@ pub(crate) enum IntegralFlag {
     MathXor,
     SelfMath,
     SelfBit,
-    /// The runtime traits' impls (ADR 0051).
+    /// The runtime traits' impls (ADR 0038).
     Rt,
-    /// Every nightly-only item that is no constness (ADR 0073): `Step`
+    /// Every nightly-only item that is no constness (ADR 0010): `Step`
     /// where a step cannot fail, `::core::fNN::math` as the float math
     /// provider, and `storage = pattern`. `konst = nightly` stays separate.
     Nightly,

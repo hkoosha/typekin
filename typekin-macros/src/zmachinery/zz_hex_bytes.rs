@@ -1,6 +1,6 @@
-//! The hex codec of `bytes` (ADR 0048): the bodies of its writer, reader,
+//! The hex codec of `bytes` (ADR 0036): the bodies of its writer, reader,
 //! and padded text, which a type's own helpers and the runtime's
-//! `typekin::rt::hex` (ADR 0051) both wrap.
+//! `typekin::rt::hex` (ADR 0038) both wrap.
 
 use proc_macro2::{
     Literal,

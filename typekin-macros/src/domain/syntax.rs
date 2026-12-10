@@ -2,7 +2,7 @@
 //!
 //! A domain is a set of values of the field's type, written as a set
 //! expression: `domain = (1..12 | 87..) & !{10} & !mul(3)`. The set of an
-//! integral `refine` (the accepted domain, ADR 0041) is written in the same
+//! integral `refine` (the accepted domain, ADR 0006) is written in the same
 //! grammar.
 //!
 //! Parsing is syntax only; the value type is known later, in `resolve`, which
@@ -703,7 +703,7 @@ fn parse_primary(
     });
 }
 
-/// `(1)` or `(-u8::MAX)`: a group holding only a constant (ADR 0006).
+/// `(1)` or `(-u8::MAX)`: a group holding only a constant (ADR 0002).
 fn is_parenthesized_constant(input: ParseStream) -> bool {
     use syn::parse::Parser as _;
 

@@ -322,7 +322,7 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
 
 /// rustc does not lint `unsafe` blocks an external proc macro generates:
 /// a consumer that forbids `unsafe` code still compiles under the default
-/// `unsafe_code = allow` (ADR 0039, Q28).
+/// `unsafe_code = allow` (ADR 0011, Q28).
 pub(crate) const FORBIDDEN_UNSAFE_CONSUMER: Case = Case {
     name: "forbidden_unsafe_code_compiles",
     source: r#"

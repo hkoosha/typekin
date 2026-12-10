@@ -1,4 +1,4 @@
-//! The runtime traits (`with = rt`, ADR 0051): where they are found, the
+//! The runtime traits (`with = rt`, ADR 0038): where they are found, the
 //! failure messages they carry, the body of the base trait's impl that
 //! every family shares, and the published domain constants (`MIN`, `MAX`,
 //! `DOMAIN`) the inherent items and `Bounded` are both written from.
@@ -93,7 +93,7 @@ pub(crate) struct BaseParts {
     pub(crate) raw_body: TokenStream,
 }
 
-/// `MIN`, `MAX`, and `DOMAIN` (ADR 0043, ADR 0054): the domain as written
+/// `MIN`, `MAX`, and `DOMAIN` (ADR 0023): the domain as written
 /// and, per group of pointer widths that has them, the least and the
 /// greatest valid value, built without validation. The inherent constants
 /// and the runtime's `Bounded` are both written from it, so they hold the

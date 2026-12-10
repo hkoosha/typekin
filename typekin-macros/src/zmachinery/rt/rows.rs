@@ -1,4 +1,4 @@
-//! The runtime's traits over the forward rows (ADR 0051): each row of
+//! The runtime's traits over the forward rows (ADR 0038): each row of
 //! `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`, and `CORE_ASCII` is a method of one
 //! primitive trait (`typekin::rt::num`) and, where a family's wrapper forwards
 //! it under `rt`, of one wrapper trait whose default method calls the

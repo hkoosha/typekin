@@ -1,12 +1,12 @@
-//! Storage that tells LLVM the domain (ADR 0038) and the `unsafe` forms of
-//! `unsafe_code = allow` (ADR 0039): `raw_*` is hand-written code that
+//! Storage that tells LLVM the domain (ADR 0012) and the `unsafe` forms of
+//! `unsafe_code = allow` (ADR 0011): `raw_*` is hand-written code that
 //! states the domain to LLVM (a `NonZero` parameter, `assert_unchecked`, an
 //! unchecked index), `wrapped_*` typekin's default. Optimized pairs must be
 //! identical; `STORAGE_CONTROL_OPERATIONS` pairs the same hand-written code
 //! with `unsafe_code = deny` types, whose checks must stay, and
 //! `STORAGE_DEFAULT_OPERATIONS` pairs those safe probes with the default
 //! ones, which must not be longer. Pattern storage (U6) matches U1's
-//! `assert_unchecked` of the hull; niche storage (ADR 0034) matches
+//! `assert_unchecked` of the hull; niche storage (ADR 0012) matches
 //! hand-written code on the encoded `NonZero`, including a register-only
 //! chain of fallible constructions per encoding.
 

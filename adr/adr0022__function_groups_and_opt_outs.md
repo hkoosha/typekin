@@ -1,0 +1,181 @@
+# ADR 0022: Function groups and opt-outs
+
+- Status: Accepted (implemented)
+- Date: 2026-11-04 (revised 2026-12-10)
+- Related: `typekin-macros/src/zmachinery/zz_flags.rs` (`Flag`, `Flag::of`, `FlagRow`, `FlagRow::preset_on`,
+  `FlagRow::preset_off`, `FlagSettings::parse`), `typekin-macros/src/zmachinery/zz_lib.rs` (`Form`, `check_attributes`,
+  `ItemAttr`, `take_derive`, `derive_attr`, `repr_transparent`), `typekin-macros/src/integral/cfg.rs`
+  (`IntegralFlag::ROWS`, `INT_ONLY_FLAGS`, `FALLIBLE_CONVERSIONS`, `NOMINAL_OFF`),
+  `typekin-macros/src/integral/maker.rs` (`ITEM_ATTRS`), `typekin-macros/src/integral/forward.rs` (`make_forwards`),
+  `typekin-macros/src/integral/impls.rs` (`operator_checked_forms`, `make_cast_impls`),
+  `typekin-macros/src/integral/items.rs` (`makes_raw`), `typekin-macros/src/integral/friend.rs` (`empty_friends`,
+  `empty_friend_check`, `protocol_trait_used`), `typekin-macros/src/text/maker.rs` (`make_forwards`, `ITEM_ATTRS`),
+  `typekin-macros/src/bitflag.rs` (`ITEM_ATTRS`), `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_INT`,
+  `CORE_FLOAT`, `FLOAT_MATH`, `CORE_ASCII`); ADR 0001, ADR 0004, ADR 0005, ADR 0013, ADR 0014, ADR 0018, ADR 0019, ADR
+  0021, ADR 0024, ADR 0026, ADR 0028, ADR 0030, ADR 0031, ADR 0034, ADR 0038
+
+## Context
+
+Callers need to leave parts of the generated API out: a derive they implement by hand, a group of `core` forwards whose
+methods they want to write themselves, a conversion trait. Every opt-out has to stay sound, so turning something off
+cannot break code typekin itself generates. And each opt-out is configuration surface: it has to be parsed, layered
+through profiles, checked against what the configuration generates, and kept consistent with the runtime (ADR 0038).
+Which items exist at all is already the profiles' to say (ADR 0014); a flag beside them is only worth having where it
+expresses something a profile does not.
+
+## Decision
+
+### One macro per family, generating by default
+
+- Each family has one macro (`integral` and its fixed-profile entry points, `float`, `bitflag`, `text`, `packed`,
+  `duration`, `bytes`; ADR 0001). It generates the usual derives by default, each a trait flag in the family's `FlagRow`
+  table that `without` turns off (the list and what each impl does: ADR 0019). A trait flag holds the trait's inherent
+  functions: `into` is `Into` and every `into_*`, `try_into` is `TryInto` and every `try_into_*` (ADR 0018).
+
+- **Single items have no switch.** `of`, `try_of`, `make`, `try_make`, `_or_panic`, `raw` and the layout assertions
+  exist wherever the type has them (ADR 0018); no flag names one. A caller trims the API by profile (`nominal`, `limit`,
+  `counter`, …) or by trait and group flag, not item by item.
+
+- **Every wrapper is `#[repr(transparent)]`.** The generated code makes no layout assumption (safe construction and
+  field access only), so transparency is a layout and FFI contract, and it is the same contract on every typekin type.
+
+- **The item writes a derive only where typekin's flag is off.** `zz_lib::check_attributes` (after `take_derive`) admits
+  a caller's `#[derive(Std)]` only where the family's `ITEM_ATTRS` row names the flag of typekin's own and that flag is
+  off. An item's own `#[repr]` is an error: typekin writes it. Besides doc comments and lint attributes, any other
+  attribute on the item, another macro's included, is an error: it could reshape the type or build it without
+  validation.
+
+  ``` rust
+  #[typekin::integral(without = clone)]
+  #[derive(Clone)] // accepted: typekin generates no `Clone`
+  pub struct Port(u16);
+  ```
+
+  ``` text
+  error: typekin generates `Clone`; `without = clone` lets the item derive it
+  error: typekin writes the item's `#[repr]`
+  ```
+
+  A bitflag enum's `#[repr]` comes from the required `repr = Type`, which sets its bit width and cannot be guessed, and
+  its comparisons are always typekin's. An item's own `#[derive(Default)]` is consumed and generated as typekin's
+  `Default` (ADR 0018, ADR 0030).
+
+### `core` forwards come in groups
+
+- Every generated function that calls the primitive function of its own name is a row of `CORE_INT`, `CORE_FLOAT`,
+  `FLOAT_MATH`, or `CORE_ASCII`, and each table is one group with one flag: `core_int`, `core_float`, `float_math`,
+  `core_ascii`. A caller who wants their own `count_ones` writes `without = core_int` and defines the methods they keep.
+  Constants (`BITS`, `RADIX`, …) stay with their group's flag.
+
+- An operator's `checked_*` form follows its operator, which the profile decides, and `checked_all` (ADR 0021); a
+  forward's `checked_*` form follows its group.
+
+- Text generates the `String`/`str` methods its owner has (`TextOwner`, ADR 0031), and none under `rt` (ADR 0038),
+  without a flag of their own.
+
+- `with`/`without` take only a family's user flags (`FlagSettings::parse`, `Flag::of`). Any other name is "unknown flag"
+  at the name, a `fn_*` name included:
+
+  ``` rust
+  #[typekin::integral(without = fn_count_ones)] // error: unknown flag
+  pub struct Count(u32);
+  ```
+
+- **Profiles alone decide operators and item groups.** The operators (`math_add` … `math_xor`, `math_not`, `math_neg`),
+  `map`, the counter API (`first`, `fn_next`, `fn_saturating_next`, `fn_checked_next`) and the clamping constructors
+  (`fn_make_clamped`, `fn_from_f64_clamped`) are preset flags: rows built with `FlagRow::preset_on` or
+  `FlagRow::preset_off`, which `Flag::of` never returns, so `with`/`without` report them as unknown flags. Their names
+  stay in the rows for `Debug` output. What each profile sets is ADR 0014.
+
+- **Generated code never calls a public function a flag can remove.** `Deref`, `AsRef`, `Debug`, `Hash`, `Eq`/`Ord`,
+  `FromStr`, Serde, the operators and the runtime impls read the raw value or the field (the runtime's bodies are
+  written from the storage, ADR 0038), so turning any group off still compiles. The one forward a trait impl makes is to
+  the inherent functions its own flag holds (`Into::into` to `into_*`).
+
+### No friend flags
+
+- `without = friend` is an "unknown flag", and no flag configures the friend protocol: the primitive's built-in
+  capabilities are the profiles' (`ProfileSpec::primitive`, ADR 0014), a declared friend only adds, and a capability
+  trait is declared exactly where something uses it (`protocol_trait_used`; ADR 0024). A type with fewer friends takes a
+  profile that grants its primitive less and declares none. `make` exists only on an unvalidated wrapper, whose
+  primitive is a `Make` friend (`makes_raw`, ADR 0018).
+- **A friend nothing calls is still type-checked.** A friend declared with a conversion but no capability gets a
+  generated check that names its callback without calling it: `let _: fn(Source) -> Raw = callback;`, or, where the
+  friendship is `const`, a `[const] FnOnce(Source) -> Raw` bound. Its input and output types (and constness) are
+  asserted, so it keeps compiling if generated code starts calling it.
+
+### Opt-outs never hide mistakes
+
+- A flag that is unknown, duplicated, or given in both `with` and `without` is an error at the flag (`duplicated flags`,
+  `` flag specified in both `with` and `without` ``).
+- An explicit `with` of something the type cannot have is an error at the flag (`core_int requires an integer type` on a
+  float; the owner-dependent text flags; ADR 0004, ADR 0031).
+
+## Rejected alternatives
+
+- **Per-function removal, `without = fn_<name>`.** Implemented first and removed: every row of the forward tables, its
+  `checked_` form, each operator's checked form, and every text method could be removed one by one, a few hundred names
+  in all. Each removal had to be keyed by form and name (`Forward`, `Removals`, `FlagGrammar`; `fn_try_push` was the
+  `Try` form of `push`), layered through profile bodies, checked against what the configuration generates ("`fn_floor`
+  removes nothing: no generated function `floor`"), refused with `with` (opt-out only), and refused under `rt`, where a
+  runtime trait brings all its methods. The owner's review kept the group flags and dropped the per-function names: a
+  group flag gives the same escape (turn the group off, write what you keep), which the runtime already imposed, and the
+  three diagnostics had nothing left to check.
+- **Switches for single items**: `fn_make`, `fn_try_make`, `fn_or_panic`, `fn_conv_of`, `fn_conv_into`,
+  `fn_conv_try_into_lossless`, `fn_conv_try_into_lossy`, `assertions`, and a `repr` flag in every family that let the
+  item write its own `#[repr]`. Implemented first and removed: checked on a plain `struct W(u32)`,
+  `without = fn_conv_into` and `without = fn_conv_try_into_lossy` broke typekin's own `Into` and `TryInto` impls unless
+  written beside `without = into` or `without = try_into`; `without = fn_or_panic` failed under hiding (ADR 0013) and
+  otherwise asked the user to write `_or_panic` by hand, giving up `NonZero` storage, closure proofs, enum storage and
+  `prove` (ADR 0005); `without = fn_try_make` turned off the literal macro (ADR 0034) and the `Within` table check (ADR
+  0026), and `packed` had to force it on. The owner's review: individual items are not configurable; profiles and trait
+  flags decide what is generated. Custom validation is a `valid` callback.
+- **Keeping `fn_make` and `fn_conv_of` for trimming the API.** A profile already owns the API's shape, and one flag per
+  item is the per-function surface above under other names.
+- **User flags for operators and item groups** (`math_add` … `math_xor`, `math_not`, `math_neg`, `first`, `fn_next`,
+  `fn_saturating_next`, `fn_checked_next`, `fn_make_clamped`, `fn_from_f64_clamped`, `map`, and duration's
+  `fn_from_count_clamped`). Implemented first: the profiles used them as presets, and each needed denials that guarded
+  an explicit `with` (`saturating`'s `%` and bitwise operators, a circular counter or clamping constructor, unsigned
+  `Neg`). The owner's decision: a profile may turn these on or off as it wishes, and the configuration surface exposes
+  nothing about them; the clamping constructors exist wherever the domain allows (ADR 0027).
+- **Group flags `arith`, `bitwise` and `neg`, or one `next` flag for the counter API.** They would let a caller restore
+  operators or items a profile removed; profiles are the only source.
+- **Flags for the friend protocol** (`self_friend_make`, `self_friend_math_ops`, `self_friend_math_bit`,
+  `self_friend_rel`, `friend_seal`, `friendzone_seal`, the `friendzone_friend_*` flags, `within_source`). A protocol
+  part could be turned off only where nothing used it, so those flags could only remove what was unused anyway (ADR
+  0024).
+- **Dropping `as_ref` with the single-item switches.** It is a trait impl like `Debug` and `Hash`, which keep their
+  opt-outs.
+- **Group flags for text methods** (`text_reads`, `text_edits`). Nothing asked for them. A text's reads and its
+  validated edits cannot break the invariant (ADR 0031), so there is nothing to protect by removing one; a group flag
+  can be added as a `FlagRow` when a use appears.
+- **Per-function removal for checked forms only.** `checked_all` and the operators already decide them.
+- **Letting rustc fail when an opted-out function is still used.** The original plan: "We don't care if some other code
+  uses it, since rustc will just fail compilation". It was made impossible instead, because a missing public function
+  does not always fail: with `as_str` removed, text's `Deref` resolved to the unstable `str::as_str`, and "with that
+  feature enabled it would recurse forever". Generated code therefore reads the field.
+- **Fixing `without = friend`.** The flag only skipped the friend trait impls, but comparisons and `make`/`of` go
+  through those traits, so every use failed to compile (missing `PartialEq`/`PartialOrd`, "`u16: Make` is not
+  satisfied"). "No program using it could have compiled", so removing it broke nobody.
+- **Separate full and manual macros** (`ty_integral`, `ty_bitflag`, `ty_text` beside manual versions, injecting `repr`
+  and derives). Flags compose with profiles, `konst` and hiding, keep the macro list small, and avoid duplicate
+  expansion paths; an all-or-nothing entry point does not. Plain derives also impose bounds on generics, so generic
+  integrals get hand-written `Copy`/`Clone` (ADR 0019), and a bitflag enum's `repr` still had to come from the caller.
+- **Requiring a caller-written `#[repr(transparent)]`.** It enforced a property the macros do not need and rejected
+  valid wrappers.
+- **Never generating `#[repr(transparent)]`.** It breaks the default layout contract.
+- **Parsing and reconciling a caller `repr` beside typekin's.** Extra policy, conflicts and edge cases; typekin writes
+  the `repr`.
+
+## Consequences
+
+- Opting out of one forward means opting out of its group and writing the rest by hand; a new group, text's included, is
+  a new `FlagRow`.
+- Every new forward is a row of one of the group tables, and generated impls must not call public forwards.
+- `without` of a flag the type does not have is accepted silently (`without = core_int` on a float); only the explicit
+  `with` is an error.
+- An unused friend callback must still have the type the protocol expects.
+- A caller derive beside typekin's own is an error that names the flag to turn off, never a silent duplicate; a caller
+  `#[repr]` is always an error.
+- An operator set is chosen by profile: `profile = [circular, point]` leaves out `+` (`examples/my_tcp.rs`), and a
+  circular type with bitwise operators is not expressible.

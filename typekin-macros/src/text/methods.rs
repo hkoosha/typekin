@@ -1,4 +1,4 @@
-//! The text family's methods (ADR 0051, phase 7; ADR 0056): the reads of
+//! The text family's methods (ADR 0038, phase 7; ADR 0031): the reads of
 //! every owner (`as_str` … `is_empty`), a `String`'s own reads (`capacity`,
 //! `into_bytes`), and its consuming checked edits (`try_push` …
 //! `try_pop`), written once for both sites. A type without `rt` gets them as

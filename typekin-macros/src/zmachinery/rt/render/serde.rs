@@ -1,7 +1,7 @@
-//! The runtime's Serde helpers (ADR 0051), feature `serde`: the bodies of
+//! The runtime's Serde helpers (ADR 0038), feature `serde`: the bodies of
 //! the `Serialize` and `Deserialize` impls typekin generates under `rt`.
 //! A rejection states the type's static message (`MESSAGES`), then `: `
-//! and what was read, as the inline impls do (ADR 0035).
+//! and what was read, as the inline impls do (ADR 0007).
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -121,7 +121,7 @@ fn raw_fns() -> TokenStream {
             };
         }
 
-        /// A rejection (ADR 0035): the static `message`, then `: ` and the
+        /// A rejection (ADR 0007): the static `message`, then `: ` and the
         /// `context` read.
         #[inline(always)]
         fn rejected<E>(

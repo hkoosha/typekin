@@ -290,7 +290,7 @@ pub(crate) fn subset(
     );
 }
 
-/// `refine` lies in `domain` at every pointer width (ADR 0041): the shared
+/// `refine` lies in `domain` at every pointer width (ADR 0006): the shared
 /// check over their forms. Fails at `span` (the `refine` expression) with a
 /// counterexample outside `domain` (written `domain_text`), or where a form
 /// or the check's budget cannot decide it; a message that holds only at
@@ -335,7 +335,7 @@ pub(crate) fn check_refines(
 const CANNOT_REFINE: &str = "cannot prove `refine` within `domain`: ";
 
 /// The values the `refine` set (`accepted`) admits outside `domain`
-/// (`api`) at every pointer width, as forms (ADR 0041): `refine`'s
+/// (`api`) at every pointer width, as forms (ADR 0006): `refine`'s
 /// callbacks must reject each, which a constant rustc evaluates checks.
 /// `None` where there are none at any width. Fails at `span` (the `refine`
 /// set) where they have no form or more than `MAX_ESCAPES` members at some
@@ -394,7 +394,7 @@ fn first_failure(verdicts: &[Option<String>; Width::COUNT]) -> Option<String> {
 
 /// The panicking message helpers of generated proofs, beside the shared
 /// check (`WITHIN.inline()`): a static head with a counterexample appended,
-/// or a reason after a head (ADR 0035's `{static}: {context}`).
+/// or a reason after a head (ADR 0007's `{static}: {context}`).
 pub(crate) fn emit_messages() -> TokenStream {
     return quote! {
         const fn __typekin_within_refute(

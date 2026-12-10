@@ -2000,7 +2000,7 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
             .fail("`rt` belongs on the bitflag root, not in integral = [..]");
     }
     // Two's-complement negation means nothing for a set of flags; its
-    // complement is `!` (ADR 0009).
+    // complement is `!` (ADR 0028).
     int.deny_flags(IntegralFlag::NEG, |flag| {
         let name = flag.name();
         return format!(

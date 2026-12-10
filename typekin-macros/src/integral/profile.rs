@@ -40,7 +40,7 @@ pub(crate) enum Arithmetic {
     WrapperWrapping,
     Checked,
     /// The primitive's `saturating_*`, then clamped to the hull of the
-    /// accepted domain: every result is valid (ADR 0055).
+    /// accepted domain: every result is valid (ADR 0016).
     Saturating,
 }
 
@@ -86,7 +86,7 @@ pub(crate) struct ProfileSpec {
     /// rejects it.
     entry_only: bool,
     /// Whether the profile reports every failure instead of panicking
-    /// (`PanicAt::Nothing`, ADR 0072): `checked`, a modifier that selects
+    /// (`PanicAt::Nothing`, ADR 0008): `checked`, a modifier that selects
     /// no arithmetic and combines with any other profile.
     checked: bool,
 }
@@ -267,7 +267,7 @@ const PROFILES: [ProfileSpec; 13] = [
         checked: false,
     },
     // Arithmetic that saturates at the accepted domain's bounds: `+`, `-`,
-    // `*`, `/`, and `Neg`, never `%` or a bitwise operator (ADR 0055).
+    // `*`, `/`, and `Neg`, never `%` or a bitwise operator (ADR 0016).
     ProfileSpec {
         kind: ProfileKind::Saturating,
         arithmetic: Some(Arithmetic::Saturating),
@@ -301,7 +301,7 @@ const PROFILES: [ProfileSpec; 13] = [
         entry_only: false,
         checked: true,
     },
-    // The nightly `Step` (ADR 0073): a modifier like `checked`, selecting
+    // The nightly `Step` (ADR 0014): a modifier like `checked`, selecting
     // no arithmetic; `Cfg::settle_step` checks that the type can step and
     // turns `range` on.
     ProfileSpec {

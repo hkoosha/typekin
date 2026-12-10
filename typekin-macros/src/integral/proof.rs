@@ -52,7 +52,7 @@ use crate::zmachinery::zz_values::{
 pub(crate) type ProofMemo =
     RefCell<Vec<((Proving, ClosureOp, Rhs, Policy), bool)>>;
 
-/// The domain closure proofs read (ADR 0041). Proofs that remove checks
+/// The domain closure proofs read (ADR 0006). Proofs that remove checks
 /// or choose `_proven` read the accepted domain; the "Cannot fail
 /// validation" doc lines and `prove` also ask the API domain, which
 /// `Maker::on_api` selects while it asks.
@@ -66,7 +66,7 @@ pub(crate) enum Proving {
 }
 
 /// The intervals per width a domain may have for proofs by default
-/// (ADR 0003, Q11).
+/// (ADR 0005, Q11).
 const DEFAULT_BUDGET: usize = 8;
 
 /// The intervals per width a domain may have for proofs the user opts into;
@@ -113,8 +113,8 @@ impl Maker {
     }
 
     /// A unary `op` of a valid value is valid, by the domain's shape
-    /// (`structural`) or by a closure proof, and validation that a proof
-    /// may skip is configured: a domain and the generated `_or_panic`.
+    /// (`structural`) or by a closure proof, and there is validation for a
+    /// proof to skip: a domain.
     pub(crate) fn validated_closed(
         &self,
         structural: bool,
@@ -230,7 +230,7 @@ impl Maker {
         };
     }
 
-    /// The overflow behavior of an arithmetic policy (ADR 0036). A primitive
+    /// The overflow behavior of an arithmetic policy (ADR 0009). A primitive
     /// operator panics (debug) or wraps (release), and the wrapped results
     /// cover both.
     fn closure_policy(
@@ -492,8 +492,7 @@ impl Maker {
         return Ok((Rhs::Full, path.to_token_stream().to_string()));
     }
 
-    /// A proof skips validation through the generated `_or_panic`, so
-    /// `prove` needs both a domain and that function.
+    /// A proof skips validation, so `prove` needs a domain.
     fn check_prove_prerequisites(
         &self,
         item: &ProveItem,

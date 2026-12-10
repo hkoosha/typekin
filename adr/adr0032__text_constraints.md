@@ -1,0 +1,165 @@
+# ADR 0032: Declarative text constraints (`len`, `chars`, `forbid`, `allow`, `case`)
+
+- Status: Accepted (implemented)
+- Date: 2026-11-29 (revised 2026-12-10)
+- Related: `typekin-macros/src/text/constraints.rs` (`Constraints`, `CharSet`, `CharClass`, `Case`, `LenRange`,
+  `scan_fn`), `typekin-macros/src/text/maker.rs` (`parts_error`, `make_typekin_source`),
+  `typekin-macros/examples/my_text_constraints.rs`, `typekin-macros/src/ztests/e2e/test_text_constraints.rs`,
+  `typekin-macros/src/ztests/unit/t_text_constraints.rs`, `typekin-macros/src/ztests/e2e/fx_no_std.rs`; ADR 0002, ADR
+  0007, ADR 0010, ADR 0025, ADR 0030, ADR 0033, ADR 0034
+
+## Context
+
+Text validated either a literal `domain` or opaque `valid` callbacks. Most real text types differ only by length and
+allowed characters, and each needed a hand-written callback. Typekin then could neither name the offending part in the
+error nor decide that one text type fits inside another for `typekin` friends (ADR 0025), which could only compare
+literal domains.
+
+## Decision
+
+### Keys
+
+``` rust
+#[typekin::text(
+    len = 3..=30,
+    chars = [ascii_alphanumeric, ' ', '-', '_'],
+    error = DisplayNameError,
+)]
+pub struct DisplayName(String);
+
+#[typekin::text(len = 1.., chars = ascii_graphic, forbid = ['/', '"'])]
+pub struct ToolId(String);
+
+#[typekin::text(forbid = ascii_control, allow = '\t', case = lower)]
+pub struct FieldValue(String);
+```
+
+- `len = RANGE`: the byte length. It is parsed by the integral `domain` parser (ADR 0002) and must be one range atom
+  (`3..=30`, `1..`, `..=4096`, `2..8`): a set expression, a negative bound, a suffix other than `usize`, or a bound
+  above `u64::MAX` is an error, and so is a range admitting no length (`5..5`, `..0`) or every length (`0..`, `..`), as
+  for domains admitting every value or none. The message writes the range as written. A bound above `u32::MAX` fails
+  rustc's `overflowing_literals` on 32-bit targets, as an integral constant out of the pointer width's range would.
+- `chars = MEMBERS`: the only characters allowed. `forbid = MEMBERS`: characters never allowed. `allow = MEMBERS`:
+  exceptions to `forbid`, which win over it. `MEMBERS` is one member or a bracketed list (as `valid` and `friend`); a
+  member is a `char` literal or a class.
+- Classes are the `char::is_ascii_*` method names without `is_`, plus `ascii`: `ascii`, `ascii_alphabetic`,
+  `ascii_uppercase`, `ascii_lowercase`, `ascii_alphanumeric`, `ascii_digit`, `ascii_hexdigit`, `ascii_punctuation`,
+  `ascii_graphic`, `ascii_whitespace`, `ascii_control` (`CharClass`, one `Named` table). Typekin computes a class from
+  `u8`'s method of the same name, so a class means exactly what `char`'s does.
+- `case = lower | upper` (`Case`): `lower` rejects ASCII upper-case letters, `upper` ASCII lower-case ones. Other
+  letters pass.
+- The keys are text keys; other sites report them as unknown attributes.
+
+### Every key must matter
+
+Each error is at the member or key value:
+
+- an empty list (`chars = []`), and a member another member of the same key already holds, a duplicate included,
+  reported at the later member ("duplicated `'a'`", "`'a'` is already in `ascii_lowercase`");
+- `allow` without `forbid`, and an `allow` member not wholly in `forbid` ("`allow` lists exceptions to it");
+- a `forbid` member outside `chars` ("`forbid` would reject nothing"), and a `forbid` that rejects nothing the other
+  constraints admit;
+- a `case` that rejects nothing the other constraints admit (`chars = ascii_digit, case = lower`);
+- constraints that admit no character at all, only the empty text.
+
+### Meaning and order
+
+- The characters a text may hold are one set, computed at expansion as sorted ranges of code points (`CharSet`): `chars`
+  (every character without it), minus what `forbid` lists and `allow` does not, minus the other case. The constraints
+  combine with each other, with `parsed` (ADR 0033), and with `valid` callbacks by AND.
+- Validation order: `len` (constant time), then the characters, then `parsed`, then the callbacks in declaration order.
+  The first failure decides. A rejected character is attributed to `chars` if it lies outside `chars`, else to `forbid`
+  if it lies in `forbid` without `allow`, else to `case`.
+- **`domain` stays exclusive.** `domain` beside any constraint key (or `parsed`) is an error at the later key's value:
+  "`domain` lists every value; it cannot be combined with `len`, `chars`, `forbid`, `allow`, `case`, or `parsed`". A
+  literal domain lists every value, so each constraint is decided per literal at expansion: it would either reject
+  nothing or contradict a literal. This is text's rule that `domain` and `valid` are alternatives (ADR 0030); the
+  constraints join the `valid` side.
+
+### Generated validation
+
+- One private `const fn __typekin_rejected_character(&str) -> Option<(usize, char, u8)>` per type with a character
+  constraint (name in `TextName`): the byte offset, the character, and the rule (`CharRule` order: `0` chars, `1`
+  forbid, `2` case). One pass over the bytes: an ASCII byte tests a `u128` mask of the accepted set; above ASCII the
+  accepted set decides at expansion whether to skip the byte (every non-ASCII character passes), reject the character
+  (none passes), or decode it (a `const` UTF-8 decode) and test its code point against the ranges. Where every member is
+  ASCII, the loop never decodes a passing character. The rule is computed only for the rejected character. No
+  allocation.
+- The scan is `const` whatever `konst` says: it calls nothing a setting decides, and the literal check (ADR 0034) and
+  the `typekin` implication (ADR 0025) call it in constants.
+- `is_valid` is the length test `&&` the scan's `is_none()` `&&` the rest; `try_make` with `error = ()` uses it.
+
+### Messages and errors (ADR 0007)
+
+- `Failure` rows `TextLength` (`length`) and `TextCharacter` (`character`), and `Messages::rejection(failure, verdict)`
+  for a static part whose verdict is the failing part's own, not the type's: `DisplayName: length not in 3..=30`,
+  `DisplayName: character not allowed by chars`, `ToolId: character not allowed by forbid`,
+  `Token: character not allowed by case`. A callback's rejection beside constraints keeps
+  `{Type}: value rejected by {callbacks}`. The key is named, never its characters. `noun` replaces `{Type}`; `message`
+  replaces every ingress rejection's static part (each is an ingress message), and context is still appended.
+- Context is the length found, or the first rejected character written by `char::escape_debug` (`/` stays `/`, NUL is
+  `\0`, a quote gets a backslash), so a control character neither disappears nor breaks a log line. The escape is
+  context, the consumer's data, so the no-quote rule for typekin's own words is unaffected.
+- `error = Name` is an enum whenever the validation has parts (constraints, `parsed`, or a reason callback):
+  `Length { length }`, then `Chars`, `Forbid`, `Case`, each `{ character, offset }` (the byte offset is a field, never
+  in the message), then `Parse` (ADR 0033), then `Invalid` and `Rejected(Reason)` (ADR 0007); only the variants the
+  configuration can produce. `message()` is per variant; `Display` appends the variant's context
+  (`DisplayName: length not in 3..=30: 2`). Without a foreign payload it derives `Clone`, `Copy`, `Debug`, `PartialEq`,
+  and `Eq`, as the zero-sized error does; with one (a reason, a `FromStr` error) it writes `Debug` by the payload's
+  `Display` and derives nothing. A variant holds at most a `char` and a `usize`, and
+  `Result<DisplayName, DisplayNameError>` keeps `String`'s size (`result_keeps_the_size_of_string`): no `Result` grows.
+  Types with only `bool` callbacks or a `domain` keep the zero-sized error.
+- `error = ()` stays `()`. The Serde rejection names the part either way: a constraint rejection is the error's
+  `Display` text (`DisplayName: length not in 3..=30: 42`); a callback rejection keeps `{message}: {value}[: {reason}]`.
+- Panics (`of`, `+`, `with = default_or_panic`) keep one static message per type and kind, with a composite verdict that
+  names every rejecting key and callback, as integral joins domain and callbacks:
+  `DisplayName: friend value rejected by len, chars`, `User: text addition result rejected by len, chars, not_admin`.
+- An `error = Name` without any validation is an error; its diagnostic lists the constraint keys.
+
+### Published facts
+
+Every text type publishes, beside ADR 0030's `TEXT_VALUES`, two documented constants:
+
+- `TEXT_LENGTH: (usize, usize)`: the inclusive byte-length bounds of its values, `(0, usize::MAX)` without `len`;
+- `TEXT_CHARS: &'static [(u32, u32)]`: its accepted set as sorted inclusive code-point ranges, every code point without
+  a character constraint.
+
+A type with callbacks or `parsed` still publishes its declarative facts: validation is an AND, so they hold for every
+value. A target with declarative constraints compares a `typekin` source's facts against its own to skip what they imply
+(ADR 0025).
+
+### Other rules
+
+- `Default`: `#[derive(Default)]` is accepted when `len` admits `""` (every character constraint does), else an error at
+  the derive: "`Default` builds "", which `len` does not admit; remove `Default`". `with = default_or_panic` is for
+  `parsed` and callbacks only: with constraints alone it is an error (typekin decides `""` at expansion), and so is one
+  where `len` excludes `""` (ADR 0030).
+- Mutating methods revalidate through `try_make`, as every text edit does.
+- A type whose whole validation is constraints gets the literal macro by default (ADR 0034).
+
+## Rejected alternatives
+
+- **Unicode case for `case`.** Unicode case would need Unicode tables in every scan, break the ASCII fast path for
+  `case` alone, and give the implication check sets it cannot publish as short range lists. The motivating shape is "no
+  ASCII upper-case"; an earlier formulation, "no characters of the other case", was narrowed to ASCII for these reasons.
+- **Presets (`token`, `label`, `printable`).** `printable` is `chars = [ascii_graphic, ' ']`, and the RFC 9110 token is
+  one `chars` list: names would add vocabulary without power. A DNS label needs positional rules (no leading or trailing
+  hyphen) that no declarative key here expresses, and a preset that only approximated it would mislead.
+- **A range list of members (`'a'..='z'`).** Classes and literals cover the shapes seen; ranges would need their own
+  grammar beside the domain parser.
+- **One check per key per byte.** Up to three table tests per byte where one combined mask suffices; the rule is
+  computed for the rejected character only.
+- **A hidden error enum for `error = ()`.** It would add a generated type to every constrained text that asked for none;
+  the scan's small rule code needs no type.
+- **The message as a `&'static str` in the error.** It grows the payload; `message()` matches on the variant (ADR 0007).
+- **Listing the characters in the message.** They would need quotes, which typekin's words never contain (ADR 0007).
+- **Writing the rejected character verbatim.** A control character would be invisible or break a log line.
+- **`domain` combined with constraints.** Decided at expansion per literal, so it adds nothing a correct `domain` does
+  not already say.
+
+## Consequences
+
+- Most text types need no callback: their errors name the part, their messages the key, and `typekin` friends can prove
+  containment between them.
+- Every text type has `TEXT_LENGTH` and `TEXT_CHARS`; a user item of the same name on it collides.
+- `test_text_constraints.rs`, `t_text_constraints.rs`, and the `no_std` alloc case `TEXT_CONSTRAINTS` cover the keys.

@@ -1,4 +1,4 @@
-/// `refine`, the accepted domain (ADR 0041): its subset check, where it is
+/// `refine`, the accepted domain (ADR 0006): its subset check, where it is
 /// rejected, and which domain proofs, doc lines, and `prove` read.
 #[cfg(test)]
 mod subset {

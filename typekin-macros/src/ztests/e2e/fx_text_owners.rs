@@ -1,4 +1,4 @@
-//! Text over each owner (ADR 0056): `String`, `Box<str>`, `Arc<str>`, and
+//! Text over each owner (ADR 0031): `String`, `Box<str>`, `Arc<str>`, and
 //! `&'static str`.
 
 use std::sync::Arc;

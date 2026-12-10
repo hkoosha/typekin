@@ -357,9 +357,8 @@ impl Maker {
         ]);
     }
 
-    /// `make(raw)`, which exists only for unvalidated types and only where
-    /// the primitive's `Make` friend does (`without = self_friend_make` or
-    /// validation leave it out). It skips the friend protocol: the friend
+    /// `make(raw)`, which exists only for unvalidated types, where the
+    /// primitive is a `Make` friend. It skips the friend protocol: the friend
     /// only casts the primitive to itself and builds through an unvalidated
     /// constructor, so `make` calls `_or_panic` directly, `const` like
     /// unvalidated `try_make`.
@@ -1432,7 +1431,7 @@ impl Maker {
         );
     }
 
-    /// A version's API (ADR 0050): `CURRENT`, built without a check (it
+    /// A version's API (ADR 0017): `CURRENT`, built without a check (it
     /// lies in `supported` at every pointer width, checked at expansion),
     /// `SUPPORTED` as written, `is_supported`, and `require_supported`,
     /// which returns `Maker::unsupported_error` with the version found.

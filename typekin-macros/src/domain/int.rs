@@ -883,7 +883,7 @@ fn fold_atom(
 
 /// Whether an `ilog2` atom holds for zero, which has no `ilog2`: exactly
 /// where the atom is a complement (`!= k`, not a multiple), so that `!in`
-/// and `!` inside the results always complement `in` (ADR 0069).
+/// and `!` inside the results always complement `in` (ADR 0002).
 fn ilog2_admits_zero(test: &Test) -> bool {
     return match test {
         Test::Point { negated, .. } | Test::Divisible { negated, .. } => {

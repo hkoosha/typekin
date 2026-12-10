@@ -1279,7 +1279,7 @@ impl Maker {
 }
 
 /// The message parts of one field's fit proof: static heads, each followed
-/// by its context (ADR 0035).
+/// by its context (ADR 0007).
 struct FitTexts {
     /// "F does not fit bits 10..16 of T: value needs more than 6 bits: ",
     /// before a counterexample.
