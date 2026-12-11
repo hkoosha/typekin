@@ -488,11 +488,13 @@ impl Maker {
             self.storage =
                 integral::maker::StoragePlan::enumerated(self.repr, hull, name);
         }
+        // The bitflag's `unsafe` is reported at the enum's name.
+        let span = self.ty.span();
         if self.cfg.int.unsafe_assuming(repr) {
-            self.storage = self.storage.clone().unchecked(None);
+            self.storage = self.storage.clone().unchecked(None, span);
         }
         else if self.cfg.int.unsafe_local(repr) {
-            self.storage = self.storage.clone().local();
+            self.storage = self.storage.clone().local(span);
         }
         // The parse-time check covers domains that exclude zero regardless of
         // the type; this one covers the rest (`count_zeros == 8`).

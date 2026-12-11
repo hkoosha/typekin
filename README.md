@@ -286,8 +286,9 @@ lints do not flag wrappers with enum, `NonZero`, niche, narrow, or pattern stora
 and call `try_make`. Each such type's generated `# Layout` doc paragraph states what it stores, which bit patterns are
 valid, and which key keeps the primitive (`storage = default`, `without = non_zero`, `unsafe_code = local`).
 
-Floats, text, and packed records reject the key; bitflag takes it on its root. rustc does not lint `unsafe` from an
-external proc macro, so a `#![forbid(unsafe_code)]` crate still compiles.
+Floats, text, and packed records reject the key; bitflag takes it on its root. Generated `unsafe` is visible to rustc's
+`unsafe_code` lint at the type's name: a crate with `#![forbid(unsafe_code)]` or `#![deny(unsafe_code)]` gets one error
+per such type and sets `unsafe_code = deny` on it.
 
 ## Friendship
 

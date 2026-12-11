@@ -450,9 +450,13 @@ impl Maker {
         let form = match spec.op {
             Op::Add | Op::Sub | Op::Mul => {
                 let unchecked = format_ident!("unchecked_{}", spec.method);
+                let call = crate::zmachinery::zz_lib::unsafe_block(
+                    self.target.ident.span(),
+                    quote! { lhs.#unchecked(rhs) },
+                );
                 quote! {
                     // SAFETY: a proof (ADR 0005 E13) shows the result fits.
-                    unsafe { lhs.#unchecked(rhs) }
+                    #call
                 }
             }
             _ => return None,

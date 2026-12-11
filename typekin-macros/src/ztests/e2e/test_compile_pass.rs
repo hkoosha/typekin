@@ -25,7 +25,7 @@ mod tests {
     }
 
     #[test]
-    fn forbidden_unsafe_code_compiles() {
+    fn forbidden_unsafe_code_compiles_with_denied_unsafe() {
         assert_compiles(&LITERAL, &FORBIDDEN_UNSAFE_CONSUMER);
     }
 

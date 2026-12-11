@@ -684,9 +684,11 @@ pub(crate) struct DefaultCoreMethods(u8);
 )]
 pub(crate) struct PointerNonZeroSigned(isize);
 
+/// Typekin's `unsafe` is reported at the type's name (ADR 0011): under
+/// `forbid(unsafe_code)` a type takes `unsafe_code = deny`.
 #[forbid(unsafe_code)]
 pub(crate) mod forbid_unsafe {
-    #[typekin::integral(domain = 1..)]
+    #[typekin::integral(domain = 1.., unsafe_code = deny)]
     pub struct Positive(u32);
 }
 

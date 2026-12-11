@@ -582,9 +582,9 @@ mod ztests;
 /// `local` it is an invalid value or a panic at a storage write, except
 /// that user `unsafe` building enum storage outside its hull is undefined
 /// behavior at either level. `unsafe_code = deny` restores fully safe
-/// output; floats and text reject the key. rustc does not lint `unsafe`
-/// from an external proc macro, so `#![forbid(unsafe_code)]` crates still
-/// compile.
+/// output; floats and text reject the key. Generated `unsafe` is reported
+/// at the type's name, so a crate with `#![forbid(unsafe_code)]` (or
+/// `deny`) rejects it there and sets `unsafe_code = deny` on that type.
 ///
 /// The functions forwarding to `core` come in groups, each with one flag
 /// (`core_int`, `core_float`, `float_math`, `core_ascii`); a caller who wants

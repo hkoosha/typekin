@@ -92,7 +92,7 @@ z-expand-files:
 # Fails with the names of the examples whose checked-in `_exp.rs` differs
 # from a fresh expansion. Writes nothing in the tree and formats no
 # Markdown; slow, so run it before a release.
-expansions-check:
+check-expansions:
   out="$(mktemp -d)"; \
   expandem --fix --out-dir "$out" $(just z-expand-files) 'typekin::**' > /dev/null; \
   stale=''; \

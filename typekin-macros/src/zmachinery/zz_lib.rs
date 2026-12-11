@@ -586,6 +586,18 @@ pub(crate) fn lint_scope(
     };
 }
 
+/// `unsafe { body }` with the keyword and the braces at `span`, the
+/// annotated type's name (ADR 0011): rustc's `unsafe_code` lint, which
+/// skips what an external macro's own spans cover, reports typekin's
+/// `unsafe` there, so `#![forbid(unsafe_code)]` rejects it. `body` keeps
+/// its spans.
+pub(crate) fn unsafe_block(
+    span: Span,
+    body: TokenStream,
+) -> TokenStream {
+    return quote_spanned! { span=> unsafe { #body } };
+}
+
 /// `::core::panic!` with `message`, a literal built at expansion, as a
 /// format string with its braces escaped: the code is the code of a
 /// literal `panic!`, which `"{}"` with an argument is not. The invocation

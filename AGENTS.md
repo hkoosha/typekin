@@ -573,10 +573,12 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   (`Cfg::unsafe_assuming`; `StoragePlan::unchecked`); `deny` restores fully safe output (`NonZeroX::new`/`get()`, no
   unchecked arithmetic, enum storage by a `match`, no `AsRef<raw>` on `NonZero` storage), and validated construction
   rejects `NonZeroX::new`'s `None` with the invalid values. Floats reject the key, as do text, packed, and bitflag's
-  nested `integral = [..]`; the bitflag root forwards it. rustc does not lint `unsafe` from external proc macros, so
-  `#![forbid(unsafe_code)]` consumers still compile. An unsound proof, `Within` form, or storage hull stores an invalid
-  value (or panics at a storage write) under `local` and is undefined behavior under `allow`; keep the Miri tests
-  passing. The e2e suite runs under the default; tests of U1, U2, U3, and U6 pin `unsafe_code = allow`, and the
+  nested `integral = [..]`; the bitflag root forwards it. Every generated `unsafe` block goes through
+  `zz_lib::unsafe_block`, which writes its keyword and braces at the annotated type's name, so rustc's `unsafe_code`
+  lint reports it there and a `#![forbid(unsafe_code)]` consumer sets `unsafe_code = deny` on that type; never emit
+  `unsafe` another way, and never `allow(unsafe_code)`. An unsound proof, `Within` form, or storage hull stores an
+  invalid value (or panics at a storage write) under `local` and is undefined behavior under `allow`; keep the Miri
+  tests passing. The e2e suite runs under the default; tests of U1, U2, U3, and U6 pin `unsafe_code = allow`, and the
   `STORAGE` assembly case pins why U5 exists (`STORAGE_MATCH_OPERATIONS`).
 - Continue using `#[inline(always)]` on small generated forwarding and conversion paths where the existing generators
   do. `#[track_caller]` and `#[must_use]` follow one rule (`zz_lib::FnAttrs`), never a per-function choice:

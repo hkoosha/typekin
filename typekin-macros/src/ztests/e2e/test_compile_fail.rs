@@ -27,6 +27,26 @@ mod hiding {
 }
 
 #[cfg(test)]
+mod generated_unsafe {
+    use super::*;
+
+    #[test]
+    fn forbidden_unsafe_code_rejects_default_unsafe() {
+        assert_rejected(&CHECKED, &FORBIDDEN_DEFAULT_UNSAFE);
+    }
+
+    #[test]
+    fn forbidden_unsafe_code_rejects_allowed_unsafe() {
+        assert_rejected(&CHECKED, &FORBIDDEN_ALLOWED_UNSAFE);
+    }
+
+    #[test]
+    fn forbidden_unsafe_code_rejects_bitflag_unsafe() {
+        assert_rejected(&CHECKED, &FORBIDDEN_BITFLAG_UNSAFE);
+    }
+}
+
+#[cfg(test)]
 mod friends {
     use super::*;
 

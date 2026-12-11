@@ -304,9 +304,10 @@ fn storage_plan(
             cfg.requires_wrapping_storage(),
         ),
     };
+    let span = target.ident.span();
     if !cfg.unsafe_assuming(raw) {
         return Ok(match cfg.unsafe_local(raw) {
-            true => plan.local(),
+            true => plan.local(span),
             false => plan,
         });
     }
@@ -316,7 +317,7 @@ fn storage_plan(
             cfg.assumed_hull(raw, private)
         }
     };
-    return Ok(plan.unchecked(assumed));
+    return Ok(plan.unchecked(assumed, span));
 }
 
 /// A field visible only in its own module.
@@ -938,7 +939,7 @@ impl Niche {
 
 /// How a wrapper stores its raw value. Every read of the field goes through
 /// `extract`, every write through `storage_expression`.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug)]
 pub(crate) struct StoragePlan {
     pub(crate) raw: Num,
     pub(crate) base: Base,
@@ -953,6 +954,10 @@ pub(crate) struct StoragePlan {
     unchecked: bool,
     /// The hull every stored value lies in, which reads assume (U1).
     assumed: Option<(Int, Int)>,
+    /// Where the storage's `unsafe` blocks are reported: the annotated
+    /// type's name, so rustc's `unsafe_code` lint sees them
+    /// (`zz_lib::unsafe_block`).
+    unsafe_span: Span,
 }
 
 impl StoragePlan {
@@ -975,6 +980,7 @@ impl StoragePlan {
             local: false,
             unchecked: false,
             assumed: None,
+            unsafe_span: Span::call_site(),
         };
     }
 
@@ -991,6 +997,7 @@ impl StoragePlan {
             local: false,
             unchecked: false,
             assumed: None,
+            unsafe_span: Span::call_site(),
         };
     }
 
@@ -1006,6 +1013,7 @@ impl StoragePlan {
             local: false,
             unchecked: false,
             assumed: None,
+            unsafe_span: Span::call_site(),
         };
     }
 
@@ -1021,11 +1029,13 @@ impl StoragePlan {
             local: false,
             unchecked: false,
             assumed: None,
+            unsafe_span: Span::call_site(),
         };
     }
 
     /// Pattern-type storage over `lo..=hi`: it exists only under
-    /// `unsafe_code = allow`, so its writes are unchecked (U6).
+    /// `unsafe_code = allow`, so `storage_plan` always makes it
+    /// `unchecked` (U6).
     pub(crate) fn pattern(
         raw: impl Into<Num>,
         (lo, hi): (Int, Int),
@@ -1034,17 +1044,23 @@ impl StoragePlan {
             raw: raw.into(),
             base: Base::Pattern { lo, hi },
             wrapping: false,
-            local: true,
-            unchecked: true,
+            local: false,
+            unchecked: false,
             assumed: None,
+            unsafe_span: Span::call_site(),
         };
     }
 
     /// This storage under `unsafe_code = local`: enum storage transmutes
-    /// (U5), `NonZero` storage lends by a pointer cast (U7).
-    pub(crate) fn local(self) -> Self {
+    /// (U5), `NonZero` storage lends by a pointer cast (U7), each `unsafe`
+    /// block reported at `span`, the annotated type's name.
+    pub(crate) fn local(
+        self,
+        span: Span,
+    ) -> Self {
         return Self {
             local: true,
+            unsafe_span: span,
             ..self
         };
     }
@@ -1055,13 +1071,23 @@ impl StoragePlan {
     pub(crate) fn unchecked(
         self,
         assumed: Option<(Int, Int)>,
+        span: Span,
     ) -> Self {
         return Self {
             local: true,
             unchecked: true,
             assumed,
+            unsafe_span: span,
             ..self
         };
+    }
+
+    /// `unsafe { body }` reported at the annotated type's name.
+    fn unsafe_block(
+        &self,
+        body: TokenStream,
+    ) -> TokenStream {
+        return crate::zmachinery::zz_lib::unsafe_block(self.unsafe_span, body);
     }
 
     fn rewrites_field(&self) -> bool {
@@ -1197,6 +1223,9 @@ impl StoragePlan {
             Base::NonZero | Base::Niche(_) if self.unchecked => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
                 let coded = self.niche_coded(raw, false);
+                let build = self.unsafe_block(quote! {
+                    ::core::num::#non_zero::new_unchecked(value)
+                });
                 quote! {
                     {
                         let value = #coded;
@@ -1206,7 +1235,7 @@ impl StoragePlan {
                         // SAFETY: validation or a proof (ADR 0005) ruled
                         // zero out, or the value niche storage moves onto
                         // zero; debug builds test it above.
-                        unsafe { ::core::num::#non_zero::new_unchecked(value) }
+                        #build
                     }
                 }
             }
@@ -1219,6 +1248,9 @@ impl StoragePlan {
                 let pattern = self.pattern_type();
                 let raw_ty = format_ident!("{}", self.raw.name());
                 let held = hull_test(*lo, *hi, &quote! { value });
+                let build = self.unsafe_block(quote! {
+                    ::core::mem::transmute::<#raw_ty, #pattern>(value)
+                });
                 quote! {
                     {
                         let value: #raw_ty = #raw;
@@ -1230,7 +1262,7 @@ impl StoragePlan {
                         // SAFETY: validation or a proof (ADR 0005) ruled out
                         // every value outside the hull, which the pattern
                         // type holds (U6); debug builds test it above.
-                        unsafe { ::core::mem::transmute::<#raw_ty, #pattern>(value) }
+                        #build
                     }
                 }
             }
@@ -1310,6 +1342,9 @@ impl StoragePlan {
             return raw;
         };
         let held = hull_test(lo, hi, &quote! { raw });
+        let assume = self.unsafe_block(quote! {
+            ::core::hint::assert_unchecked(held)
+        });
         return quote! {
             {
                 let raw = #raw;
@@ -1318,7 +1353,7 @@ impl StoragePlan {
                 ::core::debug_assert!(held, "typekin storage invariant violated");
                 // SAFETY: every write held a valid value, which lies in the
                 // hull (U1); debug builds test it above.
-                unsafe { ::core::hint::assert_unchecked(held) };
+                #assume;
                 raw
             }
         };
@@ -1347,10 +1382,13 @@ impl StoragePlan {
             }
             Base::Pattern { .. } => {
                 let pattern = self.pattern_type();
+                let read = self.unsafe_block(quote! {
+                    ::core::mem::transmute::<#pattern, #raw>(#storage)
+                });
                 quote! {
                     // SAFETY: every value of the pattern type is a value of
                     // its raw type.
-                    unsafe { ::core::mem::transmute::<#pattern, #raw>(#storage) }
+                    #read
                 }
             }
             Base::Plain => storage,
@@ -1383,15 +1421,16 @@ impl StoragePlan {
                 // (`more_from_nonzero`): borrow through it instead, for
                 // `unsafe_code = deny` too, and drop the `deny` rejection in
                 // `Cfg::settle_as_ref`.
+                let cast = self.unsafe_block(quote! {
+                    &*::core::ptr::from_ref(non_zero).cast::<#raw>()
+                });
                 Some(quote! {
                     {
                         let non_zero: &::core::num::#non_zero = &#field;
                         // SAFETY: `NonZero<T>` has the layout of `T` and its
                         // values are valid `T`s, so a shared borrow of one
                         // reads as a `T` (U7); debug builds compare below.
-                        let raw = unsafe {
-                            &*::core::ptr::from_ref(non_zero).cast::<#raw>()
-                        };
+                        let raw = #cast;
                         ::core::debug_assert!(
                             *raw == non_zero.get(),
                             "typekin storage invariant violated",
@@ -1551,14 +1590,15 @@ impl StoragePlan {
         let values = members.iter().map(|it| int_literal(*it));
         let values = values.collect::<Vec<_>>();
         let held = hull_test(*lo, *hi, &quote! { raw });
+        let transmute = self.unsafe_block(quote! {
+            ::core::mem::transmute::<#raw, Self>(raw)
+        });
         let store = match self.local {
             true => quote! {
                 if #held {
                     // SAFETY: every value of the hull is the discriminant
                     // of a variant.
-                    return ::core::option::Option::Some(unsafe {
-                        ::core::mem::transmute::<#raw, Self>(raw)
-                    });
+                    return ::core::option::Option::Some(#transmute);
                 }
                 return ::core::option::Option::None;
             },

@@ -22,6 +22,9 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &HIDDEN_TUPLE_CONSTRUCTION,
             &HIDDEN_FIELD_ACCESS,
             &HIDDEN_FN_LOCAL_VALIDATOR,
+            &FORBIDDEN_DEFAULT_UNSAFE,
+            &FORBIDDEN_ALLOWED_UNSAFE,
+            &FORBIDDEN_BITFLAG_UNSAFE,
             &FRIEND_DIRECTION,
             &LOSSY_INTEGRAL_FRIEND,
             &FLOAT_FRIEND_OF_INTEGRAL,
@@ -132,6 +135,49 @@ pub fn local() {
 
     #[typekin::integral(konst = none, valid = is_valid)]
     struct Local(u8);
+}
+"#,
+};
+
+// -------------------------------------------------------------------------
+// Generated `unsafe`: reported at the type's name (ADR 0011)
+
+/// Enum storage built by `transmute` (U5), the default `local`.
+pub(crate) const FORBIDDEN_DEFAULT_UNSAFE: Rejection = Rejection {
+    name: "forbidden_unsafe_code_rejects_default_unsafe",
+    expected: "usage of an `unsafe` block",
+    source: r#"
+#![forbid(unsafe_code)]
+
+#[typekin::integral(domain = 1..=100)]
+pub struct Level(u8);
+"#,
+};
+
+/// The hull assumed on reads (U1) and proven arithmetic (U3).
+pub(crate) const FORBIDDEN_ALLOWED_UNSAFE: Rejection = Rejection {
+    name: "forbidden_unsafe_code_rejects_allowed_unsafe",
+    expected: "usage of an `unsafe` block",
+    source: r#"
+#![forbid(unsafe_code)]
+
+#[typekin::sequential(domain = 1..=1000, unsafe_code = allow)]
+pub struct Score(i32);
+"#,
+};
+
+/// A bitflag value type on enum storage (U5).
+pub(crate) const FORBIDDEN_BITFLAG_UNSAFE: Rejection = Rejection {
+    name: "forbidden_unsafe_code_rejects_bitflag_unsafe",
+    expected: "usage of an `unsafe` block",
+    source: r#"
+#![forbid(unsafe_code)]
+
+#[typekin::bitflag(repr = u8, integral = [domain = 0..=7, storage = enum])]
+pub enum Flag {
+    A,
+    B,
+    C,
 }
 "#,
 };

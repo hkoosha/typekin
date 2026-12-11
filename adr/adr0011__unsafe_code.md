@@ -178,8 +178,13 @@ the forms (ADR 0039); and `local` and `deny` assume nothing on reads.
 
 ### `#![forbid(unsafe_code)]` in the consumer
 
-rustc does not lint `unsafe` blocks that an external proc macro generates: a consumer with `#![forbid(unsafe_code)]`
-compiles under the default (`FORBIDDEN_UNSAFE_CONSUMER`, a compile-pass case). The key is the record of the choice.
+rustc's `unsafe_code` lint skips what an external macro's own spans cover, so `unsafe` written at the macro's spans
+passes `#![forbid(unsafe_code)]` unseen. Typekin writes every generated `unsafe` block's keyword and braces at the
+annotated type's name (`zz_lib::unsafe_block`; a bitflag's at the enum's name), so the lint reports it there, once per
+type, and a consumer that forbids or denies `unsafe` code sets `unsafe_code = deny` on that type. Typekin emits no
+`allow(unsafe_code)`, which `forbid` would itself reject. Decided 2026-12-11; there is no key or feature for it.
+Fixture cases: `FORBIDDEN_DEFAULT_UNSAFE`, `FORBIDDEN_ALLOWED_UNSAFE`, `FORBIDDEN_BITFLAG_UNSAFE` (rejected), and
+`FORBIDDEN_UNSAFE_CONSUMER` (compiles with `unsafe_code = deny`).
 
 ## Evidence
 
@@ -220,8 +225,10 @@ compiles under the default (`FORBIDDEN_UNSAFE_CONSUMER`, a compile-pass case). T
   numbering keeps its gap.
 - **Assuming callback results** (`assert_unchecked(valid(raw))`). An assumed call may stay in the code, and a callback
   is opaque to typekin's proofs.
-- **Rejecting `#![forbid(unsafe_code)]` consumers** with a compile-fail test. Planned first; rustc does not lint
-  macro-generated `unsafe`, so the rejection cannot exist.
+- **Hiding generated `unsafe` from the `unsafe_code` lint** (spans of the macro's own, as before 2026-12-11). A crate
+  that forbids `unsafe` code compiled with typekin's `unsafe` inside it, unseen. Also rejected: a key choosing between
+  hidden and exposed spans, and a Cargo feature that forces `deny` across the dependency graph (Cargo unifies features,
+  the reason ADR 0010 removed the ones that changed output).
 - **`packed` accepting the key as a no-op.** Implemented first (a deliberate exception to the targeted-diagnostic rule)
   and replaced by a rejection (`42b03b9`): a packed record generates no `unsafe`, and a key that is silently ignored
   contradicts "unsupported attributes produce a targeted diagnostic".
