@@ -488,8 +488,11 @@ impl Maker {
             self.storage =
                 integral::maker::StoragePlan::enumerated(self.repr, hull, name);
         }
-        if self.cfg.int.generates_unsafe(repr) {
+        if self.cfg.int.unsafe_assuming(repr) {
             self.storage = self.storage.clone().unchecked(None);
+        }
+        else if self.cfg.int.unsafe_local(repr) {
+            self.storage = self.storage.clone().local();
         }
         // The parse-time check covers domains that exclude zero regardless of
         // the type; this one covers the rest (`count_zeros == 8`).

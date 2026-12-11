@@ -40,23 +40,63 @@ mod tests {
     }
 
     #[test]
-    fn default_unsafe_is_not_longer_level1() {
+    fn unsafe_forms_are_not_longer_level1() {
         assert_not_longer(&STORAGE, OptLevel::O1, STORAGE_DEFAULT_OPERATIONS);
     }
 
     #[test]
-    fn default_unsafe_is_not_longer_level2() {
+    fn unsafe_forms_are_not_longer_level2() {
         assert_not_longer(&STORAGE, OptLevel::O2, STORAGE_DEFAULT_OPERATIONS);
     }
 
     #[test]
-    fn default_unsafe_is_not_longer_level3() {
+    fn unsafe_forms_are_not_longer_level3() {
         assert_not_longer(&STORAGE, OptLevel::O3, STORAGE_DEFAULT_OPERATIONS);
     }
 
     #[test]
-    fn default_unsafe_is_not_longer_level_s() {
+    fn unsafe_forms_are_not_longer_level_s() {
         assert_not_longer(&STORAGE, OptLevel::Os, STORAGE_DEFAULT_OPERATIONS);
+    }
+
+    #[test]
+    fn safe_enum_construction_keeps_a_table_level1() {
+        assert_ok(
+            &STORAGE,
+            OptLevel::O1,
+            Expect::DiffEach,
+            STORAGE_MATCH_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn safe_enum_construction_keeps_a_table_level2() {
+        assert_ok(
+            &STORAGE,
+            OptLevel::O2,
+            Expect::DiffEach,
+            STORAGE_MATCH_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn safe_enum_construction_keeps_a_table_level3() {
+        assert_ok(
+            &STORAGE,
+            OptLevel::O3,
+            Expect::DiffEach,
+            STORAGE_MATCH_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn safe_enum_construction_keeps_a_table_level_s() {
+        assert_ok(
+            &STORAGE,
+            OptLevel::Os,
+            Expect::DiffEach,
+            STORAGE_MATCH_OPERATIONS,
+        );
     }
 
     #[test]
@@ -115,8 +155,18 @@ mod opt_level_z {
     }
 
     #[test]
-    fn default_unsafe_is_not_longer_level_z() {
+    fn unsafe_forms_are_not_longer_level_z() {
         assert_not_longer(&STORAGE, OptLevel::Oz, STORAGE_DEFAULT_OPERATIONS);
+    }
+
+    #[test]
+    fn safe_enum_construction_keeps_a_table_level_z() {
+        assert_ok(
+            &STORAGE,
+            OptLevel::Oz,
+            Expect::DiffEach,
+            STORAGE_MATCH_OPERATIONS,
+        );
     }
 
     #[test]

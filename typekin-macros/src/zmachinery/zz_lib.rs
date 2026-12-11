@@ -1722,6 +1722,35 @@ impl ValidationCfg {
             )),
         };
     }
+
+    /// The validation as a sentence for the type's generated `# Domain`
+    /// documentation: `` Valid values: `1..=9`, accepted by `is_odd`. ``,
+    /// with `refine`'s published domain where it differs; `None` without
+    /// validation.
+    pub(crate) fn summary(&self) -> Option<String> {
+        let domain = self.domain_text();
+        let callbacks = self
+            .callbacks
+            .iter()
+            .filter_map(|it| it.segments.last())
+            .map(|it| format!("`{}`", it.ident))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut text = match (domain.is_empty(), callbacks.is_empty()) {
+            (true, true) => return None,
+            (false, true) => format!("Valid values: `{domain}`"),
+            (true, false) => format!("Valid values: those {callbacks} accept"),
+            (false, false) => {
+                format!("Valid values: `{domain}`, accepted by {callbacks}")
+            }
+        };
+        let api = self.api_domain_text();
+        if self.refined() && !api.is_empty() && api != domain {
+            text.push_str(&format!(" (the published domain is `{api}`)"));
+        }
+        text.push('.');
+        return Some(text);
+    }
 }
 
 /// `rejected by is_even, is_small`: the verdict of `valid` callbacks.

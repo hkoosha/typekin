@@ -430,6 +430,14 @@ mod __header_words {
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
     #[doc = " An IPv4 IHL or TCP data offset: a header length in 32-bit words."]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `5..=15`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(u8)]` enum over `5..=15`: only the bit patterns of `5..=15` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub(super) struct HeaderWords(__HeaderWordsStorage);
 
     #[allow(unused_imports)]

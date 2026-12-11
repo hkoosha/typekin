@@ -7,6 +7,14 @@ mod __volume {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `1..=100`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(u8)]` enum over `1..=100`: only the bit patterns of `1..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub(super) struct Volume(__VolumeStorage);
 
     #[allow(unused_imports)]
@@ -1439,6 +1447,14 @@ mod __balance {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `-50..=50`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(i16)]` enum over `-50..=50`: only the bit patterns of `-50..=50` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `i16` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub(super) struct Balance(__BalanceStorage);
 
     #[allow(unused_imports)]

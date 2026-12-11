@@ -35,10 +35,11 @@ without changing the API.
   primitive `P`. A visible field with a storage that rewrites it is an error
   (`integral storage can only rewrite a private tuple field`).
 
-- **`StoragePlan { raw, base, wrapping, unchecked, assumed }`** is resolved once at the macro boundary (`storage_plan`).
-  Every read of the field goes through `extract` (`extract_ref` for a borrow), every write through `storage_expression`
-  or `refusable`: validated, proven, `Within`, `typekin`-friend, built-result and bitflag value-type construction alike.
-  A new storage kind is a `Base` arm (ADR 0001). `unchecked` and `assumed` carry `unsafe_code = allow` (ADR 0011).
+- **`StoragePlan { raw, base, wrapping, local, unchecked, assumed }`** is resolved once at the macro boundary
+  (`storage_plan`). Every read of the field goes through `extract` (`extract_ref` for a borrow), every write through
+  `storage_expression` or `refusable`: validated, proven, `Within`, `typekin`-friend, built-result and bitflag
+  value-type construction alike. A new storage kind is a `Base` arm (ADR 0001). `local` carries `unsafe_code = local` or
+  `allow`; `unchecked` and `assumed` carry `unsafe_code = allow` (ADR 0011).
 
   +-------------------------+-------------------------------------------------------+---------------------------------+
   | `Base`                  | Field                                                 | Chosen by                       |
@@ -94,9 +95,17 @@ Their hulls and encodings are the accepted domain's (`refine`, ADR 0006); `valid
 - **Inferred from the domain.** Users declare the primitive; when the resolved domain proves zero impossible at every
   pointer width (the exact zero probe, ADR 0002; every width, ADR 0003), the field becomes `NonZeroP`. An unprovable
   domain silently keeps primitive storage.
+
 - **`non_zero` is three-state** (`NonZeroPolicy`): unset infers; `with = non_zero` adds `value != 0` to validation and
   requires `NonZero` storage; `without = non_zero` suppresses the storage only and leaves the domain unchanged.
-- **`AsRef<raw>`** exists under `unsafe_code = allow` only (U7, ADR 0011).
+
+- **`AsRef<raw>`** exists under `unsafe_code = local` or `allow` (U7, ADR 0011). Under `deny` it is off, and an explicit
+  `with = as_ref` is an error:
+
+  ``` text
+  as_ref cannot borrow the raw value of NonZero storage under `unsafe_code = deny`; use `unsafe_code = local` to
+  borrow it by a pointer cast, or `without = non_zero` to store the primitive
+  ```
 
 ### `Wrapping` storage
 
@@ -113,16 +122,16 @@ Their hulls and encodings are the accepted domain's (`refine`, ADR 0006); `valid
 
 - **The default where it is free.** Without `storage`, a private validated integral is stored as an enum when its
   accepted domain's hull has at most 256 values, is the same at every pointer width (ADR 0003), and is narrower than the
-  raw type (every validated `u8`/`i8` qualifies), the field is owned as above, and `unsafe_code = allow` (ADR 0011).
-  `storage = enum` asks for it also under `deny`, up to 4096 values.
+  raw type (every validated `u8`/`i8` qualifies), the field is owned as above, and `unsafe_code` is `local` (the
+  default) or `allow` (ADR 0011). `storage = enum` asks for it also under `deny`, up to 4096 values.
 - **Not automatic** under `unsafe_code = deny`, where the safe construction's `match` compiles to a table (Evidence).
 - **The enum covers every value of the hull, holes included**; holes stay validation's job. Variants are `V{n}` and
   `M{n}` (for `-n`), the enum is `#[doc(hidden)]`, `#[repr(P)]`, named from the names table
   (`IntegralName::StorageEnum`, ADR 0001), declared beside the item (`StoragePlan::declaration`). `#[repr(u128)]`,
   `#[repr(i128)]` and `#[repr(usize)]` enums compile.
-- **Writes** go through `const fn __typekin_store(raw) -> Option<Self>`: a range test and `transmute` under `allow` (U5,
-  ADR 0011), a `match` under `deny`. The hull test runs on every construction path, domain-aware friends included, and
-  folds where a friend's domain implies it. **Reads** are `as`. Both are valid in `const`.
+- **Writes** go through `const fn __typekin_store(raw) -> Option<Self>`: a range test and `transmute` under `local` and
+  `allow` (U5, ADR 0011), a `match` under `deny`. The hull test runs on every construction path, domain-aware friends
+  included, and folds where a friend's domain implies it. **Reads** are `as`. Both are valid in `const`.
 - **Derives** only `Copy`, `Clone` and `PartialEq` as the wrapper's own derives need them (`const` where those are), and
   `Eq`. The wrapper's traits go through `raw()`.
 
@@ -131,8 +140,8 @@ Their hulls and encodings are the accepted domain's (`refine`, ADR 0006); `valid
 `storage = narrow` stores the narrowest fixed-width primitive of the raw type's signedness that holds the hull at every
 pointer width and is narrower than the raw type; `usize`/`isize` are never chosen, as a pointer-sized field would change
 size per target. It needs what enum storage needs, at any hull size. It changes `size_of`, so it is never automatic.
-Writes test that the value survives the narrowing (in every build under `deny`, in debug builds under `allow`) and cast;
-reads cast back.
+Writes test that the value survives the narrowing (in every build under `deny` and `local`, in debug builds under
+`allow`) and cast; reads cast back.
 
 ### Niche storage
 
@@ -172,8 +181,8 @@ for a domain that `NonZero` storage cannot serve.
   `#[cfg(target_pointer_width)]` statement (`zz_values::by_width`).
 
 - **Reads decode and writes encode only inside `StoragePlan`** (`niche_coded`, from `extract`, `storage_expression` and
-  `refusable`). Writes are `NonZero::new` of the encoded value under `deny`, U2 under `allow` (ADR 0011); reads under
-  `allow` assume the hull on the decoded value (U1).
+  `refusable`). Writes are `NonZero::new` of the encoded value under `deny` and `local`, U2 under `allow` (ADR 0011);
+  reads under `allow` assume the hull on the decoded value (U1).
 
 - **The stored bits are not the value.** A `#[repr(transparent)]` wrapper read through FFI, `transmute` or `bytemuck`
   sees the encoded value, and a stored 0 is UB. The documentation states it.
@@ -201,11 +210,11 @@ parameter with no decoding, and every value past the hull is a niche (`Option<Op
 ### Writes the storage refuses
 
 - **Refused writes join validation's rejection.** Where the storage has a safe constructor that returns `Option`
-  (`StoragePlan::refusable`: enum storage always, `NonZero` and niche storage under `unsafe_code = deny`), validated
-  construction writes through it inside the validated branch, and its `None` takes the same invalid branch as a rejected
-  value (`Validation::construct_stored`): `try_make` returns `Err`, `_or_panic` panics with the validation's message
-  (ADR 0007). LLVM merges the two tests, so the storage's test disappears even where it cannot see that validation
-  excludes the value (a `mul(3)` atom).
+  (`StoragePlan::refusable`: enum storage always, `NonZero` and niche storage under `unsafe_code = deny` and `local`),
+  validated construction writes through it inside the validated branch, and its `None` takes the same invalid branch as
+  a rejected value (`Validation::construct_stored`): `try_make` returns `Err`, `_or_panic` panics with the validation's
+  message (ADR 0007). LLVM merges the two tests, so the storage's test disappears even where it cannot see that
+  validation excludes the value (a `mul(3)` atom).
 - **Paths without a check in every build** (`_proven`, `_within`, built results) keep a write that panics:
   `zero cannot be stored` (`Failure::Zero`) for `NonZero` storage, `value outside the stored range`
   (`Failure::Unstorable`) for enum, narrow, niche and pattern storage.
@@ -218,6 +227,27 @@ parameter with no decoding, and every value past the hull is a niche (`Option<Op
 A bitflag value type keeps the primitive unless its nested `integral = [..]` asks for `storage = enum` or
 `storage = niche`; `narrow` and `pattern` are rejected there, `NonZero` storage cannot arise, and its reads assume
 nothing (ADR 0028).
+
+### The type documents itself
+
+rustc's `improper_ctypes` lints do not flag a `#[repr(transparent)]` wrapper over a `#[repr(u8)]` enum or a `NonZeroU16`
+passed by value in `extern "C"` definitions and declarations (nightly 1.102.0, 2026-12-01), so the declaration
+`#[repr(transparent)] struct Percent(u8)` alone misleads at an FFI boundary. The annotated integral or float item's own
+documentation therefore gets up to two generated paragraphs, after the item's doc comments (`Maker::type_docs`, decided
+2026-12-11):
+
+- **`# Domain`**, on every validated type (`ValidationCfg::summary`): the accepted domain as written, the `valid`
+  callbacks, `refine`'s published domain where it differs (ADR 0006), and what a failing operation does: it panics and
+  the fallible forms report it, or under the `checked` profile (ADR 0008) nothing generated panics.
+- **`# Layout`**, where the stored bits are not the raw type's or reads assume a hull (`StoragePlan::layout_doc`): what
+  is stored (enum, `NonZero` with or without `Wrapping`, niche with its encoding per pointer width where that differs,
+  narrow, pattern), which bit patterns are valid, U1's assumed hull under `unsafe_code = allow` (ADR 0011), that
+  building the type from other bits is undefined behavior and the lints stay silent, so the raw primitive crosses FFI
+  and `try_make` builds it, and which key keeps the primitive (`storage = default`, `without = non_zero`,
+  `unsafe_code = local`). Primitive storage without U1 gets none.
+
+Bitflag value types and packed records are declared by their families and get neither. A consumer cannot observe a doc
+attribute, so unit tests (`t_integral`, `layout_doc_*`, `domain_doc_*`) pin the text.
 
 ### Limits
 
@@ -281,7 +311,10 @@ Probe (stable 1.99.1, x86-64, opt-levels 1 and 2):
 Measured with rustc nightly, x86-64, opt-levels 1, 2, 3 and s: where the constructor's input comes from a narrower type
 (`u8 as u32`, a `Within` or `typekin` friend), LLVM compiles `match raw { 0 => Some(V0), … }` into a jump table or a
 lookup-table load instead of one range test; a guarded `match`, reversed arms and a constant array behave the same. A
-range test and `transmute` (U5) fold. This is why enum storage is automatic only under `unsafe_code = allow`.
+range test and `transmute` (U5) fold. `STORAGE_MATCH_OPERATIONS` pins it (rustc 1.102.0-nightly 2026-12-10, x86-64,
+opt-levels 1, 2, 3, s and z): enum storage over `1..=200` on a `u32` built from a `u8` by the safe `match` under `deny`
+keeps a lookup-table load where the default's U5 equals a hand-written range test. This is why automatic enum storage
+needs `unsafe_code = local` or `allow`.
 
 ### Compile cost of enum storage
 
@@ -319,6 +352,9 @@ The `STORAGE` case (ADR 0040, rustc 1.102.0-nightly 2026-11-28, x86-64):
 - pattern storage (`STORAGE_PATTERN_OPERATIONS`): the same three probes against hand-written code that states the hull
   with `assert_unchecked` (U1): identical at opt-levels 2, 3, s and z, and shorter at opt-level 1, where LLVM keeps the
   bounds check and the zero test the assumption should remove, while the parameter's range removes them;
+- the safe `match` (`STORAGE_MATCH_OPERATIONS`, rustc 1.102.0-nightly 2026-12-10): enum storage over `1..=200` on a
+  `u32` built from a `u8` under `deny` keeps a lookup-table load where the default's U5 equals a hand-written range
+  test, at opt-levels 1, 2, 3, s and z;
 - niche storage: a comparison and a register-only chain of fallible constructions (the `accum` hazard below) per
   encoding, against hand-written code on the encoded `NonZero`: identical at opt-levels 1, 2, 3, s and z. The
   hand-written chain must build a `Result` as `try_make` does; a direct `match` on the condition compiles differently at
@@ -967,7 +1003,7 @@ Speed relative to plain storage (plain in ns per operation); above 1 is faster.
 
 - User `unsafe` that transmutes an out-of-hull primitive into an enum- or pattern-stored wrapper, or an encoded 0 into
   niche storage (FFI, `bytemuck`, `transmute`), is undefined behavior; with primitive storage under `unsafe_code = deny`
-  it is only an invalid value (ADR 0011). `Option<W>` can shrink. Both are documented.
+  or `local` it is only an invalid value (ADR 0011). `Option<W>` can shrink. Both are documented.
 - `NonZero` inference and enum, narrow and pattern hulls depend on the domain resolver being exact at 16, 32 and 64 bits
   (ADR 0003); a hull that differs between widths keeps the other storage.
 - Niche storage pays where `Option<W>` (or `Result<W, ()>`, which uses the same niche) sits in memory: collections,

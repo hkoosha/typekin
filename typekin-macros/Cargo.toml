@@ -76,7 +76,7 @@ path = "examples/my_tcp_exp.rs"
 name = "my_flag"
 path = "examples/my_flag.rs"
 [[example]]
-name = "flag_exp"
+name = "my_flag_exp"
 path = "examples/my_flag_exp.rs"
 [[example]]
 name = "my_i128"
@@ -246,3 +246,15 @@ path = "examples/my_saturating.rs"
 [[example]]
 name = "my_saturating_exp"
 path = "examples/my_saturating_exp.rs"
+[[example]]
+name = "my_u32_with_rt"
+path = "examples/my_u32_with_rt.rs"
+[[example]]
+name = "my_u32_with_rt_exp"
+path = "examples/my_u32_with_rt_exp.rs"
+[[example]]
+name = "my_u32_without_rt"
+path = "examples/my_u32_without_rt.rs"
+[[example]]
+name = "my_u32_without_rt_exp"
+path = "examples/my_u32_without_rt_exp.rs"

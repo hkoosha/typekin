@@ -242,7 +242,8 @@ mod tests {
 
     #[test]
     fn proven_addition_is_unchecked_when_unsafe_is_allowed() {
-        let input = "profile = sequential, domain = ..=1000";
+        let input =
+            "profile = sequential, unsafe_code = allow, domain = ..=1000";
         let expansion = proven_expansion_of(input, N::U016);
         let body = regular_form(&expansion, "AddRhs for Percent");
 
@@ -251,6 +252,16 @@ mod tests {
             "{body}"
         );
         assert!(body.contains(":: core :: debug_assert !"), "{body}");
+    }
+
+    #[test]
+    fn proven_addition_wraps_under_the_default() {
+        let input = "profile = sequential, domain = ..=1000";
+        let expansion = proven_expansion_of(input, N::U016);
+        let body = regular_form(&expansion, "AddRhs for Percent");
+
+        assert!(body.contains("wrapping_add"), "{body}");
+        assert!(!body.contains("unchecked_add"), "{body}");
     }
 
     #[test]

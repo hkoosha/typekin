@@ -4068,6 +4068,14 @@ mod __non_zero_serial {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `1..`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as `Wrapping<NonZeroU32>`: the bit pattern 0 is invalid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u32` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive."]
     pub(super) struct NonZeroSerial(core::num::Wrapping<core::num::NonZeroU32>);
 
     #[allow(unused_imports)]
@@ -4108,7 +4116,6 @@ mod __non_zero_serial {
                 return NonZeroSerial::_or_panic(raw);
             }
             #[inline(always)]
-            #[track_caller]
             fn try_make(self) -> Result<NonZeroSerial, u32> {
                 let raw = <Self as Seal>::conv_non_zero_serial(self);
                 return NonZeroSerial::_try_make(raw);
@@ -4552,7 +4559,6 @@ mod __non_zero_serial {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -4565,7 +4571,6 @@ mod __non_zero_serial {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -4578,7 +4583,6 @@ mod __non_zero_serial {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_pow(
                 self,
                 exp: u32,
@@ -5319,7 +5323,6 @@ mod __non_zero_serial {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -5367,7 +5370,6 @@ mod __non_zero_serial {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -5590,7 +5592,6 @@ mod __non_zero_serial {
                 return <T as Make>::make(it);
             }
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn try_of<T>(it: T) -> Result<NonZeroSerial, u32>
             where
@@ -5666,7 +5667,6 @@ mod __non_zero_serial {
                 return it as f64;
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -5675,18 +5675,12 @@ mod __non_zero_serial {
                 F: FnOnce(u32) -> u32,
             {
                 let value = function(Self::raw(self));
-                return if value >= 1 {
-                    Ok(Self(core::num::Wrapping({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Ok(Self(core::num::Wrapping(value)));
+                    }
                 }
-                else {
-                    Err(value)
-                };
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
@@ -5699,18 +5693,12 @@ mod __non_zero_serial {
                 F: FnOnce(u32) -> u32,
             {
                 let value = function(Self::raw(self));
-                return if value >= 1 {
-                    Self(core::num::Wrapping({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Self(core::num::Wrapping(value));
+                    }
                 }
-                else {
-                    core::panic!("NonZeroSerial: map result not in 1..")
-                };
+                core::panic!("NonZeroSerial: map result not in 1..")
             }
             #[cfg(any(
                 target_pointer_width = "32",
@@ -5833,21 +5821,23 @@ mod __non_zero_serial {
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "1..";
             #[doc = " The smallest valid value."]
-            pub const MIN: Self = Self(core::num::Wrapping({
-                let value = 1;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("NonZeroSerial: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU32::new_unchecked(value) }
-            }));
+            pub const MIN: Self = Self(core::num::Wrapping(
+                match core::num::NonZeroU32::new(1) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("NonZeroSerial: zero cannot be stored")
+                    }
+                },
+            ));
             #[doc = " The largest valid value."]
-            pub const MAX: Self = Self(core::num::Wrapping({
-                let value = u32::MAX;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("NonZeroSerial: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU32::new_unchecked(value) }
-            }));
+            pub const MAX: Self = Self(core::num::Wrapping(
+                match core::num::NonZeroU32::new(u32::MAX) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("NonZeroSerial: zero cannot be stored")
+                    }
+                },
+            ));
             #[doc = " `raw` clamped into the domain `1..`: `raw` itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
@@ -5857,13 +5847,14 @@ mod __non_zero_serial {
             pub fn make_clamped(raw: u32) -> Self {
                 let raw = if raw < 1 { 1 } else { raw };
                 debug_assert!((raw >= (1)), "typekin clamp violated",);
-                return Self(core::num::Wrapping({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
-                        core::panic!("NonZeroSerial: zero cannot be stored")
-                    }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                }));
+                return Self(core::num::Wrapping(
+                    match core::num::NonZeroU32::new(raw) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!("NonZeroSerial: zero cannot be stored")
+                        }
+                    },
+                ));
             }
             #[doc = " `value` rounded half away from zero, then clamped into the domain `1..`; `None` only for NaN, and the infinities clamp to the ends."]
             #[doc = ""]
@@ -5896,62 +5887,43 @@ mod __non_zero_serial {
                 let raw = rounded as u32;
                 let raw = if raw < 1 { 1 } else { raw };
                 debug_assert!((raw >= (1)), "typekin clamp violated",);
-                return Some(Self(core::num::Wrapping({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
-                        core::panic!("NonZeroSerial: zero cannot be stored")
-                    }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                })));
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_make(it: u32) -> Result<Self, u32> {
-                return if it >= 1 {
-                    Ok(Self(core::num::Wrapping({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
+                return Some(Self(core::num::Wrapping(
+                    match core::num::NonZeroU32::new(raw) {
+                        Some(value) => value,
+                        None => {
                             core::panic!("NonZeroSerial: zero cannot be stored")
                         }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })))
+                    },
+                )));
+            }
+            #[inline(always)]
+            pub fn try_make(it: u32) -> Result<Self, u32> {
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Ok(Self(core::num::Wrapping(value)));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u32) -> Self {
-                return if it >= 1 {
-                    Self(core::num::Wrapping({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Self(core::num::Wrapping(value));
+                    }
                 }
-                else {
-                    core::panic!("NonZeroSerial: value not in 1..")
-                };
+                core::panic!("NonZeroSerial: value not in 1..")
             }
             #[inline(always)]
-            #[track_caller]
             pub(self) fn _try_make(it: u32) -> Result<Self, u32> {
-                return if it >= 1 {
-                    Ok(Self(core::num::Wrapping({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })))
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Ok(Self(core::num::Wrapping(value)));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -5961,13 +5933,14 @@ mod __non_zero_serial {
             #[track_caller]
             pub(self) const fn _proven(raw: u32) -> Self {
                 debug_assert!((raw >= (1)), "typekin closure proof violated",);
-                return Self(core::num::Wrapping({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
-                        core::panic!("NonZeroSerial: zero cannot be stored")
-                    }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                }));
+                return Self(core::num::Wrapping(
+                    match core::num::NonZeroU32::new(raw) {
+                        Some(value) => value,
+                        None => {
+                            core::panic!("NonZeroSerial: zero cannot be stored")
+                        }
+                    },
+                ));
             }
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
             #[doc = r" proofs."]
@@ -5996,52 +5969,34 @@ mod __non_zero_serial {
             #[inline(always)]
             #[track_caller]
             pub fn within_read(value: u32) -> Option<Self> {
-                return if value >= 1 {
-                    Some(Self(core::num::Wrapping({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Some(Self(core::num::Wrapping(value)));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _result_or_panic(value: u32) -> Self {
-                return if value >= 1 {
-                    Self(core::num::Wrapping({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Self(core::num::Wrapping(value));
+                    }
                 }
-                else {
-                    core::panic!("NonZeroSerial: operation result not in 1..")
-                };
+                core::panic!("NonZeroSerial: operation result not in 1..")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _make(value: u32) -> Option<Self> {
-                return if value >= 1 {
-                    Some(Self(core::num::Wrapping({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Some(Self(core::num::Wrapping(value)));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -6100,7 +6055,7 @@ mod __non_zero_serial {
             }
         }
         impl AsRef<u32> for NonZeroSerial {
-            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = local` or `allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
             #[inline(always)]
             fn as_ref(&self) -> &u32 {
                 return {
@@ -6128,18 +6083,12 @@ mod __non_zero_serial {
                         return Err(());
                     }
                 };
-                return if value >= 1 {
-                    Ok(Self(core::num::Wrapping({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Ok(Self(core::num::Wrapping(value)));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]

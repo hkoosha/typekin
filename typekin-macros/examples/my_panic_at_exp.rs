@@ -4,6 +4,14 @@ mod __percent {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `1..=100`. Under the `checked` profile no generated operation panics: each one that can fail returns a `Result`."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(u8)]` enum over `1..=100`: only the bit patterns of `1..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub(super) struct Percent(__PercentStorage);
 
     #[allow(unused_imports)]
@@ -4071,6 +4079,10 @@ mod __permille {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `..=1000`. Under the `checked` profile no generated operation panics: each one that can fail returns a `Result`."]
     pub(super) struct Permille(u16);
 
     #[allow(unused_imports)]
@@ -5265,14 +5277,7 @@ mod __permille {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
-                return {
-                    let raw = self.0;
-                    #[allow(unused_comparisons)]
-                    let held = (0 <= raw) & (raw <= 1000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0;
             }
             #[must_use]
             #[inline(always)]
@@ -5786,20 +5791,7 @@ mod __permille {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Permille")
-                    .field(&{
-                        let raw = self.0;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 1000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("Permille").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for Permille {
@@ -5810,20 +5802,7 @@ mod __permille {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 1000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl Eq for Permille {}

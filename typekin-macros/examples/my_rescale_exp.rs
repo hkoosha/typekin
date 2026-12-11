@@ -12,6 +12,14 @@ mod __channel {
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
     #[doc = " A colour channel, every `u8`."]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `..=255`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(u16)]` enum over `0..=255`: only the bit patterns of `0..=255` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub struct Channel(__ChannelStorage);
 
     #[allow(unused_imports)]
@@ -3598,6 +3606,14 @@ mod __percent {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `..=100`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(u8)]` enum over `0..=100`: only the bit patterns of `0..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub struct Percent(__PercentStorage);
 
     #[allow(unused_imports)]
@@ -7639,6 +7655,14 @@ mod __digit {
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
     #[doc = " `round = floor`: only the greatest `u8` reaches 9."]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `..=9`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(u8)]` enum over `0..=9`: only the bit patterns of `0..=9` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub struct Digit(__DigitStorage);
 
     #[allow(unused_imports)]
@@ -11161,6 +11185,10 @@ mod __unit {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `0.0..=1.0`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
     pub struct Unit(f64);
 
     #[allow(unused_imports)]

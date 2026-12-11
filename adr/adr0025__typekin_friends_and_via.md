@@ -155,8 +155,8 @@ where its values are checked, by the typekin type's own validation.
 - **The friend's published domain is always trusted.** Typekin never re-checks what that domain guarantees, even when
   user `unsafe` code built an invalid friend value; nothing is trusted on the friend author's word, only on a domain
   typekin generated. Through `via`, whatever `Into` returns is a `Bar`, trusted as any `Bar` is. A value built outside
-  its domain passes unchecked, which is undefined behavior in the target under the default `unsafe_code = allow` (ADR
-  0011); `_within`'s `debug_assert!` still catches it in debug builds for `Within` friends.
+  its domain passes unchecked: an invalid value in the target under the default `unsafe_code = local`, undefined
+  behavior under `allow` (ADR 0011); `_within`'s `debug_assert!` still catches it in debug builds for `Within` friends.
 - One limit: the safe storage path still tests zero for `NonZero` storage, which LLVM folds where the friend's storage
   says the value is not zero (ADR 0012; `unsafe_code = allow` removes it).
 

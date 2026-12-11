@@ -7,6 +7,14 @@ mod __control_revision {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `1..`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as `NonZeroU64`: the bit pattern 0 is invalid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u64` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive."]
     pub(super) struct ControlRevision(core::num::NonZeroU64);
 
     #[allow(unused_imports)]
@@ -91,7 +99,6 @@ mod __control_revision {
                 return ControlRevision::_or_panic(raw);
             }
             #[inline(always)]
-            #[track_caller]
             fn try_make(self) -> Result<ControlRevision, u64> {
                 let raw = <Self as Seal>::conv_control_revision(self);
                 return ControlRevision::_try_make(raw);
@@ -109,7 +116,6 @@ mod __control_revision {
                 return <T as Make>::make(it);
             }
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn try_of<T>(it: T) -> Result<ControlRevision, u64>
             where
@@ -121,14 +127,7 @@ mod __control_revision {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u64 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 18446744073709551615);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
             #[cfg(target_pointer_width = "64")]
             #[must_use]
@@ -160,7 +159,6 @@ mod __control_revision {
                 return it as i128;
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -169,20 +167,12 @@ mod __control_revision {
                 F: FnOnce(u64) -> u64,
             {
                 let value = function(Self::raw(self));
-                return if value >= 1 {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU64::new(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(value)
-                };
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
@@ -195,20 +185,12 @@ mod __control_revision {
                 F: FnOnce(u64) -> u64,
             {
                 let value = function(Self::raw(self));
-                return if value >= 1 {
-                    Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    })
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU64::new(value) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("ControlRevision: map result not in 1..")
-                };
+                core::panic!("ControlRevision: map result not in 1..")
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
@@ -334,28 +316,26 @@ mod __control_revision {
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "1..";
             #[doc = " The smallest valid value."]
-            pub const MIN: Self = Self({
-                let value = 1;
-                if cfg!(debug_assertions) && value == 0 {
+            pub const MIN: Self = Self(match core::num::NonZeroU64::new(1) {
+                Some(value) => value,
+                None => {
                     core::panic!("ControlRevision: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU64::new_unchecked(value) }
             });
             #[doc = " The largest valid value."]
-            pub const MAX: Self = Self({
-                let value = u64::MAX;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("ControlRevision: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU64::new_unchecked(value) }
-            });
+            pub const MAX: Self =
+                Self(match core::num::NonZeroU64::new(u64::MAX) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("ControlRevision: zero cannot be stored")
+                    }
+                });
             #[doc = " The lowest valid value."]
-            pub const FIRST: Self = Self({
-                let value = 1;
-                if cfg!(debug_assertions) && value == 0 {
+            pub const FIRST: Self = Self(match core::num::NonZeroU64::new(1) {
+                Some(value) => value,
+                None => {
                     core::panic!("ControlRevision: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU64::new_unchecked(value) }
             });
             #[doc = r" The value after this one: `self + 1`, which never wraps."]
             #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
@@ -380,14 +360,7 @@ mod __control_revision {
             #[inline(always)]
             #[track_caller]
             pub const fn saturating_next(self) -> Self {
-                let lhs = {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 18446744073709551615);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                let lhs = self.0.get();
                 let rhs: u64 = 1;
                 let Some(it) = lhs.checked_add(rhs)
                 else {
@@ -419,12 +392,11 @@ mod __control_revision {
             pub const fn make_clamped(raw: u64) -> Self {
                 let raw = if raw < 1 { 1 } else { raw };
                 debug_assert!((raw >= (1)), "typekin clamp violated",);
-                return Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Self(match core::num::NonZeroU64::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("ControlRevision: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU64::new_unchecked(value) }
                 });
             }
             #[doc = " `value` rounded half away from zero, then clamped into the domain `1..`; `None` only for NaN, and the infinities clamp to the ends."]
@@ -458,68 +430,41 @@ mod __control_revision {
                 let raw = rounded as u64;
                 let raw = if raw < 1 { 1 } else { raw };
                 debug_assert!((raw >= (1)), "typekin clamp violated",);
-                return Some(Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Some(Self(match core::num::NonZeroU64::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("ControlRevision: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU64::new_unchecked(value) }
                 }));
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u64) -> Result<Self, u64> {
-                return if it >= 1 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    }))
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU64::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _or_panic(it: u64) -> Self {
-                return if it >= 1 {
-                    Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    })
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU64::new(it) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("ControlRevision: value not in 1..")
-                };
+                core::panic!("ControlRevision: value not in 1..")
             }
             #[inline(always)]
-            #[track_caller]
             pub(self) const fn _try_make(it: u64) -> Result<Self, u64> {
-                return if it >= 1 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    }))
+                if it >= 1 {
+                    if let Some(value) = core::num::NonZeroU64::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -529,12 +474,11 @@ mod __control_revision {
             #[track_caller]
             pub(self) const fn _proven(raw: u64) -> Self {
                 debug_assert!((raw >= (1)), "typekin closure proof violated",);
-                return Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Self(match core::num::NonZeroU64::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("ControlRevision: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU64::new_unchecked(value) }
                 });
             }
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
@@ -567,39 +511,23 @@ mod __control_revision {
             #[inline(always)]
             #[track_caller]
             pub const fn within_read(value: u64) -> Option<Self> {
-                return if value >= 1 {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU64::new(value) {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u64) -> Option<Self> {
-                return if value >= 1 {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU64::new(value) {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -611,7 +539,7 @@ mod __control_revision {
         #[allow(clippy::unnecessary_cast)]
         impl ControlRevision {}
         impl AsRef<u64> for ControlRevision {
-            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = local` or `allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
             #[inline(always)]
             fn as_ref(&self) -> &u64 {
                 return {
@@ -639,20 +567,12 @@ mod __control_revision {
                         return Err(());
                     }
                 };
-                return if value >= 1 {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    }))
+                if value >= 1 {
+                    if let Some(value) = core::num::NonZeroU64::new(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         #[cfg(target_pointer_width = "64")]
@@ -765,17 +685,7 @@ mod __control_revision {
             ) -> core::fmt::Result {
                 return f
                     .debug_tuple("ControlRevision")
-                    .field(&{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 18446744073709551615);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
+                    .field(&self.0.get())
                     .finish();
             }
         }
@@ -787,20 +697,7 @@ mod __control_revision {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 18446744073709551615);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl Eq for ControlRevision {}
@@ -905,6 +802,14 @@ mod __retry {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `..=3`. Under the `checked` profile no generated operation panics: each one that can fail returns a `Result`."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(u8)]` enum over `0..=3`: only the bit patterns of `0..=3` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub(super) struct Retry(__RetryStorage);
 
     #[allow(unused_imports)]

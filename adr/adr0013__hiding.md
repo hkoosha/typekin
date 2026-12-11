@@ -17,8 +17,9 @@ does not protect the type's own field, and neither does a named module for `frie
 
 Such a value is not just wrong. Generated code trusts the domain: proven results construct through `_proven` (ADR 0005),
 `Within` sources through `_within` (ADR 0026), enum, niche, pattern, and `NonZero` storage hold only valid values (ADR
-0012), and under the default `unsafe_code = allow` reads assume the hull (ADR 0011). A value outside the domain is then
-undefined behavior, reached from safe code in the defining module.
+0012), and under `unsafe_code = allow` reads assume the hull (ADR 0011). A value outside the domain then spreads through
+proven results and conversions under the default `unsafe_code = local`, and is undefined behavior under `allow`, reached
+from safe code in the defining module.
 
 ## Decision
 
@@ -65,7 +66,8 @@ use __port::Port;
 
 - **A `hide_in` key** (`hide_in = name` for the module name, `hide_in = none` for the unhidden expansion). Nobody needs
   to name the module, and `none` reopens the hole hiding closes: the defining module could store a value outside the
-  domain, which the generated code trusts, so it is undefined behavior rather than a wrong value.
+  domain, which the generated code trusts, so under `unsafe_code = allow` it is undefined behavior rather than a wrong
+  value.
 - **`hide_in = none` only beside `unsafe_code = allow`.** The unsoundness needs no `unsafe` in the user's code; safe
   code in the defining module suffices, and `unsafe_code = deny` still keeps proofs and `NonZero` storage.
 - **Item `pub` inside the module (the embedded-tree shape).** Tried first. It is a hard E0446 ("private type in public

@@ -246,10 +246,12 @@ Examples include:
   domain;
 - operation flags select which generated behavior becomes part of the public API.
 
-The same honesty applies to the one opt-out: generated `unsafe` code is on by default for integers, because it rests
-only on validations that have run and on proofs, and it lets LLVM see the domain. Its cost is that a value built outside
-its domain by user `unsafe` code becomes undefined behavior rather than an invalid value. `unsafe_code = deny` restores
-fully safe generated code.
+The same honesty applies to generated `unsafe` code. By default (`unsafe_code = local`) integers get only the forms
+whose soundness the few lines writing them show: enum storage built by a range test and `transmute`, and a borrow out of
+`NonZero` storage. Their cost is that a value built outside its domain by user `unsafe` code can become undefined
+behavior rather than an invalid value. `unsafe_code = allow` opts into the forms that rest on typekin's own proofs and
+hull analysis, where a bug in typekin becomes undefined behavior too; `unsafe_code = deny` restores fully safe generated
+code.
 
 Unsupported combinations should fail during macro expansion with a diagnostic at the relevant configuration span. They
 must not be ignored or silently downgraded.

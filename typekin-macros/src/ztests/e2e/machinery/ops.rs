@@ -685,8 +685,9 @@ pub const SATURATING_STORAGE_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// Enum storage and the `unsafe` forms: typekin's default equals
-/// hand-written code that states the domain to LLVM.
+/// Enum storage and the `unsafe` forms: typekin's output, under the default
+/// `local` or an explicit `allow`, equals hand-written code that states the
+/// domain to LLVM.
 pub const STORAGE_OPERATIONS: &[Operation] = &[
     Operation::new(
         "enum storage index",
@@ -702,6 +703,11 @@ pub const STORAGE_OPERATIONS: &[Operation] = &[
         "enum storage validation",
         "raw_storage_halve",
         "wrapped_storage_halve",
+    ),
+    Operation::new(
+        "enum storage from a narrower type",
+        "raw_storage_widened",
+        "wrapped_storage_widened",
     ),
     Operation::new(
         "assumed hull index",
@@ -786,8 +792,8 @@ pub const STORAGE_CONTROL_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// Typekin's default against the same code under `unsafe_code = deny`:
-/// the `unsafe` forms are never longer than the safe output.
+/// Typekin's `unsafe` forms (the default `local`, and `allow`) against the
+/// same code under `unsafe_code = deny`: never longer than the safe output.
 pub const STORAGE_DEFAULT_OPERATIONS: &[Operation] = &[
     Operation::new(
         "default index",
@@ -805,24 +811,41 @@ pub const STORAGE_DEFAULT_OPERATIONS: &[Operation] = &[
         "wrapped_storage_halve",
     ),
     Operation::new(
-        "default hull index",
+        "allowed hull index",
         "wrapped_assumed_index_safe",
         "wrapped_assumed_index",
     ),
     Operation::new(
-        "default NonZero construction",
+        "allowed NonZero construction",
         "wrapped_storage_count_safe",
         "wrapped_storage_count",
     ),
     Operation::new(
-        "default proven sum",
+        "allowed proven sum",
         "wrapped_storage_sum_safe",
         "wrapped_storage_sum",
     ),
     Operation::new(
-        "default proven quotient",
+        "allowed proven quotient",
         "wrapped_storage_quotient_safe",
         "wrapped_storage_quotient",
+    ),
+    Operation::new(
+        "default enum storage from a narrower type",
+        "wrapped_storage_widened_safe",
+        "wrapped_storage_widened",
+    ),
+];
+
+/// Enum storage built from a narrower type by the safe `match` of
+/// `unsafe_code = deny` against the range test it should be: LLVM loads
+/// the variant from a table (ADR 0012, "The safe `match` is not free").
+/// When this pair matches, U5 no longer buys anything.
+pub const STORAGE_MATCH_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "safe enum storage from a narrower type",
+        "raw_storage_widened",
+        "wrapped_storage_widened_safe",
     ),
 ];
 

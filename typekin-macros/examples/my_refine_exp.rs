@@ -9,6 +9,14 @@ mod __volume {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `..=63` (the published domain is `..=100`). An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(u8)]` enum over `0..=63`: only the bit patterns of `0..=63` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub struct Volume(__VolumeStorage);
 
     #[allow(unused_imports)]
@@ -3379,6 +3387,14 @@ mod __level {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `1..=1000` (the published domain is `..=1000`). An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as `NonZeroU16`: the bit pattern 0 is invalid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive."]
     pub struct Level(core::num::NonZeroU16);
 
     #[allow(unused_imports)]
@@ -3467,7 +3483,6 @@ mod __level {
                 return Level::_or_panic(raw);
             }
             #[inline(always)]
-            #[track_caller]
             fn try_make(self) -> Result<Level, u16> {
                 let raw = <Self as Seal>::conv_level(self);
                 return Level::_try_make(raw);
@@ -3911,7 +3926,6 @@ mod __level {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -3924,7 +3938,6 @@ mod __level {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -3937,7 +3950,6 @@ mod __level {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -4672,7 +4684,6 @@ mod __level {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -4720,7 +4731,6 @@ mod __level {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -4953,7 +4963,6 @@ mod __level {
                 return <T as Make>::make(it);
             }
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn try_of<T>(it: T) -> Result<Level, u16>
             where
@@ -4965,14 +4974,7 @@ mod __level {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (1 <= raw) & (raw <= 1000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -5059,7 +5061,6 @@ mod __level {
                 return it as f64;
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -5068,18 +5069,12 @@ mod __level {
                 F: FnOnce(u16) -> u16,
             {
                 let value = function(Self::raw(self));
-                return if (value >= 1) & (value <= 1000) {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Level: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (value >= 1) & (value <= 1000) {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(value)
-                };
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
@@ -5092,18 +5087,12 @@ mod __level {
                 F: FnOnce(u16) -> u16,
             {
                 let value = function(Self::raw(self));
-                return if (value >= 1) & (value <= 1000) {
-                    Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Level: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
+                if (value >= 1) & (value <= 1000) {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Level: map result not in 1..=1000")
-                };
+                core::panic!("Level: map result not in 1..=1000")
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -5184,21 +5173,20 @@ mod __level {
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "1..=1000";
             #[doc = " The smallest valid value."]
-            pub const MIN: Self = Self({
-                let value = 1;
-                if cfg!(debug_assertions) && value == 0 {
+            pub const MIN: Self = Self(match core::num::NonZeroU16::new(1) {
+                Some(value) => value,
+                None => {
                     core::panic!("Level: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU16::new_unchecked(value) }
             });
             #[doc = " The largest valid value."]
-            pub const MAX: Self = Self({
-                let value = 1000;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("Level: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU16::new_unchecked(value) }
-            });
+            pub const MAX: Self =
+                Self(match core::num::NonZeroU16::new(1000) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Level: zero cannot be stored")
+                    }
+                });
             #[doc = " `raw` clamped into the domain `1..=1000`: `raw` itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
@@ -5219,12 +5207,11 @@ mod __level {
                     ((raw >= (1)) & (raw <= (1000))),
                     "typekin clamp violated",
                 );
-                return Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Self(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("Level: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[doc = " `value` rounded half away from zero, then clamped into the domain `1..=1000`; `None` only for NaN, and the infinities clamp to the ends."]
@@ -5269,62 +5256,41 @@ mod __level {
                     ((raw >= (1)) & (raw <= (1000))),
                     "typekin clamp violated",
                 );
-                return Some(Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Some(Self(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("Level: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 }));
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return if (it >= 1) & (it <= 1000) {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Level: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (it >= 1) & (it <= 1000) {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u16) -> Self {
-                return if (it >= 1) & (it <= 1000) {
-                    Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Level: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
+                if (it >= 1) & (it <= 1000) {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Level: value not in 1..=1000")
-                };
+                core::panic!("Level: value not in 1..=1000")
             }
             #[inline(always)]
-            #[track_caller]
             pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
-                return if (it >= 1) & (it <= 1000) {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Level: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (it >= 1) & (it <= 1000) {
+                    if let Some(value) = core::num::NonZeroU16::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(it)
-                };
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -5337,12 +5303,11 @@ mod __level {
                     ((raw >= (1)) & (raw <= (1000))),
                     "typekin closure proof violated",
                 );
-                return Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Self(match core::num::NonZeroU16::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("Level: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
@@ -5372,52 +5337,34 @@ mod __level {
             #[inline(always)]
             #[track_caller]
             pub const fn within_read(value: u16) -> Option<Self> {
-                return if (value >= 1) & (value <= 1000) {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Level: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (value >= 1) & (value <= 1000) {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u16) -> Self {
-                return if (value >= 1) & (value <= 1000) {
-                    Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Level: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
+                if (value >= 1) & (value <= 1000) {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("Level: operation result not in 1..=1000")
-                };
+                core::panic!("Level: operation result not in 1..=1000")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u16) -> Option<Self> {
-                return if (value >= 1) & (value <= 1000) {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Level: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (value >= 1) & (value <= 1000) {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -5455,7 +5402,7 @@ mod __level {
             }
         }
         impl AsRef<u16> for Level {
-            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = local` or `allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
             #[inline(always)]
             fn as_ref(&self) -> &u16 {
                 return {
@@ -5483,18 +5430,12 @@ mod __level {
                         return Err(());
                     }
                 };
-                return if (value >= 1) & (value <= 1000) {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Level: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
+                if (value >= 1) & (value <= 1000) {
+                    if let Some(value) = core::num::NonZeroU16::new(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(())
-                };
+                return Err(());
             }
         }
         impl Into<usize> for Level {
@@ -5588,20 +5529,7 @@ mod __level {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Level")
-                    .field(&{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 1000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("Level").field(&self.0.get()).finish();
             }
         }
         impl core::hash::Hash for Level {
@@ -5612,20 +5540,7 @@ mod __level {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (1 <= raw) & (raw <= 1000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl Eq for Level {}
@@ -6750,6 +6665,14 @@ mod __prime {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `2..=100`, accepted by `is_prime`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(u8)]` enum over `2..=100`: only the bit patterns of `2..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub struct Prime(__PrimeStorage);
 
     #[allow(unused_imports)]
@@ -9997,6 +9920,14 @@ mod __small_prime {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `..=50`, accepted by `is_prime` (the published domain is `2..=100`). An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(u8)]` enum over `0..=50`: only the bit patterns of `0..=50` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub struct SmallPrime(__SmallPrimeStorage);
 
     #[allow(unused_imports)]
@@ -13600,6 +13531,14 @@ mod __percent {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `..=100`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(u8)]` enum over `0..=100`: only the bit patterns of `0..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub struct Percent(__PercentStorage);
 
     #[allow(unused_imports)]

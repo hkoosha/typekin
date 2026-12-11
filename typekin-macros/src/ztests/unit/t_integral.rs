@@ -609,8 +609,17 @@ mod tests {
     }
 
     #[test]
+    fn pattern_storage_needs_allowed_unsafe_code_under_the_default() {
+        let input = "domain = ..=100, storage = pattern, with = nightly";
+        let source = "struct Code(u32);";
+        let error = item_error(input, source);
+
+        assert_eq!(error, "pattern storage needs `unsafe_code = allow`");
+    }
+
+    #[test]
     fn pattern_storage_needs_a_domain() {
-        let input = "storage = pattern, with = nightly";
+        let input = "storage = pattern, unsafe_code = allow, with = nightly";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -623,7 +632,12 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_a_private_field() {
-        let input = "domain = ..=100, storage = pattern, with = nightly";
+        let input = "
+            domain = ..=100,
+            storage = pattern,
+            unsafe_code = allow,
+            with = nightly
+        ";
         let source = "struct Code(pub u32);";
         let error = item_error(input, source);
 
@@ -632,7 +646,12 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_a_domain_narrower_than_the_raw_type() {
-        let input = "domain = !{5}, storage = pattern, with = nightly";
+        let input = "
+            domain = !{5},
+            storage = pattern,
+            unsafe_code = allow,
+            with = nightly
+        ";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -647,6 +666,7 @@ mod tests {
         let input = "
             domain = ..=100,
             storage = pattern,
+            unsafe_code = allow,
             with = [as_ref, nightly]
         ";
         let source = "struct Code(u32);";
@@ -661,7 +681,12 @@ mod tests {
 
     #[test]
     fn pattern_storage_writes_clone_and_comparisons_by_hand() {
-        let input = "domain = ..=100, storage = pattern, with = nightly";
+        let input = "
+            domain = ..=100,
+            storage = pattern,
+            unsafe_code = allow,
+            with = nightly
+        ";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -693,7 +718,7 @@ mod tests {
         assert_eq!(
             error,
             "as_ref cannot borrow the raw value of NonZero storage under \
-            `unsafe_code = deny`; use `unsafe_code = allow` to borrow it by a \
+            `unsafe_code = deny`; use `unsafe_code = local` to borrow it by a \
             pointer cast, or `without = non_zero` to store the primitive",
         );
     }
@@ -708,12 +733,240 @@ mod tests {
     }
 
     #[test]
+    fn local_unsafe_code_is_the_default() {
+        // Without the literal macro, whose name hashes the configuration.
+        let source = "struct Code(u32);";
+        let input = "domain = 1.., without = lit_macro";
+        let default = item_expansion(input, source).to_string();
+        let input = "domain = 1.., without = lit_macro, unsafe_code = local";
+        let local = item_expansion(input, source).to_string();
+
+        assert_eq!(default, local, "{input}");
+    }
+
+    #[test]
+    fn default_non_zero_storage_builds_with_the_safe_constructor() {
+        let input = "domain = 1..";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(expansion.contains("NonZeroU32 :: new ("), "{expansion}");
+        assert!(!expansion.contains("new_unchecked"), "{expansion}");
+    }
+
+    #[test]
+    fn default_non_zero_storage_borrows_by_a_pointer_cast() {
+        let input = "domain = 1.., with = as_ref";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(expansion.contains(":: ptr :: from_ref"), "{expansion}");
+    }
+
+    #[test]
+    fn default_enum_storage_builds_by_transmute() {
+        let input = "domain = ..=100";
+        let source = "struct Code(u8);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(expansion.contains(":: mem :: transmute"), "{expansion}");
+    }
+
+    #[test]
+    fn default_reads_assume_no_hull() {
+        let input = "domain = ..=1000";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source);
+
+        assert_eq!(unsafe_blocks(expansion), 0, "{input}");
+    }
+
+    #[test]
+    fn allowed_reads_assume_the_hull() {
+        let input = "domain = ..=1000, unsafe_code = allow";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(expansion.contains("assert_unchecked"), "{expansion}");
+    }
+
+    #[test]
     fn wrapping_storage_calls_no_unsafe_code() {
         let input = "profile = [wrapping {}, step], with = nightly";
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source);
 
         assert_eq!(unsafe_blocks(expansion), 0, "{input}");
+    }
+
+    #[test]
+    fn layout_doc_states_enum_storage() {
+        let input = "domain = ..=100";
+        let source = "struct Code(u8);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(expansion.contains("# Layout"), "{expansion}");
+        assert!(
+            expansion.contains(
+                "Stored as a `#[repr(u8)]` enum over `0..=100`: only the bit \
+                patterns of `0..=100` are valid."
+            ),
+            "{expansion}",
+        );
+        assert!(
+            expansion.contains("`storage = default` keeps the primitive."),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn layout_doc_states_non_zero_storage() {
+        let input = "domain = 1..";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(
+            expansion.contains(
+                "Stored as `NonZeroU32`: the bit pattern 0 is invalid."
+            ),
+            "{expansion}",
+        );
+        assert!(
+            expansion.contains("`without = non_zero` keeps the primitive."),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn layout_doc_states_the_niche_encoding() {
+        let input = "domain = ..=250, storage = niche";
+        let source = "struct Code(u8);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(
+            expansion.contains(
+                "Stored as `NonZeroU8`: it holds `!raw`, not the value, so the \
+                bit pattern 0 is invalid."
+            ),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn layout_doc_states_the_niche_encoding_per_pointer_width() {
+        let input = "domain = !{65535}, storage = niche";
+        let source = "struct Code(usize);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(
+            expansion.contains(
+                "it holds `!raw` on 16-bit targets, \
+                `raw.wrapping_sub(65535)` on 32-bit targets, \
+                `raw.wrapping_sub(65535)` on 64-bit targets, not the value"
+            ),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn layout_doc_states_the_assumed_hull() {
+        let input = "domain = ..=1000, unsafe_code = allow";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(
+            expansion.contains(
+                "Stored as `u32`, but every read assumes `0..=1000` \
+                (`unsafe_code = allow`)"
+            ),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn layout_doc_is_absent_on_safe_primitive_storage() {
+        let input = "domain = ..=1000, unsafe_code = deny";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(!expansion.contains("# Layout"), "{expansion}");
+    }
+
+    #[test]
+    fn domain_doc_states_the_domain_and_its_panics() {
+        let input = "domain = 1..=100";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(expansion.contains("# Domain"), "{expansion}");
+        assert!(
+            expansion.contains(
+                "Valid values: `1..=100`. An operation whose result would \
+                leave the domain panics"
+            ),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn domain_doc_states_that_checked_types_do_not_panic() {
+        let input = "konst = none, profile = checked, domain = 1..=100";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(
+            expansion.contains(
+                "Under the `checked` profile no generated operation panics"
+            ),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn domain_doc_names_the_callbacks() {
+        let input = "domain = 1.., valid = is_even, without = domain_consts";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(
+            expansion.contains("Valid values: `1..`, accepted by `is_even`."),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn domain_doc_names_the_published_domain_beside_refine() {
+        let input = "domain = ..=100, refine = 1..=50";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(
+            expansion.contains(
+                "Valid values: `1..=50` (the published domain is `..=100`)."
+            ),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn domain_doc_is_absent_without_validation() {
+        let input = "";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(!expansion.contains("# Domain"), "{expansion}");
+    }
+
+    #[test]
+    fn type_docs_follow_the_items_own_documentation() {
+        let input = "domain = 1..";
+        let source = "/// Written by hand.\nstruct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+        let own = expansion.find("Written by hand.");
+        let generated = expansion.find("# Domain");
+
+        assert!(own.is_some() && generated.is_some(), "{expansion}");
+        assert!(own < generated, "{expansion}");
     }
 
     #[test]

@@ -220,18 +220,23 @@ impl PanicAt {
     }
 }
 
-/// `unsafe_code = allow | deny`: whether generated code may use `unsafe`
-/// where it buys an optimization no safe form gives (ADR 0011). `allow` is
-/// the default, except for floats.
+/// `unsafe_code = allow | local | deny`: which `unsafe` forms generated
+/// code may use where they buy an optimization no safe form gives (ADR
+/// 0011). `local`, the default, allows the forms whose soundness the few
+/// lines that write them show (U5, U7); `allow` adds the forms that assume
+/// typekin's analyses of the domain (U1, U2, U3, U6); `deny` allows none.
+/// Floats generate none.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum UnsafeCode {
     Allow,
+    Local,
     Deny,
 }
 
 impl Named for UnsafeCode {
     const TABLE: &'static [(Self, &'static str)] = &[
         (Self::Allow, "allow"),
+        (Self::Local, "local"),
         (Self::Deny, "deny"),
     ];
 
@@ -418,9 +423,10 @@ impl WrapperWide {
         return Ok(true);
     }
 
-    /// Whether generated code may use `unsafe`: as written, else `allow`.
+    /// Which `unsafe` forms generated code may use: as written, else
+    /// `local`.
     pub(crate) fn unsafe_code(&self) -> UnsafeCode {
-        return self.unsafe_code.map_or(UnsafeCode::Allow, |(it, _)| it);
+        return self.unsafe_code.map_or(UnsafeCode::Local, |(it, _)| it);
     }
 
     /// Takes the constness, `unsafe_code`, and wording of the `outer`
@@ -1149,14 +1155,14 @@ impl Cfg {
         &mut self,
         raw: Num,
     ) -> syn::Result<()> {
-        if !self.requires_non_zero_storage() || self.generates_unsafe(raw) {
+        if !self.requires_non_zero_storage() || self.unsafe_local(raw) {
             return Ok(());
         }
         return self.deny_flags(&[IntegralFlag::AsRef], |flag| {
             let name = flag.name();
             return format!(
                 "{name} cannot borrow the raw value of NonZero storage under \
-                `unsafe_code = deny`; use `unsafe_code = allow` to borrow it \
+                `unsafe_code = deny`; use `unsafe_code = local` to borrow it \
                 by a pointer cast, or `without = non_zero` to store the \
                 primitive"
             );
@@ -1232,9 +1238,21 @@ impl Cfg {
         return Ok(Some(hull));
     }
 
-    /// Whether generated code uses `unsafe` (ADR 0011): integers under
-    /// `unsafe_code = allow`.
-    pub(crate) fn generates_unsafe(
+    /// Whether generated code uses the `unsafe` forms whose soundness the
+    /// lines that write them show (ADR 0011: U5, U7): integers under
+    /// `unsafe_code = local` or `allow`.
+    pub(crate) fn unsafe_local(
+        &self,
+        raw: Num,
+    ) -> bool {
+        return matches!(raw, Num::Int(_))
+            && self.wide.unsafe_code() != UnsafeCode::Deny;
+    }
+
+    /// Whether generated code uses the `unsafe` forms that assume
+    /// typekin's analyses of the domain (ADR 0011: U1, U2, U3, U6):
+    /// integers under `unsafe_code = allow`.
+    pub(crate) fn unsafe_assuming(
         &self,
         raw: Num,
     ) -> bool {
@@ -1316,7 +1334,7 @@ impl Cfg {
                 "pattern storage is a nightly feature; add `with = nightly`",
             );
         }
-        if !self.generates_unsafe(raw) {
+        if !self.unsafe_assuming(raw) {
             return span.fail("pattern storage needs `unsafe_code = allow`");
         }
         let hull =

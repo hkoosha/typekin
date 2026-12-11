@@ -36,6 +36,7 @@ use crate::integral::cfg::{
     IntegralFlag,
     IntegralName,
     Kind,
+    PanicAt,
     Translation,
     translate,
 };
@@ -161,8 +162,9 @@ pub(crate) fn ekran(
         .map(|lit| lit.guard(&impl_generics, &target_ty, &where_clause));
     let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
 
-    let expansion = Maker::new_target(target, el, attr, storage)?
-        .expansion(&envelope.beside())?;
+    let maker = Maker::new_target(target, el, attr, storage)?;
+    item.attrs.extend(maker.type_docs());
+    let expansion = maker.expansion(&envelope.beside())?;
     for name in expansion.error_names {
         envelope.export(envelope.declared().clone(), name);
     }
@@ -302,8 +304,11 @@ fn storage_plan(
             cfg.requires_wrapping_storage(),
         ),
     };
-    if !cfg.generates_unsafe(raw) {
-        return Ok(plan);
+    if !cfg.unsafe_assuming(raw) {
+        return Ok(match cfg.unsafe_local(raw) {
+            true => plan.local(),
+            false => plan,
+        });
     }
     let assumed = match plan.base {
         Base::Enum { .. } | Base::Pattern { .. } => None,
@@ -938,9 +943,13 @@ pub(crate) struct StoragePlan {
     pub(crate) raw: Num,
     pub(crate) base: Base,
     pub(crate) wrapping: bool,
-    /// `unsafe_code = allow` (ADR 0011): writes that validation or a proof
-    /// already checked skip the storage's safe test (U2, U5), and `NonZero`
-    /// storage lends the raw value by a pointer cast (U7).
+    /// `unsafe_code = local` or `allow` (ADR 0011): enum storage is built
+    /// by `transmute` after its hull test (U5), and `NonZero` storage lends
+    /// the raw value by a pointer cast (U7).
+    local: bool,
+    /// `unsafe_code = allow`: writes that validation or a proof already
+    /// checked skip the storage's safe test (U2), and pattern storage
+    /// transmutes (U6).
     unchecked: bool,
     /// The hull every stored value lies in, which reads assume (U1).
     assumed: Option<(Int, Int)>,
@@ -963,6 +972,7 @@ impl StoragePlan {
                 false => Base::Plain,
             },
             wrapping,
+            local: false,
             unchecked: false,
             assumed: None,
         };
@@ -978,6 +988,7 @@ impl StoragePlan {
             raw: raw.into(),
             base: Base::Enum { lo, hi, name },
             wrapping: false,
+            local: false,
             unchecked: false,
             assumed: None,
         };
@@ -992,6 +1003,7 @@ impl StoragePlan {
             raw: raw.into(),
             base: Base::Narrow(narrow),
             wrapping: false,
+            local: false,
             unchecked: false,
             assumed: None,
         };
@@ -1006,6 +1018,7 @@ impl StoragePlan {
             raw: raw.into(),
             base: Base::Niche(codes),
             wrapping: false,
+            local: false,
             unchecked: false,
             assumed: None,
         };
@@ -1021,19 +1034,30 @@ impl StoragePlan {
             raw: raw.into(),
             base: Base::Pattern { lo, hi },
             wrapping: false,
+            local: true,
             unchecked: true,
             assumed: None,
         };
     }
 
-    /// This storage under `unsafe_code = allow`: writes skip the safe test
-    /// (behind a debug-build check), and reads assume `assumed`, the hull
-    /// every valid value lies in.
+    /// This storage under `unsafe_code = local`: enum storage transmutes
+    /// (U5), `NonZero` storage lends by a pointer cast (U7).
+    pub(crate) fn local(self) -> Self {
+        return Self {
+            local: true,
+            ..self
+        };
+    }
+
+    /// This storage under `unsafe_code = allow`: `local`, and writes skip
+    /// the safe test (behind a debug-build check), and reads assume
+    /// `assumed`, the hull every valid value lies in.
     pub(crate) fn unchecked(
         self,
         assumed: Option<(Int, Int)>,
     ) -> Self {
         return Self {
+            local: true,
             unchecked: true,
             assumed,
             ..self
@@ -1152,7 +1176,7 @@ impl StoragePlan {
     /// one. Under `unsafe_code = allow`, `NonZero` and niche storage are
     /// built with `new_unchecked` (U2), narrow storage casts, and pattern
     /// storage transmutes (U6), each testing only in debug builds; enum
-    /// storage keeps its hull test.
+    /// storage keeps its hull test under every level.
     pub(crate) fn storage_expression(
         &self,
         raw: TokenStream,
@@ -1334,13 +1358,13 @@ impl StoragePlan {
     }
 
     /// A borrow of the raw value in `storage`: the raw type itself lends
-    /// one, `NonZero` storage under `unsafe_code = allow` by a pointer cast
-    /// (U7, documented on the borrowing method by `borrow_doc`). `None`
-    /// where the storage lends none: enum, narrow, niche and pattern
-    /// storage hold no raw value, and safe `NonZero` storage has no safe
-    /// borrow; `Cfg::settle` turns `AsRef` off for them, with a diagnostic
-    /// where it was asked for (a plan an `ekran_with` caller builds can
-    /// still lack one).
+    /// one, `NonZero` storage under `unsafe_code = local` or `allow` by a
+    /// pointer cast (U7, documented on the borrowing method by
+    /// `borrow_doc`). `None` where the storage lends none: enum, narrow,
+    /// niche and pattern storage hold no raw value, and safe `NonZero`
+    /// storage has no safe borrow; `Cfg::settle` turns `AsRef` off for
+    /// them, with a diagnostic where it was asked for (a plan an
+    /// `ekran_with` caller builds can still lack one).
     pub(crate) fn extract_ref(
         &self,
         storage: TokenStream,
@@ -1352,7 +1376,7 @@ impl StoragePlan {
         let raw = format_ident!("{}", self.raw.name());
         return match self.base {
             Base::Plain => Some(quote! { &#field }),
-            Base::NonZero if self.unchecked => {
+            Base::NonZero if self.local => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
                 // U7 goes once `rust-version` (Cargo.toml) reaches 1.101,
                 // which stabilizes `impl From<&NonZero<T>> for &T`
@@ -1387,21 +1411,125 @@ impl StoragePlan {
     /// The doc line of a method that borrows through `extract_ref`, where
     /// that is a pointer cast (U7): when the cast goes.
     pub(crate) fn borrow_doc(&self) -> Option<&'static str> {
-        return (self.base == Base::NonZero && self.unchecked).then_some(
+        return (self.base == Base::NonZero && self.local).then_some(
             " Borrows out of `NonZero` storage by a pointer cast (typekin's \
-            `unsafe_code = allow`); once typekin's `rust-version` reaches \
-            1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this \
-            becomes that safe conversion.",
+            `unsafe_code = local` or `allow`); once typekin's `rust-version` \
+            reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, \
+            this becomes that safe conversion.",
         );
+    }
+
+    /// What the storage holds, for the annotated type's `# Layout` doc
+    /// paragraph: the stored type, which bit patterns are valid, and the
+    /// key that keeps the primitive. `None` where the field holds the raw
+    /// type (or `Wrapping` of it) and reads assume nothing.
+    pub(crate) fn layout_doc(&self) -> Option<String> {
+        let raw = self.raw.name();
+        let assumed = self.assumed.filter(|_| self.unchecked);
+        let assumes = assumed.map(|(lo, hi)| {
+            format!(
+                ", and every read assumes `{lo}..={hi}` \
+                (`unsafe_code = allow`)"
+            )
+        });
+        let drop = assumed
+            .map(|_| "; `unsafe_code = local` drops the read assumption");
+        let (stored, valid, primitive) = match &self.base {
+            Base::Plain => {
+                let (lo, hi) = assumed?;
+                return Some(format!(
+                    " Stored as `{raw}`, but every read assumes \
+                    `{lo}..={hi}` (`unsafe_code = allow`): a stored value \
+                    outside it, which only `unsafe` code builds \
+                    (`transmute`, FFI, `bytemuck`), is undefined behavior. \
+                    `unsafe_code = local` drops the assumption."
+                ));
+            }
+            Base::NonZero => {
+                let non_zero = self.non_zero_name();
+                let stored = match self.wrapping {
+                    true => format!("`Wrapping<{non_zero}>`"),
+                    false => format!("`{non_zero}`"),
+                };
+                let valid = "the bit pattern 0 is invalid".to_string();
+                (stored, valid, "without = non_zero")
+            }
+            Base::Enum { lo, hi, .. } => (
+                format!("a `#[repr({raw})]` enum over `{lo}..={hi}`"),
+                format!("only the bit patterns of `{lo}..={hi}` are valid"),
+                "storage = default",
+            ),
+            Base::Narrow(narrow) => {
+                let narrow = narrow.name();
+                (
+                    format!("`{narrow}`"),
+                    format!("its size is that of `{narrow}`, not `{raw}`"),
+                    "storage = default",
+                )
+            }
+            Base::Niche(codes) => (
+                format!("`{}`", self.non_zero_name()),
+                format!(
+                    "it holds {}, not the value, so the bit pattern 0 is \
+                    invalid",
+                    self.niche_doc(codes)
+                ),
+                "storage = default",
+            ),
+            Base::Pattern { lo, hi } => (
+                format!("`pattern_type!({raw} is {lo}..={hi})`"),
+                format!("only the bit patterns of `{lo}..={hi}` are valid"),
+                "storage = default",
+            ),
+        };
+        let assumes = assumes.unwrap_or_default();
+        let drop = drop.unwrap_or_default();
+        return Some(format!(
+            " Stored as {stored}: {valid}{assumes}. Building it from other \
+            bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and \
+            rustc's `improper_ctypes` lints do not flag this type: pass the \
+            raw `{raw}` across FFI and build it with `try_make`. \
+            `{primitive}` keeps the primitive{drop}."
+        ));
+    }
+
+    /// The encoding of niche storage `codes` as documentation text: one
+    /// expression, or one per pointer width where they differ.
+    fn niche_doc(
+        &self,
+        codes: &[Niche; Width::COUNT],
+    ) -> String {
+        let raw = self.raw.name();
+        let code = |niche: &Niche| {
+            return match niche {
+                Niche::Not => "`!raw`".to_string(),
+                Niche::Flip => format!("`raw ^ {raw}::MIN`"),
+                Niche::Shift(excluded) => {
+                    format!("`raw.wrapping_sub({excluded})`")
+                }
+            };
+        };
+        if codes.iter().all(|it| *it == codes[0]) {
+            return code(&codes[0]);
+        }
+        let per_width = Width::ALL
+            .iter()
+            .zip(codes)
+            .map(|(width, niche)| {
+                let bits = width.bits();
+                return format!("{} on {bits}-bit targets", code(niche));
+            })
+            .collect::<Vec<_>>();
+        return per_width.join(", ");
     }
 
     /// The enum of enum storage, declared beside the item: one variant per
     /// value of the hull, `#[repr(raw)]`, and its `const` constructor, which
     /// tests the hull and builds the variant with a `match`, or under
-    /// `unsafe_code = allow` with `transmute` (U5), which LLVM folds where
-    /// the `match` became a jump table. It derives `Copy`, `clone` and
-    /// `partial_eq` (the wrapper's own derives, const where those are) and
-    /// `Eq`: the wrapper's traits go through `raw()`.
+    /// `unsafe_code = local` or `allow` with `transmute` (U5), which LLVM
+    /// folds where the `match` became a jump table. It derives `Copy`,
+    /// `clone` and `partial_eq` (the wrapper's own derives, const where
+    /// those are) and `Eq`: the wrapper's traits go through `raw()`.
     pub(crate) fn declaration(
         &self,
         clone: &TokenStream,
@@ -1423,7 +1551,7 @@ impl StoragePlan {
         let values = members.iter().map(|it| int_literal(*it));
         let values = values.collect::<Vec<_>>();
         let held = hull_test(*lo, *hi, &quote! { raw });
-        let store = match self.unchecked {
+        let store = match self.local {
             true => quote! {
                 if #held {
                     // SAFETY: every value of the hull is the discriminant
@@ -1442,7 +1570,7 @@ impl StoragePlan {
             },
         };
         // Built by `transmute`, the variants are never named.
-        let dead_code = self.unchecked.then(|| quote! { #[allow(dead_code)] });
+        let dead_code = self.local.then(|| quote! { #[allow(dead_code)] });
         let copy = derive_attr(quote! { ::core::marker::Copy });
         let eq = derive_attr(quote! { ::core::cmp::Eq });
         return quote! {
@@ -2261,6 +2389,40 @@ impl Maker {
         ]
         .into_iter()
         .collect();
+    }
+
+    /// The paragraphs typekin appends to the annotated item's own
+    /// documentation: `# Domain`, the validation as written and what a
+    /// failing operation does, on a validated type; `# Layout`, the
+    /// storage's facts (`StoragePlan::layout_doc`), where it has any.
+    fn type_docs(&self) -> Vec<syn::Attribute> {
+        let cfg = &self.ctx.cfg;
+        let failure = match cfg.wide.panic_at {
+            PanicAt::Nothing => {
+                " Under the `checked` profile no generated operation panics: \
+                each one that can fail returns a `Result`."
+            }
+            PanicAt::Anything => {
+                " An operation whose result would leave the domain panics; \
+                the fallible forms (`try_*`, `checked_*`) report it instead."
+            }
+        };
+        let domain = cfg.validation.summary().map(|it| {
+            return (" # Domain", format!(" {it}{failure}"));
+        });
+        let layout = self.storage.layout_doc().map(|it| (" # Layout", it));
+        return domain
+            .into_iter()
+            .chain(layout)
+            .flat_map(|(heading, text)| {
+                return [
+                    parse_quote! { #[doc = ""] },
+                    parse_quote! { #[doc = #heading] },
+                    parse_quote! { #[doc = ""] },
+                    parse_quote! { #[doc = #text] },
+                ];
+            })
+            .collect();
     }
 
     /// The error types beside the item, then everything else generated

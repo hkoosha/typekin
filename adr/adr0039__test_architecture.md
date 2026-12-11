@@ -54,8 +54,9 @@ rustc's rejections, other targets and `unsafe` soundness each need a different l
   depends on `typekin/`, carries an empty `[workspace]` table to stay outside the workspace, builds with offline Cargo
   from cached dependencies, and some use stable. Fixture builds strip the caller's `RUSTFLAGS` (`fixture_cargo`; ADR
   0040).
-- **Miri** runs `cargo miri test --release` over the generated `unsafe` forms (`unsafe_code = allow`, the default) as
-  its own fixture (`test_miri.rs`, `fixture::miri`), and needs the nightly `miri` component (ADR 0011).
+- **Miri** runs `cargo miri test --release` over the generated `unsafe` forms as its own fixture (`test_miri.rs`,
+  `fixture::miri`): U5 and U7 under the default `unsafe_code = local`, and U1, U2, U3 and U6 in cases that pin
+  `unsafe_code = allow`. It needs the nightly `miri` component (ADR 0011).
 - **Assembly fixtures stay separate** from the compile-pass and rejection crates and are not changed for unrelated work
   (ADR 0040).
 

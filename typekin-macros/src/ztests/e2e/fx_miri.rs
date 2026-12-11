@@ -100,20 +100,20 @@ pub(crate) const MIRI_UNDEFINED: Fixture = Fixture {
 };
 
 /// Niche storage built with `new_unchecked` (U2) from each encoding of ADR
-/// 0034 and read with the hull assumed (U1).
+/// 0034 and read with the hull assumed (U1), under `unsafe_code = allow`.
 pub(crate) const MIRI_NICHE_STORAGE: Case = Case {
     name: "niche_storage",
     source: r#"
-#[typekin::integral(domain = ..=250, storage = niche)]
+#[typekin::integral(domain = ..=250, storage = niche, unsafe_code = allow)]
 pub struct Capped(u8);
 
-#[typekin::integral(domain = -50..=50, storage = niche)]
+#[typekin::integral(domain = -50..=50, storage = niche, unsafe_code = allow)]
 pub struct Level(i8);
 
-#[typekin::integral(domain = !{-1}, storage = niche)]
+#[typekin::integral(domain = !{-1}, storage = niche, unsafe_code = allow)]
 pub struct Handle(i8);
 
-#[typekin::integral(domain = !{7}, storage = niche)]
+#[typekin::integral(domain = !{7}, storage = niche, unsafe_code = allow)]
 pub struct Gapped(u8);
 
 #[test]
@@ -149,6 +149,7 @@ pub(crate) const MIRI_PATTERN_STORAGE: Case = Case {
 #[typekin::integral(
     domain = -50..=50 & !{7},
     storage = pattern,
+    unsafe_code = allow,
     with = nightly,
 )]
 pub struct Level(i8);
@@ -156,6 +157,7 @@ pub struct Level(i8);
 #[typekin::integral(
     domain = ..=4_294_967_290,
     storage = pattern,
+    unsafe_code = allow,
     with = nightly,
 )]
 pub struct Reading(u32);
@@ -185,7 +187,7 @@ fn hull_edges_round_trip() {
 "#,
 };
 
-/// Enum storage built with `transmute` (U5).
+/// Enum storage built with `transmute` (U5), under the default `local`.
 pub(crate) const MIRI_ENUM_STORAGE: Case = Case {
     name: "enum_storage",
     source: r#"
@@ -207,11 +209,11 @@ fn every_value_round_trips() {
 };
 
 /// `NonZero` storage built with `new_unchecked` (U2) and read with the
-/// hull assumed (U1).
+/// hull assumed (U1), under `unsafe_code = allow`.
 pub(crate) const MIRI_NON_ZERO_STORAGE: Case = Case {
     name: "non_zero_storage",
     source: r#"
-#[typekin::integral(domain = 1..=100_000)]
+#[typekin::integral(domain = 1..=100_000, unsafe_code = allow)]
 pub struct Count(u32);
 
 #[test]
@@ -226,7 +228,8 @@ fn valid_values_round_trip() {
 "#,
 };
 
-/// `NonZero` storage, also inside `Wrapping`, lent by a pointer cast (U7).
+/// `NonZero` storage, also inside `Wrapping`, lent by a pointer cast (U7),
+/// under the default `local`.
 pub(crate) const MIRI_NON_ZERO_BORROW: Case = Case {
     name: "non_zero_borrow",
     source: r#"
@@ -256,11 +259,12 @@ fn a_borrow_through_wrapping_reads_the_stored_value() {
 "#,
 };
 
-/// Proven `sequential` operations: `unchecked_*` (U3).
+/// Proven `sequential` operations: `unchecked_*` (U3), under
+/// `unsafe_code = allow`.
 pub(crate) const MIRI_PROVEN_OPERATIONS: Case = Case {
     name: "proven_operations",
     source: r#"
-#[typekin::sequential(domain = 1..=1000)]
+#[typekin::sequential(domain = 1..=1000, unsafe_code = allow)]
 pub struct Score(i32);
 
 fn score(raw: i32) -> Score {
@@ -276,11 +280,16 @@ fn sums_match_the_primitive() {
 "#,
 };
 
-/// A read of a value outside the hull it assumes (U1) is undefined.
+/// A read of a value outside the hull it assumes (U1, under
+/// `unsafe_code = allow`) is undefined.
 pub(crate) const MIRI_READ_OUTSIDE: Case = Case {
     name: "read_outside",
     source: r#"
-#[typekin::integral(domain = 1..=1000, without = non_zero)]
+#[typekin::integral(
+    domain = 1..=1000,
+    without = non_zero,
+    unsafe_code = allow,
+)]
 pub struct Reading(u32);
 
 #[test]

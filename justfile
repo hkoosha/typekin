@@ -89,6 +89,21 @@ z-expand-files:
     case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; \
   printf '%s' "$sources"
 
+# Fails with the names of the examples whose checked-in `_exp.rs` differs
+# from a fresh expansion. Writes nothing in the tree and formats no
+# Markdown; slow, so run it before a release.
+expansions-check:
+  out="$(mktemp -d)"; \
+  expandem --fix --out-dir "$out" $(just z-expand-files) 'typekin::**' > /dev/null; \
+  stale=''; \
+  for file in "$out/{{ macros }}/examples/"*.rs; do \
+    name="$(basename "$file" .rs)"; \
+    rustfmt +nightly --edition 2024 --config-path rustfmt.toml "$file"; \
+    if ! diff -q "$file" "{{ macros }}/examples/${name}_exp.rs" > /dev/null; then \
+      stale="$stale ${name}_exp.rs"; fi; done; \
+  rm -rf "$out"; \
+  if [ -n "$stale" ]; then echo "stale expansions:$stale" >&2; exit 1; fi
+
 new it:
   file="$(printf '%s' '{{ it }}' | tr '-' '_')"; \
   printf 'fn main(){}\n' > "{{ macros }}/examples/my_$file.rs"; \

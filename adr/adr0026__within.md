@@ -154,9 +154,11 @@ Every integer wrapper publishes documented public items for proofs over its valu
 
 - A source's published values are trusted. A source value built outside its domain by user `unsafe` code is not checked
   again in release builds.
-- A wrong proof, or such a value, stores an invalid value in release builds; under the default `unsafe_code = allow`
-  that is undefined behavior through the storage and read assumptions (U1, U2, U5; ADR 0011), and under `deny` it cannot
-  be. Debug builds panic first at `_within`'s `debug_assert!`.
+- A wrong proof, or such a value, stores an invalid value in release builds. Under `unsafe_code = allow` that is
+  undefined behavior through the storage and read assumptions (U1, U2, U6; ADR 0011); under the default `local` it is an
+  invalid but defined value, or a panic at an enum- or `NonZero`-storage write, whose test runs in every build; under
+  `deny` likewise. A source value outside its own enum storage's hull is undefined behavior at every level that has enum
+  storage. Debug builds panic first at `_within`'s `debug_assert!`.
 
 ### Source-side `Within` is not provided
 
@@ -221,7 +223,7 @@ alternatives".
 
 - **A construction path of its own for proven values** (`new_unchecked` written into `_within`). `_within` uses the
   storage path every constructor uses, so `unsafe_code` alone decides whether `unsafe` appears, and under
-  `unsafe_code = deny` a proof bug cannot become undefined behavior.
+  `unsafe_code = deny` or `local` a proof bug cannot become undefined behavior.
 
 - **No check on proven paths.** The `debug_assert!` stays as a safety net for analyzer bugs, free in release.
 
@@ -283,11 +285,10 @@ alternatives".
     crates, and narrowing it would break their builds, which ADR 0006 prevents.
 
   - *It needs a public constructor that skips validation.* `_within` is private. A safe exported one lets any crate
-    build invalid values without `unsafe`: undefined behavior under the default `unsafe_code = allow` (enum and pattern
-    storage, U1's assumptions, `new_unchecked`). An `unsafe fn` (or an `unsafe` trait carrying the proof) is sound, but
-    the target's invariant then rests on generated code in other crates, possibly expanded by another typekin version,
-    and the target's author cannot audit who builds its values. The only published constructor, `within_read`,
-    validates.
+    build invalid values without `unsafe`: undefined behavior under `unsafe_code = allow` (enum and pattern storage,
+    U1's assumptions, `new_unchecked`). An `unsafe fn` (or an `unsafe` trait carrying the proof) is sound, but the
+    target's invariant then rests on generated code in other crates, possibly expanded by another typekin version, and
+    the target's author cannot audit who builds its values. The only published constructor, `within_read`, validates.
 
   - *The published items become a wider cross-version interface.* Crates in one graph may use different typekin versions
     (semver-incompatible ones coexist). The source-side form adds the accepted-domain items and the unchecked

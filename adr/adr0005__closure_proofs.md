@@ -368,8 +368,9 @@ obligations, the U3 tokens, and the `prove` diagnostics (a wide lens domain's pr
 
 ## Consequences
 
-- A wrong proof (an analyzer bug) breaks the domain invariant, and under the default `unsafe_code = allow` it is
-  undefined behavior (ADR 0011). Keep every rule a sound over-approximation with a written lemma, keep the exhaustive
-  `u8`/`i8` sweeps, and keep `_proven`'s `debug_assert!`.
+- A wrong proof (an analyzer bug) breaks the domain invariant: under the default `unsafe_code = local` it stores an
+  invalid but defined value (or panics at an enum- or `NonZero`-storage write, whose test runs in every build), and
+  under `unsafe_code = allow` it is undefined behavior (ADR 0011). Keep every rule a sound over-approximation with a
+  written lemma, keep the exhaustive `u8`/`i8` sweeps, and keep `_proven`'s `debug_assert!`.
 - More operations construct through `_proven` and carry the doc line as eligibility widens; values, layout and
   signatures never depend on a proof.

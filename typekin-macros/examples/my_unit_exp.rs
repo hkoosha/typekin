@@ -9,6 +9,10 @@ mod __unit {
     #[doc = " Every range rejects NaN, so `Unit` is totally ordered: `Eq`, `Ord`, and"]
     #[doc = " `Hash` are generated. Queries the domain decides, such as `is_nan` and"]
     #[doc = " `is_finite`, return constants."]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `0.0..=1.0`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
     pub struct Unit(f64);
 
     #[allow(unused_imports)]

@@ -503,22 +503,27 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `integral = [..]`; floats take only `default`) chooses how a private field is stored. Omitted, it is automatic: an
   integral domain excluding zero selects `NonZero` storage, `wrapping` can select `Wrapping` storage, and a private
   validated integral whose domain hull has at most 256 values at every pointer width and is narrower than the raw type
-  is stored as a generated `__{Type}Storage` enum (same `size_of`; rustc knows the range) under `unsafe_code = allow`,
-  never under `deny`, never on bitflag value types. `default` keeps the primitive (or `NonZero` for a domain without
-  zero), never enum. `enum` asks for enum storage (also under `deny`, up to 4096 values). `narrow` (changes `size_of`)
-  stores the narrowest primitive of the same signedness holding the hull; it is rejected on bitflag values. `niche` (ADR
-  0034) stores a domain that admits 0 and excludes a value at every pointer width in `NonZero` with an excluded value
-  moved onto 0 (`!raw` for unsigned `MAX` or signed `-1`, `raw ^ MIN` for signed `MIN`, else
-  `raw.wrapping_sub(e)`, per pointer width where that differs); reads decode and writes encode only in
-  `StoragePlan`. `pattern` (U6) stores `core::pat::pattern_type!(raw is lo..=hi)` over the hull (same at every
-  width, any size); it needs `with = nightly`, `unsafe_code = allow`, and the caller's
-  `#![feature(pattern_types)]`, typekin writes its `Copy`/`Clone` and `==` by hand (no structural `PartialEq`),
-  and bitflag values reject it. Rewritten storage (enum, narrow, niche, pattern, `Wrapping`) requires a private
-  field and `raw()` still exposes the primitive; enum, narrow, niche, and pattern storage also reject `Wrapping`
-  storage and `AsRef<raw>` (an explicit `with = as_ref` beside them, automatic enum storage included, is an error
-  naming `storage = default`); `NonZero` storage has `AsRef<raw>` only under `unsafe_code = allow` (U7; requesting
-  it under `deny` is an error). `without = non_zero` suppresses the `NonZero` choice, not the declared domain's
-  validation.
+  is stored as a generated `__{Type}Storage` enum (same `size_of`; rustc knows the range) under `unsafe_code = local` or
+  `allow`, never under `deny`, never on bitflag value types. `default` keeps the primitive (or `NonZero` for a domain
+  without zero), never enum. `enum` asks for enum storage (also under `deny`, up to 4096 values). `narrow` (changes
+  `size_of`) stores the narrowest primitive of the same signedness holding the hull; it is rejected on bitflag values.
+  `niche` (ADR 0034) stores a domain that admits 0 and excludes a value at every pointer width in `NonZero` with an
+  excluded value moved onto 0 (`!raw` for unsigned `MAX` or signed `-1`, `raw ^ MIN` for signed `MIN`, else
+  `raw.wrapping_sub(e)`, per pointer width where that differs); reads decode and writes encode only in `StoragePlan`.
+  `pattern` (U6) stores `core::pat::pattern_type!(raw is lo..=hi)` over the hull (same at every width, any size); it
+  needs `with = nightly`, `unsafe_code = allow`, and the caller's `#![feature(pattern_types)]`, typekin writes its
+  `Copy`/`Clone` and `==` by hand (no structural `PartialEq`), and bitflag values reject it. Rewritten storage (enum,
+  narrow, niche, pattern, `Wrapping`) requires a private field and `raw()` still exposes the primitive; enum, narrow,
+  niche, and pattern storage also reject `Wrapping` storage and `AsRef<raw>` (an explicit `with = as_ref` beside them,
+  automatic enum storage included, is an error naming `storage = default`); `NonZero` storage has `AsRef<raw>` only
+  under `unsafe_code = local` or `allow` (U7; requesting it under `deny` is an error). `without = non_zero` suppresses
+  the `NonZero` choice, not the declared domain's validation.
+- The annotated integral or float item's documentation gets generated paragraphs after its own doc comments
+  (`Maker::type_docs`, ADR 0012): `# Domain` on every validated type (`ValidationCfg::summary`: the accepted domain as
+  written, the callbacks, `refine`'s published domain, and whether failing operations panic or, under `checked`, nothing
+  does) and `# Layout` where the stored bits are not the raw type's or reads assume a hull (`StoragePlan::layout_doc`:
+  what is stored, the valid bit patterns, that other bits are undefined behavior which rustc's `improper_ctypes` lints
+  do not flag, and the key that keeps the primitive). Change them with the storage or validation they describe.
 - Floats accept only the `int`, `point`, and `checked` profiles and reject integer-only flags (`bit_access`, `core_int`,
   `core_ascii`, bitwise operators, binary/octal/hex formatting, `non_zero`, `proven`, `max_proof_budget`; `storage`
   other than `default`). `point` dispatches on its field's type. Float-only flags (`core_float`, `float_math`, `sum`,
@@ -557,17 +562,22 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   generated `Copy` or `Clone`.
 - Every wrapper is `#[repr(transparent)]`, and an item's own `#[repr]` is an error (ADR 0019). Generated wrappers must
   add no runtime state.
-- `unsafe_code = allow | deny` (wrapper-wide) decides whether generated code uses `unsafe` where no safe form gives the
-  same code: U1 `assert_unchecked` of the hull on reads of private fields, U2 `NonZero::new_unchecked` after validation,
-  U3 `unchecked_add/sub/mul` for proven operations (U4 is a rejected form, ADR 0011), U5 enum storage built by a range
-  test and `transmute`, U6 pattern-type storage written and read by `transmute` after validation (`storage = pattern`),
-  U7 `AsRef<raw>` on `NonZero` storage by a pointer cast (to be replaced by `From<&NonZero<T>> for &T` once
-  `rust-version` reaches 1.101). Each form keeps a `debug_assert!` of its assumption. `allow` is the default; floats
-  reject the key, as do text, packed, and bitflag's nested `integral = [..]`; the bitflag root forwards it. `deny`
-  restores fully safe output (`NonZeroX::new`/`get()`, no unchecked arithmetic, no `AsRef<raw>` on `NonZero` storage);
-  validated construction rejects `NonZeroX::new`'s `None` with the invalid values. rustc does not lint `unsafe` from
-  external proc macros, so `#![forbid(unsafe_code)]` consumers still compile. An unsound proof or a wrong storage hull
-  is undefined behavior under `allow`; keep the Miri tests passing.
+- `unsafe_code = allow | local | deny` (wrapper-wide) decides whether generated code uses `unsafe` where no safe form
+  gives the same code: U1 `assert_unchecked` of the hull on reads of private fields, U2 `NonZero::new_unchecked` after
+  validation, U3 `unchecked_add/sub/mul` for proven operations (U4 is a rejected form, ADR 0011), U5 enum storage built
+  by a range test and `transmute`, U6 pattern-type storage written and read by `transmute` after validation
+  (`storage = pattern`), U7 `AsRef<raw>` on `NonZero` storage by a pointer cast (to be replaced by
+  `From<&NonZero<T>> for &T` once `rust-version` reaches 1.101). Each form keeps a `debug_assert!` of its assumption.
+  `local`, the default, allows only U5 and U7, whose soundness the lines that write them show (`Cfg::unsafe_local`;
+  `StoragePlan::local`); `allow` adds U1, U2, U3, and U6, which assume typekin's analyses of the domain
+  (`Cfg::unsafe_assuming`; `StoragePlan::unchecked`); `deny` restores fully safe output (`NonZeroX::new`/`get()`, no
+  unchecked arithmetic, enum storage by a `match`, no `AsRef<raw>` on `NonZero` storage), and validated construction
+  rejects `NonZeroX::new`'s `None` with the invalid values. Floats reject the key, as do text, packed, and bitflag's
+  nested `integral = [..]`; the bitflag root forwards it. rustc does not lint `unsafe` from external proc macros, so
+  `#![forbid(unsafe_code)]` consumers still compile. An unsound proof, `Within` form, or storage hull stores an invalid
+  value (or panics at a storage write) under `local` and is undefined behavior under `allow`; keep the Miri tests
+  passing. The e2e suite runs under the default; tests of U1, U2, U3, and U6 pin `unsafe_code = allow`, and the
+  `STORAGE` assembly case pins why U5 exists (`STORAGE_MATCH_OPERATIONS`).
 - Continue using `#[inline(always)]` on small generated forwarding and conversion paths where the existing generators
   do. `#[track_caller]` and `#[must_use]` follow one rule (`zz_lib::FnAttrs`), never a per-function choice:
   `#[track_caller]` on every generated function and trait method whose body can panic (validation that panics, rustc's

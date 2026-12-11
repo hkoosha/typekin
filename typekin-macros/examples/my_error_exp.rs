@@ -37,6 +37,14 @@ mod __interval_ms {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `200..=60000`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as `NonZeroU32`: the bit pattern 0 is invalid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u32` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive."]
     pub struct IntervalMs(core::num::NonZeroU32);
 
     #[allow(unused_imports)]
@@ -193,7 +201,6 @@ mod __interval_ms {
                 return IntervalMs::_or_panic(raw);
             }
             #[inline(always)]
-            #[track_caller]
             fn try_make(self) -> Result<IntervalMs, IntervalMsError> {
                 let raw = <Self as Seal>::conv_interval_ms(self);
                 return IntervalMs::_try_make(raw);
@@ -636,7 +643,6 @@ mod __interval_ms {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -649,7 +655,6 @@ mod __interval_ms {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -662,7 +667,6 @@ mod __interval_ms {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -1397,7 +1401,6 @@ mod __interval_ms {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -1445,7 +1448,6 @@ mod __interval_ms {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -1678,7 +1680,6 @@ mod __interval_ms {
                 return <T as Make>::make(it);
             }
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn try_of<T>(it: T) -> Result<IntervalMs, IntervalMsError>
             where
@@ -1690,14 +1691,7 @@ mod __interval_ms {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
-                return {
-                    let raw = self.0.get();
-                    #[allow(unused_comparisons)]
-                    let held = (200 <= raw) & (raw <= 60000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0.get();
             }
             #[must_use]
             #[inline(always)]
@@ -1781,7 +1775,6 @@ mod __interval_ms {
                 return it as f64;
             }
             #[inline(always)]
-            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -1790,18 +1783,12 @@ mod __interval_ms {
                 F: FnOnce(u32) -> u32,
             {
                 let value = function(Self::raw(self));
-                return if (value >= 200) & (value <= 60000) {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if (value >= 200) & (value <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(IntervalMsError::Invalid(value))
-                };
+                return Err(IntervalMsError::Invalid(value));
             }
             #[must_use]
             #[inline(always)]
@@ -1814,18 +1801,12 @@ mod __interval_ms {
                 F: FnOnce(u32) -> u32,
             {
                 let value = function(Self::raw(self));
-                return if (value >= 200) & (value <= 60000) {
-                    Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })
+                if (value >= 200) & (value <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("IntervalMs: map result not in 200..=60000")
-                };
+                core::panic!("IntervalMs: map result not in 200..=60000")
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1922,21 +1903,20 @@ mod __interval_ms {
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "200..=60000";
             #[doc = " The smallest valid value."]
-            pub const MIN: Self = Self({
-                let value = 200;
-                if cfg!(debug_assertions) && value == 0 {
+            pub const MIN: Self = Self(match core::num::NonZeroU32::new(200) {
+                Some(value) => value,
+                None => {
                     core::panic!("IntervalMs: zero cannot be stored")
                 }
-                unsafe { core::num::NonZeroU32::new_unchecked(value) }
             });
             #[doc = " The largest valid value."]
-            pub const MAX: Self = Self({
-                let value = 60000;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("IntervalMs: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU32::new_unchecked(value) }
-            });
+            pub const MAX: Self =
+                Self(match core::num::NonZeroU32::new(60000) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("IntervalMs: zero cannot be stored")
+                    }
+                });
             #[doc = " `raw` clamped into the domain `200..=60000`: `raw` itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
@@ -1957,12 +1937,11 @@ mod __interval_ms {
                     ((raw >= (200)) & (raw <= (60000))),
                     "typekin clamp violated",
                 );
-                return Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Self(match core::num::NonZeroU32::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("IntervalMs: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 });
             }
             #[doc = " `value` rounded half away from zero, then clamped into the domain `200..=60000`; `None` only for NaN, and the infinities clamp to the ends."]
@@ -2007,62 +1986,41 @@ mod __interval_ms {
                     ((raw >= (200)) & (raw <= (60000))),
                     "typekin clamp violated",
                 );
-                return Some(Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Some(Self(match core::num::NonZeroU32::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("IntervalMs: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 }));
             }
             #[inline(always)]
-            #[track_caller]
             pub const fn try_make(it: u32) -> Result<Self, IntervalMsError> {
-                return if (it >= 200) & (it <= 60000) {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if (it >= 200) & (it <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(IntervalMsError::Invalid(it))
-                };
+                return Err(IntervalMsError::Invalid(it));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u32) -> Self {
-                return if (it >= 200) & (it <= 60000) {
-                    Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })
+                if (it >= 200) & (it <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!("IntervalMs: value not in 200..=60000")
-                };
+                core::panic!("IntervalMs: value not in 200..=60000")
             }
             #[inline(always)]
-            #[track_caller]
             pub(self) fn _try_make(it: u32) -> Result<Self, IntervalMsError> {
-                return if (it >= 200) & (it <= 60000) {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if (it >= 200) & (it <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(IntervalMsError::Invalid(it))
-                };
+                return Err(IntervalMsError::Invalid(it));
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -2075,12 +2033,11 @@ mod __interval_ms {
                     ((raw >= (200)) & (raw <= (60000))),
                     "typekin closure proof violated",
                 );
-                return Self({
-                    let value = raw;
-                    if cfg!(debug_assertions) && value == 0 {
+                return Self(match core::num::NonZeroU32::new(raw) {
+                    Some(value) => value,
+                    None => {
                         core::panic!("IntervalMs: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 });
             }
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
@@ -2110,54 +2067,34 @@ mod __interval_ms {
             #[inline(always)]
             #[track_caller]
             pub const fn within_read(value: u32) -> Option<Self> {
-                return if (value >= 200) & (value <= 60000) {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if (value >= 200) & (value <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u32) -> Self {
-                return if (value >= 200) & (value <= 60000) {
-                    Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })
+                if (value >= 200) & (value <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Self(value);
+                    }
                 }
-                else {
-                    core::panic!(
-                        "IntervalMs: operation result not in 200..=60000"
-                    )
-                };
+                core::panic!("IntervalMs: operation result not in 200..=60000")
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u32) -> Option<Self> {
-                return if (value >= 200) & (value <= 60000) {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if (value >= 200) & (value <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Some(Self(value));
+                    }
                 }
-                else {
-                    None
-                };
+                return None;
             }
             #[must_use]
             #[inline(always)]
@@ -2216,7 +2153,7 @@ mod __interval_ms {
             }
         }
         impl AsRef<u32> for IntervalMs {
-            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = local` or `allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
             #[inline(always)]
             fn as_ref(&self) -> &u32 {
                 return {
@@ -2244,18 +2181,12 @@ mod __interval_ms {
                         return Err(IntervalMsParseError);
                     }
                 };
-                return if (value >= 200) & (value <= 60000) {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("IntervalMs: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
+                if (value >= 200) & (value <= 60000) {
+                    if let Some(value) = core::num::NonZeroU32::new(value) {
+                        return Ok(Self(value));
+                    }
                 }
-                else {
-                    Err(IntervalMsParseError)
-                };
+                return Err(IntervalMsParseError);
             }
         }
         impl Into<usize> for IntervalMs {
@@ -2361,17 +2292,7 @@ mod __interval_ms {
             ) -> core::fmt::Result {
                 return f
                     .debug_tuple("IntervalMs")
-                    .field(&{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (200 <= raw) & (raw <= 60000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
+                    .field(&self.0.get())
                     .finish();
             }
         }
@@ -2383,20 +2304,7 @@ mod __interval_ms {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0.get();
-                        #[allow(unused_comparisons)]
-                        let held = (200 <= raw) & (raw <= 60000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0.get(), state);
             }
         }
         impl Eq for IntervalMs {}
@@ -3529,6 +3437,14 @@ mod __retry_limit {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `1..=10`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = ""]
+    #[doc = " # Layout"]
+    #[doc = ""]
+    #[doc = " Stored as a `#[repr(u8)]` enum over `1..=10`: only the bit patterns of `1..=10` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub struct RetryLimit(__RetryLimitStorage);
 
     #[allow(unused_imports)]
@@ -6914,6 +6830,10 @@ mod __gauge {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: `..=1000`. Under the `checked` profile no generated operation panics: each one that can fail returns a `Result`."]
     pub struct Gauge(u32);
 
     #[allow(unused_imports)]
@@ -7797,14 +7717,7 @@ mod __gauge {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
-                return {
-                    let raw = self.0;
-                    #[allow(unused_comparisons)]
-                    let held = (0 <= raw) & (raw <= 1000);
-                    debug_assert!(held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(held) };
-                    raw
-                };
+                return self.0;
             }
             #[must_use]
             #[inline(always)]
@@ -8261,20 +8174,7 @@ mod __gauge {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f
-                    .debug_tuple("Gauge")
-                    .field(&{
-                        let raw = self.0;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 1000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    })
-                    .finish();
+                return f.debug_tuple("Gauge").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for Gauge {
@@ -8285,20 +8185,7 @@ mod __gauge {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &{
-                        let raw = self.0;
-                        #[allow(unused_comparisons)]
-                        let held = (0 <= raw) & (raw <= 1000);
-                        debug_assert!(
-                            held,
-                            "typekin storage invariant violated"
-                        );
-                        unsafe { core::hint::assert_unchecked(held) };
-                        raw
-                    },
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl Eq for Gauge {}

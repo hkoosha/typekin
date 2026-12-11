@@ -77,7 +77,7 @@ mod ztests;
 ///   outputs the raw result itself
 /// - `profile = PROFILE | [PROFILE, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
-/// - `unsafe_code = allow | deny`
+/// - `unsafe_code = allow | local | deny`
 /// - `storage = default | enum | narrow | niche | pattern`: what the private
 ///   value field holds (below)
 /// - `round = half_away | floor | ceil`: how `Rescale` friends round
@@ -509,8 +509,8 @@ mod ztests;
 /// - `storage = niche` and `storage = pattern` (below).
 ///
 /// `raw()` always returns the declared primitive. `AsRef<raw>` exists on
-/// primitive storage, and on `NonZero` storage only under
-/// `unsafe_code = allow`; an explicit `with = as_ref` beside any other
+/// primitive storage, and on `NonZero` storage unless
+/// `unsafe_code = deny`; an explicit `with = as_ref` beside any other
 /// storage, the default enum included, is an error: `storage = default`
 /// keeps the primitive.
 ///
@@ -560,18 +560,31 @@ mod ztests;
 /// }
 /// ```
 ///
-/// `unsafe_code = allow` is the default for integers: generated code uses
-/// `unsafe` where it rests on a validation that has run or a proof, telling
-/// LLVM the domain (`assert_unchecked` on reads, `NonZero::new_unchecked`,
-/// `unchecked_add` for proven operations, `transmute` into enum and pattern
-/// storage), and to borrow the raw value out of `NonZero` storage (a
-/// pointer cast).
-/// Each such fact is `debug_assert!`ed first. The catch: a value outside
-/// its domain, which only user `unsafe` code (`transmute`, FFI) can build,
-/// is undefined behavior at its first read or construction, not merely an
-/// invalid value. `unsafe_code = deny` restores fully safe output; floats
-/// and text reject the key. rustc does not lint `unsafe` from an external
-/// proc macro, so `#![forbid(unsafe_code)]` crates still compile.
+/// The type's own documentation says so: typekin appends a `# Layout`
+/// paragraph where the stored bits are not the raw type's (enum, `NonZero`,
+/// niche, narrow and pattern storage) or reads assume a hull
+/// (`unsafe_code = allow`), and a `# Domain` paragraph on every validated
+/// type: its valid values and whether a failing operation panics. rustc's
+/// `improper_ctypes` lints do not flag these types; pass the raw primitive
+/// across FFI and build with `try_make`.
+///
+/// `unsafe_code = local` is the default for integers: generated code uses
+/// `unsafe` only where the few lines that write it show it sound:
+/// `transmute` into enum storage after its range test, and a pointer cast
+/// that borrows the raw value out of `NonZero` storage. `unsafe_code =
+/// allow` adds the forms that rest on a validation that has run or on a
+/// typekin proof, telling LLVM the domain (`assert_unchecked` on reads,
+/// `NonZero::new_unchecked`, `unchecked_add` for proven operations,
+/// `transmute` into pattern storage); each such fact is `debug_assert!`ed
+/// first. The catch of `allow`: a bug in typekin's domain analyses, or a
+/// value outside its domain that user `unsafe` code (`transmute`, FFI)
+/// built, is undefined behavior at its first read or construction; under
+/// `local` it is an invalid value or a panic at a storage write, except
+/// that user `unsafe` building enum storage outside its hull is undefined
+/// behavior at either level. `unsafe_code = deny` restores fully safe
+/// output; floats and text reject the key. rustc does not lint `unsafe`
+/// from an external proc macro, so `#![forbid(unsafe_code)]` crates still
+/// compile.
 ///
 /// The functions forwarding to `core` come in groups, each with one flag
 /// (`core_int`, `core_float`, `float_math`, `core_ascii`); a caller who wants
@@ -1143,7 +1156,8 @@ pub fn tree(
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 /// - `integral = [INTEGRAL_CONFIGURATION]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
-/// - `unsafe_code = allow | deny`, `noun = "words"`, and `message = "words"`
+/// - `unsafe_code = allow | local | deny`, `noun = "words"`, and
+///   `message = "words"`
 ///   (root only; forwarded to the value type, whose failure messages they
 ///   word as in [`integral`])
 ///
