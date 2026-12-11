@@ -1,7 +1,7 @@
 # ADR 0040: Assembly verification of zero cost
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Status: Accepted (partly implemented: the runtime operator case of ADR 0038 is not)
+- Date: 2026-11-04 (revised 2026-12-11)
 - Related: `typekin-macros/src/ztests/e2e/machinery/asm.rs` (`build`, `outlines`, `Build::assert_isolated`),
   `typekin-macros/src/ztests/e2e/machinery/asserts.rs` (`Expect`, `assert_ok`, `assert_not_longer`),
   `typekin-macros/src/ztests/e2e/machinery/ops.rs` (the probe pairs, `CLOSURE_CONTROL_OPERATIONS`),
@@ -31,18 +31,22 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
   shown it can detect anything. A case may also keep a control pair that must still differ when optimized (an unproven
   operation keeps its validation: `CLOSURE_CONTROL_OPERATIONS` in `machinery/ops.rs`, compared by
   `test_compile_time_asm.rs` on `asm_case_compile_time.rs`).
-- **Two comparisons are not byte equality.** Below opt-level 2, checked float conversions compare against the same check
-  behind one `#[inline(always)]` layer, which changes instruction selection by itself (ADR 0004); a packed record's
-  `make`, whose values-struct argument schedules the same instructions differently from plain arguments, compares
-  instruction counts (`assert_not_longer`: typekin's output is never longer; ADR 0029).
+- **Three comparisons are not byte equality.** Below opt-level 2, checked float conversions compare against the same
+  check behind one `#[inline(always)]` layer, which changes instruction selection by itself (ADR 0004); a packed
+  record's `make`, whose values-struct argument schedules the same instructions differently from plain arguments,
+  compares instruction counts (`assert_not_longer`: typekin's output is never longer; ADR 0029); and a runtime operator
+  (`with = rt`, ADR 0038) compares instruction counts where rustc's MIR inliner, which runs at opt-levels 2 and 3 only,
+  leaves the runtime's generic bodies to LLVM and the instruction selection differs from the raw code. A runtime case
+  writes its raw probes in the runtime's shape (`fail` with the message, a `match` on the validation), so every other
+  pair stays byte-equal.
 - **The erasure cases pin `unsafe_code = deny`,** as their probes are safe code; the `unsafe` forms and the storage that
   tells LLVM the domain have their own case and controls (`asm_case_storage.rs`; ADR 0011, ADR 0012).
 - **What each case compares belongs to its feature:** closure proofs and literal macros (`compile_time`, ADR 0005, ADR
   0034), integer domains (`domain_int`, ADR 0002), error types (`error`, ADR 0007), floats (`my_f32`, `my_f64`,
   `my_unit`, ADR 0004), integers and their profiles (`my_u32`, `my_i32`, `my_sequence`, ADR 0014), `konst = nightly`
-  arithmetic (`my_u64_const`, ADR 0010), packed (`packed`, ADR 0029), the runtime (`rt_int`, `rt_kinds`, ADR 0038),
-  saturation (`saturating`, ADR 0016), `Step` under the `step` profile (`step`, ADR 0014, ADR 0019), storage (`storage`,
-  ADR 0012), and `Within` (`within`, ADR 0026).
+  arithmetic (`my_u64_const`, ADR 0010), packed (`packed`, ADR 0029), the runtime (`rt_int`, `rt_kinds`, and its
+  operators and friend protocols, `rt_ops`; ADR 0038), saturation (`saturating`, ADR 0016), `Step` under the `step`
+  profile (`step`, ADR 0014, ADR 0019), storage (`storage`, ADR 0012), and `Within` (`within`, ADR 0026).
 
 ### Targets and opt-levels
 
@@ -52,7 +56,8 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
 - **Opt-level z** is compared too, in its own `opt_level_z` modules (cross: `aarch64_opt_level_z`) in the slow set. Size
   optimizations such as the AArch64 machine outliner move instruction sequences repeated anywhere in a crate,
   hand-written code included, into shared functions, which the erasure promise does not cover; the promise is opt-levels
-  1, 2, 3 and s.
+  1, 2, 3 and s. With overflow checks on, a runtime operator can also keep a call to core's `#[inline]` operator impl
+  there (ADR 0038).
 - The comparisons run in the slow set only (`#[cfg(feature = "default")]`, ADR 0039), kept apart from the compile-pass
   and rejection fixtures, and are not changed for unrelated work.
 
@@ -60,10 +65,13 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
 
 - **One fixture crate per (target, opt-level), one module per case,** built once per run as
   `target/typekin-fixtures/asm_<target>_o<level>` (the first test builds it, concurrent tests wait). This is safe
-  because the checked paths are `#[inline(always)]`: `alwaysinline` ignores caller count and cost, so how widely a
-  helper is shared does not matter, and inline items are copied into every codegen unit that uses them, so the CGU split
-  does not block inlining. Effects within one case (instruction selection below O2, the extra `#[inline(always)]` layer
-  of checked float conversions) look the same batched or not.
+  because the checked paths are `#[inline(always)]`: `alwaysinline` ignores caller count and cost, so how widely an
+  `#[inline(always)]` helper is shared does not matter, and inline items are copied into every codegen unit that uses
+  them, so the CGU split does not block inlining. Effects within one case (instruction selection below O2, the extra
+  `#[inline(always)]` layer of checked float conversions) look the same batched or not. A non-inline callee shared
+  across cases (core's `Option::expect` behind the runtime's `fail`) can be specialized differently batched than alone,
+  by constant propagation into the callee; that changes both probes of a raw/wrapped pair alike, so the comparisons
+  hold, and the layout check reports it as known.
 - **Cross-case merging is prevented in the source, not by flags.** LLVM can merge identical probes of different cases
   into an alias or a jump, so each case declares its own types and gives its probes distinct bodies (`my_u32_const`
   became `my_u64_const`, `my_sequence` uses `u16`/`i16`, five `my_unit` pairs take references). `Build::assert_isolated`
@@ -88,8 +96,15 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
   because merging works on bodies.
 - Outlining: 36 probes differed batched against per-case at AArch64 z (21 outlined only when batched, 15 branching to
   differently numbered `OUTLINED_FUNCTION_*`).
-- The batched-against-per-case equivalence check covered 269 probes, 4 targets and 6 levels; it was a throwaway, and
-  nothing in the repository reproduces it.
+- The batched-against-per-case equivalence check covered 269 probes, 4 targets and 6 levels; it was a throwaway.
+  `xscript/asm_layout/check.py` reproduces it (the ignored e2e test `test_asm_layout`, through `compare_layouts`). On
+  2026-12-11, with `rustc 1.102.0-nightly (e25a27c33 2026-12-10)`, it covered 382 probes, 4 targets and 6 levels (9168
+  comparisons): AArch64 at z differed in 79 probes (the outliner), and `raw_rt_flags_retain` and
+  `wrapped_rt_flags_retain` (`rt_kinds`) at opt-levels 1, s and z on the host, armv7 and i686 and at 1 and s on AArch64
+  (22 differences, alike within the pair: the shared `Option::expect` above, whose message only `rt_kinds` alone passes
+  to every call).
+- The runtime's operators against the inline expansion, per arithmetic and level at every opt-level: ADR 0038 (Evidence,
+  "Operators and protocols"), including why the MIR inliner treats them differently.
 
 ## Rejected alternatives
 

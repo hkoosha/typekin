@@ -34,31 +34,6 @@ additional inherent implementations and derives remain available (see [Hiding](#
 Working examples are available in the repository's [examples](typekin-macros/examples) directory. This crate makes no
 backward-compatibility guarantees before version 1.0.0.
 
-## Attribute Macro Inventory and Item Requirements
-
-The supported public attribute macros are:
-
-- `#[typekin::integral]`: over a one-field tuple struct whose field is a primitive integer. Generic declarations require
-  a private value field.
-- `#[typekin::sequential]`, `#[typekin::wrapping]`, `#[typekin::circular]`, `#[typekin::delta]`, `#[typekin::nominal]`,
-  `#[typekin::counter]`, `#[typekin::limit]`, and `#[typekin::saturating]`: `integral` with a fixed profile.
-- `#[typekin::version]`: the fixed `version` profile over an unsigned integer field, with the required `supported` and
-  `current` keys.
-- `#[typekin::float]`: over a one-field tuple struct whose field is `f32` or `f64`. Generic declarations require a
-  private value field.
-- `#[typekin::point]`: the fixed `point` profile over either an integer or a float field.
-- `#[typekin::duration]`: over a non-generic one-field tuple struct whose private field is `Duration`, with the required
-  `unit` key.
-- `#[typekin::bytes]`: over a non-generic one-field tuple struct whose field is `[u8; N]`, `N` at least 1.
-- `#[typekin::bitflag]`: over a non-generic unit enum with an integral `repr`.
-- `#[typekin::packed]`: over a non-generic struct with named fields, each carrying one `#[bits(LO..HI)]`,
-  `#[bits(LO..=HI)]`, or `#[bit(N)]`, with `repr = u8 | u16 | u32 | u64 | u128`.
-- `#[typekin::text]`: over a non-generic one-field tuple struct whose field is an unqualified `String`, `Box<str>`,
-  `Arc<str>`, or `&'static str`.
-- `#[typekin::tree]`: over an empty, non-generic marker trait; it emits branch traits and zero-sized marker leaves.
-- `#[typekin::friends]`: over concrete, non-generic structs, enums, or unions. This is the underlying machinery of other
-  macros.
-
 ## Examples
 
 ### Example 0 - Integers
@@ -161,6 +136,158 @@ fn main() {
     let source = Source(7);
     let target = Target::of(source);
     assert_eq!(target.0, 7);
+}
+```
+
+## Attribute Macro Inventory and Item Requirements
+
+The supported public attribute macros are:
+
+- `#[typekin::integral]`: over a one-field tuple struct whose field is a primitive integer. Generic declarations require
+  a private value field.
+- `#[typekin::sequential]`, `#[typekin::wrapping]`, `#[typekin::circular]`, `#[typekin::delta]`, `#[typekin::nominal]`,
+  `#[typekin::counter]`, `#[typekin::limit]`, and `#[typekin::saturating]`: `integral` with a fixed profile.
+- `#[typekin::version]`: the fixed `version` profile over an unsigned integer field, with the required `supported` and
+  `current` keys.
+- `#[typekin::float]`: over a one-field tuple struct whose field is `f32` or `f64`. Generic declarations require a
+  private value field.
+- `#[typekin::point]`: the fixed `point` profile over either an integer or a float field.
+- `#[typekin::duration]`: over a non-generic one-field tuple struct whose private field is `Duration`, with the required
+  `unit` key.
+- `#[typekin::bytes]`: over a non-generic one-field tuple struct whose field is `[u8; N]`, `N` at least 1.
+- `#[typekin::bitflag]`: over a non-generic unit enum with an integral `repr`.
+- `#[typekin::packed]`: over a non-generic struct with named fields, each carrying one `#[bits(LO..HI)]`,
+  `#[bits(LO..=HI)]`, or `#[bit(N)]`, with `repr = u8 | u16 | u32 | u64 | u128`.
+- `#[typekin::text]`: over a non-generic one-field tuple struct whose field is an unqualified `String`, `Box<str>`,
+  `Arc<str>`, or `&'static str`.
+- `#[typekin::tree]`: over an empty, non-generic marker trait; it emits branch traits and zero-sized marker leaves.
+- `#[typekin::friends]`: over concrete, non-generic structs, enums, or unions. This is the underlying machinery of other
+  macros.
+
+## Domain
+
+### Validation
+
+Place each constraint at the macro root. `valid` accepts either one callback path or a comma-separated list in brackets;
+every listed callback must return `true` for the value to be considered valid.
+
+```rust
+const fn is_valid_port(it: u16) -> bool { it != 0 }
+
+#[typekin::integral(valid = is_valid_port)]
+struct Port(u16);
+
+fn main() {
+    assert_eq!(Port::try_make(8080).map(Port::raw), Ok(8080));
+
+    // A rejected checked construction returns the raw value.
+    assert_eq!(Port::try_make(0), Err(0));
+}
+```
+
+Integral types also implement `FromStr`. Parsing first uses the wrapped primitive's parser and then applies the same
+validation; either failure returns `Err(())`. Use `without = [from_str]` to omit this implementation.
+
+An unvalidated integral has raw `make`. Configuring `domain` or `valid` suppresses that constructor and exposes
+`try_make(raw) -> Result<Self, Raw>` instead. The rustdoc of every validated integral or float type ends with a
+generated `# Domain` paragraph: the valid values as written, `refine`'s domain, the `valid` callbacks, and what a
+failing operation does.
+
+`domain` is the set of accepted raw values, written as a set expression. Its parts are ranges (`2..=4`, `87..`, `..10`),
+listed values (`{5}`, `{1, 3, 7}`), multiples (`mul(3)`), predicates (`is_power_of_two`, `is_positive`, `is_negative`),
+and the values for which a pure integer function lies in a set (`abs in ..=1000`, `count_ones in {1}`,
+`rem_euclid(16) in {3}`, `ilog2 in 3..=5`) or outside it (`abs !in ..=1000`). Zero has no `ilog2`: it is in no
+`ilog2 in S` and in every `ilog2 !in S`. Combine them with `!` (complement), `&` (intersection), `|` (union), and
+parentheses. One precedence rule applies: `&` binds tighter than `|`, as in Rust, so `..5 | 10.. & ..20` is
+`..5 | (10.. & ..20)`. Wherever else two readings are possible, the domain is rejected and asks for parentheses: an `in`
+set is never followed by `|` or `&` (`abs in (..5 | 10..)` or `(abs in ..5) | 10..`, not `abs in ..5 | 10..`). `!` takes
+the set right after it, so `!1..5` needs no parentheses. A function's set is excluded with `!in`; a leading `!`, as in
+`!abs in ..3`, is rejected.
+
+```rust
+// In 1..12 or 87.., but not 10, and not a multiple of 3:
+#[typekin::integral(domain = (1..12 | 87..) & !{10} & !mul(3))]
+struct Code(u32);
+
+fn main() {
+    assert!(Code::try_make(7).is_ok());
+    assert!(Code::try_make(9).is_err());
+    // Zero is outside the domain, so `Code` uses `NonZeroU32` storage:
+    assert_eq!(size_of::<Option<Code>>(), size_of::<Code>());
+}
+```
+
+Constants are integer literals (an optional suffix must match the operand type) or the operand type's `MIN`/`MAX`,
+optionally negated; arithmetic, parenthesized constants, other paths, and calls are rejected, so `1..10 - 2` is an
+error, not `1..8`. A single value is a set only in braces: `{5}`. A function's result type types its constants: `abs` on
+`i32` yields `u32`. Divisors must be at least 2. Constants outside the type fold away per pointer width, so `-5..10` on
+`u8` checks only `< 10`. Typekin merges and sorts overlapping or adjacent ranges and drops redundant exclusions
+(`!{c}`), never adding a comparison, and rejects a domain that admits every value or none. The domain is checked before
+`valid` callbacks; both must accept the value. Generated construction and enabled mathematical or bitwise operations
+reject values that fail them.
+
+`refine` narrows what a type accepts without changing what other types see. `domain` stays the published API domain:
+what `Within` targets and `typekin` friends prove against, and what `into_*` conversions and `prove` follow. `refine`
+must lie inside it at every pointer width; every ingress and operation result validates against it, and proofs, storage,
+and failure messages follow it.
+
+```rust
+#[typekin::integral(domain = ..=100, refine = ..=63)]
+pub struct Pct(u8);
+
+#[typekin::integral(domain = ..=100, friend = _(Pct) -> Within)]
+pub struct Percent(u8);
+
+fn main() {
+    assert_eq!(Pct::try_make(64).map(Pct::raw), Err(64));
+    assert_eq!(Percent::of(Pct::try_make(42).unwrap()).raw(), 42);
+}
+```
+
+The catch: values `domain` admits but `refine` rejects are no longer accepted (`try_make` fails, `of` panics,
+deserializing fails), and since storage follows `refine`, narrowing it can change the layout. The list form
+`refine = [domain = SET, valid = PATH]` adds callbacks that only the accepted domain runs, so `Within` targets can still
+prove against `domain`. Floats, text, and packed records reject `refine`.
+
+A wrapper with a `domain` publishes `DOMAIN`, the domain as written, and `MIN` and `MAX`, its least and greatest valid
+value, built without a runtime check. Beside `valid` callbacks, or for a domain typekin cannot bound
+(`count_ones in {3}`), expansion fails unless `without = domain_consts` drops all three. Where the accepted domain is
+one interval, `make_clamped(raw)` returns the nearest valid value and `from_f64_clamped(f64)` rounds half away from zero
+first, returning `None` only for NaN:
+
+```rust
+#[typekin::integral(domain = -50..=50)]
+pub struct Offset(i16);
+
+fn main() {
+    assert_eq!((Offset::MIN.raw(), Offset::MAX.raw()), (-50, 50));
+    assert_eq!(Offset::DOMAIN, "-50..=50");
+    assert_eq!(Offset::make_clamped(80).raw(), 50);
+    assert_eq!(Offset::from_f64_clamped(-2.5).map(Offset::raw), Some(-3));
+    assert_eq!(Offset::from_f64_clamped(f64::INFINITY).map(Offset::raw), Some(50));
+    assert!(Offset::from_f64_clamped(f64::NAN).is_none());
+}
+```
+
+A domain with holes, `valid` callbacks, no domain, the `nominal` and circular profiles, and bitflag value types get
+neither clamping constructor. Floats have only `make_clamped`, which panics on NaN.
+
+## Error types
+
+`error = Name` replaces the raw value and `()` in the fallible results with generated types: the enum `Name`
+(`Invalid(Raw)`, and `Arithmetic` under `checked`) for `try_make`, `try_map`, `try_of`, and `checked` operators, and the
+zero-sized `{Type}ParseError` for `FromStr`. Each has `message()`, `Display`, and `core::error::Error`, and no `Result`
+grows. `noun = "retry limit"` words the messages for your users (`retry limit not in 1..=10`); `message = "..."`
+replaces the ingress message.
+
+```rust
+#[typekin::integral(domain = 200..=60000, error = IntervalMsError)]
+pub struct IntervalMs(u32);
+
+fn main() {
+    let rejected = IntervalMs::try_make(70000).unwrap_err();
+    assert_eq!(rejected, IntervalMsError::Invalid(70000));
+    assert_eq!(rejected.to_string(), "IntervalMs: value not in 200..=60000: 70000");
 }
 ```
 
@@ -267,25 +394,6 @@ Every operation that can fail has a `checked_op` form returning `Option<T>`, whe
 (`Self`, or the `produce` target), and `None` for overflow, division by zero, and an invalid result alike.
 `with = checked_all` adds checked forms for the operations that cannot fail. Beside it there is one regular form: the
 trait impl (`a + b`, `-a`, `a += b`; no inherent `add()`) or, without a trait, the named method (`pow()`).
-
-### Generated `unsafe` code
-
-Integral and bitflag wrappers default to `unsafe_code = allow`: where a validation has run or a proof holds, generated
-code tells LLVM the domain with `unsafe` (`assert_unchecked` of the hull on reads, `NonZero::new_unchecked` after
-validation, `unchecked_add`, `_sub`, and `_mul` for proven operations, `transmute` into enum and pattern storage) and
-borrows `AsRef<raw>` out of `NonZero` storage by a pointer cast. Each fact is `debug_assert!`ed first, and typekin's
-proofs are verified once in typekin's own tests against an independent evaluator. `unsafe_code = deny` emits no `unsafe`
-at all.
-
-The catch: a value outside its domain, which only your own `unsafe` code (`transmute`, FFI, `bytemuck`) can build, is
-undefined behavior at its first read or construction instead of an invalid but defined value. rustc's `improper_ctypes`
-lints do not flag wrappers with enum, `NonZero`, niche, narrow, or pattern storage, so pass the raw primitive across FFI
-and call `try_make`. Each such type's generated `# Layout` doc paragraph states what it stores, which bit patterns are
-valid, and which key keeps the primitive (`storage = default`, `without = non_zero`, `unsafe_code = deny`).
-
-Floats, text, and packed records reject the key; bitflag takes it on its root. Generated `unsafe` is visible to rustc's
-`unsafe_code` lint at the type's name: a crate with `#![forbid(unsafe_code)]` or `#![deny(unsafe_code)]` gets one error
-per such type and sets `unsafe_code = deny` on it.
 
 ## Friendship
 
@@ -452,186 +560,6 @@ zero, and `raw()` returns the primitive even with `NonZero` or `Wrapping` storag
 retain all generic arguments, so a friend of one instantiation is not implicitly a friend of another. Non-generic
 declarations acquire no marker fields. This generic support is specific to `integral` and `float`, not `text`,
 `duration`, `bytes`, standalone `friends`, `bitflag`, or `packed`.
-
-### Validation
-
-Place each constraint at the macro root. `valid` accepts either one callback path or a comma-separated list in brackets;
-every listed callback must return `true` for the value to be considered valid.
-
-```rust
-const fn is_valid_port(it: u16) -> bool { it != 0 }
-
-#[typekin::integral(valid = is_valid_port)]
-struct Port(u16);
-
-fn main() {
-    assert_eq!(Port::try_make(8080).map(Port::raw), Ok(8080));
-
-    // A rejected checked construction returns the raw value.
-    assert_eq!(Port::try_make(0), Err(0));
-}
-```
-
-Integral types also implement `FromStr`. Parsing first uses the wrapped primitive's parser and then applies the same
-validation; either failure returns `Err(())`. Use `without = [from_str]` to omit this implementation.
-
-An unvalidated integral has raw `make`. Configuring `domain` or `valid` suppresses that constructor and exposes
-`try_make(raw) -> Result<Self, Raw>` instead. The rustdoc of every validated integral or float type ends with a
-generated `# Domain` paragraph: the valid values as written, `refine`'s domain, the `valid` callbacks, and what a
-failing operation does.
-
-`domain` is the set of accepted raw values, written as a set expression. Its parts are ranges (`2..=4`, `87..`, `..10`),
-listed values (`{5}`, `{1, 3, 7}`), multiples (`mul(3)`), predicates (`is_power_of_two`, `is_positive`, `is_negative`),
-and the values for which a pure integer function lies in a set (`abs in ..=1000`, `count_ones in {1}`,
-`rem_euclid(16) in {3}`, `ilog2 in 3..=5`) or outside it (`abs !in ..=1000`). Zero has no `ilog2`: it is in no
-`ilog2 in S` and in every `ilog2 !in S`. Combine them with `!` (complement), `&` (intersection), `|` (union), and
-parentheses. One precedence rule applies: `&` binds tighter than `|`, as in Rust, so `..5 | 10.. & ..20` is
-`..5 | (10.. & ..20)`. Wherever else two readings are possible, the domain is rejected and asks for parentheses: an `in`
-set is never followed by `|` or `&` (`abs in (..5 | 10..)` or `(abs in ..5) | 10..`, not `abs in ..5 | 10..`). `!` takes
-the set right after it, so `!1..5` needs no parentheses. A function's set is excluded with `!in`; a leading `!`, as in
-`!abs in ..3`, is rejected.
-
-```rust
-// In 1..12 or 87.., but not 10, and not a multiple of 3:
-#[typekin::integral(domain = (1..12 | 87..) & !{10} & !mul(3))]
-struct Code(u32);
-
-fn main() {
-    assert!(Code::try_make(7).is_ok());
-    assert!(Code::try_make(9).is_err());
-    // Zero is outside the domain, so `Code` uses `NonZeroU32` storage:
-    assert_eq!(size_of::<Option<Code>>(), size_of::<Code>());
-}
-```
-
-Constants are integer literals (an optional suffix must match the operand type) or the operand type's `MIN`/`MAX`,
-optionally negated; arithmetic, parenthesized constants, other paths, and calls are rejected, so `1..10 - 2` is an
-error, not `1..8`. A single value is a set only in braces: `{5}`. A function's result type types its constants: `abs` on
-`i32` yields `u32`. Divisors must be at least 2. Constants outside the type fold away per pointer width, so `-5..10` on
-`u8` checks only `< 10`. Typekin merges and sorts overlapping or adjacent ranges and drops redundant exclusions
-(`!{c}`), never adding a comparison, and rejects a domain that admits every value or none. The domain is checked before
-`valid` callbacks; both must accept the value. Generated construction and enabled mathematical or bitwise operations
-reject values that fail them.
-
-`refine` narrows what a type accepts without changing what other types see. `domain` stays the published API domain:
-what `Within` targets and `typekin` friends prove against, and what `into_*` conversions and `prove` follow. `refine`
-must lie inside it at every pointer width; every ingress and operation result validates against it, and proofs, storage,
-and failure messages follow it.
-
-```rust
-#[typekin::integral(domain = ..=100, refine = ..=63)]
-pub struct Pct(u8);
-
-#[typekin::integral(domain = ..=100, friend = _(Pct) -> Within)]
-pub struct Percent(u8);
-
-fn main() {
-    assert_eq!(Pct::try_make(64).map(Pct::raw), Err(64));
-    assert_eq!(Percent::of(Pct::try_make(42).unwrap()).raw(), 42);
-}
-```
-
-The catch: values `domain` admits but `refine` rejects are no longer accepted (`try_make` fails, `of` panics,
-deserializing fails), and since storage follows `refine`, narrowing it can change the layout. The list form
-`refine = [domain = SET, valid = PATH]` adds callbacks that only the accepted domain runs, so `Within` targets can still
-prove against `domain`. Floats, text, and packed records reject `refine`.
-
-A wrapper with a `domain` publishes `DOMAIN`, the domain as written, and `MIN` and `MAX`, its least and greatest valid
-value, built without a runtime check. Beside `valid` callbacks, or for a domain typekin cannot bound
-(`count_ones in {3}`), expansion fails unless `without = domain_consts` drops all three. Where the accepted domain is
-one interval, `make_clamped(raw)` returns the nearest valid value and `from_f64_clamped(f64)` rounds half away from zero
-first, returning `None` only for NaN:
-
-```rust
-#[typekin::integral(domain = -50..=50)]
-pub struct Offset(i16);
-
-fn main() {
-    assert_eq!((Offset::MIN.raw(), Offset::MAX.raw()), (-50, 50));
-    assert_eq!(Offset::DOMAIN, "-50..=50");
-    assert_eq!(Offset::make_clamped(80).raw(), 50);
-    assert_eq!(Offset::from_f64_clamped(-2.5).map(Offset::raw), Some(-3));
-    assert_eq!(Offset::from_f64_clamped(f64::INFINITY).map(Offset::raw), Some(50));
-    assert!(Offset::from_f64_clamped(f64::NAN).is_none());
-}
-```
-
-A domain with holes, `valid` callbacks, no domain, the `nominal` and circular profiles, and bitflag value types get
-neither clamping constructor. Floats have only `make_clamped`, which panics on NaN.
-
-When the domain excludes zero, the generated private field uses the matching `core::num::NonZero*` type.
-`with = [non_zero]` adds a wrapper-wide nonzero constraint and selects that storage even when no `domain` is declared.
-`without = [non_zero]` opts out of `NonZero*` storage only: it leaves the declared domain and its validation unchanged.
-
-Without a `storage` key, a private validated field whose domain hull holds at most 256 values at every pointer width,
-narrower than the raw type, is stored as a generated `__{Type}Storage` enum, so rustc knows the range; `size_of` is
-unchanged. Under `unsafe_code = deny` that default is off. `storage` chooses instead:
-
-- `storage = default`: the primitive, or `NonZero` for a domain without zero; never an enum.
-- `storage = enum`: the enum, also under `unsafe_code = deny`, up to 4096 values.
-- `storage = narrow`: the narrowest primitive of the same signedness that holds the hull, which changes `size_of`.
-- `storage = niche`: a domain that admits 0 but excludes some other value is stored in `NonZero` with an excluded value
-  moved onto 0 (`!raw` when `MAX` is excluded), so `Option<W>` is as large as `W`. Reads decode and writes encode, one
-  instruction each.
-- `storage = pattern`: the field is a `core::pat::pattern_type!` over the domain's hull, so every value past the hull is
-  a niche without decoding. It needs nightly (`#![feature(pattern_types)]` and `with = nightly`) and an explicit
-  `unsafe_code = allow`.
-
-```rust
-#[typekin::integral(domain = ..=4_000_000_000, storage = niche)]
-pub struct Reading(u32);
-
-fn main() {
-    assert_eq!(Reading::try_make(7).map(Reading::raw), Ok(7));
-    assert_eq!(size_of::<Option<Reading>>(), size_of::<u32>());
-}
-```
-
-`raw()` always returns the declared primitive. `AsRef<raw>` exists on primitive storage, and on `NonZero` storage unless
-`unsafe_code = deny`; `with = as_ref` beside any other storage is an error. The catch of niche and pattern storage: the
-stored bits are no longer the value, so a `#[repr(transparent)]` wrapper read through FFI, `transmute`, or `bytemuck`
-sees `!raw`, and a stored 0 (niche) or a value past the hull (pattern) is undefined behavior. Bitflag value types take
-`storage = enum` or `storage = niche` through `integral = [..]`; `narrow` and `pattern` are errors there.
-
-`with = nightly` permits every nightly-only item that is not constness: the `step` profile, `storage = pattern`, and for
-floats `core::fNN::math`. `konst = nightly` stays separate and also makes the `Step` implementation const. The `step`
-profile implements `core::iter::Step`, so ordinary wrapper ranges iterate values (the crate needs
-`#![feature(step_trait)]`); like `checked` it stands beside any other profile (`profile = [sequential, step]`). A domain
-must be one interval: a step past it is `None` from `forward_checked`, a panic from `forward` (a saturating type stops
-at the end), and the end with the overflow flag from `forward_overflowing`. `Step` cannot represent holes or report
-overflow, so `step` with a domain with holes, a `valid` callback, a circular profile, or a `checked` step that can fail
-is an error.
-
-```rust
-#![feature(step_trait)]
-
-#[typekin::integral(konst = none, profile = step, with = nightly)]
-struct Ordinal(u8);
-
-fn main() {
-    let values: Vec<_> = (Ordinal::make(2)..=Ordinal::make(4))
-        .map(Ordinal::raw)
-        .collect();
-    assert_eq!(values, [2, 3, 4]);
-}
-```
-
-`error = Name` replaces the raw value and `()` in the fallible results with generated types: the enum `Name`
-(`Invalid(Raw)`, and `Arithmetic` under `checked`) for `try_make`, `try_map`, `try_of`, and `checked` operators, and the
-zero-sized `{Type}ParseError` for `FromStr`. Each has `message()`, `Display`, and `core::error::Error`, and no `Result`
-grows. `noun = "retry limit"` words the messages for your users (`retry limit not in 1..=10`); `message = "..."`
-replaces the ingress message.
-
-```rust
-#[typekin::integral(domain = 200..=60000, error = IntervalMsError)]
-pub struct IntervalMs(u32);
-
-fn main() {
-    let rejected = IntervalMs::try_make(70000).unwrap_err();
-    assert_eq!(rejected, IntervalMsError::Invalid(70000));
-    assert_eq!(rejected.to_string(), "IntervalMs: value not in 200..=60000: 70000");
-}
-```
 
 ### Compile-time literals
 
@@ -903,6 +831,29 @@ It demonstrates sequence arithmetic and stream separation, not a TCP transport.
 and `wrapping` reject it. Circular and delta profiles also reject explicit `ord` or `partial_ord`. Profiles do not apply
 to generated bitflag value types; nested bitflag integral configuration supports only the default profile and no
 `produce`. Bitflag domains must include zero, and nested bitflag configuration cannot enable `non_zero`.
+
+`with = nightly` permits every nightly-only item that is not constness: the `step` profile, `storage = pattern`, and for
+floats `core::fNN::math`. `konst = nightly` stays separate and also makes the `Step` implementation const. The `step`
+profile implements `core::iter::Step`, so ordinary wrapper ranges iterate values (the crate needs
+`#![feature(step_trait)]`); like `checked` it stands beside any other profile (`profile = [sequential, step]`). A domain
+must be one interval: a step past it is `None` from `forward_checked`, a panic from `forward` (a saturating type stops
+at the end), and the end with the overflow flag from `forward_overflowing`. `Step` cannot represent holes or report
+overflow, so `step` with a domain with holes, a `valid` callback, a circular profile, or a `checked` step that can fail
+is an error.
+
+```rust
+#![feature(step_trait)]
+
+#[typekin::integral(konst = none, profile = step, with = nightly)]
+struct Ordinal(u8);
+
+fn main() {
+    let values: Vec<_> = (Ordinal::make(2)..=Ordinal::make(4))
+        .map(Ordinal::raw)
+        .collect();
+    assert_eq!(values, [2, 3, 4]);
+}
+```
 
 ### Combined configuration
 
@@ -1337,41 +1288,6 @@ Integral and float wrappers and packed records serialize as their raw number, du
 text in human-readable formats (`N` bytes otherwise), and text wrappers as strings. Do not also derive the same Serde
 traits on a wrapper using this option.
 
-## Runtime traits
-
-By default every expansion is self-contained. `with = rt` on `integral` (and its entry points), `float`, `text`,
-`duration`, `bytes`, `bitflag`, or `packed` implements the shared traits of `typekin::rt` instead, so generic code can
-build and read any typekin wrapper. It needs the `typekin` crate's `rt` feature (`rt_std` for float math, `rt_alloc` for
-`String` text, `rt_serde` beside `with = serde`, `rt_nightly` under `konst = nightly`):
-
-```rust
-use typekin::rt::prelude::*;
-use typekin::rt::Nominal;
-
-#[typekin::nominal(domain = 1..=1023, with = rt)]
-pub struct Port(u16);
-
-#[typekin::integral(domain = ..=100, with = rt)]
-pub struct Percent(u8);
-
-/// Any wrapper over a `u16`, from text.
-fn parse<T: Nominal<Raw = u16>>(text: &str) -> Option<T> {
-    return T::try_construct(text.parse().ok()?).ok();
-}
-
-fn main() {
-    assert_eq!(parse::<Port>("80").map(Port::raw), Some(80));
-    assert!(parse::<Port>("0").is_none());
-    // A trait method now, in scope through the prelude:
-    assert_eq!(Percent::try_make(64).unwrap().count_ones(), 1);
-}
-```
-
-The catch: `make`, `try_make`, `raw`, the operators, and the constants stay inherent, but `map`, the `core_int`
-forwards, `try_into_*`, a counter's `next`, a text's edits, a duration's checked operations, and a bitflag's set algebra
-become trait methods, which callers bring into scope with `use typekin::rt::prelude::*`. On stable those methods are not
-`const`. `rt_path = PATH` names another crate providing the same items.
-
 ## Configuration
 
 Generation of individual features can be disabled with `without`; see the flag lists in
@@ -1379,7 +1295,67 @@ Generation of individual features can be disabled with `without`; see the flag l
 [packed](typekin-macros/src/packed.rs), [text](typekin-macros/src/text/maker.rs),
 [duration](typekin-macros/src/duration.rs), and [bytes](typekin-macros/src/bytes.rs).
 
-## Const mode
+## Reference: wrapper-wide keys
+
+These keys set policy for a whole wrapper rather than its values: whether generated code may use `unsafe`, how the
+value is stored, which generated items are `const`, and whether the shared runtime traits are implemented.
+
+### Generated `unsafe` code
+
+Integral and bitflag wrappers default to `unsafe_code = allow`: where a validation has run or a proof holds, generated
+code tells LLVM the domain with `unsafe` (`assert_unchecked` of the hull on reads, `NonZero::new_unchecked` after
+validation, `unchecked_add`, `_sub`, and `_mul` for proven operations, `transmute` into enum and pattern storage) and
+borrows `AsRef<raw>` out of `NonZero` storage by a pointer cast. Each fact is `debug_assert!`ed first, and typekin's
+proofs are verified once in typekin's own tests against an independent evaluator. `unsafe_code = deny` emits no `unsafe`
+at all.
+
+The catch: a value outside its domain, which only your own `unsafe` code (`transmute`, FFI, `bytemuck`) can build, is
+undefined behavior at its first read or construction instead of an invalid but defined value. rustc's `improper_ctypes`
+lints do not flag wrappers with enum, `NonZero`, niche, narrow, or pattern storage, so pass the raw primitive across FFI
+and call `try_make`. Each such type's generated `# Layout` doc paragraph states what it stores, which bit patterns are
+valid, and which key keeps the primitive (`storage = default`, `without = non_zero`, `unsafe_code = deny`).
+
+Floats, text, and packed records reject the key; bitflag takes it on its root. Generated `unsafe` is visible to rustc's
+`unsafe_code` lint at the type's name: a crate with `#![forbid(unsafe_code)]` or `#![deny(unsafe_code)]` gets one error
+per such type and sets `unsafe_code = deny` on it.
+
+### Storage
+
+When the domain excludes zero, the generated private field uses the matching `core::num::NonZero*` type.
+`with = [non_zero]` adds a wrapper-wide nonzero constraint and selects that storage even when no `domain` is declared.
+`without = [non_zero]` opts out of `NonZero*` storage only: it leaves the declared domain and its validation unchanged.
+
+Without a `storage` key, a private validated field whose domain hull holds at most 256 values at every pointer width,
+narrower than the raw type, is stored as a generated `__{Type}Storage` enum, so rustc knows the range; `size_of` is
+unchanged. Under `unsafe_code = deny` that default is off. `storage` chooses instead:
+
+- `storage = default`: the primitive, or `NonZero` for a domain without zero; never an enum.
+- `storage = enum`: the enum, also under `unsafe_code = deny`, up to 4096 values.
+- `storage = narrow`: the narrowest primitive of the same signedness that holds the hull, which changes `size_of`.
+- `storage = niche`: a domain that admits 0 but excludes some other value is stored in `NonZero` with an excluded value
+  moved onto 0 (`!raw` when `MAX` is excluded), so `Option<W>` is as large as `W`. Reads decode and writes encode, one
+  instruction each.
+- `storage = pattern`: the field is a `core::pat::pattern_type!` over the domain's hull, so every value past the hull is
+  a niche without decoding. It needs nightly (`#![feature(pattern_types)]` and `with = nightly`) and an explicit
+  `unsafe_code = allow`.
+
+```rust
+#[typekin::integral(domain = ..=4_000_000_000, storage = niche)]
+pub struct Reading(u32);
+
+fn main() {
+    assert_eq!(Reading::try_make(7).map(Reading::raw), Ok(7));
+    assert_eq!(size_of::<Option<Reading>>(), size_of::<u32>());
+}
+```
+
+`raw()` always returns the declared primitive. `AsRef<raw>` exists on primitive storage, and on `NonZero` storage unless
+`unsafe_code = deny`; `with = as_ref` beside any other storage is an error. The catch of niche and pattern storage: the
+stored bits are no longer the value, so a `#[repr(transparent)]` wrapper read through FFI, `transmute`, or `bytemuck`
+sees `!raw`, and a stored 0 (niche) or a value past the hull (pattern) is undefined behavior. Bitflag value types take
+`storage = enum` or `storage = niche` through `integral = [..]`; `narrow` and `pattern` are errors there.
+
+### Const mode
 
 `integral`, `float`, `bitflag`, `packed`, `text`, `duration`, and `bytes` default to `konst = stable`. Set
 `konst = none` to make nothing optional const, `konst = read` to keep everything but what calls a `valid` callback, or
@@ -1448,3 +1424,38 @@ const fn ones(it: Even) -> u32 {
     return it.count_ones();
 }
 ```
+
+### Runtime traits
+
+By default every expansion is self-contained. `with = rt` on `integral` (and its entry points), `float`, `text`,
+`duration`, `bytes`, `bitflag`, or `packed` implements the shared traits of `typekin::rt` instead, so generic code can
+build and read any typekin wrapper. It needs the `typekin` crate's `rt` feature (`rt_std` for float math, `rt_alloc` for
+`String` text, `rt_serde` beside `with = serde`, `rt_nightly` under `konst = nightly`):
+
+```rust
+use typekin::rt::prelude::*;
+use typekin::rt::Nominal;
+
+#[typekin::nominal(domain = 1..=1023, with = rt)]
+pub struct Port(u16);
+
+#[typekin::integral(domain = ..=100, with = rt)]
+pub struct Percent(u8);
+
+/// Any wrapper over a `u16`, from text.
+fn parse<T: Nominal<Raw = u16>>(text: &str) -> Option<T> {
+    return T::try_construct(text.parse().ok()?).ok();
+}
+
+fn main() {
+    assert_eq!(parse::<Port>("80").map(Port::raw), Some(80));
+    assert!(parse::<Port>("0").is_none());
+    // A trait method now, in scope through the prelude:
+    assert_eq!(Percent::try_make(64).unwrap().count_ones(), 1);
+}
+```
+
+The catch: `make`, `try_make`, `raw`, the operators, and the constants stay inherent, but `map`, the `core_int`
+forwards, `try_into_*`, a counter's `next`, a text's edits, a duration's checked operations, and a bitflag's set algebra
+become trait methods, which callers bring into scope with `use typekin::rt::prelude::*`. On stable those methods are not
+`const`. `rt_path = PATH` names another crate providing the same items.

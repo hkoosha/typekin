@@ -28,3 +28,7 @@ serde = { version = "1", default-features = false, optional = true }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+# Every stable trait module; `nightly` swaps in the `const trait`s.
+features = ["alloc", "std", "serde"]

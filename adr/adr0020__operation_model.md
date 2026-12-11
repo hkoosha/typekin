@@ -1,7 +1,7 @@
 # ADR 0020: Operation model
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Status: Accepted (partly implemented: the runtime dispatch of ADR 0038 is not)
+- Date: 2026-11-04 (revised 2026-12-11)
 - Related: `typekin-macros/src/zmachinery/zz_values.rs` (`OpSpec`, `OPS`), `typekin-macros/src/integral/profile.rs`
   (`RhsKind`, `Slot`), `typekin-macros/src/integral/cfg.rs` (`settle_slots`, `Level::slot`, `translate`,
   `settle_panic_at`, `IntegralFlag::Assign`, `IntegralFlag::of_op`), `typekin-macros/src/integral/compute.rs`
@@ -11,7 +11,7 @@
   `impl_rel_friends`), `typekin-macros/src/duration.rs` (`make_rel`), `typekin-macros/examples/my_tcp.rs`,
   `typekin-macros/src/ztests/e2e/test_integral_generic.rs` (`caller_operators`), `xscript/rhs_bench/bench.py`; ADR 0001,
   ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0012, ADR 0013, ADR 0014, ADR 0015, ADR 0017, ADR 0018, ADR 0019, ADR
-  0021, ADR 0024, ADR 0028, ADR 0035
+  0021, ADR 0024, ADR 0028, ADR 0035, ADR 0038
 
 ## Context
 
@@ -125,23 +125,33 @@ Every generated operation passes through five stages, each with one owner:
   method; ADR 0021). Each slot has one `{Op}Rhs` impl that holds the body: the raw operands, the computation, then the
   construction or the `produce` callback. A friend slot's impl is one blanket `impl<T: Cap + Seal> {Op}Rhs for T`, so
   each body is written once.
-- The trait is `#[doc(hidden)]` and as visible as the items beside the annotated one: the operator impls name its
+- The inline trait is `#[doc(hidden)]` and as visible as the items beside the annotated one: the operator impls name its
   `Output`, and a private trait is rejected by the privacy check where a public wrapper exposes that projection, while a
   more visible trait would put a less visible `Output` into a more visible interface (E0446). The trait and its impls
   are `const` exactly when the operator is.
+- **Under `with = rt` the dispatch traits are the runtime's** (ADR 0038): the wrapper is `Self` and the right-hand type
+  a parameter (`rt::{Op}Rhs<R, Token>`), since the orphan rule rejects the inline shape outside the wrapper's crate. The
+  body is the runtime's, computed from the wrapper's aspects (arithmetic, level, output), and a slot opts in with an
+  empty `rt::{Op}Slot<R, Token>` impl; a slot whose body the domain decides (a proof) implements `rt::{Op}Rhs` with its
+  inline body instead. `Maker::compute`'s per-arithmetic functions write both.
 - **Each right-hand type gets its own `impl core::ops::{Op}<R> for W`**: the wrapper (`RhsKind::Same`, or a generic
   wrapper's own `Math`/`Bit` friendship) and every friend holding the slot's capability, in the friends' order
-  (`rhs_types`). Each forwards to `<R as {Op}Rhs>::op` and is `#[inline(always)]`.
+  (`rhs_types`). Each forwards to `<R as {Op}Rhs>::op` (under `rt`, `<W as rt::{Op}Rhs<R, Token>>::op`) and is
+  `#[inline(always)]`.
 - `Output` is the slot's output type, written out. A where-bound on `R: {Op}Rhs` would shadow the `Output` of the
-  `{Op}Rhs` impl (rust-lang/rust#152409), so a friend's impls are bounded on `R: [const] Seal` instead, and only where
-  the operator is `const`: that keeps them `const` exactly where the friend's `{Op}Rhs` impl is.
-- Shifts by a raw amount and the unary operators carry their body inline in their own impl.
+  `{Op}Rhs` impl (rust-lang/rust#152409), so a friend's impls are bounded on `R: [const] Seal` (under `rt`,
+  `R: [const] rt::Seal<W, Token>`) instead, and only where the operator is `const`: that keeps them `const` exactly
+  where the friend's `{Op}Rhs` impl is.
+- Shifts by a raw amount and the unary operators carry their body inline in their own impl; under `rt` the body is a
+  call of the runtime's `Unary` or `Shift` default (ADR 0038).
 - **Comparisons follow the same rule**: each `Rel` friend `R` gets its own `PartialEq<R>` and `PartialOrd<R>`
-  (`impl_rel_friends`, bounded on `R: Seal + Copy`, `[const] Seal` where they are `const`; a duration's `make_rel`,
-  bounded on `R: Copy`). Their bodies are short, so they stay in each impl without a trait between. What `Rel` means,
-  its `Copy` requirement, and the primitive comparing on the left are ADR 0024; same-type comparison is ADR 0019.
-- A bitflag enum's own bit operators with its root `Bit` friends (`impl<T: FlagBit + FlagSeal> BitAnd<T> for MyFlag`)
-  stay one blanket impl: the enum is never generic, so rustc rules out the overlap with a caller's own impl (ADR 0028).
+  (`impl_rel_friends`, bounded on `R: Seal + Copy`, `[const] Seal` where they are `const`, the runtime's seal under
+  `rt`; a duration's `make_rel`, bounded on `R: Copy`). Their bodies are short, so they stay in each impl without a
+  trait between, with and without `rt`. What `Rel` means, its `Copy` requirement, and the primitive comparing on the
+  left are ADR 0024; same-type comparison is ADR 0019.
+- A bitflag enum's own bit operators with its root `Bit` friends (`impl<T: FlagBit + FlagSeal> BitAnd<T> for MyFlag`;
+  under `rt`, `T: rt::Bit<V, Token>` with the root's own token) stay one blanket impl: the enum is never generic, so
+  rustc rules out the overlap with a caller's own impl (ADR 0028).
 
 ### `produce`
 
@@ -296,7 +306,8 @@ caller can put their own right-hand type beside the generated operators and comp
   generated impls, also on a generic wrapper (`test_integral_generic::caller_operators`): typekin generates
   `point - point → offset` while the caller writes `point ± offset` (`examples/my_tcp.rs`, `examples/my_sequence.rs`).
 - A hand-written right-hand type gets no generated `checked_op`, `OpAssign`, `const` impl, `Result` form, or closure
-  proof; the caller writes what they need. `checked_op<R: {Op}Rhs>` cannot take it, since `{Op}Rhs` is private.
+  proof; the caller writes what they need. `checked_op<R: {Op}Rhs>` cannot take it, since `{Op}Rhs` is private (under
+  `rt`, bounded on the wrapper's private token).
 - Dimensional arithmetic (`Current * Voltage = Power`) has no declarative form. Hand-written impls widen and scale
   correctly; a declarative design would be a separate feature (output-typed relations computing in the output's
   primitive).

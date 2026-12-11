@@ -41,7 +41,6 @@ use syn::{
 use crate::domain::float::MathProvider;
 use crate::domain::syntax::Domain;
 use crate::domain::within::Opaque;
-use crate::integral::items::CLAMP_VIOLATED;
 use crate::marker_tree;
 use crate::zmachinery::rt::base::{
     BaseParts,
@@ -75,6 +74,7 @@ use crate::zmachinery::zz_hide::{
 };
 use crate::zmachinery::zz_lib::{
     self as zz,
+    CLAMP_VIOLATED,
     Failure,
     FnAttrs,
     Key,

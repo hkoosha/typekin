@@ -231,11 +231,7 @@ pub fn build(
             .or_default(),
     );
     let build = cell.get_or_init(|| {
-        let mut name = format!(
-            "asm_{}_o{}",
-            target.unwrap_or("host").replace('-', "_"),
-            opt_level.cargo_value()
-        );
+        let mut name = crate_name(target, opt_level);
         let build = match alone {
             Some(it) => {
                 write!(name, "_{it}").unwrap();
@@ -259,6 +255,95 @@ fn outlines(
 ) -> bool {
     return opt_level == OptLevel::Oz
         && target.is_some_and(|it| it.starts_with("aarch64"));
+}
+
+/// The batched crate of `target` (the host when `None`) at `opt_level`; a
+/// crate holding one case alone appends `_<case>`.
+fn crate_name(
+    target: Option<&str>,
+    opt_level: OptLevel,
+) -> String {
+    return format!(
+        "asm_{}_o{}",
+        target.unwrap_or("host").replace('-', "_"),
+        opt_level.cargo_value()
+    );
+}
+
+/// What `compare_layouts` found for one target and opt-level.
+pub struct LayoutComparison {
+    /// The target and opt-level.
+    pub label: String,
+    /// Whether `outlines` holds, so `build` compiles each case alone and
+    /// differences are expected.
+    pub outlines: bool,
+    /// The probes of all cases.
+    pub declared: usize,
+    /// The probes present in both builds; a linked binary drops the probes
+    /// nothing calls.
+    pub compared: usize,
+    /// Per probe whose normalized instructions differ, or that only one
+    /// build has: its name and the line diff, batched against alone.
+    pub differences: Vec<(&'static str, String)>,
+}
+
+/// Builds every case for `target` (the host when `None`) at `opt_level`
+/// twice, batched in one crate and each case in a crate of its own, and
+/// compares the normalized instructions of every probe across the two.
+/// Batching (ADR 0040) rests on them agreeing wherever `outlines` does not
+/// hold; `xscript/asm_layout/check.py` runs this for every target and level.
+#[must_use]
+pub fn compare_layouts(
+    target: Option<&str>,
+    opt_level: OptLevel,
+) -> LayoutComparison {
+    let name = crate_name(target, opt_level);
+    let batched = Build::new(&name, &CASES, target, opt_level);
+    // The crates of single cases share one target directory, so the
+    // dependencies build once.
+    let alone_root = fixture_root().join(format!("{name}_alone"));
+    let mut result = LayoutComparison {
+        label: batched.label.clone(),
+        outlines: outlines(target, opt_level),
+        declared: 0,
+        compared: 0,
+        differences: Vec::new(),
+    };
+    for case in CASES {
+        let alone = Build::new_in(
+            &format!("{name}_{}", case.name),
+            &alone_root.join(case.name),
+            &alone_root.join("target"),
+            &[case],
+            target,
+            opt_level,
+        );
+        for probe in probes(case.source) {
+            result.declared += 1;
+            let present = (
+                batched.symbols.contains_key(probe),
+                alone.symbols.contains_key(probe),
+            );
+            let difference = match present {
+                (false, false) => continue,
+                (true, false) => "only in the batched build\n".to_owned(),
+                (false, true) => "only in the build of its case\n".to_owned(),
+                (true, true) => {
+                    result.compared += 1;
+                    let lhs = batched.disassembly(probe).lines;
+                    let rhs = alone.disassembly(probe).lines;
+                    if lhs == rhs {
+                        continue;
+                    }
+                    let mut diff = String::new();
+                    write_line_diff(&mut diff, &lhs, &rhs);
+                    diff
+                }
+            };
+            result.differences.push((probe, difference));
+        }
+    }
+    return result;
 }
 
 /// One build of a fixture crate: its function symbols and disassembly.
@@ -303,6 +388,27 @@ impl Build {
         opt_level: OptLevel,
     ) -> Self {
         let directory = fixture_root().join(name);
+        let target_dir = directory.join("target");
+        return Self::new_in(
+            name,
+            &directory,
+            &target_dir,
+            cases,
+            target,
+            opt_level,
+        );
+    }
+
+    /// `new`, with the crate written to `directory` and cargo's output in
+    /// `target_dir`, which several crates can share.
+    fn new_in(
+        name: &str,
+        directory: &Path,
+        target_dir: &Path,
+        cases: &[&AsmCase],
+        target: Option<&str>,
+        opt_level: OptLevel,
+    ) -> Self {
         write_if_changed(
             &directory.join("Cargo.toml"),
             &manifest(name, opt_level),
@@ -324,9 +430,9 @@ impl Build {
             ])
             .arg(directory.join("Cargo.toml"))
             .arg("--target-dir")
-            .arg(directory.join("target"));
+            .arg(target_dir);
         let binary = match target {
-            None => directory.join("target").join("release").join(name),
+            None => target_dir.join("release").join(name),
             Some(target) => {
                 let object = directory.join(format!("{name}.o"));
                 command
@@ -976,9 +1082,24 @@ pub fn text_diff(
     writeln!(result, "--- {}", operation.raw).unwrap();
     writeln!(result, "+++ {}", operation.wrapped).unwrap();
 
-    let count = raw.lines.len().max(wrapped.lines.len());
-    for index in 0..count {
-        match (raw.lines.get(index), wrapped.lines.get(index)) {
+    write_line_diff(&mut result, &raw.lines, &wrapped.lines);
+    if raw.targets != wrapped.targets {
+        writeln!(result, "- targets {:x?}", raw.targets).unwrap();
+        writeln!(result, "+ targets {:x?}", wrapped.targets).unwrap();
+    }
+
+    return result;
+}
+
+/// `lhs` against `rhs`, line by line: `  ` both, `- ` only `lhs`, `+ ` only
+/// `rhs`.
+fn write_line_diff(
+    result: &mut String,
+    lhs: &[String],
+    rhs: &[String],
+) {
+    for index in 0..lhs.len().max(rhs.len()) {
+        match (lhs.get(index), rhs.get(index)) {
             (Some(lhs), Some(rhs)) if lhs == rhs => {
                 writeln!(result, "  {lhs}").unwrap();
             }
@@ -991,12 +1112,6 @@ pub fn text_diff(
             (None, None) => unreachable!(),
         }
     }
-    if raw.targets != wrapped.targets {
-        writeln!(result, "- targets {:x?}", raw.targets).unwrap();
-        writeln!(result, "+ targets {:x?}", wrapped.targets).unwrap();
-    }
-
-    return result;
 }
 
 /// `operation`'s two sides, identical.

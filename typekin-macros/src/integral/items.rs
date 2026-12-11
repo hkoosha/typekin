@@ -28,6 +28,7 @@ use crate::zmachinery::zz_friend::{
     any_friend_has,
 };
 use crate::zmachinery::zz_lib::{
+    CLAMP_VIOLATED,
     Check,
     Failure,
     FnAttrs,
@@ -59,9 +60,6 @@ const BIT_PARTS: [N; 4] = [
     N::U032,
     N::U064,
 ];
-
-/// The `debug_assert!` message of a clamped value outside the domain.
-pub(crate) const CLAMP_VIOLATED: &str = "typekin clamp violated";
 
 /// A lowest or highest value as `FIRST`, `MIN`, and `MAX` spell it: the raw
 /// type's `MIN` or `MAX`, which read the same at every pointer width, or a

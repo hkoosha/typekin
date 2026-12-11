@@ -19,7 +19,10 @@ categories = ["data-structures"]
 
 [workspace.dependencies]
 typekin = { version = "=0.18.0", path = "typekin" }
-typekin-macros = { version = "=0.18.0", path = "typekin-macros" }
+# Without `default`: typekin-macros' `default` feature only selects its slow
+# tests, and `typekin` enabling it would turn them on under
+# `--no-default-features`.
+typekin-macros = { version = "=0.18.0", path = "typekin-macros", default-features = false }
 typekin-rt = { version = "=0.18.0", path = "typekin-rt" }
 
 [workspace.lints.clippy]

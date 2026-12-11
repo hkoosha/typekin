@@ -1,7 +1,7 @@
 # ADR 0014: Integral profiles
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Status: Accepted (partly implemented: the runtime aspects of ADR 0038 are not)
+- Date: 2026-11-04 (revised 2026-12-11)
 - Related: `typekin-macros/src/integral/profile.rs` (`Arithmetic`, `ProfileSpec`, `ProfileSpec::primitive`,
   `ProfileSpec::checked`, `PROFILES`, `ProfileKind`, `Profile`, `Profile::checks`, `Profiles`, `Profiles::step_span`),
   `typekin-macros/src/integral/cfg.rs` (the flag groups `RESTRICTED_OPERATORS`, `SATURATING_OFF`, `UNSATURATED`,
@@ -43,6 +43,11 @@ the `with`/`without` flags without a second configuration system.
   `version`, `checked`, and `step` carry none, so they layer on top: `[circular, point]` stays primitive-wrapping, and
   `[circular, nominal]` keeps `precedes` and no linear order. That same profile (`Profiles::effective`) decides
   circularity, `precedes`, and `Wrapping` storage; a layer whose arithmetic a later one overrides decides nothing.
+- **Arithmetic is an aspect a profile selects, not a profile.** The selected `Arithmetic` (`Primitive`,
+  `PrimitiveWrapping`, `WrapperWrapping`, `Checked`, `Saturating`) and the `checked` modifier's failure handling are
+  what the operators compute with; under `with = rt` they are the wrapper's runtime aspects (`Arith`, `Level`; ADR
+  0038), one runtime type per arithmetic and per level. `saturating` the profile selects `Saturating` the arithmetic,
+  and `sequential` and `counter` both select `Checked`; no runtime item names a profile's operators.
 - No profile given is not `int`: `Profiles` is a `Vec<Profile>` and `is_default()` means the list is empty. Without a
   profile the arithmetic is `Primitive` and no preset applies. Bitflag's nested `integral = [..]` checks `is_default()`
   and rejects any profile (`bitflag integral configuration only supports the default profile`).

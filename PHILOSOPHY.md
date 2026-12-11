@@ -252,6 +252,10 @@ LLVM see the domain. It is visible to rustc's `unsafe_code` lint at each type's 
 outside its domain by user `unsafe` code becomes undefined behavior rather than an invalid value. `unsafe_code = deny`
 restores fully safe generated code.
 
+Keys and levels are not free. Each wrapper-wide key, and each level of one, multiplies with the profiles, `konst`,
+storage, `unsafe_code`, and `rt`, and every combination it opens is API to test and document. A new one therefore needs
+a workload the existing ones cannot express; a preference or a hedge is not enough.
+
 Unsupported combinations should fail during macro expansion with a diagnostic at the relevant configuration span. They
 must not be ignored or silently downgraded.
 

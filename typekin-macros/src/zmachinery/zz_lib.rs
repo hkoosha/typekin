@@ -1204,6 +1204,9 @@ pub(crate) enum Check {
     DebugOnly(&'static str),
 }
 
+/// The `debug_assert!` message of a clamped value outside the domain.
+pub(crate) const CLAMP_VIOLATED: &str = "typekin clamp violated";
+
 /// What a constructor returns for an invalid value; that also fixes how it
 /// returns the valid one (`Ok`, `Some`, or the bare value).
 pub(crate) enum OnInvalid {

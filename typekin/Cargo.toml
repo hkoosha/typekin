@@ -32,3 +32,7 @@ typekin-rt = { workspace = true, optional = true }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+# `typekin::rt` with every stable runtime trait.
+features = ["rt", "rt_alloc", "rt_std", "rt_serde"]

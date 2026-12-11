@@ -1,7 +1,7 @@
 # ADR 0024: Friendship model
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Status: Accepted (partly implemented: the runtime protocol of ADR 0038 is not)
+- Date: 2026-11-04 (revised 2026-12-11)
 - Related: `typekin-macros/src/zmachinery/zz_friend.rs` (`Friend`, `Capability`, `CapabilityPolicy`, `Protocol`,
   `Construction`, `Reporting`, `TryMakeWith`, `emit_protocol`), `typekin-macros/src/integral/friend.rs`
   (`BUILTIN_RULES`, `fix_friendship`, `add_safe_cast_make_friends`, `protocol_capabilities`, `protocol_trait_used`,
@@ -42,6 +42,12 @@ The target owns relation-to-target construction; each friend only supplies the t
   capability that extends the seal. Friends implement these traits. A typekin family emits them inside the item's
   `const _: () = { .. }` scope (`zz_lib::lint_scope`, ADR 0001), so nothing outside can name the traits or add impls;
   the generic constructors that bound on them carry `#[allow(private_bounds)]`.
+
+- **Under `with = rt` the traits are the runtime's** (`rt::Seal<W, Token>`, `rt::TryMake`, `rt::Make`, `rt::Math`, …;
+  ADR 0038), generic over the target and a zero-sized `Token` the scope declares instead. The token keeps the same
+  boundary: the orphan rule would let any crate implement a runtime trait for its own type once the target is among the
+  parameters, but nothing outside the scope can name the token, so nothing outside implements the traits for this target
+  or bounds on them. The relation is the target's `Typekin::Raw`.
 
 - **Conversions consume.** The seal's method is `fn conversion(self) -> Relation`. There is no blanket `&T`/`&mut T`
   forwarding: a non-`Copy` friend (a text friend producing a `String`) is spent, and allocation stays with the caller.
@@ -146,8 +152,9 @@ The target owns relation-to-target construction; each friend only supplies the t
   (`protocol_trait_used`): a friend holding the capability (built-in friends included), an operator slot dispatching on
   its friends, or `of`/`try_of` for `Make`; so `Within` and `Rescale` traits exist where a friend holds them, and a
   `sequential` type without `Rel` friends has no `{Type}Rel`. The seal is declared where a capability trait or the
-  wrapper's own friendship (`own_friendship`) needs it. No flag declares or removes a part of the protocol, and removing
-  friendship as a whole is not a flag either (ADR 0022).
+  wrapper's own friendship (`own_friendship`) needs it. Under `rt` the runtime declares every trait, and the expansion
+  implements those the same rule selects. No flag declares or removes a part of the protocol, and removing friendship as
+  a whole is not a flag either (ADR 0022).
 
 ### `of` and `try_of`
 
@@ -177,7 +184,9 @@ The target owns relation-to-target construction; each friend only supplies the t
   from the relation to `Result<Target, Error>`, so `try_make` sits beside `make`. Each friend says what its `try_make`
   builds through (`TryMakeWith`): the target's reporting constructor, its own (a `typekin` friend's, so implied checks
   stay skipped, ADR 0025), or `Ok` of what `make` builds (a `Within` friend, whose `make` cannot fail). `Within` and
-  `Rescale` traits never get `try_make`.
+  `Rescale` traits never get `try_make`. Under `rt` the two are separate runtime traits, `rt::TryMake` and
+  `rt::Make: rt::TryMake`, whose defaults validate through `try_construct`: friends implement `TryMake` alone under
+  `checked`, both otherwise, and only a `typekin` friend overrides them.
 
 - **Per family.** Integral (with every fixed-profile entry point, float, and bitflag value types) builds `try_make`
   without `checked` through private helpers: `_try_make(Raw) -> Result<Self, Rejection>`, emitted only where a friend
@@ -235,7 +244,9 @@ impl Document {
 - **Three emitters stay separate:** the shared `emit_protocol` (integral, float, bitflag, duration), standalone
   `friends` (`emit_friendship`), and text (`make_friendship`). `emit_protocol` puts the conversion on the seal;
   standalone `friends` puts it on each capability. "A single configurable emitter would create a mode matrix over
-  observable expanded code. That is more fragile than the duplication it would remove."
+  observable expanded code. That is more fragile than the duplication it would remove." Under `rt`, `emit_protocol` and
+  text's emitter implement the runtime's traits (text's `TextMake` becomes `rt::TryMake` and `rt::Make`); standalone
+  `friends` has no runtime.
 - The protocol's constness follows `konst = nightly` (`konst_friendship`, ADR 0010).
 
 ## Rejected alternatives
@@ -330,7 +341,8 @@ impl Document {
   `try_make`.
 - `u8 == Percent` (the reversed `Rel` impls) is part of every `int` type; a type that must not have it uses a restricted
   profile and declares the friends it wants.
-- A type whose friends and operators never use a capability carries no public trait for it.
+- A type whose friends and operators never use a capability carries no public trait for it, and under `rt` no impl of
+  the runtime's.
 - The integral/bitflag/float/duration protocol, standalone `friends`, and text differ in where the conversion lives; a
   change to one has to be checked against the others.
 - Several syntax reversals have no recorded reason (`_(T)`, `Self(T)`); do not re-open them without new evidence.

@@ -121,7 +121,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `README.md`: practical public usage documentation. Modify it only when the user explicitly asks to change that README.
 - `PHILOSOPHY.md`: the project's design principles and intentional tradeoffs.
 - `arena/`: investigations and reference material, not the public API contract. It is gitignored.
-- `xscript/`: scripts that ADRs rely on, such as `rt_bench/bench.py` (the measurement gate of ADR 0038).
+- `xscript/`: scripts that ADRs rely on, such as `rt_bench/bench.py` (the measurement gate of ADR 0038) and
+  `asm_layout/check.py` (ADR 0040's batched-against-per-case assembly check).
 - `justfile`: development and expansion recipes; some run mutating formatters.
 
 ## Development rules
@@ -828,15 +829,18 @@ Test behavior at the layer where it is observable:
 - A test never passes by skipping. A missing toolchain, target, or tool fails the test.
 - Assembly fixtures may share one crate per target and opt-level, one module per case. What they check runs through
   `#[inline(always)]` paths, which other cases in the same crate cannot inline differently: `alwaysinline` ignores
-  caller count and cost, so how widely a helper is shared does not matter, and inline items are copied into every
-  codegen unit that uses them, so how the crate is split does not block inlining. LLVM can still merge identical probes
-  of different cases into an alias or a jump, so each case declares its own types and gives its probes distinct bodies;
-  merging is not disabled with compiler flags. Panic locations, anonymous constants, and local labels are numbered
-  across the whole crate, so the comparison normalizes labels and relocations. Effects within one case, such as
-  instruction selection changing below opt-level 2 or the extra `#[inline(always)]` layer of checked float conversions,
-  look the same batched or not. The exception is LLVM's machine outliner, on by default for AArch64 at opt-level z: it
-  moves instruction sequences repeated anywhere in the crate into shared functions, and probes with distinct IR can
-  still compile to the same instructions, so that combination builds one crate per case.
+  caller count and cost, so how widely an `#[inline(always)]` helper is shared does not matter, and inline items are
+  copied into every codegen unit that uses them, so how the crate is split does not block inlining. A non-inline callee
+  shared across cases (core's `Option::expect` behind the runtime's `fail`) can still be specialized differently
+  batched than alone; it changes both probes of a raw/wrapped pair alike, which `xscript/asm_layout/check.py` reports as
+  known. LLVM can still merge identical probes of different cases into an alias or a jump, so each case declares its own
+  types and gives its probes distinct bodies; merging is not disabled with compiler flags. Panic locations, anonymous
+  constants, and local labels are numbered across the whole crate, so the comparison normalizes labels and relocations.
+  Effects within one case, such as instruction selection changing below opt-level 2 or the extra `#[inline(always)]`
+  layer of checked float conversions, look the same batched or not. The exception is LLVM's machine outliner, on by
+  default for AArch64 at opt-level z: it moves instruction sequences repeated anywhere in the crate into shared
+  functions, and probes with distinct IR can still compile to the same instructions, so that combination builds one
+  crate per case.
 - Keep assembly fixtures separate from the compile-pass and rejection fixture crates, and do not change them for
   unrelated work.
 - Changes to `absent.rs` or `fixture.rs` need a negative control showing the assertion fails when the asserted behavior

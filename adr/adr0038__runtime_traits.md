@@ -1,18 +1,21 @@
 # ADR 0038: `typekin-rt`, shared runtime traits (`with = rt`)
 
-- Status: Accepted (implemented)
-- Date: 2026-11-30 (revised 2026-12-10)
+- Status: Accepted (partly implemented: the friend protocols, the operators, and the message constants are not)
+- Date: 2026-11-30 (revised 2026-12-11)
 - Related: `typekin/Cargo.toml` and `typekin/src/lib.rs` (the facade and its `rt*` features), `typekin-rt/src/lib.rs`
   (`fail`), `typekin-rt/src/zz_gen_*.rs` (generated), `typekin-macros/src/zmachinery/rt/` (`base.rs`: `Rt`,
-  `RUNTIME_FAILURES`, `BaseParts`; `rows.rs`: `ROW_TRAITS`; `engines.rs`; `render/`),
-  `typekin-macros/src/integral/cfg.rs` (`rt_forwards`, `rt_conversions`, `rt_counter`),
+  `RUNTIME_FAILURES`, `BaseParts`; `rows.rs`: `ROW_TRAITS`; `engines.rs`; `render/`, its `ops.rs` the protocol and
+  operator traits), `typekin-macros/src/integral/cfg.rs` (`rt_forwards`, `rt_conversions`, `rt_counter`),
+  `typekin-macros/src/integral/compute.rs`, `typekin-macros/src/integral/profile.rs` (`Arithmetic`, `Slot`),
+  `typekin-macros/src/integral/friend.rs`, `typekin-macros/src/zmachinery/zz_friend.rs` (`emit_protocol`),
   `typekin-macros/src/integral/cast.rs`, `typekin-macros/src/text/methods.rs`,
   `typekin-macros/src/zmachinery/zz_methods_duration.rs`, `typekin-macros/src/zmachinery/zz_hex_bytes.rs`,
   `typekin-macros/src/zmachinery/zz_methods_bitflag.rs`, `typekin-macros/src/ztests/unit/t_rt_gen.rs`,
-  `typekin-macros/src/ztests/e2e/fx_rt*.rs`, `typekin-macros/examples/my_rt.rs`, `justfile` (`rt-gen`),
-  `xscript/rt_bench/bench.py`; ADR 0003, ADR 0004, ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0013, ADR 0014,
-  ADR 0015, ADR 0017, ADR 0018, ADR 0020, ADR 0021, ADR 0022, ADR 0023, ADR 0024, ADR 0026, ADR 0027, ADR 0028, ADR
-  0029, ADR 0030, ADR 0031, ADR 0035, ADR 0036, ADR 0037, ADR 0039, ADR 0040
+  `typekin-macros/src/ztests/e2e/fx_rt*.rs`, `typekin-macros/examples/my_rt.rs`,
+  `typekin-macros/examples/my_u32_with_rt.rs`, `justfile` (`rt-gen`), `xscript/rt_bench/bench.py`; ADR 0003, ADR 0004,
+  ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0013, ADR 0014, ADR 0015, ADR 0016, ADR 0017, ADR
+  0018, ADR 0020, ADR 0021, ADR 0022, ADR 0023, ADR 0024, ADR 0025, ADR 0026, ADR 0027, ADR 0028, ADR 0029, ADR 0030,
+  ADR 0031, ADR 0035, ADR 0036, ADR 0037, ADR 0039, ADR 0040
 
 ## Context
 
@@ -21,6 +24,10 @@ is paid per type. `typekin-macros/examples/my_nominal.rs` declares three types i
 (`my_nominal_exp.rs`); `my_flag.rs` expands to 3713. Most of that code depends only on the raw type: the `core`
 forwards, the conversions, the bitflag set algebra and text grammar, the `Within` and `Rescale` proof engines. Every
 type compiles its own copy.
+
+Operators and friend protocols are most of what such an expansion keeps once those move: the protocol and dispatch
+traits are declared per type, and every operator slot holds its own body, although types differ only in how the raw
+values combine, what a failure becomes, and what the result is produced as.
 
 ## Decision
 
@@ -47,7 +54,12 @@ generated code, proof, or consumer needs `typekin-rt` without `with = rt`.
 pub trait Typekin: Sized {
     type Raw;
     type Error;
-    const MESSAGES: Messages;
+    const MESSAGE_VALUE: &'static str;
+    const MESSAGE_RESULT: &'static str;
+    const MESSAGE_MAP: &'static str;
+    const MESSAGE_OVERFLOW: &'static str;
+    const MESSAGE_SYNTAX: &'static str;
+    const MESSAGE_HEX_DIGIT: &'static str;
     fn try_construct(raw: Self::Raw) -> Result<Self, Self::Error>;
     fn raw(self) -> Self::Raw;
 }
@@ -64,16 +76,22 @@ pub trait Construct: Typekin {
   not add one.
 - `make`, `of`, `try_make`, and `raw` stay inherent `const fn`s (ADR 0018).
 - Nothing is `#[doc(hidden)]` or named to look internal: whatever the runtime needs from a type is a public, documented
-  requirement that a hand-written impl supplies as well.
+  trait item.
+- The runtime is typekin's machinery: only generated code implements its traits. Generic code may bound on the base,
+  group, profile, and `Bounded` traits; the protocol and operator traits take the type's private token, so nothing but
+  its expansion can implement them or bound on them (below).
 
 ### Messages
 
-- `MESSAGES` holds one `&'static str` per failure kind the runtime panics with (`RUNTIME_FAILURES`: `value`, `result`,
-  `map`, `overflow`, `syntax`, `hex_digit`), the same literals the inline code panics with (ADR 0007).
-- Runtime code panics with `option.expect(Self::MESSAGES.kind)`, written once as the runtime's `fail(message) -> !`.
-  Core formats the `&str` once, in its cold `expect_failed`; the call site passes a pointer, a length, and a location to
-  one call, as `panic!("literal")` does (x86-64, `-O`), so no `Display` argument stays in it (ADR 0007).
-  `Option::expect` is `const` on stable and keeps `#[track_caller]`.
+- `Typekin` holds one `&'static str` constant per failure kind the runtime panics with (`RUNTIME_FAILURES`:
+  `MESSAGE_VALUE`, `MESSAGE_RESULT`, `MESSAGE_MAP`, `MESSAGE_OVERFLOW`, `MESSAGE_SYNTAX`, `MESSAGE_HEX_DIGIT`), each the
+  literal the inline code panics with (ADR 0007). A constant is a pointer and a length where it is used; a struct of
+  them is materialized whole where one field is read, which an unoptimized build does with a `memcpy` in every function
+  that can panic (see Evidence).
+- Runtime code panics with `option.expect(Self::MESSAGE_RESULT)` (and the other constants), written once as the
+  runtime's `fail(message) -> !`. Core formats the `&str` once, in its cold `expect_failed`; the call site passes a
+  pointer, a length, and a location to one call, as `panic!("literal")` does (x86-64, `-O`), so no `Display` argument
+  stays in it (ADR 0007). `Option::expect` is `const` on stable and keeps `#[track_caller]`.
 
 ### Trait groups
 
@@ -96,15 +114,15 @@ pub trait Construct: Typekin {
 - A domain-dependent body overrides the default in the generated impl: a proven row constructs through `_proven` (ADR
   0005), a decided float query returns its constant (ADR 0004).
 
-- What the runtime cannot express stays inline. It builds only through `try_construct` and panics only through
-  `fail(Self::MESSAGES.kind)`, so `Map` is implemented wherever `map` exists (`rt_map`): under the `checked` profile
-  (ADR 0008) there is no `map`, and `TryMap` stands alone.
+- What the runtime cannot express stays inline. It builds only through `try_construct` and panics only through `fail`
+  with one of the message constants, so `Map` is implemented wherever `map` exists (`rt_map`): under the `checked`
+  profile (ADR 0008) there is no `map`, and `TryMap` stands alone.
 
-- Stays generated: operators and comparisons (concrete `core` impls per right-hand type, ADR 0020), friend protocols
-  (their privacy is the capability boundary, ADR 0024), the lossless `into_*` (their set follows the domain),
-  validation, storage, proofs and the published `Within` and text constants, `FIRST`/`MIN`/`MAX`/`DOMAIN`, the literal
-  macro, and the error types. `core` trait impls stay per type (orphan rule); a body longer than a call forwards to a
-  runtime helper (`FromStr` to `rt::parse`), a one-line body (`Debug`, `Hash`, formatting) stays as it is.
+- Stays generated: the `core` trait impls, per type and per right-hand type (orphan rule; ADR 0020). A body longer than
+  a call forwards to the runtime (`FromStr` to `rt::parse`, an operator to its runtime dispatch trait, below); a
+  one-line body (`Debug`, `Hash`, formatting, a comparison) stays as it is. Also the lossless `into_*` (their set
+  follows the domain), validation, storage, proofs and the published `Within` and text constants,
+  `FIRST`/`MIN`/`MAX`/`DOMAIN`, the literal macro, and the error types.
 
 ### Integer wrappers
 
@@ -112,14 +130,14 @@ pub trait Construct: Typekin {
   `CoreInt`, `SignedCoreInt`, `UnsignedCoreInt`, `UnsignedCoreIntNonConst`, `CoreAscii`, `CoreAsciiNonConst`
   (`ROW_TRAITS` in `rt/rows.rs` names them beside the primitive traits). A default method binds each wrapped argument's
   raw value, calls the primitive trait, and validates every `Self` in the result through `try_construct`, failing with
-  `MESSAGES.result`; a row with a generated checked form gets `checked_{name}` beside it, `None` where the primitive
+  `MESSAGE_RESULT`; a row with a generated checked form gets `checked_{name}` beside it, `None` where the primitive
   function would panic (`is_zero`, `BITS`) or the result is invalid. Every `rt` type has every checked form, where an
   inline type has them only where they can fail (ADR 0021).
 - `TryIntoPrim` converts the raw value with `num::TryIntoPrim`; a wrapper overrides a target, at the pointer widths
   where its domain makes it lossless and the raw type does not, with the plain cast. `TryInto` impls call it and are as
   `const` as its impl. It replaces the `try_into_*` functions wherever `try_into` is on (`rt_conversions`; the flag
   holds `TryInto` and every `try_into_*`, ADR 0022); they never panic, so no other setting changes their bodies.
-- `Counter` holds `next`, `saturating_next`, and `checked_next`: `checked_add(1)` (failing with `MESSAGES.overflow`) and
+- `Counter` holds `next`, `saturating_next`, and `checked_next`: `checked_add(1)` (failing with `MESSAGE_OVERFLOW`) and
   `try_construct`. A counter whose domain runs to the raw type's maximum overrides all three with its inline bodies. It
   replaces them wherever the `counter` profile brings them, always all three (ADR 0015).
 - A closed row (a closure proof, or a structural one, ADR 0005) overrides its method and its checked form with the
@@ -129,6 +147,129 @@ pub trait Construct: Typekin {
   A moved forward fails as the inline one does: rustc's own checks inside the primitive call stay rustc's (ADR 0009).
   Rows only the nightly module has stay inline as well.
 - Stays generated as well: `BitAccess` (its methods depend on the width), `precedes` (one comparison), `BITS`.
+
+### Friend protocols
+
+- Under `rt` the protocol traits of ADR 0024 are the runtime's, generic over the target and a token; the relation is the
+  target's `Raw` (an integral's primitive, a text's owner, a duration's `Duration`):
+
+  ``` rust
+  pub trait Seal<W: Typekin, Token> {
+      fn conversion(self) -> W::Raw;
+  }
+  pub trait TryMake<W: Typekin, Token>: Seal<W, Token> {
+      fn try_make(self) -> Result<W, W::Error>; // default: `W::try_construct(self.conversion())`
+  }
+  pub trait Make<W: Typekin, Token>: TryMake<W, Token> {
+      fn make(self) -> W; // default: `try_construct`, else `fail(W::MESSAGE_VALUE)`
+  }
+  pub trait Math<W: Typekin, Token>: Seal<W, Token> {}
+  pub trait Bit<W: Typekin, Token>: Seal<W, Token> {}
+  pub trait Rel<W: Typekin, Token>: Seal<W, Token> {}
+  pub trait Within<W: Typekin, Token>: Seal<W, Token> {
+      fn make(self) -> W;
+  }
+  pub trait Rescale<W: Typekin, Token> {
+      fn make(self) -> W;
+  }
+  ```
+
+- **The token is the seal.** Each protocol declares a zero-sized `Token` in the item's `const _` scope (ADR 0024) and
+  names it in every impl (`impl rt::Make<Percent, Token> for u16 {}`). The orphan rule accepts an impl of a runtime
+  trait for a foreign type in any crate once a local type is among its parameters: without the token, a downstream crate
+  could add `impl rt::Math<Percent> for Theirs` and take part in `Percent`'s operators. Nothing outside the scope can
+  name the token, so nothing else implements these traits for the target or bounds on them. A bitflag's root protocol
+  has its own token, since the same primitive can be a friend of the enum and of its value type (ADR 0028).
+
+- **Default bodies.** A friend's `TryMake` and `Make` impls are empty: the defaults validate through `try_construct`.
+  Where construction differs, the impl overrides with the inline body: a `typekin` friend's implied checks (ADR 0025).
+  `Within` (`_within`, ADR 0026) and `Rescale` (`_rescaled`, ADR 0027) build without validation and have no default.
+
+- **`make` only where `of` is.** Friends implement `Make` only where `of` takes them. Under the `checked` profile they
+  implement `TryMake` alone, so the type has no runtime `make` that could panic (ADR 0008), and `of` takes `Within`
+  friends through `rt::Within` (ADR 0024).
+
+- Integral (every profile), float, bitflag value types, text (whose `TextMake` the traits replace), and duration
+  implement them. `of<T: rt::Make<W, Token>>` and `try_of<T: rt::TryMake<W, Token>>` stay inherent `const fn`s, and the
+  comparisons with `Rel` friends stay generated `core` impls bounded on `R: rt::Seal<W, Token> + Copy` (ADR 0020).
+  Standalone `friends` has no runtime.
+
+### Operators
+
+- **Dispatch.** Each binary operator of `OPS` with an operand has a runtime trait with the wrapper as `Self` and the
+  right-hand type as a parameter (ADR 0020, ADR 0021), and one runtime impl that holds the body:
+
+  ``` rust
+  pub trait AddRhs<Rhs, Token> {
+      type Output;
+      fn add(self, rhs: Rhs) -> Self::Output;
+      type Value;
+      fn checked_add(self, rhs: Rhs) -> Option<Self::Value>;
+  }
+  pub trait AddSlot<Rhs, Token>: Aspects {}
+  impl<W, R, Token> AddRhs<R, Token> for W
+  where
+      W: AddSlot<R, Token>,
+      R: Seal<W, Token>,
+  {
+      type Output = <W::Level as Level<W>>::Out<<W::Produce as Produce<W>>::Out>;
+      type Value = <W::Produce as Produce<W>>::Out;
+      // `self.raw()` and `rhs.conversion()`, combined by `W::Arith`, finished by `W::Level` and `W::Produce`
+  }
+  ```
+
+  A slot opts in with an empty marker: `impl rt::AddSlot<W, Token> for W {}` for the same type (the wrapper is its own
+  seal, ADR 0024) and `impl<T: rt::Math<W, Token>> rt::AddSlot<T, Token> for W {}` for every friend holding the
+  capability. The inline shape moved into the runtime, `impl<T> rt::AddRhs<W> for T`, is rejected by the orphan rule
+  (E0210: the uncovered `T` comes before the local `W`); `impl<T> rt::AddSlot<T, Token> for W` is accepted.
+
+- **Aspects** say how a type computes, per type and never per profile:
+
+  ``` rust
+  pub trait Aspects: Typekin {
+      type Arith: Arith<Self>;     // how the raw values combine
+      type Level: Level<Self>;     // what a failure becomes
+      type Produce: Produce<Self>; // what the result is produced as
+  }
+  ```
+
+  - `Arith` mirrors `Arithmetic` (ADR 0014): `Primitive`; `Wrapping` (both wrapping variants: the runtime reads `raw()`
+    and never sees `Wrapping` storage); `Sequential` (`Arithmetic::Checked`, failing with `MESSAGE_OVERFLOW`);
+    `Saturating` (clamped to the wrapper's `Saturation` constants `FLOOR` and `CEILING`, the accepted domain's hull at
+    each pointer width, ADR 0016); and `Float` (the operator itself). Each implements, per operator, the operator
+    without `checked` (`add`), the operator under `checked` (`try_add`, `None` where there is no result), and the
+    checked form (`checked_add`, ADR 0021), which is `try_add` except that `Saturating` keeps core's checked arithmetic
+    there (ADR 0016). The bitwise operators combine without an arithmetic.
+  - `Level`: `Panics` (`Out<T> = T`; a failure panics with `MESSAGE_RESULT`, or `MESSAGE_OVERFLOW` for `Sequential`'s)
+    or `Reports` (the `checked` profile, ADR 0008: `Out<T> = Result<T, W::OpError>`, the wrapper's `Reported` impl
+    mapping the `Option<Raw>` as `_or_err` does, to itself or to the `error = Name` enum, ADR 0007).
+  - `Produce` (ADR 0020): `Validated` (`Self`, through `try_construct`), `RawResult` (`produce = P`), or a zero-sized
+    type the expansion declares, whose impl calls the `produce` callback.
+
+- **Unary operators and shifts by a raw amount** have one right-hand type and need no dispatch: their bodies are the
+  defaults of `Unary<Token>` (`neg`, `not`) and `Shift<Token>` (`shl`, `shr`, `checked_shl`, `checked_shr`) over the
+  same aspects.
+
+- **Domain-dependent bodies override.** A slot whose computation the domain decides beyond the aspects (a closure
+  proof's `_proven` and `check_free`, ADR 0005; U3's `unchecked_*`, ADR 0011; a structural `Neg` proof; a saturating
+  division whose divisor's domain excludes 0, ADR 0016) implements its runtime trait with the inline body instead of the
+  marker. Only the expansion can implement `{Op}Slot<_, Token>` for its wrapper, so rustc proves the override and the
+  runtime's impl apart.
+
+- **One computation.** The runtime's arithmetic bodies are rendered (`rt/render/ops.rs`) from `compute.rs`'s
+  per-arithmetic functions, which `Maker::compute` calls as well (ADR 0020), so inline and runtime operators compute
+  alike.
+
+- **Overflow checks stay the consumer's.** The arithmetic goes through core's operator traits (`core::ops::Add` …,
+  `[const]` in the nightly module), whose impls inherit overflow checks from the crate that instantiates them
+  (`#[rustc_inherit_overflow_checks]`), as the inline expansion's `+` does (ADR 0009). A `+` on a concrete primitive
+  inside `typekin-rt` would follow `typekin-rt`'s own `overflow-checks` instead.
+
+- **Stays generated:** every `core::ops` impl, one per right-hand type (ADR 0020), and its assignment, each forwarding
+  to the runtime trait in one call; the inherent `checked_{op}<T>`, whose bound names the token; `Step`.
+
+- The protocol and operator traits are not in the prelude. Calling one through an explicit import is the operator or
+  constructor it backs; the token keeps it from being implemented or named in a bound.
 
 ### Proof engines
 
@@ -202,7 +343,7 @@ pub trait Construct: Typekin {
   `FlagEnumNonConst` holds `iter`, `iter_values`, and `iter_defined_names`.
 - `FlagSet` (`Typekin<Raw: num::Int> + Copy`) requires `type Flag` and `const ALL` (the variants' union) and has the set
   algebra, known and unknown bits, `from_name`, and `into_flag` as defaults, building through `try_construct` and
-  panicking with `MESSAGES.value`; `FlagSetNonConst` holds the iterators and `contains`. The primitive layer has
+  panicking with `MESSAGE_VALUE`; `FlagSetNonConst` holds the iterators and `contains`. The primitive layer has
   `bit_and`, `bit_or`, `bit_xor`, `bit_not`, `from_hex_bits`, and `unsigned_bits`, since operator traits are not `const`
   on primitives in generic code.
 - `rt::flags` holds the text grammar (`format`, `parse`, `Rejection`), which `Display`, `FromStr`, and Serde call, and
@@ -212,8 +353,8 @@ pub trait Construct: Typekin {
 - Under `rt` the value type is declared with the enum's visibility (re-anchored for the hidden module, ADR 0013), not
   `pub`, since `FlagSet::Flag` names the enum in a public impl. The iterators and `contains` are no `const` methods. The
   non-const traits carry no where clauses, so each alone suffices as a generic bound.
-- Stay generated (ADR 0028): the variant constants, the enum's operators, comparisons, `Not`, `Display`, the friend
-  protocol, Serde, and the literal macro.
+- Stay generated (ADR 0028): the variant constants, the enum's operators, comparisons, `Not`, `Display`, Serde, and the
+  literal macro. The root's friend protocol is the runtime's (above), with the root's own token.
 
 ### Packed records
 
@@ -235,7 +376,7 @@ pub trait Construct: Typekin {
   - `serialize_flag`, `deserialize_flag`, `serialize_flags`, `deserialize_flags` with `FlagRepr` (`Auto`, `Name`,
     `Value`): bitflags.
   - `serialize_text`: text of every owner, without `alloc`.
-- A rejection reads as the inline impls' (ADR 0037), from the `MESSAGES` rows `value`, `syntax`, and `hex_digit`.
+- A rejection reads as the inline impls' (ADR 0037), from `MESSAGE_VALUE`, `MESSAGE_SYNTAX`, and `MESSAGE_HEX_DIGIT`.
 - Stay generated: a text's `Deserialize`, which validates the `String` before giving it to `try_construct` (whose error
   does not carry it), and a duration's `{type}_serde` module for plain `Duration` fields.
 
@@ -281,12 +422,12 @@ pub trait Bounded: Typekin {
 ### Generated runtime code
 
 What the runtime holds per table row (the `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`, and `CORE_ASCII` rows,
-`RUNTIME_FAILURES`, the engines, the bitflag and text tables) is rendered from the macros' own tables by `rt/render/`
-and checked in as `typekin-rt/src/zz_gen_*.rs`. The unit test `t_rt_gen.rs` renders them again and compares token
-streams (formatting and trailing commas aside); `just rt-gen` empties and rewrites them, since the runtime must compile
-before the test that writes it can run. A row added without regenerating fails the test instead of silently dropping a
-method from `rt` types. The prelude is generated with the traits, so the hand-written crate root names no generated
-item. The generated modules are never edited by hand.
+`RUNTIME_FAILURES`, the `OPS` rows and the `Arithmetic` variants, the engines, the bitflag and text tables) is rendered
+from the macros' own tables by `rt/render/` and checked in as `typekin-rt/src/zz_gen_*.rs`. The unit test `t_rt_gen.rs`
+renders them again and compares token streams (formatting and trailing commas aside); `just rt-gen` empties and rewrites
+them, since the runtime must compile before the test that writes it can run. A row added without regenerating fails the
+test instead of silently dropping a method from `rt` types. The prelude is generated with the traits, so the
+hand-written crate root names no generated item. The generated modules are never edited by hand.
 
 ### The primitive layer (`typekin::rt::num`)
 
@@ -302,6 +443,9 @@ item. The generated modules are never edited by hand.
 - Forwards call `(&self).name(..)`: method lookup then finds the primitive's own function whether it takes `self` or
   `&self`, where `self.name(..)` would find the trait's own method first.
 - The layer's functions are non-generic and `#[inline(always)]`: rustc compiles them only where they are used.
+- The layer has no arithmetic operator of its own: generic code adds, subtracts, multiplies, divides, and negates
+  through core's operator traits, so overflow checks follow the consumer (Operators, above). The bitwise operators keep
+  `bit_and`, `bit_or`, `bit_xor`, and `bit_not` (Bitflags, above).
 
 ### Features
 
@@ -353,12 +497,55 @@ already built (rustc 1.102.0-nightly 2026-11-29, x86-64 Linux, 32 threads); the 
 - The gain grows with what moves: the measured crate moves only the forwards, the conversions, and the counter, and
   `sequential`, `circular`, `delta`, and `point` have no `core_int`.
 
+### Operators and protocols
+
+`typekin-macros/examples/my_u32_with_rt_exp.rs` (1876 lines; one `u32` wrapper with primitive and callback friends) held
+113 lines of protocol and `{Op}Rhs` declarations, about 95 lines of protocol impls, and about 790 lines of `{Op}Rhs`
+impls with their `core::ops` forwards, about 400 of which are the forwards, which stay.
+
+Three throwaway prototypes (rustc 1.102.0-nightly `e25a27c` 2026-12-10, LLVM 23.1.7, x86-64 Linux; a runtime crate and a
+consumer crate each; nothing in the repository reproduces them):
+
+- **Typing.** The dispatch with the wrapper as `Self` passed the orphan rule; a runtime impl over a marker beside an
+  expansion's override with another `Output` passed coherence; `Level::Out<T>` carried `Self`,
+  `Result<Self, Option<Raw>>`, and the raw result; `const` items evaluated a `Reports` sum (`Err(Some(110))`) and a
+  `Saturating` one (`Sat(100)`); `Make` and `TryMake` compiled as `const trait`s. The protocol, the token, and an
+  override compiled on stable as plain traits.
+- **Assembly.** `+` for each arithmetic and level, with the same type and a `u16` friend on the right, against the
+  inline expansion's shape (`Add<R>` → `{Op}Rhs` → body → `_or_panic`), at opt-levels 0, 1, 2, 3, s, and z with overflow
+  checks off and on, compared per function with labels and symbols normalized (and `-Zmerge-functions=disabled`, which
+  only kept the throwaway's identical probes apart):
+  - At 1, 2, 3, s, and z no call but a panic remained, except one: at z with overflow checks on, core's
+    `<u32 as Add>::add` stayed a call (it is `#[inline]`, not `#[inline(always)]`).
+  - `Wrapping` and `Saturating` matched at every level from 1, and so did `Primitive` with checks off; with checks on
+    the instructions matched and the cold panic blocks were ordered differently.
+  - `Sequential` and `Reports` differed in instruction selection with equal counts, except `Reports` at 2 and 3: 10
+    instructions against 13. Two causes. The validation's shape: a `match` on `try_construct` reversed a range test
+    against `if valid { return … }`; with the same shape on both sides `Sequential` matched at 1, s, and z. And rustc's
+    MIR inliner, which runs only at opt-levels 2 and 3 without incremental compilation, costs `#[inline(always)]`
+    callees as well, charges 25 for every call it cannot resolve in a generic body, and inlines below a threshold of 30
+    into an `#[inline(always)]` forwarder and of 50 or 100 elsewhere (rust-lang/rust at `e25a27c`,
+    `compiler/rustc_mir_transform/src/inline.rs` lines 53–58, 369–375, and 438–441;
+    `compiler/rustc_mir_transform/src/cost_checker.rs` line 7). The runtime's generic bodies exceed it and reach LLVM
+    uninlined, where the inline expansion's are inlined first; with `-Zinline-mir=no`, or both thresholds at 10000, the
+    differences at 2 and 3 vanished.
+  - At 0 LLVM's always-inliner removed every layer but nothing cleaned up: the runtime's probes had about twice the
+    instructions (`Sequential` 114 against 59), and reading one field of the former `MESSAGES` struct copied the struct
+    with `memcpy`.
+- **Overflow checks.** With `+` through `core::ops::Add` the consumer's setting decided (consumer on, runtime off: the
+  overflow panicked; consumer off, runtime on: it wrapped). A `+` on `u32` written in the runtime followed the runtime's
+  setting: with the consumer's checks on and the runtime's off, the overflow panic was gone.
+  `#[rustc_inherit_overflow_checks]` on that method restored the consumer's setting and stayed inlined at z.
+
 ## Rejected alternatives
 
 - **A hidden `#[doc(hidden)] fn __or_panic`** as the runtime's panicking hook: the runtime's requirements are public
   API, not internals.
-- **A required `fn panic_invalid(Failure) -> !`**: a function per type where data (`MESSAGES`) suffices, and not usable
-  in `const` on stable.
+- **A required `fn panic_invalid(Failure) -> !`**: a function per type where data (the message constants) suffices, and
+  not usable in `const` on stable.
+- **`const MESSAGES: Messages`, one struct of the messages.** Implemented first and replaced: reading one field of a
+  struct constant materializes the struct, which an unoptimized build does with a `memcpy` in every function that can
+  panic (see Evidence).
 - **`panic!("{}", msg)`, `Result::expect`, or `unwrap` in the runtime**: the first keeps a `Display` argument at every
   call site, the others carry the value (ADR 0007).
 - **A hand-written runtime, or `macro_rules!` in it**: two copies of every table, or macros written only to cut
@@ -366,9 +553,26 @@ already built (rustc 1.102.0-nightly 2026-11-29, x86-64 Linux, 32 threads); the 
 - **Generating the runtime in a build script**: the tables live in a proc-macro crate, which exports nothing else, and a
   build script adds to every user's build.
 - **Traits per profile**: profiles are flag presets, and root `with`/`without` moves single groups; the profile traits
-  are blanket marker traits over the group traits instead.
-- **A runtime `impl<T> {Op}Rhs<W> for T` operator dispatch**: breaks the orphan rule; operators stay concrete generated
-  impls (ADR 0020).
+  are blanket marker traits over the group traits instead. The operator aspects are no profiles: one type per
+  `Arithmetic`, which several profiles select (`sequential` and `counter` both `Sequential`), per level, and per output.
+- **The inline dispatch moved into the runtime** (`impl<T: Math + Seal> rt::{Op}Rhs<W> for T`, the right-hand type as
+  `Self`): the orphan rule rejects it in the consumer's crate (E0210, the uncovered `T` comes before the local `W`). The
+  wrapper is `Self` instead.
+- **Runtime protocol and operator traits without a token.** The orphan rule accepts `impl rt::Math<W> for Theirs` and
+  `impl rt::AddRhs<Theirs> for W` in any crate (a local type among the parameters, no uncovered parameter before it),
+  which would add friends to another crate's type and extend its `checked_{op}`.
+- **The seal trait as the token.** A generic parameter is a type; the token is a zero-sized type, and the seal stays a
+  trait (`rt::Seal<W, Token>`).
+- **Runtime operator bodies with a fixed `Self` output** (the first prototype). A default body cannot build an
+  associated `Output`, which the `checked` profile and `produce` change; overrides would have kept the inline bodies of
+  every `checked` type and every `produce`. The level and produce aspects carry the output instead.
+- **A concrete `+` in the primitive layer** (`Int::plain_add`, `#[inline(always)]`). Inlined at every opt-level, but
+  rustc decides overflow checks in the crate that holds the `+`, so `typekin-rt`'s setting would replace the consumer's
+  (see Evidence). `#[rustc_inherit_overflow_checks]` fixes that, but it is an internal attribute (`rustc_attrs`) the
+  stable module cannot use; correctness on both modules wins over the call that core's `#[inline]` impl can leave at
+  opt-level z.
+- **The inherent `checked_{op}<T>` as runtime trait methods.** They are one call each and part of the inherent API (ADR
+  0021); as trait methods they would need an import, and their bound names the private token anyway.
 - **Moving NaN-free `Eq`, `Ord`, and `Hash` into the runtime**: their bodies are a comparison or two, as `Debug`'s and
   the integers' are, so a forward gains nothing.
 - **`Text` requiring `as_string(&self) -> &String`, behind the `alloc` feature**: implemented first; `Box<str>`,
@@ -377,7 +581,7 @@ already built (rustc 1.102.0-nightly 2026-11-29, x86-64 Linux, 32 threads); the 
 - **A runtime `Add<&str>` for text** (with a `text_add` message row): the inline body is kept, so no message row is
   needed.
 - **Runtime bodies for duration operators**: their inline bodies are already a call.
-- **Index prechecks in `TextEdit` with typekin's message** (a `text_index` row in `MESSAGES`, switched by an associated
+- **Index prechecks in `TextEdit` with typekin's message** (a `MESSAGE_TEXT_INDEX` constant, switched by an associated
   `const STRICT`): they belonged to an enforcement level that prechecked rustc's and `String`'s failures, which ADR 0009
   rejects; `String`'s own panic already names the failure.
 - **A `const` hex codec, `HexBytes` as `const trait`, `const` bitflag iterators and `contains`**: the inline versions
@@ -401,7 +605,15 @@ already built (rustc 1.102.0-nightly 2026-11-29, x86-64 Linux, 32 threads); the 
   against the same.
 - Profile marker traits keep the profile's name; lossless `into_*` stay generated; every `rt` type has every `checked_*`
   twin of a moved group.
-- A hand-written type can join generic code over the runtime by implementing `Typekin` (and `Text`, `TextString`, …)
-  with the same promises the generated impls keep.
+- The runtime's traits are implemented by generated code only; generic code bounds on the base, group, profile, and
+  `Bounded` traits.
 - Every runtime change is a table change in `typekin-macros` followed by `just rt-gen`; the e2e `fx_rt*` modules check
   the same behavior with and without `rt` (ADR 0039).
+- Under `rt` a type's protocol and operator code is empty impls, markers, and one-call `core::ops` forwards; a body
+  stays in the expansion only where the domain decides it.
+- The friend protocol and the operators have two emission paths: inline declarations and bodies, or runtime impls and
+  markers.
+- An `rt` operator passes four inlined layers (the `core::ops` impl, `{Op}Rhs`, `Arith`, the primitive). Optimized it is
+  erased, but rustc's MIR inliner leaves the runtime's generic bodies to LLVM at opt-levels 2 and 3, so a pair can
+  differ from the raw code in instruction selection without being longer (ADR 0040); unoptimized it has about twice the
+  inline expansion's instructions; at opt-level z with overflow checks on, core's `Add::add` can stay a call.

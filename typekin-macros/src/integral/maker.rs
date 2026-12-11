@@ -44,7 +44,6 @@ use crate::integral::conv::{
     OperatorOutput,
     Produce,
 };
-use crate::integral::items::CLAMP_VIOLATED;
 use crate::integral::profile::Slot;
 use crate::integral::proof::{
     ProofMemo,
@@ -58,6 +57,7 @@ use crate::zmachinery::zz_friend::{
 };
 use crate::zmachinery::zz_hide::Envelope;
 use crate::zmachinery::zz_lib::{
+    CLAMP_VIOLATED,
     Check,
     Failure,
     FnAttrs,

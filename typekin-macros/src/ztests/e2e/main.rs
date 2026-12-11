@@ -146,6 +146,8 @@ mod test_version;
 mod test_within;
 
 #[cfg(feature = "default")]
+mod test_asm_layout;
+#[cfg(feature = "default")]
 mod test_compile_fail;
 #[cfg(feature = "default")]
 mod test_compile_pass;
