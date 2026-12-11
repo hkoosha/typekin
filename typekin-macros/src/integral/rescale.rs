@@ -17,10 +17,8 @@ use quote::quote;
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
 
-use crate::integral::cfg::{
-    IntegralName,
-    Round,
-};
+use crate::integral::cfg::Round;
+use crate::integral::flags::IntegralName;
 use crate::integral::maker::Maker;
 use crate::integral::within::per_width_const;
 use crate::zmachinery::rt::engines::RESCALE;

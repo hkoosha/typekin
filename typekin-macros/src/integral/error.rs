@@ -11,7 +11,7 @@ use quote::quote;
 use syn::Visibility;
 use syn::ext::IdentExt as _;
 
-use crate::integral::cfg::{
+use crate::integral::flags::{
     IntegralFlag,
     IntegralName,
 };

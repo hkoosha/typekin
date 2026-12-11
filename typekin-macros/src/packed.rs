@@ -51,13 +51,13 @@ use crate::domain::within::{
     emit_messages,
 };
 use crate::domain::within_const::__TYPEKIN_WITHIN_BUDGET;
-use crate::integral::cfg::{
+use crate::integral::cfg::NonZeroPolicy;
+use crate::integral::flags::{
     IntegralFlag,
     IntegralFlags,
     IntegralName,
-    NonZeroPolicy,
 };
-use crate::integral::maker::StoragePlan;
+use crate::integral::storage::StoragePlan;
 use crate::zmachinery::rt::engines::WITHIN;
 use crate::zmachinery::zz_flags::{
     Flag,

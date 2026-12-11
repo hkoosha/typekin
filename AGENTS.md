@@ -44,9 +44,11 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `src/lib.rs`: proc-macro entry points.
 - `src/{bitflag,packed,duration,bytes,friendship}.rs`, `src/integral/`, and `src/text/`: parsing and emission for each
   macro family.
-- `src/integral/`: `maker.rs` holds the integral entry (`ekran`, `ekran_with`), the target and storage model, and the
-  emitter orchestration; its siblings hold the rest: `cfg.rs` (configuration, the wrapper-wide settings `WrapperWide`,
-  flags, resolution, the slot builder, and `translate`), `compute.rs` (`Maker::compute`: the one writer of an
+- `src/integral/`: `maker.rs` holds the integral entry (`ekran`, `ekran_with`), the target model, and the emitter
+  orchestration; its siblings hold the rest: `cfg.rs` (configuration, the wrapper-wide settings `WrapperWide`,
+  resolution, the slot builder, and `translate`), `flags.rs` (`IntegralFlag` with its `FlagRow` table and `IntegralName`
+  with its names table), `storage.rs` (the value field's storage: `Base`, `Niche`, `StoragePlan`, the one path that
+  reads or writes it, and the `impl Cfg` methods that settle it), `compute.rs` (`Maker::compute`: the one writer of an
   operation's computation), `friend.rs` (friend protocol and operator dispatch), `impls.rs` (trait and operator impls),
   `items.rs` (inherent items), `forward.rs` (the emitter of the `core` forwards, integer and float, from their rows),
   `proof.rs` (closure-proof use and `prove`), `error.rs` (the error types of `error = Name`), `within.rs` (`Within`
@@ -56,11 +58,12 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `Sum`/`Product`, `make_clamped`), `profile.rs` and `conv.rs` (the integral profile table `ProfileKind` and `PROFILES`,
   and operator-output conversion), and `cast.rs` (the bodies of the fallible `try_into_*` conversions: round trip, sign,
   `2^bits` bounds per pointer width; the integral wrappers and the runtime's `TryIntoPrim` share them).
-- `src/text/`: `maker.rs` holds the text entry (`ekran`), its configuration, and its emitter (`TextMaker`);
-  `constraints.rs` its declarative constraints (their parsing, character sets, and emitted scan); `owner.rs` its owners,
-  `TextOwner`, with every capability that differs between them; and `methods.rs` its methods as one table (`TextSite`),
-  in groups (`TextGroup`: every owner's reads, a `String`'s reads, its edits): the inline forwards and the runtime's
-  `Text`, `TextString`, and `TextEdit` defaults are instances of it.
+- `src/text/`: `maker.rs` holds the text entry (`ekran`) and its emitter (`TextMaker`); `cfg.rs` its configuration
+  (`TextFlag`, callbacks, `TextValidation`, `Cfg`, `TextName`); `constraints.rs` its declarative constraints (their
+  parsing, character sets, and emitted scan); `owner.rs` its owners, `TextOwner`, with every capability that differs
+  between them; and `methods.rs` its methods as one table (`TextSite`), in groups (`TextGroup`: every owner's reads, a
+  `String`'s reads, its edits): the inline forwards and the runtime's `Text`, `TextString`, and `TextEdit` defaults are
+  instances of it.
 - `src/packed.rs`: the packed record: field windows, the `{Type}Values` struct and accessors, the validation callback it
   hands `integral::maker::ekran_with`, and the fit and `non_zero` proofs.
 - `src/marker_tree.rs`: standalone and embedded marker-tree generation.
@@ -831,10 +834,10 @@ Test behavior at the layer where it is observable:
   `#[inline(always)]` paths, which other cases in the same crate cannot inline differently: `alwaysinline` ignores
   caller count and cost, so how widely an `#[inline(always)]` helper is shared does not matter, and inline items are
   copied into every codegen unit that uses them, so how the crate is split does not block inlining. A non-inline callee
-  shared across cases (core's `Option::expect` behind the runtime's `fail`) can still be specialized differently
-  batched than alone; it changes both probes of a raw/wrapped pair alike, which `xscript/asm_layout/check.py` reports as
-  known. LLVM can still merge identical probes of different cases into an alias or a jump, so each case declares its own
-  types and gives its probes distinct bodies; merging is not disabled with compiler flags. Panic locations, anonymous
+  shared across cases (core's `Option::expect` behind the runtime's `fail`) can still be specialized differently batched
+  than alone; it changes both probes of a raw/wrapped pair alike, which `xscript/asm_layout/check.py` reports as known.
+  LLVM can still merge identical probes of different cases into an alias or a jump, so each case declares its own types
+  and gives its probes distinct bodies; merging is not disabled with compiler flags. Panic locations, anonymous
   constants, and local labels are numbered across the whole crate, so the comparison normalizes labels and relocations.
   Effects within one case, such as instruction selection changing below opt-level 2 or the extra `#[inline(always)]`
   layer of checked float conversions, look the same batched or not. The exception is LLVM's machine outliner, on by

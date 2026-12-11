@@ -4,7 +4,7 @@
 - Date: 2026-11-04 (revised 2026-12-10)
 - Related: `typekin-macros/src/zmachinery/zz_flags.rs` (`Flag`, `Flag::of`, `FlagRow`, `FlagRow::preset_on`,
   `FlagRow::preset_off`, `FlagSettings::parse`), `typekin-macros/src/zmachinery/zz_lib.rs` (`Form`, `check_attributes`,
-  `ItemAttr`, `take_derive`, `derive_attr`, `repr_transparent`), `typekin-macros/src/integral/cfg.rs`
+  `ItemAttr`, `take_derive`, `derive_attr`, `repr_transparent`), `typekin-macros/src/integral/flags.rs`
   (`IntegralFlag::ROWS`, `INT_ONLY_FLAGS`, `FALLIBLE_CONVERSIONS`, `NOMINAL_OFF`),
   `typekin-macros/src/integral/maker.rs` (`ITEM_ATTRS`), `typekin-macros/src/integral/forward.rs` (`make_forwards`),
   `typekin-macros/src/integral/impls.rs` (`operator_checked_forms`, `make_cast_impls`),

@@ -2,13 +2,13 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-10)
-- Related: `typekin-macros/src/text/maker.rs` (`TextMaker`, `TextValidation`, `TextFlag`, `check_default`,
-  `make_default`, `make_default_or_panic`, `make_typekin_source`), `typekin-macros/src/text/methods.rs` (`TextSite`),
-  `typekin-macros/src/zmachinery/zz_lib.rs` (`take_derive`), `typekin-macros/src/lib.rs` (`text` docs),
-  `typekin-macros/examples/my_text.rs`, `typekin-macros/src/ztests/e2e/test_text.rs`,
-  `typekin-macros/src/ztests/e2e/test_panic_location.rs`, PHILOSOPHY.md ("Ownership Is Part of the Capability Model");
-  ADR 0002, ADR 0007, ADR 0009, ADR 0010, ADR 0011, ADR 0018, ADR 0019, ADR 0022, ADR 0024, ADR 0025, ADR 0031, ADR
-  0032, ADR 0033, ADR 0034, ADR 0038
+- Related: `typekin-macros/src/text/maker.rs` (`TextMaker`, `make_default`, `make_default_or_panic`,
+  `make_typekin_source`), `typekin-macros/src/text/cfg.rs` (`TextValidation`, `TextFlag`, `check_default`),
+  `typekin-macros/src/text/methods.rs` (`TextSite`), `typekin-macros/src/zmachinery/zz_lib.rs` (`take_derive`),
+  `typekin-macros/src/lib.rs` (`text` docs), `typekin-macros/examples/my_text.rs`,
+  `typekin-macros/src/ztests/e2e/test_text.rs`, `typekin-macros/src/ztests/e2e/test_panic_location.rs`, PHILOSOPHY.md
+  ("Ownership Is Part of the Capability Model"); ADR 0002, ADR 0007, ADR 0009, ADR 0010, ADR 0011, ADR 0018, ADR 0019,
+  ADR 0022, ADR 0024, ADR 0025, ADR 0031, ADR 0032, ADR 0033, ADR 0034, ADR 0038
 
 ## Context
 

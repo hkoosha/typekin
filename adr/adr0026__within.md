@@ -6,7 +6,7 @@
   `within_table`, `plan_within`, `within_proof_body`, `make_within`), `typekin-macros/src/domain/within.rs` (`Form`,
   `Opaque`, `ResolvedDomain::values`, `MAX_MODULUS`, `MAX_EVALUATIONS`, `MAX_PIECES`),
   `typekin-macros/src/domain/within_const.rs` (`__typekin_within_subset`, `__TYPEKIN_WITHIN_BUDGET`),
-  `typekin-macros/src/integral/cfg.rs` (`IntegralName::WithinRaw`, `WithinForm`, `WithinNoForm`, `WithinTable`,
+  `typekin-macros/src/integral/flags.rs` (`IntegralName::WithinRaw`, `WithinForm`, `WithinNoForm`, `WithinTable`,
   `WithinReadFn`), `typekin-macros/src/zmachinery/zz_friend.rs` (`Capability::Within`, `check_within`),
   `typekin-macros/examples/my_within.rs`; ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0010, ADR 0011, ADR 0012, ADR
   0014, ADR 0017, ADR 0018, ADR 0024, ADR 0025, ADR 0027, ADR 0028, ADR 0029, ADR 0038, ADR 0040

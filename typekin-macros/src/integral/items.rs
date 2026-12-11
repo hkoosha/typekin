@@ -13,12 +13,14 @@ use syn::LitInt;
 use crate::domain::within::Opaque;
 use crate::integral::cast;
 use crate::integral::cfg::{
-    IntegralFlag,
-    IntegralName,
     Translation,
     translate,
 };
 use crate::integral::compute::OpRef;
+use crate::integral::flags::{
+    IntegralFlag,
+    IntegralName,
+};
 use crate::integral::forward::Site;
 use crate::integral::maker::Maker;
 use crate::zmachinery::rt::base::DomainConsts;

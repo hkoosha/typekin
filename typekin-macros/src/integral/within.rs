@@ -33,7 +33,7 @@ use crate::domain::within_const::{
     __TypekinWithin,
     __TypekinWithinText,
 };
-use crate::integral::cfg::IntegralName;
+use crate::integral::flags::IntegralName;
 use crate::integral::maker::Maker;
 use crate::zmachinery::rt::engines::WITHIN;
 use crate::zmachinery::zz_friend::{

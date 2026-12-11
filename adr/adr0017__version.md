@@ -4,8 +4,8 @@
 - Date: 2026-11-29 (revised 2026-12-10)
 - Related: `typekin-macros/src/lib.rs` (`version`), `typekin-macros/src/integral/profile.rs` (`ProfileKind::Version`,
   `ProfileSpec::entry_only`), `typekin-macros/src/integral/cfg.rs` (`VersionCfg`, `Cfg::settle_version`,
-  `Cfg::check_version`, `IntegralFlag::ARITHMETIC`, `IntegralFlag::COUNTER`), `typekin-macros/src/integral/items.rs`
-  (`make_version`), `typekin-macros/src/integral/error.rs` (`unsupported_error`),
+  `Cfg::check_version`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::ARITHMETIC`, `IntegralFlag::COUNTER`),
+  `typekin-macros/src/integral/items.rs` (`make_version`), `typekin-macros/src/integral/error.rs` (`unsupported_error`),
   `typekin-macros/src/zmachinery/zz_lib.rs` (`Key::Supported`, `Key::Current`, `Site::Version`, `Failure::Version`,
   `Messages::with_supported`), `typekin-macros/src/domain/int.rs` (`Domain::resolve_as`, `Const::int_values`),
   `typekin-macros/examples/my_version.rs`, `typekin-macros/src/ztests/e2e/test_version.rs`; ADR 0002, ADR 0003, ADR

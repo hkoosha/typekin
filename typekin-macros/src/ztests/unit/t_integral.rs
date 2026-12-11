@@ -9,11 +9,11 @@ mod tests {
 
     use crate::integral::cfg::Cfg;
     use crate::integral::maker::{
-        StoragePlan,
         ekran,
         ekran_with,
     };
     use crate::integral::profile::ProfileKind;
+    use crate::integral::storage::StoragePlan;
     use crate::zmachinery::zz_lib::{
         Konst,
         Konsts,

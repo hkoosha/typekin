@@ -4,10 +4,10 @@
 - Date: 2026-11-04 (revised 2026-12-11)
 - Related: `typekin-macros/src/zmachinery/zz_values.rs` (`OpSpec`, `OPS`), `typekin-macros/src/integral/profile.rs`
   (`RhsKind`, `Slot`), `typekin-macros/src/integral/cfg.rs` (`settle_slots`, `Level::slot`, `translate`,
-  `settle_panic_at`, `IntegralFlag::Assign`, `IntegralFlag::of_op`), `typekin-macros/src/integral/compute.rs`
-  (`Maker::compute`, `Body`), `typekin-macros/src/integral/maker.rs` (`Maker::construction`),
-  `typekin-macros/src/integral/conv.rs` (`Produce`), `typekin-macros/src/integral/friend.rs` (`rhs_impl`,
-  `rhs_operator_impls`, `rhs_assign_impls`), `typekin-macros/src/integral/impls.rs` (`make_operator`,
+  `settle_panic_at`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Assign`, `IntegralFlag::of_op`),
+  `typekin-macros/src/integral/compute.rs` (`Maker::compute`, `Body`), `typekin-macros/src/integral/maker.rs`
+  (`Maker::construction`), `typekin-macros/src/integral/conv.rs` (`Produce`), `typekin-macros/src/integral/friend.rs`
+  (`rhs_impl`, `rhs_operator_impls`, `rhs_assign_impls`), `typekin-macros/src/integral/impls.rs` (`make_operator`,
   `impl_rel_friends`), `typekin-macros/src/duration.rs` (`make_rel`), `typekin-macros/examples/my_tcp.rs`,
   `typekin-macros/src/ztests/e2e/test_integral_generic.rs` (`caller_operators`), `xscript/rhs_bench/bench.py`; ADR 0001,
   ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0012, ADR 0013, ADR 0014, ADR 0015, ADR 0017, ADR 0018, ADR 0019, ADR

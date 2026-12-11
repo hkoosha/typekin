@@ -9,8 +9,6 @@ use quote::{
 use syn::parse_quote;
 
 use crate::integral::cfg::{
-    IntegralFlag,
-    IntegralName,
     Translation,
     translate,
 };
@@ -18,6 +16,10 @@ use crate::integral::compute::{
     Body,
     OpRef,
     arithmetic_panics,
+};
+use crate::integral::flags::{
+    IntegralFlag,
+    IntegralName,
 };
 use crate::integral::forward::Site;
 use crate::integral::items::Miss;

@@ -21,7 +21,7 @@ use crate::domain::closure::{
     Rhs,
 };
 use crate::domain::int::ResolvedDomain;
-use crate::integral::cfg::IntegralFlag;
+use crate::integral::flags::IntegralFlag;
 use crate::integral::maker::Maker;
 use crate::integral::profile::{
     Arithmetic,

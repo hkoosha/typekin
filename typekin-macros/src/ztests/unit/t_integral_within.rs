@@ -137,7 +137,7 @@ mod diagnostics {
     #[test]
     fn text_friend_is_rejected() {
         let config = "friend = _(String) -> Within";
-        let this = syn::parse_str::<crate::text::maker::Cfg>(config);
+        let this = syn::parse_str::<crate::text::cfg::Cfg>(config);
         assert!(this.is_err(), "{config}");
 
         assert_eq!(this.unwrap_err().to_string(), "unknown text capability");

@@ -54,12 +54,12 @@ generated code, proof, or consumer needs `typekin-rt` without `with = rt`.
 pub trait Typekin: Sized {
     type Raw;
     type Error;
-    const MESSAGE_VALUE: &'static str;
-    const MESSAGE_RESULT: &'static str;
-    const MESSAGE_MAP: &'static str;
-    const MESSAGE_OVERFLOW: &'static str;
-    const MESSAGE_SYNTAX: &'static str;
-    const MESSAGE_HEX_DIGIT: &'static str;
+    const FAILURE_VALUE: &'static str;
+    const FAILURE_RESULT: &'static str;
+    const FAILURE_MAP: &'static str;
+    const FAILURE_OVERFLOW: &'static str;
+    const FAILURE_SYNTAX: &'static str;
+    const FAILURE_HEX_DIGIT: &'static str;
     fn try_construct(raw: Self::Raw) -> Result<Self, Self::Error>;
     fn raw(self) -> Self::Raw;
 }
@@ -84,11 +84,12 @@ pub trait Construct: Typekin {
 ### Messages
 
 - `Typekin` holds one `&'static str` constant per failure kind the runtime panics with (`RUNTIME_FAILURES`:
-  `MESSAGE_VALUE`, `MESSAGE_RESULT`, `MESSAGE_MAP`, `MESSAGE_OVERFLOW`, `MESSAGE_SYNTAX`, `MESSAGE_HEX_DIGIT`), each the
-  literal the inline code panics with (ADR 0007). A constant is a pointer and a length where it is used; a struct of
-  them is materialized whole where one field is read, which an unoptimized build does with a `memcpy` in every function
-  that can panic (see Evidence).
-- Runtime code panics with `option.expect(Self::MESSAGE_RESULT)` (and the other constants), written once as the
+  `FAILURE_VALUE`, `FAILURE_RESULT`, `FAILURE_MAP`, `FAILURE_OVERFLOW`, `FAILURE_SYNTAX`, `FAILURE_HEX_DIGIT`), each the
+  literal the inline code panics with (ADR 0007). Constants rather than one struct of them, for two reasons. A constant
+  is a pointer and a length where it is used; a struct is materialized whole where one field is read, which an
+  unoptimized build does with a `memcpy` in every function that can panic (see Evidence). And the runtime needs no
+  `Messages` type: each message is a plain `&'static str` that generic code names directly (`T::FAILURE_VALUE`).
+- Runtime code panics with `option.expect(Self::FAILURE_RESULT)` (and the other constants), written once as the
   runtime's `fail(message) -> !`. Core formats the `&str` once, in its cold `expect_failed`; the call site passes a
   pointer, a length, and a location to one call, as `panic!("literal")` does (x86-64, `-O`), so no `Display` argument
   stays in it (ADR 0007). `Option::expect` is `const` on stable and keeps `#[track_caller]`.
@@ -130,14 +131,14 @@ pub trait Construct: Typekin {
   `CoreInt`, `SignedCoreInt`, `UnsignedCoreInt`, `UnsignedCoreIntNonConst`, `CoreAscii`, `CoreAsciiNonConst`
   (`ROW_TRAITS` in `rt/rows.rs` names them beside the primitive traits). A default method binds each wrapped argument's
   raw value, calls the primitive trait, and validates every `Self` in the result through `try_construct`, failing with
-  `MESSAGE_RESULT`; a row with a generated checked form gets `checked_{name}` beside it, `None` where the primitive
+  `FAILURE_RESULT`; a row with a generated checked form gets `checked_{name}` beside it, `None` where the primitive
   function would panic (`is_zero`, `BITS`) or the result is invalid. Every `rt` type has every checked form, where an
   inline type has them only where they can fail (ADR 0021).
 - `TryIntoPrim` converts the raw value with `num::TryIntoPrim`; a wrapper overrides a target, at the pointer widths
   where its domain makes it lossless and the raw type does not, with the plain cast. `TryInto` impls call it and are as
   `const` as its impl. It replaces the `try_into_*` functions wherever `try_into` is on (`rt_conversions`; the flag
   holds `TryInto` and every `try_into_*`, ADR 0022); they never panic, so no other setting changes their bodies.
-- `Counter` holds `next`, `saturating_next`, and `checked_next`: `checked_add(1)` (failing with `MESSAGE_OVERFLOW`) and
+- `Counter` holds `next`, `saturating_next`, and `checked_next`: `checked_add(1)` (failing with `FAILURE_OVERFLOW`) and
   `try_construct`. A counter whose domain runs to the raw type's maximum overrides all three with its inline bodies. It
   replaces them wherever the `counter` profile brings them, always all three (ADR 0015).
 - A closed row (a closure proof, or a structural one, ADR 0005) overrides its method and its checked form with the
@@ -161,7 +162,7 @@ pub trait Construct: Typekin {
       fn try_make(self) -> Result<W, W::Error>; // default: `W::try_construct(self.conversion())`
   }
   pub trait Make<W: Typekin, Token>: TryMake<W, Token> {
-      fn make(self) -> W; // default: `try_construct`, else `fail(W::MESSAGE_VALUE)`
+      fn make(self) -> W; // default: `try_construct`, else `fail(W::FAILURE_VALUE)`
   }
   pub trait Math<W: Typekin, Token>: Seal<W, Token> {}
   pub trait Bit<W: Typekin, Token>: Seal<W, Token> {}
@@ -234,13 +235,13 @@ pub trait Construct: Typekin {
   ```
 
   - `Arith` mirrors `Arithmetic` (ADR 0014): `Primitive`; `Wrapping` (both wrapping variants: the runtime reads `raw()`
-    and never sees `Wrapping` storage); `Sequential` (`Arithmetic::Checked`, failing with `MESSAGE_OVERFLOW`);
+    and never sees `Wrapping` storage); `Sequential` (`Arithmetic::Checked`, failing with `FAILURE_OVERFLOW`);
     `Saturating` (clamped to the wrapper's `Saturation` constants `FLOOR` and `CEILING`, the accepted domain's hull at
     each pointer width, ADR 0016); and `Float` (the operator itself). Each implements, per operator, the operator
     without `checked` (`add`), the operator under `checked` (`try_add`, `None` where there is no result), and the
     checked form (`checked_add`, ADR 0021), which is `try_add` except that `Saturating` keeps core's checked arithmetic
     there (ADR 0016). The bitwise operators combine without an arithmetic.
-  - `Level`: `Panics` (`Out<T> = T`; a failure panics with `MESSAGE_RESULT`, or `MESSAGE_OVERFLOW` for `Sequential`'s)
+  - `Level`: `Panics` (`Out<T> = T`; a failure panics with `FAILURE_RESULT`, or `FAILURE_OVERFLOW` for `Sequential`'s)
     or `Reports` (the `checked` profile, ADR 0008: `Out<T> = Result<T, W::OpError>`, the wrapper's `Reported` impl
     mapping the `Option<Raw>` as `_or_err` does, to itself or to the `error = Name` enum, ADR 0007).
   - `Produce` (ADR 0020): `Validated` (`Self`, through `try_construct`), `RawResult` (`produce = P`), or a zero-sized
@@ -343,7 +344,7 @@ pub trait Construct: Typekin {
   `FlagEnumNonConst` holds `iter`, `iter_values`, and `iter_defined_names`.
 - `FlagSet` (`Typekin<Raw: num::Int> + Copy`) requires `type Flag` and `const ALL` (the variants' union) and has the set
   algebra, known and unknown bits, `from_name`, and `into_flag` as defaults, building through `try_construct` and
-  panicking with `MESSAGE_VALUE`; `FlagSetNonConst` holds the iterators and `contains`. The primitive layer has
+  panicking with `FAILURE_VALUE`; `FlagSetNonConst` holds the iterators and `contains`. The primitive layer has
   `bit_and`, `bit_or`, `bit_xor`, `bit_not`, `from_hex_bits`, and `unsigned_bits`, since operator traits are not `const`
   on primitives in generic code.
 - `rt::flags` holds the text grammar (`format`, `parse`, `Rejection`), which `Display`, `FromStr`, and Serde call, and
@@ -376,7 +377,7 @@ pub trait Construct: Typekin {
   - `serialize_flag`, `deserialize_flag`, `serialize_flags`, `deserialize_flags` with `FlagRepr` (`Auto`, `Name`,
     `Value`): bitflags.
   - `serialize_text`: text of every owner, without `alloc`.
-- A rejection reads as the inline impls' (ADR 0037), from `MESSAGE_VALUE`, `MESSAGE_SYNTAX`, and `MESSAGE_HEX_DIGIT`.
+- A rejection reads as the inline impls' (ADR 0037), from `FAILURE_VALUE`, `FAILURE_SYNTAX`, and `FAILURE_HEX_DIGIT`.
 - Stay generated: a text's `Deserialize`, which validates the `String` before giving it to `try_construct` (whose error
   does not carry it), and a duration's `{type}_serde` module for plain `Duration` fields.
 
@@ -545,7 +546,11 @@ consumer crate each; nothing in the repository reproduces them):
   not usable in `const` on stable.
 - **`const MESSAGES: Messages`, one struct of the messages.** Implemented first and replaced: reading one field of a
   struct constant materializes the struct, which an unoptimized build does with a `memcpy` in every function that can
-  panic (see Evidence).
+  panic (see Evidence), and the struct is a runtime type that exists only to hold six strings.
+- **`MESSAGE_*`, `ERROR_MESSAGE_*`, or a `__` separator** for the constants. They are public items of `Typekin`, so they
+  take typekin's term: `FAILURE_*` after the `Failure` rows they hold (ADR 0007). "Error" names the error types
+  (`Typekin::Error`, `error = Name`), which these panic texts do not belong to, and Rust has no `__` separator: it reads
+  as a typo or as an internal name.
 - **`panic!("{}", msg)`, `Result::expect`, or `unwrap` in the runtime**: the first keeps a `Display` argument at every
   call site, the others carry the value (ADR 0007).
 - **A hand-written runtime, or `macro_rules!` in it**: two copies of every table, or macros written only to cut
@@ -581,7 +586,7 @@ consumer crate each; nothing in the repository reproduces them):
 - **A runtime `Add<&str>` for text** (with a `text_add` message row): the inline body is kept, so no message row is
   needed.
 - **Runtime bodies for duration operators**: their inline bodies are already a call.
-- **Index prechecks in `TextEdit` with typekin's message** (a `MESSAGE_TEXT_INDEX` constant, switched by an associated
+- **Index prechecks in `TextEdit` with typekin's message** (a `FAILURE_TEXT_INDEX` constant, switched by an associated
   `const STRICT`): they belonged to an enforcement level that prechecked rustc's and `String`'s failures, which ADR 0009
   rejects; `String`'s own panic already names the failure.
 - **A `const` hex codec, `HexBytes` as `const trait`, `const` bitflag iterators and `contains`**: the inline versions

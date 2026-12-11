@@ -7,11 +7,11 @@
   `__typekin_rescale_hull`), `typekin-macros/src/zmachinery/zz_friend.rs` (`Capability::Rescale`),
   `typekin-macros/src/integral/items.rs` (`make_make_clamped`, `make_from_f64_clamped`, `clamp_hulls`),
   `typekin-macros/src/integral/float.rs` (`float_make_clamped`), `typekin-macros/src/domain/float.rs`
-  (`ResolvedFloatDomain::interval`), `typekin-macros/src/integral/cfg.rs` (`Round`, `CLAMPED`, `NOMINAL_OFF`, the
-  `FlagRow::preset_on` rows), `typekin-macros/src/bitflag.rs` (`override_nested`), `typekin-macros/src/duration.rs`
-  (`make_from_count_clamped`, `count_hulls`), `typekin-macros/examples/my_rescale.rs`; ADR 0006, ADR 0007, ADR 0008, ADR
-  0010, ADR 0011, ADR 0012, ADR 0014, ADR 0016, ADR 0019, ADR 0022, ADR 0023, ADR 0024, ADR 0025, ADR 0026, ADR 0028,
-  ADR 0029, ADR 0035, ADR 0038
+  (`ResolvedFloatDomain::interval`), `typekin-macros/src/integral/cfg.rs` (`Round`),
+  `typekin-macros/src/integral/flags.rs` (`CLAMPED`, `NOMINAL_OFF`, the `FlagRow::preset_on` rows),
+  `typekin-macros/src/bitflag.rs` (`override_nested`), `typekin-macros/src/duration.rs` (`make_from_count_clamped`,
+  `count_hulls`), `typekin-macros/examples/my_rescale.rs`; ADR 0006, ADR 0007, ADR 0008, ADR 0010, ADR 0011, ADR 0012,
+  ADR 0014, ADR 0016, ADR 0019, ADR 0022, ADR 0023, ADR 0024, ADR 0025, ADR 0026, ADR 0028, ADR 0029, ADR 0035, ADR 0038
 
 ## Context
 

@@ -1297,8 +1297,8 @@ Generation of individual features can be disabled with `without`; see the flag l
 
 ## Reference: wrapper-wide keys
 
-These keys set policy for a whole wrapper rather than its values: whether generated code may use `unsafe`, how the
-value is stored, which generated items are `const`, and whether the shared runtime traits are implemented.
+These keys set policy for a whole wrapper rather than its values: whether generated code may use `unsafe`, how the value
+is stored, which generated items are `const`, and whether the shared runtime traits are implemented.
 
 ### Generated `unsafe` code
 

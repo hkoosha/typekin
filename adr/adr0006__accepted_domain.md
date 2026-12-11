@@ -8,11 +8,11 @@
   `typekin-macros/src/integral/within.rs` (`source_form`, `within_table`, `make_refine_proof`, `refine_force`,
   `ekran_within`), `typekin-macros/src/integral/proof.rs` (`Proving`, `Maker::on_api`, `proof_doc`, `check_prove`),
   `typekin-macros/src/integral/maker.rs` (`Maker::held`, `Maker::construction_by`), `typekin-macros/src/integral/cfg.rs`
-  (float rejection, `IntegralName::RefineProof`), `typekin-macros/examples/my_refine.rs`,
-  `typekin-macros/src/ztests/unit/t_refine.rs`, `typekin-macros/src/ztests/e2e/test_refine.rs`; ADR 0002 (domain
-  language), ADR 0005 (closure proofs), ADR 0007 (messages), ADR 0010 (constness), ADR 0012 (storage), ADR 0014
-  (`FIRST`, `next`), ADR 0018 (conversions), ADR 0023 (`MIN`/`MAX`/`DOMAIN`), ADR 0025 (`typekin` friends), ADR 0026
-  (`Within`), ADR 0029 (packed)
+  (float rejection), `typekin-macros/src/integral/flags.rs` (`IntegralName::RefineProof`),
+  `typekin-macros/examples/my_refine.rs`, `typekin-macros/src/ztests/unit/t_refine.rs`,
+  `typekin-macros/src/ztests/e2e/test_refine.rs`; ADR 0002 (domain language), ADR 0005 (closure proofs), ADR 0007
+  (messages), ADR 0010 (constness), ADR 0012 (storage), ADR 0014 (`FIRST`, `next`), ADR 0018 (conversions), ADR 0023
+  (`MIN`/`MAX`/`DOMAIN`), ADR 0025 (`typekin` friends), ADR 0026 (`Within`), ADR 0029 (packed)
 
 ## Context
 

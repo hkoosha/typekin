@@ -16,13 +16,15 @@ use syn::{
 
 use crate::integral::cfg::{
     Cfg,
-    IntegralFlag,
-    IntegralName,
     Translation,
 };
 use crate::integral::compute::{
     Body,
     OpRef,
+};
+use crate::integral::flags::{
+    IntegralFlag,
+    IntegralName,
 };
 use crate::integral::impls::SlotForm;
 use crate::integral::maker::Maker;

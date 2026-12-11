@@ -14,11 +14,11 @@ use syn::parse::{
     ParseStream,
 };
 
-use crate::integral::cfg::{
+use crate::integral::conv::Produce;
+use crate::integral::flags::{
     IntegralFlag,
     IntegralFlags,
 };
-use crate::integral::conv::Produce;
 use crate::zmachinery::zz_flags::FlagSettings;
 use crate::zmachinery::zz_friend::Capability;
 use crate::zmachinery::zz_lib::{

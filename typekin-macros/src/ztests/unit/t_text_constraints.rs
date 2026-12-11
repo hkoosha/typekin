@@ -1,9 +1,7 @@
 #[cfg(test)]
 mod tests {
-    use crate::text::maker::{
-        Cfg,
-        ekran,
-    };
+    use crate::text::cfg::Cfg;
+    use crate::text::maker::ekran;
 
     /// The error of parsing `input`.
     fn parse_error(input: &str) -> syn::Error {

@@ -1567,7 +1567,7 @@ pub fn text(
     return expand_hideable(
         attr,
         item,
-        syn::parse2::<text::maker::Cfg>,
+        syn::parse2::<text::cfg::Cfg>,
         text::maker::ekran,
     );
 }

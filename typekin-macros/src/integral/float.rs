@@ -17,14 +17,16 @@ use syn::{
 
 use crate::domain::within::Opaque;
 use crate::integral::cfg::{
-    IntegralFlag,
-    IntegralName,
     Translation,
     translate,
 };
 use crate::integral::compute::{
     Body,
     OpRef,
+};
+use crate::integral::flags::{
+    IntegralFlag,
+    IntegralName,
 };
 use crate::integral::maker::Maker;
 use crate::zmachinery::rt::base::DomainConsts;

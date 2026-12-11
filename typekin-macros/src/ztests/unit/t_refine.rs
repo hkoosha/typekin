@@ -423,7 +423,7 @@ mod sites {
     #[test]
     fn rejects_refine_on_text() {
         let input = r#"domain = {"a", "b"}, refine = {"a"}"#;
-        let this = syn::parse_str::<crate::text::maker::Cfg>(input);
+        let this = syn::parse_str::<crate::text::cfg::Cfg>(input);
         assert!(this.is_err(), "{input}");
 
         assert_eq!(
@@ -453,10 +453,8 @@ mod proofs {
     use quote::format_ident;
 
     use crate::integral::cfg::Cfg;
-    use crate::integral::maker::{
-        StoragePlan,
-        ekran_with,
-    };
+    use crate::integral::maker::ekran_with;
+    use crate::integral::storage::StoragePlan;
     use crate::zmachinery::zz_lib::Named as _;
     use crate::zmachinery::zz_values::N;
 

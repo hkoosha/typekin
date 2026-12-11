@@ -2,9 +2,9 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-28 (revised 2026-12-11)
-- Related: `typekin-macros/src/integral/cfg.rs` (`UnsafeCode`, `WrapperWide::unsafe_code`, `Cfg::generates_unsafe`,
-  `Cfg::assumed_hull`, `Cfg::settle_as_ref`, `Cfg::settle_pattern_storage`), `typekin-macros/src/integral/maker.rs`
-  (`StoragePlan`), `typekin-macros/src/integral/compute.rs` (`Maker::unproven`),
+- Related: `typekin-macros/src/integral/cfg.rs` (`UnsafeCode`, `WrapperWide::unsafe_code`),
+  `typekin-macros/src/integral/storage.rs` (`Cfg::generates_unsafe`, `Cfg::assumed_hull`, `Cfg::settle_as_ref`,
+  `Cfg::settle_pattern_storage`, `StoragePlan`), `typekin-macros/src/integral/compute.rs` (`Maker::unproven`),
   `typekin-macros/src/zmachinery/zz_lib.rs` (`unsafe_block`), `Cargo.toml` (`rust-version`),
   `typekin-macros/src/ztests/unit/t_domain_prover.rs`, `typekin-macros/src/ztests/e2e/test_miri.rs`,
   `typekin-macros/src/ztests/e2e/test_storage_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_storage.rs`; ADR 0005,

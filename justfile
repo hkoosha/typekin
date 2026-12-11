@@ -6,7 +6,8 @@ export RUST_BACKTRACE := 'full'
 export RUSTFLAGS := '-Zmacro-backtrace'
 
 [group("z")]
-@def:
+[private]
+@z-def:
   just -l
 
 markdown:
@@ -72,19 +73,21 @@ words-export:
 words-import:
   xscript/words_import.sh
 
-expand:
-  just z-expand "$(mktemp -d)" "$(just z-expand-files)"
-  just fmt
+expand: z-expand fmt z-check-expansions
 
 [group("z")]
-z-expand out sources:
+z-expand:
+  just z-expand-files "$(mktemp -d)" "$(just z-expand-get-paths)"
+
+[group("z")]
+z-expand-files out sources:
   expandem --fix --out-dir '{{ out }}' {{ sources }} 'typekin::**'
   for file in '{{ out }}/{{ macros }}/examples/'*'.rs'; do \
     name="$(basename "$file")"; \
     mv "$file" "{{ macros }}/examples/${name%.rs}_exp.rs"; done
 
 [group("z")]
-z-expand-files:
+z-expand-get-paths:
   sources=''; for file in '{{ macros }}/examples/'*'.rs'; do \
     case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; \
   printf '%s' "$sources"
@@ -92,9 +95,9 @@ z-expand-files:
 # Fails with the names of the examples whose checked-in `_exp.rs` differs
 # from a fresh expansion. Writes nothing in the tree and formats no
 # Markdown; slow, so run it before a release.
-check-expansions:
+z-check-expansions:
   out="$(mktemp -d)"; \
-  expandem --fix --out-dir "$out" $(just z-expand-files) 'typekin::**' > /dev/null; \
+  expandem --fix --out-dir "$out" $(just z-expand-get-paths) 'typekin::**' > /dev/null; \
   stale=''; \
   for file in "$out/{{ macros }}/examples/"*.rs; do \
     name="$(basename "$file" .rs)"; \

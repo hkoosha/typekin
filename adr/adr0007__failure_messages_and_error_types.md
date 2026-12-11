@@ -4,7 +4,7 @@
 - Date: 2026-11-04 (revised 2026-12-10)
 - Related: `typekin-macros/src/zmachinery/zz_lib.rs` (`Messages`, `Failure`, `Wording`, `panic_with`, `ErrorChoice`,
   `parse_error`, `reject_needless_error`, `error_derive`, `unit_error`, `Validation`),
-  `typekin-macros/src/integral/error.rs`, `typekin-macros/src/text/maker.rs` (`TextCallback`),
+  `typekin-macros/src/integral/error.rs`, `typekin-macros/src/text/cfg.rs` (`TextCallback`),
   `typekin-macros/src/zmachinery/zz_hide.rs` (`Envelope::beside`), `typekin-rt/src/zz_gen_messages.rs`,
   `typekin-macros/examples/my_error.rs`, `typekin-macros/src/ztests/e2e/test_messages.rs`,
   `typekin-macros/src/ztests/e2e/test_error.rs`, `typekin-macros/src/ztests/e2e/asm_case_error.rs`; ADR 0008, ADR 0009,

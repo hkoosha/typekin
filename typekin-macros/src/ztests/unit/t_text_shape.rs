@@ -1,9 +1,7 @@
 #[cfg(test)]
 mod tests {
-    use crate::text::maker::{
-        Cfg,
-        TextMaker,
-    };
+    use crate::text::cfg::Cfg;
+    use crate::text::maker::TextMaker;
 
     fn reject_at(
         source: &str,

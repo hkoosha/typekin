@@ -7,7 +7,7 @@
   `rhs_checked_method`, `rhs_checked_form`), `typekin-macros/src/integral/forward.rs` (`has_checked_forward`,
   `checked_fwd_tokens`, `option_constructor`), `typekin-macros/src/integral/compute.rs` (`OpRef::Checked`,
   `OpRef::CheckedForward`, `OpRef::Next`), `typekin-macros/src/zmachinery/zz_forward.rs` (`CheckedForm`, `CORE_INT`),
-  `typekin-macros/src/zmachinery/zz_values.rs` (`OpSpec`), `typekin-macros/src/integral/cfg.rs`
+  `typekin-macros/src/zmachinery/zz_values.rs` (`OpSpec`), `typekin-macros/src/integral/flags.rs`
   (`IntegralFlag::CheckedAll`, `IntegralFlag::FnCheckedNext`, `IntegralName::CheckedFn`, `IntegralName::CheckedNextFn`),
   `typekin-macros/src/integral/proof.rs` (`prove_target`); ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0014,
   ADR 0018, ADR 0019, ADR 0020, ADR 0022, ADR 0028, ADR 0035

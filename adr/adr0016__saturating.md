@@ -3,9 +3,9 @@
 - Status: Accepted (implemented)
 - Date: 2026-12-02 (revised 2026-12-10)
 - Related: `typekin-macros/src/lib.rs` (`saturating`), `typekin-macros/src/integral/profile.rs`
-  (`ProfileKind::Saturating`, `Arithmetic::Saturating`), `typekin-macros/src/integral/cfg.rs`
-  (`IntegralFlag::UNSATURATED`, `SATURATING_OFF`, `Cfg::settle_flags`, `Cfg::settle_step`),
-  `typekin-macros/src/integral/compute.rs` (`Maker::saturated`, `Maker::plan_saturation`),
+  (`ProfileKind::Saturating`, `Arithmetic::Saturating`), `typekin-macros/src/integral/flags.rs`
+  (`IntegralFlag::UNSATURATED`, `SATURATING_OFF`), `typekin-macros/src/integral/cfg.rs` (`Cfg::settle_flags`,
+  `Cfg::settle_step`), `typekin-macros/src/integral/compute.rs` (`Maker::saturated`, `Maker::plan_saturation`),
   `typekin-macros/src/integral/items.rs` (`Maker::clamped_to_domain`), `typekin-macros/src/integral/proof.rs`
   (`Maker::has_proven`), `typekin-macros/examples/my_saturating.rs`, `typekin-macros/src/ztests/e2e/test_saturating.rs`,
   `typekin-macros/src/ztests/e2e/test_saturating_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_saturating.rs`; ADR

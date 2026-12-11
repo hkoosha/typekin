@@ -10,16 +10,14 @@ mod tests {
     };
 
     use crate::domain::float::MathProvider;
-    use crate::integral::cfg::{
-        Cfg,
-        IntegralFlag,
-    };
+    use crate::integral::cfg::Cfg;
+    use crate::integral::flags::IntegralFlag;
     use crate::integral::maker::{
-        StoragePlan,
         ekran,
         ekran_with,
     };
     use crate::integral::profile::ProfileKind;
+    use crate::integral::storage::StoragePlan;
     use crate::zmachinery::zz_lib::Named as _;
     use crate::zmachinery::zz_values::{
         F,

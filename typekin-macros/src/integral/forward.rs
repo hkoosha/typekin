@@ -13,8 +13,6 @@ use syn::{
 
 use crate::domain::float::MathProvider;
 use crate::integral::cfg::{
-    IntegralFlag,
-    IntegralName,
     Kind,
     Translation,
     translate,
@@ -22,6 +20,10 @@ use crate::integral::cfg::{
 use crate::integral::compute::{
     Body,
     OpRef,
+};
+use crate::integral::flags::{
+    IntegralFlag,
+    IntegralName,
 };
 use crate::integral::maker::Maker;
 use crate::zmachinery::rt::rows::ROW_TRAITS;

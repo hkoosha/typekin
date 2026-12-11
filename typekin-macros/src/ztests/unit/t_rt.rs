@@ -18,7 +18,7 @@ mod tests {
 
     /// The error of the text configuration `input`.
     fn text_error(input: &str) -> syn::Error {
-        let this = syn::parse_str::<crate::text::maker::Cfg>(input);
+        let this = syn::parse_str::<crate::text::cfg::Cfg>(input);
         assert!(this.is_err(), "{input}");
         return this.unwrap_err();
     }

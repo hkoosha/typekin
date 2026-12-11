@@ -28,10 +28,12 @@ use syn::{
 };
 
 use crate::integral::cfg::{
-    IntegralFlag,
-    IntegralName,
     Storage,
     UnsafeCode,
+};
+use crate::integral::flags::{
+    IntegralFlag,
+    IntegralName,
 };
 use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::zz_flags::{
@@ -315,7 +317,7 @@ pub(crate) struct Maker {
     /// The value type's storage: the primitive, or enum or niche storage
     /// where the nested `integral = [storage = enum]` or
     /// `[storage = niche]` asks for it.
-    storage: integral::maker::StoragePlan,
+    storage: integral::storage::StoragePlan,
     /// The value type's declared visibility: `pub`, or under `rt` the
     /// enum's.
     value_vis: Visibility,
@@ -357,7 +359,7 @@ impl Maker {
             value_text,
             messages,
             parse_error,
-            storage: integral::maker::StoragePlan::primitive(repr),
+            storage: integral::storage::StoragePlan::primitive(repr),
             value_vis: syn::parse_quote! { pub },
             vl,
             el: format_ident!("{}", repr.name()),
@@ -479,14 +481,17 @@ impl Maker {
         let hull = self.cfg.int.settle_enum_storage(repr, private)?;
         if let Some(codes) = niche {
             self.storage =
-                integral::maker::StoragePlan::niche(self.repr, codes);
+                integral::storage::StoragePlan::niche(self.repr, codes);
         }
         if let Some(hull) = hull {
             let name = Names::<IntegralName>::default()
                 .resolve(self.vl.clone(), BTreeSet::new())
                 .get(IntegralName::StorageEnum);
-            self.storage =
-                integral::maker::StoragePlan::enumerated(self.repr, hull, name);
+            self.storage = integral::storage::StoragePlan::enumerated(
+                self.repr,
+                hull,
+                name,
+            );
         }
         if self.cfg.int.generates_unsafe(repr) {
             // The bitflag's `unsafe` is reported at the enum's name.
@@ -696,7 +701,7 @@ impl Maker {
     }
 
     /// The value type's storage.
-    fn vl_storage(&self) -> integral::maker::StoragePlan {
+    fn vl_storage(&self) -> integral::storage::StoragePlan {
         return self.storage.clone();
     }
 

@@ -121,7 +121,7 @@ mod tests {
     #[test]
     fn hidden_text_module_comes_first_and_starts_with_the_item() {
         let config = "tree = Kind { Short }";
-        let config = syn::parse_str::<crate::text::maker::Cfg>(config);
+        let config = syn::parse_str::<crate::text::cfg::Cfg>(config);
         assert!(config.is_ok(), "{:?}", config.as_ref().err());
         let source = "pub struct Name(String);";
         let item = syn::parse_str::<ItemStruct>(source);

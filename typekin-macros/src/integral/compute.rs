@@ -10,10 +10,10 @@ use quote::{
 use crate::domain::closure::Rhs;
 use crate::domain::within::Opaque;
 use crate::integral::cfg::{
-    IntegralFlag,
     PanicAt,
     Translation,
 };
+use crate::integral::flags::IntegralFlag;
 use crate::integral::maker::Maker;
 use crate::integral::profile::{
     Arithmetic,

@@ -6,15 +6,15 @@
   `neg_closed`), `typekin-macros/src/integral/float.rs` (`make_core_float`, `decided_query`, `make_iterator_folds`),
   `typekin-macros/src/integral/impls.rs` (`Ord`, `Hash`), `typekin-macros/src/integral/items.rs` (`float_cmp`),
   `typekin-macros/src/integral/cast.rs` (float conversions), `typekin-macros/src/integral/cfg.rs`
-  (`apply_float_defaults`, `apply_float_totality`, `require_private_totality`, `TOTALITY_FLAGS`, `check_kind_settings`,
-  `settle_nightly`), `typekin-macros/src/integral/profile.rs` (`ProfileSpec::float`, `Profile::accepts_float`),
-  `typekin-macros/src/integral/friend.rs` (`reject_lossy_float_relations`),
-  `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_FLOAT`, `FLOAT_MATH`, `CORE_FLOAT_CONSTS`, `Gate::Unordered`),
-  `typekin-macros/src/ztests/unit/t_float.rs`, `typekin-macros/src/ztests/e2e/test_float.rs`,
-  `typekin-macros/src/ztests/e2e/test_float_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_my_i32.rs`, PHILOSOPHY.md;
-  ADR 0002 (domain language), ADR 0005 (proofs), ADR 0008 (`checked`), ADR 0009 (rustc's checks), ADR 0010 (constness,
-  `with = nightly`), ADR 0011 (unsafe code), ADR 0014 (profiles), ADR 0018 (conversions), ADR 0019 (trait impls), ADR
-  0023 (`MIN`/`MAX`), ADR 0024 (friendship)
+  (`apply_float_defaults`, `apply_float_totality`, `require_private_totality`, `check_kind_settings`, `settle_nightly`),
+  `typekin-macros/src/integral/flags.rs` (`TOTALITY_FLAGS`), `typekin-macros/src/integral/profile.rs`
+  (`ProfileSpec::float`, `Profile::accepts_float`), `typekin-macros/src/integral/friend.rs`
+  (`reject_lossy_float_relations`), `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_FLOAT`, `FLOAT_MATH`,
+  `CORE_FLOAT_CONSTS`, `Gate::Unordered`), `typekin-macros/src/ztests/unit/t_float.rs`,
+  `typekin-macros/src/ztests/e2e/test_float.rs`, `typekin-macros/src/ztests/e2e/test_float_asm.rs`,
+  `typekin-macros/src/ztests/e2e/asm_case_my_i32.rs`, PHILOSOPHY.md; ADR 0002 (domain language), ADR 0005 (proofs), ADR
+  0008 (`checked`), ADR 0009 (rustc's checks), ADR 0010 (constness, `with = nightly`), ADR 0011 (unsafe code), ADR 0014
+  (profiles), ADR 0018 (conversions), ADR 0019 (trait impls), ADR 0023 (`MIN`/`MAX`), ADR 0024 (friendship)
 
 ## Context
 

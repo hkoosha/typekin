@@ -5,10 +5,11 @@
 - Related: `typekin-macros/src/zmachinery/zz_lib.rs` (`Konst`, `Konst::enables`, `Konst::read_skips`, `Konsts`,
   `KonstRow`), `typekin-macros/src/zmachinery/zz_forward.rs` (`Gate::NightlyKonst`),
   `typekin-macros/src/integral/cfg.rs` (`Cfg::konst_for`, `konst_validating`, `konst_friendship`, `helper_konst`,
-  `lit_macro`, `WrapperWide::embed`, `IntegralFlag::Nightly`, `settle_nightly`, `settle_step`,
-  `settle_pattern_storage`), `typekin-macros/src/integral/profile.rs` (`ProfileKind::Step`),
-  `typekin-macros/src/integral/impls.rs` (`make_range`), `typekin-macros/src/domain/float.rs` (`MathProvider`),
-  `typekin-macros/src/integral/forward.rs`, `typekin-macros/src/text/maker.rs` (`read_skips`, `validating_konst`),
+  `lit_macro`, `WrapperWide::embed`, `settle_nightly`, `settle_step`), `typekin-macros/src/integral/flags.rs`
+  (`IntegralFlag::Nightly`), `typekin-macros/src/integral/storage.rs` (`settle_pattern_storage`),
+  `typekin-macros/src/integral/profile.rs` (`ProfileKind::Step`), `typekin-macros/src/integral/impls.rs` (`make_range`),
+  `typekin-macros/src/domain/float.rs` (`MathProvider`), `typekin-macros/src/integral/forward.rs`,
+  `typekin-macros/src/text/cfg.rs` (`read_skips`), `typekin-macros/src/text/maker.rs` (`validating_konst`),
   `typekin-macros/src/text/owner.rs` (`TextOwner::allows`), `typekin-macros/src/packed.rs`,
   `typekin-macros/src/bitflag.rs`, `typekin-macros/src/bytes.rs`, `typekin-macros/src/duration.rs`, `Cargo.toml`
   (`rust-version`), `PHILOSOPHY.md` ("Constness Is Public API"), `typekin-macros/examples/my_u32_non_const.rs`,

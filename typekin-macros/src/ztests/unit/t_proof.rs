@@ -3,10 +3,8 @@ mod tests {
     use quote::format_ident;
 
     use crate::integral::cfg::Cfg;
-    use crate::integral::maker::{
-        StoragePlan,
-        ekran_with,
-    };
+    use crate::integral::maker::ekran_with;
+    use crate::integral::storage::StoragePlan;
     use crate::zmachinery::zz_lib::Named as _;
     use crate::zmachinery::zz_values::N;
 

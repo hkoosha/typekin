@@ -4,11 +4,11 @@
 - Date: 2026-11-04 (revised 2026-12-10)
 - Related: `typekin-macros/src/zmachinery/zz_lit.rs` (`LitMacro`, `LitCfg::resolve`, `path_export`, `hash_of`),
   `typekin-macros/src/integral/cfg.rs` (`Cfg::lit_macro`), `typekin-macros/src/bitflag.rs` (`lit_macro`),
-  `typekin-macros/src/text/maker.rs` (`Cfg::lit_macro`, `make_literal`), `typekin-macros/examples/my_lit.rs`,
-  `typekin-macros/examples/my_text.rs`, `typekin-macros/src/ztests/e2e/test_lit.rs`,
-  `typekin-macros/src/ztests/e2e/fx_lit.rs`, `typekin-macros/src/ztests/e2e/fx_compile_fail.rs`,
-  `typekin-macros/src/ztests/unit/t_lit.rs`; ADR 0007, ADR 0010, ADR 0013, ADR 0026, ADR 0030, ADR 0031, ADR 0032, ADR
-  0033, ADR 0035
+  `typekin-macros/src/text/cfg.rs` (`Cfg::lit_macro`), `typekin-macros/src/text/maker.rs` (`make_literal`),
+  `typekin-macros/examples/my_lit.rs`, `typekin-macros/examples/my_text.rs`,
+  `typekin-macros/src/ztests/e2e/test_lit.rs`, `typekin-macros/src/ztests/e2e/fx_lit.rs`,
+  `typekin-macros/src/ztests/e2e/fx_compile_fail.rs`, `typekin-macros/src/ztests/unit/t_lit.rs`; ADR 0007, ADR 0010, ADR
+  0013, ADR 0026, ADR 0030, ADR 0031, ADR 0032, ADR 0033, ADR 0035
 
 ## Context
 

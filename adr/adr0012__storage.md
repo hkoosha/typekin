@@ -2,13 +2,13 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-10)
-- Related: `typekin-macros/src/integral/maker.rs` (`storage_plan`, `StoragePlan`, `Base`, `Niche`),
-  `typekin-macros/src/integral/cfg.rs` (`Storage`, `NonZeroPolicy`, `settle_enum_storage`, `settle_narrow_storage`,
-  `settle_niche_storage`, `niche_code`, `settle_pattern_storage`, `owns_field`, `settle_as_ref`, `deny_storage_as_ref`,
-  `IntegralFlag::Nightly`), `typekin-macros/src/zmachinery/zz_lib.rs` (`Validation::construct_stored`),
-  `typekin-macros/examples/my_storage.rs`, `typekin-macros/src/ztests/e2e/test_storage_asm.rs`; ADR 0001, ADR 0002, ADR
-  0003, ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0014, ADR 0018, ADR 0019, ADR 0028,
-  ADR 0029, ADR 0039, ADR 0040
+- Related: `typekin-macros/src/integral/storage.rs` (`storage_plan`, `StoragePlan`, `Base`, `Niche`,
+  `settle_enum_storage`, `settle_narrow_storage`, `settle_niche_storage`, `niche_code`, `settle_pattern_storage`,
+  `owns_field`, `settle_as_ref`, `deny_storage_as_ref`), `typekin-macros/src/integral/cfg.rs` (`Storage`,
+  `NonZeroPolicy`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Nightly`),
+  `typekin-macros/src/zmachinery/zz_lib.rs` (`Validation::construct_stored`), `typekin-macros/examples/my_storage.rs`,
+  `typekin-macros/src/ztests/e2e/test_storage_asm.rs`; ADR 0001, ADR 0002, ADR 0003, ADR 0005, ADR 0006, ADR 0007, ADR
+  0008, ADR 0009, ADR 0010, ADR 0011, ADR 0014, ADR 0018, ADR 0019, ADR 0028, ADR 0029, ADR 0039, ADR 0040
 
 ## Context
 

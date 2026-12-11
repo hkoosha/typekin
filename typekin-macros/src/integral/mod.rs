@@ -3,6 +3,7 @@ pub(crate) mod cfg;
 pub(crate) mod compute;
 pub(crate) mod conv;
 pub(crate) mod error;
+pub(crate) mod flags;
 pub(crate) mod float;
 pub(crate) mod forward;
 pub(crate) mod friend;
@@ -15,4 +16,5 @@ pub(crate) mod rescale;
 // Emitted with its items private; only typekin's tests call it.
 #[allow(dead_code)]
 pub(crate) mod rescale_const;
+pub(crate) mod storage;
 pub(crate) mod within;
