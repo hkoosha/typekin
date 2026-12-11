@@ -270,21 +270,18 @@ trait impl (`a + b`, `-a`, `a += b`; no inherent `add()`) or, without a trait, t
 
 ### Generated `unsafe` code
 
-`unsafe_code = allow | local | deny` sets how much `unsafe` generated integral and bitflag code may contain. The
-default, `unsafe_code = local`, uses it only where the few lines that write it show it sound: `transmute` into enum
-storage right after its range test, and a pointer cast that lends `AsRef<raw>` out of `NonZero` storage.
-`unsafe_code = allow` adds the forms that rest on a validation that has run or on a typekin proof, telling LLVM the
-domain: `assert_unchecked` of the hull on reads, `NonZero::new_unchecked` after validation, `unchecked_add`, `_sub`, and
-`_mul` for proven operations, and `storage = pattern`, which needs an explicit `unsafe_code = allow`. Each such fact is
-`debug_assert!`ed first. `unsafe_code = deny` emits no `unsafe` at all.
+Integral and bitflag wrappers default to `unsafe_code = allow`: where a validation has run or a proof holds, generated
+code tells LLVM the domain with `unsafe` (`assert_unchecked` of the hull on reads, `NonZero::new_unchecked` after
+validation, `unchecked_add`, `_sub`, and `_mul` for proven operations, `transmute` into enum and pattern storage) and
+borrows `AsRef<raw>` out of `NonZero` storage by a pointer cast. Each fact is `debug_assert!`ed first, and typekin's
+proofs are verified once in typekin's own tests against an independent evaluator. `unsafe_code = deny` emits no `unsafe`
+at all.
 
-The catch is what a broken invariant costs. Under `local`, a bug in typekin's analyses stores an invalid but defined
-value or panics at an enum or `NonZero` storage write; under `allow` it is undefined behavior at its first read or
-construction. A value your own `unsafe` code (`transmute`, FFI, `bytemuck`) builds outside the hull of enum storage, or
-0 in `NonZero` or niche storage, is undefined behavior at every level that has that storage. rustc's `improper_ctypes`
+The catch: a value outside its domain, which only your own `unsafe` code (`transmute`, FFI, `bytemuck`) can build, is
+undefined behavior at its first read or construction instead of an invalid but defined value. rustc's `improper_ctypes`
 lints do not flag wrappers with enum, `NonZero`, niche, narrow, or pattern storage, so pass the raw primitive across FFI
 and call `try_make`. Each such type's generated `# Layout` doc paragraph states what it stores, which bit patterns are
-valid, and which key keeps the primitive (`storage = default`, `without = non_zero`, `unsafe_code = local`).
+valid, and which key keeps the primitive (`storage = default`, `without = non_zero`, `unsafe_code = deny`).
 
 Floats, text, and packed records reject the key; bitflag takes it on its root. Generated `unsafe` is visible to rustc's
 `unsafe_code` lint at the type's name: a crate with `#![forbid(unsafe_code)]` or `#![deny(unsafe_code)]` gets one error

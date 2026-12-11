@@ -609,17 +609,8 @@ mod tests {
     }
 
     #[test]
-    fn pattern_storage_needs_allowed_unsafe_code_under_the_default() {
-        let input = "domain = ..=100, storage = pattern, with = nightly";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(error, "pattern storage needs `unsafe_code = allow`");
-    }
-
-    #[test]
     fn pattern_storage_needs_a_domain() {
-        let input = "storage = pattern, unsafe_code = allow, with = nightly";
+        let input = "storage = pattern, with = nightly";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -632,12 +623,7 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_a_private_field() {
-        let input = "
-            domain = ..=100,
-            storage = pattern,
-            unsafe_code = allow,
-            with = nightly
-        ";
+        let input = "domain = ..=100, storage = pattern, with = nightly";
         let source = "struct Code(pub u32);";
         let error = item_error(input, source);
 
@@ -646,12 +632,7 @@ mod tests {
 
     #[test]
     fn pattern_storage_needs_a_domain_narrower_than_the_raw_type() {
-        let input = "
-            domain = !{5},
-            storage = pattern,
-            unsafe_code = allow,
-            with = nightly
-        ";
+        let input = "domain = !{5}, storage = pattern, with = nightly";
         let source = "struct Code(u32);";
         let error = item_error(input, source);
 
@@ -666,7 +647,6 @@ mod tests {
         let input = "
             domain = ..=100,
             storage = pattern,
-            unsafe_code = allow,
             with = [as_ref, nightly]
         ";
         let source = "struct Code(u32);";
@@ -681,12 +661,7 @@ mod tests {
 
     #[test]
     fn pattern_storage_writes_clone_and_comparisons_by_hand() {
-        let input = "
-            domain = ..=100,
-            storage = pattern,
-            unsafe_code = allow,
-            with = nightly
-        ";
+        let input = "domain = ..=100, storage = pattern, with = nightly";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -718,7 +693,7 @@ mod tests {
         assert_eq!(
             error,
             "as_ref cannot borrow the raw value of NonZero storage under \
-            `unsafe_code = deny`; use `unsafe_code = local` to borrow it by a \
+            `unsafe_code = deny`; use `unsafe_code = allow` to borrow it by a \
             pointer cast, or `without = non_zero` to store the primitive",
         );
     }
@@ -730,28 +705,6 @@ mod tests {
         let expansion = item_expansion(input, source);
 
         assert_eq!(unsafe_blocks(expansion), 0, "{input}");
-    }
-
-    #[test]
-    fn local_unsafe_code_is_the_default() {
-        // Without the literal macro, whose name hashes the configuration.
-        let source = "struct Code(u32);";
-        let input = "domain = 1.., without = lit_macro";
-        let default = item_expansion(input, source).to_string();
-        let input = "domain = 1.., without = lit_macro, unsafe_code = local";
-        let local = item_expansion(input, source).to_string();
-
-        assert_eq!(default, local, "{input}");
-    }
-
-    #[test]
-    fn default_non_zero_storage_builds_with_the_safe_constructor() {
-        let input = "domain = 1..";
-        let source = "struct Code(u32);";
-        let expansion = item_expansion(input, source).to_string();
-
-        assert!(expansion.contains("NonZeroU32 :: new ("), "{expansion}");
-        assert!(!expansion.contains("new_unchecked"), "{expansion}");
     }
 
     #[test]
@@ -773,17 +726,8 @@ mod tests {
     }
 
     #[test]
-    fn default_reads_assume_no_hull() {
+    fn default_reads_assume_the_hull() {
         let input = "domain = ..=1000";
-        let source = "struct Code(u32);";
-        let expansion = item_expansion(input, source);
-
-        assert_eq!(unsafe_blocks(expansion), 0, "{input}");
-    }
-
-    #[test]
-    fn allowed_reads_assume_the_hull() {
-        let input = "domain = ..=1000, unsafe_code = allow";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -827,12 +771,16 @@ mod tests {
 
         assert!(
             expansion.contains(
-                "Stored as `NonZeroU32`: the bit pattern 0 is invalid."
+                "Stored as `NonZeroU32`: the bit pattern 0 is invalid, and \
+                every read assumes `1..=4294967295` (`unsafe_code = allow`)."
             ),
             "{expansion}",
         );
         assert!(
-            expansion.contains("`without = non_zero` keeps the primitive."),
+            expansion.contains(
+                "`without = non_zero` keeps the primitive; `unsafe_code = \
+                deny` drops the read assumption."
+            ),
             "{expansion}",
         );
     }
@@ -846,7 +794,7 @@ mod tests {
         assert!(
             expansion.contains(
                 "Stored as `NonZeroU8`: it holds `!raw`, not the value, so the \
-                bit pattern 0 is invalid."
+                bit pattern 0 is invalid, and every read assumes `0..=250`"
             ),
             "{expansion}",
         );
@@ -870,7 +818,7 @@ mod tests {
 
     #[test]
     fn layout_doc_states_the_assumed_hull() {
-        let input = "domain = ..=1000, unsafe_code = allow";
+        let input = "domain = ..=1000";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 

@@ -36,8 +36,8 @@ mod generated_unsafe {
     }
 
     #[test]
-    fn forbidden_unsafe_code_rejects_allowed_unsafe() {
-        assert_rejected(&CHECKED, &FORBIDDEN_ALLOWED_UNSAFE);
+    fn forbidden_unsafe_code_rejects_proven_unsafe() {
+        assert_rejected(&CHECKED, &FORBIDDEN_PROVEN_UNSAFE);
     }
 
     #[test]

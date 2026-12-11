@@ -7,6 +7,8 @@ mod t_domain;
 #[cfg(test)]
 mod t_domain_closure;
 #[cfg(test)]
+mod t_domain_prover;
+#[cfg(test)]
 mod t_domain_within;
 #[cfg(test)]
 mod t_duration;

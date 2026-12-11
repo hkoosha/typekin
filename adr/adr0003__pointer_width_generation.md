@@ -1,13 +1,14 @@
 # ADR 0003: Pointer-width code generation
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-11-28)
+- Date: 2026-11-04 (revised 2026-12-11)
 - Related: `typekin-macros/src/zmachinery/zz_values.rs` (`Width`, `IntTy`, `N::at`, `bounds_for_pointer_width`,
   `can_safe_cast_to`, `by_width`, `by_width_grouped`, `pointer_width_cfg`), `typekin-macros/src/domain/int.rs`
   (`ResolvedDomain::per_width`, `per_width_condition`), `typekin-macros/src/integral/maker.rs` (`cast_targets`,
   `lossless`, `held`), `typekin-macros/src/integral/cast.rs`, `typekin-macros/src/integral/friend.rs` (per-width
   primitive `Make` friends), `typekin-macros/src/lib.rs` (cross-compilation example),
-  `typekin-macros/src/ztests/unit/t_pointer_width.rs`, `typekin-macros/src/ztests/e2e/test_pointer_width_compile.rs`,
+  `typekin-macros/src/ztests/unit/t_pointer_width.rs`, `typekin-macros/src/ztests/unit/t_domain_prover.rs`,
+  `typekin-macros/src/ztests/e2e/test_pointer_width_compile.rs`,
   `typekin-macros/src/ztests/e2e/fx_pointer_width_compile.rs`; ADR 0002 (domain folding), ADR 0005 (proofs at every
   width), ADR 0012 (storage), ADR 0018 (conversions), ADR 0039 (test architecture)
 
@@ -59,6 +60,10 @@ assert_eq!(value.into_usize(), (1u64 << 32) as usize);
   `[isize::MIN..-2_147_483_648, -isize::MAX..]` accepted `isize::MIN`.
 - After (commit `abfef808`; historical, not rerun): native-64 and wasm32 runtime smoke, AVR 16-bit compile, 432
   width-specific conversion probes (12×12 pairs × 3 widths), downstream slow suite 461 passed.
+- Proofs across widths (2026-12-11, `t_domain_prover`, ADR 0005): the closure prover takes the subject's `IntTy` per
+  width (`closure::analyze`), so pointer-sized subjects are swept with three narrow stand-ins (4, 5, 6 bits: every
+  interval in the fast set, every union of two in the slow set) and with the real 16-, 32- and 64-bit widths on sampled
+  domains. A proof must hold at each width for every operand pair; no counterexample was found.
 
 ## Rejected alternatives
 

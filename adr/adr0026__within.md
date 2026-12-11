@@ -154,11 +154,11 @@ Every integer wrapper publishes documented public items for proofs over its valu
 
 - A source's published values are trusted. A source value built outside its domain by user `unsafe` code is not checked
   again in release builds.
-- A wrong proof, or such a value, stores an invalid value in release builds. Under `unsafe_code = allow` that is
-  undefined behavior through the storage and read assumptions (U1, U2, U6; ADR 0011); under the default `local` it is an
-  invalid but defined value, or a panic at an enum- or `NonZero`-storage write, whose test runs in every build; under
-  `deny` likewise. A source value outside its own enum storage's hull is undefined behavior at every level that has enum
-  storage. Debug builds panic first at `_within`'s `debug_assert!`.
+- A wrong proof, or such a value, stores an invalid value in release builds. Under the default `unsafe_code = allow`
+  that is undefined behavior through the storage and read assumptions (U1, U2, U6; ADR 0011); under `deny` it is an
+  invalid but defined value, or a panic at an enum- or `NonZero`-storage write, whose test runs in every build. A source
+  value outside its own enum storage's hull is undefined behavior at every level that has enum storage. Debug builds
+  panic first at `_within`'s `debug_assert!`.
 
 ### Source-side `Within` is not provided
 
@@ -223,7 +223,7 @@ alternatives".
 
 - **A construction path of its own for proven values** (`new_unchecked` written into `_within`). `_within` uses the
   storage path every constructor uses, so `unsafe_code` alone decides whether `unsafe` appears, and under
-  `unsafe_code = deny` or `local` a proof bug cannot become undefined behavior.
+  `unsafe_code = deny` a proof bug cannot become undefined behavior.
 
 - **No check on proven paths.** The `debug_assert!` stays as a safety net for analyzer bugs, free in release.
 

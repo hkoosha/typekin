@@ -241,6 +241,27 @@ pub(crate) struct IntTy {
 }
 
 impl IntTy {
+    /// The `bits`-bit integer type, signed or not, for any width from 1
+    /// to 128: typekin's own tests run the closure prover on types
+    /// narrower than `u8` (ADR 0005).
+    pub(crate) fn of(
+        signed: bool,
+        bits: u32,
+    ) -> Self {
+        // `2^(bits - 1)`: the magnitude of a signed minimum.
+        let half = 1u128 << (bits - 1);
+        let (min, max) = match signed {
+            true => (Int::Negative(half), Int::NonNegative(half - 1)),
+            false => (Int::NonNegative(0), Int::NonNegative(half - 1 + half)),
+        };
+        return Self {
+            signed,
+            bits,
+            min,
+            max,
+        };
+    }
+
     pub(crate) fn contains(
         self,
         value: Int,
@@ -274,20 +295,8 @@ impl N {
         self,
         width: Width,
     ) -> IntTy {
-        let signed = self.is_signed();
         let bits = self.bits_for_pointer_width(width) as u32;
-        // `2^(bits - 1)`: the magnitude of a signed minimum.
-        let half = 1u128 << (bits - 1);
-        let (min, max) = match signed {
-            true => (Int::Negative(half), Int::NonNegative(half - 1)),
-            false => (Int::NonNegative(0), Int::NonNegative(half - 1 + half)),
-        };
-        return IntTy {
-            signed,
-            bits,
-            min,
-            max,
-        };
+        return IntTy::of(self.is_signed(), bits);
     }
 
     pub(crate) fn bounds_for_pointer_width(

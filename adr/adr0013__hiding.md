@@ -17,9 +17,9 @@ does not protect the type's own field, and neither does a named module for `frie
 
 Such a value is not just wrong. Generated code trusts the domain: proven results construct through `_proven` (ADR 0005),
 `Within` sources through `_within` (ADR 0026), enum, niche, pattern, and `NonZero` storage hold only valid values (ADR
-0012), and under `unsafe_code = allow` reads assume the hull (ADR 0011). A value outside the domain then spreads through
-proven results and conversions under the default `unsafe_code = local`, and is undefined behavior under `allow`, reached
-from safe code in the defining module.
+0012), and under the default `unsafe_code = allow` reads assume the hull (ADR 0011). A value outside the domain is then
+undefined behavior, reached from safe code in the defining module, and under `unsafe_code = deny` an invalid value that
+spreads through proven results and conversions.
 
 ## Decision
 

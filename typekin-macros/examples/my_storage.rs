@@ -2,10 +2,9 @@
 //! `storage = niche` stores the value in `NonZero` with an excluded value
 //! moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable, one
 //! instruction per read and write. `storage = pattern` (with
-//! `with = nightly` and `unsafe_code = allow`) stores a nightly pattern
-//! type over the domain's hull: free reads, every value past the hull a
-//! niche, but it needs `#![feature(pattern_types)]` here, in the crate that
-//! declares the type.
+//! `with = nightly`) stores a nightly pattern type over the domain's hull:
+//! free reads, every value past the hull a niche, but it needs
+//! `#![feature(pattern_types)]` here, in the crate that declares the type.
 
 #![feature(pattern_types)]
 
@@ -17,7 +16,6 @@ pub struct Reading(u32);
 #[typekin::integral(
     domain = ..=4_000_000_000,
     storage = pattern,
-    unsafe_code = allow,
     with = nightly,
 )]
 pub struct Sample(u32);

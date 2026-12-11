@@ -23,7 +23,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &HIDDEN_FIELD_ACCESS,
             &HIDDEN_FN_LOCAL_VALIDATOR,
             &FORBIDDEN_DEFAULT_UNSAFE,
-            &FORBIDDEN_ALLOWED_UNSAFE,
+            &FORBIDDEN_PROVEN_UNSAFE,
             &FORBIDDEN_BITFLAG_UNSAFE,
             &FRIEND_DIRECTION,
             &LOSSY_INTEGRAL_FRIEND,
@@ -142,7 +142,7 @@ pub fn local() {
 // -------------------------------------------------------------------------
 // Generated `unsafe`: reported at the type's name (ADR 0011)
 
-/// Enum storage built by `transmute` (U5), the default `local`.
+/// Enum storage built by `transmute` (U5).
 pub(crate) const FORBIDDEN_DEFAULT_UNSAFE: Rejection = Rejection {
     name: "forbidden_unsafe_code_rejects_default_unsafe",
     expected: "usage of an `unsafe` block",
@@ -155,13 +155,13 @@ pub struct Level(u8);
 };
 
 /// The hull assumed on reads (U1) and proven arithmetic (U3).
-pub(crate) const FORBIDDEN_ALLOWED_UNSAFE: Rejection = Rejection {
-    name: "forbidden_unsafe_code_rejects_allowed_unsafe",
+pub(crate) const FORBIDDEN_PROVEN_UNSAFE: Rejection = Rejection {
+    name: "forbidden_unsafe_code_rejects_proven_unsafe",
     expected: "usage of an `unsafe` block",
     source: r#"
 #![forbid(unsafe_code)]
 
-#[typekin::sequential(domain = 1..=1000, unsafe_code = allow)]
+#[typekin::sequential(domain = 1..=1000)]
 pub struct Score(i32);
 "#,
 };

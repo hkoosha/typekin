@@ -1,18 +1,19 @@
 # ADR 0005: Closure proofs
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
-- Related: `typekin-macros/src/domain/closure.rs` (`ResolvedDomain::closure`, `intervals`, `interval_count`, `fits`,
-  `excludes_in`, `successor_closed`, `EVIDENCE`, `MAX_INTERVALS`), `typekin-macros/src/domain/within.rs` (`Shape`,
-  `sample`, `ResolvedDomain::values`, `MAX_EVALUATIONS`, `MAX_PIECES`), `typekin-macros/src/domain/within_const.rs`,
-  `typekin-macros/src/integral/proof.rs` (`closure_policy`, `proofs_available`, `proven`, `within_budget`, `obligation`,
-  `slot_proven`, `proof_doc`, `check_prove`, `prove_target`, `op_closure`, `DEFAULT_BUDGET`, `MAX_BUDGET`),
-  `typekin-macros/src/integral/compute.rs` (`panicking`, `check_free`, `unproven`), `typekin-macros/src/integral/cfg.rs`
-  (`settle_proven`), `typekin-macros/src/integral/items.rs` (`make_proven`),
-  `typekin-macros/src/zmachinery/zz_forward.rs` (`Structural`, the `proof` column of `CORE_INT`),
-  `typekin-macros/src/zmachinery/zz_lib.rs` (`ValidationCfg::neg_closed`, `abs_closed`),
-  `typekin-macros/src/domain/int.rs` and `typekin-macros/src/domain/float.rs` (`symmetric`, `abs_closed`),
-  `typekin-macros/src/ztests/unit/t_domain_closure.rs`, `typekin-macros/src/ztests/unit/t_proof.rs`,
+- Date: 2026-11-04 (revised 2026-12-11)
+- Related: `typekin-macros/src/domain/closure.rs` (`ResolvedDomain::closure`, `analyze`, `intervals`, `interval_count`,
+  `fits`, `fits_in`, `excludes_in`, `successor_closed`, `EVIDENCE`, `MAX_INTERVALS`),
+  `typekin-macros/src/domain/within.rs` (`Shape`, `sample`, `ResolvedDomain::values`, `MAX_EVALUATIONS`, `MAX_PIECES`),
+  `typekin-macros/src/domain/within_const.rs`, `typekin-macros/src/integral/proof.rs` (`closure_policy`,
+  `proofs_available`, `proven`, `within_budget`, `obligation`, `slot_proven`, `proof_doc`, `check_prove`,
+  `prove_target`, `op_closure`, `DEFAULT_BUDGET`, `MAX_BUDGET`), `typekin-macros/src/integral/compute.rs` (`panicking`,
+  `check_free`, `unproven`), `typekin-macros/src/integral/cfg.rs` (`settle_proven`),
+  `typekin-macros/src/integral/items.rs` (`make_proven`), `typekin-macros/src/zmachinery/zz_forward.rs` (`Structural`,
+  the `proof` column of `CORE_INT`), `typekin-macros/src/zmachinery/zz_lib.rs` (`ValidationCfg::neg_closed`,
+  `abs_closed`), `typekin-macros/src/domain/int.rs` and `typekin-macros/src/domain/float.rs` (`symmetric`,
+  `abs_closed`), `typekin-macros/src/ztests/unit/t_domain_closure.rs`,
+  `typekin-macros/src/ztests/unit/t_domain_prover.rs`, `typekin-macros/src/ztests/unit/t_proof.rs`,
   `typekin-macros/src/ztests/e2e/test_domain.rs`, `typekin-macros/examples/my_proven.rs`, README "The Catch"; ADR 0002
   (domain), ADR 0003 (pointer widths), ADR 0006 (`refine`), ADR 0008 (`checked`), ADR 0009 (rustc's checks), ADR 0011
   (`unsafe_code`), ADR 0014 (profiles, `next`), ADR 0016 (`saturating`), ADR 0020 (slots), ADR 0021 (checked forms), ADR
@@ -324,6 +325,25 @@ vacuous.
 `Within` proofs (ADR 0026), packed window proofs (ADR 0029) and the `refine` subset check (ADR 0006) rest on E9-E11;
 `next`'s skipped validation (ADR 0014) on E12; the obligations on E13 and E14; eligibility on E15.
 
+### Prover verification
+
+A wrong verdict is undefined behavior under the default `unsafe_code = allow` (ADR 0011), so the prover is verified once
+in typekin's own tests (`typekin-macros/src/ztests/unit/t_domain_prover.rs`), as rustc is, rather than trusted or
+rechecked per consumer. `closure::analyze` takes the subject's type per pointer width (`IntTy::of(signed, bits)`, any
+width 1..=128). A reference evaluator on Rust's own `i128`/`u128` arithmetic, never `Int`, is pinned value by value to
+Rust's `u8`/`i8` operations and to `eval` at every width 1..=8 and on edge samples of 64- and 128-bit types. The sweeps
+check every verdict against it, for every operation, policy and right-hand side (96 combinations): `Proven` on every
+operand pair, `Refuted` as a real counterexample. The fast set covers every interval and every union of two intervals of
+4-bit types, every interval of pointer-sized types at 4, 5 and 6 bits, and 150 sampled domains per 64-/128-bit and
+pointer-sized (16/32/64) type; the slow set (ADR 0039) every interval of 5-, 6- and 8-bit types, every union of two
+intervals of 5-bit types, pointer-sized unions at 4, 5 and 6 bits, and 3000 sampled domains per 64-/128-bit type
+(splitmix64 with fixed seeds; ends near the bounds, zero and powers of two; operands near interval ends and quarters).
+The facts the `unsafe` forms assume are checked as well: `fits_in` (U3) on every domain of 4-bit types and every 5-bit
+interval, and on a written corpus over `u8`, `i8`, `u16` and `i16` at every value, that the prover's intervals agree
+with membership, the hull holds every accepted value (U1) and the untyped zero probe agrees with membership (U2). No
+counterexample was found. Negative controls (a dropped mask in `bitor_hull`, `<=` for `<` in `rem_hull`, a dropped lower
+bound in `fits_in`) each made the sweeps fail.
+
 ### Regression tests
 
 The exhaustive 8-bit soundness sweeps against Rust's own operations (with boundary samples for `u128`/`i128`) in
@@ -350,8 +370,8 @@ obligations, the U3 tokens, and the `prove` diagnostics (a wide lens domain's pr
 - **Eligibility by the plain interval shape only.** A domain that is not a union of plain intervals on the value
   (`..=10 & !{5}`, lens atoms, `with = non_zero`'s `!= 0`) was ineligible even where its exact value set is such a
   union, so users wrote `1..` instead of `with = non_zero`. E15 reads the exact set where the form has modulus 1.
-- **Testing or a solver as evidence.** Decided against: every rule gets a written lemma, and tests (exhaustive only at 8
-  bits) are regression checks.
+- **Testing or a solver instead of lemmas.** Decided against: every rule gets a written lemma; the verification above
+  checks the code against Rust's arithmetic on the widths and domains it covers and proves nothing past them.
 - **`prove` enabling or changing emission.** `prove` states a promise to readers; whether an operation skips validation
   is the proof's answer alone, so listing an operation never changes the generated code.
 - **Float proofs.** Rounding, NaN and signed zeros need directed-rounding interval arithmetic; a separate design.
@@ -368,9 +388,9 @@ obligations, the U3 tokens, and the `prove` diagnostics (a wide lens domain's pr
 
 ## Consequences
 
-- A wrong proof (an analyzer bug) breaks the domain invariant: under the default `unsafe_code = local` it stores an
-  invalid but defined value (or panics at an enum- or `NonZero`-storage write, whose test runs in every build), and
-  under `unsafe_code = allow` it is undefined behavior (ADR 0011). Keep every rule a sound over-approximation with a
-  written lemma, keep the exhaustive `u8`/`i8` sweeps, and keep `_proven`'s `debug_assert!`.
+- A wrong proof (an analyzer bug) breaks the domain invariant: under the default `unsafe_code = allow` it is undefined
+  behavior (ADR 0011), and under `unsafe_code = deny` it stores an invalid but defined value (or panics at an enum- or
+  `NonZero`-storage write, whose test runs in every build). Keep every rule a sound over-approximation with a written
+  lemma, keep the prover's verification and the exhaustive `u8`/`i8` sweeps, and keep `_proven`'s `debug_assert!`.
 - More operations construct through `_proven` and carry the doc line as eligibility widens; values, layout and
   signatures never depend on a proof.

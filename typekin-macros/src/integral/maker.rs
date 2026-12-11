@@ -304,12 +304,8 @@ fn storage_plan(
             cfg.requires_wrapping_storage(),
         ),
     };
-    let span = target.ident.span();
-    if !cfg.unsafe_assuming(raw) {
-        return Ok(match cfg.unsafe_local(raw) {
-            true => plan.local(span),
-            false => plan,
-        });
+    if !cfg.generates_unsafe(raw) {
+        return Ok(plan);
     }
     let assumed = match plan.base {
         Base::Enum { .. } | Base::Pattern { .. } => None,
@@ -317,7 +313,7 @@ fn storage_plan(
             cfg.assumed_hull(raw, private)
         }
     };
-    return Ok(plan.unchecked(assumed, span));
+    return Ok(plan.unchecked(assumed, target.ident.span()));
 }
 
 /// A field visible only in its own module.
@@ -944,13 +940,9 @@ pub(crate) struct StoragePlan {
     pub(crate) raw: Num,
     pub(crate) base: Base,
     pub(crate) wrapping: bool,
-    /// `unsafe_code = local` or `allow` (ADR 0011): enum storage is built
-    /// by `transmute` after its hull test (U5), and `NonZero` storage lends
-    /// the raw value by a pointer cast (U7).
-    local: bool,
-    /// `unsafe_code = allow`: writes that validation or a proof already
-    /// checked skip the storage's safe test (U2), and pattern storage
-    /// transmutes (U6).
+    /// `unsafe_code = allow` (ADR 0011): writes that validation or a proof
+    /// already checked skip the storage's safe test (U2, U5, U6), and
+    /// `NonZero` storage lends the raw value by a pointer cast (U7).
     unchecked: bool,
     /// The hull every stored value lies in, which reads assume (U1).
     assumed: Option<(Int, Int)>,
@@ -977,7 +969,6 @@ impl StoragePlan {
                 false => Base::Plain,
             },
             wrapping,
-            local: false,
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
@@ -994,7 +985,6 @@ impl StoragePlan {
             raw: raw.into(),
             base: Base::Enum { lo, hi, name },
             wrapping: false,
-            local: false,
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
@@ -1010,7 +1000,6 @@ impl StoragePlan {
             raw: raw.into(),
             base: Base::Narrow(narrow),
             wrapping: false,
-            local: false,
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
@@ -1026,7 +1015,6 @@ impl StoragePlan {
             raw: raw.into(),
             base: Base::Niche(codes),
             wrapping: false,
-            local: false,
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
@@ -1044,37 +1032,22 @@ impl StoragePlan {
             raw: raw.into(),
             base: Base::Pattern { lo, hi },
             wrapping: false,
-            local: false,
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
         };
     }
 
-    /// This storage under `unsafe_code = local`: enum storage transmutes
-    /// (U5), `NonZero` storage lends by a pointer cast (U7), each `unsafe`
-    /// block reported at `span`, the annotated type's name.
-    pub(crate) fn local(
-        self,
-        span: Span,
-    ) -> Self {
-        return Self {
-            local: true,
-            unsafe_span: span,
-            ..self
-        };
-    }
-
-    /// This storage under `unsafe_code = allow`: `local`, and writes skip
-    /// the safe test (behind a debug-build check), and reads assume
-    /// `assumed`, the hull every valid value lies in.
+    /// This storage under `unsafe_code = allow`: writes skip the safe test
+    /// (behind a debug-build check), reads assume `assumed`, the hull every
+    /// valid value lies in, and each `unsafe` block is reported at `span`,
+    /// the annotated type's name.
     pub(crate) fn unchecked(
         self,
         assumed: Option<(Int, Int)>,
         span: Span,
     ) -> Self {
         return Self {
-            local: true,
             unchecked: true,
             assumed,
             unsafe_span: span,
@@ -1396,8 +1369,8 @@ impl StoragePlan {
     }
 
     /// A borrow of the raw value in `storage`: the raw type itself lends
-    /// one, `NonZero` storage under `unsafe_code = local` or `allow` by a
-    /// pointer cast (U7, documented on the borrowing method by
+    /// one, `NonZero` storage under `unsafe_code = allow` by a pointer cast
+    /// (U7, documented on the borrowing method by
     /// `borrow_doc`). `None` where the storage lends none: enum, narrow,
     /// niche and pattern storage hold no raw value, and safe `NonZero`
     /// storage has no safe borrow; `Cfg::settle` turns `AsRef` off for
@@ -1414,7 +1387,7 @@ impl StoragePlan {
         let raw = format_ident!("{}", self.raw.name());
         return match self.base {
             Base::Plain => Some(quote! { &#field }),
-            Base::NonZero if self.local => {
+            Base::NonZero if self.unchecked => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
                 // U7 goes once `rust-version` (Cargo.toml) reaches 1.101,
                 // which stabilizes `impl From<&NonZero<T>> for &T`
@@ -1450,11 +1423,11 @@ impl StoragePlan {
     /// The doc line of a method that borrows through `extract_ref`, where
     /// that is a pointer cast (U7): when the cast goes.
     pub(crate) fn borrow_doc(&self) -> Option<&'static str> {
-        return (self.base == Base::NonZero && self.local).then_some(
+        return (self.base == Base::NonZero && self.unchecked).then_some(
             " Borrows out of `NonZero` storage by a pointer cast (typekin's \
-            `unsafe_code = local` or `allow`); once typekin's `rust-version` \
-            reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, \
-            this becomes that safe conversion.",
+            `unsafe_code = allow`); once typekin's `rust-version` reaches \
+            1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this \
+            becomes that safe conversion.",
         );
     }
 
@@ -1471,8 +1444,8 @@ impl StoragePlan {
                 (`unsafe_code = allow`)"
             )
         });
-        let drop = assumed
-            .map(|_| "; `unsafe_code = local` drops the read assumption");
+        let drop =
+            assumed.map(|_| "; `unsafe_code = deny` drops the read assumption");
         let (stored, valid, primitive) = match &self.base {
             Base::Plain => {
                 let (lo, hi) = assumed?;
@@ -1481,7 +1454,7 @@ impl StoragePlan {
                     `{lo}..={hi}` (`unsafe_code = allow`): a stored value \
                     outside it, which only `unsafe` code builds \
                     (`transmute`, FFI, `bytemuck`), is undefined behavior. \
-                    `unsafe_code = local` drops the assumption."
+                    `unsafe_code = deny` drops the assumption."
                 ));
             }
             Base::NonZero => {
@@ -1565,7 +1538,7 @@ impl StoragePlan {
     /// The enum of enum storage, declared beside the item: one variant per
     /// value of the hull, `#[repr(raw)]`, and its `const` constructor, which
     /// tests the hull and builds the variant with a `match`, or under
-    /// `unsafe_code = local` or `allow` with `transmute` (U5), which LLVM
+    /// `unsafe_code = allow` with `transmute` (U5), which LLVM
     /// folds where the `match` became a jump table. It derives `Copy`,
     /// `clone` and `partial_eq` (the wrapper's own derives, const where
     /// those are) and `Eq`: the wrapper's traits go through `raw()`.
@@ -1593,7 +1566,7 @@ impl StoragePlan {
         let transmute = self.unsafe_block(quote! {
             ::core::mem::transmute::<#raw, Self>(raw)
         });
-        let store = match self.local {
+        let store = match self.unchecked {
             true => quote! {
                 if #held {
                     // SAFETY: every value of the hull is the discriminant
@@ -1610,7 +1583,7 @@ impl StoragePlan {
             },
         };
         // Built by `transmute`, the variants are never named.
-        let dead_code = self.local.then(|| quote! { #[allow(dead_code)] });
+        let dead_code = self.unchecked.then(|| quote! { #[allow(dead_code)] });
         let copy = derive_attr(quote! { ::core::marker::Copy });
         let eq = derive_attr(quote! { ::core::cmp::Eq });
         return quote! {

@@ -685,9 +685,8 @@ pub const SATURATING_STORAGE_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// Enum storage and the `unsafe` forms: typekin's output, under the default
-/// `local` or an explicit `allow`, equals hand-written code that states the
-/// domain to LLVM.
+/// Enum storage and the `unsafe` forms: typekin's default equals
+/// hand-written code that states the domain to LLVM.
 pub const STORAGE_OPERATIONS: &[Operation] = &[
     Operation::new(
         "enum storage index",
@@ -792,8 +791,8 @@ pub const STORAGE_CONTROL_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// Typekin's `unsafe` forms (the default `local`, and `allow`) against the
-/// same code under `unsafe_code = deny`: never longer than the safe output.
+/// Typekin's default against the same code under `unsafe_code = deny`:
+/// the `unsafe` forms are never longer than the safe output.
 pub const STORAGE_DEFAULT_OPERATIONS: &[Operation] = &[
     Operation::new(
         "default index",
@@ -811,22 +810,22 @@ pub const STORAGE_DEFAULT_OPERATIONS: &[Operation] = &[
         "wrapped_storage_halve",
     ),
     Operation::new(
-        "allowed hull index",
+        "default hull index",
         "wrapped_assumed_index_safe",
         "wrapped_assumed_index",
     ),
     Operation::new(
-        "allowed NonZero construction",
+        "default NonZero construction",
         "wrapped_storage_count_safe",
         "wrapped_storage_count",
     ),
     Operation::new(
-        "allowed proven sum",
+        "default proven sum",
         "wrapped_storage_sum_safe",
         "wrapped_storage_sum",
     ),
     Operation::new(
-        "allowed proven quotient",
+        "default proven quotient",
         "wrapped_storage_quotient_safe",
         "wrapped_storage_quotient",
     ),

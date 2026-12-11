@@ -1,0 +1,1599 @@
+//! The closure prover, verified once in typekin's own tests (ADR 0005): the
+//! interval analysis (`closure::analyze`) against an independent reference
+//! evaluator, on every domain of one and two intervals of 4- to 6-bit types
+//! and on sampled domains of 64- and 128-bit ones, and the facts the
+//! `unsafe` forms assume: `fits_in` (U3), the domain's intervals and hull
+//! (U1), and the zero probe (U2). The reference computes with Rust's own
+//! `i128` and `u128` arithmetic, never typekin's `Int`, and is pinned to
+//! `u8` and `i8` value by value and to `eval`. Loops over generated tables
+//! of cases are deliberate here (FIX_PLAN item 1).
+
+/// The reference evaluator, the operations the prover decides, the domain
+/// generators, and the verification of one verdict.
+#[cfg(test)]
+mod machinery {
+    use std::sync::atomic::{
+        AtomicUsize,
+        Ordering,
+    };
+
+    use crate::domain::closure::{
+        Closure,
+        ClosureOp,
+        Policy,
+        Rhs,
+        analyze,
+    };
+    use crate::zmachinery::zz_values::{
+        Int,
+        IntTy,
+        IntervalSet,
+        Width,
+    };
+
+    pub(crate) const POLICIES: [Policy; 3] = [
+        Policy::Checked,
+        Policy::Wrapping,
+        Policy::Saturating,
+    ];
+
+    pub(crate) const BINARY: [ClosureOp; 11] = [
+        ClosureOp::Add,
+        ClosureOp::Sub,
+        ClosureOp::Mul,
+        ClosureOp::Div,
+        ClosureOp::Rem,
+        ClosureOp::DivEuclid,
+        ClosureOp::RemEuclid,
+        ClosureOp::BitAnd,
+        ClosureOp::BitOr,
+        ClosureOp::BitXor,
+        ClosureOp::Midpoint,
+    ];
+
+    pub(crate) const SHIFTS: [ClosureOp; 2] = [
+        ClosureOp::Shr,
+        ClosureOp::UnboundedShr,
+    ];
+
+    pub(crate) const UNARY: [ClosureOp; 4] = [
+        ClosureOp::Neg,
+        ClosureOp::Not,
+        ClosureOp::Abs,
+        ClosureOp::Isqrt,
+    ];
+
+    /// Every operation, right-hand side, and policy the prover decides.
+    pub(crate) fn combos() -> Vec<(ClosureOp, Rhs, Policy)> {
+        let mut result = Vec::new();
+        for policy in POLICIES {
+            for op in BINARY {
+                result.push((op, Rhs::SameDomain, policy));
+                result.push((op, Rhs::Full, policy));
+            }
+            for op in SHIFTS {
+                result.push((op, Rhs::Shift, policy));
+                result.push((op, Rhs::SameDomain, policy));
+                result.push((op, Rhs::Full, policy));
+            }
+            for op in UNARY {
+                result.push((op, Rhs::Unary, policy));
+            }
+        }
+        return result;
+    }
+
+    // -------------------------------------------------------------------------
+    // The reference evaluator
+
+    /// A mathematical result: a value, or beyond every `Int` in one
+    /// direction.
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    pub(crate) enum Exact {
+        Below,
+        Value(Int),
+        Above,
+    }
+
+    fn divides(op: ClosureOp) -> bool {
+        return matches!(
+            op,
+            ClosureOp::Div
+                | ClosureOp::Rem
+                | ClosureOp::DivEuclid
+                | ClosureOp::RemEuclid
+        );
+    }
+
+    fn mask(bits: u32) -> u128 {
+        return match bits {
+            128 => u128::MAX,
+            _ => (1 << bits) - 1,
+        };
+    }
+
+    fn in_type(
+        ty: IntTy,
+        value: Int,
+    ) -> bool {
+        return ty.min <= value && value <= ty.max;
+    }
+
+    /// The value of `ty` whose two's-complement bits are `pattern`'s low
+    /// ones.
+    pub(crate) fn reduce(
+        ty: IntTy,
+        pattern: u128,
+    ) -> Int {
+        return match ty.signed {
+            true => wrap_signed(ty.bits, pattern as i128),
+            false => Int::NonNegative(pattern & mask(ty.bits)),
+        };
+    }
+
+    /// `value` reduced modulo `2^bits` into a signed `bits`-bit value.
+    fn wrap_signed(
+        bits: u32,
+        value: i128,
+    ) -> Int {
+        if bits == 128 {
+            return Int::from_i128(value);
+        }
+        let modulus = 1i128 << bits;
+        let reduced = value.rem_euclid(modulus);
+        return match reduced >= modulus / 2 {
+            true => Int::from_i128(reduced - modulus),
+            false => Int::from_i128(reduced),
+        };
+    }
+
+    /// The mathematical result of a non-shift operation on operands of
+    /// `ty`; `None` where it has no value (a zero divisor, `isqrt` of a
+    /// negative).
+    pub(crate) fn exact(
+        op: ClosureOp,
+        ty: IntTy,
+        lhs: Int,
+        rhs: Option<Int>,
+    ) -> Option<Exact> {
+        return match ty.signed {
+            true => signed_exact(op, lhs.to_i128(), rhs.map(Int::to_i128)),
+            false => {
+                unsigned_exact(op, ty, lhs.magnitude(), rhs.map(Int::magnitude))
+            }
+        };
+    }
+
+    fn signed_exact(
+        op: ClosureOp,
+        a: i128,
+        b: Option<i128>,
+    ) -> Option<Exact> {
+        let b = || b.expect("a binary operation has a right-hand operand");
+        let value = |it: i128| Some(Exact::Value(Int::from_i128(it)));
+        let beyond = |above: bool| match above {
+            true => Some(Exact::Above),
+            false => Some(Exact::Below),
+        };
+        if divides(op) && b() == 0 {
+            return None;
+        }
+        return match op {
+            ClosureOp::Add => {
+                a.checked_add(b()).map_or_else(|| beyond(a > 0), value)
+            }
+            ClosureOp::Sub => {
+                a.checked_sub(b()).map_or_else(|| beyond(a >= 0), value)
+            }
+            ClosureOp::Mul => a
+                .checked_mul(b())
+                .map_or_else(|| beyond((a < 0) == (b() < 0)), value),
+            ClosureOp::Div => {
+                a.checked_div(b()).map_or_else(|| beyond(true), value)
+            }
+            ClosureOp::DivEuclid => a
+                .checked_div_euclid(b())
+                .map_or_else(|| beyond(true), value),
+            // Only `i128::MIN % -1` has no `i128` result, and it is 0.
+            ClosureOp::Rem => value(a.checked_rem(b()).unwrap_or(0)),
+            ClosureOp::RemEuclid => {
+                value(a.checked_rem_euclid(b()).unwrap_or(0))
+            }
+            ClosureOp::BitAnd => value(a & b()),
+            ClosureOp::BitOr => value(a | b()),
+            ClosureOp::BitXor => value(a ^ b()),
+            ClosureOp::Midpoint => value(a.midpoint(b())),
+            ClosureOp::Isqrt => a.checked_isqrt().and_then(value),
+            ClosureOp::Neg => {
+                a.checked_neg().map_or_else(|| beyond(true), value)
+            }
+            ClosureOp::Not => value(!a),
+            ClosureOp::Abs => {
+                a.checked_abs().map_or_else(|| beyond(true), value)
+            }
+            ClosureOp::Shr | ClosureOp::UnboundedShr => {
+                unreachable!("shifts are evaluated by `shift`")
+            }
+        };
+    }
+
+    fn unsigned_exact(
+        op: ClosureOp,
+        ty: IntTy,
+        a: u128,
+        b: Option<u128>,
+    ) -> Option<Exact> {
+        let b = || b.expect("a binary operation has a right-hand operand");
+        let value = |it: u128| Some(Exact::Value(Int::NonNegative(it)));
+        if divides(op) && b() == 0 {
+            return None;
+        }
+        return match op {
+            ClosureOp::Add => {
+                a.checked_add(b()).map_or(Some(Exact::Above), value)
+            }
+            ClosureOp::Sub => {
+                a.checked_sub(b()).map_or(Some(Exact::Below), value)
+            }
+            ClosureOp::Mul => {
+                a.checked_mul(b()).map_or(Some(Exact::Above), value)
+            }
+            ClosureOp::Div | ClosureOp::DivEuclid => value(a / b()),
+            ClosureOp::Rem | ClosureOp::RemEuclid => value(a % b()),
+            ClosureOp::BitAnd => value(a & b()),
+            ClosureOp::BitOr => value(a | b()),
+            ClosureOp::BitXor => value(a ^ b()),
+            ClosureOp::Midpoint => value(a.midpoint(b())),
+            ClosureOp::Isqrt => value(a.isqrt()),
+            ClosureOp::Neg => match a {
+                0 => value(0),
+                _ => Some(Exact::Below),
+            },
+            ClosureOp::Not => value(!a & mask(ty.bits)),
+            ClosureOp::Abs => value(a),
+            ClosureOp::Shr | ClosureOp::UnboundedShr => {
+                unreachable!("shifts are evaluated by `shift`")
+            }
+        };
+    }
+
+    /// The wrapping result of an operation that may overflow, from Rust's
+    /// own wrapping arithmetic reduced to `ty`; the exact value otherwise.
+    fn wrapped(
+        op: ClosureOp,
+        ty: IntTy,
+        lhs: Int,
+        rhs: Option<Int>,
+        exact: Exact,
+    ) -> Int {
+        if ty.signed {
+            let (a, b) = (lhs.to_i128(), rhs.map(Int::to_i128));
+            let b = || b.expect("a binary operation has a right-hand operand");
+            let raw = match op {
+                ClosureOp::Add => a.wrapping_add(b()),
+                ClosureOp::Sub => a.wrapping_sub(b()),
+                ClosureOp::Mul => a.wrapping_mul(b()),
+                ClosureOp::Div => a.wrapping_div(b()),
+                ClosureOp::DivEuclid => a.wrapping_div_euclid(b()),
+                ClosureOp::Rem => a.wrapping_rem(b()),
+                ClosureOp::RemEuclid => a.wrapping_rem_euclid(b()),
+                ClosureOp::Neg => a.wrapping_neg(),
+                ClosureOp::Abs => a.wrapping_abs(),
+                _ => return value_of(exact),
+            };
+            return wrap_signed(ty.bits, raw);
+        }
+        let (a, b) = (lhs.magnitude(), rhs.map(Int::magnitude));
+        let b = || b.expect("a binary operation has a right-hand operand");
+        let raw = match op {
+            ClosureOp::Add => a.wrapping_add(b()),
+            ClosureOp::Sub => a.wrapping_sub(b()),
+            ClosureOp::Mul => a.wrapping_mul(b()),
+            ClosureOp::Neg => a.wrapping_neg(),
+            _ => return value_of(exact),
+        };
+        return Int::NonNegative(raw & mask(ty.bits));
+    }
+
+    fn value_of(exact: Exact) -> Int {
+        let Exact::Value(it) = exact
+        else {
+            unreachable!("only overflowing operations leave the type");
+        };
+        return it;
+    }
+
+    /// A shift by `amount`: `Shr` masks under `Wrapping` (the amount
+    /// modulo the width) and has no value past the width otherwise;
+    /// `UnboundedShr` shifts every amount past the width (negative ones
+    /// included) by the width.
+    fn shift(
+        op: ClosureOp,
+        policy: Policy,
+        ty: IntTy,
+        lhs: Int,
+        amount: Int,
+    ) -> Option<Int> {
+        let bits = ty.bits as u128;
+        let in_range = !amount.is_negative() && amount.magnitude() < bits;
+        let by = match (op, policy) {
+            (ClosureOp::Shr, Policy::Wrapping) => {
+                let rest = amount.magnitude() % bits;
+                match amount.is_negative() && rest != 0 {
+                    true => bits - rest,
+                    false => rest,
+                }
+            }
+            (ClosureOp::Shr, _) if !in_range => return None,
+            (ClosureOp::UnboundedShr, _) if !in_range => bits,
+            _ => amount.magnitude(),
+        };
+        if ty.signed {
+            let a = lhs.to_i128();
+            return Some(Int::from_i128(match by >= 128 {
+                true => a >> 127,
+                false => a >> by,
+            }));
+        }
+        let a = lhs.magnitude();
+        return Some(Int::NonNegative(match by >= 128 {
+            true => 0,
+            false => a >> by,
+        }));
+    }
+
+    /// What `op` under `policy` yields on operands of `ty`: `None` where it
+    /// yields no value (a panic or `None` in Rust). `rhs` is the amount of
+    /// a shift and `None` for unary operations.
+    pub(crate) fn reference(
+        op: ClosureOp,
+        policy: Policy,
+        ty: IntTy,
+        lhs: Int,
+        rhs: Option<Int>,
+    ) -> Option<Int> {
+        if matches!(op, ClosureOp::Shr | ClosureOp::UnboundedShr) {
+            let amount = rhs.expect("a shift has an amount");
+            return shift(op, policy, ty, lhs, amount);
+        }
+        let exact = exact(op, ty, lhs, rhs)?;
+        // Rust's `checked_rem` and `checked_rem_euclid` refuse `MIN % -1`.
+        if policy == Policy::Checked
+            && matches!(op, ClosureOp::Rem | ClosureOp::RemEuclid)
+            && ty.signed
+            && lhs == ty.min
+            && rhs == Some(Int::Negative(1))
+        {
+            return None;
+        }
+        return match policy {
+            Policy::Checked => match exact {
+                Exact::Value(it) if in_type(ty, it) => Some(it),
+                _ => None,
+            },
+            Policy::Saturating => Some(match exact {
+                Exact::Below => ty.min,
+                Exact::Above => ty.max,
+                Exact::Value(it) => it.clamp(ty.min, ty.max),
+            }),
+            Policy::Wrapping => Some(wrapped(op, ty, lhs, rhs, exact)),
+        };
+    }
+
+    // -------------------------------------------------------------------------
+    // Values and domains
+
+    /// Values near the bounds, zero, and the powers of two of `ty`.
+    pub(crate) fn edges(ty: IntTy) -> Vec<Int> {
+        let mut result = Vec::new();
+        let mut push = |it: Option<Int>| {
+            if let Some(it) = it.filter(|it| ty.min <= *it && *it <= ty.max) {
+                result.push(it);
+            }
+        };
+        for base in [
+            ty.min,
+            ty.max,
+            Int::NonNegative(0),
+        ] {
+            push(Some(base));
+            push(base.successor());
+            push(base.predecessor());
+        }
+        for power in 0..ty.bits {
+            for value in [
+                Int::NonNegative(1 << power),
+                Int::Negative(1 << power),
+            ] {
+                push(Some(value));
+                push(value.successor());
+                push(value.predecessor());
+            }
+        }
+        result.sort();
+        result.dedup();
+        return result;
+    }
+
+    /// Every value of a type of at most 16 bits.
+    pub(crate) fn values(ty: IntTy) -> Vec<Int> {
+        assert!(ty.bits <= 16, "{} bits are too many to enumerate", ty.bits);
+        return (ty.min.to_i128()..=ty.max.to_i128())
+            .map(Int::from_i128)
+            .collect();
+    }
+
+    /// Every interval of `ty`, the full range included.
+    pub(crate) fn intervals(ty: IntTy) -> Vec<Vec<(Int, Int)>> {
+        let values = values(ty);
+        let mut result = Vec::new();
+        for (index, lo) in values.iter().enumerate() {
+            for hi in &values[index..] {
+                result.push(vec![(*lo, *hi)]);
+            }
+        }
+        return result;
+    }
+
+    /// Every union of two intervals of `ty` with a gap between them.
+    pub(crate) fn unions(ty: IntTy) -> Vec<Vec<(Int, Int)>> {
+        let values = values(ty);
+        let mut result = Vec::new();
+        for a in 0..values.len() {
+            for b in a..values.len() {
+                for c in b + 2..values.len() {
+                    for d in c..values.len() {
+                        result.push(vec![
+                            (values[a], values[b]),
+                            (values[c], values[d]),
+                        ]);
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    pub(crate) fn holds(
+        domain: &[(Int, Int)],
+        value: Int,
+    ) -> bool {
+        return domain.iter().any(|(lo, hi)| *lo <= value && value <= *hi);
+    }
+
+    /// Every member of a small domain.
+    pub(crate) fn members(domain: &[(Int, Int)]) -> Vec<Int> {
+        return domain
+            .iter()
+            .flat_map(|(lo, hi)| lo.to_i128()..=hi.to_i128())
+            .map(Int::from_i128)
+            .collect();
+    }
+
+    /// Every right-hand operand of a small domain of `ty`: the domain's
+    /// members, every value of `ty`, every shift amount up to twice the
+    /// width (the semantics repeat beyond it), or none.
+    fn operands(
+        ty: IntTy,
+        domain: &[(Int, Int)],
+        rhs: Rhs,
+    ) -> Vec<Option<Int>> {
+        return match rhs {
+            Rhs::SameDomain => members(domain).into_iter().map(Some).collect(),
+            Rhs::Full => values(ty).into_iter().map(Some).collect(),
+            Rhs::Shift => (0..=2 * ty.bits as u128 + 1)
+                .map(|it| Some(Int::NonNegative(it)))
+                .collect(),
+            Rhs::Unary => vec![None],
+        };
+    }
+
+    // -------------------------------------------------------------------------
+    // Verification
+
+    /// How often each verdict came: a sweep that proves or refutes nothing
+    /// has tested nothing.
+    #[derive(Debug, Default)]
+    pub(crate) struct Tally {
+        pub(crate) proven: AtomicUsize,
+        pub(crate) refuted: AtomicUsize,
+        pub(crate) unknown: AtomicUsize,
+    }
+
+    impl Tally {
+        pub(crate) fn assert_decisive(&self) {
+            let proven = self.proven.load(Ordering::Relaxed);
+            let refuted = self.refuted.load(Ordering::Relaxed);
+            assert!(proven > 0 && refuted > 0, "{self:?}");
+        }
+    }
+
+    /// Whether the right-hand operand `rhs` is one the right-hand side
+    /// admits.
+    pub(crate) fn admits(
+        ty: IntTy,
+        domain: &[(Int, Int)],
+        rhs: Rhs,
+        operand: Option<Int>,
+    ) -> bool {
+        return match (rhs, operand) {
+            (Rhs::SameDomain, Some(it)) => holds(domain, it),
+            (Rhs::Full, Some(it)) => in_type(ty, it),
+            (Rhs::Shift, Some(it)) => !it.is_negative(),
+            (Rhs::Unary, None) => true,
+            _ => false,
+        };
+    }
+
+    /// A refutation names valid operands whose result the reference
+    /// computes and the domain rejects.
+    pub(crate) fn assert_refutation(
+        case: &str,
+        ty: IntTy,
+        domain: &[(Int, Int)],
+        (op, rhs, policy): (ClosureOp, Rhs, Policy),
+        (lhs, operand, result): (Int, Option<Int>, Int),
+    ) {
+        let produced = reference(op, policy, ty, lhs, operand);
+
+        assert!(holds(domain, lhs), "{case}: {lhs} is valid");
+        assert!(
+            admits(ty, domain, rhs, operand),
+            "{case}: {operand:?} is a valid operand"
+        );
+        assert_eq!(produced, Some(result), "{case}: {lhs} {op:?} {operand:?}");
+        assert!(!holds(domain, result), "{case}: {result} is invalid");
+    }
+
+    /// Which operand pairs a proven verdict is checked on: every pair of a
+    /// small type, or samples near the ends of a wide one.
+    #[derive(Clone, Copy, Debug)]
+    pub(crate) enum Operands {
+        Every,
+        Sampled,
+    }
+
+    impl Operands {
+        fn lhs(
+            self,
+            ty: IntTy,
+            domain: &[(Int, Int)],
+        ) -> Vec<Int> {
+            return match self {
+                Self::Every => members(domain),
+                Self::Sampled => samples(ty, domain),
+            };
+        }
+
+        fn rhs(
+            self,
+            ty: IntTy,
+            domain: &[(Int, Int)],
+            rhs: Rhs,
+        ) -> Vec<Option<Int>> {
+            return match (self, rhs) {
+                (Self::Every, _) => operands(ty, domain, rhs),
+                (Self::Sampled, Rhs::SameDomain) => {
+                    samples(ty, domain).into_iter().map(Some).collect()
+                }
+                (Self::Sampled, Rhs::Full) => {
+                    pool(ty).into_iter().map(Some).collect()
+                }
+                (Self::Sampled, Rhs::Shift) => (0..=ty.bits as u128 + 1)
+                    .chain([
+                        2 * ty.bits as u128,
+                        2 * ty.bits as u128 + 1,
+                        1000,
+                    ])
+                    .map(|it| Some(Int::NonNegative(it)))
+                    .collect(),
+                (Self::Sampled, Rhs::Unary) => vec![None],
+            };
+        }
+    }
+
+    /// Each interval's ends, their neighbors inside, and its quarters.
+    pub(crate) fn samples(
+        ty: IntTy,
+        domain: &[(Int, Int)],
+    ) -> Vec<Int> {
+        let mut result = Vec::new();
+        for (lo, hi) in domain {
+            let span = hi.pattern().wrapping_sub(lo.pattern());
+            for quarter in 0..=4 {
+                let offset = span / 4 * quarter;
+                result.push(reduce(ty, lo.pattern().wrapping_add(offset)));
+            }
+            result.extend([
+                *lo,
+                *hi,
+            ]);
+            result.extend(lo.successor().filter(|it| it <= hi));
+            result.extend(hi.predecessor().filter(|it| it >= lo));
+        }
+        result.sort();
+        result.dedup();
+        return result;
+    }
+
+    /// Values of a wide type near its bounds, zero, and the powers of two
+    /// that type widths meet.
+    pub(crate) fn pool(ty: IntTy) -> Vec<Int> {
+        let mut result = Vec::new();
+        let mut near = |value: Int| {
+            for it in [
+                value.predecessor().and_then(Int::predecessor),
+                value.predecessor(),
+                Some(value),
+                value.successor(),
+                value.successor().and_then(Int::successor),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if in_type(ty, it) {
+                    result.push(it);
+                }
+            }
+        };
+        for value in [
+            ty.min,
+            ty.max,
+            Int::NonNegative(0),
+        ] {
+            near(value);
+        }
+        for power in [
+            7,
+            8,
+            15,
+            16,
+            31,
+            32,
+            63,
+            64,
+            126,
+            127,
+        ] {
+            near(Int::NonNegative(1 << power));
+            near(Int::Negative(1 << power));
+        }
+        result.sort();
+        result.dedup();
+        return result;
+    }
+
+    /// The prover's verdict on `domain` at each pointer width (`types`; the
+    /// domain lies in the narrowest), checked against the reference on
+    /// `operands`.
+    pub(crate) fn verify(
+        types: [IntTy; Width::COUNT],
+        domain: &[(Int, Int)],
+        combo: (ClosureOp, Rhs, Policy),
+        operands: Operands,
+        tally: &Tally,
+    ) {
+        let (op, rhs, policy) = combo;
+        let set = IntervalSet::new(domain.to_vec());
+        let sets = [
+            set.clone(),
+            set.clone(),
+            set,
+        ];
+        let case = || {
+            let bits = types.map(|it| it.bits);
+            let signed = types[0].signed;
+            return format!(
+                "{domain:?} ({bits:?} bits, signed {signed}): {op:?} {rhs:?} \
+                {policy:?}"
+            );
+        };
+        match analyze(op, rhs, policy, types, &sets) {
+            Closure::Proven => {
+                for ty in types {
+                    let right = operands.rhs(ty, domain, rhs);
+                    for lhs in operands.lhs(ty, domain) {
+                        for operand in &right {
+                            let operand = *operand;
+                            let Some(result) =
+                                reference(op, policy, ty, lhs, operand)
+                            else {
+                                continue;
+                            };
+
+                            assert!(
+                                holds(domain, result),
+                                "{}: {lhs} with {operand:?} gives {result} \
+                                at {} bits, proven valid",
+                                case(),
+                                ty.bits
+                            );
+                        }
+                    }
+                }
+                tally.proven.fetch_add(1, Ordering::Relaxed);
+            }
+            Closure::Refuted {
+                lhs,
+                rhs: operand,
+                result,
+                width,
+                all_widths,
+            } => {
+                let at = match all_widths {
+                    true => types.to_vec(),
+                    false => vec![types[width.index()]],
+                };
+                for ty in at {
+                    let counterexample = (lhs, operand, result);
+                    assert_refutation(
+                        &case(),
+                        ty,
+                        domain,
+                        combo,
+                        counterexample,
+                    );
+                }
+                tally.refuted.fetch_add(1, Ordering::Relaxed);
+            }
+            Closure::Unknown { .. } => {
+                tally.unknown.fetch_add(1, Ordering::Relaxed);
+            }
+            other => panic!("{}: {other:?}", case()),
+        }
+    }
+
+    /// Every combination on every domain, spread over the machine's
+    /// threads.
+    pub(crate) fn sweep(
+        types: [IntTy; Width::COUNT],
+        domains: &[Vec<(Int, Int)>],
+        operands: Operands,
+    ) -> Tally {
+        let combos = combos();
+        let tally = Tally::default();
+        let next = AtomicUsize::new(0);
+        let total = combos.len() * domains.len();
+        let threads =
+            std::thread::available_parallelism().map_or(1, |it| it.get());
+        std::thread::scope(|scope| {
+            for _ in 0..threads {
+                scope.spawn(|| {
+                    loop {
+                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        if index >= total {
+                            return;
+                        }
+                        let combo = combos[index % combos.len()];
+                        let domain = &domains[index / combos.len()];
+                        verify(types, domain, combo, operands, &tally);
+                    }
+                });
+            }
+        });
+        return tally;
+    }
+}
+
+/// The reference against Rust's own `u8` and `i8` operations, value by
+/// value, and against `eval` (which `t_domain_closure` pins to Rust) at
+/// every narrow width and on samples of wide ones.
+#[cfg(test)]
+mod reference {
+    use super::machinery::*;
+    use crate::domain::closure::{
+        ClosureOp,
+        Policy,
+        eval,
+    };
+    use crate::zmachinery::zz_values::{
+        Int,
+        IntTy,
+    };
+
+    /// Rust's own result for `u8`, where Rust has the operation under the
+    /// policy; the shift amount is `rhs as u32`, as a cast in Rust gives.
+    fn native_u8(
+        op: ClosureOp,
+        policy: Policy,
+        a: u8,
+        rhs: i128,
+    ) -> Option<Option<u8>> {
+        let (b, amount) = (rhs as u8, rhs as u32);
+        let divides = b != 0;
+        use ClosureOp::*;
+        use Policy::*;
+        return Some(match (op, policy) {
+            (Add, Checked) => a.checked_add(b),
+            (Add, Wrapping) => Some(a.wrapping_add(b)),
+            (Add, Saturating) => Some(a.saturating_add(b)),
+            (Sub, Checked) => a.checked_sub(b),
+            (Sub, Wrapping) => Some(a.wrapping_sub(b)),
+            (Sub, Saturating) => Some(a.saturating_sub(b)),
+            (Mul, Checked) => a.checked_mul(b),
+            (Mul, Wrapping) => Some(a.wrapping_mul(b)),
+            (Mul, Saturating) => Some(a.saturating_mul(b)),
+            (Div, Checked) => a.checked_div(b),
+            (Div, Wrapping) => divides.then(|| a.wrapping_div(b)),
+            (Div, Saturating) => divides.then(|| a.saturating_div(b)),
+            (Rem, Checked) => a.checked_rem(b),
+            (Rem, Wrapping) => divides.then(|| a.wrapping_rem(b)),
+            (DivEuclid, Checked) => a.checked_div_euclid(b),
+            (DivEuclid, Wrapping) => divides.then(|| a.wrapping_div_euclid(b)),
+            (RemEuclid, Checked) => a.checked_rem_euclid(b),
+            (RemEuclid, Wrapping) => divides.then(|| a.wrapping_rem_euclid(b)),
+            (BitAnd, _) => Some(a & b),
+            (BitOr, _) => Some(a | b),
+            (BitXor, _) => Some(a ^ b),
+            (Midpoint, _) => Some(a.midpoint(b)),
+            (Shr, Checked) => a.checked_shr(amount),
+            (Shr, Wrapping) => Some(a.wrapping_shr(amount)),
+            (UnboundedShr, _) => Some(a.unbounded_shr(amount)),
+            (Neg, Checked) => a.checked_neg(),
+            (Neg, Wrapping) => Some(a.wrapping_neg()),
+            (Not, _) => Some(!a),
+            (Abs, _) => Some(a),
+            (Isqrt, _) => Some(a.isqrt()),
+            _ => return None,
+        });
+    }
+
+    /// Rust's own result for `i8`, as `native_u8`.
+    fn native_i8(
+        op: ClosureOp,
+        policy: Policy,
+        a: i8,
+        rhs: i128,
+    ) -> Option<Option<i8>> {
+        let (b, amount) = (rhs as i8, rhs as u32);
+        let divides = b != 0;
+        use ClosureOp::*;
+        use Policy::*;
+        return Some(match (op, policy) {
+            (Add, Checked) => a.checked_add(b),
+            (Add, Wrapping) => Some(a.wrapping_add(b)),
+            (Add, Saturating) => Some(a.saturating_add(b)),
+            (Sub, Checked) => a.checked_sub(b),
+            (Sub, Wrapping) => Some(a.wrapping_sub(b)),
+            (Sub, Saturating) => Some(a.saturating_sub(b)),
+            (Mul, Checked) => a.checked_mul(b),
+            (Mul, Wrapping) => Some(a.wrapping_mul(b)),
+            (Mul, Saturating) => Some(a.saturating_mul(b)),
+            (Div, Checked) => a.checked_div(b),
+            (Div, Wrapping) => divides.then(|| a.wrapping_div(b)),
+            (Div, Saturating) => divides.then(|| a.saturating_div(b)),
+            (Rem, Checked) => a.checked_rem(b),
+            (Rem, Wrapping) => divides.then(|| a.wrapping_rem(b)),
+            (DivEuclid, Checked) => a.checked_div_euclid(b),
+            (DivEuclid, Wrapping) => divides.then(|| a.wrapping_div_euclid(b)),
+            (RemEuclid, Checked) => a.checked_rem_euclid(b),
+            (RemEuclid, Wrapping) => divides.then(|| a.wrapping_rem_euclid(b)),
+            (BitAnd, _) => Some(a & b),
+            (BitOr, _) => Some(a | b),
+            (BitXor, _) => Some(a ^ b),
+            (Midpoint, _) => Some(a.midpoint(b)),
+            (Shr, Checked) => a.checked_shr(amount),
+            (Shr, Wrapping) => Some(a.wrapping_shr(amount)),
+            (UnboundedShr, _) => Some(a.unbounded_shr(amount)),
+            (Neg, Checked) => a.checked_neg(),
+            (Neg, Wrapping) => Some(a.wrapping_neg()),
+            (Neg, Saturating) => Some(a.saturating_neg()),
+            (Not, _) => Some(!a),
+            (Abs, Checked) => a.checked_abs(),
+            (Abs, Wrapping) => Some(a.wrapping_abs()),
+            (Abs, Saturating) => Some(a.saturating_abs()),
+            (Isqrt, _) => a.checked_isqrt(),
+            _ => return None,
+        });
+    }
+
+    /// Right-hand operands of an 8-bit type: every value, and for shifts
+    /// also amounts far past the width.
+    fn eight_bit_operands(
+        op: ClosureOp,
+        ty: IntTy,
+    ) -> Vec<Option<i128>> {
+        if UNARY.contains(&op) {
+            return vec![None];
+        }
+        let mut result = values(ty)
+            .into_iter()
+            .map(|it| Some(it.to_i128()))
+            .collect::<Vec<_>>();
+        if SHIFTS.contains(&op) {
+            result.extend((256..=300).chain([u32::MAX as i128]).map(Some));
+        }
+        return result;
+    }
+
+    fn assert_native(
+        signed: bool,
+        native: impl Fn(ClosureOp, Policy, Int, i128) -> Option<Option<i128>>,
+    ) {
+        let ty = IntTy::of(signed, 8);
+        let mut compared = 0;
+        for op in BINARY.into_iter().chain(SHIFTS).chain(UNARY) {
+            for policy in POLICIES {
+                for lhs in values(ty) {
+                    for rhs in eight_bit_operands(op, ty) {
+                        let Some(expected) =
+                            native(op, policy, lhs, rhs.unwrap_or(0))
+                        else {
+                            break;
+                        };
+                        let operand = rhs.map(Int::from_i128);
+                        let actual = reference(op, policy, ty, lhs, operand)
+                            .map(Int::to_i128);
+                        compared += 1;
+
+                        assert_eq!(
+                            actual, expected,
+                            "{lhs} {op:?} {rhs:?} under {policy:?}"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(compared > 0, "nothing compared");
+    }
+
+    #[test]
+    fn reference_matches_rust_on_u8() {
+        assert_native(false, |op, policy, lhs, rhs| {
+            let a = lhs.magnitude() as u8;
+            return native_u8(op, policy, a, rhs)
+                .map(|it| it.map(|it| it as i128));
+        });
+    }
+
+    #[test]
+    fn reference_matches_rust_on_i8() {
+        assert_native(true, |op, policy, lhs, rhs| {
+            let a = lhs.to_i128() as i8;
+            return native_i8(op, policy, a, rhs)
+                .map(|it| it.map(|it| it as i128));
+        });
+    }
+
+    /// The reference and `eval` agree on every operation, policy, and
+    /// operand pair of `operands`, values of `ty`; shifts also take every
+    /// amount up to twice the width.
+    fn assert_eval(
+        ty: IntTy,
+        operands: &[Int],
+    ) {
+        let amounts = (0..=2 * ty.bits as u128 + 1).map(Int::NonNegative);
+        let shifted = operands.iter().copied().chain(amounts).map(Some);
+        let shifted = shifted.collect::<Vec<_>>();
+        let binary = operands.iter().copied().map(Some).collect::<Vec<_>>();
+        for op in BINARY.into_iter().chain(SHIFTS).chain(UNARY) {
+            let right = match op {
+                _ if UNARY.contains(&op) => &vec![None],
+                _ if SHIFTS.contains(&op) => &shifted,
+                _ => &binary,
+            };
+            for policy in POLICIES {
+                for lhs in operands {
+                    for rhs in right {
+                        let expected = reference(op, policy, ty, *lhs, *rhs);
+                        let actual = eval(op, policy, ty, *lhs, *rhs);
+
+                        assert_eq!(
+                            actual, expected,
+                            "{lhs} {op:?} {rhs:?} under {policy:?} at {} bits, \
+                            signed {}",
+                            ty.bits, ty.signed
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn reference_matches_eval_on_unsigned_narrow_types() {
+        for bits in 1..=8 {
+            let ty = IntTy::of(false, bits);
+            assert_eval(ty, &values(ty));
+        }
+    }
+
+    #[test]
+    fn reference_matches_eval_on_signed_narrow_types() {
+        for bits in 1..=8 {
+            let ty = IntTy::of(true, bits);
+            assert_eval(ty, &values(ty));
+        }
+    }
+
+    #[test]
+    fn reference_matches_eval_on_wide_types() {
+        for bits in [
+            64,
+            128,
+        ] {
+            for signed in [
+                false,
+                true,
+            ] {
+                let ty = IntTy::of(signed, bits);
+                assert_eval(ty, &edges(ty));
+            }
+        }
+    }
+}
+
+/// The prover against the reference on every domain of one interval, and
+/// of two, of narrow types: the slice the fast set runs.
+#[cfg(test)]
+mod sweeps {
+    use super::machinery::*;
+    use crate::zmachinery::zz_values::IntTy;
+
+    #[test]
+    fn unsigned_four_bit_intervals() {
+        let ty = IntTy::of(false, 4);
+        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_four_bit_intervals() {
+        let ty = IntTy::of(true, 4);
+        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_four_bit_unions() {
+        let ty = IntTy::of(false, 4);
+        sweep([ty; 3], &unions(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_four_bit_unions() {
+        let ty = IntTy::of(true, 4);
+        sweep([ty; 3], &unions(ty), Operands::Every).assert_decisive();
+    }
+
+    /// Pointer-sized types: the domain of the narrowest width, 4, 5, and 6
+    /// bits wide at the three widths.
+    #[test]
+    fn unsigned_pointer_width_intervals() {
+        let types = [
+            4,
+            5,
+            6,
+        ]
+        .map(|bits| IntTy::of(false, bits));
+        sweep(types, &intervals(types[0]), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_pointer_width_intervals() {
+        let types = [
+            4,
+            5,
+            6,
+        ]
+        .map(|bits| IntTy::of(true, bits));
+        sweep(types, &intervals(types[0]), Operands::Every).assert_decisive();
+    }
+}
+
+/// The full sweep, which the slow set runs: every domain of one interval of
+/// 5- and 6-bit types, of two of 5-bit ones, and pointer-sized unions.
+#[cfg(all(test, feature = "default"))]
+mod full_sweeps {
+    use super::machinery::*;
+    use crate::zmachinery::zz_values::IntTy;
+
+    #[test]
+    fn unsigned_five_bit_intervals() {
+        let ty = IntTy::of(false, 5);
+        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_five_bit_intervals() {
+        let ty = IntTy::of(true, 5);
+        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_six_bit_intervals() {
+        let ty = IntTy::of(false, 6);
+        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_six_bit_intervals() {
+        let ty = IntTy::of(true, 6);
+        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_five_bit_unions() {
+        let ty = IntTy::of(false, 5);
+        sweep([ty; 3], &unions(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_five_bit_unions() {
+        let ty = IntTy::of(true, 5);
+        sweep([ty; 3], &unions(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_pointer_width_unions() {
+        let types = [
+            4,
+            5,
+            6,
+        ]
+        .map(|bits| IntTy::of(false, bits));
+        sweep(types, &unions(types[0]), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_pointer_width_unions() {
+        let types = [
+            4,
+            5,
+            6,
+        ]
+        .map(|bits| IntTy::of(true, bits));
+        sweep(types, &unions(types[0]), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_eight_bit_intervals() {
+        let ty = IntTy::of(false, 8);
+        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_eight_bit_intervals() {
+        let ty = IntTy::of(true, 8);
+        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+    }
+}
+
+/// The facts the `unsafe` forms assume besides closure: `fits_in` (U3, no
+/// overflow) on every domain of narrow types, and on a corpus of written
+/// domains of 8- and 16-bit types, every value: the intervals the prover
+/// reads agree with membership, the hull (U1, enum and pattern storage)
+/// holds every accepted value, and the untyped zero probe (U2, `NonZero`
+/// storage before resolution) agrees with membership.
+#[cfg(test)]
+mod facts {
+    use super::machinery::*;
+    use crate::domain::closure::{
+        Rhs,
+        fits_in,
+    };
+    use crate::domain::int::ResolvedDomain;
+    use crate::domain::syntax::{
+        Domain,
+        Tri,
+    };
+    use crate::zmachinery::zz_values::{
+        Int,
+        IntTy,
+        IntervalSet,
+        N,
+        Width,
+    };
+
+    /// Written domains: intervals and unions, holes and lenses whose values
+    /// are intervals, and periodic or bit-counting forms that are not.
+    const SOURCES: &[&str] = &[
+        "1..=100",
+        "..=100",
+        "10..",
+        "0..=0",
+        "127..=128",
+        "-50..=50",
+        "-128..=-1",
+        "..=-100 | 100..",
+        "..=10 | 20..=30",
+        "1..=3 | 100..=200",
+        "-10..=-5 | 5..=10",
+        "..=1000 | 2000..=3000",
+        "-300..=300",
+        "..=100 & !{50}",
+        "!{0}",
+        "!{7, 128}",
+        "!(10..20)",
+        "!(-10..10)",
+        "-100..=100 & !{0}",
+        "!{-128, 0}",
+        "(1..12 | 87..) & !{10}",
+        "is_power_of_two",
+        "is_positive",
+        "abs in 3..=10",
+        "abs !in {5}",
+        "abs_diff(100) in ..=20",
+        "abs_diff(-100) in 50..",
+        "div_euclid(10) in 2..=5",
+        "div_euclid(10) in -5..=5",
+        "isqrt !in {7}",
+        "leading_zeros in 2..=4",
+        "mul(3)",
+        "!mul(4)",
+        "(1..12 | 87..) & !{10} & !mul(3)",
+        "rem_euclid(16) in {3}",
+        "count_ones in {1}",
+        "trailing_zeros in 1..",
+    ];
+
+    const SUBJECTS: [N; 4] = [
+        N::U008,
+        N::I008,
+        N::U016,
+        N::I016,
+    ];
+
+    fn parsed(source: &str) -> Domain {
+        let domain = syn::parse_str::<Domain>(source);
+        assert!(domain.is_ok(), "{source}");
+        return domain.unwrap();
+    }
+
+    /// Every source with every subject it resolves for (a domain that
+    /// admits every value or none is an error, a literal may not fit).
+    fn corpus() -> Vec<(&'static str, N, ResolvedDomain)> {
+        let mut result = Vec::new();
+        for source in SOURCES {
+            let domain = parsed(source);
+            let before = result.len();
+            for subject in SUBJECTS {
+                if let Ok(it) = domain.resolve(subject, false) {
+                    result.push((*source, subject, it));
+                }
+            }
+            assert!(result.len() > before, "{source} resolves for no subject");
+        }
+        return result;
+    }
+
+    #[test]
+    fn intervals_agree_with_membership() {
+        let mut eligible = 0;
+        for (source, subject, domain) in corpus() {
+            for width in Width::ALL {
+                let Ok(set) = domain.intervals(width)
+                else {
+                    continue;
+                };
+                eligible += 1;
+                for value in values(subject.at(width)) {
+                    assert_eq!(
+                        set.contains(value),
+                        domain.contains(value, width),
+                        "{source} as {subject:?}: {value} at {width} bits"
+                    );
+                }
+            }
+        }
+        assert!(eligible > 0, "no domain has intervals");
+    }
+
+    #[test]
+    fn hull_holds_every_accepted_value() {
+        let mut hulls = 0;
+        for (source, subject, domain) in corpus() {
+            for width in Width::ALL {
+                let Some((lo, hi)) =
+                    domain.values(width).ok().and_then(|it| it.hull())
+                else {
+                    continue;
+                };
+                hulls += 1;
+                let case = format!("{source} as {subject:?} at {width} bits");
+
+                assert!(domain.contains(lo, width), "{case}: {lo} accepted");
+                assert!(domain.contains(hi, width), "{case}: {hi} accepted");
+                for value in values(subject.at(width)) {
+                    let held = lo <= value && value <= hi;
+
+                    assert!(
+                        held || !domain.contains(value, width),
+                        "{case}: {value} accepted outside {lo}..={hi}"
+                    );
+                }
+            }
+        }
+        assert!(hulls > 0, "no domain has a hull");
+    }
+
+    #[test]
+    fn zero_probe_agrees_with_membership() {
+        let mut definite = 0;
+        for source in SOURCES {
+            let domain = parsed(source);
+            let probe = domain.admits_zero_untyped();
+            for subject in SUBJECTS {
+                let Ok(resolved) = domain.resolve(subject, false)
+                else {
+                    continue;
+                };
+                let zero = Int::NonNegative(0);
+                let admitted = Width::ALL.map(|it| resolved.contains(zero, it));
+                let case = format!("{source} as {subject:?}: {admitted:?}");
+                match probe {
+                    Tri::True => {
+                        definite += 1;
+
+                        assert!(admitted.iter().all(|it| *it), "{case}");
+                    }
+                    Tri::False => {
+                        definite += 1;
+
+                        assert!(admitted.iter().all(|it| !*it), "{case}");
+                        assert!(resolved.excludes_in(|_| zero), "{case}");
+                    }
+                    Tri::Unknown => {}
+                }
+            }
+        }
+        assert!(definite > 0, "no probe is definite");
+    }
+
+    /// Wherever `fits_in` holds, no exact result of valid operands leaves
+    /// the type.
+    fn assert_fits(
+        ty: IntTy,
+        domains: &[Vec<(Int, Int)>],
+    ) {
+        let mut fitting = 0;
+        let mut overflowing = 0;
+        let mut combos = Vec::new();
+        for op in BINARY {
+            combos.push((op, Rhs::SameDomain));
+            combos.push((op, Rhs::Full));
+        }
+        for op in UNARY {
+            combos.push((op, Rhs::Unary));
+        }
+        for domain in domains {
+            let set = IntervalSet::new(domain.clone());
+            for (op, rhs) in &combos {
+                if !fits_in(*op, *rhs, ty, &set) {
+                    overflowing += 1;
+                    continue;
+                }
+                fitting += 1;
+                let right = match rhs {
+                    Rhs::SameDomain => {
+                        members(domain).into_iter().map(Some).collect()
+                    }
+                    Rhs::Full => values(ty).into_iter().map(Some).collect(),
+                    _ => vec![None],
+                };
+                for lhs in members(domain) {
+                    for operand in &right {
+                        let result = exact(*op, ty, lhs, *operand);
+                        let inside = match result {
+                            None => true,
+                            Some(Exact::Value(it)) => {
+                                ty.min <= it && it <= ty.max
+                            }
+                            Some(_) => false,
+                        };
+
+                        assert!(
+                            inside,
+                            "{domain:?} ({} bits, signed {}): {lhs} {op:?} \
+                            {operand:?} is {result:?}, said to fit",
+                            ty.bits, ty.signed
+                        );
+                    }
+                }
+            }
+        }
+        assert!(fitting > 0 && overflowing > 0, "{fitting} {overflowing}");
+    }
+
+    #[test]
+    fn fits_holds_on_unsigned_narrow_types() {
+        let four = IntTy::of(false, 4);
+        assert_fits(four, &intervals(four));
+        assert_fits(four, &unions(four));
+        let five = IntTy::of(false, 5);
+        assert_fits(five, &intervals(five));
+    }
+
+    #[test]
+    fn fits_holds_on_signed_narrow_types() {
+        let four = IntTy::of(true, 4);
+        assert_fits(four, &intervals(four));
+        assert_fits(four, &unions(four));
+        let five = IntTy::of(true, 5);
+        assert_fits(five, &intervals(five));
+    }
+}
+
+/// A differential over 64- and 128-bit types: domains of one or two
+/// intervals whose ends lie near the type's bounds, zero, and the powers of
+/// two, from a hand-written generator with a fixed seed (splitmix64), and
+/// operands near each interval's ends; it covers what narrow types cannot,
+/// `Int`'s `u128` magnitude and results beyond it. The fast set runs a
+/// slice, the slow set more.
+#[cfg(test)]
+mod wide {
+    use super::machinery::*;
+    use crate::zmachinery::zz_values::{
+        Int,
+        IntTy,
+    };
+
+    /// splitmix64: a fixed seed gives the same domains on every run.
+    pub(crate) struct SplitMix(u64);
+
+    impl SplitMix {
+        fn next(&mut self) -> u64 {
+            self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut it = self.0;
+            it = (it ^ (it >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            it = (it ^ (it >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            return it ^ (it >> 31);
+        }
+
+        fn below(
+            &mut self,
+            count: usize,
+        ) -> usize {
+            return (self.next() % count as u64) as usize;
+        }
+
+        fn wide(&mut self) -> u128 {
+            return (self.next() as u128) << 64 | self.next() as u128;
+        }
+    }
+
+    /// An interval end: near a bound, zero, or a power of two three times
+    /// in four, else any value.
+    fn end(
+        random: &mut SplitMix,
+        ty: IntTy,
+        pool: &[Int],
+    ) -> Int {
+        return match random.below(4) {
+            0 => reduce(ty, random.wide()),
+            _ => pool[random.below(pool.len())],
+        };
+    }
+
+    fn interval(
+        random: &mut SplitMix,
+        ty: IntTy,
+        pool: &[Int],
+    ) -> (Int, Int) {
+        let (a, b) = (end(random, ty, pool), end(random, ty, pool));
+        return (a.min(b), a.max(b));
+    }
+
+    /// `count` domains of `ty`, one interval or two with a gap between.
+    pub(crate) fn domains(
+        ty: IntTy,
+        count: usize,
+        seed: u64,
+    ) -> Vec<Vec<(Int, Int)>> {
+        let mut random = SplitMix(seed);
+        let pool = pool(ty);
+        let mut result = Vec::with_capacity(count);
+        while result.len() < count {
+            let first = interval(&mut random, ty, &pool);
+            if random.below(2) == 0 {
+                result.push(vec![first]);
+                continue;
+            }
+            let second = interval(&mut random, ty, &pool);
+            let (low, high) = match first.0 <= second.0 {
+                true => (first, second),
+                false => (second, first),
+            };
+            let gap = low.1.successor().and_then(Int::successor);
+            if gap.is_some_and(|it| it <= high.0) {
+                result.push(vec![
+                    low,
+                    high,
+                ]);
+            }
+        }
+        return result;
+    }
+
+    pub(crate) const SLICE: usize = 150;
+
+    #[test]
+    fn unsigned_64_bit_domains() {
+        let ty = IntTy::of(false, 64);
+        let domains = domains(ty, SLICE, 0x7E57_0064);
+        sweep([ty; 3], &domains, Operands::Sampled).assert_decisive();
+    }
+
+    #[test]
+    fn signed_64_bit_domains() {
+        let ty = IntTy::of(true, 64);
+        let domains = domains(ty, SLICE, 0x7E57_1064);
+        sweep([ty; 3], &domains, Operands::Sampled).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_128_bit_domains() {
+        let ty = IntTy::of(false, 128);
+        let domains = domains(ty, SLICE, 0x7E57_0128);
+        sweep([ty; 3], &domains, Operands::Sampled).assert_decisive();
+    }
+
+    #[test]
+    fn signed_128_bit_domains() {
+        let ty = IntTy::of(true, 128);
+        let domains = domains(ty, SLICE, 0x7E57_1128);
+        sweep([ty; 3], &domains, Operands::Sampled).assert_decisive();
+    }
+
+    /// Pointer-sized types: 16, 32, and 64 bits at the three widths, the
+    /// domain of the narrowest.
+    #[test]
+    fn unsigned_pointer_width_domains() {
+        let types = [
+            16,
+            32,
+            64,
+        ]
+        .map(|bits| IntTy::of(false, bits));
+        let domains = domains(types[0], SLICE, 0x7E57_05);
+        sweep(types, &domains, Operands::Sampled).assert_decisive();
+    }
+
+    #[test]
+    fn signed_pointer_width_domains() {
+        let types = [
+            16,
+            32,
+            64,
+        ]
+        .map(|bits| IntTy::of(true, bits));
+        let domains = domains(types[0], SLICE, 0x7E57_15);
+        sweep(types, &domains, Operands::Sampled).assert_decisive();
+    }
+}
+
+/// The wide differential with more domains, which the slow set runs.
+#[cfg(all(test, feature = "default"))]
+mod full_wide {
+    use super::machinery::*;
+    use super::wide::domains;
+    use crate::zmachinery::zz_values::IntTy;
+
+    const COUNT: usize = 3000;
+
+    #[test]
+    fn unsigned_64_bit_domains() {
+        let ty = IntTy::of(false, 64);
+        let domains = domains(ty, COUNT, 0xF0_0064);
+        sweep([ty; 3], &domains, Operands::Sampled).assert_decisive();
+    }
+
+    #[test]
+    fn signed_64_bit_domains() {
+        let ty = IntTy::of(true, 64);
+        let domains = domains(ty, COUNT, 0xF0_1064);
+        sweep([ty; 3], &domains, Operands::Sampled).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_128_bit_domains() {
+        let ty = IntTy::of(false, 128);
+        let domains = domains(ty, COUNT, 0xF0_0128);
+        sweep([ty; 3], &domains, Operands::Sampled).assert_decisive();
+    }
+
+    #[test]
+    fn signed_128_bit_domains() {
+        let ty = IntTy::of(true, 128);
+        let domains = domains(ty, COUNT, 0xF0_1128);
+        sweep([ty; 3], &domains, Operands::Sampled).assert_decisive();
+    }
+}

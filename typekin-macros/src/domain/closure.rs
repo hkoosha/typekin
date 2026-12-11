@@ -26,7 +26,6 @@ use crate::zmachinery::zz_values::{
     Int,
     IntTy,
     IntervalSet,
-    N,
     Width,
 };
 
@@ -445,29 +444,8 @@ impl ResolvedDomain {
             }
         }
 
-        let analysis = Analysis {
-            op,
-            rhs,
-            policy,
-            subject: self.subject,
-            domains,
-        };
-        let failures = Width::ALL
-            .into_iter()
-            .filter_map(|width| {
-                return analysis.prove(width).err().map(|hull| (width, hull));
-            })
-            .collect::<Vec<_>>();
-        if failures.is_empty() {
-            return Closure::Proven;
-        }
-        for (width, _) in &failures {
-            if let Some(refuted) = analysis.refute(*width) {
-                return refuted;
-            }
-        }
-        let (width, (lo, hi)) = failures[0];
-        return Closure::Unknown { lo, hi, width };
+        let types = Width::ALL.map(|width| self.subject.at(width));
+        return analyze(op, rhs, policy, types, &domains);
     }
 
     /// Every valid value below the type's maximum has a valid successor at
@@ -485,7 +463,7 @@ impl ResolvedDomain {
     /// the value, else its exact form where that has modulus 1 (E15), else
     /// the first atom that is not a plain interval. Holes and lenses count
     /// the intervals they leave against the budget.
-    fn intervals(
+    pub(crate) fn intervals(
         &self,
         width: Width,
     ) -> Result<IntervalSet, String> {
@@ -537,24 +515,7 @@ impl ResolvedDomain {
         op: ClosureOp,
         rhs: Rhs,
     ) -> bool {
-        return self.every_width(|ty, domain| {
-            let right = match rhs {
-                Rhs::SameDomain => domain.clone(),
-                Rhs::Full => IntervalSet::new(vec![(ty.min, ty.max)]),
-                Rhs::Shift | Rhs::Unary => IntervalSet::new(Vec::new()),
-            };
-            let inside = |hull: Option<(Ext, Ext)>| {
-                return hull.is_none_or(|(lo, hi)| {
-                    return Ext::Exact(ty.min) <= lo
-                        && hi <= Ext::Exact(ty.max);
-                });
-            };
-            let right = operand_parts(op, &right);
-            return split(domain).into_iter().all(|a| match op.is_unary() {
-                true => inside(unary(op, ty, a)),
-                false => right.iter().all(|b| inside(binary(op, ty, a, *b))),
-            });
-        });
+        return self.every_width(|ty, domain| fits_in(op, rhs, ty, domain));
     }
 
     /// The domain rejects, at every width, the value `value` gives for that
@@ -567,6 +528,68 @@ impl ResolvedDomain {
             return !self.contains(value(self.subject.at(width)), width);
         });
     }
+}
+
+/// The interval analysis behind `ResolvedDomain::closure`, on the domain's
+/// intervals `domains` at each pointer width, whose types are `types`: the
+/// operation is proven, refuted, or unknown. Any width of type works, so
+/// typekin's own tests verify the prover once on every domain of types
+/// narrower than `u8` (ADR 0005); the caller has checked the evidence.
+pub(crate) fn analyze(
+    op: ClosureOp,
+    rhs: Rhs,
+    policy: Policy,
+    types: [IntTy; Width::COUNT],
+    domains: &[IntervalSet],
+) -> Closure {
+    let analysis = Analysis {
+        op,
+        rhs,
+        policy,
+        types,
+        domains,
+    };
+    let failures = Width::ALL
+        .into_iter()
+        .filter_map(|width| {
+            return analysis.prove(width).err().map(|hull| (width, hull));
+        })
+        .collect::<Vec<_>>();
+    if failures.is_empty() {
+        return Closure::Proven;
+    }
+    for (width, _) in &failures {
+        if let Some(refuted) = analysis.refute(*width) {
+            return refuted;
+        }
+    }
+    let (width, (lo, hi)) = failures[0];
+    return Closure::Unknown { lo, hi, width };
+}
+
+/// Every exact result of `op` on operands of `domain` (`rhs`) lies in `ty`
+/// (E13); a zero divisor yields nothing here, which the caller excludes.
+pub(crate) fn fits_in(
+    op: ClosureOp,
+    rhs: Rhs,
+    ty: IntTy,
+    domain: &IntervalSet,
+) -> bool {
+    let right = match rhs {
+        Rhs::SameDomain => domain.clone(),
+        Rhs::Full => IntervalSet::new(vec![(ty.min, ty.max)]),
+        Rhs::Shift | Rhs::Unary => IntervalSet::new(Vec::new()),
+    };
+    let inside = |hull: Option<(Ext, Ext)>| {
+        return hull.is_none_or(|(lo, hi)| {
+            return Ext::Exact(ty.min) <= lo && hi <= Ext::Exact(ty.max);
+        });
+    };
+    let right = operand_parts(op, &right);
+    return split(domain).into_iter().all(|a| match op.is_unary() {
+        true => inside(unary(op, ty, a)),
+        false => right.iter().all(|b| inside(binary(op, ty, a, *b))),
+    });
 }
 
 /// `node` as inclusive intervals on a value of `ty`, in any order, or the
@@ -705,16 +728,17 @@ fn render(node: &RNode) -> String {
 // =============================================================================
 // Interval analysis
 
-struct Analysis {
+struct Analysis<'a> {
     op: ClosureOp,
     rhs: Rhs,
     policy: Policy,
-    subject: N,
+    /// The subject's type at each pointer width.
+    types: [IntTy; Width::COUNT],
     /// The domain's intervals per pointer width.
-    domains: Vec<IntervalSet>,
+    domains: &'a [IntervalSet],
 }
 
-impl Analysis {
+impl Analysis<'_> {
     fn rhs_set(
         &self,
         width: Width,
@@ -736,7 +760,7 @@ impl Analysis {
         &self,
         width: Width,
     ) -> Result<(), (Int, Int)> {
-        let ty = self.subject.at(width);
+        let ty = self.types[width.index()];
         let domain = &self.domains[width.index()];
         // Every operation yields a value of the type, if any.
         if domain.is_empty() || domain[..] == [(ty.min, ty.max)] {
@@ -939,7 +963,7 @@ impl Analysis {
         &self,
         width: Width,
     ) -> Option<Closure> {
-        let ty = self.subject.at(width);
+        let ty = self.types[width.index()];
         let domain = &self.domains[width.index()];
         let lhs = self.candidates(width, ty, domain, false);
         let rhs = match self.rhs {
@@ -993,7 +1017,7 @@ impl Analysis {
         result: Int,
     ) -> bool {
         return Width::ALL.into_iter().all(|width| {
-            let ty = self.subject.at(width);
+            let ty = self.types[width.index()];
             let domain = &self.domains[width.index()];
             let rhs_valid = match (self.rhs, rhs) {
                 (Rhs::SameDomain, Some(it)) => domain.contains(it),

@@ -3442,7 +3442,7 @@ mod __port {
     #[doc = ""]
     #[doc = " # Layout"]
     #[doc = ""]
-    #[doc = " Stored as `NonZeroU16`: the bit pattern 0 is invalid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive."]
+    #[doc = " Stored as `NonZeroU16`: the bit pattern 0 is invalid, and every read assumes `1..=65535` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
     pub struct Port(core::num::NonZeroU16);
 
     #[allow(unused_imports)]
@@ -3531,6 +3531,7 @@ mod __port {
                 return Port::_or_panic(raw);
             }
             #[inline(always)]
+            #[track_caller]
             fn try_make(self) -> Result<Port, u16> {
                 let raw = <Self as Seal>::conv_port(self);
                 return Port::_try_make(raw);
@@ -3974,6 +3975,7 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -3986,6 +3988,7 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -3998,6 +4001,7 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -4732,6 +4736,7 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -4779,6 +4784,7 @@ mod __port {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -5011,6 +5017,7 @@ mod __port {
                 return <T as Make>::make(it);
             }
             #[inline(always)]
+            #[track_caller]
             #[allow(private_bounds)]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
@@ -5022,7 +5029,14 @@ mod __port {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
-                return self.0.get();
+                return {
+                    let raw = self.0.get();
+                    #[allow(unused_comparisons)]
+                    let held = (1 <= raw) & (raw <= 65535);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -5106,6 +5120,7 @@ mod __port {
                 return it as f64;
             }
             #[inline(always)]
+            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -5114,12 +5129,18 @@ mod __port {
                 F: FnOnce(u16) -> u16,
             {
                 let value = function(Self::raw(self));
-                if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    if let Some(value) = core::num::NonZeroU16::new(value) {
-                        return Ok(Self(value));
-                    }
+                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
+                    Ok(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
                 }
-                return Err(value);
+                else {
+                    Err(value)
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -5132,12 +5153,18 @@ mod __port {
                 F: FnOnce(u16) -> u16,
             {
                 let value = function(Self::raw(self));
-                if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    if let Some(value) = core::num::NonZeroU16::new(value) {
-                        return Self(value);
-                    }
+                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
+                    Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    })
                 }
-                core::panic!("Port: map result not in 1..=1023 | 49_152..")
+                else {
+                    core::panic!("Port: map result not in 1..=1023 | 49_152..")
+                };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -5234,48 +5261,69 @@ mod __port {
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "1..=1023 | 49_152..";
             #[doc = " The smallest valid value."]
-            pub const MIN: Self = Self(match core::num::NonZeroU16::new(1) {
-                Some(value) => value,
-                None => {
+            pub const MIN: Self = Self({
+                let value = 1;
+                if cfg!(debug_assertions) && value == 0 {
                     core::panic!("Port: zero cannot be stored")
                 }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
             });
             #[doc = " The largest valid value."]
-            pub const MAX: Self =
-                Self(match core::num::NonZeroU16::new(u16::MAX) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Port: zero cannot be stored")
-                    }
-                });
-            #[inline(always)]
-            pub const fn try_make(it: u16) -> Result<Self, u16> {
-                if (it >= 1) & (it <= 1023) || it >= 49_152 {
-                    if let Some(value) = core::num::NonZeroU16::new(it) {
-                        return Ok(Self(value));
-                    }
+            pub const MAX: Self = Self({
+                let value = u16::MAX;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("Port: zero cannot be stored")
                 }
-                return Err(it);
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+            });
+            #[inline(always)]
+            #[track_caller]
+            pub const fn try_make(it: u16) -> Result<Self, u16> {
+                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(it)
+                };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u16) -> Self {
-                if (it >= 1) & (it <= 1023) || it >= 49_152 {
-                    if let Some(value) = core::num::NonZeroU16::new(it) {
-                        return Self(value);
-                    }
+                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
+                    Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    })
                 }
-                core::panic!("Port: value not in 1..=1023 | 49_152..")
+                else {
+                    core::panic!("Port: value not in 1..=1023 | 49_152..")
+                };
             }
             #[inline(always)]
+            #[track_caller]
             pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
-                if (it >= 1) & (it <= 1023) || it >= 49_152 {
-                    if let Some(value) = core::num::NonZeroU16::new(it) {
-                        return Ok(Self(value));
-                    }
+                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
                 }
-                return Err(it);
+                else {
+                    Err(it)
+                };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -5288,11 +5336,12 @@ mod __port {
                     ((raw >= (1)) & (raw <= (1023))) || (raw >= (49_152)),
                     "typekin closure proof violated",
                 );
-                return Self(match core::num::NonZeroU16::new(raw) {
-                    Some(value) => value,
-                    None => {
+                return Self({
+                    let value = raw;
+                    if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Port: zero cannot be stored")
                     }
+                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
@@ -5328,36 +5377,54 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             pub const fn within_read(value: u16) -> Option<Self> {
-                if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    if let Some(value) = core::num::NonZeroU16::new(value) {
-                        return Some(Self(value));
-                    }
+                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
+                    Some(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
                 }
-                return None;
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u16) -> Self {
-                if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    if let Some(value) = core::num::NonZeroU16::new(value) {
-                        return Self(value);
-                    }
+                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
+                    Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    })
                 }
-                core::panic!(
-                    "Port: operation result not in 1..=1023 | 49_152.."
-                )
+                else {
+                    core::panic!(
+                        "Port: operation result not in 1..=1023 | 49_152.."
+                    )
+                };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u16) -> Option<Self> {
-                if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    if let Some(value) = core::num::NonZeroU16::new(value) {
-                        return Some(Self(value));
-                    }
+                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
+                    Some(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
                 }
-                return None;
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -5395,7 +5462,7 @@ mod __port {
             }
         }
         impl AsRef<u16> for Port {
-            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = local` or `allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
             #[inline(always)]
             fn as_ref(&self) -> &u16 {
                 return {
@@ -5423,12 +5490,18 @@ mod __port {
                         return Err(());
                     }
                 };
-                if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    if let Some(value) = core::num::NonZeroU16::new(value) {
-                        return Ok(Self(value));
-                    }
+                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
+                    Ok(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
                 }
-                return Err(());
+                else {
+                    Err(())
+                };
             }
         }
         impl Into<usize> for Port {
@@ -5532,7 +5605,20 @@ mod __port {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("Port").field(&self.0.get()).finish();
+                return f
+                    .debug_tuple("Port")
+                    .field(&{
+                        let raw = self.0.get();
+                        #[allow(unused_comparisons)]
+                        let held = (1 <= raw) & (raw <= 65535);
+                        debug_assert!(
+                            held,
+                            "typekin storage invariant violated"
+                        );
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
+                    })
+                    .finish();
             }
         }
         impl core::hash::Hash for Port {
@@ -5543,7 +5629,20 @@ mod __port {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0.get(), state);
+                return core::hash::Hash::hash(
+                    &{
+                        let raw = self.0.get();
+                        #[allow(unused_comparisons)]
+                        let held = (1 <= raw) & (raw <= 65535);
+                        debug_assert!(
+                            held,
+                            "typekin storage invariant violated"
+                        );
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
+                    },
+                    state,
+                );
             }
         }
         impl Eq for Port {}
@@ -10838,7 +10937,7 @@ mod __positive {
     #[doc = ""]
     #[doc = " # Layout"]
     #[doc = ""]
-    #[doc = " Stored as `NonZeroU16`: the bit pattern 0 is invalid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive."]
+    #[doc = " Stored as `NonZeroU16`: the bit pattern 0 is invalid, and every read assumes `1..=65535` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
     pub struct Positive(core::num::NonZeroU16);
 
     #[allow(unused_imports)]
@@ -11294,6 +11393,7 @@ mod __positive {
                 return Positive::_or_panic(raw);
             }
             #[inline(always)]
+            #[track_caller]
             fn try_make(self) -> Result<Positive, u16> {
                 let raw = <Self as Seal>::conv_positive(self);
                 return Positive::_try_make(raw);
@@ -11737,6 +11837,7 @@ mod __positive {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_div_euclid(
                 self,
                 rhs: Self,
@@ -11749,6 +11850,7 @@ mod __positive {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
                 rhs: Self,
@@ -11761,6 +11863,7 @@ mod __positive {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_pow(
                 self,
                 exp: u32,
@@ -12501,6 +12604,7 @@ mod __positive {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
                     Some(value) => Self::_make(value),
@@ -12548,6 +12652,7 @@ mod __positive {
             }
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             pub const fn checked_next_multiple_of(
                 self,
                 rhs: Self,
@@ -12792,7 +12897,14 @@ mod __positive {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
-                return self.0.get();
+                return {
+                    let raw = self.0.get();
+                    #[allow(unused_comparisons)]
+                    let held = (1 <= raw) & (raw <= 65535);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -12876,6 +12988,7 @@ mod __positive {
                 return it as f64;
             }
             #[inline(always)]
+            #[track_caller]
             pub fn try_map<F>(
                 self,
                 function: F,
@@ -12884,12 +12997,18 @@ mod __positive {
                 F: FnOnce(u16) -> u16,
             {
                 let value = function(Self::raw(self));
-                if value >= 1 {
-                    if let Some(value) = core::num::NonZeroU16::new(value) {
-                        return Ok(Self(value));
-                    }
+                return if value >= 1 {
+                    Ok(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Positive: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
                 }
-                return Err(value);
+                else {
+                    Err(value)
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -12902,12 +13021,18 @@ mod __positive {
                 F: FnOnce(u16) -> u16,
             {
                 let value = function(Self::raw(self));
-                if value >= 1 {
-                    if let Some(value) = core::num::NonZeroU16::new(value) {
-                        return Self(value);
-                    }
+                return if value >= 1 {
+                    Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Positive: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    })
                 }
-                core::panic!("Positive: map result not in 1..")
+                else {
+                    core::panic!("Positive: map result not in 1..")
+                };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -13004,20 +13129,21 @@ mod __positive {
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "1..";
             #[doc = " The smallest valid value."]
-            pub const MIN: Self = Self(match core::num::NonZeroU16::new(1) {
-                Some(value) => value,
-                None => {
+            pub const MIN: Self = Self({
+                let value = 1;
+                if cfg!(debug_assertions) && value == 0 {
                     core::panic!("Positive: zero cannot be stored")
                 }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
             });
             #[doc = " The largest valid value."]
-            pub const MAX: Self =
-                Self(match core::num::NonZeroU16::new(u16::MAX) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Positive: zero cannot be stored")
-                    }
-                });
+            pub const MAX: Self = Self({
+                let value = u16::MAX;
+                if cfg!(debug_assertions) && value == 0 {
+                    core::panic!("Positive: zero cannot be stored")
+                }
+                unsafe { core::num::NonZeroU16::new_unchecked(value) }
+            });
             #[doc = " `raw` clamped into the domain `1..`: `raw` itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
@@ -13027,11 +13153,12 @@ mod __positive {
             pub const fn make_clamped(raw: u16) -> Self {
                 let raw = if raw < 1 { 1 } else { raw };
                 debug_assert!((raw >= (1)), "typekin clamp violated",);
-                return Self(match core::num::NonZeroU16::new(raw) {
-                    Some(value) => value,
-                    None => {
+                return Self({
+                    let value = raw;
+                    if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Positive: zero cannot be stored")
                     }
+                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[doc = " `value` rounded half away from zero, then clamped into the domain `1..`; `None` only for NaN, and the infinities clamp to the ends."]
@@ -13065,41 +13192,62 @@ mod __positive {
                 let raw = rounded as u16;
                 let raw = if raw < 1 { 1 } else { raw };
                 debug_assert!((raw >= (1)), "typekin clamp violated",);
-                return Some(Self(match core::num::NonZeroU16::new(raw) {
-                    Some(value) => value,
-                    None => {
+                return Some(Self({
+                    let value = raw;
+                    if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Positive: zero cannot be stored")
                     }
+                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 }));
             }
             #[inline(always)]
+            #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                if it >= 1 {
-                    if let Some(value) = core::num::NonZeroU16::new(it) {
-                        return Ok(Self(value));
-                    }
+                return if it >= 1 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Positive: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
                 }
-                return Err(it);
+                else {
+                    Err(it)
+                };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) fn _or_panic(it: u16) -> Self {
-                if it >= 1 {
-                    if let Some(value) = core::num::NonZeroU16::new(it) {
-                        return Self(value);
-                    }
+                return if it >= 1 {
+                    Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Positive: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    })
                 }
-                core::panic!("Positive: value not in 1..")
+                else {
+                    core::panic!("Positive: value not in 1..")
+                };
             }
             #[inline(always)]
+            #[track_caller]
             pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
-                if it >= 1 {
-                    if let Some(value) = core::num::NonZeroU16::new(it) {
-                        return Ok(Self(value));
-                    }
+                return if it >= 1 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Positive: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
                 }
-                return Err(it);
+                else {
+                    Err(it)
+                };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -13109,11 +13257,12 @@ mod __positive {
             #[track_caller]
             pub(self) const fn _proven(raw: u16) -> Self {
                 debug_assert!((raw >= (1)), "typekin closure proof violated",);
-                return Self(match core::num::NonZeroU16::new(raw) {
-                    Some(value) => value,
-                    None => {
+                return Self({
+                    let value = raw;
+                    if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Positive: zero cannot be stored")
                     }
+                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[doc = r" Builds a value from a `Within` friend, whose every value"]
@@ -13125,11 +13274,12 @@ mod __positive {
             #[track_caller]
             pub(self) fn _within(raw: u16) -> Self {
                 debug_assert!((raw >= (1)), "typekin within proof violated",);
-                return Self(match core::num::NonZeroU16::new(raw) {
-                    Some(value) => value,
-                    None => {
+                return Self({
+                    let value = raw;
+                    if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Positive: zero cannot be stored")
                     }
+                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[doc(hidden)]
@@ -13232,34 +13382,52 @@ mod __positive {
             #[inline(always)]
             #[track_caller]
             pub const fn within_read(value: u16) -> Option<Self> {
-                if value >= 1 {
-                    if let Some(value) = core::num::NonZeroU16::new(value) {
-                        return Some(Self(value));
-                    }
+                return if value >= 1 {
+                    Some(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Positive: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
                 }
-                return None;
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _result_or_panic(value: u16) -> Self {
-                if value >= 1 {
-                    if let Some(value) = core::num::NonZeroU16::new(value) {
-                        return Self(value);
-                    }
+                return if value >= 1 {
+                    Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Positive: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    })
                 }
-                core::panic!("Positive: operation result not in 1..")
+                else {
+                    core::panic!("Positive: operation result not in 1..")
+                };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _make(value: u16) -> Option<Self> {
-                if value >= 1 {
-                    if let Some(value) = core::num::NonZeroU16::new(value) {
-                        return Some(Self(value));
-                    }
+                return if value >= 1 {
+                    Some(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Positive: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
                 }
-                return None;
+                else {
+                    None
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -13297,7 +13465,7 @@ mod __positive {
             }
         }
         impl AsRef<u16> for Positive {
-            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = local` or `allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
+            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
             #[inline(always)]
             fn as_ref(&self) -> &u16 {
                 return {
@@ -13325,12 +13493,18 @@ mod __positive {
                         return Err(());
                     }
                 };
-                if value >= 1 {
-                    if let Some(value) = core::num::NonZeroU16::new(value) {
-                        return Ok(Self(value));
-                    }
+                return if value >= 1 {
+                    Ok(Self({
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Positive: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
                 }
-                return Err(());
+                else {
+                    Err(())
+                };
             }
         }
         impl Into<usize> for Positive {
@@ -13434,7 +13608,20 @@ mod __positive {
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("Positive").field(&self.0.get()).finish();
+                return f
+                    .debug_tuple("Positive")
+                    .field(&{
+                        let raw = self.0.get();
+                        #[allow(unused_comparisons)]
+                        let held = (1 <= raw) & (raw <= 65535);
+                        debug_assert!(
+                            held,
+                            "typekin storage invariant violated"
+                        );
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
+                    })
+                    .finish();
             }
         }
         impl core::hash::Hash for Positive {
@@ -13445,7 +13632,20 @@ mod __positive {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0.get(), state);
+                return core::hash::Hash::hash(
+                    &{
+                        let raw = self.0.get();
+                        #[allow(unused_comparisons)]
+                        let held = (1 <= raw) & (raw <= 65535);
+                        debug_assert!(
+                            held,
+                            "typekin storage invariant violated"
+                        );
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
+                    },
+                    state,
+                );
             }
         }
         impl Eq for Positive {}

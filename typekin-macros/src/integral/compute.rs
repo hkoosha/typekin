@@ -442,7 +442,7 @@ impl Maker {
         &self,
         spec: &OpSpec,
     ) -> Option<TokenStream> {
-        if !self.ctx.cfg.unsafe_assuming(self.num) {
+        if !self.ctx.cfg.generates_unsafe(self.num) {
             return None;
         }
         let checked = format_ident!("{}", spec.checked.name());
