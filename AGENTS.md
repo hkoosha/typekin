@@ -486,16 +486,16 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   disables incompatible assignment operators.
 - The `checked` profile (ADR 0008) sets the internal `PanicAt::Nothing`: generated code may then panic on nothing. It
   selects no arithmetic and combines with any profile in either order; bitflag's `integral = [..]` and `version` take no
-  profile, so they have no checked form. Under it: operators output `Result<T, Option<Raw>>` (`error = Name`: `Result<T,
-  Name>`) through the private `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result); `Maker::compute` checks
-  every failure (`sequential` and `int` overflow, division by zero, `MIN / -1`), so the type's generated API cannot
-  panic. Every operation result is validated (no closure proofs, no `_proven`, no `_or_panic` on validated types),
-  except a `saturating` one, which is never invalid (above). A function never changes its signature with `checked`: one
-  that would have to panic is omitted (`translate` returns `None`: `of` over every friend, leaving `try_of`, which every
-  type has; `map`, assignments, validated `core_*` and `float_math` forwards, `ilog*` where division is checked), and
-  `Sum`/`Product` are impls on the `Result`. A `Within` friend's `make` cannot fail (a `via` friend's included), so `of`
-  stays for them: the protocol then declares a `Within` trait whose `make` builds through `_within`, while `Make` has
-  `try_make` alone. Explicit assignments, `proven`/`prove`, and `float_math` are errors.
+  profile, so they have no checked form. Under it: operators output `Result<T, Option<Raw>>` (`error = Name`:
+  `Result<T, Name>`) through the private `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result);
+  `Maker::compute` checks every failure (`sequential` and `int` overflow, division by zero, `MIN / -1`), so the type's
+  generated API cannot panic. Every operation result is validated (no closure proofs, no `_proven`, no `_or_panic` on
+  validated types), except a `saturating` one, which is never invalid (above). A function never changes its signature
+  with `checked`: one that would have to panic is omitted (`translate` returns `None`: `of` over every friend, leaving
+  `try_of`, which every type has; `map`, assignments, validated `core_*` and `float_math` forwards, `ilog*` where
+  division is checked), and `Sum`/`Product` are impls on the `Result`. A `Within` friend's `make` cannot fail (a `via`
+  friend's included), so `of` stays for them: the protocol then declares a `Within` trait whose `make` builds through
+  `_within`, while `Make` has `try_make` alone. Explicit assignments, `proven`/`prove`, and `float_math` are errors.
 - Typekin's validation runs in every build; rustc's own checks stay rustc's: overflow and shifts past the bit width
   follow Cargo's `overflow-checks`, and `/ 0`, `MIN / -1`, and text index errors panic in every build with rustc's or
   `String`'s message. No key changes who checks (ADR 0009); the `checked` profile reports every failure as `Err`.
