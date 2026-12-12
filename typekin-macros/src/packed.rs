@@ -50,7 +50,10 @@ use crate::domain::within::{
     emit_messages,
 };
 use crate::domain::within_const::__TYPEKIN_WITHIN_BUDGET;
-use crate::integral::cfg::NonZeroPolicy;
+use crate::integral::cfg::{
+    NonZeroPolicy,
+    WrapperWide,
+};
 use crate::integral::flags::{
     IntegralFlag,
     IntegralFlags,
@@ -71,7 +74,6 @@ use crate::zmachinery::zz_hide::{
     Hideable,
 };
 use crate::zmachinery::zz_lib::{
-    ErrorChoice,
     Failure,
     FnAttrs,
     ItemAttr,
@@ -83,12 +85,10 @@ use crate::zmachinery::zz_lib::{
     Output,
     Site,
     StdTrait,
-    Wording,
     check_attributes,
     derive_attr,
     lint_scope,
     one_or_list,
-    parse_error,
     parse_inner,
     reject_generics,
 };
@@ -704,7 +704,7 @@ impl Maker {
     /// the structural `PartialEq` of the `eq` flag.
     fn attributes(&self) -> TokenStream {
         let derive_clone =
-            self.cfg.konst.derive(quote! { ::core::clone::Clone });
+            self.cfg.wide.konst.derive(quote! { ::core::clone::Clone });
         let derive_eq = self.int.derive_partial_eq(false);
         let derive_copy = derive_attr(quote! { ::core::marker::Copy });
         return quote! {
@@ -1155,6 +1155,7 @@ impl Maker {
         let track_caller = Self::track_read(&self.fields);
         return quote! {
             impl ::core::fmt::Debug for #ty {
+                #[inline(always)]
                 #track_caller
                 fn fmt(
                     &self,
@@ -1420,42 +1421,38 @@ fn integral_cfg(
         int.non_zero = NonZeroPolicy::Require;
         int.validation.require_non_zero(true);
     }
-    let outer = integral::cfg::WrapperWide {
-        konst: cfg.konst,
-        wording: cfg.wording.clone(),
-        ..Default::default()
-    };
-    int.wide.embed(&outer);
-    int.wide.error = cfg.error.clone();
+    int.wide.embed(&cfg.wide);
+    int.wide.error = cfg.wide.error.clone();
     int.verdict = Some("has unclaimed bits set or an invalid field".into());
     int.opaque = Some(Opaque::Packed);
     int.hide_in = cfg.hide_in.clone();
     // `rt` implements the runtime's base trait on the record: its
     // `try_construct` is the integral core's `try_make`.
-    int.embed_rt(
-        cfg.flags.has(PackedFlag::Rt),
-        cfg.rt_path.clone().map(syn::parse2).transpose()?,
-    )?;
+    int.embed_rt(cfg.flags.has(PackedFlag::Rt), cfg.wide.rt_path.clone())?;
     return Ok(Box::new(int));
 }
 
 // =============================================================================
 
-#[derive(Debug)]
 pub(crate) struct Cfg {
     repr: Option<N>,
-    konst: Konst,
     pub(crate) hide_in: HideIn,
     /// `value_name = Ident`: the values struct's name.
     value_name: Option<Ident>,
-    /// `error = Name`: the error enum of `try_make`.
-    error: ErrorChoice,
-    /// `noun = "..."` and `message = "..."`.
-    wording: Wording,
+    /// `konst`, `error` (the error enum of `try_make`), `noun`, `message`,
+    /// and `rt_path` (where `with = rt` finds the runtime).
+    wide: WrapperWide,
     settings: FlagSettings<PackedFlag>,
     flags: PackedFlags,
-    /// `rt_path = PATH` (its tokens): where `with = rt` finds the runtime.
-    rt_path: Option<TokenStream>,
+}
+
+impl std::fmt::Debug for Cfg {
+    fn fmt(
+        &self,
+        formatter: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
+        return formatter.debug_struct("PackedCfg").finish_non_exhaustive();
+    }
 }
 
 impl HideCfg for Cfg {
@@ -1468,14 +1465,11 @@ impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut this = Self {
             repr: None,
-            konst: Konst::default(),
             hide_in: HideIn::default(),
             value_name: None,
-            error: ErrorChoice::Unit,
-            wording: Wording::default(),
+            wide: WrapperWide::default(),
             settings: FlagSettings::default(),
             flags: PackedFlags::default(),
-            rt_path: None,
         };
         parse_inner(input, Site::Packed, |key, rest| {
             return this.parse_attr(key, rest);
@@ -1508,8 +1502,8 @@ impl Cfg {
             Key::Repr => self.repr = Some(parse_repr(rest)?),
             Key::Konst => {
                 let span = rest.span();
-                self.konst = rest.parse()?;
-                if self.konst == Konst::Read {
+                self.wide.konst = rest.parse()?;
+                if self.wide.konst == Konst::Read {
                     return span.fail(
                         "`packed` validates through its fields' `try_make` \
                         in every accessor, so `konst = read` would make \
@@ -1518,13 +1512,8 @@ impl Cfg {
                 }
             }
             Key::ValueName => self.value_name = Some(rest.parse()?),
-            Key::Error => self.error = parse_error(rest)?,
-            Key::RtPath => {
-                let path: syn::Path = rest.parse()?;
-                self.rt_path = Some(quote! { #path });
-            }
-            Key::Noun | Key::Message => {
-                return self.wording.parse_attr(key, rest);
+            Key::Error | Key::Noun | Key::Message | Key::RtPath => {
+                return self.wide.parse_attr(key, rest);
             }
             Key::With | Key::Without => {
                 reject_integral_flags(rest)?;

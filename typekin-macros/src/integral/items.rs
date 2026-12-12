@@ -40,10 +40,7 @@ use crate::zmachinery::zz_lib::{
     Output,
     Validation,
 };
-use crate::zmachinery::zz_runner::{
-    Merged,
-    MkErr,
-};
+use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
     Int,
     IntTy,
@@ -202,7 +199,7 @@ impl Maker {
                     }
                 });
             })
-            .merged();
+            .collect::<TokenStream>();
     }
 
     /// The low and high halves, from the `BIT_PARTS` row of half the width;
@@ -437,7 +434,7 @@ impl Maker {
                     }
                 };
             })
-            .merged();
+            .collect::<TokenStream>();
     }
 
     /// `try_map`, and `map` where an invalid mapped value may panic: `map`
@@ -540,7 +537,7 @@ impl Maker {
                     }
                 };
             })
-            .merged();
+            .collect::<TokenStream>();
     }
 
     pub(crate) fn make_fn_conv_try_into_lossy(&self) -> TokenStream {
@@ -570,7 +567,7 @@ impl Maker {
                     };
                 });
             })
-            .merged();
+            .collect::<TokenStream>();
     }
 
     pub(crate) fn make_precedes(&self) -> TokenStream {
@@ -650,7 +647,7 @@ impl Maker {
                     pub const #name: Self = #constructed;
                 });
             })
-            .merged();
+            .collect::<TokenStream>();
     }
 
     /// `FIRST` cannot be found where validation has no form: at the first
@@ -1059,11 +1056,11 @@ impl Maker {
                     #item
                 };
             })
-            .merged();
+            .collect::<TokenStream>();
     }
 
     /// `value`, a raw result, saturated into the accepted domain (ADR
-    /// 0055): clamped to its hull at each pointer width (`saturation`);
+    /// 0016): clamped to its hull at each pointer width (`saturation`);
     /// `value` itself without a domain, whose hull is the raw type's.
     pub(crate) fn clamped_to_domain(
         &self,

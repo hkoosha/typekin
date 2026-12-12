@@ -598,6 +598,8 @@ fn hex_bytes() -> TokenStream {
 
             /// `__bytes` as hex digits into `__text`, which holds two per byte,
             /// most significant nibble first.
+            // A loop over every byte, so `#[inline]`, not `always`: the
+            // optimizer decides.
             #[inline]
             #[allow(
                 clippy::chunks_exact_to_as_chunks,
@@ -615,6 +617,8 @@ fn hex_bytes() -> TokenStream {
             /// The bytes of `2N` hex digits of either case. The first
             /// character that is not a hex digit is reported before the
             /// length.
+            // A loop over every digit, so `#[inline]`, not `always`: the
+            // optimizer decides.
             #[inline]
             pub fn decode<const N: ::core::primitive::usize>(
                 __text: &::core::primitive::str,
@@ -628,7 +632,7 @@ fn hex_bytes() -> TokenStream {
             pub struct HexText<__T>(pub __T);
 
             impl<__T: ::core::convert::AsRef<[::core::primitive::u8]>> ::core::fmt::Display for HexText<__T> {
-                #[inline]
+                #[inline(always)]
                 fn fmt(
                     &self,
                     __formatter: &mut ::core::fmt::Formatter<'_>,
@@ -638,7 +642,7 @@ fn hex_bytes() -> TokenStream {
             }
 
             impl<__T: ::core::convert::AsRef<[::core::primitive::u8]>> ::core::fmt::Debug for HexText<__T> {
-                #[inline]
+                #[inline(always)]
                 fn fmt(
                     &self,
                     __formatter: &mut ::core::fmt::Formatter<'_>,

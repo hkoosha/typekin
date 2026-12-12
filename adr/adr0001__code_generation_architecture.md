@@ -3,20 +3,19 @@
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-10)
 - Related: `typekin/`, `typekin-macros/`, `typekin-rt/`; `typekin-macros/src/lib.rs` (`expand`, `expand_hideable`),
-  `typekin-macros/src/zmachinery/zz_runner.rs` (`catching`), `typekin-macros/src/zmachinery/zz_lib.rs` (`Named`,
-  `parse_choice`, `Site`, `REJECTIONS`, `KonstRow`, `derive_attr`), `typekin-macros/src/zmachinery/zz_flags.rs`
-  (`FlagRow`, `FlagRow::preset_on`, `FlagRow::preset_off`, `Flag::of`, `Flags`),
-  `typekin-macros/src/zmachinery/zz_names.rs`, `typekin-macros/src/integral/maker.rs` (`ekran`),
-  `typekin-macros/src/ztests/unit/t_order.rs`, `typekin-macros/src/ztests/unit/t_runner.rs`,
-  `typekin-macros/src/ztests/e2e/test_shadowed_prelude.rs`, `AGENTS.md` (Implementation conventions); ADR 0010, ADR
-  0012, ADR 0013, ADR 0014, ADR 0019, ADR 0020, ADR 0022, ADR 0024, ADR 0030, ADR 0037, ADR 0038, ADR 0039
+  `typekin-macros/src/zmachinery/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `REJECTIONS`, `KonstRow`, `derive_attr`),
+  `typekin-macros/src/zmachinery/zz_flags.rs` (`FlagRow`, `FlagRow::preset_on`, `FlagRow::preset_off`, `Flag::of`,
+  `Flags`), `typekin-macros/src/zmachinery/zz_names.rs`, `typekin-macros/src/integral/maker.rs` (`ekran`),
+  `typekin-macros/src/ztests/unit/t_order.rs`, `typekin-macros/src/ztests/e2e/test_shadowed_prelude.rs`, `AGENTS.md`
+  (Implementation conventions); ADR 0010, ADR 0012, ADR 0013, ADR 0014, ADR 0019, ADR 0020, ADR 0022, ADR 0024, ADR
+  0030, ADR 0037, ADR 0038, ADR 0039
 
 ## Context
 
 Typekin generates a lot of code from several families (integral and float, bitflag, packed, text, duration, bytes,
 marker trees, friends). These are the structural choices about how that code is written: how the crates and modules are
-laid out, what models a generated item, how names, flags and rejected keys are kept, how emitters and their output are
-ordered, and how a macro runs. Several were tried the other way first.
+laid out, what models a generated item, how names, flags and rejected keys are kept, and how emitters and their output
+are ordered. Several were tried the other way first.
 
 Before the one-owner rule, every concept was written down several times in the source (see Evidence), and the emission
 order differed from site to site while being treated as public output.
@@ -186,30 +185,6 @@ iterate the tables; no per-site list or order array is kept beside one.
 - **No compatibility or migration code.** Typekin assumes no users before 1.0.0: a breaking syntax change ships without
   aliases, legacy parsing, or diagnostics that explain what changed.
 
-### Panics in the macro runner
-
-Every entry point runs its expansion through `zz_runner::catching`, which can catch a panic of typekin's own code and
-turn it into `compile_error!` with a backtrace. That path is off, behind a source constant:
-
-``` rust
-// Can be enabled on demand, but MUST NOT be ever checked into the code,
-// released, or published as enabled.
-const TYPEKIN_MACHINERY_DEBUG: bool = false;
-
-pub(crate) fn typekin_catch_panics() -> bool {
-    return TYPEKIN_MACHINERY_DEBUG;
-}
-```
-
-- `catching` has one signature and picks a branch with `match typekin_catch_panics()`. Off: it runs the closure and
-  turns a `syn::Error` into `compile_error!`. On: it installs a panic hook that captures the message and a `Backtrace`,
-  runs the closure under `catch_unwind`, restores the hook, and emits the captured text as `::core::compile_error!`.
-- Both branches are compiled and type-checked in every build, and the unit tests (`t_runner.rs`) have no `cfg` gates.
-  The switch stays out of Cargo, there is no build script, and the machinery and its tests are unconditional with one
-  switch point.
-- Configuration and item parsing (and the re-parse for the hidden module) run in `expand`/`expand_hideable` before
-  `catching`, so a parse error is never inside it.
-
 ## Evidence
 
 On 2026-11-08, before the one-owner rule: the operator set was listed in about 17 places, the 185 function names three
@@ -269,17 +244,6 @@ gain is one place per concept, not fewer lines.
 - **Migration/compat framing.** User: "There is 'no current user'. Hence no migration."
 - **Trailing impl block on the struct** (`#[integral] struct Foo(u32) { fn bar(){} }` → `struct` + `impl`). Implemented,
   then reverted at the user's request; no reason recorded.
-- **Catching panics through a Cargo feature `hidden`** (built). Rejected by "can the feature be hidden from cargo as
-  well?" A Cargo feature is public: it shows up in `cargo metadata` and on docs.rs, and features unify across the
-  dependency graph, so any dependent could turn it on for everyone. The built version also had two copies of `catching`,
-  and the default one dropped the `UnwindSafe` bound.
-- **A `build.rs` emitting a cfg.** Vetoed before it was written: "no build.rs allowed btw". The crate has no `build.rs`.
-- **Crate- or module-wide `#[cfg(typekin_hidden)]`** on imports, both `catching` copies and the tests (built). "Don't
-  use the feature globally. Keep the tests and machinery, only call the wrapper of some internal function returns true."
-- **`cfg!(typekin_hidden)` inside `typekin_catch_panics()`.** The first form of the switch, later replaced by the const;
-  no reason was recorded. As a cfg, turning it on took `RUSTFLAGS`, which rebuilds every dependency, collides with the
-  `RUSTFLAGS` the `justfile` exports, and does not reach proc macros under `--target`; it also needed an
-  `unexpected_cfgs` allowance. Declaring the cfg through `[lints.rust] unexpected_cfgs` was never considered.
 
 ## Consequences
 
@@ -293,10 +257,3 @@ gain is one place per concept, not fewer lines.
   syntax.
 - Generated items moved relative to each other once when the canonical order was introduced; the checked-in `_exp.rs`
   examples follow whatever order the tables give.
-- Panic catching is off. A panic inside typekin reaches rustc as a plain proc-macro panic, without typekin's
-  `compile_error!` or backtrace. No reason was recorded for the default. The hook is global to the compiler process,
-  `take_hook()` restores the default hook rather than the previous one, and rustc already reports proc-macro panics; a
-  review of the code called a global hook inside the compiler "a hacky pattern".
-- Turning panic catching on means editing the source, and it must never be committed as `true`. Every entry point stays
-  `UnwindSafe` even with catching off (the `expand`/`expand_hideable` bounds), and `catching` takes and returns
-  `proc_macro2::TokenStream` so unit tests can call it; `lib.rs` converts the result.

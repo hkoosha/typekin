@@ -24,6 +24,9 @@
 // their bits' `wrapping_sub`, exact below `2^128`. Nothing here can panic
 // at run time: the map uses wrapping operations only, and its divisor, the
 // source hull's span, is a constant the proof shows nonzero.
+//
+// `__TypekinRescalePiece` repeats `__TypekinWithinPiece`: each engine file
+// stands alone.
 
 // What a published form gives a `Rescale` target to scale from.
 pub(crate) enum __TypekinRescaleHull {

@@ -4063,7 +4063,7 @@ pub mod hex {
     impl<__T: ::core::convert::AsRef<[::core::primitive::u8]>>
         ::core::fmt::Display for HexText<__T>
     {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut ::core::fmt::Formatter<'_>,
@@ -4080,7 +4080,7 @@ pub mod hex {
     impl<__T: ::core::convert::AsRef<[::core::primitive::u8]>>
         ::core::fmt::Debug for HexText<__T>
     {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut ::core::fmt::Formatter<'_>,
@@ -4684,6 +4684,7 @@ pub mod flags {
     impl Rejection {
         /// What failed.
         #[must_use]
+        #[inline]
         pub const fn message(self) -> &'static ::core::primitive::str {
             return match self {
                 Self::Empty => "empty flag",
@@ -4841,7 +4842,7 @@ pub mod flags {
             }
             return ::core::option::Option::None;
         }
-        #[inline]
+        #[inline(always)]
         fn size_hint(
             &self
         ) -> (
@@ -4898,7 +4899,7 @@ pub mod flags {
             }
             return ::core::option::Option::None;
         }
-        #[inline]
+        #[inline(always)]
         fn size_hint(
             &self
         ) -> (

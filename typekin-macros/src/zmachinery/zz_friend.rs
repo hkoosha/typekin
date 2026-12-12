@@ -76,7 +76,6 @@ pub(crate) enum Capability {
     Math,
     Bit,
     Rel,
-    Cmp,
     /// `Make` without validation, after rustc has proven at compile time
     /// that every source value lies in the target's domain.
     Within,
@@ -91,7 +90,6 @@ impl Named for Capability {
         (Self::Math, "Math"),
         (Self::Bit, "Bit"),
         (Self::Rel, "Rel"),
-        (Self::Cmp, "Cmp"),
         (Self::Within, "Within"),
         (Self::Rescale, "Rescale"),
     ];
@@ -245,7 +243,6 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
         Capability::Make,
         Capability::Math,
         Capability::Bit,
-        Capability::Cmp,
         Capability::Within,
         Capability::Rescale,
     ],
@@ -260,7 +257,6 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
             Capability::Rescale,
             "`Rescale` belongs in the nested `integral = [...]` friend list",
         ),
-        (Capability::Cmp, BITFLAG_ROOT_VALUE),
         (Capability::Make, BITFLAG_ROOT_VALUE),
         (Capability::Math, BITFLAG_ROOT_VALUE),
     ],
@@ -943,7 +939,6 @@ impl RuntimeProtocol {
             Capability::Rel => "Rel",
             Capability::Within => "Within",
             Capability::Rescale => "Rescale",
-            Capability::Cmp => unreachable!("`Cmp` has no protocol trait"),
         };
     }
 }

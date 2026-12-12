@@ -994,26 +994,14 @@ fn beyond_divisor(
 ) -> RNode {
     let zero = RNode::Interval {
         operand: operand.clone(),
-        lo: Some(Bound {
-            value: Int::NonNegative(0),
-            tokens: quote! { 0 },
-            inclusive: true,
-        }),
-        hi: Some(Bound {
-            value: Int::NonNegative(0),
-            tokens: quote! { 0 },
-            inclusive: true,
-        }),
+        lo: Some(closed_bound(Int::NonNegative(0), &quote! { 0 })),
+        hi: Some(closed_bound(Int::NonNegative(0), &quote! { 0 })),
     };
     if min.negate() != divisor {
         return zero;
     }
     let ty = operand.ty;
-    let minimum = Bound {
-        value: min,
-        tokens: quote! { #ty::MIN },
-        inclusive: true,
-    };
+    let minimum = closed_bound(min, &quote! { #ty::MIN });
     return RNode::Or(vec![
         zero,
         RNode::Interval {

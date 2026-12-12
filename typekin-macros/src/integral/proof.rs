@@ -148,7 +148,7 @@ impl Maker {
 
     /// Whether the type has `_proven`: where proofs are available, and
     /// where saturating arithmetic clamps results into the domain (ADR
-    /// 0055), which holds at with and without `checked`.
+    /// 0016), which holds at with and without `checked`.
     pub(crate) fn has_proven(&self) -> bool {
         return self.proofs_available() || self.saturation.is_some();
     }

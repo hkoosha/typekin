@@ -164,7 +164,7 @@ impl Maker {
             }
 
             impl ::core::fmt::Display for #name {
-                #[inline]
+                #[inline(always)]
                 fn fmt(
                     &self,
                     __formatter: &mut ::core::fmt::Formatter<'_>,

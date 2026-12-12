@@ -885,20 +885,19 @@ impl FriendTraits {
         return &self.conversion_path;
     }
 
-    /// The protocol trait of `capability`; `Cmp` has none. `Within`'s is
-    /// declared only where `Make` reports failure.
+    /// The protocol trait of `capability`. `Within`'s is declared only
+    /// where `Make` reports failure.
     pub(crate) fn of(
         &self,
         capability: Capability,
-    ) -> Option<&Ident> {
+    ) -> &Ident {
         return match capability {
-            Capability::Make => Some(&self.make),
-            Capability::Math => Some(&self.math),
-            Capability::Bit => Some(&self.bit),
-            Capability::Rel => Some(&self.rel),
-            Capability::Within => Some(&self.within),
-            Capability::Rescale => Some(&self.rescale),
-            Capability::Cmp => None,
+            Capability::Make => &self.make,
+            Capability::Math => &self.math,
+            Capability::Bit => &self.bit,
+            Capability::Rel => &self.rel,
+            Capability::Within => &self.within,
+            Capability::Rescale => &self.rescale,
         };
     }
 
@@ -913,9 +912,7 @@ impl FriendTraits {
         {
             return path;
         }
-        let name = self
-            .of(capability)
-            .expect("integral capabilities have protocol traits");
+        let name = self.of(capability);
         let arguments = &self.arguments;
         return quote! { #name #arguments };
     }

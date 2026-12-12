@@ -183,11 +183,7 @@ const EVIDENCE: &[Evidence] = {
                 UnboundedShr,
             ],
             policies: EVERY,
-            rhs: &[
-                Shift,
-                SameDomain,
-                Full,
-            ],
+            rhs: &[Shift],
         },
         // E1, E2, E7, E8.
         Evidence {
@@ -221,7 +217,7 @@ impl ClosureOp {
         return matches!(self, Self::Neg | Self::Not | Self::Abs | Self::Isqrt);
     }
 
-    fn is_shift(self) -> bool {
+    pub(crate) fn is_shift(self) -> bool {
         return matches!(self, Self::Shr | Self::UnboundedShr);
     }
 
@@ -451,11 +447,8 @@ impl ResolvedDomain {
     /// Every valid value below the type's maximum has a valid successor at
     /// every width: the domain is one interval up to the maximum there.
     pub(crate) fn successor_closed(&self) -> bool {
-        return Width::ALL.into_iter().all(|width| {
-            let max = self.subject.at(width).max;
-            return self.intervals(width).is_ok_and(|it| {
-                return matches!(&it[..], [(_, hi)] if *hi == max);
-            });
+        return self.every_width(|ty, it| {
+            return matches!(&it[..], [(_, hi)] if *hi == ty.max);
         });
     }
 

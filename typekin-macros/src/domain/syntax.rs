@@ -326,7 +326,7 @@ impl Parse for Domain {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let span = input.span();
         let begin = input.cursor();
-        let root = parse_union(input, Scope::Domain, 0)?;
+        let root = parse_set(input, Scope::Domain, SetOp::Union, 0)?;
         if !input.is_empty() && !input.peek(Token![,]) {
             return Err(stray(input));
         }
@@ -465,37 +465,29 @@ fn with_lens(
     };
 }
 
-/// `union`, and `value_union`; `depth` parentheses enclose it.
-fn parse_union(
+/// `union` and `value_union` (`op` is `|`), or `inter` and `value_inter`
+/// (`&`); `depth` parentheses enclose it.
+fn parse_set(
     input: ParseStream,
     scope: Scope,
+    op: SetOp,
     depth: usize,
 ) -> syn::Result<Node> {
-    let mut items = vec![parse_inter(input, scope, depth)?];
-    while SetOp::peek(input) == Some(SetOp::Union) {
-        SetOp::Union.parse(input)?;
-        items.push(parse_inter(input, scope, depth)?);
+    let mut items = Vec::new();
+    loop {
+        items.push(match op {
+            SetOp::Union => parse_set(input, scope, SetOp::Inter, depth)?,
+            SetOp::Inter => parse_unary(input, scope, depth)?,
+        });
+        if SetOp::peek(input) != Some(op) {
+            break;
+        }
+        op.parse(input)?;
     }
-    return Ok(match items.len() {
-        1 => items.pop().unwrap(),
-        _ => Node::Or(items),
-    });
-}
-
-/// `inter`, and `value_inter`.
-fn parse_inter(
-    input: ParseStream,
-    scope: Scope,
-    depth: usize,
-) -> syn::Result<Node> {
-    let mut items = vec![parse_unary(input, scope, depth)?];
-    while SetOp::peek(input) == Some(SetOp::Inter) {
-        SetOp::Inter.parse(input)?;
-        items.push(parse_unary(input, scope, depth)?);
-    }
-    return Ok(match items.len() {
-        1 => items.pop().unwrap(),
-        _ => Node::And(items),
+    return Ok(match (items.len(), op) {
+        (1, _) => items.pop().unwrap(),
+        (_, SetOp::Union) => Node::Or(items),
+        (_, SetOp::Inter) => Node::And(items),
     });
 }
 
@@ -705,7 +697,7 @@ fn parse_primary(
         }
         let content;
         syn::parenthesized!(content in input);
-        let node = parse_union(&content, scope, depth + 1)?;
+        let node = parse_set(&content, scope, SetOp::Union, depth + 1)?;
         if !content.is_empty() {
             return Err(stray(&content));
         }

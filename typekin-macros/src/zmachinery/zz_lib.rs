@@ -1,9 +1,5 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
-use std::fmt::{
-    Debug,
-    Formatter,
-};
 
 use proc_macro2::{
     Ident,
@@ -1062,7 +1058,7 @@ pub(crate) fn unit_error(
         }
 
         impl ::core::fmt::Display for #name {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut ::core::fmt::Formatter<'_>,
@@ -1184,7 +1180,7 @@ impl ErrorEnum<'_> {
             #debug
 
             impl ::core::fmt::Display for #name {
-                #[inline]
+                #[inline(always)]
                 fn fmt(
                     &self,
                     __formatter: &mut ::core::fmt::Formatter<'_>,
@@ -1794,21 +1790,6 @@ pub(crate) fn callback_names<'a>(
         .map(|it| it.ident.to_string())
         .collect::<Vec<_>>()
         .join(", ");
-}
-
-impl Debug for ValidationCfg {
-    fn fmt(
-        &self,
-        f: &mut Formatter<'_>,
-    ) -> std::fmt::Result {
-        return f
-            .debug_struct("ValidationCfg")
-            .field("callbacks_count", &self.callbacks.len())
-            .field("domain", &self.domain.is_some())
-            .field("refine", &self.refine.is_some())
-            .field("non_zero", &self.non_zero)
-            .finish();
-    }
 }
 
 impl ValidationCfg {

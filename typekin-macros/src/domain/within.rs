@@ -492,10 +492,7 @@ impl ResolvedDomain {
         &self,
         width: Width,
     ) -> Result<Form, Opaque> {
-        let (starts, modulus) = self.segments(width)?;
-        let node = &self.per_width[width.index()];
-        let max = self.subject.at(width).max;
-        return sample(node, width, (&starts, max), modulus);
+        return self.node_values(&self.per_width[width.index()], width);
     }
 
     /// Each top-level conjunct's values at `width` as a form, in

@@ -1,7 +1,5 @@
 extern crate core;
 
-use std::panic::UnwindSafe;
-
 use syn::parse::{
     Parse,
     Parser as _,
@@ -14,12 +12,9 @@ use syn::{
 };
 
 use crate::integral::profile::ProfileKind;
+use crate::zmachinery::zz_hide;
 use crate::zmachinery::zz_lib::Named as _;
 use crate::zmachinery::zz_values::F;
-use crate::zmachinery::{
-    zz_hide,
-    zz_runner,
-};
 
 pub(crate) mod bitflag;
 pub(crate) mod bytes;
@@ -1910,15 +1905,16 @@ fn float_field(item: &proc_macro2::TokenStream) -> Option<proc_macro2::Span> {
     };
 }
 
-/// Parses `attr` and `item`, then expands them with panics caught.
+/// Parses `attr` and `item`, then expands them; an error becomes
+/// `compile_error!`.
 fn expand<C, I>(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
     ekran: fn(C, I) -> syn::Result<proc_macro2::TokenStream>,
 ) -> proc_macro::TokenStream
 where
-    C: Parse + UnwindSafe,
-    I: Parse + UnwindSafe,
+    C: Parse,
+    I: Parse,
 {
     let attr = match syn::parse::<C>(attr) {
         Ok(it) => it,
@@ -1928,21 +1924,23 @@ where
         Ok(it) => it,
         Err(error) => return error.into_compile_error().into(),
     };
-    return zz_runner::catching(move || ekran(attr, item)).into();
+    return ekran(attr, item)
+        .unwrap_or_else(|it| it.to_compile_error())
+        .into();
 }
 
 /// Parses `attr` and `item`; where the family hides, parses them again with
 /// `self::`/`super::` paths re-anchored for the private module. Then expands
-/// them with panics caught.
+/// them; an error becomes `compile_error!`.
 fn expand_hideable<C, I>(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
     parse_attr: impl Fn(proc_macro2::TokenStream) -> syn::Result<C>,
-    ekran: impl FnOnce(C, I) -> syn::Result<proc_macro2::TokenStream> + UnwindSafe,
+    ekran: impl FnOnce(C, I) -> syn::Result<proc_macro2::TokenStream>,
 ) -> proc_macro::TokenStream
 where
-    C: zz_hide::HideCfg + UnwindSafe,
-    I: zz_hide::Hideable + UnwindSafe,
+    C: zz_hide::HideCfg,
+    I: zz_hide::Hideable,
 {
     let attr = proc_macro2::TokenStream::from(attr);
     let item = proc_macro2::TokenStream::from(item);
@@ -1960,5 +1958,7 @@ where
             Err(error) => return error.into_compile_error().into(),
         },
     };
-    return zz_runner::catching(move || ekran(cfg, item)).into();
+    return ekran(cfg, item)
+        .unwrap_or_else(|it| it.to_compile_error())
+        .into();
 }

@@ -30,7 +30,7 @@ use syn::{
 
 use crate::integral::cfg::{
     Storage,
-    UnsafeCode,
+    WrapperWide,
 };
 use crate::integral::flags::{
     IntegralFlag,
@@ -171,8 +171,8 @@ pub(crate) fn ekran(
 /// The enum's derives: `Clone` and the comparisons follow `konst`; `Copy`
 /// always, and `Hash` and `Debug` by their flags.
 fn derive_attributes(cfg: &Cfg) -> TokenStream {
-    let derive_clone = cfg.konst.derive(quote! { ::core::clone::Clone });
-    let derive_comparison = cfg.konst.derive(quote! {
+    let derive_clone = cfg.wide.konst.derive(quote! { ::core::clone::Clone });
+    let derive_comparison = cfg.wide.konst.derive(quote! {
         ::core::cmp::Eq,
         ::core::cmp::PartialEq,
         ::core::cmp::Ord,
@@ -874,7 +874,7 @@ impl Maker {
         let body = self.flag_format_body(quote! { self.bits() });
         return Some(quote! {
             impl ::core::fmt::Display for #vl {
-                #[inline]
+                #[inline(always)]
                 fn fmt(
                     &self,
                     __formatter: &mut ::core::fmt::Formatter<'_>,
@@ -911,7 +911,7 @@ impl Maker {
             impl ::core::str::FromStr for #ty {
                 type Err = ();
 
-                #[inline]
+                #[inline(always)]
                 fn from_str(
                     __source: &::core::primitive::str,
                 ) -> ::core::result::Result<Self, Self::Err> {
@@ -922,7 +922,7 @@ impl Maker {
             impl ::core::str::FromStr for #vl {
                 type Err = #error;
 
-                #[inline]
+                #[inline(always)]
                 fn from_str(
                     __source: &::core::primitive::str,
                 ) -> ::core::result::Result<Self, Self::Err> {
@@ -1313,24 +1313,24 @@ impl Maker {
         let item_items = self.items.iter().map(|it| quote! { #ty::#it }).vec();
 
         return quote! {
-            #[inline(always)]
             #must_use
+            #[inline(always)]
             #visibility #konst fn name(self) -> &'static ::core::primitive::str {
                 return match self {
                     #(#name_arms)*
                 };
             }
 
-            #[inline(always)]
             #must_use
+            #[inline(always)]
             #visibility #konst fn items() -> &'static [Self] {
                 const ITEMS: &'static [#ty] = &[#(#item_items),*];
 
                 return ITEMS;
             }
 
-            #[inline]
             #must_use
+            #[inline(always)]
             #visibility #from_konst fn from_name(
                 __name: &::core::primitive::str,
             ) -> ::core::option::Option<Self> {
@@ -1341,8 +1341,8 @@ impl Maker {
                 };
             }
 
-            #[inline(always)]
             #must_use
+            #[inline(always)]
             #visibility #konst fn raw(self) -> #el {
                 return self as #el;
             }
@@ -1380,9 +1380,9 @@ impl Maker {
             impl #ty {
                 #required
 
+                #[must_use]
                 #[inline(always)]
                 #track_caller
-                #[must_use]
                 pub #konst fn into_value(self) -> #vl {
                     return #vl::from_bits_retain(self.raw());
                 }
@@ -1886,7 +1886,6 @@ const CORE_INT_BITS: &str = "BITS";
 
 // =============================================================================
 
-#[derive(Debug)]
 pub(crate) struct Cfg {
     pub(crate) friends: BTreeSet<Friend>,
     pub(crate) bit: BitFlags,
@@ -1895,17 +1894,22 @@ pub(crate) struct Cfg {
     pub(crate) int: Box<integral::cfg::Cfg>,
     pub(crate) tree: Option<marker_tree::Cfg>,
     repr: Option<N>,
-    konst: Konst,
-    /// `unsafe_code = ...`, forwarded to the value type.
-    unsafe_code: Option<(UnsafeCode, Span)>,
-    /// `noun = "..."` and `message = "..."`, forwarded to the value type.
-    wording: zz::Wording,
+    /// `konst`, `unsafe_code`, `noun`, `message`, and `rt_path`, forwarded
+    /// to the value type.
+    wide: WrapperWide,
     settings: FlagSettings<BitFlag>,
     /// `value_name = Ident`: the value type's name.
     value_name: Option<Ident>,
     pub(crate) hide_in: HideIn,
-    /// `rt_path = PATH` (its tokens), forwarded to the value type.
-    rt_path: Option<TokenStream>,
+}
+
+impl std::fmt::Debug for Cfg {
+    fn fmt(
+        &self,
+        formatter: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
+        return formatter.debug_struct("BitflagCfg").finish_non_exhaustive();
+    }
 }
 
 impl HideCfg for Cfg {
@@ -1923,13 +1927,10 @@ impl Parse for Cfg {
             int: Box::new(integral::cfg::Cfg::without_konst()),
             tree: None,
             repr: None,
-            konst: Konst::default(),
-            unsafe_code: None,
-            wording: zz::Wording::default(),
+            wide: WrapperWide::default(),
             settings: FlagSettings::default(),
             value_name: None,
             hide_in: Default::default(),
-            rt_path: None,
         };
 
         let mut nested = false;
@@ -1946,16 +1947,10 @@ impl Parse for Cfg {
 
         this.reject_nested_serde()?;
 
-        let outer = integral::cfg::WrapperWide {
-            konst: this.konst,
-            unsafe_code: this.unsafe_code,
-            wording: this.wording.clone(),
-            ..Default::default()
-        };
-        this.int.wide.embed(&outer);
+        this.int.wide.embed(&this.wide);
         // Named values are `const` items built through `_or_panic`, so the
         // callbacks run in constants whatever `konst` says.
-        if this.konst == Konst::Read
+        if this.wide.konst == Konst::Read
             && let Some(callback) = this.int.validation.callbacks.first()
         {
             return callback.fail(
@@ -1968,10 +1963,8 @@ impl Parse for Cfg {
         // The nested integral emits into the root's module, hidden or not.
         this.int.hide_in = this.hide_in.clone();
         // The root's `rt` and `rt_path` are the value type's.
-        this.int.embed_rt(
-            this.bit.has(BitFlag::Rt),
-            this.rt_path.take().map(syn::parse2).transpose()?,
-        )?;
+        this.int
+            .embed_rt(this.bit.has(BitFlag::Rt), this.wide.rt_path.take())?;
 
         return Ok(this);
     }
@@ -1999,12 +1992,11 @@ impl Cfg {
         rest: ParseStream,
     ) -> syn::Result<bool> {
         match attr {
-            Key::Konst => {
-                self.konst = rest.parse()?;
-            }
-            Key::UnsafeCode => {
-                self.unsafe_code = Some(zz::parse_spanned_choice(rest)?);
-            }
+            Key::Konst
+            | Key::UnsafeCode
+            | Key::Noun
+            | Key::Message
+            | Key::RtPath => return self.wide.parse_attr(attr, rest),
             Key::Repr => {
                 let repr: Ident = rest.parse()?;
                 self.repr = N::of(&repr.to_string());
@@ -2025,13 +2017,6 @@ impl Cfg {
                 *self.int = parse_integral(&content)?;
             }
             Key::ValueName => self.value_name = Some(rest.parse()?),
-            Key::RtPath => {
-                let path: syn::Path = rest.parse()?;
-                self.rt_path = Some(quote! { #path });
-            }
-            Key::Noun | Key::Message => {
-                return self.wording.parse_attr(attr, rest);
-            }
             _ => return Ok(false),
         };
 

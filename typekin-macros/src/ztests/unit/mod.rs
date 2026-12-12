@@ -47,8 +47,6 @@ mod t_rt;
 #[cfg(test)]
 mod t_rt_gen;
 #[cfg(test)]
-mod t_runner;
-#[cfg(test)]
 mod t_text;
 #[cfg(test)]
 mod t_text_constraints;

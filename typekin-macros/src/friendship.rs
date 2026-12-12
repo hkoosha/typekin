@@ -171,11 +171,7 @@ impl Scope {
     ) -> TokenStream {
         return match self {
             Self::Self_ => items,
-            Self::Const => quote! {
-                const _: () = {
-                    #items
-                };
-            },
+            Self::Const => zz::lint_scope(&[], items),
             Self::Module(module) => {
                 let visibility = &module.visibility;
                 let name = &module.name;
@@ -229,7 +225,7 @@ impl Debug for Cfg {
         &self,
         f: &mut Formatter<'_>,
     ) -> std::fmt::Result {
-        return f.debug_struct("Cfg").finish_non_exhaustive();
+        return f.debug_struct("FriendsCfg").finish_non_exhaustive();
     }
 }
 

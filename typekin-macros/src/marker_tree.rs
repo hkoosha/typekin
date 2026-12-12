@@ -65,7 +65,9 @@ impl Debug for Cfg {
         &self,
         formatter: &mut std::fmt::Formatter<'_>,
     ) -> std::fmt::Result {
-        return formatter.debug_struct("MarkerTreeCfg").finish();
+        return formatter
+            .debug_struct("MarkerTreeCfg")
+            .finish_non_exhaustive();
     }
 }
 

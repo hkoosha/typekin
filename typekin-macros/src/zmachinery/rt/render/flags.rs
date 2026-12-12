@@ -247,6 +247,7 @@ fn rejection() -> TokenStream {
         impl Rejection {
             /// What failed.
             #[must_use]
+            #[inline]
             pub const fn message(self) -> &'static ::core::primitive::str {
                 return match self {
                     #(#arms)*
@@ -386,6 +387,8 @@ fn flags_module() -> TokenStream {
             /// named while `__bits` hold all of it and the bits not named yet
             /// some of it, as in `bitflags`: a zero variant never, one that
             /// only repeats named variants not.
+            // A loop over every variant, so `#[inline]`, not `always`: the
+            // optimizer decides.
             #[inline]
             pub fn format<__F: FlagEnum>(
                 __bits: #raw,
@@ -396,6 +399,8 @@ fn flags_module() -> TokenStream {
 
             /// The bits of `__source`, names of the variants of `F` and
             /// hexadecimal bits separated by `|`.
+            // A loop over every name, so `#[inline]`, not `always`: the
+            // optimizer decides.
             #[inline]
             pub fn parse<__F: FlagEnum>(
                 __source: &::core::primitive::str,

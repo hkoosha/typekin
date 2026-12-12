@@ -59,7 +59,6 @@ use crate::zmachinery::zz_lib::{
     panic_with,
 };
 use crate::zmachinery::zz_runner::{
-    Merged,
     MkErr,
     ToCollection,
     spelled,
@@ -194,15 +193,6 @@ impl Maker {
                 || matches!(self.num, Num::Float(_)))
         {
             return quote! { #value as #relation };
-        }
-
-        if conversion.is_some() {
-            return quote! {
-                {
-                    let __relation: #relation = #value;
-                    __relation
-                }
-            };
         }
 
         return quote! {
@@ -524,7 +514,7 @@ impl Maker {
                     && !slots.of(operator.op).is_empty();
             })
             .map(|operator| self.rhs_trait_decl(operator, visibility))
-            .merged();
+            .collect::<TokenStream>();
     }
 
     /// The `{Op}Rhs` trait a binary operator dispatches through.
@@ -776,7 +766,7 @@ impl Maker {
                     }
                 };
             })
-            .merged();
+            .collect::<TokenStream>();
     }
 
     /// Under the runtime's operators, the paths of `operator`'s runtime
@@ -1034,7 +1024,7 @@ impl Maker {
                     }
                 };
             })
-            .merged();
+            .collect::<TokenStream>();
     }
 
     /// `core::ops::{Op}Assign<R> for Target` for each right-hand type `R`
@@ -1089,7 +1079,7 @@ impl Maker {
                     }
                 };
             })
-            .merged();
+            .collect::<TokenStream>();
     }
 
     pub(crate) fn ekran_friendship(
@@ -1214,7 +1204,7 @@ impl Maker {
         if capability == Capability::Within && self.fixed_form().is_some() {
             return None;
         }
-        return Some(self.ctx.friends.of(capability).expect(TRAITS).clone());
+        return Some(self.ctx.friends.of(capability).clone());
     }
 
     /// The written capabilities that get a protocol impl, by trait name.

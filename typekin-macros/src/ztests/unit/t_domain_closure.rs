@@ -1958,26 +1958,6 @@ mod tests {
     }
 
     #[test]
-    fn u8_checked_shr_same_domain_is_sound() {
-        assert_binary_sound(
-            ClosureOp::Shr,
-            Rhs::SameDomain,
-            Policy::Checked,
-            |a: u8, b| a.checked_shr(u32::from(b)),
-        );
-    }
-
-    #[test]
-    fn u8_wrapping_shr_same_domain_is_sound() {
-        assert_binary_sound(
-            ClosureOp::Shr,
-            Rhs::SameDomain,
-            Policy::Wrapping,
-            |a: u8, b| Some(a.wrapping_shr(b as u32)),
-        );
-    }
-
-    #[test]
     fn u8_checked_shr_amount_is_sound() {
         assert_shift_sound(ClosureOp::Shr, Policy::Checked, |a: u8, s| {
             a.checked_shr(s)
@@ -2818,26 +2798,6 @@ mod tests {
             Rhs::Full,
             Policy::Wrapping,
             |a: i8, b| Some(a.midpoint(b)),
-        );
-    }
-
-    #[test]
-    fn i8_checked_shr_same_domain_is_sound() {
-        assert_binary_sound(
-            ClosureOp::Shr,
-            Rhs::SameDomain,
-            Policy::Checked,
-            |a: i8, b| u32::try_from(b).ok().and_then(|s| a.checked_shr(s)),
-        );
-    }
-
-    #[test]
-    fn i8_wrapping_shr_same_domain_is_sound() {
-        assert_binary_sound(
-            ClosureOp::Shr,
-            Rhs::SameDomain,
-            Policy::Wrapping,
-            |a: i8, b| Some(a.wrapping_shr(b as u32)),
         );
     }
 
@@ -3742,26 +3702,6 @@ mod tests {
     }
 
     #[test]
-    fn u128_checked_shr_same_domain_is_sound() {
-        assert_binary_sound(
-            ClosureOp::Shr,
-            Rhs::SameDomain,
-            Policy::Checked,
-            |a: u128, b| u32::try_from(b).ok().and_then(|s| a.checked_shr(s)),
-        );
-    }
-
-    #[test]
-    fn u128_wrapping_shr_same_domain_is_sound() {
-        assert_binary_sound(
-            ClosureOp::Shr,
-            Rhs::SameDomain,
-            Policy::Wrapping,
-            |a: u128, b| Some(a.wrapping_shr(b as u32)),
-        );
-    }
-
-    #[test]
     fn u128_checked_shr_amount_is_sound() {
         assert_shift_sound(ClosureOp::Shr, Policy::Checked, |a: u128, s| {
             a.checked_shr(s)
@@ -4610,26 +4550,6 @@ mod tests {
             Rhs::Full,
             Policy::Wrapping,
             |a: i128, b| Some(a.midpoint(b)),
-        );
-    }
-
-    #[test]
-    fn i128_checked_shr_same_domain_is_sound() {
-        assert_binary_sound(
-            ClosureOp::Shr,
-            Rhs::SameDomain,
-            Policy::Checked,
-            |a: i128, b| u32::try_from(b).ok().and_then(|s| a.checked_shr(s)),
-        );
-    }
-
-    #[test]
-    fn i128_wrapping_shr_same_domain_is_sound() {
-        assert_binary_sound(
-            ClosureOp::Shr,
-            Rhs::SameDomain,
-            Policy::Wrapping,
-            |a: i128, b| Some(a.wrapping_shr(b as u32)),
         );
     }
 

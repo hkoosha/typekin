@@ -2,10 +2,6 @@
 //! resolved flags, and the explicit settings of one configuration level.
 
 use std::collections::BTreeMap;
-use std::fmt::{
-    Debug,
-    Formatter,
-};
 use std::marker::PhantomData;
 
 use proc_macro2::{
@@ -24,7 +20,7 @@ pub(crate) struct FlagRow<F> {
     pub(crate) name: &'static str,
     pub(crate) on: bool,
     /// Whether `with`/`without` may name it; a preset flag is the profiles'
-    /// alone, and its name only shows in `Debug` output.
+    /// alone.
     pub(crate) user: bool,
 }
 
@@ -211,15 +207,6 @@ impl<F: Flag> Default for Flags<F> {
     }
 }
 
-impl<F: Flag> Debug for Flags<F> {
-    fn fmt(
-        &self,
-        f: &mut Formatter<'_>,
-    ) -> std::fmt::Result {
-        return f.debug_set().entries(self.iter().map(F::name)).finish();
-    }
-}
-
 /// The explicit `with`/`without` settings of one configuration level.
 #[derive(Clone)]
 pub(crate) struct FlagSettings<F> {
@@ -231,22 +218,6 @@ impl<F> Default for FlagSettings<F> {
         return Self {
             flags: BTreeMap::new(),
         };
-    }
-}
-
-impl<F: Flag> Debug for FlagSettings<F> {
-    fn fmt(
-        &self,
-        f: &mut Formatter<'_>,
-    ) -> std::fmt::Result {
-        return f
-            .debug_map()
-            .entries(
-                self.flags
-                    .iter()
-                    .map(|(flag, (value, _))| (flag.name(), value)),
-            )
-            .finish();
     }
 }
 

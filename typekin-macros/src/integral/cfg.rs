@@ -313,7 +313,7 @@ pub(crate) struct WrapperWide {
 
 impl WrapperWide {
     /// Parses the value of a wrapper-wide key; `false` for any other key.
-    fn parse_attr(
+    pub(crate) fn parse_attr(
         &mut self,
         attr: Key,
         rest: ParseStream,
@@ -1625,18 +1625,7 @@ impl Debug for Cfg {
         &self,
         f: &mut Formatter<'_>,
     ) -> std::fmt::Result {
-        return f
-            .debug_struct("IntegralCfg")
-            .field("konst", &self.wide.konst)
-            .field("validation", &self.validation)
-            .field("friends", &self.friends)
-            .field("non_zero", &self.non_zero)
-            .field("ty_out", &!self.ty_out.is_self())
-            .field("profile", &self.profile.arithmetic())
-            .field("tree", &self.tree.is_some())
-            .field("slots", &self.slots)
-            .field("flags", &self.flags)
-            .finish_non_exhaustive();
+        return f.debug_struct("IntegralCfg").finish_non_exhaustive();
     }
 }
 

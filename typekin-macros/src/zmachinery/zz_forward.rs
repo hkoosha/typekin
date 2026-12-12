@@ -78,11 +78,18 @@ impl CoreFwd {
     /// The right-hand side of the row's closure question; a row with a
     /// proof takes at most one argument.
     pub(crate) fn rhs(&self) -> Rhs {
-        return match self.args {
+        let rhs = match self.args {
             [] => Rhs::Unary,
             [Arg::Wrapped(_)] => Rhs::SameDomain,
             _ => Rhs::Shift,
         };
+        // Shifts have evidence for an amount only (`domain::closure`).
+        debug_assert!(
+            rhs == Rhs::Shift
+                || self.proof.is_none_or(|(op, _)| !op.is_shift()),
+            "a shift row takes an amount",
+        );
+        return rhs;
     }
 
     /// The parameters after the receiver, each a name and a type: `Self`,

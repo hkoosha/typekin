@@ -220,14 +220,7 @@ impl Debug for Cfg {
         &self,
         formatter: &mut Formatter<'_>,
     ) -> std::fmt::Result {
-        return formatter
-            .debug_struct("BytesCfg")
-            .field("konst", &self.konst)
-            .field("fmt", &self.fmt)
-            .field("callbacks", &self.callbacks.len())
-            .field("error", &self.error)
-            .field("flags", &self.flags)
-            .finish();
+        return formatter.debug_struct("BytesCfg").finish_non_exhaustive();
     }
 }
 
@@ -660,7 +653,8 @@ impl BytesMaker {
             );
             return quote! {
                 // The bytes as `2N` hex digits, two per byte, most
-                // significant nibble first.
+                // significant nibble first. A loop over every byte, so
+                // `#[inline]`, not `always`: the optimizer decides.
                 #[inline]
                 fn __encode(__bytes: &#array) -> [::core::primitive::u8; #digits] {
                     const DIGITS: &[::core::primitive::u8; 16] = #table;
@@ -674,7 +668,7 @@ impl BytesMaker {
                 struct __Hex<'a>(&'a #array);
 
                 impl ::core::fmt::Display for __Hex<'_> {
-                    #[inline]
+                    #[inline(always)]
                     fn fmt(
                         &self,
                         __formatter: &mut ::core::fmt::Formatter<'_>,
@@ -684,7 +678,7 @@ impl BytesMaker {
                 }
 
                 impl ::core::fmt::Debug for __Hex<'_> {
-                    #[inline]
+                    #[inline(always)]
                     fn fmt(
                         &self,
                         __formatter: &mut ::core::fmt::Formatter<'_>,
@@ -711,7 +705,8 @@ impl BytesMaker {
 
                 // The bytes of `2N` hex digits of either case. The first
                 // character that is not a hex digit is reported before
-                // the length.
+                // the length. A loop over every digit, so `#[inline]`, not
+                // `always`: the optimizer decides.
                 #[inline]
                 fn __decode(__text: &::core::primitive::str) -> ::core::result::Result<#array, __Rejection> {
                     #decode
@@ -869,7 +864,7 @@ impl BytesMaker {
 
         return quote! {
             impl ::core::fmt::Debug for #ty {
-                #[inline]
+                #[inline(always)]
                 fn fmt(
                     &self,
                     __formatter: &mut ::core::fmt::Formatter<'_>,
@@ -894,7 +889,7 @@ impl BytesMaker {
 
         return quote! {
             impl ::core::fmt::Display for #ty {
-                #[inline]
+                #[inline(always)]
                 fn fmt(
                     &self,
                     __formatter: &mut ::core::fmt::Formatter<'_>,
@@ -942,7 +937,7 @@ impl BytesMaker {
             impl ::core::str::FromStr for #ty {
                 type Err = #error;
 
-                #[inline]
+                #[inline(always)]
                 fn from_str(__text: &::core::primitive::str) -> ::core::result::Result<Self, Self::Err> {
                     let __bytes = match #decode {
                         ::core::result::Result::Ok(__bytes) => __bytes,

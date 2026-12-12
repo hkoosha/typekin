@@ -1,8 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt::{
-    Debug,
-    Formatter,
-};
 
 use proc_macro2::{
     Ident,
@@ -696,31 +692,10 @@ pub(crate) struct Slot {
     pub(crate) assign: bool,
 }
 
-impl Debug for Slot {
-    fn fmt(
-        &self,
-        f: &mut Formatter<'_>,
-    ) -> std::fmt::Result {
-        let rhs = match &self.rhs {
-            RhsKind::Same => "Self".to_string(),
-            RhsKind::Amount => "usize".to_string(),
-            RhsKind::Friend(capability) => capability.name().to_string(),
-            RhsKind::Unary => "none".to_string(),
-        };
-        return f
-            .debug_struct("Slot")
-            .field("rhs", &rhs)
-            .field("arithmetic", &self.arithmetic)
-            .field("produce", &!self.produce.is_self())
-            .field("assign", &self.assign)
-            .finish();
-    }
-}
-
 /// Every operator's right-hand sides: one ordered slot list per operator,
 /// built once from the root configuration. Slot order is the same type
 /// first, then the friends as the configuration keeps them.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(crate) struct Slots {
     rows: BTreeMap<Op, Vec<Slot>>,
 }

@@ -539,12 +539,7 @@ impl Debug for Cfg {
     ) -> std::fmt::Result {
         return formatter
             .debug_struct("DurationCfg")
-            .field("unit", &self.unit.map(|(unit, _)| unit))
-            .field("validation", &self.validation)
-            .field("konst", &self.konst)
-            .field("flags", &self.flags)
-            .field("friends", &self.friends)
-            .finish();
+            .finish_non_exhaustive();
     }
 }
 
@@ -1711,7 +1706,7 @@ impl DurationMaker {
         let count_fn = self.names.get(DurationName::CountFn);
         return quote! {
             impl ::core::fmt::Display for #ty {
-                #[inline]
+                #[inline(always)]
                 fn fmt(
                     &self,
                     __formatter: &mut ::core::fmt::Formatter<'_>,
@@ -1743,7 +1738,7 @@ impl DurationMaker {
             impl ::core::str::FromStr for #ty {
                 type Err = #error;
 
-                #[inline]
+                #[inline(always)]
                 fn from_str(
                     __text: &::core::primitive::str,
                 ) -> ::core::result::Result<Self, Self::Err> {

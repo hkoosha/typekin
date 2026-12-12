@@ -1256,7 +1256,7 @@ pub(crate) fn iter_fns(
             }
         },
         IterKind::Flags => quote! {
-            #[inline]
+            #[inline(always)]
             fn size_hint(
                 &self,
             ) -> (::core::primitive::usize, ::core::option::Option<::core::primitive::usize>) {
@@ -1264,7 +1264,7 @@ pub(crate) fn iter_fns(
             }
         },
         IterKind::Values => quote! {
-            #[inline]
+            #[inline(always)]
             fn size_hint(
                 &self,
             ) -> (::core::primitive::usize, ::core::option::Option<::core::primitive::usize>) {

@@ -46,7 +46,6 @@ use crate::zmachinery::zz_lib::{
     OnInvalid,
     Output,
 };
-use crate::zmachinery::zz_runner::Merged;
 use crate::zmachinery::zz_values::{
     Int,
     Num,
@@ -126,7 +125,7 @@ impl Maker {
                     body(&rhs_ty, &raw),
                 );
             })
-            .merged();
+            .collect::<TokenStream>();
     }
 
     /// The hull of a validated `step` type at each pointer width: its
@@ -611,7 +610,7 @@ impl Maker {
                     #cast
                 };
             })
-            .merged();
+            .collect::<TokenStream>();
     }
 
     pub(crate) fn make_debug(&self) -> TokenStream {
@@ -625,6 +624,7 @@ impl Maker {
             false,
             quote! { ::core::fmt::Debug },
             quote! {
+                #[inline(always)]
                 fn fmt(
                     &self,
                     __f: &mut ::core::fmt::Formatter<'_>,
@@ -969,7 +969,7 @@ impl Maker {
         return OPS
             .iter()
             .map(|operator| self.make_operator(operator))
-            .merged();
+            .collect::<TokenStream>();
     }
 
     /// Whether `operator` has a checked form (`checked_add`): the operator
@@ -1023,7 +1023,7 @@ impl Maker {
                     .expect("a checked form has its operator");
                 return self.inline_checked_form(operator, slot, &name);
             })
-            .merged();
+            .collect::<TokenStream>();
     }
 
     /// The checked form, named `name`, of a unary operator or a shift by a
@@ -1154,7 +1154,7 @@ impl Maker {
             return slots
                 .iter()
                 .map(|slot| self.make_inline_operator(operator, slot))
-                .merged();
+                .collect::<TokenStream>();
         }
         let konst = self.rhs_konst(operator);
         let mut stream = TokenStream::new();
@@ -1497,7 +1497,7 @@ impl Maker {
                 }
             };
         })
-        .merged();
+        .collect::<TokenStream>();
         return quote! {
             #[inline(always)]
             fn partial_cmp(

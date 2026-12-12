@@ -60,7 +60,6 @@ use crate::zmachinery::zz_names::{
     ResolvedNames,
 };
 use crate::zmachinery::zz_runner::{
-    Merged,
     MkErr,
     ToCollection,
     spelled,
@@ -509,6 +508,7 @@ impl TextMaker {
             let arms = variants.iter().map(ErrorVariant::debug);
             return quote! {
                 impl ::core::fmt::Debug for #name {
+                    #[inline(always)]
                     fn fmt(
                         &self,
                         __formatter: &mut ::core::fmt::Formatter<'_>,
@@ -1078,7 +1078,7 @@ impl TextMaker {
                 };
                 return (it.render)(&name);
             })
-            .merged();
+            .collect::<TokenStream>();
 
         return quote! {
             impl #ty {

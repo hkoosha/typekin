@@ -209,25 +209,6 @@ pub(crate) enum TextValidation {
     Values(Vec<LitStr>),
 }
 
-impl Debug for TextValidation {
-    fn fmt(
-        &self,
-        formatter: &mut Formatter<'_>,
-    ) -> std::fmt::Result {
-        return match self {
-            Self::None => formatter.write_str("None"),
-            Self::Callbacks(callbacks) => formatter
-                .debug_tuple("Callbacks")
-                .field(&callbacks.len())
-                .finish(),
-            Self::Values(values) => formatter
-                .debug_tuple("Values")
-                .field(&values.len())
-                .finish(),
-        };
-    }
-}
-
 impl TextValidation {
     /// What validation demands, for failure messages: `rejected by
     /// {callbacks}` or `not in {"tcp", "udp"}`, each member in `str`'s
@@ -565,16 +546,7 @@ impl Debug for Cfg {
         &self,
         formatter: &mut Formatter<'_>,
     ) -> std::fmt::Result {
-        return formatter
-            .debug_struct("TextCfg")
-            .field("konst", &self.konst)
-            .field("std", &self.std)
-            .field("validation", &self.validation)
-            .field("constraints", &self.constraints.any())
-            .field("tree", &self.tree.is_some())
-            .field("friends", &self.friends)
-            .field("flags", &self.flags)
-            .finish();
+        return formatter.debug_struct("TextCfg").finish_non_exhaustive();
     }
 }
 
