@@ -792,6 +792,7 @@ mod __control_revision {
             }
         }
         impl core::fmt::Debug for ControlRevision {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -1584,6 +1585,7 @@ mod __retry {
             }
         }
         impl core::fmt::Debug for Retry {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

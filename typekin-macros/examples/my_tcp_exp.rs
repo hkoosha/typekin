@@ -615,6 +615,7 @@ mod __seq_point {
             }
         }
         impl<D: Direction> core::fmt::Debug for SeqPoint<D> {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -1451,6 +1452,7 @@ mod __seq_offset {
             }
         }
         impl<D: Direction> core::fmt::Debug for SeqOffset<D> {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

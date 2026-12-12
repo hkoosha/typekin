@@ -34,6 +34,7 @@ mod __bind_address {
         }
     }
     impl core::fmt::Debug for BindAddressError {
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,
@@ -48,7 +49,7 @@ mod __bind_address {
         }
     }
     impl core::fmt::Display for BindAddressError {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,

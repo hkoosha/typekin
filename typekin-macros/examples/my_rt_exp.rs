@@ -275,6 +275,7 @@ mod __port {
         #[allow(clippy::unnecessary_cast)]
         impl Port {}
         impl core::fmt::Debug for Port {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -861,6 +862,7 @@ mod __count {
             }
         }
         impl core::fmt::Debug for Count {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -2204,6 +2206,7 @@ mod __retries {
             }
         }
         impl core::fmt::Debug for Retries {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -3006,6 +3009,7 @@ mod __ticket {
             }
         }
         impl core::fmt::Debug for Ticket {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -3576,6 +3580,7 @@ mod __share {
             }
         }
         impl core::fmt::Debug for Share {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -4858,7 +4863,7 @@ mod __uid {
             }
         }
         impl core::fmt::Debug for Uid {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -4872,7 +4877,7 @@ mod __uid {
             }
         }
         impl core::fmt::Display for Uid {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -5323,6 +5328,7 @@ mod __perm {
             }
         }
         impl core::fmt::Debug for PermValue {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -6295,7 +6301,7 @@ mod __perm {
                 ];
                 return ITEMS;
             }
-            #[inline]
+            #[inline(always)]
             fn from_name(__name: &str) -> Option<Self> {
                 return match __name {
                     "Read" => Some(Perm::Read),
@@ -6338,7 +6344,7 @@ mod __perm {
         }
         impl typekin::rt::Bit<PermValue, __FlagToken> for PermValue {}
         impl core::fmt::Display for PermValue {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -6351,14 +6357,14 @@ mod __perm {
         }
         impl core::str::FromStr for Perm {
             type Err = ();
-            #[inline]
+            #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 return Self::from_name(__source.trim()).ok_or(());
             }
         }
         impl core::str::FromStr for PermValue {
             type Err = ();
-            #[inline]
+            #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 let __source = __source.trim();
                 let __bits = match typekin::rt::flags::parse::<Perm>(__source) {
@@ -6589,6 +6595,7 @@ mod __frame {
             }
         }
         impl core::fmt::Debug for Frame {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

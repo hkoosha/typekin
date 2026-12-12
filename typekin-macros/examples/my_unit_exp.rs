@@ -951,6 +951,7 @@ mod __unit {
             }
         }
         impl core::fmt::Debug for Unit {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

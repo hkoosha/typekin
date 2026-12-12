@@ -484,7 +484,7 @@ mod __timeout {
             }
         }
         impl core::fmt::Display for Timeout {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -497,7 +497,7 @@ mod __timeout {
         }
         impl core::str::FromStr for Timeout {
             type Err = ();
-            #[inline]
+            #[inline(always)]
             fn from_str(__text: &str) -> Result<Self, Self::Err> {
                 let __count =
                     match <u64 as core::str::FromStr>::from_str(__text) {

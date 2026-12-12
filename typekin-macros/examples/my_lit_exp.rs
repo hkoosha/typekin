@@ -2233,6 +2233,7 @@ mod __port {
             }
         }
         impl core::fmt::Debug for Port {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -5823,6 +5824,7 @@ mod __packet {
             }
         }
         impl<D: Direction> core::fmt::Debug for Packet<D> {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

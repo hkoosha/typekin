@@ -2431,6 +2431,7 @@ mod __page_id {
             }
         }
         impl core::fmt::Debug for PageId {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -5787,6 +5788,7 @@ mod __version {
             }
         }
         impl core::fmt::Debug for Version {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -8484,6 +8486,7 @@ mod __page_state {
             }
         }
         impl core::fmt::Debug for PageStateValue {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -9871,16 +9874,16 @@ mod __page_state {
             }
         }
         impl PageState {
-            #[inline(always)]
             #[must_use]
+            #[inline(always)]
             pub const fn name(self) -> &'static str {
                 return match self {
                     PageState::Dirty => "Dirty",
                     PageState::Pinned => "Pinned",
                 };
             }
-            #[inline(always)]
             #[must_use]
+            #[inline(always)]
             pub const fn items() -> &'static [Self] {
                 const ITEMS: &'static [PageState] = &[
                     PageState::Dirty,
@@ -9888,8 +9891,8 @@ mod __page_state {
                 ];
                 return ITEMS;
             }
-            #[inline]
             #[must_use]
+            #[inline(always)]
             pub fn from_name(__name: &str) -> Option<Self> {
                 return match __name {
                     "Dirty" => Some(PageState::Dirty),
@@ -9897,13 +9900,13 @@ mod __page_state {
                     _ => None,
                 };
             }
-            #[inline(always)]
             #[must_use]
+            #[inline(always)]
             pub const fn raw(self) -> u8 {
                 return self as u8;
             }
-            #[inline(always)]
             #[must_use]
+            #[inline(always)]
             pub const fn into_value(self) -> PageStateValue {
                 return PageStateValue::from_bits_retain(self.raw());
             }
@@ -10113,7 +10116,7 @@ mod __page_state {
                 }
                 return None;
             }
-            #[inline]
+            #[inline(always)]
             fn size_hint(&self) -> (usize, Option<usize>) {
                 return (0, Some(self.remaining.count_ones() as usize));
             }
@@ -10145,7 +10148,7 @@ mod __page_state {
                 }
                 return None;
             }
-            #[inline]
+            #[inline(always)]
             fn size_hint(&self) -> (usize, Option<usize>) {
                 let __most = self.remaining.count_ones() as usize;
                 let __least = if __most == 0 { 0 } else { 1 };
@@ -10172,14 +10175,14 @@ mod __page_state {
         impl __FlagBit for PageStateValue {}
         impl core::str::FromStr for PageState {
             type Err = ();
-            #[inline]
+            #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 return Self::from_name(__source.trim()).ok_or(());
             }
         }
         impl core::str::FromStr for PageStateValue {
             type Err = ();
-            #[inline]
+            #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 let __source = __source.trim();
                 let mut __bits: u8 = 0;
@@ -10644,6 +10647,7 @@ mod __page_header {
             }
         }
         impl core::fmt::Debug for PageHeader {
+            #[inline(always)]
             #[track_caller]
             fn fmt(
                 &self,

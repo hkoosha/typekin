@@ -502,6 +502,7 @@ mod __my_u32_with_rt {
             }
         }
         impl core::fmt::Debug for MyU32WithRt {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

@@ -1478,6 +1478,7 @@ mod __percent {
             }
         }
         impl core::fmt::Debug for Percent {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -3573,6 +3574,7 @@ mod __count {
             }
         }
         impl core::fmt::Debug for Count {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -6093,6 +6095,7 @@ mod __permille {
             }
         }
         impl core::fmt::Debug for Permille {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

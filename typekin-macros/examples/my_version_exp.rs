@@ -30,7 +30,7 @@ mod __format_version {
         }
     }
     impl core::fmt::Display for FormatVersionUnsupported {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,
@@ -244,6 +244,7 @@ mod __format_version {
         #[allow(clippy::unnecessary_cast)]
         impl FormatVersion {}
         impl core::fmt::Debug for FormatVersion {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

@@ -640,6 +640,7 @@ mod __meters {
             }
         }
         impl core::fmt::Debug for Meters {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

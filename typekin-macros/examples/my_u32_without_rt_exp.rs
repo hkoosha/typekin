@@ -1741,6 +1741,7 @@ mod __my_u32_without_rt {
             }
         }
         impl core::fmt::Debug for MyU32WithoutRt {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

@@ -2480,6 +2480,7 @@ mod __channel {
             }
         }
         impl core::fmt::Debug for Channel {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -6536,6 +6537,7 @@ mod __percent {
             }
         }
         impl core::fmt::Debug for Percent {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -10056,6 +10058,7 @@ mod __digit {
             }
         }
         impl core::fmt::Debug for Digit {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -12115,6 +12118,7 @@ mod __unit {
             }
         }
         impl core::fmt::Debug for Unit {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

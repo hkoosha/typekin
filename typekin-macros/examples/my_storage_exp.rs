@@ -2410,6 +2410,7 @@ mod __reading {
             }
         }
         impl core::fmt::Debug for Reading {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -6011,6 +6012,7 @@ mod __sample {
             }
         }
         impl core::fmt::Debug for Sample {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

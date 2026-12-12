@@ -2301,6 +2301,7 @@ mod __percent {
             }
         }
         impl core::fmt::Debug for Percent {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -5642,6 +5643,7 @@ mod __port {
             }
         }
         impl core::fmt::Debug for Port {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -9825,6 +9827,7 @@ mod __byte {
             }
         }
         impl core::fmt::Debug for Byte {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -13678,6 +13681,7 @@ mod __positive {
             }
         }
         impl core::fmt::Debug for Positive {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -17567,6 +17571,7 @@ mod __score {
             }
         }
         impl core::fmt::Debug for Score {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

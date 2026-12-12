@@ -1705,6 +1705,7 @@ mod __my_plain {
             }
         }
         impl core::fmt::Debug for MyPlain {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

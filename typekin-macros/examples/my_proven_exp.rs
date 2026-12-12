@@ -2298,6 +2298,7 @@ mod __percent {
             }
         }
         impl core::fmt::Debug for Percent {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -5643,6 +5644,7 @@ mod __port {
             }
         }
         impl core::fmt::Debug for Port {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -8849,6 +8851,7 @@ mod __spread {
             }
         }
         impl core::fmt::Debug for Spread {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

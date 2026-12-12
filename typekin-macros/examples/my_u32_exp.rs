@@ -1892,6 +1892,7 @@ mod __my_u32 {
             }
         }
         impl core::fmt::Debug for MyU32 {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

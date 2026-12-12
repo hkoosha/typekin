@@ -1862,6 +1862,7 @@ mod __my_flag {
             }
         }
         impl core::fmt::Debug for MyFlags {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -3250,8 +3251,8 @@ mod __my_flag {
             }
         }
         impl MyFlag {
-            #[inline(always)]
             #[must_use]
+            #[inline(always)]
             pub const fn name(self) -> &'static str {
                 return match self {
                     MyFlag::Z => "Z",
@@ -3260,8 +3261,8 @@ mod __my_flag {
                     MyFlag::C => "C",
                 };
             }
-            #[inline(always)]
             #[must_use]
+            #[inline(always)]
             pub const fn items() -> &'static [Self] {
                 const ITEMS: &'static [MyFlag] = &[
                     MyFlag::Z,
@@ -3271,8 +3272,8 @@ mod __my_flag {
                 ];
                 return ITEMS;
             }
-            #[inline]
             #[must_use]
+            #[inline(always)]
             pub fn from_name(__name: &str) -> Option<Self> {
                 return match __name {
                     "Z" => Some(MyFlag::Z),
@@ -3282,13 +3283,13 @@ mod __my_flag {
                     _ => None,
                 };
             }
-            #[inline(always)]
             #[must_use]
+            #[inline(always)]
             pub const fn raw(self) -> u128 {
                 return self as u128;
             }
-            #[inline(always)]
             #[must_use]
+            #[inline(always)]
             pub const fn into_value(self) -> MyFlags {
                 return MyFlags::from_bits_retain(self.raw());
             }
@@ -3506,7 +3507,7 @@ mod __my_flag {
                 }
                 return None;
             }
-            #[inline]
+            #[inline(always)]
             fn size_hint(&self) -> (usize, Option<usize>) {
                 return (0, Some(self.remaining.count_ones() as usize));
             }
@@ -3538,7 +3539,7 @@ mod __my_flag {
                 }
                 return None;
             }
-            #[inline]
+            #[inline(always)]
             fn size_hint(&self) -> (usize, Option<usize>) {
                 let __most = self.remaining.count_ones() as usize;
                 let __least = if __most == 0 { 0 } else { 1 };
@@ -3564,7 +3565,7 @@ mod __my_flag {
         }
         impl __FlagBit for MyFlags {}
         impl core::fmt::Display for MyFlags {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -3605,14 +3606,14 @@ mod __my_flag {
         }
         impl core::str::FromStr for MyFlag {
             type Err = ();
-            #[inline]
+            #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 return Self::from_name(__source.trim()).ok_or(());
             }
         }
         impl core::str::FromStr for MyFlags {
             type Err = ();
-            #[inline]
+            #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 let __source = __source.trim();
                 let mut __bits: u128 = 0;

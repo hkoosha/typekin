@@ -49,7 +49,7 @@ mod __device_uid {
         }
     }
     impl core::fmt::Display for DeviceUidError {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,
@@ -98,7 +98,7 @@ mod __device_uid {
         }
     }
     impl core::fmt::Display for DeviceUidParseError {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,
@@ -147,7 +147,7 @@ mod __device_uid {
         struct __Hex<'a>(&'a [u8; 12]);
 
         impl core::fmt::Display for __Hex<'_> {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -160,7 +160,7 @@ mod __device_uid {
             }
         }
         impl core::fmt::Debug for __Hex<'_> {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -235,7 +235,7 @@ mod __device_uid {
             }
         }
         impl core::fmt::Debug for DeviceUid {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -247,7 +247,7 @@ mod __device_uid {
             }
         }
         impl core::fmt::Display for DeviceUid {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -257,7 +257,7 @@ mod __device_uid {
         }
         impl core::str::FromStr for DeviceUid {
             type Err = DeviceUidParseError;
-            #[inline]
+            #[inline(always)]
             fn from_str(__text: &str) -> Result<Self, Self::Err> {
                 let __bytes = match __decode(__text) {
                     Ok(__bytes) => __bytes,
@@ -486,7 +486,7 @@ mod __mac {
         struct __Hex<'a>(&'a [u8; 6]);
 
         impl core::fmt::Display for __Hex<'_> {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -499,7 +499,7 @@ mod __mac {
             }
         }
         impl core::fmt::Debug for __Hex<'_> {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -567,7 +567,7 @@ mod __mac {
             }
         }
         impl core::fmt::Debug for Mac {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -579,7 +579,7 @@ mod __mac {
             }
         }
         impl core::fmt::Display for Mac {
-            #[inline]
+            #[inline(always)]
             fn fmt(
                 &self,
                 __formatter: &mut core::fmt::Formatter<'_>,
@@ -589,7 +589,7 @@ mod __mac {
         }
         impl core::str::FromStr for Mac {
             type Err = ();
-            #[inline]
+            #[inline(always)]
             fn from_str(__text: &str) -> Result<Self, Self::Err> {
                 let __bytes = match __decode(__text) {
                     Ok(__bytes) => __bytes,

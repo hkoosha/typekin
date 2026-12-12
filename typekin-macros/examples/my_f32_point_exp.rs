@@ -570,6 +570,7 @@ mod __position {
             }
         }
         impl core::fmt::Debug for Position {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

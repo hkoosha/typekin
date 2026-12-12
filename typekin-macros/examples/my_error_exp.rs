@@ -72,7 +72,7 @@ mod __interval_ms {
         }
     }
     impl core::fmt::Display for IntervalMsError {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,
@@ -106,7 +106,7 @@ mod __interval_ms {
         }
     }
     impl core::fmt::Display for IntervalMsParseError {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,
@@ -2409,6 +2409,7 @@ mod __interval_ms {
             }
         }
         impl core::fmt::Debug for IntervalMs {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -3603,7 +3604,7 @@ mod __retry_limit {
         }
     }
     impl core::fmt::Display for RetryLimitError {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,
@@ -3636,7 +3637,7 @@ mod __retry_limit {
         }
     }
     impl core::fmt::Display for RetryLimitParseError {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,
@@ -5807,6 +5808,7 @@ mod __retry_limit {
             }
         }
         impl core::fmt::Debug for RetryLimit {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -6951,7 +6953,7 @@ mod __gauge {
         }
     }
     impl core::fmt::Display for GaugeError {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,
@@ -6985,7 +6987,7 @@ mod __gauge {
         }
     }
     impl core::fmt::Display for GaugeParseError {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,
@@ -8273,6 +8275,7 @@ mod __gauge {
             }
         }
         impl core::fmt::Debug for Gauge {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -9173,7 +9176,7 @@ mod __slug {
         }
     }
     impl core::fmt::Display for SlugError {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,
@@ -9531,6 +9534,7 @@ mod __username {
         }
     }
     impl core::fmt::Debug for UsernameError {
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,
@@ -9544,7 +9548,7 @@ mod __username {
         }
     }
     impl core::fmt::Display for UsernameError {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,

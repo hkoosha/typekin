@@ -2262,6 +2262,7 @@ mod __volume {
             }
         }
         impl core::fmt::Debug for Volume {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -5628,6 +5629,7 @@ mod __level {
             }
         }
         impl core::fmt::Debug for Level {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -8892,6 +8894,7 @@ mod __prime {
             }
         }
         impl core::fmt::Debug for Prime {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -12469,6 +12472,7 @@ mod __small_prime {
             }
         }
         impl core::fmt::Debug for SmallPrime {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -16439,6 +16443,7 @@ mod __percent {
             }
         }
         impl core::fmt::Debug for Percent {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

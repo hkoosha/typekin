@@ -858,6 +858,7 @@ mod __reply_payload_limit {
             }
         }
         impl core::fmt::Debug for ReplyPayloadLimit {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

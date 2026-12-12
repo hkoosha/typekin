@@ -43,7 +43,7 @@ mod __display_name {
         }
     }
     impl core::fmt::Display for DisplayNameError {
-        #[inline]
+        #[inline(always)]
         fn fmt(
             &self,
             __formatter: &mut core::fmt::Formatter<'_>,

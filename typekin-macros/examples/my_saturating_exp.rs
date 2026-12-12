@@ -898,6 +898,7 @@ mod __volume {
             }
         }
         impl core::fmt::Debug for Volume {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -2371,6 +2372,7 @@ mod __balance {
             }
         }
         impl core::fmt::Debug for Balance {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

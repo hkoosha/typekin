@@ -1866,6 +1866,7 @@ mod __page_header {
             }
         }
         impl core::fmt::Debug for PageHeader {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

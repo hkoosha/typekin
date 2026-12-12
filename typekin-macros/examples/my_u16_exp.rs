@@ -1655,6 +1655,7 @@ mod __my_u16 {
             }
         }
         impl core::fmt::Debug for MyU16 {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

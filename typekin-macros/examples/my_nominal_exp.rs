@@ -193,6 +193,7 @@ mod __port {
         #[allow(clippy::unnecessary_cast)]
         impl Port {}
         impl core::fmt::Debug for Port {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -419,6 +420,7 @@ mod __echo_id {
         #[allow(clippy::unnecessary_cast)]
         impl EchoId {}
         impl core::fmt::Debug for EchoId {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
@@ -731,6 +733,7 @@ mod __header_words {
         #[allow(clippy::unnecessary_cast)]
         impl HeaderWords {}
         impl core::fmt::Debug for HeaderWords {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,

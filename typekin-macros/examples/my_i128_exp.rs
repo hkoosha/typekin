@@ -1704,6 +1704,7 @@ mod __my_u128 {
             }
         }
         impl core::fmt::Debug for MyU128 {
+            #[inline(always)]
             fn fmt(
                 &self,
                 __f: &mut core::fmt::Formatter<'_>,
