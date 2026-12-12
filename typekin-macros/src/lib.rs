@@ -1818,8 +1818,8 @@ pub fn duration(
 ///
 /// - **Required item:** a non-generic struct, enum, or union.
 /// - **Required argument:** `relation = Type`.
-/// - **Required capability:** at least one capability supplied by `friend` or
-///   `extra_caps`.
+/// - Every friend grants `Make`, which `of` needs; `friend` and `extra_caps`
+///   add further capabilities.
 /// - All other configuration arguments are optional.
 ///
 /// # Configuration

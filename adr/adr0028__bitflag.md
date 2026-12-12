@@ -87,9 +87,9 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   (`impl<T: FlagBit + FlagSeal> BitAnd<T> for Perm`, one blanket impl, since the enum is never generic and rustc rules
   out overlap with a caller's impl). The root friend list defaults to no capabilities, so a root friend names `-> Bit`:
   one that grants nothing is an error (ADR 0022).
-- `Make`, `Math`, and `Cmp` at the root are rejected with a pointer to `integral = [friend = ..]`; so are `Within`,
-  `Rescale`, `typekin`, and `via`, which construct. Any other name is an unknown capability. A capability accepted while
-  its code is deliberately not generated would be a silent downgrade, so it is an error.
+- `Make` and `Math` at the root are rejected with a pointer to `integral = [friend = ..]`; so are `Within`, `Rescale`,
+  `typekin`, and `via`, which construct. Any other name is an unknown capability. A capability accepted while its code
+  is deliberately not generated would be a silent downgrade, so it is an error.
 - Value-level capabilities live under `integral = [friend = ..]` and use the integral capabilities, `Within` included
   (ADR 0024). The enum is the value type's `Make` and `Bit` friend.
 

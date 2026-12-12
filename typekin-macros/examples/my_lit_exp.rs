@@ -6794,7 +6794,7 @@ pub use __typekin_marker_tree_for_Packet::In;
 pub use __typekin_marker_tree_for_Packet::Out;
 
 // `port!(0)` would not compile:
-// error[E0080]: evaluation panicked: Port: `0` not in 1..=1023 | 49_152..=65_535
+// error[E0080]: evaluation panicked: Port: literal not in 1..=1023 | 49_152..=65_535: 0
 const HTTPS: Port = port!(443);
 
 fn first<D: Direction>() -> Packet<D> {
