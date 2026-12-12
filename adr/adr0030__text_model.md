@@ -114,7 +114,8 @@ type shares, and the mutation model of a `String` text.
 
 Every text type publishes documented public constants that `typekin` friends of other text types read (ADR 0025):
 
-- `TEXT_VALUES: Option<&'static [&'static str]>`: its literal domain; `None` without one.
+- `TEXT_VALUES: Option<&'static [&'static str]>`: its literal domain; `None` without one, and with a visible field,
+  which code outside the type can set to any text.
 - `TEXT_LENGTH` and `TEXT_CHARS` (ADR 0032), and `TEXT_OWNER` (ADR 0031).
 
 ## Rejected alternatives

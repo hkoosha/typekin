@@ -155,6 +155,9 @@ pub(crate) const MIN: &str = "MIN";
 pub(crate) const MAX: &str = "MAX";
 /// The multiples set, `mul(3)`.
 const MUL: &str = "mul";
+/// How deep parentheses may nest. Every stage recurses once or more per
+/// level, so a deeper domain could overflow the stack.
+const MAX_NESTING: usize = 64;
 
 // =============================================================================
 // Syntax
@@ -237,6 +240,15 @@ pub(crate) struct Const {
     pub(crate) kind: ConstKind,
 }
 
+impl Const {
+    /// The constant as written: `-5`, `u8::MAX`.
+    pub(crate) fn text(&self) -> String {
+        let mut text = String::new();
+        spell(self.tokens.clone(), &mut text);
+        return text;
+    }
+}
+
 #[derive(Clone)]
 pub(crate) enum ConstKind {
     Int {
@@ -314,7 +326,7 @@ impl Parse for Domain {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let span = input.span();
         let begin = input.cursor();
-        let root = parse_union(input, Scope::Domain)?;
+        let root = parse_union(input, Scope::Domain, 0)?;
         if !input.is_empty() && !input.peek(Token![,]) {
             return Err(stray(input));
         }
@@ -453,15 +465,16 @@ fn with_lens(
     };
 }
 
-/// `union`, and `value_union`.
+/// `union`, and `value_union`; `depth` parentheses enclose it.
 fn parse_union(
     input: ParseStream,
     scope: Scope,
+    depth: usize,
 ) -> syn::Result<Node> {
-    let mut items = vec![parse_inter(input, scope)?];
+    let mut items = vec![parse_inter(input, scope, depth)?];
     while SetOp::peek(input) == Some(SetOp::Union) {
         SetOp::Union.parse(input)?;
-        items.push(parse_inter(input, scope)?);
+        items.push(parse_inter(input, scope, depth)?);
     }
     return Ok(match items.len() {
         1 => items.pop().unwrap(),
@@ -473,11 +486,12 @@ fn parse_union(
 fn parse_inter(
     input: ParseStream,
     scope: Scope,
+    depth: usize,
 ) -> syn::Result<Node> {
-    let mut items = vec![parse_unary(input, scope)?];
+    let mut items = vec![parse_unary(input, scope, depth)?];
     while SetOp::peek(input) == Some(SetOp::Inter) {
         SetOp::Inter.parse(input)?;
-        items.push(parse_unary(input, scope)?);
+        items.push(parse_unary(input, scope, depth)?);
     }
     return Ok(match items.len() {
         1 => items.pop().unwrap(),
@@ -489,41 +503,49 @@ fn parse_inter(
 fn parse_unary(
     input: ParseStream,
     scope: Scope,
+    depth: usize,
 ) -> syn::Result<Node> {
     if scope == Scope::Domain && starts_image(input) {
-        return parse_image(input);
+        return parse_image(input, depth);
     }
-    return parse_closed(input, scope);
+    return parse_closed(input, scope, depth);
 }
 
-/// `closed = "!" , closed | primary`: `!` never precedes an image, where it
-/// would read as complementing the lens.
+/// `closed = "!" , closed | primary`, read as a loop so that a long run of
+/// `!` does not recurse: complements cancel in pairs. `!` never precedes an
+/// image, where it would read as complementing the lens.
 fn parse_closed(
     input: ParseStream,
     scope: Scope,
+    depth: usize,
 ) -> syn::Result<Node> {
-    if !input.peek(Token![!]) {
-        return parse_primary(input, scope);
+    let mut complemented = false;
+    while input.peek(Token![!]) {
+        let begin = input.cursor();
+        input.parse::<Token![!]>()?;
+        if scope == Scope::Domain && starts_image(input) {
+            let fork = input.fork();
+            let image = parse_image_parts(&fork, depth)?;
+            let flipped = Image {
+                excluded: !image.excluded,
+                ..image
+            };
+            return Err(syn::Error::new_spanned(
+                tokens_between(begin, fork.cursor()),
+                format!(
+                    "a leading `!` reads as complementing `{}`; write `{}`",
+                    flipped.lens,
+                    flipped.text()
+                ),
+            ));
+        }
+        complemented = !complemented;
     }
-    let begin = input.cursor();
-    input.parse::<Token![!]>()?;
-    if scope == Scope::Domain && starts_image(input) {
-        let fork = input.fork();
-        let image = parse_image_parts(&fork)?;
-        let flipped = Image {
-            excluded: !image.excluded,
-            ..image
-        };
-        return Err(syn::Error::new_spanned(
-            tokens_between(begin, fork.cursor()),
-            format!(
-                "a leading `!` reads as complementing `{}`; write `{}`",
-                flipped.lens,
-                flipped.text()
-            ),
-        ));
-    }
-    return Ok(complement(parse_closed(input, scope)?));
+    let node = parse_primary(input, scope, depth)?;
+    return Ok(match complemented {
+        true => complement(node),
+        false => node,
+    });
 }
 
 /// An image and its spelled parts, for diagnostics.
@@ -552,7 +574,10 @@ impl Image {
 }
 
 /// `lens [!]in value_unary`.
-fn parse_image_parts(input: ParseStream) -> syn::Result<Image> {
+fn parse_image_parts(
+    input: ParseStream,
+    depth: usize,
+) -> syn::Result<Image> {
     let begin = input.cursor();
     let name = input.parse::<Ident>()?;
     let lens = parse_lens(input, name)?;
@@ -563,7 +588,7 @@ fn parse_image_parts(input: ParseStream) -> syn::Result<Image> {
     }
     input.parse::<Token![in]>()?;
     let values_begin = input.cursor();
-    let values = parse_unary(input, Scope::Values)?;
+    let values = parse_unary(input, Scope::Values, depth)?;
     let values_text = spelled(values_begin, input.cursor());
     let image = with_lens(values, &lens);
     return Ok(Image {
@@ -579,9 +604,12 @@ fn parse_image_parts(input: ParseStream) -> syn::Result<Image> {
 
 /// An image, which no `|` or `&` may follow: it could extend the values or
 /// combine the image with the surrounding set.
-fn parse_image(input: ParseStream) -> syn::Result<Node> {
+fn parse_image(
+    input: ParseStream,
+    depth: usize,
+) -> syn::Result<Node> {
     let begin = input.cursor();
-    let image = parse_image_parts(input)?;
+    let image = parse_image_parts(input, depth)?;
     let Some(op) = SetOp::peek(input)
     else {
         return Ok(image.node);
@@ -659,6 +687,7 @@ fn flips(node: &Node) -> bool {
 fn parse_primary(
     input: ParseStream,
     scope: Scope,
+    depth: usize,
 ) -> syn::Result<Node> {
     let span = input.span();
     if starts_range(input) {
@@ -668,9 +697,15 @@ fn parse_primary(
         if is_parenthesized_constant(input) {
             return span.fail("constants take no parentheses; write 1..5");
         }
+        if depth == MAX_NESTING {
+            return span.fail(format!(
+                "parentheses nest deeper than {MAX_NESTING} levels; flatten \
+                the domain"
+            ));
+        }
         let content;
         syn::parenthesized!(content in input);
-        let node = parse_union(&content, scope)?;
+        let node = parse_union(&content, scope, depth + 1)?;
         if !content.is_empty() {
             return Err(stray(&content));
         }
@@ -1029,27 +1064,6 @@ fn bare_bound_error(name: &Ident) -> syn::Error {
     return name.span().errorful(format!(
         "need a constant; write u32::{name} with the operand's type"
     ));
-}
-
-// =============================================================================
-// Untyped analysis (parse time)
-
-/// Three-valued result of evaluating a domain before the value type is known.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Tri {
-    True,
-    False,
-    Unknown,
-}
-
-impl From<Option<bool>> for Tri {
-    fn from(verdict: Option<bool>) -> Self {
-        return match verdict {
-            Some(true) => Self::True,
-            Some(false) => Self::False,
-            None => Self::Unknown,
-        };
-    }
 }
 
 // =============================================================================

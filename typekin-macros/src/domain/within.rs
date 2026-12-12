@@ -259,7 +259,7 @@ impl Form {
     /// The hull where the members are one interval (a single member
     /// included), which the pieces then fill with exactly `hi - lo + 1`
     /// members; `None` with holes or no member.
-    fn interval(&self) -> Option<(Int, Int)> {
+    pub(crate) fn interval(&self) -> Option<(Int, Int)> {
         let (lo, hi) = self.hull()?;
         // The members less one, so that a full `u128` range fits.
         let steps = self
@@ -398,23 +398,23 @@ fn first_failure(verdicts: &[Option<String>; Width::COUNT]) -> Option<String> {
 pub(crate) fn emit_messages() -> TokenStream {
     return quote! {
         const fn __typekin_within_refute(
-            head: &str,
-            value: __TypekinWithinValue,
+            __head: &::core::primitive::str,
+            __value: __TypekinWithinValue,
         ) -> ! {
-            let mut text = __TypekinWithinText::new();
-            text.push(head);
-            text.push_value(value);
-            ::core::panic!("{}", text.as_str());
+            let mut __text = __TypekinWithinText::new();
+            __text.push(__head);
+            __text.push_value(__value);
+            ::core::panic!("{}", __text.as_str());
         }
 
         const fn __typekin_within_explain(
-            head: &str,
-            reason: &str,
+            __head: &::core::primitive::str,
+            __reason: &::core::primitive::str,
         ) -> ! {
-            let mut text = __TypekinWithinText::new();
-            text.push(head);
-            text.push(reason);
-            ::core::panic!("{}", text.as_str());
+            let mut __text = __TypekinWithinText::new();
+            __text.push(__head);
+            __text.push(__reason);
+            ::core::panic!("{}", __text.as_str());
         }
     };
 }

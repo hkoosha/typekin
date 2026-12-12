@@ -1287,3 +1287,26 @@ mod default {
         assert_eq!(text.as_str(), "");
     }
 }
+
+#[cfg(test)]
+mod large_domain {
+    use super::*;
+
+    #[test]
+    fn admits_its_last_literal() {
+        let value = "v2999";
+
+        let text = LargeDomainText::try_from_str(value);
+
+        assert!(text.is_ok(), "{value}");
+    }
+
+    #[test]
+    fn rejects_a_text_outside_it() {
+        let value = "v3000";
+
+        let text = LargeDomainText::try_from_str(value);
+
+        assert!(text.is_err(), "{value}");
+    }
+}

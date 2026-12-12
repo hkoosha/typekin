@@ -3,11 +3,8 @@ use std::ops::BitXor;
 #[derive(Debug, Clone, Copy)]
 struct Thing0(u128);
 
-fn convert_for_make(it: Thing0) -> u128 {
-    return it.0 / 4;
-}
-
-fn convert_for_bit(it: Thing0) -> u128 {
+// A source converts one way: declared again, it names the same conversion.
+fn convert(it: Thing0) -> u128 {
     return it.0.bitxor(0b01);
 }
 
@@ -30,23 +27,23 @@ mod things {
     impl Bit for Thing0 {
         #[inline(always)]
         fn to_u128(self) -> u128 {
-            return convert_for_bit(self);
+            return convert(self);
         }
     }
     impl Make for Thing0 {
         #[inline(always)]
         fn to_u128(self) -> u128 {
-            return convert_for_make(self);
+            return convert(self);
         }
     }
     impl Thingy {
         #[allow(private_bounds)]
         #[inline(always)]
-        pub fn of<T>(it: T) -> Self
+        pub fn of<__T>(__it: __T) -> Self
         where
-            T: Make + Seal,
+            __T: Make + Seal,
         {
-            return Self::of_parts(<T as Make>::to_u128(it));
+            return Self::of_parts(<__T as Make>::to_u128(__it));
         }
     }
     impl Seal for u128 {}
@@ -71,7 +68,7 @@ fn requires_bit<T: things::Bit>(it: T) -> u128 {
 fn main() {
     let vv = Thing0(7);
     let it = Thingy::of(vv);
-    assert_eq!(it.0, vv.0 / 4);
+    assert_eq!(it.0, vv.0.bitxor(0b01));
 
     let vv = Thing0(0b01101);
     let bit = requires_bit(vv);

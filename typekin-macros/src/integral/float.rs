@@ -77,8 +77,8 @@ impl Fold<'_> {
     /// The wrapper value of the item `it`.
     fn item(&self) -> TokenStream {
         return match self.lifetime {
-            Some(_) => quote! { *it },
-            None => quote! { it },
+            Some(_) => quote! { *__it },
+            None => quote! { __it },
         };
     }
 
@@ -160,9 +160,9 @@ impl Maker {
         };
         let magnitude = match value.abs() {
             it if it == f64::INFINITY => {
-                quote! { ::core::primitive::#el::INFINITY }
+                quote! { #el::INFINITY }
             }
-            it if it == max => quote! { ::core::primitive::#el::MAX },
+            it if it == max => quote! { #el::MAX },
             it => {
                 let literal = match float {
                     F::F032 => Literal::f32_unsuffixed(it as f32),
@@ -209,7 +209,7 @@ impl Maker {
         let below = (least != f64::NEG_INFINITY).then(|| {
             let least = self.float_value(least, float);
             quote! {
-                if raw < #least {
+                if __raw < #least {
                     #least
                 }
                 else
@@ -218,15 +218,15 @@ impl Maker {
         let above = (greatest != f64::INFINITY).then(|| {
             let greatest = self.float_value(greatest, float);
             quote! {
-                if raw > #greatest {
+                if __raw > #greatest {
                     #greatest
                 }
                 else
             }
         });
         let construct = self.construction(
-            quote! { raw },
-            Check::Guarded(quote! { raw.is_nan() }),
+            quote! { __raw },
+            Check::Guarded(quote! { __raw.is_nan() }),
             OnInvalid::Panic(self.message(Failure::Value)),
         );
         let el = &self.el;
@@ -237,7 +237,7 @@ impl Maker {
         } = FnAttrs::of(true, Output::Value);
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let doc = format!(
-            " `raw` clamped into the domain `{}`: `raw` itself where it is \
+            " `__raw` clamped into the domain `{}`: `__raw` itself where it is \
             valid, else the nearer end.",
             validation.domain_text(),
         );
@@ -252,9 +252,9 @@ impl Maker {
             #must_use
             #[inline(always)]
             #track_caller
-            pub #konst fn #name(raw: #el) -> Self {
-                let raw = #below #above {
-                    raw
+            pub #konst fn #name(__raw: #el) -> Self {
+                let __raw = #below #above {
+                    __raw
                 };
                 #construct
             }
@@ -267,8 +267,8 @@ impl Maker {
         &self,
         row: &CoreFwd,
     ) -> Option<(TokenStream, TokenStream)> {
-        // Only a private field keeps every live value valid.
-        if row.lens != InDomain::Predicate || self.ctx.cfg.visible_value {
+        // Only a value field the wrapper owns keeps every live value valid.
+        if row.lens != InDomain::Predicate || !self.ctx.cfg.owns_value() {
             return None;
         }
         let validation = &self.ctx.cfg.validation;
@@ -313,15 +313,18 @@ impl Maker {
 
     /// One impl of a fold. Its output is free: where a failure panics,
     /// the impl is the target's; where it is passed on, the `Result`'s.
+    /// Only `core` calls the trait's method (`Iterator::sum`), so a
+    /// `#[track_caller]` there would name `core`, not the caller: it has
+    /// none.
     fn fold_impl(
         &self,
         fold: &Fold,
     ) -> TokenStream {
         let raw_fn = &self.ctx.raw_fn;
         let item = fold.item();
-        let items = quote! { iter.map(|it| #raw_fn(#item)) };
+        let items = quote! { __iter.map(|__it| #raw_fn(#item)) };
         let body = self.compute(OpRef::Fold {
-            method: &fold.method,
+            spec: fold.spec,
             items: &items,
         });
         let panic_at = self.ctx.cfg.wide.panic_at;
@@ -329,41 +332,34 @@ impl Maker {
         else {
             return TokenStream::new();
         };
-        let FnAttrs { track_caller, .. } = FnAttrs::of(
-            self.form_panics(body.panics, body.fails, translation),
-            Output::Unmarked,
-        );
         return match self.passed_failure(body.fails, translation) {
             Some(failure) => {
                 let constructor = self
                     .result_constructor(body.fails, translation)
                     .expect("a failure is passed on by its constructor");
-                self.fold_passing(fold, failure, &constructor, &track_caller)
+                self.fold_passing(fold, failure, &constructor)
             }
-            None => {
-                self.fold_panicking(fold, &body, translation, &track_caller)
-            }
+            None => self.fold_panicking(fold, &body, translation),
         };
     }
 
-    /// A fold as the target's impl: the raw fold of `core`'s float
-    /// implementation (`body`), then one construction of the result.
+    /// A fold as the target's impl: the raw fold (`body`), then one
+    /// construction of the result.
     fn fold_panicking(
         &self,
         fold: &Fold,
         body: &Body,
         translation: Translation,
-        track_caller: &Option<TokenStream>,
     ) -> TokenStream {
         let ty = &self.ctx.ty;
-        let iterator = self.target.fresh_ident("I");
+        let iterator = format_ident!("__I");
         let (name, method) = (&fold.name, &fold.method);
         let borrow = fold.borrow();
         // By value the trait's parameter is its default, `Self`.
         let items = fold.lifetime.map(|_| quote! { <#borrow #ty> });
         let raw = &body.tokens;
         let result =
-            self.result_constructed(body.fails, translation, quote! { raw });
+            self.result_constructed(body.fails, translation, quote! { __raw });
         return self.impl_trait_with(
             false,
             &fold.parameters(),
@@ -371,12 +367,11 @@ impl Maker {
             quote! { ::core::iter::#name #items },
             quote! {
                 #[inline(always)]
-                #track_caller
-                fn #method<#iterator>(iter: #iterator) -> Self
+                fn #method<#iterator>(__iter: #iterator) -> Self
                 where
                     #iterator: ::core::iter::Iterator<Item = #borrow Self>,
                 {
-                    let raw = #raw;
+                    let __raw = #raw;
                     return #result;
                 }
             },
@@ -384,18 +379,17 @@ impl Maker {
     }
 
     /// A fold as an impl of the `Result` that passes `failure` on: every
-    /// step goes through `constructor`, and so does `core`'s fold of no
-    /// items, the value of an empty iterator.
+    /// step goes through `constructor`, and so does the fold of no items,
+    /// the value of an empty iterator.
     fn fold_passing(
         &self,
         fold: &Fold,
         failure: &TokenStream,
         constructor: &Path,
-        track_caller: &Option<TokenStream>,
     ) -> TokenStream {
         let ty = &self.ctx.ty;
         let el = &self.el;
-        let iterator = self.target.fresh_ident("I");
+        let iterator = format_ident!("__I");
         let (name, method) = (&fold.name, &fold.method);
         let borrow = fold.borrow();
         let (impl_generics, where_clause) =
@@ -405,8 +399,8 @@ impl Maker {
         let constructor = quote! { <#ty>::#(#constructor)::* };
         let item = fold.item();
         let empty = self.compute(OpRef::Fold {
-            method,
-            items: &quote! { empty },
+            spec: fold.spec,
+            items: &quote! { __empty },
         });
         let step = self.compute(OpRef::FoldStep {
             spec: fold.spec,
@@ -418,28 +412,27 @@ impl Maker {
                 for ::core::result::Result<#ty, #failure>
             #where_clause {
                 #[inline(always)]
-                #track_caller
-                fn #method<#iterator>(iter: #iterator) -> Self
+                fn #method<#iterator>(__iter: #iterator) -> Self
                 where
                     #iterator: ::core::iter::Iterator<Item = #borrow #ty>,
                 {
-                    let mut iter = iter;
-                    let mut folded = match iter.next() {
-                        ::core::option::Option::Some(it) => #item,
+                    let mut __iter = __iter;
+                    let mut __folded = match __iter.next() {
+                        ::core::option::Option::Some(__it) => #item,
                         ::core::option::Option::None => {
-                            let empty = ::core::iter::empty::<#el>();
+                            let __empty = ::core::iter::empty::<#el>();
                             return #constructor(
                                 ::core::option::Option::Some(#empty),
                             );
                         }
                     };
-                    for it in iter {
-                        let value = #step;
-                        folded = #constructor(
-                            ::core::option::Option::Some(value),
+                    for __it in __iter {
+                        let __value = #step;
+                        __folded = #constructor(
+                            ::core::option::Option::Some(__value),
                         )?;
                     }
-                    return ::core::result::Result::Ok(folded);
+                    return ::core::result::Result::Ok(__folded);
                 }
             }
         };

@@ -324,6 +324,14 @@ fn float_value(
                     subject.name()
                 ));
             }
+            if value == 0.0 && !canonical_decimal(digits).0.is_empty() {
+                return constant.span.fail(format!(
+                    "{} underflows {} to zero; write 0.0 or a larger \
+                    magnitude",
+                    constant.text(),
+                    subject.name()
+                ));
+            }
             if *negated { -value } else { value }
         }
         ConstKind::FloatPath {
@@ -549,23 +557,21 @@ impl Domain {
         subject: F,
         math: MathProvider,
     ) -> syn::Result<ResolvedFloatDomain> {
-        let root = normalize(type_node(&self.root, subject, math)?);
-        if matches!(root, FNode::Const(false)) {
-            return self
-                .span
-                .fail(format!("domain admits no {} value", subject.name()));
-        }
-        if matches!(root, FNode::Const(true)) {
-            return self.span.fail(format!(
-                "domain admits every {} value; remove the domain",
-                subject.name()
-            ));
-        }
-        return Ok(ResolvedFloatDomain {
+        let resolved = ResolvedFloatDomain {
             subject,
             math,
-            root,
-        });
+            root: normalize(type_node(&self.root, subject, math)?),
+        };
+        return match resolved.uniform() {
+            Some(false) => self
+                .span
+                .fail(format!("domain admits no {} value", subject.name())),
+            Some(true) => self.span.fail(format!(
+                "domain admits every {} value; remove the domain",
+                subject.name()
+            )),
+            None => Ok(resolved),
+        };
     }
 }
 
@@ -1171,6 +1177,26 @@ impl ResolvedFloatDomain {
                 ];
             })
             .collect());
+    }
+
+    /// `Some(true)` where every value passes, NaN included, `Some(false)`
+    /// where none does: decided over the `candidates` and both NaNs where
+    /// the candidates stand for every number, else from the normalized tree
+    /// alone.
+    fn uniform(&self) -> Option<bool> {
+        if let FNode::Const(it) = self.root {
+            return Some(it);
+        }
+        let candidates = self.candidates().ok()?;
+        let mut verdicts = candidates
+            .into_iter()
+            .chain([
+                f64::NAN,
+                -f64::NAN,
+            ])
+            .map(|it| self.contains(it));
+        let first = verdicts.next().expect("a candidate");
+        return verdicts.all(|it| it == first).then_some(first);
     }
 
     /// The least and the greatest member that is a number, `+0.0` rather

@@ -131,7 +131,7 @@ mod integer {
     }
 
     #[test]
-    fn nominal_publishes_them() {
+    fn nominal_publishes_them_on_request() {
         let min = Port::MIN;
         let max = Port::MAX;
 
@@ -203,6 +203,13 @@ mod absence {
         assert_no_associated_fn!(AccessValue, MIN);
         assert_no_associated_fn!(AccessValue, MAX);
         assert_no_associated_fn!(AccessValue, DOMAIN);
+    }
+
+    #[test]
+    fn nominal_publishes_none_by_default() {
+        assert_no_associated_fn!(Socket, MIN);
+        assert_no_associated_fn!(Socket, MAX);
+        assert_no_associated_fn!(Socket, DOMAIN);
     }
 }
 

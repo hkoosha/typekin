@@ -122,10 +122,12 @@ impl IntegralFlag {
     ];
 
     /// `(flag, needed)`: the trait of `flag` requires the trait of
-    /// `needed`.
+    /// `needed`. Settlement turns off a `flag` whose `needed` is off, which
+    /// an explicit `with` of `flag` makes an error (`Cfg::deny_flags`).
     pub(crate) const REQUIRES: &'static [(Self, Self)] = &[
         (Self::Eq, Self::PartialEq),
         (Self::Ord, Self::PartialOrd),
+        (Self::Ord, Self::Eq),
     ];
 
     /// What the `counter` preset turns on: the lowest value and the steps
@@ -209,7 +211,8 @@ impl IntegralFlag {
     /// nominal value is only told apart from others, so it has no operator
     /// left and none of the surface that reads it as a quantity (lossless
     /// conversions, radix formatting, `AsRef`, `FromStr`, `map`, the
-    /// counter API, and the clamping constructors). `raw()` stays.
+    /// counter API, the clamping constructors, and the domain constants
+    /// `MIN`, `MAX`, and `DOMAIN`). `raw()` stays.
     pub(crate) const NOMINAL_OFF: &'static [Self] = &[
         Self::FmtBinary,
         Self::FmtOctal,
@@ -225,6 +228,7 @@ impl IntegralFlag {
         Self::FnCheckedNext,
         Self::FnMakeClamped,
         Self::FnFromF64Clamped,
+        Self::DomainConsts,
     ];
 
     /// The flag of `op`'s operator (`math_*`).
@@ -254,18 +258,18 @@ pub(crate) enum IntegralName {
     MathTrait,
     BitTrait,
     RelTrait,
-    /// `Within`: the trait whose infallible `make` `of` calls where `Make`
+    /// `__Within`: the trait whose infallible `make` `of` calls where `Make`
     /// reports failure.
     WithinTrait,
-    /// `Rescale`: the trait whose infallible `make` `rescale` calls.
+    /// `__Rescale`: the trait whose infallible `make` `rescale` calls.
     RescaleTrait,
-    /// `{Op}Rhs`: the trait a binary operator dispatches its right-hand
+    /// `__{Op}Rhs`: the trait a binary operator dispatches its right-hand
     /// sides through.
     RhsTrait(Op),
-    /// `Token`: the zero-sized seal of the runtime's protocol and operators
+    /// `__Token`: the zero-sized seal of the runtime's protocol and operators
     /// (`with = rt`, ADR 0038).
     Token,
-    /// `Producer`: the runtime's `Produce` of a `produce` callback.
+    /// `__Producer`: the runtime's `Produce` of a `produce` callback.
     Producer,
     /// `conv_{snake}`: the seal's conversion.
     Conversion,
@@ -383,17 +387,17 @@ impl NameKey for IntegralName {
         owner: &Ident,
     ) -> String {
         return match self {
-            Self::SealTrait => "Seal".to_string(),
-            Self::MakeTrait => Capability::Make.name().to_string(),
-            Self::MathTrait => Capability::Math.name().to_string(),
-            Self::BitTrait => Capability::Bit.name().to_string(),
-            Self::RelTrait => Capability::Rel.name().to_string(),
-            Self::WithinTrait => Capability::Within.name().to_string(),
+            Self::SealTrait => "__Seal".to_string(),
+            Self::MakeTrait => format!("__{}", Capability::Make.name()),
+            Self::MathTrait => format!("__{}", Capability::Math.name()),
+            Self::BitTrait => format!("__{}", Capability::Bit.name()),
+            Self::RelTrait => format!("__{}", Capability::Rel.name()),
+            Self::WithinTrait => format!("__{}", Capability::Within.name()),
             Self::RhsTrait(operator) => {
-                format!("{}Rhs", operator.spec().trait_name)
+                format!("__{}Rhs", operator.spec().trait_name)
             }
-            Self::Token => "Token".to_string(),
-            Self::Producer => "Producer".to_string(),
+            Self::Token => "__Token".to_string(),
+            Self::Producer => "__Producer".to_string(),
             Self::Conversion => {
                 format!("conv_{}", snake_case_of(&owner.to_string()))
             }
@@ -452,7 +456,7 @@ impl NameKey for IntegralName {
             Self::IsSupportedFn => "is_supported".to_string(),
             Self::RequireSupportedFn => "require_supported".to_string(),
             Self::Unsupported => format!("{}Unsupported", owner.unraw()),
-            Self::RescaleTrait => Capability::Rescale.name().to_string(),
+            Self::RescaleTrait => format!("__{}", Capability::Rescale.name()),
             Self::RescaleFn => "rescale".to_string(),
             Self::RescaledFn => "_rescaled".to_string(),
             Self::RescaleHulls(index) => format!("__TYPEKIN_RESCALE_{index}"),
@@ -462,23 +466,6 @@ impl NameKey for IntegralName {
             Self::ParseError => format!("{}ParseError", owner.unraw()),
             Self::StorageEnum => format!("__{}Storage", owner.unraw()),
         };
-    }
-
-    fn avoids_generics(self) -> bool {
-        return matches!(
-            self,
-            Self::Token
-                | Self::Producer
-                | Self::SealTrait
-                | Self::MakeTrait
-                | Self::MathTrait
-                | Self::BitTrait
-                | Self::RelTrait
-                | Self::WithinTrait
-                | Self::RescaleTrait
-                | Self::RhsTrait(_)
-                | Self::StorageEnum
-        );
     }
 }
 
@@ -528,6 +515,11 @@ pub(crate) enum IntegralFlag {
     Ord,
     PartialEq,
     PartialOrd,
+    /// `PartialEq<W>` and `PartialOrd<W>` for the primitive (`u8 == W`)
+    /// where it is a `Rel` friend; opt-in, since an impl on a primitive
+    /// breaks the inference of `u8 == "5".parse().unwrap()` in every crate
+    /// that sees it (ADR 0024).
+    PrimitiveLeft,
     Serde,
     TryInto,
     LitMacro,
@@ -613,6 +605,7 @@ impl Flag for IntegralFlag {
         FlagRow::on(Self::Ord, "ord"),
         FlagRow::on(Self::PartialEq, "partial_eq"),
         FlagRow::on(Self::PartialOrd, "partial_ord"),
+        FlagRow::off(Self::PrimitiveLeft, "primitive_left"),
         FlagRow::off(Self::Serde, "serde"),
         FlagRow::on(Self::TryInto, "try_into"),
         FlagRow::off(Self::LitMacro, "lit_macro"),

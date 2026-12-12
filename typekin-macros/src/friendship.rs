@@ -1,7 +1,4 @@
-use std::collections::{
-    BTreeMap,
-    BTreeSet,
-};
+use std::collections::BTreeSet;
 use std::fmt::{
     Debug,
     Formatter,
@@ -9,19 +6,22 @@ use std::fmt::{
 
 use proc_macro2::{
     Ident,
+    Span,
     TokenStream,
 };
 use quote::{
     ToTokens,
     quote,
+    quote_spanned,
 };
+use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
     ParseStream,
 };
+use syn::spanned::Spanned as _;
 use syn::{
     Item,
-    Path,
     Token,
     Type,
 };
@@ -38,13 +38,16 @@ use crate::zmachinery::zz_hide::{
 };
 use crate::zmachinery::zz_lib::{
     Key,
+    Named as _,
     PathIdentity,
     one_or_list,
 };
 use crate::zmachinery::zz_names::{
+    ItemName,
     NameKey,
     Names,
     ResolvedNames,
+    check_beside,
 };
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::{
@@ -55,8 +58,10 @@ use crate::zmachinery::{
 /// A name the `friends` macro generates.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum FriendsName {
-    /// `Seal` unless `seal` names one.
+    /// `Seal` unless `seal` names one; `{Item}Seal` beside the item.
     Seal,
+    /// The `Make` capability's trait: `Make`; `{Item}Make` beside the item.
+    Make,
     /// `to_{snake}` of the relation's last path segment, or `convert`,
     /// unless `conversion` names one.
     Conversion,
@@ -64,18 +69,40 @@ pub(crate) enum FriendsName {
     Of,
 }
 
-impl NameKey for FriendsName {
+/// What the `friends` defaults derive from.
+pub(crate) struct FriendsOwner {
     /// The relation's last path segment.
-    type Owner = Option<Ident>;
+    relation: Option<Ident>,
+    /// The item, under `scope = self`: the protocol's traits sit beside
+    /// it, so two protocols in one module must not share their names.
+    beside: Option<Ident>,
+}
+
+impl FriendsOwner {
+    /// `name`, prefixed by the item's name beside the item.
+    fn traits(
+        &self,
+        name: &str,
+    ) -> String {
+        return match &self.beside {
+            Some(item) => format!("{}{name}", item.unraw()),
+            None => name.to_string(),
+        };
+    }
+}
+
+impl NameKey for FriendsName {
+    type Owner = FriendsOwner;
 
     fn default_name(
         self,
-        relation: &Option<Ident>,
+        owner: &FriendsOwner,
     ) -> String {
         return match self {
-            Self::Seal => "Seal".to_string(),
+            Self::Seal => owner.traits("Seal"),
+            Self::Make => owner.traits(Capability::Make.name()),
             Self::Of => "of".to_string(),
-            Self::Conversion => relation.as_ref().map_or_else(
+            Self::Conversion => owner.relation.as_ref().map_or_else(
                 || "convert".to_string(),
                 |relation| {
                     format!(
@@ -94,18 +121,16 @@ pub(crate) struct Cfg {
     /// `seal` and `conversion`.
     names: Names<FriendsName>,
     scope: Option<Scope>,
+    /// One entry per source: repeated declarations name one conversion.
     friends: BTreeSet<Friend>,
-    /// Per friend, the conversion each capability was declared with:
-    /// merged declarations (`[a(T) -> Make, b(T) -> Math]`) keep their own.
-    conversions: BTreeMap<PathIdentity, BTreeMap<Ident, Path>>,
     extra_caps: BTreeSet<Ident>,
 }
 
-/// A `friend` entry and the conversion it names (`self` included) for
-/// each capability it grants.
+/// A `friend` entry and where it starts, for the diagnostics of a repeated
+/// source.
 struct Declared {
     friend: Friend,
-    conversions: BTreeMap<Ident, Path>,
+    span: Span,
 }
 
 /// `scope = [visibility] name`: the module the protocol's items go into.
@@ -185,10 +210,7 @@ impl Parse for Scope {
 
 impl Parse for Declared {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let conversion = match input.peek(Token![_]) {
-            true => None,
-            false => input.fork().parse::<Path>().ok(),
-        };
+        let span = input.span();
         let friend = input.parse::<Friend>()?;
         if let Some(marker) = &friend.typekin {
             return marker
@@ -197,20 +219,8 @@ impl Parse for Declared {
         if let Some(via) = &friend.via {
             return via.fail(VIA_TARGET);
         }
-        let conversions = conversion
-            .map(|conversion| {
-                return friend
-                    .capabilities
-                    .iter()
-                    .map(|capability| (capability.clone(), conversion.clone()))
-                    .collect();
-            })
-            .unwrap_or_default();
 
-        return Ok(Self {
-            friend,
-            conversions,
-        });
+        return Ok(Self { friend, span });
     }
 }
 
@@ -225,9 +235,13 @@ impl Debug for Cfg {
 
 impl Cfg {
     /// The generated names; the defaults derive from the relation's last
-    /// path segment.
-    fn resolved_names(&self) -> ResolvedNames<FriendsName> {
-        let relation = match &self.relation {
+    /// path segment and, beside the item, from the item's name.
+    fn resolved_names(
+        &self,
+        target: &Ident,
+        scope: &Scope,
+    ) -> ResolvedNames<FriendsName> {
+        let relation = match self.relation.as_ref().map(zz::peeled) {
             Some(Type::Path(path)) if path.qself.is_none() => path
                 .path
                 .segments
@@ -235,7 +249,12 @@ impl Cfg {
                 .map(|segment| segment.ident.clone()),
             _ => None,
         };
-        return self.names.clone().resolve(relation, BTreeSet::new());
+        let beside = match scope {
+            Scope::Self_ => Some(target.clone()),
+            Scope::Const | Scope::Module(_) => None,
+        };
+        let owner = FriendsOwner { relation, beside };
+        return self.names.clone().resolve(owner);
     }
 
     /// Every capability trait the protocol declares; the constructor
@@ -252,52 +271,38 @@ impl Cfg {
         return capabilities;
     }
 
-    /// Adds a `friend` entry; a repeated source type merges into its first
-    /// entry when their capabilities are disjoint.
+    /// Adds a `friend` entry. A repeated source merges into its first
+    /// entry when it names the same conversion and other capabilities:
+    /// every entry grants `Make`, so two conversions would compete for it.
     fn declare(
         &mut self,
-        stream: ParseStream,
         declared: Declared,
     ) -> syn::Result<()> {
-        let Declared {
-            friend,
-            conversions,
-        } = declared;
+        let Declared { friend, span } = declared;
         let friend = match self.friends.take(&friend) {
             Some(mut existing) => {
+                let conversion = |it: &Friend| {
+                    return it.conv.clone().map(PathIdentity::new);
+                };
+                if conversion(&existing) != conversion(&friend) {
+                    return span.fail(
+                        "a source declared again must name the same \
+                        conversion",
+                    );
+                }
                 if !existing.capabilities.is_disjoint(&friend.capabilities) {
-                    return stream
-                        .span()
+                    return span
                         .fail("friend capabilities overlap for a source type");
                 }
 
                 existing.capabilities.extend(friend.capabilities);
-                existing.conv = friend.conv;
                 existing
             }
             None => friend,
         };
 
-        self.conversions
-            .entry(friend.ty.clone())
-            .or_default()
-            .extend(conversions);
         self.friends.insert(friend);
         return Ok(());
-    }
-
-    /// The conversion `friend` calls for `capability`.
-    fn conversion<'a>(
-        &'a self,
-        friend: &'a Friend,
-        capability: &Ident,
-    ) -> &'a Path {
-        return self
-            .conversions
-            .get(&friend.ty)
-            .and_then(|conversions| conversions.get(capability))
-            .or(friend.conv.as_ref())
-            .expect("friend conversion missing");
     }
 }
 
@@ -309,7 +314,6 @@ impl Parse for Cfg {
             names: Names::default(),
             scope: None,
             friends: BTreeSet::new(),
-            conversions: BTreeMap::new(),
             extra_caps: BTreeSet::new(),
         };
 
@@ -326,7 +330,7 @@ impl Parse for Cfg {
                 Key::Scope => this.scope = Some(stream.parse()?),
                 Key::Friend => {
                     for declared in one_or_list(stream)? {
-                        this.declare(stream, declared)?;
+                        this.declare(declared)?;
                     }
                 }
                 Key::ExtraCaps => this.extra_caps = parse_capabilities(stream)?,
@@ -344,6 +348,9 @@ impl Parse for Cfg {
 struct FriendshipTypes {
     relation: TokenStream,
     value: TokenStream,
+    /// The relation as the value: itself, or through `Into` when `value`
+    /// names another type, spanned at `value` for rustc's error.
+    relation_value: TokenStream,
     target: TokenStream,
     /// The items sit in a module one level below the item: written types
     /// and paths are re-anchored ([`anchored`]).
@@ -360,10 +367,16 @@ impl FriendshipTypes {
             cfg.relation.as_ref().expect("friendship relation is empty"),
             in_module,
         );
-        let value = cfg.value.as_ref().map_or_else(
-            || relation.clone(),
-            |value| anchored(value, in_module),
-        );
+        let (value, relation_value) = match &cfg.value {
+            Some(written) => {
+                let value = anchored(written, in_module);
+                let relation_value = quote_spanned! {written.span()=>
+                    ::core::convert::Into::<#value>::into(self)
+                };
+                (value, relation_value)
+            }
+            None => (relation.clone(), quote! { self }),
+        };
         let target = match in_module {
             true => quote! { super::#target },
             false => quote! { #target },
@@ -372,6 +385,7 @@ impl FriendshipTypes {
         return Self {
             relation,
             value,
+            relation_value,
             target,
             in_module,
         };
@@ -413,7 +427,8 @@ pub(crate) fn ekran(
         }
     }
 
-    let names = friendship.resolved_names();
+    let names = friendship.resolved_names(&target, &scope);
+    check_seal(&friendship, &names, &target, &scope)?;
     let types =
         FriendshipTypes::new(&friendship, &target, scope.module().is_some());
     let constructor = emit_constructor(&names, &types, &visibility);
@@ -427,6 +442,25 @@ pub(crate) fn ekran(
     });
 }
 
+/// Fails at `seal` where its name clashes with a capability trait the
+/// protocol declares or, beside the item (`scope = self`), with the item.
+fn check_seal(
+    cfg: &Cfg,
+    names: &ResolvedNames<FriendsName>,
+    target: &Ident,
+    scope: &Scope,
+) -> syn::Result<()> {
+    let mut earlier = cfg
+        .capabilities()
+        .iter()
+        .map(|it| ItemName::derived(capability_trait(names, it)))
+        .collect::<Vec<_>>();
+    if matches!(scope, Scope::Self_) {
+        earlier.push(ItemName::derived(target.clone()));
+    }
+    return check_beside(target, &earlier, &names.item(FriendsName::Seal));
+}
+
 /// The relation's own `Make` impl and `of`, which builds the target through
 /// `Self::of_parts` from any `Make` friend.
 fn emit_constructor(
@@ -437,23 +471,24 @@ fn emit_constructor(
     let FriendshipTypes {
         relation,
         value,
+        relation_value,
         target,
         ..
     } = types;
     let of = names.get(FriendsName::Of);
     let seal = names.get(FriendsName::Seal);
     let conversion = names.get(FriendsName::Conversion);
-    let make = Capability::Make.ident();
+    let make = names.get(FriendsName::Make);
 
     return quote! {
         impl #target {
             #[allow(private_bounds)]
             #[inline(always)]
-            #visibility fn #of<T>(it: T) -> Self
+            #visibility fn #of<__T>(__it: __T) -> Self
             where
-                T: #make + #seal,
+                __T: #make + #seal,
             {
-                return Self::of_parts(<T as #make>::#conversion(it));
+                return Self::of_parts(<__T as #make>::#conversion(__it));
             }
         }
 
@@ -462,9 +497,21 @@ fn emit_constructor(
         impl #make for #relation {
             #[inline(always)]
             fn #conversion(self) -> #value {
-                return self;
+                return #relation_value;
             }
         }
+    };
+}
+
+/// The trait of a capability: `Make` through the names table, every other
+/// capability as written.
+fn capability_trait(
+    names: &ResolvedNames<FriendsName>,
+    capability: &Ident,
+) -> Ident {
+    return match Capability::of(capability) {
+        Some(Capability::Make) => names.get(FriendsName::Make),
+        _ => capability.clone(),
     };
 }
 
@@ -486,10 +533,11 @@ fn emit_friendship(
     let friend_impls = cfg
         .friends
         .iter()
-        .map(|friend| emit_friend(cfg, friend, &seal, &conversion, types));
+        .map(|friend| emit_friend(names, friend, &seal, &conversion, types));
 
     let capability_declarations =
         cfg.capabilities().into_iter().map(|capability| {
+            let capability = capability_trait(names, &capability);
             return quote! {
                 #[allow(unused, dead_code)]
                 #trait_visibility trait #capability: #seal {
@@ -513,7 +561,7 @@ fn emit_friendship(
 }
 
 fn emit_friend(
-    cfg: &Cfg,
+    names: &ResolvedNames<FriendsName>,
     friend: &Friend,
     seal: &Ident,
     conversion: &Ident,
@@ -524,11 +572,13 @@ fn emit_friend(
         false => anchored(friend.ty.path(), types.in_module),
     };
     let value = &types.value;
+    let callback = anchored(
+        friend.conv.as_ref().expect("friend conversion missing"),
+        types.in_module,
+    );
 
     let capability_impls = friend.capabilities.iter().map(|capability| {
-        let callback =
-            anchored(cfg.conversion(friend, capability), types.in_module);
-
+        let capability = capability_trait(names, capability);
         return quote! {
             impl #capability for #ty {
                 #[inline(always)]

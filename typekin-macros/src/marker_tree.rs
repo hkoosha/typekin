@@ -704,7 +704,7 @@ impl Node {
     ) -> Punctuated<TypeParamBound, Token![+]> {
         let mut common: Option<Vec<Ident>> = None;
         for (leaf, value) in values {
-            let target = match value {
+            let target = match zz::peeled(value) {
                 Type::Path(path) if path.qself.is_none() => {
                     path.path.get_ident()
                 }

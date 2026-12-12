@@ -35,9 +35,10 @@ invariant.
   - bitflag (`SerdeRepr`): `auto`, names for human-readable formats and raw bits otherwise, as `bitflags` does; `name`,
     always names; `value`, always raw bits. The key covers both directions and both types: the enum as a declared name
     or its raw value, the value type in the text grammar (`Read | Write | 0x8`) or as its raw bits, validated as the
-    value type validates. An unknown name or an undeclared raw value of the enum is rejected (`unknown flag name: X`,
-    `raw value is not a declared flag: 3`). A nested `integral = [with = serde]` beside the root key is an error ("the
-    bitflag root's `serde = ...` already serializes the value type") (ADR 0028).
+    value type validates. An unknown name or an undeclared raw value of the enum is rejected
+    (`Perm: unknown flag name: X`, `Perm: unknown flag value: 3`), and text that is no names and bits by the value type
+    (`PermValue: text not Perm names and hex bits: X`; ADR 0007). A nested `integral = [with = serde]` beside the root
+    key is an error ("the bitflag root's `serde = ...` already serializes the value type") (ADR 0028).
 - **The impls are typekin's.** Every generated Serde function is `#[inline(always)]`. The item may not derive the Serde
   traits or carry `#[serde(..)]` itself: the shared attribute check rejects them (ADR 0022), so a type cannot hold a
   second, unvalidated `Deserialize`.

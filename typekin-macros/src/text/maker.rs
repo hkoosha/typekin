@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use proc_macro2::{
     Ident,
     TokenStream,
@@ -15,6 +13,7 @@ use syn::{
     Path,
 };
 
+use crate::integral::maker::is_private;
 use crate::text::cfg::{
     Cfg,
     TextFlag,
@@ -23,6 +22,7 @@ use crate::text::cfg::{
 };
 use crate::text::constraints::{
     CharRule,
+    Constraints,
     Rejection,
 };
 use crate::text::methods::{
@@ -55,6 +55,7 @@ use crate::zmachinery::zz_lib::{
 };
 use crate::zmachinery::zz_lit::LitMacro;
 use crate::zmachinery::zz_names::{
+    ItemName,
     Names,
     ResolvedNames,
 };
@@ -86,17 +87,17 @@ const ITEM_ATTRS: [(zz::ItemAttr, TextFlag); 4] = [
 /// not `const` on stable, as a byte loop.
 fn same_fn() -> TokenStream {
     return quote! {
-        const fn same(lhs: &str, rhs: &str) -> bool {
-            let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
-            if lhs.len() != rhs.len() {
+        const fn same(__lhs: &::core::primitive::str, __rhs: &::core::primitive::str) -> ::core::primitive::bool {
+            let (__lhs, __rhs) = (__lhs.as_bytes(), __rhs.as_bytes());
+            if __lhs.len() != __rhs.len() {
                 return false;
             }
-            let mut index = 0;
-            while index < lhs.len() {
-                if lhs[index] != rhs[index] {
+            let mut __index = 0;
+            while __index < __lhs.len() {
+                if __lhs[__index] != __rhs[__index] {
                     return false;
                 }
-                index += 1;
+                __index += 1;
             }
             return true;
         }
@@ -138,15 +139,15 @@ impl ErrorVariant {
             Payload::Length => quote! {
                 {
                     /// The byte length found.
-                    length: usize,
+                    length: ::core::primitive::usize,
                 }
             },
             Payload::Character => quote! {
                 {
                     /// The first character rejected.
-                    character: char,
+                    character: ::core::primitive::char,
                     /// Its byte offset in the text.
-                    offset: usize,
+                    offset: ::core::primitive::usize,
                 }
             },
             Payload::Foreign(ty) => quote! { (#ty) },
@@ -164,18 +165,20 @@ impl ErrorVariant {
         let name = &self.name;
         let (display, context) = match &self.payload {
             Payload::Length => (
-                quote! { Self::#name { length } },
-                Some(quote! { ::core::fmt::Display::fmt(length, formatter) }),
+                quote! { Self::#name { length: __length } },
+                Some(
+                    quote! { ::core::fmt::Display::fmt(__length, __formatter) },
+                ),
             ),
             Payload::Character => (
-                quote! { Self::#name { character, .. } },
+                quote! { Self::#name { character: __character, .. } },
                 Some(quote! {
-                    ::core::fmt::Display::fmt(&character.escape_debug(), formatter)
+                    ::core::fmt::Display::fmt(&__character.escape_debug(), __formatter)
                 }),
             ),
             Payload::Foreign(_) => (
-                quote! { Self::#name(inner) },
-                Some(quote! { ::core::write!(formatter, "{}", inner) }),
+                quote! { Self::#name(__inner) },
+                Some(quote! { ::core::write!(__formatter, "{}", __inner) }),
             ),
             Payload::None => (quote! { Self::#name }, None),
         };
@@ -194,26 +197,29 @@ impl ErrorVariant {
         let text = name.to_string();
         return match &self.payload {
             Payload::Length => quote! {
-                Self::#name { length } => formatter
+                Self::#name { length: __length } => __formatter
                     .debug_struct(#text)
-                    .field("length", length)
+                    .field("length", __length)
                     .finish(),
             },
             Payload::Character => quote! {
-                Self::#name { character, offset } => formatter
+                Self::#name {
+                    character: __character,
+                    offset: __offset,
+                } => __formatter
                     .debug_struct(#text)
-                    .field("character", character)
-                    .field("offset", offset)
+                    .field("character", __character)
+                    .field("offset", __offset)
                     .finish(),
             },
             Payload::Foreign(_) => quote! {
-                Self::#name(inner) => formatter
+                Self::#name(__inner) => __formatter
                     .debug_tuple(#text)
-                    .field(&::core::format_args!("{}", inner))
+                    .field(&::core::format_args!("{}", __inner))
                     .finish(),
             },
             Payload::None => quote! {
-                Self::#name => formatter.write_str(#text),
+                Self::#name => __formatter.write_str(#text),
             },
         };
     }
@@ -239,6 +245,9 @@ pub(crate) struct TextMaker {
     /// The error of fallible results, as a type and as its value: `()`, or
     /// the unit struct of `error = Name`.
     error: TokenStream,
+    /// Whether code outside the type can write its field, so it may hold
+    /// any text: it then publishes no facts for `typekin` friends.
+    visible_value: bool,
 }
 
 impl TextMaker {
@@ -257,6 +266,7 @@ impl TextMaker {
         else {
             return field.ty.fail(shape_error);
         };
+        let visible_value = !is_private(&field.vis);
         Self::check_owner(owner, &mut cfg)?;
         let default = zz::take_derive(&mut item.attrs, zz::StdTrait::Default)?;
         cfg.check_default(default.as_ref())?;
@@ -280,7 +290,7 @@ impl TextMaker {
         if let Some(name) = cfg.error.named() {
             names.choose(TextName::Error, name.clone());
         }
-        let names = names.resolve(item.ident.clone(), BTreeSet::new());
+        let names = names.resolve(item.ident.clone());
         let error = match cfg.error.named() {
             Some(_) => names.get(TextName::Error).to_token_stream(),
             None => quote! { () },
@@ -303,6 +313,7 @@ impl TextMaker {
             default,
             messages,
             error,
+            visible_value,
         });
     }
 
@@ -367,7 +378,7 @@ impl TextMaker {
     fn ekran_error(
         &self,
         visibility: &syn::Visibility,
-    ) -> Option<(TokenStream, Ident)> {
+    ) -> Option<(TokenStream, ItemName)> {
         self.cfg.error.named()?;
         let name = self.names.get(TextName::Error);
         let doc = format!(" Why a [`{}`] could not be built.", self.ty.unraw());
@@ -381,7 +392,7 @@ impl TextMaker {
                 self.ingress_konst(),
             ),
         };
-        return Some((error, name));
+        return Some((error, self.names.item(TextName::Error)));
     }
 
     /// The variants of the enum `error = Name` generates, in check order:
@@ -500,7 +511,7 @@ impl TextMaker {
                 impl ::core::fmt::Debug for #name {
                     fn fmt(
                         &self,
-                        formatter: &mut ::core::fmt::Formatter<'_>,
+                        __formatter: &mut ::core::fmt::Formatter<'_>,
                     ) -> ::core::fmt::Result {
                         return match self {
                             #(#arms)*
@@ -571,22 +582,24 @@ impl TextMaker {
     /// with the byte loop `same` (`str`'s `==` is not `const` there).
     fn validation_condition(&self) -> TokenStream {
         if let TextValidation::Values(values) = &self.cfg.validation {
+            if values.is_empty() {
+                // `domain = {}` admits no value.
+                return quote! { false };
+            }
             let stable = self.konst(&[Konsts::TryMake]) && self.ingress_konst();
             let same = stable.then(same_fn);
-            let members = values
-                .iter()
-                .map(|value| match stable {
-                    true => quote! { same(value, #value) },
-                    false => quote! { value == #value },
-                })
-                .reduce(|left, right| quote! { (#left) || (#right) })
-                .unwrap_or_else(|| quote! { false });
+            let members = values.iter().map(|value| {
+                return match stable {
+                    true => quote! { same(__value, #value) },
+                    false => quote! { __value == #value },
+                };
+            });
             return quote! {
                 #same
-                #members
+                #(#members)||*
             };
         }
-        let value = quote! { value };
+        let value = quote! { __value };
         let mut conjuncts = self.declared_conditions(&value);
         conjuncts.extend(self.rest_conditions(&value));
         let validation = zz::Validation::calls(conjuncts);
@@ -646,9 +659,9 @@ impl TextMaker {
                         }
                     }
                     Some(_) => {
-                        let fail = fail(Some(quote! { reason }));
+                        let fail = fail(Some(quote! { __reason }));
                         quote! {
-                            if let ::core::result::Result::Err(reason) = #path(#text) {
+                            if let ::core::result::Result::Err(__reason) = #path(#text) {
                                 return #fail;
                             }
                         }
@@ -717,20 +730,20 @@ impl TextMaker {
     /// shares: the part checks of a reporting error, else the validation.
     fn try_make_body(&self) -> TokenStream {
         let is_valid = [syn::parse_quote! { Self::is_valid }];
-        let text = self.owner.as_str(&quote! { value });
+        let text = self.owner.as_str(&quote! { __value });
         return match self.parts_error_name() {
             Some(name) => {
                 let checks = self
                     .part_checks(&text, |part| Self::part_error(&name, part));
                 quote! {
                     #checks
-                    return ::core::result::Result::Ok(Self(value));
+                    return ::core::result::Result::Ok(Self(__value));
                 }
             }
             None => zz::Validation::new(None, &is_valid, &text).construct(
                 zz::Check::Validate,
                 zz::OnInvalid::Err(self.error.clone()),
-                quote! { Self(value) },
+                quote! { Self(__value) },
             ),
         };
     }
@@ -754,7 +767,7 @@ impl TextMaker {
             try_construct: (
                 None,
                 quote! {
-                    let value = it;
+                    let __value = __it;
                     #try_make
                 },
             ),
@@ -787,7 +800,7 @@ impl TextMaker {
 
             #konst impl #text for #ty {
                 #[inline(always)]
-                fn as_str(&self) -> &str {
+                fn as_str(&self) -> &::core::primitive::str {
                     return #as_str;
                 }
             }
@@ -816,12 +829,12 @@ impl TextMaker {
         let try_make = self.try_make_body();
         let try_from_str = self
             .owner
-            .copy_of(self.cfg.std, &quote! { value })
+            .copy_of(self.cfg.std, &quote! { __value })
             .map(|value| {
                 return quote! {
                     #[inline(always)]
                     pub fn try_from_str(
-                        value: &str,
+                        __value: &::core::primitive::str,
                     ) -> ::core::result::Result<Self, #error> {
                         return Self::try_make(#value);
                     }
@@ -830,16 +843,16 @@ impl TextMaker {
         let map = self.owner.is_string().then(|| {
             return quote! {
                 #[inline(always)]
-                pub fn map<F>(
+                pub fn map<__F>(
                     self,
-                    function: F,
+                    __function: __F,
                 ) -> ::core::result::Result<Self, #error>
                 where
-                    F: ::core::ops::FnOnce(&mut #ty_string),
+                    __F: ::core::ops::FnOnce(&mut #ty_string),
                 {
-                    let mut value = self.0;
-                    function(&mut value);
-                    return Self::try_make(value);
+                    let mut __value = self.0;
+                    __function(&mut __value);
+                    return Self::try_make(__value);
                 }
             };
         });
@@ -851,13 +864,13 @@ impl TextMaker {
 
                 #[must_use]
                 #[inline(always)]
-                #validating fn is_valid(value: &str) -> bool {
+                #validating fn is_valid(__value: &::core::primitive::str) -> ::core::primitive::bool {
                     #validation
                 }
 
                 #[inline(always)]
                 pub #validating fn try_make(
-                    value: #raw,
+                    __value: #raw,
                 ) -> ::core::result::Result<Self, #error> {
                     #try_make
                 }
@@ -888,7 +901,7 @@ impl TextMaker {
                 /// The text.
                 #[must_use]
                 #[inline(always)]
-                pub #konst fn #name(self) -> &'static str {
+                pub #konst fn #name(self) -> &'static ::core::primitive::str {
                     return self.0;
                 }
             };
@@ -902,7 +915,7 @@ impl TextMaker {
             /// The text.
             #[must_use]
             #[inline(always)]
-            pub #konst fn #name(&self) -> &str {
+            pub #konst fn #name(&self) -> &::core::primitive::str {
                 return #text;
             }
         };
@@ -923,12 +936,12 @@ impl TextMaker {
         let check = self.names.get(TextName::LiteralCheck);
         let proven = self.names.get(TextName::LiteralProven);
         let proof = self.names.get(TextName::LiteralProof);
-        let value = quote! { value };
+        let value = quote! { __value };
         let (same, conjuncts) = match &self.cfg.validation {
             TextValidation::Values(values) => {
                 let member = values
                     .iter()
-                    .map(|it| quote! { same(value, #it) })
+                    .map(|it| quote! { same(__value, #it) })
                     .reduce(|left, right| quote! { #left || #right })
                     .unwrap_or_else(|| quote! { false });
                 (Some(same_fn()), vec![member])
@@ -948,15 +961,15 @@ impl TextMaker {
         let checked = zz::Validation::calls(conjuncts).construct(
             zz::Check::Validate,
             zz::OnInvalid::None,
-            quote! { #proof(value) },
+            quote! { #proof(__value) },
         );
         let violated = "typekin literal proof violated";
         let assertion = self
             .cfg
             .has_validation()
-            .then(|| quote! { Self::is_valid(proof.0) });
+            .then(|| quote! { Self::is_valid(__proof.0) });
         let built = TextOwner::StaticStr
-            .converted_to(self.owner, self.cfg.std, &quote! { proof.0 })
+            .converted_to(self.owner, self.cfg.std, &quote! { __proof.0 })
             .expect("a `&'static str` converts to every owner");
         let made = zz::Validation::calls(assertion.into_iter().collect())
             .construct(
@@ -972,13 +985,13 @@ impl TextMaker {
 
         return quote! {
             impl #ty {
-                /// The literal macro's check: `value`'s proof when
+                /// The literal macro's check: `__value`'s proof when
                 /// validation admits it.
                 #[doc(hidden)]
                 #must_use
                 #[inline(always)]
                 pub const fn #check(
-                    value: &'static str,
+                    __value: &'static ::core::primitive::str,
                 ) -> ::core::option::Option<#proof> {
                     #same
                     #checked
@@ -989,7 +1002,7 @@ impl TextMaker {
                 #[doc(hidden)]
                 #must_use
                 #[inline(always)]
-                pub #konst fn #proven(proof: #proof) -> Self {
+                pub #konst fn #proven(__proof: #proof) -> Self {
                     #made
                 }
             }
@@ -1017,7 +1030,7 @@ impl TextMaker {
             #[doc = #doc]
             #[doc(hidden)]
             #allows
-            #visibility struct #name(&'static str);
+            #visibility struct #name(&'static ::core::primitive::str);
         };
         return Some((proof, name));
     }
@@ -1100,18 +1113,18 @@ impl TextMaker {
         let as_str = self.owner.as_str(&quote! { self.0 });
         let add = self.owner.is_string().then(|| {
             let added = zz::unwrap_or_panic(
-                quote! { self.map(|value| value.push_str(text)) },
+                quote! { self.map(|__value| __value.push_str(__text)) },
                 &self.messages.panic(Failure::TextAdd),
             );
             let FnAttrs { track_caller, .. } =
                 FnAttrs::of(self.validation_panics(), Output::Unmarked);
             return quote! {
-                impl ::core::ops::Add<&str> for #ty {
+                impl ::core::ops::Add<&::core::primitive::str> for #ty {
                     type Output = Self;
 
                     #[inline(always)]
                     #track_caller
-                    fn add(self, text: &str) -> Self {
+                    fn add(self, __text: &::core::primitive::str) -> Self {
                         return #added;
                     }
                 }
@@ -1121,29 +1134,29 @@ impl TextMaker {
         return quote! {
             #add
 
-            impl ::core::convert::AsRef<str> for #ty {
+            impl ::core::convert::AsRef<::core::primitive::str> for #ty {
                 #[inline(always)]
-                fn as_ref(&self) -> &str {
+                fn as_ref(&self) -> &::core::primitive::str {
                     return #as_str;
                 }
             }
 
-            impl ::core::convert::AsRef<[u8]> for #ty {
+            impl ::core::convert::AsRef<[::core::primitive::u8]> for #ty {
                 #[inline(always)]
-                fn as_ref(&self) -> &[u8] {
+                fn as_ref(&self) -> &[::core::primitive::u8] {
                     return (#as_str).as_bytes();
                 }
             }
 
-            impl ::core::borrow::Borrow<str> for #ty {
+            impl ::core::borrow::Borrow<::core::primitive::str> for #ty {
                 #[inline(always)]
-                fn borrow(&self) -> &str {
+                fn borrow(&self) -> &::core::primitive::str {
                     return #as_str;
                 }
             }
 
             impl ::core::ops::Deref for #ty {
-                type Target = str;
+                type Target = ::core::primitive::str;
 
                 #[inline(always)]
                 fn deref(&self) -> &Self::Target {
@@ -1158,7 +1171,7 @@ impl TextMaker {
             return TokenStream::new();
         }
         let ty = &self.ty;
-        let name = ty.to_string();
+        let name = ty.unraw().to_string();
         let as_str = self.owner.as_str(&quote! { self.0 });
 
         return quote! {
@@ -1166,9 +1179,9 @@ impl TextMaker {
                 #[inline(always)]
                 fn fmt(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return formatter
+                    return __formatter
                         .debug_tuple(#name)
                         .field(&#as_str)
                         .finish();
@@ -1187,16 +1200,16 @@ impl TextMaker {
         return quote! {
             impl ::core::hash::Hash for #ty {
                 #[inline(always)]
-                fn hash<H>(
+                fn hash<__H>(
                     &self,
-                    state: &mut H,
+                    __state: &mut __H,
                 )
                 where
-                    H: ::core::hash::Hasher,
+                    __H: ::core::hash::Hasher,
                 {
                     return ::core::hash::Hash::hash(
                         #as_str,
-                        state,
+                        __state,
                     );
                 }
             }
@@ -1208,7 +1221,7 @@ impl TextMaker {
         let ty = &self.ty;
         let (this, that) = (
             self.owner.as_str(&quote! { self.0 }),
-            self.owner.as_str(&quote! { that.0 }),
+            self.owner.as_str(&quote! { __that.0 }),
         );
 
         return quote! {
@@ -1216,8 +1229,8 @@ impl TextMaker {
                 #[inline(always)]
                 fn eq(
                     &self,
-                    that: &Self,
-                ) -> bool {
+                    __that: &Self,
+                ) -> ::core::primitive::bool {
                     return #this == #that;
                 }
             }
@@ -1228,9 +1241,9 @@ impl TextMaker {
                 #[inline(always)]
                 fn partial_cmp(
                     &self,
-                    that: &Self,
+                    __that: &Self,
                 ) -> ::core::option::Option<::core::cmp::Ordering> {
-                    return ::core::option::Option::Some(self.cmp(that));
+                    return ::core::option::Option::Some(self.cmp(__that));
                 }
             }
 
@@ -1238,7 +1251,7 @@ impl TextMaker {
                 #[inline(always)]
                 fn cmp(
                     &self,
-                    that: &Self,
+                    __that: &Self,
                 ) -> ::core::cmp::Ordering {
                     return (#this).cmp(#that);
                 }
@@ -1255,8 +1268,8 @@ impl TextMaker {
         let into_raw = quote! {
             impl ::core::convert::From<#ty> for #raw {
                 #[inline(always)]
-                fn from(value: #ty) -> Self {
-                    return value.into_inner();
+                fn from(__value: #ty) -> Self {
+                    return __value.into_inner();
                 }
             }
         };
@@ -1269,12 +1282,12 @@ impl TextMaker {
         ]));
         let from_str =
             self.owner
-                .copy_of(self.cfg.std, &quote! { value })
+                .copy_of(self.cfg.std, &quote! { __value })
                 .map(|value| {
                     return quote! {
-                        impl ::core::convert::From<&str> for #ty {
+                        impl ::core::convert::From<&::core::primitive::str> for #ty {
                             #[inline(always)]
-                            fn from(value: &str) -> Self {
+                            fn from(__value: &::core::primitive::str) -> Self {
                                 return Self(#value);
                             }
                         }
@@ -1286,8 +1299,8 @@ impl TextMaker {
 
             #konst impl ::core::convert::From<#raw> for #ty {
                 #[inline(always)]
-                fn from(value: #raw) -> Self {
-                    return Self(value);
+                fn from(__value: #raw) -> Self {
+                    return Self(__value);
                 }
             }
 
@@ -1301,7 +1314,7 @@ impl TextMaker {
         if !self.cfg.flags.has(TextFlag::FromStr) {
             return TokenStream::new();
         }
-        let Some(value) = self.owner.copy_of(self.cfg.std, &quote! { text })
+        let Some(value) = self.owner.copy_of(self.cfg.std, &quote! { __text })
         else {
             return TokenStream::new();
         };
@@ -1313,7 +1326,7 @@ impl TextMaker {
                 type Err = #error;
 
                 #[inline(always)]
-                fn from_str(text: &str) -> ::core::result::Result<Self, #error> {
+                fn from_str(__text: &::core::primitive::str) -> ::core::result::Result<Self, #error> {
                     return Self::try_make(#value);
                 }
             }
@@ -1415,9 +1428,9 @@ impl TextMaker {
                 #[inline(always)]
                 fn fmt(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return ::core::fmt::Display::fmt(#as_str, formatter);
+                    return ::core::fmt::Display::fmt(#as_str, __formatter);
                 }
             }
         };
@@ -1463,8 +1476,8 @@ impl TextMaker {
             Some(runtime) => {
                 let make = runtime.path("Make", ty);
                 let try_make = runtime.path("TryMake", ty);
-                let made = quote! { <T as #make>::make(value) };
-                let tried = quote! { <T as #try_make>::try_make(value) };
+                let made = quote! { <__T as #make>::make(__value) };
+                let tried = quote! { <__T as #try_make>::try_make(__value) };
                 (runtime.declaration(), make, try_make, made, tried)
             }
             None => {
@@ -1481,8 +1494,8 @@ impl TextMaker {
                     declaration,
                     quote! { #seal },
                     quote! { #seal },
-                    quote! { #seal::make_text(value) },
-                    quote! { #seal::try_make_text(value) },
+                    quote! { #seal::make_text(__value) },
+                    quote! { #seal::try_make_text(__value) },
                 )
             }
         };
@@ -1505,20 +1518,20 @@ impl TextMaker {
                 #must_use
                 #[inline(always)]
                 #track_caller
-                pub #konst fn of<T>(value: T) -> Self
+                pub #konst fn of<__T>(__value: __T) -> Self
                 where
-                    T: #bound,
+                    __T: #bound,
                 {
                     return #made;
                 }
 
                 #[allow(private_bounds)]
                 #[inline(always)]
-                pub #konst fn try_of<T>(
-                    value: T,
+                pub #konst fn try_of<__T>(
+                    __value: __T,
                 ) -> ::core::result::Result<Self, #error>
                 where
-                    T: #try_bound,
+                    __T: #try_bound,
                 {
                     return #tried;
                 }
@@ -1616,9 +1629,10 @@ impl TextMaker {
                 let value = self.typekin_implied_value(friend);
                 let constant = quote! {
                     #[doc(hidden)]
-                    const #name: bool = #value;
+                    const #name: ::core::primitive::bool = #value;
                 };
-                let check = quote! { const _: bool = #ty::#name; };
+                let check =
+                    quote! { const _: ::core::primitive::bool = #ty::#name; };
                 return (constant, check);
             })
             .unzip();
@@ -1649,17 +1663,17 @@ impl TextMaker {
                     #same
                     match <#source>::#source_values {
                         ::core::option::Option::None => false,
-                        ::core::option::Option::Some(values) => {
-                            let mut index = 0;
-                            let mut every = true;
-                            while index < values.len() {
-                                let value = values[index];
-                                if !(#(same(value, #targets))||*) {
-                                    every = false;
+                        ::core::option::Option::Some(__values) => {
+                            let mut __index = 0;
+                            let mut __every = true;
+                            while __index < __values.len() {
+                                let __value = __values[__index];
+                                if !(#(same(__value, #targets))||*) {
+                                    __every = false;
                                 }
-                                index += 1;
+                                __index += 1;
                             }
-                            every
+                            __every
                         }
                     }
                 }
@@ -1688,21 +1702,21 @@ impl TextMaker {
             &quote! { <#source>::#source_chars },
         );
         let declared = zz::Validation::calls(
-            self.declared_conditions(&quote! { values[index] }),
+            self.declared_conditions(&quote! { __values[__index] }),
         );
         return quote! {
             (#shape) || match <#source>::#source_values {
                 ::core::option::Option::None => false,
-                ::core::option::Option::Some(values) => {
-                    let mut index = 0;
-                    let mut every = true;
-                    while index < values.len() {
+                ::core::option::Option::Some(__values) => {
+                    let mut __index = 0;
+                    let mut __every = true;
+                    while __index < __values.len() {
                         if !(#declared) {
-                            every = false;
+                            __every = false;
                         }
-                        index += 1;
+                        __index += 1;
                     }
-                    every
+                    __every
                 }
             }
         };
@@ -1712,21 +1726,27 @@ impl TextMaker {
     /// types: its literal domain (`None` without one or with callbacks),
     /// the byte-length bounds and the characters its declarative
     /// constraints allow (every length and character without them), and its
-    /// owner. Friends take its value with `into_inner`.
+    /// owner. A visible field publishes no literal domain, every length,
+    /// and every character: code outside the type can store any text in it.
+    /// Friends take its value with `into_inner`.
     fn make_typekin_source(&self) -> TokenStream {
         let ty = &self.ty;
         let source_values = self.names.get(TextName::SourceValues);
         let source_length = self.names.get(TextName::SourceLength);
         let source_chars = self.names.get(TextName::SourceChars);
         let source_owner = self.names.get(TextName::SourceOwner);
+        let constraints = match self.visible_value {
+            true => &Constraints::default(),
+            false => &self.cfg.constraints,
+        };
         let values = match &self.cfg.validation {
-            TextValidation::Values(values) => {
+            TextValidation::Values(values) if !self.visible_value => {
                 quote! { ::core::option::Option::Some(&[#(#values),*]) }
             }
             _ => quote! { ::core::option::Option::None },
         };
-        let length = self.cfg.constraints.published_length();
-        let chars = self.cfg.constraints.published_chars();
+        let length = constraints.published_length();
+        let chars = constraints.published_chars();
         let owner = self.owner as u8;
 
         let owners = TextOwner::all()
@@ -1738,18 +1758,20 @@ impl TextMaker {
         return quote! {
             impl #ty {
                 /// The literals this type admits, for `typekin` friends of
-                /// other text types; `None` without a literal `domain`.
-                pub const #source_values: ::core::option::Option<&'static [&'static str]> = #values;
+                /// other text types; `None` without a literal `domain` or
+                /// with a visible field.
+                pub const #source_values: ::core::option::Option<&'static [&'static ::core::primitive::str]> = #values;
                 /// The least and greatest byte length of this type's
                 /// texts, for `typekin` friends; every length without
-                /// `len`.
-                pub const #source_length: (usize, usize) = #length;
+                /// `len` or with a visible field.
+                pub const #source_length: (::core::primitive::u64, ::core::primitive::u64) = #length;
                 /// The characters this type's texts hold, as sorted
                 /// inclusive ranges of code points, for `typekin` friends;
-                /// every character without character constraints.
-                pub const #source_chars: &'static [(u32, u32)] = #chars;
+                /// every character without character constraints or with a
+                /// visible field.
+                pub const #source_chars: &'static [(::core::primitive::u32, ::core::primitive::u32)] = #chars;
                 #[doc = #owner_doc]
-                pub const #source_owner: u8 = #owner;
+                pub const #source_owner: ::core::primitive::u8 = #owner;
             }
         };
     }
@@ -1921,14 +1943,14 @@ impl TextMaker {
         }
         let message = self.messages.panic(Failure::TextFriend);
         let made =
-            zz::unwrap_or_panic(quote! { #ty::try_make(value) }, &message);
+            zz::unwrap_or_panic(quote! { #ty::try_make(__value) }, &message);
         let implied = implied.map(|name| {
             let rest =
-                self.rest_conditions(&self.owner.as_str(&quote! { value }));
+                self.rest_conditions(&self.owner.as_str(&quote! { __value }));
             let made = zz::Validation::calls(rest).construct(
                 zz::Check::Validate,
                 zz::OnInvalid::Panic(message.clone()),
-                quote! { #ty(value) },
+                quote! { #ty(__value) },
             );
             return quote! {
                 if #ty::#name {
@@ -1937,7 +1959,7 @@ impl TextMaker {
             };
         });
         return quote! {
-            let value = #value;
+            let __value = #value;
             #implied
             return #made;
         };
@@ -1957,7 +1979,7 @@ impl TextMaker {
             return quote! { return ::core::result::Result::Ok(#ty(#value)); };
         }
         let implied = implied.map(|name| {
-            let text = self.owner.as_str(&quote! { value });
+            let text = self.owner.as_str(&quote! { __value });
             let made = match self.parts_error_name() {
                 Some(error) => {
                     let parsed =
@@ -1976,14 +1998,14 @@ impl TextMaker {
                     quote! {
                         #parsed
                         #callbacks
-                        return ::core::result::Result::Ok(#ty(value));
+                        return ::core::result::Result::Ok(#ty(__value));
                     }
                 }
                 None => zz::Validation::calls(self.rest_conditions(&text))
                     .construct(
                         zz::Check::Validate,
                         zz::OnInvalid::Err(self.error.clone()),
-                        quote! { #ty(value) },
+                        quote! { #ty(__value) },
                     ),
             };
             return quote! {
@@ -1993,9 +2015,9 @@ impl TextMaker {
             };
         });
         return quote! {
-            let value = #value;
+            let __value = #value;
             #implied
-            return #ty::try_make(value);
+            return #ty::try_make(__value);
         };
     }
 
@@ -2013,12 +2035,12 @@ impl TextMaker {
         let serialized = match self.cfg.rt.as_ref() {
             Some(rt) => {
                 let serde = rt.item("serde");
-                quote! { return #serde::serialize_text(self, serializer); }
+                quote! { return #serde::serialize_text(self, __serializer); }
             }
             None => quote! {
-                return <str as ::serde::Serialize>::serialize(
+                return <::core::primitive::str as ::serde::Serialize>::serialize(
                     #as_str,
-                    serializer,
+                    __serializer,
                 );
             },
         };
@@ -2035,12 +2057,12 @@ impl TextMaker {
     /// part's message, then the length, the character, or the `FromStr`
     /// error (ADR 0032, ADR 0033).
     fn deserialize_body(&self) -> Option<TokenStream> {
-        let owned = self.owner.of_string(self.cfg.std, &quote! { value })?;
+        let owned = self.owner.of_string(self.cfg.std, &quote! { __value })?;
         let ty_string = &self.ty_string;
-        let custom = quote! { <D::Error as ::serde::de::Error>::custom };
+        let custom = quote! { <__D::Error as ::serde::de::Error>::custom };
         let deserialized = match self.cfg.reports_parts() {
             true => {
-                let text = quote! { value.as_str() };
+                let text = quote! { __value.as_str() };
                 let head = format!("{}: ", self.callbacks_message());
                 let checks = self.part_checks(&text, |part| {
                     let error = match part {
@@ -2072,13 +2094,13 @@ impl TextMaker {
                             }
                         }
                         Part::Callback(None) => quote! {
-                            #custom(::core::format_args!("{}{}", #head, value))
+                            #custom(::core::format_args!("{}{}", #head, __value))
                         },
                         Part::Callback(Some(reason)) => quote! {
                             #custom(::core::format_args!(
                                 "{}{}: {}",
                                 #head,
-                                value,
+                                __value,
                                 #reason,
                             ))
                         },
@@ -2092,11 +2114,11 @@ impl TextMaker {
             }
             false => {
                 let head = self.messages.head(Failure::Value);
-                let is_valid = quote! { Self::is_valid(value.as_str()) };
+                let is_valid = quote! { Self::is_valid(__value.as_str()) };
                 zz::Validation::calls(vec![is_valid]).construct(
                     zz::Check::Validate,
                     zz::OnInvalid::Err(quote! {
-                        #custom(::core::format_args!("{}{}", #head, value))
+                        #custom(::core::format_args!("{}{}", #head, __value))
                     }),
                     quote! { Self(#owned) },
                 )
@@ -2104,9 +2126,9 @@ impl TextMaker {
         };
 
         return Some(quote! {
-            let value =
-                <#ty_string as ::serde::Deserialize<'de>>::
-                    deserialize(deserializer)?;
+            let __value =
+                <#ty_string as ::serde::Deserialize<'__de>>::
+                    deserialize(__deserializer)?;
 
             #deserialized
         });
@@ -2170,16 +2192,23 @@ impl TextMaker {
                 false => derive_attr(quote! { ::core::clone::Clone }),
             };
         });
-        let error =
-            self.ekran_error(&envelope.beside()).map(|(error, name)| {
-                envelope.export(envelope.declared().clone(), name);
-                return error;
-            });
-        let proof =
-            self.literal_proof(&envelope.beside()).map(|(proof, name)| {
-                envelope.export(envelope.declared().clone(), name);
-                return proof;
-            });
+        let error = self
+            .ekran_error(&envelope.beside())
+            .map(|(error, name)| {
+                envelope.export(envelope.declared().clone(), name)?;
+                return Ok::<_, syn::Error>(error);
+            })
+            .transpose()?;
+        let proof = self
+            .literal_proof(&envelope.beside())
+            .map(|(proof, name)| {
+                envelope.export(
+                    envelope.declared().clone(),
+                    ItemName::derived(name),
+                )?;
+                return Ok::<_, syn::Error>(proof);
+            })
+            .transpose()?;
         let scope = lint_scope(TEXT_LINTS, generated);
 
         return Ok(envelope.finish(

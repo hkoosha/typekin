@@ -1,7 +1,6 @@
 //! `bytes`: a fixed-width byte identifier, a `[u8; N]` newtype written as
 //! `2N` hex digits (ADR 0036).
 
-use std::collections::BTreeSet;
 use std::fmt::{
     Debug,
     Formatter,
@@ -60,6 +59,7 @@ use crate::zmachinery::zz_lib::{
     repr_transparent,
 };
 use crate::zmachinery::zz_names::{
+    ItemName,
     NameKey,
     Names,
     ResolvedNames,
@@ -321,12 +321,12 @@ fn array_len(item: &ItemStruct) -> syn::Result<usize> {
     let shape_error =
         "expected a tuple struct with exactly one `[u8; N]` field";
     let field = zz::sole_field(item, shape_error)?;
-    let Type::Array(array) = &field.ty
+    let Type::Array(array) = zz::peeled(&field.ty)
     else {
         return field.ty.fail(shape_error);
     };
     if !matches!(
-        &*array.elem,
+        zz::peeled(&array.elem),
         Type::Path(path) if path.qself.is_none() && path.path.is_ident("u8")
     ) {
         return array.elem.fail(shape_error);
@@ -403,7 +403,7 @@ impl BytesMaker {
         if let Some(name) = cfg.error.named() {
             names.choose(BytesName::Error, name.clone());
         }
-        let names = names.resolve(item.ident.clone(), BTreeSet::new());
+        let names = names.resolve(item.ident.clone());
         let verdict = (!cfg.callbacks.is_empty())
             .then(|| zz::rejected_by(&cfg.callbacks));
         let messages = zz::Messages::new(
@@ -447,7 +447,7 @@ impl BytesMaker {
     /// `[u8; N]`.
     fn array(&self) -> TokenStream {
         let n = self.n();
-        return quote! { [u8; #n] };
+        return quote! { [::core::primitive::u8; #n] };
     }
 
     /// The generated error of `error = Name`.
@@ -498,12 +498,12 @@ impl BytesMaker {
         return zz::Validation::new(
             None,
             &self.cfg.callbacks,
-            &quote! { &bytes },
+            &quote! { &__bytes },
         )
         .construct(
             zz::Check::Validate,
             zz::OnInvalid::Err(invalid),
-            quote! { #ty(bytes) },
+            quote! { #ty(__bytes) },
         );
     }
 
@@ -521,8 +521,8 @@ impl BytesMaker {
                 quote! {
                     #must_use
                     #[inline(always)]
-                    pub #konst fn #from_bytes(bytes: #array) -> Self {
-                        return Self(bytes);
+                    pub #konst fn #from_bytes(__bytes: #array) -> Self {
+                        return Self(__bytes);
                     }
                 }
             }
@@ -530,8 +530,8 @@ impl BytesMaker {
                 let try_from_bytes = self.names.get(BytesName::TryFromBytes);
                 let error = self.bytes_error();
                 let invalid = match self.error_name() {
-                    Some(name) => quote! { #name::Invalid(bytes) },
-                    None => quote! { bytes },
+                    Some(name) => quote! { #name::Invalid(__bytes) },
+                    None => quote! { __bytes },
                 };
                 let body = self.validated(invalid);
                 // It calls the `valid` callbacks (ADR 0010).
@@ -541,7 +541,7 @@ impl BytesMaker {
                 quote! {
                     #[inline(always)]
                     pub #konst fn #try_from_bytes(
-                        bytes: #array,
+                        __bytes: #array,
                     ) -> ::core::result::Result<Self, #error> {
                         #body
                     }
@@ -578,8 +578,8 @@ impl BytesMaker {
             false => quote! {
                 impl ::core::convert::From<#array> for #ty {
                     #[inline(always)]
-                    fn from(bytes: #array) -> Self {
-                        return Self(bytes);
+                    fn from(__bytes: #array) -> Self {
+                        return Self(__bytes);
                     }
                 }
             },
@@ -592,9 +592,9 @@ impl BytesMaker {
 
                         #[inline(always)]
                         fn try_from(
-                            bytes: #array,
+                            __bytes: #array,
                         ) -> ::core::result::Result<Self, Self::Error> {
-                            return Self::#try_from_bytes(bytes);
+                            return Self::#try_from_bytes(__bytes);
                         }
                     }
                 }
@@ -606,14 +606,14 @@ impl BytesMaker {
 
             impl ::core::convert::From<#ty> for #array {
                 #[inline(always)]
-                fn from(value: #ty) -> Self {
-                    return value.0;
+                fn from(__value: #ty) -> Self {
+                    return __value.0;
                 }
             }
 
-            impl ::core::convert::AsRef<[u8]> for #ty {
+            impl ::core::convert::AsRef<[::core::primitive::u8]> for #ty {
                 #[inline(always)]
-                fn as_ref(&self) -> &[u8] {
+                fn as_ref(&self) -> &[::core::primitive::u8] {
                     return &self.0;
                 }
             }
@@ -636,10 +636,10 @@ impl BytesMaker {
         return flags.has(BytesFlag::FromStr) || flags.has(BytesFlag::Serde);
     }
 
-    /// The private helpers of the generated scope: `encode` and `Hex`, the
-    /// fixed-width writer, without allocating; `decode` and `Rejection`,
-    /// the reader, either case, without allocating. Under `rt`, none: the
-    /// runtime's `HexBytes` and `rt::hex` hold them.
+    /// The private helpers of the generated scope: `__encode` and `__Hex`,
+    /// the fixed-width writer, without allocating; `__decode` and
+    /// `__Rejection`, the reader, either case, without allocating. Under
+    /// `rt`, none: the runtime's `HexBytes` and `rt::hex` hold them.
     fn make_helpers(&self) -> TokenStream {
         if self.cfg.rt.as_ref().is_some() {
             return TokenStream::new();
@@ -651,45 +651,45 @@ impl BytesMaker {
             let table = self.cfg.fmt.digits();
             let encode = zz_hex_bytes::encode_loop(
                 &quote! { DIGITS },
-                &quote! { text },
-                &quote! { bytes },
+                &quote! { __text },
+                &quote! { __bytes },
             );
             let pad = zz_hex_bytes::pad_body(
-                &quote! { let text = encode(self.0); },
-                &quote! { &text },
+                &quote! { let __text = __encode(self.0); },
+                &quote! { &__text },
             );
             return quote! {
                 // The bytes as `2N` hex digits, two per byte, most
                 // significant nibble first.
                 #[inline]
-                fn encode(bytes: &#array) -> [u8; #digits] {
-                    const DIGITS: &[u8; 16] = #table;
-                    let mut text = [0u8; #digits];
+                fn __encode(__bytes: &#array) -> [::core::primitive::u8; #digits] {
+                    const DIGITS: &[::core::primitive::u8; 16] = #table;
+                    let mut __text = [0u8; #digits];
                     #encode
-                    return text;
+                    return __text;
                 }
 
                 // The bytes' hex text as `Display` and `Debug`, padded as
                 // the formatter asks.
-                struct Hex<'a>(&'a #array);
+                struct __Hex<'a>(&'a #array);
 
-                impl ::core::fmt::Display for Hex<'_> {
+                impl ::core::fmt::Display for __Hex<'_> {
                     #[inline]
                     fn fmt(
                         &self,
-                        formatter: &mut ::core::fmt::Formatter<'_>,
+                        __formatter: &mut ::core::fmt::Formatter<'_>,
                     ) -> ::core::fmt::Result {
                         #pad
                     }
                 }
 
-                impl ::core::fmt::Debug for Hex<'_> {
+                impl ::core::fmt::Debug for __Hex<'_> {
                     #[inline]
                     fn fmt(
                         &self,
-                        formatter: &mut ::core::fmt::Formatter<'_>,
+                        __formatter: &mut ::core::fmt::Formatter<'_>,
                     ) -> ::core::fmt::Result {
-                        return ::core::fmt::Display::fmt(self, formatter);
+                        return ::core::fmt::Display::fmt(self, __formatter);
                     }
                 }
             };
@@ -698,22 +698,22 @@ impl BytesMaker {
             let decode = zz_hex_bytes::decode_body(
                 &quote! { #n },
                 &quote! { #digits },
-                &quote! { Rejection },
+                &quote! { __Rejection },
             );
             return quote! {
                 // Why a text is not the bytes' hex text.
-                enum Rejection {
+                enum __Rejection {
                     // This many characters, all hex digits, not `2N`.
-                    Length(usize),
+                    Length(::core::primitive::usize),
                     // The first character that is not a hex digit.
-                    Digit(char),
+                    Digit(::core::primitive::char),
                 }
 
                 // The bytes of `2N` hex digits of either case. The first
                 // character that is not a hex digit is reported before
                 // the length.
                 #[inline]
-                fn decode(text: &str) -> ::core::result::Result<#array, Rejection> {
+                fn __decode(__text: &::core::primitive::str) -> ::core::result::Result<#array, __Rejection> {
                     #decode
                 }
             };
@@ -736,52 +736,53 @@ impl BytesMaker {
     }
 
     /// The `[u8; 2N]` hex text of `bytes`, a `&[u8; N]`: the private
-    /// `encode`, or under `rt` `HexBytes::encode`.
+    /// `__encode`, or under `rt` `HexBytes::encode`.
     fn encode_call(
         &self,
         bytes: &TokenStream,
     ) -> TokenStream {
         let Some(rt) = self.cfg.rt.as_ref()
         else {
-            return quote! { encode(#bytes) };
+            return quote! { __encode(#bytes) };
         };
         let (ty, hex_bytes) = (&self.ty, self.hex_bytes(rt));
         return quote! { <#ty as #hex_bytes>::encode(#bytes) };
     }
 
     /// The bytes of `text`, a `&str`, or a `Rejection`: the private
-    /// `decode`, or under `rt` `HexBytes::decode`.
+    /// `__decode`, or under `rt` `HexBytes::decode`.
     fn decode_call(
         &self,
         text: &TokenStream,
     ) -> TokenStream {
         let Some(rt) = self.cfg.rt.as_ref()
         else {
-            return quote! { decode(#text) };
+            return quote! { __decode(#text) };
         };
         let (ty, hex_bytes) = (&self.ty, self.hex_bytes(rt));
         return quote! { <#ty as #hex_bytes>::decode(#text) };
     }
 
-    /// The path of `Rejection`: the private enum, or `rt::hex::Rejection`.
+    /// The path of `Rejection`: the private `__Rejection`, or
+    /// `rt::hex::Rejection`.
     fn rejection(&self) -> TokenStream {
         let Some(rt) = self.cfg.rt.as_ref()
         else {
-            return quote! { Rejection };
+            return quote! { __Rejection };
         };
         let hex = rt.item("hex");
         return quote! { #hex::Rejection };
     }
 
     /// `bytes`, a `&[u8; N]`, as padded hex text in `Display` and `Debug`:
-    /// the private `Hex`, or under `rt` `rt::hex::HexText` of its digits.
+    /// the private `__Hex`, or under `rt` `rt::hex::HexText` of its digits.
     fn hex_text(
         &self,
         bytes: &TokenStream,
     ) -> TokenStream {
         let Some(rt) = self.cfg.rt.as_ref()
         else {
-            return quote! { Hex(#bytes) };
+            return quote! { __Hex(#bytes) };
         };
         let hex = rt.item("hex");
         let encoded = self.encode_call(bytes);
@@ -803,21 +804,21 @@ impl BytesMaker {
         let (error, try_construct) = match self.validates() {
             true => {
                 let invalid = match self.error_name() {
-                    Some(name) => quote! { #name::Invalid(bytes) },
-                    None => quote! { bytes },
+                    Some(name) => quote! { #name::Invalid(__bytes) },
+                    None => quote! { __bytes },
                 };
                 let validated = self.validated(invalid);
                 (
                     self.bytes_error(),
                     quote! {
-                        let bytes = it;
+                        let __bytes = __it;
                         #validated
                     },
                 )
             }
             false => (
                 quote! { ::core::convert::Infallible },
-                quote! { return ::core::result::Result::Ok(Self(it)); },
+                quote! { return ::core::result::Result::Ok(Self(__it)); },
             ),
         };
         let parts = BaseParts {
@@ -833,8 +834,8 @@ impl BytesMaker {
             return quote! {
                 #konst impl #construct for #ty {
                     #[inline(always)]
-                    fn construct(it: #array) -> Self {
-                        return Self(it);
+                    fn construct(__it: #array) -> Self {
+                        return Self(__it);
                     }
                 }
             };
@@ -849,10 +850,10 @@ impl BytesMaker {
             #construct
 
             impl #hex_bytes for #ty {
-                type Text = [u8; #digits];
+                type Text = [::core::primitive::u8; #digits];
 
                 const BLANK: Self::Text = [0u8; #digits];
-                const UPPER: bool = #upper;
+                const UPPER: ::core::primitive::bool = #upper;
             }
         };
     }
@@ -871,9 +872,9 @@ impl BytesMaker {
                 #[inline]
                 fn fmt(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return formatter
+                    return __formatter
                         .debug_tuple(#name)
                         .field(&#hex)
                         .finish();
@@ -896,9 +897,9 @@ impl BytesMaker {
                 #[inline]
                 fn fmt(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return ::core::fmt::Display::fmt(&#hex, formatter);
+                    return ::core::fmt::Display::fmt(&#hex, __formatter);
                 }
             }
         };
@@ -913,18 +914,18 @@ impl BytesMaker {
         let ty = &self.ty;
         let error = self.parse_error();
         let rejection = self.rejection();
-        let decode = self.decode_call(&quote! { text });
+        let decode = self.decode_call(&quote! { __text });
         let (rejected, invalid) = match self.parse_error_name() {
             Some(name) => (
                 quote! {
-                    ::core::result::Result::Err(#rejection::Length(count)) => {
-                        return ::core::result::Result::Err(#name::Length(count));
+                    ::core::result::Result::Err(#rejection::Length(__count)) => {
+                        return ::core::result::Result::Err(#name::Length(__count));
                     }
-                    ::core::result::Result::Err(#rejection::Digit(character)) => {
-                        return ::core::result::Result::Err(#name::Digit(character));
+                    ::core::result::Result::Err(#rejection::Digit(__character)) => {
+                        return ::core::result::Result::Err(#name::Digit(__character));
                     }
                 },
-                quote! { #name::Invalid(bytes) },
+                quote! { #name::Invalid(__bytes) },
             ),
             None => (
                 quote! {
@@ -942,9 +943,9 @@ impl BytesMaker {
                 type Err = #error;
 
                 #[inline]
-                fn from_str(text: &str) -> ::core::result::Result<Self, Self::Err> {
-                    let bytes = match #decode {
-                        ::core::result::Result::Ok(bytes) => bytes,
+                fn from_str(__text: &::core::primitive::str) -> ::core::result::Result<Self, Self::Err> {
+                    let __bytes = match #decode {
+                        ::core::result::Result::Ok(__bytes) => __bytes,
                         #rejected
                     };
                     #validated
@@ -968,10 +969,10 @@ impl BytesMaker {
                 let serde = rt.item("serde");
                 (
                     quote! {
-                        return #serde::serialize_hex::<#n, Self, S>(self, serializer);
+                        return #serde::serialize_hex::<#n, Self, __S>(self, __serializer);
                     },
                     quote! {
-                        return #serde::deserialize_hex::<#n, Self, D>(deserializer);
+                        return #serde::deserialize_hex::<#n, Self, __D>(__deserializer);
                     },
                     TokenStream::new(),
                 )
@@ -986,7 +987,7 @@ impl BytesMaker {
     }
 
     /// The inline bodies of `serialize` and `deserialize`, and the
-    /// visitors and `admit` they use.
+    /// visitors and `__admit` they use.
     fn serde_inline(&self) -> (TokenStream, TokenStream, TokenStream) {
         let ty = &self.ty;
         let array = self.array();
@@ -996,23 +997,23 @@ impl BytesMaker {
         let rejection = self.rejection();
         let serialized = zz_hex_bytes::serialize_body(
             &self.encode_call(&quote! { &self.0 }),
-            &quote! { &text },
+            &quote! { &__text },
             &quote! { #n },
             &quote! { &self.0 },
         );
         let visit_seq = zz_hex_bytes::visit_seq_body(&quote! { #n });
         let visit_bytes = zz_hex_bytes::visit_bytes_body(
             &array,
-            &quote! { <E as ::serde::de::Error> },
+            &quote! { <__E as ::serde::de::Error> },
         );
-        let decode = self.decode_call(&quote! { text });
-        let hex = self.hex_text(&quote! { &bytes });
+        let decode = self.decode_call(&quote! { __text });
+        let hex = self.hex_text(&quote! { &__bytes });
         let length = self.messages.head(Failure::Syntax);
         let digit = self.messages.head(Failure::HexDigit);
         let value = self.messages.head(Failure::Value);
-        let custom = quote! { <E as ::serde::de::Error>::custom };
+        let custom = quote! { <__E as ::serde::de::Error>::custom };
         let text_invalid = quote! {
-            #custom(::core::format_args!("{}{}", #value, text))
+            #custom(::core::format_args!("{}{}", #value, __text))
         };
         let validated_text = self.validated(text_invalid);
         let bytes_invalid = quote! {
@@ -1021,51 +1022,51 @@ impl BytesMaker {
         let validated_bytes = self.validated(bytes_invalid);
 
         let deserialized = quote! {
-            if ::serde::Deserializer::is_human_readable(&deserializer) {
+            if ::serde::Deserializer::is_human_readable(&__deserializer) {
                 return ::serde::Deserializer::deserialize_str(
-                    deserializer,
-                    HexVisitor,
+                    __deserializer,
+                    __HexVisitor,
                 );
             }
             return ::serde::Deserializer::deserialize_tuple(
-                deserializer,
+                __deserializer,
                 #n,
-                BytesVisitor,
+                __BytesVisitor,
             );
         };
         let helpers = quote! {
             // Reads the hex text, either case.
-            struct HexVisitor;
+            struct __HexVisitor;
 
-            impl<'de> ::serde::de::Visitor<'de> for HexVisitor {
+            impl<'__de> ::serde::de::Visitor<'__de> for __HexVisitor {
                 type Value = #ty;
 
                 #[inline(always)]
                 fn expecting(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return formatter.write_str(#readable);
+                    return __formatter.write_str(#readable);
                 }
 
                 #[inline(always)]
-                fn visit_str<E>(
+                fn visit_str<__E>(
                     self,
-                    text: &str,
-                ) -> ::core::result::Result<#ty, E>
+                    __text: &::core::primitive::str,
+                ) -> ::core::result::Result<#ty, __E>
                 where
-                    E: ::serde::de::Error,
+                    __E: ::serde::de::Error,
                 {
-                    let bytes = match #decode {
-                        ::core::result::Result::Ok(bytes) => bytes,
-                        ::core::result::Result::Err(#rejection::Length(count)) => {
+                    let __bytes = match #decode {
+                        ::core::result::Result::Ok(__bytes) => __bytes,
+                        ::core::result::Result::Err(#rejection::Length(__count)) => {
                             return ::core::result::Result::Err(
-                                #custom(::core::format_args!("{}{}", #length, count)),
+                                #custom(::core::format_args!("{}{}", #length, __count)),
                             );
                         }
-                        ::core::result::Result::Err(#rejection::Digit(character)) => {
+                        ::core::result::Result::Err(#rejection::Digit(__character)) => {
                             return ::core::result::Result::Err(
-                                #custom(::core::format_args!("{}{}", #digit, character)),
+                                #custom(::core::format_args!("{}{}", #digit, __character.escape_debug())),
                             );
                         }
                     };
@@ -1075,37 +1076,37 @@ impl BytesMaker {
 
             // Reads `N` bytes: a tuple, as `[u8; N]` writes itself, or a
             // byte string.
-            struct BytesVisitor;
+            struct __BytesVisitor;
 
-            impl<'de> ::serde::de::Visitor<'de> for BytesVisitor {
+            impl<'__de> ::serde::de::Visitor<'__de> for __BytesVisitor {
                 type Value = #ty;
 
                 #[inline(always)]
                 fn expecting(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return formatter.write_str(#compact);
+                    return __formatter.write_str(#compact);
                 }
 
                 #[inline(always)]
-                fn visit_seq<A>(
+                fn visit_seq<__A>(
                     self,
-                    mut sequence: A,
-                ) -> ::core::result::Result<#ty, A::Error>
+                    mut __sequence: __A,
+                ) -> ::core::result::Result<#ty, __A::Error>
                 where
-                    A: ::serde::de::SeqAccess<'de>,
+                    __A: ::serde::de::SeqAccess<'__de>,
                 {
                     #visit_seq
                 }
 
                 #[inline(always)]
-                fn visit_bytes<E>(
+                fn visit_bytes<__E>(
                     self,
-                    value: &[u8],
-                ) -> ::core::result::Result<#ty, E>
+                    __value: &[::core::primitive::u8],
+                ) -> ::core::result::Result<#ty, __E>
                 where
-                    E: ::serde::de::Error,
+                    __E: ::serde::de::Error,
                 {
                     #visit_bytes
                 }
@@ -1114,9 +1115,9 @@ impl BytesMaker {
             // Validates bytes read without text; a rejection appends them
             // as hex.
             #[inline(always)]
-            fn admit<E>(bytes: #array) -> ::core::result::Result<#ty, E>
+            fn __admit<__E>(__bytes: #array) -> ::core::result::Result<#ty, __E>
             where
-                E: ::serde::de::Error,
+                __E: ::serde::de::Error,
             {
                 #validated_bytes
             }
@@ -1153,7 +1154,7 @@ impl BytesMaker {
     fn ekran_errors(
         &self,
         visibility: &syn::Visibility,
-    ) -> Vec<(TokenStream, Ident)> {
+    ) -> Vec<(TokenStream, ItemName)> {
         let Some(name) = self.error_name()
         else {
             return Vec::new();
@@ -1168,7 +1169,7 @@ impl BytesMaker {
                 &format!(" Why a [`{ty}`] could not be built."),
                 vec![invalid],
             );
-            errors.push((error, name));
+            errors.push((error, self.names.item(BytesName::Error)));
         }
         if let Some(parse_error) = self.parse_error_name() {
             let digits = 2 * self.len;
@@ -1179,25 +1180,25 @@ impl BytesMaker {
             let length = ErrorArm {
                 declaration: quote! {
                     #[doc = #doc]
-                    Length(usize),
+                    Length(::core::primitive::usize),
                 },
                 pattern: quote! { Self::Length(_) },
                 message: self.messages.panic(Failure::Syntax),
-                display: quote! { Self::Length(count) },
+                display: quote! { Self::Length(__count) },
                 context: Some(
-                    quote! { ::core::fmt::Display::fmt(count, formatter) },
+                    quote! { ::core::fmt::Display::fmt(__count, __formatter) },
                 ),
             };
             let digit = ErrorArm {
                 declaration: quote! {
                     /// This character, the first one, is not a hex digit.
-                    Digit(char),
+                    Digit(::core::primitive::char),
                 },
                 pattern: quote! { Self::Digit(_) },
                 message: self.messages.panic(Failure::HexDigit),
-                display: quote! { Self::Digit(character) },
+                display: quote! { Self::Digit(__character) },
                 context: Some(quote! {
-                    ::core::fmt::Display::fmt(character, formatter)
+                    ::core::fmt::Display::fmt(&__character.escape_debug(), __formatter)
                 }),
             };
             let mut arms = vec![
@@ -1211,7 +1212,11 @@ impl BytesMaker {
                 &format!(" Why a text is not a [`{ty}`]."),
                 arms,
             );
-            errors.push((error, parse_error));
+            let key = match self.validates() {
+                true => BytesName::ParseError,
+                false => BytesName::Error,
+            };
+            errors.push((error, self.names.item(key)));
         }
         return errors;
     }
@@ -1228,11 +1233,11 @@ impl BytesMaker {
             },
             pattern: quote! { Self::Invalid(_) },
             message: self.messages.panic(Failure::Value),
-            display: quote! { Self::Invalid(bytes) },
+            display: quote! { Self::Invalid(__bytes) },
             context: Some(quote! {
                 {
-                    for byte in bytes {
-                        ::core::write!(formatter, #byte_format, byte)?;
+                    for __byte in __bytes {
+                        ::core::write!(__formatter, #byte_format, __byte)?;
                     }
                     ::core::result::Result::Ok(())
                 }
@@ -1312,14 +1317,11 @@ impl BytesMaker {
         ]
         .into_iter()
         .collect::<TokenStream>();
-        let errors = self
-            .ekran_errors(&envelope.beside())
-            .into_iter()
-            .map(|(error, name)| {
-                envelope.export(envelope.declared().clone(), name);
-                return error;
-            })
-            .collect::<TokenStream>();
+        let mut errors = TokenStream::new();
+        for (error, name) in self.ekran_errors(&envelope.beside()) {
+            envelope.export(envelope.declared().clone(), name)?;
+            errors.extend(error);
+        }
         let scope = lint_scope(TEXT_LINTS, generated);
 
         return Ok(envelope.finish(

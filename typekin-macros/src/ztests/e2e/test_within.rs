@@ -388,3 +388,97 @@ mod via_friends {
         let _ = SparseTally::of(tally);
     }
 }
+
+/// `typekin` friends convert through the source's raw value, never through
+/// `Into`, and a value the target's raw type cannot hold is never
+/// truncated into it.
+#[cfg(test)]
+mod typekin_raw_values {
+    use super::*;
+
+    #[test]
+    fn friend_reads_the_raw_value_not_into() {
+        let offset = Offset::try_make(7).unwrap();
+
+        let tiny = Tiny::of(offset);
+
+        assert_eq!(tiny.raw(), 7, "{offset:?}");
+    }
+
+    #[test]
+    fn via_friend_reads_the_raw_value_not_into() {
+        let dial = Dial(7);
+
+        let tiny = TinyDial::of(dial);
+
+        assert_eq!(tiny.raw(), 7, "{dial:?}");
+    }
+
+    #[test]
+    fn wider_source_value_that_fits_constructs() {
+        let wide = Wide::try_make(50).unwrap();
+
+        let narrowed = Narrowed::of(wide);
+
+        assert_eq!(narrowed.raw(), 50, "{wide:?}");
+    }
+
+    #[test]
+    #[should_panic(expected = "Narrowed: value not in ..=100")]
+    fn wider_source_value_is_not_truncated() {
+        let wide = Wide::try_make(300).unwrap();
+
+        let _ = Narrowed::of(wide);
+    }
+
+    #[test]
+    fn try_of_rejects_a_wider_source_value() {
+        let wide = Wide::try_make(300).unwrap();
+
+        let narrowed = Narrowed::try_of(wide);
+
+        assert!(narrowed.is_err(), "{wide:?}");
+    }
+}
+
+/// The 8-bit table tiers against wide targets and callbacks.
+#[cfg(test)]
+mod table_tiers {
+    use super::*;
+
+    #[test]
+    fn eight_bit_source_converts_into_a_128_bit_target() {
+        let percent = Percent::try_make(100).unwrap();
+
+        let huge = Huge::of(percent);
+
+        assert_eq!(huge.raw(), 100, "{percent:?}");
+    }
+
+    #[test]
+    fn typekin_friend_into_a_128_bit_target_skips_what_it_implies() {
+        let outside = small_outside(200);
+
+        let huge = HugeSparse::of(outside);
+
+        assert_eq!(huge.raw(), 200, "{outside:?}");
+    }
+
+    #[test]
+    fn callback_indexing_a_table_constructs() {
+        let reach = Reach::try_make(5).unwrap();
+
+        let indexed = Indexed::of(reach);
+
+        assert_eq!(indexed.raw(), 5, "{reach:?}");
+    }
+
+    #[test]
+    fn callback_indexing_a_table_leaves_the_domain_checked() {
+        let reach = Reach::try_make(9).unwrap();
+
+        let indexed = Indexed::try_of(reach);
+
+        assert_eq!(indexed.unwrap_err(), 9, "{reach:?}");
+    }
+}

@@ -37,8 +37,9 @@ pub struct FieldValue(String);
 - `len = RANGE`: the byte length. It is parsed by the integral `domain` parser (ADR 0002) and must be one range atom
   (`3..=30`, `1..`, `..=4096`, `2..8`): a set expression, a negative bound, a suffix other than `usize`, or a bound
   above `u64::MAX` is an error, and so is a range admitting no length (`5..5`, `..0`) or every length (`0..`, `..`), as
-  for domains admitting every value or none. The message writes the range as written. A bound above `u32::MAX` fails
-  rustc's `overflowing_literals` on 32-bit targets, as an integral constant out of the pointer width's range would.
+  for domains admitting every value or none. The message writes the range as written. Lengths compare as `u64`, so a
+  bound above a 32-bit target's `usize::MAX` keeps its meaning there: `..=4294967297` admits every length and
+  `4294967296..` none.
 - `chars = MEMBERS`: the only characters allowed. `forbid = MEMBERS`: characters never allowed. `allow = MEMBERS`:
   exceptions to `forbid`, which win over it. `MEMBERS` is one member or a bracketed list (as `valid` and `friend`); a
   member is a `char` literal or a class.
@@ -57,8 +58,11 @@ Each error is at the member or key value:
 - an empty list (`chars = []`), and a member another member of the same key already holds, a duplicate included,
   reported at the later member ("duplicated `'a'`", "`'a'` is already in `ascii_lowercase`");
 - `allow` without `forbid`, and an `allow` member not wholly in `forbid` ("`allow` lists exceptions to it");
-- a `forbid` member outside `chars` ("`forbid` would reject nothing"), and a `forbid` that rejects nothing the other
+- a `forbid` member outside `chars` ("`forbid` would reject nothing"), a `forbid` member wholly in `allow` or in it
+  wherever `chars` admits it (also "`forbid` would reject nothing"), and a `forbid` that rejects nothing the other
   constraints admit;
+- a `chars` member that `forbid` (without `allow`), `case`, or both reject entirely ("`chars` would admit nothing by
+  it");
 - a `case` that rejects nothing the other constraints admit (`chars = ascii_digit, case = lower`);
 - constraints that admit no character at all, only the empty text.
 
@@ -120,9 +124,12 @@ Each error is at the member or key value:
 
 Every text type publishes, beside ADR 0030's `TEXT_VALUES`, two documented constants:
 
-- `TEXT_LENGTH: (usize, usize)`: the inclusive byte-length bounds of its values, `(0, usize::MAX)` without `len`;
+- `TEXT_LENGTH: (u64, u64)`: the inclusive byte-length bounds of its values, `(0, usize::MAX as u64)` without `len`;
 - `TEXT_CHARS: &'static [(u32, u32)]`: its accepted set as sorted inclusive code-point ranges, every code point without
   a character constraint.
+
+A type with a visible field publishes every length and every code point, whatever its constraints: code outside it can
+store any text.
 
 A type with callbacks or `parsed` still publishes its declarative facts: validation is an AND, so they hold for every
 value. A target with declarative constraints compares a `typekin` source's facts against its own to skip what they imply

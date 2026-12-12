@@ -177,7 +177,7 @@ impl Maker {
                     self.ctx.names.get(IntegralName::RescaleHulls(index))
                 });
             quote! {
-                #(const _: (u128, u128, u128, u128) = <#target>::#names;)*
+                #(const _: (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) = <#target>::#names;)*
             }
         });
         return quote! {
@@ -206,13 +206,13 @@ impl Maker {
                 let values = Width::ALL.map(|width| {
                     let (lo, span) = hull_tokens(targets[width.index()]);
                     let source = self.rescale_source_hull(friend, width);
-                    return quote! { { let (lo, span) = #source; (lo, span, #lo, #span) } };
+                    return quote! { { let (__lo, __span) = #source; (__lo, __span, #lo, #span) } };
                 });
                 return per_width_const(
                     &TokenStream::new(),
                     &TokenStream::new(),
                     &name,
-                    &quote! { (u128, u128, u128, u128) },
+                    &quote! { (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) },
                     values,
                 );
             })
@@ -244,7 +244,7 @@ impl Maker {
         let point = format!("the domain of {domain} holds a single value");
         return quote! {
             match __typekin_rescale_hull(<#path>::#form) {
-                __TypekinRescaleHull::Interval(lo, span) => (lo, span),
+                __TypekinRescaleHull::Interval(__lo, __span) => (__lo, __span),
                 __TypekinRescaleHull::Opaque => {
                     __typekin_within_explain(#cannot, <#path>::#why)
                 }
@@ -271,7 +271,8 @@ impl Maker {
         let index = self.rescale_index(friend);
         let names = &self.ctx.names;
         let hulls = names.get(IntegralName::RescaleHulls(index));
-        let value = self.domain_source_raw(friend, quote! { u128 });
+        let value =
+            self.domain_source_raw(friend, quote! { ::core::primitive::u128 });
         let signed = self.repr().is_signed();
         let round = match self.round() {
             Round::HalfAway => quote! { __TypekinRescaleRound::HalfAway },
@@ -284,11 +285,11 @@ impl Maker {
         return RescaleMake {
             raw: quote! {
                 {
-                    let hulls = <#target>::#hulls;
+                    let __hulls = <#target>::#hulls;
                     __typekin_rescale(
                         #value,
-                        (hulls.0, hulls.1),
-                        (hulls.2, hulls.3),
+                        (__hulls.0, __hulls.1),
+                        (__hulls.2, __hulls.3),
                         #signed,
                         #round,
                     ) as #el
@@ -310,7 +311,9 @@ impl Maker {
     fn rescale_onto(&self) -> String {
         let ty = self.target.ident.unraw();
         return match self.ctx.cfg.validation.domain_text() {
-            text if text.is_empty() => format!("the range of `{}`", self.el),
+            text if text.is_empty() => {
+                format!("the range of `{}`", self.el.name())
+            }
             text => format!("the domain of `{ty}` (`{text}`)"),
         };
     }

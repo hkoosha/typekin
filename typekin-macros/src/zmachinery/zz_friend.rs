@@ -7,12 +7,14 @@ use std::fmt::Formatter;
 
 use proc_macro2::{
     Ident,
+    Span,
     TokenStream,
 };
 use quote::{
     ToTokens,
     format_ident,
     quote,
+    quote_spanned,
 };
 use syn::parse::{
     Parse,
@@ -137,6 +139,8 @@ pub(crate) struct CapabilityPolicy {
     pub(crate) rejects: &'static [(Capability, &'static str)],
     /// A name outside `accepts`.
     pub(crate) unknown: &'static str,
+    /// A friend without capabilities, which would generate nothing.
+    pub(crate) empty: &'static str,
     /// Why the site rejects the `typekin` marker; `None` where it
     /// accepts it.
     pub(crate) typekin: Option<&'static str>,
@@ -153,6 +157,10 @@ const INTEGRAL_ACCEPTS: &[Capability] = &[
     Capability::Within,
     Capability::Rescale,
 ];
+
+/// An integral or float friend without capabilities.
+const INTEGRAL_EMPTY: &str = "a friend without capabilities generates \
+    nothing; declare `-> Make` or another capability, or remove the friend";
 
 /// Integral root friends: `Math` implies `Make` and `Bit`; `Bit` implies
 /// `Make`, since `0 | friend` already builds the friend's value; and
@@ -173,6 +181,7 @@ pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
     ],
     rejects: &[],
     unknown: "unknown capability",
+    empty: INTEGRAL_EMPTY,
     typekin: None,
     via: None,
 };
@@ -198,6 +207,7 @@ pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
         ),
     ],
     unknown: "unknown capability",
+    empty: INTEGRAL_EMPTY,
     typekin: Some("`typekin` friends need an integer or text target"),
     via: Some(VIA_TARGET),
 };
@@ -219,6 +229,8 @@ pub(crate) const TEXT: CapabilityPolicy = CapabilityPolicy {
         ),
     ],
     unknown: "unknown text capability",
+    empty: "a text friend without capabilities generates nothing; declare \
+        `conversion(Type) -> Make`",
     typekin: None,
     via: Some(VIA_TARGET),
 };
@@ -253,6 +265,8 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
         (Capability::Math, BITFLAG_ROOT_VALUE),
     ],
     unknown: "unknown capability",
+    empty: "a bitflag root friend without capabilities generates nothing; \
+        declare `-> Bit`",
     typekin: Some(
         "bitflag root friends do not construct; declare a `typekin` friend \
         in `integral = [friend = ...]`",
@@ -265,8 +279,8 @@ pub(crate) const BITFLAG_ROOT: CapabilityPolicy = CapabilityPolicy {
 
 impl CapabilityPolicy {
     /// One friend or a bracketed list: an `accepts` pass over every friend,
-    /// then `implies`, then a `rejects` pass. A repeated friend keeps its
-    /// first declaration.
+    /// then `implies`, then a `rejects` pass. A friend declared twice is an
+    /// error at the second declaration.
     pub(crate) fn parse_list(
         &self,
         input: ParseStream,
@@ -278,6 +292,9 @@ impl CapabilityPolicy {
             while !content.is_empty() {
                 let friend =
                     Friend::parse_with_defaults(&content, self.defaults)?;
+                if friends.contains(&friend) {
+                    return friend.ty.path().fail("duplicated friend");
+                }
                 friends.insert(friend);
 
                 if !content.is_empty() {
@@ -327,12 +344,15 @@ impl CapabilityPolicy {
         return Ok(());
     }
 
-    /// `accepts` and the `typekin` marker for one friend, in
+    /// Capabilities, `accepts`, and the `typekin` marker for one friend, in
     /// capability-name order.
     pub(crate) fn check(
         &self,
         friend: &Friend,
     ) -> syn::Result<()> {
+        if friend.capabilities.is_empty() {
+            return friend.ty.path().fail(self.empty);
+        }
         for written in &friend.capabilities {
             if !Capability::of(written)
                 .is_some_and(|it| self.accepts.contains(&it))
@@ -411,6 +431,16 @@ impl Friend {
             .find(|it| Capability::of(it) == Some(capability));
     }
 
+    /// The friend's type as generated code names it: a primitive by its full
+    /// path (`::core::primitive::u8`), which a caller's item of the same
+    /// name cannot shadow, any other type as written.
+    pub(crate) fn ty_tokens(&self) -> TokenStream {
+        return match primitive(self.ty.path()) {
+            Some(num) => quote! { #num },
+            None => self.ty.path().to_token_stream(),
+        };
+    }
+
     /// The type whose published domain stands for the friend's: the `via`
     /// type, else the friend itself.
     pub(crate) fn domain_source(&self) -> &Path {
@@ -431,12 +461,6 @@ impl Friend {
             Some(via) => format!("{source} via {}", spelled(via)),
             None => source,
         };
-    }
-
-    /// A friend declared with a conversion and no capability: generated
-    /// code only checks that the conversion exists.
-    pub(crate) fn is_check_only(&self) -> bool {
-        return self.capabilities.is_empty() && self.conv.is_some();
     }
 
     pub(crate) fn parse_with_defaults(
@@ -492,6 +516,23 @@ impl Friend {
             via,
         });
     }
+}
+
+/// The `Copy` of a `Rel` friend, asserted where it is declared: its
+/// comparisons take it by value from a reference, so rustc reports a
+/// friend without `Copy` at `span`, the declaration, even where no `==`
+/// uses it. `ty` names the friend as the generated code does; the block
+/// goes into a constant context.
+pub(crate) fn assert_copy(
+    ty: &TokenStream,
+    span: Span,
+) -> TokenStream {
+    return quote_spanned! {span=>
+        {
+            const fn copy<__T: ::core::marker::Copy>() {}
+            copy::<#ty>();
+        }
+    };
 }
 
 /// The marker word before a friend declaration.
@@ -720,11 +761,17 @@ impl From<&Ident> for Friend {
     }
 }
 
+/// A primitive friend, keyed as a declaration writes it (`_(u8)`).
+impl From<Num> for Friend {
+    fn from(it: Num) -> Self {
+        return Self::from(&Ident::new(it.name(), Span::call_site()));
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct ProtocolFriend {
     pub(crate) ty: Type,
-    /// Keyed by trait name: today's impl order, also after `__Typekin…`
-    /// renames.
+    /// Keyed by trait name: today's impl order.
     pub(crate) capabilities: BTreeMap<Ident, Capability>,
     pub(crate) conversion: Option<TokenStream>,
     pub(crate) seal_cfg: TokenStream,
@@ -745,6 +792,45 @@ pub(crate) struct ProtocolFriend {
     /// The `make` of a `Rescale` friend's own trait, which does not convert
     /// through the seal.
     pub(crate) rescale: Option<RescaleMake>,
+    /// How `Make` reads a friend whose raw value may lie outside the
+    /// relation; `None` converts through the seal.
+    pub(crate) narrow: Option<Narrow>,
+}
+
+/// How `Make`'s `make` and `try_make` read a friend whose raw value may lie
+/// outside the relation's range (a wider primitive, a `typekin` friend's
+/// source): the value in its own type, then a range test before the `as`,
+/// so a truncated value is never what gets validated.
+#[derive(Clone)]
+pub(crate) struct Narrow {
+    /// The friend's raw value in its own type, an expression of `self`.
+    pub(crate) wide: TokenStream,
+    /// Whether `wide`, that value, lies in the relation's range.
+    pub(crate) fits: TokenStream,
+    /// What `make` panics with where it does not.
+    pub(crate) panic: TokenStream,
+    /// What `try_make` reports where it does not, an expression of `raw`,
+    /// the value cast.
+    pub(crate) rejected: TokenStream,
+}
+
+impl Narrow {
+    /// `let raw = ..;`: `wide` cast, failing as `fail` says where `wide`
+    /// does not fit.
+    fn raw(
+        &self,
+        relation: &Type,
+        fail: &TokenStream,
+    ) -> TokenStream {
+        let Self { wide, fits, .. } = self;
+        return quote! {
+            let __wide = #wide;
+            let __raw = __wide as #relation;
+            if !(#fits) {
+                #fail
+            }
+        };
+    }
 }
 
 /// What a friend's `try_make` builds the target through.
@@ -1194,7 +1280,8 @@ fn emit_runtime_capability(
         Capability::Make => {
             let try_make = protocol.tries(capability).then(|| {
                 let custom =
-                    !matches!(friend.try_make_with, TryMakeWith::Target);
+                    !matches!(friend.try_make_with, TryMakeWith::Target)
+                        || friend.narrow.is_some();
                 let method = custom.then(|| {
                     return emit_friend_try_make(
                         protocol,
@@ -1206,7 +1293,9 @@ fn emit_runtime_capability(
                 return implementation("TryMake", method);
             });
             let make = protocol.makes(capability).then(|| {
-                let method = friend.make_with.as_ref().map(|_| {
+                let custom =
+                    friend.make_with.is_some() || friend.narrow.is_some();
+                let method = custom.then(|| {
                     return emit_friend_make(
                         protocol,
                         header,
@@ -1242,15 +1331,21 @@ fn emit_runtime_capability(
     };
 }
 
-/// `let raw = ..;`: `self` converted through the seal.
-fn seal_raw(
+/// `let raw = ..;`: `self` converted through the seal, or read as
+/// `friend.narrow` says, failing as `fail` says where it does not fit.
+fn friend_raw(
     protocol: &Protocol,
     header: &ProtocolHeader,
+    friend: &ProtocolFriend,
+    fail: impl FnOnce(&Narrow) -> TokenStream,
 ) -> TokenStream {
+    if let Some(narrow) = &friend.narrow {
+        return narrow.raw(&protocol.relation, &fail(narrow));
+    }
     let seal = protocol.seal_path(header);
     let conversion = protocol.conversion_name();
     return quote! {
-        let raw = <Self as #seal>::#conversion(self);
+        let __raw = <Self as #seal>::#conversion(self);
     };
 }
 
@@ -1279,12 +1374,12 @@ fn emit_friend_make(
             #[inline(always)]
             #track_caller
             fn make(self) -> #target {
-                let raw = #raw;
-                return #constructor(raw);
+                let __raw = #raw;
+                return #constructor(__raw);
             }
         };
     }
-    let raw = seal_raw(protocol, header);
+    let raw = friend_raw(protocol, header, friend, |it| it.panic.clone());
     let FnAttrs { track_caller, .. } =
         FnAttrs::of(friend.make_panics, Output::Unmarked);
     let constructor =
@@ -1296,7 +1391,7 @@ fn emit_friend_make(
         #track_caller
         fn make(self) -> #target {
             #raw
-            return #constructor(raw);
+            return #constructor(__raw);
         }
     };
 }
@@ -1313,7 +1408,10 @@ fn emit_friend_try_make(
 ) -> TokenStream {
     let target = &protocol.target;
     let error = protocol.error();
-    let raw = seal_raw(protocol, header);
+    let raw = friend_raw(protocol, header, friend, |it| {
+        let rejected = &it.rejected;
+        return quote! { return ::core::result::Result::Err(#rejected); };
+    });
     let FnAttrs { track_caller, .. } =
         FnAttrs::of(friend.try_make_panics, Output::Unmarked);
     let reporting = match (&friend.try_make_with, &construction.reporting) {
@@ -1328,21 +1426,21 @@ fn emit_friend_try_make(
         (None, ..) => {
             let constructor =
                 friend.make_with.as_ref().unwrap_or(&construction.or_panic);
-            quote! { ::core::result::Result::Ok(#constructor(raw)) }
+            quote! { ::core::result::Result::Ok(#constructor(__raw)) }
         }
         (Some(constructor), Reporting::Beside(_), _) => {
-            quote! { #constructor(raw) }
+            quote! { #constructor(__raw) }
         }
         (Some(constructor), Reporting::Instead(_), Some(_)) => quote! {
-            #constructor(::core::option::Option::Some(raw))
+            #constructor(::core::option::Option::Some(__raw))
         },
         (Some(constructor), Reporting::Instead(_), None) => quote! {
-            match #constructor(::core::option::Option::Some(raw)) {
-                ::core::result::Result::Ok(it) => {
-                    ::core::result::Result::Ok(it)
+            match #constructor(::core::option::Option::Some(__raw)) {
+                ::core::result::Result::Ok(__it) => {
+                    ::core::result::Result::Ok(__it)
                 }
                 ::core::result::Result::Err(_) => {
-                    ::core::result::Result::Err(raw)
+                    ::core::result::Result::Err(__raw)
                 }
             }
         },

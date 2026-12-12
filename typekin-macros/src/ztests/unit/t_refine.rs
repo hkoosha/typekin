@@ -142,13 +142,13 @@ mod subset {
 
     #[test]
     fn rejects_a_refine_that_admits_nothing() {
-        let input = "domain = ..=100, refine = 300..";
+        let input = "domain = ..=100, refine = {7} & !{7}";
         let error = resolve_error(input, N::U008);
 
         assert_eq!(error.to_string(), "domain admits no u8 value");
         assert_eq!(
             error.span().start().column,
-            input.find("300..").unwrap(),
+            input.find("{7} & !{7}").unwrap(),
             "{input}"
         );
     }
@@ -452,14 +452,18 @@ mod sites {
 mod proofs {
     use quote::format_ident;
 
+    use crate::domain::float::MathProvider;
     use crate::integral::cfg::Cfg;
     use crate::integral::maker::ekran_with;
     use crate::integral::storage::StoragePlan;
-    use crate::zmachinery::zz_lib::Named as _;
     use crate::zmachinery::zz_values::N;
 
     fn expansion_of(input: &str) -> syn::Result<String> {
-        let config = syn::parse_str::<Cfg>(input)?;
+        let mut config = syn::parse_str::<Cfg>(input)?;
+        // Storage follows the resolved domain, as `ekran` settles it.
+        config
+            .validation
+            .resolve(N::U008.into(), MathProvider::Core)?;
         let storage = StoragePlan::new(
             N::U008,
             config.requires_non_zero_storage(),
@@ -467,7 +471,6 @@ mod proofs {
         );
         return ekran_with(
             format_ident!("Pct"),
-            format_ident!("{}", N::U008.name()),
             Box::new(config),
             storage,
             &syn::Visibility::Inherited,
@@ -494,7 +497,7 @@ mod proofs {
         return &rest[..end];
     }
 
-    const PROVEN: &str = "Pct :: _proven (value)";
+    const PROVEN: &str = "Pct :: _proven (__value)";
     const DOC: &str = "Cannot fail validation";
 
     #[test]
@@ -560,6 +563,32 @@ mod proofs {
         let expansion = expansion_of(input);
 
         assert!(expansion.is_ok(), "{input}: {:?}", expansion.err());
+    }
+
+    #[test]
+    fn prove_checks_what_the_accepted_domain_still_validates() {
+        let input = "domain = ..=100, refine = 1..=100, prove = div";
+        let expansion = expansion_of(input);
+        assert!(expansion.is_err(), "{input}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "`Pct / Pct` is not closed: 1 / 2 = 0 is outside `1..=100`"
+        );
+    }
+
+    #[test]
+    fn prove_rejects_refine_callbacks() {
+        let input = "domain = ..=100, refine = [valid = crate::is_even], \
+            without = domain_consts, prove = bitand";
+        let expansion = expansion_of(input);
+        assert!(expansion.is_err(), "{input}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "`prove` needs an interval domain; `refine`'s `valid` callbacks \
+            are opaque to closure proofs"
+        );
     }
 
     #[test]

@@ -40,6 +40,7 @@ use crate::zmachinery::zz_friend::{
     Capability,
     Construction,
     Friend,
+    Narrow,
     Protocol,
     ProtocolCapability,
     ProtocolFriend,
@@ -50,15 +51,18 @@ use crate::zmachinery::zz_friend::{
     upsert_friend,
 };
 use crate::zmachinery::zz_lib::{
+    Failure,
     FnAttrs,
     Konst,
     Named as _,
     Output,
+    panic_with,
 };
 use crate::zmachinery::zz_runner::{
     Merged,
     MkErr,
     ToCollection,
+    spelled,
 };
 use crate::zmachinery::zz_values::{
     Num,
@@ -164,6 +168,9 @@ const BUILTIN_RULES: &[BuiltinRule] = &[
 ];
 
 impl Maker {
+    /// The conversion of a friend's seal: the target's raw value, a written
+    /// conversion, else `as` for a primitive (`self(P)` converts as `_(P)`
+    /// does) and `Into` for anything else.
     fn friend_conversion_expression(
         &self,
         ty: &Path,
@@ -177,6 +184,11 @@ impl Maker {
         }
 
         let relation = &self.el;
+        if let Some(conversion) = written_conversion(conversion) {
+            let conversion = self.target.qualify_path(conversion);
+            return quote! { #conversion(#value) };
+        }
+
         if let Some(primitive) = primitive(ty)
             && (matches!(primitive, Num::Int(_))
                 || matches!(self.num, Num::Float(_)))
@@ -184,137 +196,29 @@ impl Maker {
             return quote! { #value as #relation };
         }
 
-        if conversion.is_some_and(|conversion| conversion.is_ident("self")) {
+        if conversion.is_some() {
             return quote! {
                 {
-                    let relation: #relation = #value;
-                    relation
+                    let __relation: #relation = #value;
+                    __relation
                 }
             };
         }
 
-        return match conversion {
-            Some(conversion) => {
-                let conversion = self.target.qualify_path(conversion);
-                quote! { #conversion(#value) }
-            }
-            None => quote! {
-                {
-                    let relation: #relation = #value.into();
-                    relation
-                }
-            },
-        };
-    }
-
-    pub(crate) fn make_empty_friend_checks(&self) -> TokenStream {
-        let friends = self.empty_friends();
-        if friends.is_empty() {
-            return TokenStream::new();
-        }
-
-        let has_const_check = friends.iter().any(|(_, konst)| *konst);
-        let callback_name = self.target.fresh_ident("__typekin_callback");
-        let checks = friends
-            .iter()
-            .map(|(friend, konst)| {
-                return self.empty_friend_check(friend, *konst, &callback_name);
-            })
-            .merged();
-
-        if !self.target.has_generics() {
-            return checks;
-        }
-
-        let check_name = self.empty_friend_check_name(&friends);
-        let generics = self.target.external_generics();
-        let (parameters, _, where_clause) = generics.split_for_impl();
-        let konst = Konst::konst(has_const_check);
-
-        return quote! {
-            #konst fn #check_name #parameters() #where_clause {
-                #checks
-            }
-        };
-    }
-
-    /// Friends declared with a conversion but no capability, each with
-    /// whether its check must be const-callable.
-    fn empty_friends(&self) -> Vec<(&Friend, bool)> {
-        let cfg = &self.ctx.cfg;
-        return cfg
-            .friends
-            .iter()
-            .filter(|friend| friend.is_check_only())
-            .map(|friend| (friend, cfg.konst_friendship()))
-            .collect();
-    }
-
-    fn empty_friend_check(
-        &self,
-        friend: &Friend,
-        konst: bool,
-        callback_name: &Ident,
-    ) -> TokenStream {
-        let relation = &self.el;
-        let conversion = self.target.qualify_path(
-            friend.conv.as_ref().expect("explicit callback missing"),
-        );
-        let source = friend.ty.path();
-        let source = self.target.external_type(&parse_quote! { #source });
-        if !konst {
-            return quote! {
-                let _: fn(#source) -> #relation = #conversion;
-            };
-        }
-
-        // A const FnOnce bound checks const-callability without calling it.
         return quote! {
             {
-                let #callback_name = #conversion;
-                {
-                    const fn __typekin_assert_const_fn<I, O, F>(_: F)
-                    where
-                        F: [const] ::core::ops::FnOnce(I) -> O
-                            + ::core::marker::Copy,
-                    {}
-                    __typekin_assert_const_fn::<#source, #relation, _>(
-                        #callback_name,
-                    );
-                }
+                let __relation: #relation = #value.into();
+                __relation
             }
         };
-    }
-
-    /// A fresh name that no friend's conversion path starts with.
-    fn empty_friend_check_name(
-        &self,
-        friends: &[(&Friend, bool)],
-    ) -> Ident {
-        let mut name = "__typekin_check_empty_friends".to_owned();
-        loop {
-            let candidate = self.target.fresh_ident(&name);
-            let conflicts = friends.iter().any(|(friend, _)| {
-                friend
-                    .conv
-                    .as_ref()
-                    .and_then(|path| path.segments.first())
-                    .is_some_and(|segment| segment.ident == candidate)
-            });
-            if !conflicts {
-                return candidate;
-            }
-            name.push('_');
-        }
     }
 
     pub(crate) fn fix_friendship(&mut self) -> syn::Result<()> {
         let target: Path = syn::parse2(self.target.ty())
             .expect("integral targets does not emit valid type paths");
 
-        if matches!(self.num, Num::Float(_)) {
-            self.reject_lossy_float_relations()?;
-        }
+        self.reject_lossy_relations()?;
+        self.reject_unreported_narrowing()?;
 
         let target_friend = self
             .ctx
@@ -331,7 +235,7 @@ impl Maker {
         for (f_def, conv, is_validated) in [
             (target_friend, Some(parse_quote! { Self::raw }), false),
             (
-                Friend::from(&self.el),
+                Friend::from(self.el),
                 Some(parse_quote! { self }),
                 self.ctx.cfg.validation.has_validation(),
             ),
@@ -368,7 +272,28 @@ impl Maker {
 
         self.add_safe_cast_make_friends();
 
-        return Ok(());
+        return self.reject_primitive_left();
+    }
+
+    /// `primitive_left` puts the primitive on the left of the comparisons
+    /// its `Rel` friendship gives the wrapper; without it there are none.
+    fn reject_primitive_left(&self) -> syn::Result<()> {
+        let cfg = &self.ctx.cfg;
+        if !cfg.flags.has(IntegralFlag::PrimitiveLeft) {
+            return Ok(());
+        }
+        let el = self.el.name();
+        let compares = cfg
+            .friends
+            .get(&Friend::from(self.el))
+            .is_some_and(|it| it.has(Capability::Rel));
+        if compares {
+            return Ok(());
+        }
+        return cfg.explicit_span(IntegralFlag::PrimitiveLeft).fail(format!(
+            "primitive_left needs `{el}` to compare with the wrapper; \
+            declare `_({el}) -> Rel`",
+        ));
     }
 
     /// Self operators come from `self_math`/`self_bit`, not from a friend.
@@ -428,40 +353,157 @@ impl Maker {
         }
     }
 
-    /// `as` may round a primitive into a float. That is the documented
-    /// meaning of a `Make` friend; comparisons and arithmetic must not
-    /// silently round, so `Rel` and `Math` need an exact source.
-    fn reject_lossy_float_relations(&self) -> syn::Result<()> {
+    /// A primitive friend without a conversion converts with `as`, which
+    /// may round into a float or truncate into an integer. That is the
+    /// meaning of a `Make` friend, whose integers are range-checked first
+    /// (`friend_narrow`); comparisons, arithmetic, and bit operations must
+    /// not silently change a value, so `Rel`, `Math`, and `Bit` need a
+    /// source the raw type holds exactly at every pointer width.
+    fn reject_lossy_relations(&self) -> syn::Result<()> {
         for friend in &self.ctx.cfg.friends {
-            let Some(ident) = friend.ty.path().get_ident()
+            let Some(source) = primitive(friend.ty.path())
             else {
                 continue;
             };
-            let Some(source) = Num::of(ident.to_string())
-            else {
-                continue;
-            };
-            let exact = Width::ALL
-                .into_iter()
-                .all(|width| source.can_safe_cast_to(self.num, width));
-            let relation = friend.capabilities.iter().find(|it| {
-                return matches!(
-                    Capability::of(it),
-                    Some(Capability::Math | Capability::Rel)
-                );
+            let exact = Width::ALL.map(|width| {
+                return source.can_safe_cast_to(self.num, width);
             });
-            if let Some(capability) = relation
-                && !exact
-            {
-                return capability.fail(format!(
-                    "{} -> {} is lossy; float Rel and Math friends must \
-                    convert exactly",
-                    source.name(),
-                    self.num.name(),
-                ));
-            }
+            let Some(lossy) = exact.iter().position(|it| !it)
+            else {
+                continue;
+            };
+            let relation = [
+                Capability::Rel,
+                Capability::Math,
+                Capability::Bit,
+            ]
+            .into_iter()
+            .find_map(|it| friend.capability(it));
+            let written = written_conversion(friend.conv.as_ref());
+            let Some(capability) = relation.filter(|_| written.is_none())
+            else {
+                continue;
+            };
+            let at = match exact.iter().any(|it| *it) {
+                true => format!(" at {}-bit pointer width", Width::ALL[lossy]),
+                false => String::new(),
+            };
+            return capability.fail(format!(
+                "{} -> {} is lossy{at}; primitive `{capability}` friends must \
+                convert exactly",
+                source.name(),
+                self.num.name(),
+            ));
         }
         return Ok(());
+    }
+
+    /// A `Make` friend whose value may not fit the raw type
+    /// (`friend_narrow`) reports it as an invalid value, which a type
+    /// without validation has no `error = Name` variant for.
+    fn reject_unreported_narrowing(&self) -> syn::Result<()> {
+        if self.ctx.cfg.validation.has_validation() || self.ctx.error.is_none()
+        {
+            return Ok(());
+        }
+        let narrowing = self
+            .ctx
+            .cfg
+            .friends
+            .iter()
+            .find(|it| self.friend_narrow(it).is_some());
+        return match narrowing {
+            Some(friend) => friend.ty.path().fail(format!(
+                "`{}` may not fit `{}`, and without validation `error = {}` \
+                has no `Invalid` variant to report it",
+                spelled(friend.domain_source()),
+                self.el.name(),
+                self.ctx.error.as_ref().expect("an error type"),
+            )),
+            None => Ok(()),
+        };
+    }
+
+    /// How `Make` reads `friend` where its raw value may lie outside the
+    /// raw type (`Narrow`): a `typekin` friend's source, whose raw type
+    /// only rustc knows, or a primitive without a conversion that the raw
+    /// type does not hold at some pointer width. A value that does not fit
+    /// fails as an invalid one.
+    pub(crate) fn friend_narrow(
+        &self,
+        friend: &Friend,
+    ) -> Option<Narrow> {
+        if !matches!(self.num, Num::Int(_))
+            || !friend.has(Capability::Make)
+            || friend.has(Capability::Within)
+            || self.target.is_target(friend.ty.path())
+        {
+            return None;
+        }
+        let (wide, negative) = match primitive(friend.ty.path()) {
+            _ if friend.typekin.is_some() => {
+                let path = friend.domain_source();
+                let source = self.target.external_type(&parse_quote! { #path });
+                let raw = self.ctx.names.get(IntegralName::WithinRaw);
+                (
+                    self.domain_source_value(friend),
+                    Some(
+                        quote! { <#source>::#raw.0 && (__wide as ::core::primitive::i128) < 0 },
+                    ),
+                )
+            }
+            Some(Num::Int(source)) => {
+                let exact = Width::ALL.into_iter().all(|width| {
+                    return Num::Int(source).can_safe_cast_to(self.num, width);
+                });
+                let written = written_conversion(friend.conv.as_ref());
+                if exact || written.is_some() {
+                    return None;
+                }
+                let negative = source.is_signed().then(
+                    || quote! { (__wide as ::core::primitive::i128) < 0 },
+                );
+                (quote! { self }, negative)
+            }
+            _ => return None,
+        };
+        return Some(Narrow {
+            wide,
+            fits: self.fits_raw(negative),
+            panic: panic_with(&self.message(Failure::Value)),
+            rejected: self.rejected(quote! { __raw }),
+        });
+    }
+
+    /// Whether `wide`, a value of another integer type, lies in the raw
+    /// type's range, compared in sign and magnitude so that no cast
+    /// truncates it first; `negative` tests whether it is negative, `None`
+    /// where it never is.
+    fn fits_raw(
+        &self,
+        negative: Option<TokenStream>,
+    ) -> TokenStream {
+        let el = &self.el;
+        let above = quote! { (__wide as ::core::primitive::u128) <= (#el::MAX as ::core::primitive::u128) };
+        let Some(negative) = negative
+        else {
+            return above;
+        };
+        let below = match self.repr().is_signed() {
+            true => quote! {
+                (__wide as ::core::primitive::i128).unsigned_abs()
+                    <= (#el::MIN as ::core::primitive::i128).unsigned_abs()
+            },
+            false => quote! { false },
+        };
+        return quote! {
+            if #negative {
+                #below
+            }
+            else {
+                #above
+            }
+        };
     }
 
     /// The `{Op}Rhs` traits of the binary operators that have slots, in
@@ -521,8 +563,8 @@ impl Maker {
                 type Value;
 
                 fn #checked(
-                    lhs: #target,
-                    rhs: Self,
+                    __lhs: #target,
+                    __rhs: Self,
                 ) -> ::core::option::Option<Self::Value>;
             };
         });
@@ -534,8 +576,8 @@ impl Maker {
                 type Output;
 
                 fn #method(
-                    lhs: #target,
-                    rhs: Self,
+                    __lhs: #target,
+                    __rhs: Self,
                 ) -> Self::Output;
 
                 #checked
@@ -559,7 +601,7 @@ impl Maker {
             parameters,
             where_clause,
             ty: target.clone(),
-            raw: quote! { #raw_fn(rhs) },
+            raw: quote! { #raw_fn(__rhs) },
         };
         return match &slot.rhs {
             RhsKind::Same => same,
@@ -579,7 +621,7 @@ impl Maker {
                     parameters,
                     where_clause,
                     ty: quote! { #rhs_ty },
-                    raw: quote! { #conversion(rhs) },
+                    raw: quote! { #conversion(__rhs) },
                 }
             }
             RhsKind::Amount | RhsKind::Unary => {
@@ -649,13 +691,13 @@ impl Maker {
                     .unwrap_or_else(|| self.ctx.fp_or_panic.clone());
                 let constructor = self.target.qualify_path(&constructor);
                 quote! {
-                    let value = #constructor(value);
-                    return value;
+                    let __value = #constructor(__value);
+                    return __value;
                 }
             }
             false => {
                 let produced =
-                    output.produce(quote! { value }, &self.no_result());
+                    output.produce(quote! { __value }, &self.no_result());
                 quote! { return #produced; }
             }
         };
@@ -675,7 +717,7 @@ impl Maker {
                         return RhsSide {
                             parameters,
                             where_clause,
-                            raw: quote! { <#ty as #seal>::conversion(rhs) },
+                            raw: quote! { <#ty as #seal>::conversion(__rhs) },
                             ty,
                         };
                     })
@@ -703,7 +745,7 @@ impl Maker {
                 let (header, signature, lhs) = match &runtime {
                     Some((rhs_path, _)) => (
                         quote! { #konst impl #parameters #rhs_path for #target },
-                        quote! { (self, rhs: #rhs_ty) },
+                        quote! { (self, __rhs: #rhs_ty) },
                         quote! { self },
                     ),
                     None => (
@@ -711,8 +753,8 @@ impl Maker {
                             #konst impl #parameters #trait_name #arguments
                                 for #rhs_ty
                         },
-                        quote! { (lhs: #target, rhs: #rhs_ty) },
-                        quote! { lhs },
+                        quote! { (__lhs: #target, __rhs: #rhs_ty) },
+                        quote! { __lhs },
                     ),
                 };
                 return quote! {
@@ -724,9 +766,9 @@ impl Maker {
                         #[inline(always)]
                         #track_caller
                         fn #method #signature -> Self::Output {
-                            let lhs = #raw_fn(#lhs);
-                            let rhs = #rhs;
-                            let value = #operation;
+                            let __lhs = #raw_fn(#lhs);
+                            let __rhs = #rhs;
+                            let __value = #operation;
                             #result
                         }
 
@@ -822,8 +864,11 @@ impl Maker {
             ..
         } = side;
         let (signature, lhs) = match runtime {
-            true => (quote! { (self, rhs: #rhs_ty) }, quote! { self }),
-            false => (quote! { (lhs: #target, rhs: #rhs_ty) }, quote! { lhs }),
+            true => (quote! { (self, __rhs: #rhs_ty) }, quote! { self }),
+            false => (
+                quote! { (__lhs: #target, __rhs: #rhs_ty) },
+                quote! { __lhs },
+            ),
         };
         return quote! {
             type Value = #value_ty;
@@ -832,8 +877,8 @@ impl Maker {
             #[inline(always)]
             #track_caller
             fn #checked #signature -> ::core::option::Option<Self::Value> {
-                let lhs = #raw_fn(#lhs);
-                let rhs = #rhs;
+                let __lhs = #raw_fn(#lhs);
+                let __rhs = #rhs;
                 #result
             }
         };
@@ -850,7 +895,7 @@ impl Maker {
         let generics = self.target.external_generics();
         let (_, arguments, _) = generics.split_for_impl();
         let checked = format_ident!("{}", operator.checked.name());
-        let rhs = self.target.fresh_ident("T");
+        let rhs = format_ident!("__T");
         let is_konst = self.rhs_konst(operator);
         let konst = Konst::konst(is_konst);
         let (bounded, path) = match self.rt_dispatch(operator, &quote! { #rhs })
@@ -873,12 +918,12 @@ impl Maker {
             #[allow(private_bounds)]
             pub #konst fn #name<#rhs>(
                 self,
-                rhs: #rhs,
+                __rhs: #rhs,
             ) -> ::core::option::Option<<#bounded as #path>::Value>
             where
                 #bounded: #bound,
             {
-                return <#bounded as #path>::#checked(self, rhs);
+                return <#bounded as #path>::#checked(self, __rhs);
             }
         };
     }
@@ -899,7 +944,7 @@ impl Maker {
                 .iter()
                 .filter(|friend| friend.has(*capability))
                 .map(|friend| {
-                    let ty = friend.ty.path();
+                    let ty = friend.ty_tokens();
                     return self.target.external_type(&parse_quote! { #ty });
                 })
                 .vec(),
@@ -979,11 +1024,11 @@ impl Maker {
                         #track_caller
                         fn #method(
                             self,
-                            rhs: #rhs_ty,
+                            __rhs: #rhs_ty,
                         ) -> Self::Output {
                             return #dispatch::#method(
                                 self,
-                                rhs,
+                                __rhs,
                             );
                         }
                     }
@@ -1034,11 +1079,11 @@ impl Maker {
                         #track_caller
                         fn #assign_method(
                             &mut self,
-                            rhs: #rhs_ty,
+                            __rhs: #rhs_ty,
                         ) {
                             *self = #dispatch::#method(
                                 *self,
-                                rhs,
+                                __rhs,
                             );
                         }
                     }
@@ -1228,9 +1273,12 @@ impl Maker {
             let raw = &rescale.raw;
             Some(quote! { return #raw; })
         }
+        else if friend.typekin.is_some() {
+            Some(self.typekin_conversion(friend))
+        }
         else if let Some(via) = &friend.via {
-            // A `typekin` friend `via` a typekin type: into it, then as a
-            // friend of that type converts.
+            // A `Rescale` friend `via` a typekin type that also compares or
+            // computes: into it, then as a friend of that type converts.
             let ty = self.target.external_type(&parse_quote! { #via });
             let value = self.friend_conversion_expression(
                 via,
@@ -1248,7 +1296,7 @@ impl Maker {
             Some(quote! { return #value; })
         };
 
-        let friend_ty = friend.ty.path();
+        let friend_ty = friend.ty_tokens();
         let (doc, make_with, try_make_with) = self.friend_constructors(friend);
         return Some(ProtocolFriend {
             ty: syn::parse2(
@@ -1265,6 +1313,7 @@ impl Maker {
             make_panics: self.make_panics(friend),
             try_make_panics: self.try_make_panics(friend),
             rescale,
+            narrow: self.friend_narrow(friend),
         });
     }
 
@@ -1318,7 +1367,8 @@ impl Maker {
     /// `_or_err` (or a `typekin` friend's own), where construction reports
     /// failure, can panic only in the storage's write test, and the
     /// constructor of a `Within` friend only writes the storage; every
-    /// other friend goes through `_or_panic`.
+    /// other friend goes through `_or_panic`, after its range test where it
+    /// has one (`friend_narrow`).
     fn make_panics(
         &self,
         friend: &Friend,
@@ -1328,7 +1378,9 @@ impl Maker {
         }
         return match self.fixed_form() {
             None => self.rejecting_write_panics(),
-            Some(_) => self.validation_panics(),
+            Some(_) => {
+                self.validation_panics() || self.friend_narrow(friend).is_some()
+            }
         };
     }
 
@@ -1502,7 +1554,7 @@ impl Maker {
                     self.output_of(slot, true, false, Translation::Unwrap);
                 let ty = output.ty();
                 let produced =
-                    output.produce(quote! { raw }, &self.no_result());
+                    output.produce(quote! { __raw }, &self.no_result());
                 let el = &self.el;
                 let target = &self.ctx.ty;
                 let produce = rt.item("Produce");
@@ -1521,7 +1573,7 @@ impl Maker {
 
                         #[inline(always)]
                         fn produce(
-                            raw: #el,
+                            __raw: #el,
                         ) -> ::core::result::Result<#ty, #el> {
                             return ::core::result::Result::Ok(#produced);
                         }
@@ -1546,22 +1598,24 @@ impl Maker {
             .as_ref()
             .expect("a reporting type passes failures on");
         let none = self.no_result();
-        let body =
-            match (self.ctx.cfg.validation.has_validation(), &self.ctx.error) {
-                (true, Some(error)) => quote! {
-                    return match raw {
-                        ::core::option::Option::Some(it) => #error::Invalid(it),
-                        ::core::option::Option::None => #none,
-                    };
-                },
-                (true, None) => quote! { return raw; },
-                // Without validation every raw result is the wrapper: only a
-                // missing one fails.
-                (false, _) => quote! {
-                    let _ = raw;
-                    return #none;
-                },
-            };
+        let body = match (
+            self.ctx.cfg.validation.has_validation(),
+            &self.ctx.error,
+        ) {
+            (true, Some(error)) => quote! {
+                return match __raw {
+                    ::core::option::Option::Some(__it) => #error::Invalid(__it),
+                    ::core::option::Option::None => #none,
+                };
+            },
+            (true, None) => quote! { return __raw; },
+            // Without validation every raw result is the wrapper: only a
+            // missing one fails.
+            (false, _) => quote! {
+                let _ = __raw;
+                return #none;
+            },
+        };
         return self.impl_trait(
             is_konst,
             rt.item("Reported"),
@@ -1569,10 +1623,16 @@ impl Maker {
                 type OpError = #failure;
 
                 #[inline(always)]
-                fn op_error(raw: ::core::option::Option<#el>) -> #failure {
+                fn op_error(__raw: ::core::option::Option<#el>) -> #failure {
                     #body
                 }
             },
         );
     }
+}
+
+/// A friend's conversion as written, a function: `self(P)` converts as
+/// `_(P)` does.
+fn written_conversion(conversion: Option<&Path>) -> Option<&Path> {
+    return conversion.filter(|it| !it.is_ident("self"));
 }

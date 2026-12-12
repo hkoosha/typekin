@@ -72,8 +72,8 @@ pub struct GroupedRange(u32);
 #[typekin::integral(domain = abs in 2..5)]
 pub struct AbsBand(i32);
 
-#[typekin::integral(domain = -5..10)]
-pub struct BelowTen(u8);
+#[typekin::integral(domain = ..=70_000)]
+pub struct PointerLimit(usize);
 
 #[typekin::integral(domain = count_ones in {1}, without = domain_consts)]
 pub struct SingleBit(u16);
@@ -89,6 +89,10 @@ pub struct NotOne(u8);
 /// `!in` over a range complements `in` as `!in {..}` does: zero is admitted.
 #[typekin::integral(domain = ilog2 !in 1..=2)]
 pub struct OutsideTwoToSeven(u8);
+
+/// Zero lies in the domain: `abs_diff(5)` of zero is 5, no multiple of 3.
+#[typekin::integral(domain = abs_diff(5) in !mul(3))]
+pub struct OffThree(u8);
 
 #[typekin::integral(domain = count_zeros in {16}, without = domain_consts)]
 pub struct SixteenZeros(usize);

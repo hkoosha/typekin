@@ -191,3 +191,69 @@ mod typekin_friends {
         );
     }
 }
+
+/// A source declared twice names one conversion: each declaration also
+/// grants `Make`, which `of` calls.
+#[cfg(test)]
+mod repeated_source {
+    use crate::friendship::Cfg;
+
+    const MESSAGE: &str =
+        "a source declared again must name the same conversion";
+
+    #[test]
+    fn rejects_another_conversion_beside_a_capability() {
+        let it = "relation = u8, friend = [a(Src), b(Src) -> Math]";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        let error = this.unwrap_err();
+        assert_eq!(error.to_string(), MESSAGE, "{it}");
+        assert_eq!(
+            error.span().start().column,
+            it.find("b(Src)").unwrap(),
+            "{it}"
+        );
+    }
+
+    #[test]
+    fn rejects_another_conversion_without_capabilities() {
+        let it = "relation = u8, friend = [a(Src), b(Src)]";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        let error = this.unwrap_err();
+        assert_eq!(error.to_string(), MESSAGE, "{it}");
+        assert_eq!(
+            error.span().start().column,
+            it.find("b(Src)").unwrap(),
+            "{it}"
+        );
+    }
+
+    #[test]
+    fn accepts_the_same_conversion_with_other_capabilities() {
+        let it = "relation = u8, friend = [a(Src) -> Make, a(Src) -> Bit]";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_ok(), "{it}");
+    }
+
+    #[test]
+    fn rejects_an_overlap_at_the_second_declaration() {
+        let it = "relation = u8, friend = [a(Src) -> Bit, a(Src) -> Bit]";
+        let this = syn::parse_str::<Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        let error = this.unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "friend capabilities overlap for a source type",
+            "{it}"
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.rfind("a(Src)").unwrap(),
+            "{it}"
+        );
+    }
+}

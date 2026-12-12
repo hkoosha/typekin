@@ -721,3 +721,68 @@ mod typekin_friends {
         assert!(initials.is_err());
     }
 }
+
+/// `typekin` friends of a source whose field code outside it can write.
+#[cfg(test)]
+mod visible_field_sources {
+    use super::*;
+
+    #[test]
+    fn publish_every_length_and_character() {
+        let length = OpenWord::TEXT_LENGTH;
+        let chars = OpenWord::TEXT_CHARS;
+
+        assert_eq!(length, (0, usize::MAX as u64));
+        assert_eq!(chars, &[(0, 0x10_FFFF)]);
+    }
+
+    #[test]
+    fn publish_no_literal_domain() {
+        let values = OpenHue::TEXT_VALUES;
+
+        assert_eq!(values, None);
+    }
+
+    #[test]
+    #[should_panic(expected = "Sentence: friend value rejected by len, chars")]
+    fn of_validates_a_written_value() {
+        let word = written_word("THIS IS NOT VALID!");
+
+        let _ = Sentence::of(word);
+    }
+
+    #[test]
+    fn try_of_rejects_a_written_value() {
+        let word = written_word("THIS IS NOT VALID!");
+
+        let sentence = Sentence::try_of(word);
+
+        assert!(sentence.is_err());
+    }
+
+    #[test]
+    fn try_of_rejects_a_written_literal_against_constraints() {
+        let hue = written_hue("THIS IS NOT VALID!");
+
+        let sentence = Sentence::try_of(hue);
+
+        assert!(sentence.is_err());
+    }
+
+    #[test]
+    #[should_panic(expected = "Paint: friend value not in")]
+    fn of_validates_a_written_literal() {
+        let hue = written_hue("purple");
+
+        let _ = Paint::of(hue);
+    }
+
+    #[test]
+    fn try_of_rejects_a_written_literal() {
+        let hue = written_hue("purple");
+
+        let paint = Paint::try_of(hue);
+
+        assert!(paint.is_err());
+    }
+}

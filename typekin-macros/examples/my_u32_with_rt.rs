@@ -1,22 +1,10 @@
-#![feature(const_cmp)]
-#![feature(const_trait_impl)]
-#![feature(const_ops)]
-#![feature(const_convert)]
-#![feature(const_clone)]
-#![feature(const_destruct)]
-#![feature(derive_const)]
-#![feature(step_trait)]
-
 #[typekin::integral(
-    konst = nightly,
-    with = [nightly, rt],
-    profile = step,
-    friend = MyFriend::my_conv(MyFriend) -> [],
+    with = rt,
+    friend = MyFriend::my_conv(MyFriend) -> Make,
 )]
 pub struct MyU32WithRt(u32);
 
-#[derive(Copy)]
-#[derive_const(Clone)]
+#[derive(Copy, Clone)]
 pub struct MyFriend(u32);
 
 impl MyFriend {
@@ -29,11 +17,12 @@ fn main() {
     let lhs = 0b1101u32;
     let rhs = 0b0110u32;
 
-    let lhs = MyU32::of(lhs);
-    let rhs = MyU32::of(rhs);
+    let lhs = MyU32WithRt::of(lhs);
+    let rhs = MyU32WithRt::of(rhs);
 
-    let range = (MyU32::make(1)..MyU32::make(4))
-        .map(MyU32::raw)
+    let range = (1..4)
+        .map(MyU32WithRt::make)
+        .map(MyU32WithRt::raw)
         .collect::<Vec<_>>();
     assert_eq!(
         range,

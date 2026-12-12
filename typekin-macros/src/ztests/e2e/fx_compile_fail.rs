@@ -25,13 +25,18 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &FORBIDDEN_DEFAULT_UNSAFE,
             &FORBIDDEN_PROVEN_UNSAFE,
             &FORBIDDEN_BITFLAG_UNSAFE,
+            &BITFLAG_VARIANT_OUTSIDE_DOMAIN,
+            &BITFLAG_PRIVATE_VALUE,
             &FRIEND_DIRECTION,
             &LOSSY_INTEGRAL_FRIEND,
             &FLOAT_FRIEND_OF_INTEGRAL,
+            &FRIENDS_VALUE_WITHOUT_INTO,
             &NON_COPY_REL_FRIEND,
+            &NON_COPY_GENERIC_REL_FRIEND,
             &LIFETIME_ESCAPE,
             &LITERAL_SAME_NAMED_TYPE,
             &LITERAL_PATH_OF_ANOTHER_TYPE,
+            &LITERAL_EXPORT_OF_ONE_MACRO,
             &LITERAL_OUTER_GENERICS,
             &LITERAL_OUTSIDE_DOMAIN,
             &LITERAL_FLOAT_OUTSIDE_DOMAIN,
@@ -51,6 +56,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_OVER_BUDGET,
             &WITHIN_VIA_OUTSIDE_DOMAIN,
             &TYPEKIN_FRIEND_UNPUBLISHED,
+            &TYPEKIN_FRIEND_LOSSY,
             &TYPEKIN_TEXT_FRIEND_OWNED_SOURCE,
             &WITHIN_OTHER_CRATE,
             &WITHIN_POINTER_WIDTH,
@@ -69,6 +75,9 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &PACKED_NON_ZERO_UNPROVEN,
             &PACKED_NON_CONST_FIELD,
             &PACKED_PACKED_FIELD_NARROW,
+            &PACKED_PLAIN_ENUM_FIELD,
+            &PACKED_FLOAT_WRAPPER_FIELD,
+            &PACKED_ALIASED_PRIMITIVE_FIELD,
         ]),
     );
 });
@@ -183,13 +192,48 @@ pub enum Flag {
 };
 
 // -------------------------------------------------------------------------
+// Bitflags
+
+/// A `const _` evaluates each variant's constant on the value type.
+pub(crate) const BITFLAG_VARIANT_OUTSIDE_DOMAIN: Rejection = Rejection {
+    name: "bitflag_rejects_a_variant_outside_the_nested_domain",
+    expected: "FlagValue: value not in 0..=3",
+    source: r#"
+#[typekin::bitflag(repr = u8, integral = [domain = 0..=3])]
+pub enum Flag {
+    A = 1,
+    B = 2,
+    C = 4,
+}
+"#,
+};
+
+/// The value type takes the enum's visibility.
+pub(crate) const BITFLAG_PRIVATE_VALUE: Rejection = Rejection {
+    name: "bitflag_value_type_of_a_private_enum_is_private",
+    expected: "struct import `FlagValue` is private",
+    source: r#"
+mod flags {
+    #[typekin::bitflag(repr = u8)]
+    enum Flag {
+        A = 1,
+    }
+}
+
+pub fn raw() -> u8 {
+    return flags::FlagValue::A.raw();
+}
+"#,
+};
+
+// -------------------------------------------------------------------------
 // Friends
 
 /// `of` is bounded by the generated, private `Make` protocol, which no
 /// in-crate assertion can name.
 pub(crate) const FRIEND_DIRECTION: Rejection = Rejection {
     name: "friend_construction_cannot_change_direction",
-    expected: "the trait bound `Mark<Inbound>: __mark::_::Make<Outbound>` is not satisfied",
+    expected: "the trait bound `Mark<Inbound>: __mark::_::__Make<Outbound>` is not satisfied",
     source: r#"
 #[typekin::integral(
     profile = [circular, point],
@@ -248,6 +292,27 @@ pub struct Count(u64);
 "#,
 };
 
+/// A standalone `friends` relation converts into `value` with `Into`: a
+/// pair without it is reported at `value`.
+pub(crate) const FRIENDS_VALUE_WITHOUT_INTO: Rejection = Rejection {
+    name: "friends_reports_a_value_without_into_at_the_key",
+    expected: "the trait bound `u16: From<u32>` is not satisfied",
+    source: r#"
+#[typekin::friends(
+    relation = u32,
+    value = u16,
+    scope = gauge_protocol,
+)]
+pub struct Gauge(u16);
+
+impl Gauge {
+    pub fn of_parts(reading: u16) -> Self {
+        return Self(reading);
+    }
+}
+"#,
+};
+
 /// Comparisons take a `Rel` friend by value from a reference: the impl for
 /// each friend bounds it on `Copy`, which a friend without `Copy` fails
 /// (ADR 0020).
@@ -263,6 +328,24 @@ pub const fn source_raw(source: Source) -> u16 {
 
 #[typekin::integral(friend = source_raw(Source) -> Rel)]
 pub struct Score(u16);
+"#,
+};
+
+/// A `Rel` friend's `Copy` is asserted at its declaration, so a friend
+/// without it fails even where no `==` uses it: on a generic wrapper, the
+/// comparison impls' `Copy` bound alone would wait for a use.
+pub(crate) const NON_COPY_GENERIC_REL_FRIEND: Rejection = Rejection {
+    name: "integral_rejects_a_generic_non_copy_rel_friend",
+    expected: "Source<T>: Copy` is not satisfied",
+    source: r#"
+pub struct Source<T>(pub u16, pub ::core::marker::PhantomData<T>);
+
+pub const fn source_raw<T>(source: Source<T>) -> u16 {
+    return source.0;
+}
+
+#[typekin::integral(friend = source_raw(Source<T>) -> Rel)]
+pub struct Score<T>(u16);
 "#,
 };
 
@@ -329,6 +412,24 @@ pub struct Port(u16);
 "#,
 };
 
+pub(crate) const LITERAL_EXPORT_OF_ONE_MACRO: Rejection = Rejection {
+    name: "literal_export_of_one_macro_needs_lit_path",
+    expected: "already exports its literal macro",
+    source: r#"
+macro_rules! port_module {
+    ($module:ident) => {
+        pub mod $module {
+            #[typekin::integral(domain = 1..)]
+            pub struct Port(u16);
+        }
+    };
+}
+
+port_module!(first);
+port_module!(second);
+"#,
+};
+
 pub(crate) const LITERAL_OUTER_GENERICS: Rejection = Rejection {
     name: "literal_item_form_rejects_outer_generic_parameters",
     expected: "can't use generic parameters from outer item",
@@ -337,7 +438,7 @@ pub(crate) const LITERAL_OUTER_GENERICS: Rejection = Rejection {
 pub struct Tagged<D>(u32);
 
 pub fn unused<D>() -> Tagged<D> {
-    return tagged!([D] 5);
+    return tagged!([D]: 5);
 }
 "#,
 };
@@ -598,10 +699,11 @@ pub struct Positive(u16);
 "#,
 };
 
-/// A `typekin` friend that is no typekin type has no published domain.
+/// A `typekin` friend that is no typekin type has no published domain and
+/// no `raw`.
 pub(crate) const TYPEKIN_FRIEND_UNPUBLISHED: Rejection = Rejection {
     name: "typekin_friend_needs_the_source_constants",
-    expected: "named `WITHIN_",
+    expected: "not found in `typekin_friend_needs_the_source_constants::Plain`",
     source: r#"
 pub struct Plain(u8);
 
@@ -613,6 +715,23 @@ impl From<Plain> for u16 {
 
 #[typekin::integral(domain = ..=255, friend = typekin _(Plain) -> Make)]
 pub struct Byte(u16);
+"#,
+};
+
+/// A `typekin` friend that compares must convert exactly: a source value
+/// outside the target's raw type fails its implied-check constant.
+pub(crate) const TYPEKIN_FRIEND_LOSSY: Rejection = Rejection {
+    name: "typekin_friend_rel_rejects_a_wider_source",
+    expected: "Wide -> Narrow is lossy: value outside u8: 256",
+    source: r#"
+#[typekin::integral(domain = ..=300)]
+pub struct Wide(u16);
+
+#[typekin::integral(
+    domain = ..=100,
+    friend = typekin _(Wide) -> [Make, Rel],
+)]
+pub struct Narrow(u8);
 "#,
 };
 
@@ -660,7 +779,7 @@ pub struct Small(u32);
 /// values cannot be invalid; the others go through `try_of`.
 pub(crate) const WITHIN_OF_UNDER_CHECKED: Rejection = Rejection {
     name: "checked_of_takes_only_within_friends",
-    expected: "the trait bound `checked_of_takes_only_within_friends::Raw: __whole::_::Within` is not satisfied",
+    expected: "the trait bound `checked_of_takes_only_within_friends::Raw: __Within` is not satisfied",
     source: r#"
 #[derive(Clone, Copy)]
 pub struct Raw(pub u8);
@@ -811,7 +930,7 @@ pub struct Percent(u8);
 /// `Rescale` grants no `Make`: `of` would cast the source, not scale it.
 pub(crate) const RESCALE_GRANTS_NO_MAKE: Rejection = Rejection {
     name: "rescale_friend_takes_no_of",
-    expected: "the trait bound `u64: rescale_friend_takes_no_of::__percent::_::Make` is not satisfied",
+    expected: "the trait bound `u64: rescale_friend_takes_no_of::__percent::_::__Make` is not satisfied",
     source: r#"
 #[typekin::integral(domain = ..=100, friend = _(u64) -> Rescale)]
 pub struct Percent(u8);
@@ -1033,6 +1152,57 @@ pub struct Inner {
 pub struct Outer {
     #[bits(0..12)]
     pub inner: Inner,
+}
+"#,
+};
+
+/// A field type that is no typekin integer type: rustc reports the items it
+/// lacks at the field.
+pub(crate) const PACKED_PLAIN_ENUM_FIELD: Rejection = Rejection {
+    name: "packed_reports_a_plain_enum_field_at_the_field",
+    expected: "found for enum `packed_reports_a_plain_enum_field_at_the_field::Mode` in the current scope",
+    source: r#"
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Mode {
+    Off,
+    On,
+}
+
+#[typekin::packed(repr = u8)]
+pub struct Record {
+    #[bits(0..2)]
+    pub mode: Mode,
+}
+"#,
+};
+
+pub(crate) const PACKED_FLOAT_WRAPPER_FIELD: Rejection = Rejection {
+    name: "packed_reports_a_float_wrapper_field_at_the_field",
+    expected: "found for struct `__ratio::Ratio` in the current scope",
+    source: r#"
+#[typekin::float]
+pub struct Ratio(f32);
+
+#[typekin::packed(repr = u32, without = [eq, hash])]
+pub struct Record {
+    #[bits(0..32)]
+    pub ratio: Ratio,
+}
+"#,
+};
+
+/// An alias names no primitive to typekin: the field is a wrapper field,
+/// and `u8` lacks a wrapper's items.
+pub(crate) const PACKED_ALIASED_PRIMITIVE_FIELD: Rejection = Rejection {
+    name: "packed_reports_an_aliased_primitive_field_at_the_field",
+    expected: "found for type `u8` in the current scope",
+    source: r#"
+pub type Byte = u8;
+
+#[typekin::packed(repr = u16)]
+pub struct Record {
+    #[bits(0..8)]
+    pub byte: Byte,
 }
 "#,
 };

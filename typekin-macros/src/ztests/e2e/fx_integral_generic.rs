@@ -6,13 +6,13 @@ use crate::*;
 
 pub(crate) struct NotTraits;
 
-#[typekin::integral(with = [display, serde])]
+#[typekin::integral(with = [display, serde, primitive_left])]
 pub(crate) struct Tagged<T: ?Sized = NotTraits>(u32);
 
 #[typekin::integral]
 pub(crate) struct Untagged(u32);
 
-#[typekin::integral(with = [display, serde])]
+#[typekin::integral(with = [display, serde, primitive_left])]
 pub(crate) struct Mixed<
     'de,
     T,

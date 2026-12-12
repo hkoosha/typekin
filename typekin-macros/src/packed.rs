@@ -13,8 +13,6 @@
 //! `Within` source items) comes from `integral::maker::ekran_with`, validated by one
 //! generated callback.
 
-use std::collections::BTreeSet;
-
 use proc_macro2::{
     Ident,
     Literal,
@@ -23,8 +21,8 @@ use proc_macro2::{
 };
 use quote::{
     ToTokens,
-    format_ident,
     quote,
+    quote_spanned,
 };
 use syn::ext::IdentExt as _;
 use syn::parse::{
@@ -42,6 +40,7 @@ use syn::{
     Meta,
     Token,
     Type,
+    TypePath,
     Visibility,
     parse_quote,
 };
@@ -94,6 +93,7 @@ use crate::zmachinery::zz_lib::{
     reject_generics,
 };
 use crate::zmachinery::zz_names::{
+    ItemName,
     NameKey,
     Names,
     ResolvedNames,
@@ -139,6 +139,13 @@ const ITEM_ATTRS: [(ItemAttr, PackedFlag); 6] = [
 
 /// The field type that takes one bit.
 const BOOL: &str = "bool";
+
+/// The modules a primitive's path may name it through: `core::primitive::u8`.
+const PRIMITIVE_ROOTS: [&str; 2] = [
+    "core",
+    "std",
+];
+const PRIMITIVE_MODULE: &str = "primitive";
 
 /// Field types rejected by name: floats and text.
 const FLOATS: [&str; 2] = [
@@ -201,7 +208,8 @@ pub(crate) fn ekran(
     let declared = envelope.declared().clone();
     let beside = envelope.beside();
     if maker.cfg.flags.has(PackedFlag::ValuesStruct) {
-        envelope.export(declared.clone(), maker.names.get(PackedName::Values));
+        envelope
+            .export(declared.clone(), maker.names.item(PackedName::Values))?;
     }
     let attributes = maker.attributes();
     let storage = maker.storage.field_type();
@@ -209,7 +217,7 @@ pub(crate) fn ekran(
     item.semi_token = Some(Default::default());
     let (implementation, error_names) = maker.ekran(&beside)?;
     for name in error_names {
-        envelope.export(declared.clone(), name);
+        envelope.export(declared.clone(), name)?;
     }
 
     return Ok(envelope.finish(attributes, item, implementation));
@@ -290,10 +298,7 @@ impl Window {
 
     /// `bit 9` or `bits 10..16`, for diagnostics.
     fn text(self) -> String {
-        return match self.single {
-            true => format!("bit {}", self.lo),
-            false => format!("bits {}..{}", self.lo, self.hi),
-        };
+        return window_text(self.single, self.lo.into(), self.hi.into());
     }
 
     /// `verb` after [`Self::text`]: `exceeds` after one bit, else `exceed`.
@@ -301,11 +306,32 @@ impl Window {
         self,
         verb: &str,
     ) -> String {
-        return match self.single {
-            true => format!("{verb}s"),
-            false => verb.to_string(),
-        };
+        return agree(self.single, verb);
     }
+}
+
+/// `bit 9` or `bits 10..16`: bits `lo..hi`, written `#[bit(..)]` when
+/// `single`.
+fn window_text(
+    single: bool,
+    lo: u128,
+    hi: u128,
+) -> String {
+    return match single {
+        true => format!("bit {lo}"),
+        false => format!("bits {lo}..{hi}"),
+    };
+}
+
+/// `verb` after [`window_text`]: `exceeds` after one bit, else `exceed`.
+fn agree(
+    single: bool,
+    verb: &str,
+) -> String {
+    return match single {
+        true => format!("{verb}s"),
+        false => verb.to_string(),
+    };
 }
 
 /// The low `bits` bits set.
@@ -455,42 +481,50 @@ fn window_in(
         false => parse_range.parse2(list.tokens.clone()),
     };
     let (lo, end, written) = parsed.map_err(|_| list.errorful(only))?;
-    let Some(hi) = end.filter(|hi| lo < *hi)
-    else {
+    if lo >= end {
         return list.fail(format!("bits {written} are empty"));
-    };
-    let window = Window { lo, hi, single };
+    }
     let bits = repr_bits(repr);
-    if hi > bits {
+    if end > u128::from(bits) {
         return list.fail(format!(
             "{} {} `{}` ({bits} bits)",
-            window.text(),
-            window.agree("exceed"),
+            window_text(single, lo, end),
+            agree(single, "exceed"),
             repr.name(),
         ));
     }
-    return Ok(window);
+    // Both ends are at most 128, the widest `repr`.
+    let [
+        lo,
+        hi,
+    ] = [
+        lo,
+        end,
+    ]
+    .map(|it| it as u32);
+    return Ok(Window { lo, hi, single });
 }
 
-/// `N`: the bit and its end.
-fn parse_bit(input: ParseStream) -> syn::Result<(u32, Option<u32>, String)> {
-    let bit = input.parse::<LitInt>()?.base10_parse::<u32>()?;
-    return Ok((bit, bit.checked_add(1), bit.to_string()));
+/// `N`: the bit and its end, which may lie past every `repr`.
+fn parse_bit(input: ParseStream) -> syn::Result<(u128, u128, String)> {
+    let bit = input.parse::<LitInt>()?.base10_parse::<u64>()?;
+    let bit = u128::from(bit);
+    return Ok((bit, bit + 1, bit.to_string()));
 }
 
 /// `LO..HI` or `LO..=HI`: the start, the exclusive end, and the range as
 /// written.
-fn parse_range(input: ParseStream) -> syn::Result<(u32, Option<u32>, String)> {
-    let lo = input.parse::<LitInt>()?.base10_parse::<u32>()?;
+fn parse_range(input: ParseStream) -> syn::Result<(u128, u128, String)> {
+    let lo = u128::from(input.parse::<LitInt>()?.base10_parse::<u64>()?);
     let inclusive = input.peek(Token![..=]);
     match inclusive {
         true => input.parse::<Token![..=]>().map(|_| ())?,
         false => input.parse::<Token![..]>().map(|_| ())?,
     }
-    let hi = input.parse::<LitInt>()?.base10_parse::<u32>()?;
+    let hi = u128::from(input.parse::<LitInt>()?.base10_parse::<u64>()?);
     return Ok(match inclusive {
-        true => (lo, hi.checked_add(1), format!("{lo}..={hi}")),
-        false => (lo, Some(hi), format!("{lo}..{hi}")),
+        true => (lo, hi + 1, format!("{lo}..={hi}")),
+        false => (lo, hi, format!("{lo}..{hi}")),
     });
 }
 
@@ -499,20 +533,43 @@ fn repr_bits(repr: N) -> u32 {
     return repr.bits_for_pointer_width(Width::W64) as u32;
 }
 
+/// The primitive a field type names: a lone identifier, or one under
+/// `core::primitive` or `std::primitive`.
+fn primitive_name(path: &TypePath) -> Option<&Ident> {
+    if path.qself.is_some() {
+        return None;
+    }
+    if let Some(name) = path.path.get_ident() {
+        return Some(name);
+    }
+    let segments = &path.path.segments;
+    if segments.len() != 3 || segments.iter().any(|it| !it.arguments.is_none())
+    {
+        return None;
+    }
+    let root = &segments[0].ident;
+    if !PRIMITIVE_ROOTS.iter().any(|it| root == it)
+        || segments[1].ident != PRIMITIVE_MODULE
+    {
+        return None;
+    }
+    return Some(&segments[2].ident);
+}
+
 /// The field type's encoding; `bool` and primitives must fill their window.
 fn shape_of(
     ty: &Type,
     window: Window,
     span: Span,
 ) -> syn::Result<Shape> {
-    let Type::Path(path) = ty
+    let Type::Path(path) = crate::zmachinery::zz_lib::peeled(ty)
     else {
         return ty.fail(
             "packed fields are `bool`, fixed-width primitive integers, or \
             typekin integer types",
         );
     };
-    let Some(name) = path.path.get_ident().filter(|_| path.qself.is_none())
+    let Some(name) = primitive_name(path)
     else {
         return Ok(Shape::Wrapper);
     };
@@ -555,8 +612,8 @@ struct Maker {
     cfg: Box<Cfg>,
     ty: Ident,
     repr: N,
-    /// The repr's identifier: `u32`.
-    el: Ident,
+    /// The repr, as generated code names it: `::core::primitive::u32`.
+    el: N,
     fields: Vec<Field>,
     names: ResolvedNames<PackedName>,
     /// The integral names the field types publish.
@@ -584,9 +641,8 @@ impl Maker {
         if let Some(name) = &cfg.value_name {
             names.choose(PackedName::Values, name.clone());
         }
-        let names = names.resolve(owner, BTreeSet::new());
-        let integral = Names::<IntegralName>::default()
-            .resolve(ty.clone(), BTreeSet::new());
+        let names = names.resolve(owner);
+        let integral = Names::<IntegralName>::default().resolve(ty.clone());
         let non_zero = cfg.flags.has(PackedFlag::NonZero);
         if non_zero
             && fields.iter().all(|it| !matches!(it.shape, Shape::Wrapper))
@@ -604,7 +660,7 @@ impl Maker {
                 || int.helper_konst(),
         );
         let this = Self {
-            el: format_ident!("{}", repr.name()),
+            el: repr,
             storage: StoragePlan::new(repr, non_zero, false),
             cfg,
             ty,
@@ -664,7 +720,7 @@ impl Maker {
     fn ekran(
         self,
         visibility: &Visibility,
-    ) -> syn::Result<(TokenStream, Vec<Ident>)> {
+    ) -> syn::Result<(TokenStream, Vec<ItemName>)> {
         let values = self.ekran_values(visibility);
         let validator = self.ekran_validator();
         let accessors = self.ekran_accessors();
@@ -672,7 +728,6 @@ impl Maker {
         let proofs = self.ekran_proofs();
         let core = integral::maker::ekran_with(
             self.ty,
-            self.el,
             self.int,
             self.storage,
             visibility,
@@ -727,6 +782,28 @@ impl Maker {
         return quote! { ((#raw >> #lo) & #ones) };
     }
 
+    /// `<Type>::item` of a wrapper field, spanned at the field's type: a
+    /// type that publishes no such item (a plain enum, a float wrapper, an
+    /// alias of a primitive) fails at the field, not at the attribute.
+    fn field_item(
+        field: &Field,
+        mut item: Ident,
+    ) -> TokenStream {
+        let ty = &field.ty;
+        let span = ty.span();
+        item.set_span(item.span().located_at(span));
+        return quote_spanned! {span=> <#ty>::#item };
+    }
+
+    /// [`Self::field_item`] for an item the integral names table names.
+    fn published(
+        &self,
+        field: &Field,
+        key: IntegralName,
+    ) -> TokenStream {
+        return Self::field_item(field, self.integral.get(key));
+    }
+
     /// A wrapper field's raw value from its bits of `raw`, as its
     /// constructors take it: sign-extended when its raw type is signed.
     fn wrapper_raw(
@@ -736,11 +813,10 @@ impl Maker {
     ) -> TokenStream {
         let bits = self.bits(field, raw);
         let pad = Self::amount(repr_bits(self.repr) - field.window.width());
-        let signed = format_ident!("{}", self.repr.signed().name());
-        let ty = &field.ty;
-        let raw_type = self.integral.get(IntegralName::WithinRaw);
+        let signed = self.repr.signed();
+        let raw_type = self.published(field, IntegralName::WithinRaw);
         return quote! {
-            if <#ty>::#raw_type.0 {
+            if #raw_type.0 {
                 (((#bits << #pad) as #signed) >> #pad) as _
             }
             else {
@@ -762,22 +838,21 @@ impl Maker {
         return match field.shape {
             Shape::Bool => quote! { ((#value as #el) << #lo) },
             Shape::Primitive(primitive) => {
-                let unsigned = format_ident!("{}", primitive.unsigned().name());
+                let unsigned = primitive.unsigned();
                 quote! { ((#value as #unsigned as #el) << #lo) }
             }
             Shape::Wrapper => {
-                let ty = &field.ty;
-                let raw = self.integral.get(IntegralName::RawFn);
-                let raw_type = self.integral.get(IntegralName::WithinRaw);
+                let raw = self.published(field, IntegralName::RawFn);
+                let raw_type = self.published(field, IntegralName::WithinRaw);
                 let ones = Self::mask(ones(field.window.width()));
                 quote! {
                     ({
-                        let bits = <#ty>::#raw(#value) as #el;
-                        if <#ty>::#raw_type.0 {
-                            bits & #ones
+                        let __bits = #raw(#value) as #el;
+                        if #raw_type.0 {
+                            __bits & #ones
                         }
                         else {
-                            bits
+                            __bits
                         }
                     } << #lo)
                 }
@@ -793,12 +868,12 @@ impl Maker {
             .int
             .messages(&self.ty, Num::Int(self.repr))
             .panic(Failure::Zero);
-        let storage = self.storage.storage_expression(quote! { raw }, &zero);
+        let storage = self.storage.storage_expression(quote! { __raw }, &zero);
         let violated = "typekin packed record invariant violated";
         return crate::zmachinery::zz_lib::Validation::new(
             None,
             &valid,
-            &quote! { raw },
+            &quote! { __raw },
         )
         .construct(
             crate::zmachinery::zz_lib::Check::DebugOnly(violated),
@@ -867,7 +942,7 @@ impl Maker {
         let el = &self.el;
         let valid = self.names.get(PackedName::ValidFn);
         let konst = &self.valid_konst;
-        let raw = quote! { raw };
+        let raw = quote! { __raw };
         let claimed = self.fields.iter().fold(0, |it, field| {
             return it | field.window.mask();
         });
@@ -875,7 +950,7 @@ impl Maker {
         let gaps = (unclaimed != 0).then(|| {
             let unclaimed = Self::mask(unclaimed);
             quote! {
-                if raw & #unclaimed != 0 {
+                if __raw & #unclaimed != 0 {
                     return false;
                 }
             }
@@ -885,10 +960,13 @@ impl Maker {
             .iter()
             .filter(|it| matches!(it.shape, Shape::Wrapper))
             .map(|field| {
-                let ty = &field.ty;
+                let try_make = Self::field_item(
+                    field,
+                    Ident::new("try_make", Span::call_site()),
+                );
                 let value = self.wrapper_raw(field, &raw);
                 return quote! {
-                    if <#ty>::try_make(#value).is_err() {
+                    if #try_make(#value).is_err() {
                         return false;
                     }
                 };
@@ -896,7 +974,7 @@ impl Maker {
         return quote! {
             #[must_use]
             #[inline(always)]
-            #konst fn #valid(raw: #el) -> bool {
+            #konst fn #valid(__raw: #el) -> ::core::primitive::bool {
                 #gaps
                 #(#checks)*
                 return true;
@@ -954,7 +1032,7 @@ impl Maker {
         let fields = self.names.get(PackedName::FieldsFn);
         let parts = self.fields.iter().map(|field| {
             let name = &field.name;
-            return self.encode(field, &quote! { values.#name });
+            return self.encode(field, &quote! { __values.#name });
         });
         let names = self.fields.iter().map(|it| &it.name);
         let construct = self.construct();
@@ -967,8 +1045,8 @@ impl Maker {
             #[must_use]
             #[inline(always)]
             #track_write
-            pub #konst fn #make(values: #values) -> Self {
-                let raw: #el = #(#parts)|*;
+            pub #konst fn #make(__values: #values) -> Self {
+                let __raw: #el = #(#parts)|*;
                 #construct
             }
 
@@ -999,16 +1077,16 @@ impl Maker {
         let el = &self.el;
         let konst = &self.konst;
         let self_raw = self.storage.extract(quote! { self.0 });
-        let raw = quote! { raw };
+        let raw = quote! { __raw };
         let lo = Self::amount(field.window.lo);
         let body = match field.shape {
-            Shape::Bool => quote! { return ((raw >> #lo) & 1) != 0; },
-            Shape::Primitive(_) => quote! { return (raw >> #lo) as #ty; },
+            Shape::Bool => quote! { return ((__raw >> #lo) & 1) != 0; },
+            Shape::Primitive(_) => quote! { return (__raw >> #lo) as #ty; },
             Shape::Wrapper => {
                 let value = self.wrapper_raw(field, &raw);
-                let read = self.integral.get(IntegralName::WithinReadFn);
+                let read = self.published(field, IntegralName::WithinReadFn);
                 let value = crate::zmachinery::zz_lib::fail_on_none(
-                    quote! { <#ty>::#read(#value) },
+                    quote! { #read(#value) },
                     "typekin packed field invariant violated",
                 );
                 quote! { return #value; }
@@ -1021,7 +1099,7 @@ impl Maker {
             #[inline(always)]
             #track_caller
             #vis #konst fn #name(self) -> #ty {
-                let raw: #el = #self_raw;
+                let __raw: #el = #self_raw;
                 #body
             }
         };
@@ -1055,7 +1133,7 @@ impl Maker {
             #[inline(always)]
             #track_caller
             #vis #konst fn #setter(self, #name: #ty) -> Self {
-                let raw: #el = (#self_raw & #kept) | #value;
+                let __raw: #el = (#self_raw & #kept) | #value;
                 #construct
             }
         };
@@ -1080,9 +1158,9 @@ impl Maker {
                 #track_caller
                 fn fmt(
                     &self,
-                    f: &mut ::core::fmt::Formatter<'_>,
+                    __f: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return f.debug_struct(#text) #(#fields)* .finish();
+                    return __f.debug_struct(#text) #(#fields)* .finish();
                 }
             }
         };
@@ -1126,15 +1204,14 @@ impl Maker {
         &self,
         field: &Field,
     ) -> TokenStream {
-        let ty = &field.ty;
+        let raw_type = self.published(field, IntegralName::WithinRaw);
+        let form = self.published(field, IntegralName::WithinForm);
         let width = field.window.width();
         let w = Self::amount(width);
         let texts = FitTexts::new(self, field);
         let FitTexts {
             head, wide, budget, ..
         } = &texts;
-        let raw_type = self.integral.get(IntegralName::WithinRaw);
-        let form = self.integral.get(IntegralName::WithinForm);
         let half = ones(width - 1) + 1;
         let (signed_min, signed_max) = (
             Literal::u128_suffixed(half),
@@ -1144,29 +1221,29 @@ impl Maker {
         let opaque = self.fit_table(field, &texts);
         return quote! {
             const _: () = {
-                let (signed, bits): (bool, u32) = <#ty>::#raw_type;
-                if bits < #w {
-                    __typekin_within_refute(#wide, (false, bits as u128));
+                let (__signed, __bits): (::core::primitive::bool, ::core::primitive::u32) = #raw_type;
+                if __bits < #w {
+                    __typekin_within_refute(#wide, (false, __bits as ::core::primitive::u128));
                 }
-                if bits > #w {
-                    let (min, max): (__TypekinWithinValue, __TypekinWithinValue) =
-                        if signed {
+                if __bits > #w {
+                    let (__min, __max): (__TypekinWithinValue, __TypekinWithinValue) =
+                        if __signed {
                             ((true, #signed_min), (false, #signed_max))
                         }
                         else {
                             ((false, 0u128), (false, #unsigned_max))
                         };
-                    let window: &[__TypekinWithinPiece] = &[(0, min.0, min.1, max.0, max.1)];
-                    match <#ty>::#form {
-                        ::core::option::Option::Some(source) => {
-                            match __typekin_within_subset(source, (1, window), min, max) {
+                    let __window: &[__TypekinWithinPiece] = &[(0, __min.0, __min.1, __max.0, __max.1)];
+                    match #form {
+                        ::core::option::Option::Some(__source) => {
+                            match __typekin_within_subset(__source, (1, __window), __min, __max) {
                                 __TypekinWithin::Proven => {}
-                                __TypekinWithin::Range(negative, magnitude)
-                                | __TypekinWithin::Domain(negative, magnitude) => {
-                                    __typekin_within_refute(#head, (negative, magnitude))
+                                __TypekinWithin::Range(__negative, __magnitude)
+                                | __TypekinWithin::Domain(__negative, __magnitude) => {
+                                    __typekin_within_refute(#head, (__negative, __magnitude))
                                 }
-                                __TypekinWithin::Budget(needed) => {
-                                    __typekin_within_refute(#budget, (false, needed))
+                                __TypekinWithin::Budget(__needed) => {
+                                    __typekin_within_refute(#budget, (false, __needed))
                                 }
                             }
                         }
@@ -1184,43 +1261,42 @@ impl Maker {
         field: &Field,
         texts: &FitTexts,
     ) -> TokenStream {
-        let ty = &field.ty;
         let width = field.window.width();
-        let why = self.integral.get(IntegralName::WithinNoForm);
+        let why = self.published(field, IntegralName::WithinNoForm);
         let FitTexts { head, cannot, .. } = texts;
-        let explain = quote! { __typekin_within_explain(#cannot, <#ty>::#why) };
+        let explain = quote! { __typekin_within_explain(#cannot, #why) };
         if width >= 8 {
             return explain;
         }
 
-        let table = self.integral.get(IntegralName::WithinTable);
+        let table = self.published(field, IntegralName::WithinTable);
         let half = 1i16 << (width - 1);
         let (signed_min, signed_max) = (-half, half - 1);
         let unsigned_max = (1i16 << width) - 1;
         return quote! {
-            match <#ty>::#table {
-                ::core::option::Option::Some(table) => {
-                    let (lo, hi): (i16, i16) = if signed {
+            match #table {
+                ::core::option::Option::Some(__table) => {
+                    let (lo, hi): (::core::primitive::i16, ::core::primitive::i16) = if __signed {
                         (#signed_min, #signed_max)
                     }
                     else {
                         (0, #unsigned_max)
                     };
-                    let mut index = 0usize;
-                    while index < 256 {
-                        let value: i16 = if signed {
-                            index as i16 - 128
+                    let mut __index = 0usize;
+                    while __index < 256 {
+                        let __value: ::core::primitive::i16 = if __signed {
+                            __index as ::core::primitive::i16 - 128
                         }
                         else {
-                            index as i16
+                            __index as ::core::primitive::i16
                         };
-                        if table[index] && (value < lo || value > hi) {
+                        if __table[__index] && (__value < lo || __value > hi) {
                             __typekin_within_refute(
                                 #head,
-                                (value < 0, value.unsigned_abs() as u128),
+                                (__value < 0, __value.unsigned_abs() as ::core::primitive::u128),
                             );
                         }
-                        index += 1;
+                        __index += 1;
                     }
                 }
                 ::core::option::Option::None => #explain,
@@ -1235,29 +1311,28 @@ impl Maker {
             return None;
         }
 
-        let raw_type = self.integral.get(IntegralName::WithinRaw);
-        let form = self.integral.get(IntegralName::WithinForm);
-        let table = self.integral.get(IntegralName::WithinTable);
         let excludes = self
             .fields
             .iter()
             .filter(|it| matches!(it.shape, Shape::Wrapper))
             .map(|field| {
-                let ty = &field.ty;
+                let raw_type = self.published(field, IntegralName::WithinRaw);
+                let form = self.published(field, IntegralName::WithinForm);
+                let table = self.published(field, IntegralName::WithinTable);
                 return quote! {
-                    match <#ty>::#form {
-                        ::core::option::Option::Some(form) => ::core::matches!(
+                    match #form {
+                        ::core::option::Option::Some(__form) => ::core::matches!(
                             __typekin_within_subset(
                                 (1, &[(0, false, 0, false, 0)]),
-                                form,
+                                __form,
                                 (false, 0),
                                 (false, 0),
                             ),
                             __TypekinWithin::Domain(..)
                         ),
-                        ::core::option::Option::None => match <#ty>::#table {
-                            ::core::option::Option::Some(table) => {
-                                !table[if <#ty>::#raw_type.0 { 128 } else { 0 }]
+                        ::core::option::Option::None => match #table {
+                            ::core::option::Option::Some(__table) => {
+                                !__table[if #raw_type.0 { 128 } else { 0 }]
                             }
                             ::core::option::Option::None => false,
                         },
@@ -1410,6 +1485,14 @@ impl Parse for Cfg {
             && !this.flags.has(PackedFlag::Eq)
         {
             return span.fail("`ord` needs `eq`");
+        }
+        if let Some(name) = &this.value_name
+            && !this.flags.has(PackedFlag::ValuesStruct)
+        {
+            return name.fail(
+                "`value_name` names the values struct, which `without = \
+                values_struct` removes",
+            );
         }
         return Ok(this);
     }

@@ -1,0 +1,31 @@
+//! The closure proofs against the code `Maker::compute` emits: every
+//! operator of `u8` and `i8` wrappers under each arithmetic profile, over
+//! every operand pair, in a build whose `debug_assert!`s run and whose
+//! arithmetic wraps.
+
+use crate::fx_proof_sweep::*;
+use crate::*;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn operations_on_valid_operands_build_valid_results() {
+        let checked = test_asserted(
+            &PROOF_SWEEP,
+            &cases(&[
+                &SWEEP,
+                &SWEEP_CONTROL,
+                &SWEEP_INT,
+                &SWEEP_WRAPPING,
+                &SWEEP_SEQUENTIAL,
+                &SWEEP_CIRCULAR,
+                &SWEEP_DELTA,
+                &SWEEP_SATURATING,
+            ]),
+        );
+
+        assert_compiles(&checked, &SWEEP_CONTROL);
+    }
+}

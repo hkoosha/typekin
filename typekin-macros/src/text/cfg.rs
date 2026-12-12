@@ -169,10 +169,10 @@ impl TextCallback {
             None => quote! { #path(#value) },
             Some(_) => quote! {
                 {
-                    let result = #path(#value);
-                    let admitted = ::core::result::Result::is_ok(&result);
-                    ::core::mem::forget(result);
-                    admitted
+                    let __result = #path(#value);
+                    let __admitted = ::core::result::Result::is_ok(&__result);
+                    ::core::mem::forget(__result);
+                    __admitted
                 }
             },
         };
@@ -333,16 +333,10 @@ impl Cfg {
 
         for friend in zz::one_or_list::<Friend>(input)? {
             TEXT.check(&friend)?;
-            if friend.capabilities.is_empty() {
-                return friend.ty.path().fail(
-                    "a text friend without capabilities generates nothing; \
-                    declare `conversion(Type) -> Make`",
-                );
-            }
             let has_make = friend.has(Capability::Make);
 
             if has_make && friend.conv.is_none() && friend.typekin.is_none() {
-                return input.span().fail(
+                return friend.ty.path().fail(
                     "text Make friend requires `conversion(Type) -> Make`",
                 );
             }
@@ -651,9 +645,9 @@ impl Parse for Cfg {
 /// A name text generates.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum TextName {
-    /// `TextMake`: the friend protocol's trait.
+    /// `__TextMake`: the friend protocol's trait.
     MakeTrait,
-    /// `Token`: the friend protocol's seal under `with = rt` (ADR 0038).
+    /// `__Token`: the friend protocol's seal under `with = rt` (ADR 0038).
     Token,
     /// `EMPTY`: the empty text a consumed `#[derive(Default)]` builds.
     EmptyConst,
@@ -692,7 +686,7 @@ pub(crate) enum TextName {
     /// `TEXT_OWNER`: the index of a source's owner (`TextOwner`), which a
     /// `&'static str` target checks (ADR 0031).
     SourceOwner,
-    /// `TextOwnerInto`: the private trait that converts a `typekin`
+    /// `__TextOwnerInto`: the private trait that converts a `typekin`
     /// friend's value to this text's owner (ADR 0031).
     OwnerTrait,
 }
@@ -705,8 +699,8 @@ impl NameKey for TextName {
         owner: &Ident,
     ) -> String {
         return match self {
-            Self::MakeTrait => "TextMake".to_string(),
-            Self::Token => "Token".to_string(),
+            Self::MakeTrait => "__TextMake".to_string(),
+            Self::Token => "__Token".to_string(),
             Self::EmptyConst => "EMPTY".to_string(),
             Self::Fn(form, function) => {
                 format!("{}{}", form.prefix(), function.name())
@@ -725,7 +719,7 @@ impl NameKey for TextName {
             Self::LiteralProven => "__typekin_literal_proven".to_string(),
             Self::LiteralProof => format!("__{}Literal", owner.unraw()),
             Self::SourceOwner => "TEXT_OWNER".to_string(),
-            Self::OwnerTrait => "TextOwnerInto".to_string(),
+            Self::OwnerTrait => "__TextOwnerInto".to_string(),
         };
     }
 }

@@ -180,3 +180,12 @@ pub(crate) struct NightlyRecord {
     #[bit(7)]
     pub(crate) flag: bool,
 }
+
+/// Primitive fields named through `core::primitive` and `std::primitive`.
+#[typekin::packed(repr = u16)]
+pub(crate) struct QualifiedPrimitives {
+    #[bits(0..8)]
+    pub(crate) byte: core::primitive::u8,
+    #[bit(8)]
+    pub(crate) flag: ::std::primitive::bool,
+}

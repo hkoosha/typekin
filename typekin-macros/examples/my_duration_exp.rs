@@ -23,117 +23,122 @@ mod __timeout {
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     pub mod timeout_serde {
-        #[doc = r" `value` as a valid duration of the type, else the"]
+        #[doc = r" `__value` as a valid duration of the type, else the"]
         #[doc = r" rejection with its context."]
         #[inline(always)]
-        fn checked<E>(value: &core::time::Duration) -> Result<super::Timeout, E>
+        fn checked<__E>(
+            __value: &core::time::Duration
+        ) -> Result<super::Timeout, __E>
         where
-            E: serde::ser::Error,
+            __E: serde::ser::Error,
         {
-            let value = *value;
-            let secs = core::time::Duration::as_secs(&value);
-            let nanos = core::time::Duration::subsec_nanos(&value);
+            let __value = *__value;
+            let secs = core::time::Duration::as_secs(&__value);
+            let nanos = core::time::Duration::subsec_nanos(&__value);
             if nanos % 1000000 != 0 {
-                return Err(<E as serde::ser::Error>::custom(format_args!(
+                return Err(<__E as serde::ser::Error>::custom(format_args!(
                     "{}{:?}",
-                    "Timeout: duration not a whole number of millis: ", value
+                    "Timeout: duration not a whole number of millis: ", __value
                 )));
             }
-            let count = match u64::checked_mul(secs, 1000) {
-                Some(scaled) => {
-                    match u64::checked_add(scaled, (nanos / 1000000) as u64) {
-                        Some(it) => it,
+            let __count = match u64::checked_mul(secs, 1000) {
+                Some(__scaled) => {
+                    match u64::checked_add(__scaled, (nanos / 1000000) as u64) {
+                        Some(__it) => __it,
                         None => {
-                            return Err(<E as serde::ser::Error>::custom(
+                            return Err(<__E as serde::ser::Error>::custom(
                                 format_args!(
                                     "{}{:?}",
                                     "Timeout: duration longer than u64::MAX millis: ",
-                                    value
+                                    __value
                                 ),
                             ));
                         }
                     }
                 }
                 None => {
-                    return Err(<E as serde::ser::Error>::custom(
+                    return Err(<__E as serde::ser::Error>::custom(
                         format_args!(
                             "{}{:?}",
                             "Timeout: duration longer than u64::MAX millis: ",
-                            value
+                            __value
                         ),
                     ));
                 }
             };
-            if !((count >= 1) & (count <= 300_000)) {
-                return Err(<E as serde::ser::Error>::custom(format_args!(
+            if !((__count >= 1) & (__count <= 300_000)) {
+                return Err(<__E as serde::ser::Error>::custom(format_args!(
                     "{}{}",
-                    "Timeout: millis not in 1..=300_000: ", count
+                    "Timeout: millis not in 1..=300_000: ", __count
                 )));
             }
-            return Ok(super::Timeout(value));
+            return Ok(super::Timeout(__value));
         }
-        #[doc = r" Writes the count of `value`."]
+        #[doc = r" Writes the count of `__value`."]
         #[inline(always)]
-        pub fn serialize<S>(
-            value: &core::time::Duration,
-            serializer: S,
-        ) -> Result<S::Ok, S::Error>
+        pub fn serialize<__S>(
+            __value: &core::time::Duration,
+            __serializer: __S,
+        ) -> Result<__S::Ok, __S::Error>
         where
-            S: serde::Serializer,
+            __S: serde::Serializer,
         {
-            let value = checked::<S::Error>(value)?;
+            let __value = checked::<__S::Error>(__value)?;
             return <super::Timeout as serde::Serialize>::serialize(
-                &value,
-                serializer,
+                &__value,
+                __serializer,
             );
         }
         #[doc = r" Reads a count and validates it."]
         #[inline(always)]
-        pub fn deserialize<'de, D>(
-            deserializer: D
-        ) -> Result<core::time::Duration, D::Error>
+        pub fn deserialize<'__de, __D>(
+            __deserializer: __D
+        ) -> Result<core::time::Duration, __D::Error>
         where
-            D: serde::Deserializer<'de>,
+            __D: serde::Deserializer<'__de>,
         {
-            let value =
-                <super::Timeout as serde::Deserialize<'de>>::deserialize(
-                    deserializer,
+            let __value =
+                <super::Timeout as serde::Deserialize<'__de>>::deserialize(
+                    __deserializer,
                 )?;
-            return Ok(super::Timeout::raw(value));
+            return Ok(super::Timeout::raw(__value));
         }
         #[doc = r" The same format for an `Option<Duration>`."]
         pub mod option {
             #[doc = r" Writes the count of a duration, or none."]
             #[inline(always)]
-            pub fn serialize<S>(
-                value: &Option<core::time::Duration>,
-                serializer: S,
-            ) -> Result<S::Ok, S::Error>
+            pub fn serialize<__S>(
+                __value: &Option<core::time::Duration>,
+                __serializer: __S,
+            ) -> Result<__S::Ok, __S::Error>
             where
-                S: serde::Serializer,
+                __S: serde::Serializer,
             {
-                return match value {
-                    Some(value) => {
-                        let value = super::checked::<S::Error>(value)?;
-                        serde::Serializer::serialize_some(serializer, &value)
+                return match __value {
+                    Some(__value) => {
+                        let __value = super::checked::<__S::Error>(__value)?;
+                        serde::Serializer::serialize_some(
+                            __serializer,
+                            &__value,
+                        )
                     }
-                    None => serde::Serializer::serialize_none(serializer),
+                    None => serde::Serializer::serialize_none(__serializer),
                 };
             }
             #[doc = r" Reads a count and validates it, or none."]
             #[inline(always)]
-            pub fn deserialize<'de, D>(
-                deserializer: D
-            ) -> Result<Option<core::time::Duration>, D::Error>
+            pub fn deserialize<'__de, __D>(
+                __deserializer: __D
+            ) -> Result<Option<core::time::Duration>, __D::Error>
             where
-                D: serde::Deserializer<'de>,
+                __D: serde::Deserializer<'__de>,
             {
-                let value =
+                let __value =
                     <Option<super::super::Timeout> as serde::Deserialize<
-                        'de,
-                    >>::deserialize(deserializer)?;
-                return Ok(match value {
-                    Some(value) => Some(super::super::Timeout::raw(value)),
+                        '__de,
+                    >>::deserialize(__deserializer)?;
+                return Ok(match __value {
+                    Some(__value) => Some(super::super::Timeout::raw(__value)),
                     None => None,
                 });
             }
@@ -145,9 +150,9 @@ mod __timeout {
         (const $value: expr) => {
             const {
                 match Timeout::try_from_count($value) {
-                    ::core::result::Result::Ok(value) => {
-                        value.__typekin_lit_a113832343c2220d();
-                        value
+                    ::core::result::Result::Ok(__value) => {
+                        __value.__typekin_lit_a113832343c2220d();
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -160,20 +165,21 @@ mod __timeout {
             }
         };
         ($value: expr) => {{
-            const VALUE: Timeout = match Timeout::try_from_count($value) {
-                ::core::result::Result::Ok(value) => {
-                    value.__typekin_lit_a113832343c2220d();
-                    value
-                }
-                ::core::result::Result::Err(_) => ::core::panic!(
-                    "{}",
-                    ::core::concat!(
-                        "Timeout: literal not in 1..=300_000: ",
-                        ::core::stringify!($value)
+            const __TYPEKIN_LIT_A113832343C2220D: Timeout =
+                match Timeout::try_from_count($value) {
+                    ::core::result::Result::Ok(__value) => {
+                        __value.__typekin_lit_a113832343c2220d();
+                        __value
+                    }
+                    ::core::result::Result::Err(_) => ::core::panic!(
+                        "{}",
+                        ::core::concat!(
+                            "Timeout: literal not in 1..=300_000: ",
+                            ::core::stringify!($value)
+                        ),
                     ),
-                ),
-            };
-            VALUE
+                };
+            __TYPEKIN_LIT_A113832343C2220D
         }};
     }
     #[doc = " Builds a [`Timeout`] from a constant checked at compile time: an invalid value is a compile error."]
@@ -208,42 +214,44 @@ mod __timeout {
             pub const fn raw(self) -> Duration {
                 return self.0;
             }
-            #[doc = " The duration of `count` millis, when the domain admits the count."]
+            #[doc = " The duration of `__count` millis, when the domain admits the count."]
             #[inline(always)]
-            pub const fn try_from_count(count: u64) -> Result<Self, u64> {
-                return if (count >= 1) & (count <= 300_000) {
-                    Ok(Self(Duration::from_millis(count)))
+            pub const fn try_from_count(__count: u64) -> Result<Self, u64> {
+                return if (__count >= 1) & (__count <= 300_000) {
+                    Ok(Self(Duration::from_millis(__count)))
                 }
                 else {
-                    Err(count)
+                    Err(__count)
                 };
             }
-            #[doc = " `value`, when it is a whole number of millis the domain admits; it is never rounded."]
+            #[doc = " `__value`, when it is a whole number of millis the domain admits; it is never rounded."]
             #[inline(always)]
-            pub const fn try_make(value: Duration) -> Result<Self, Duration> {
-                let secs = Duration::as_secs(&value);
-                let nanos = Duration::subsec_nanos(&value);
+            pub const fn try_make(__value: Duration) -> Result<Self, Duration> {
+                let secs = Duration::as_secs(&__value);
+                let nanos = Duration::subsec_nanos(&__value);
                 if nanos % 1000000 != 0 {
-                    return Err(value);
+                    return Err(__value);
                 }
-                let count = match u64::checked_mul(secs, 1000) {
-                    Some(scaled) => {
-                        match u64::checked_add(scaled, (nanos / 1000000) as u64)
-                        {
-                            Some(it) => it,
+                let __count = match u64::checked_mul(secs, 1000) {
+                    Some(__scaled) => {
+                        match u64::checked_add(
+                            __scaled,
+                            (nanos / 1000000) as u64,
+                        ) {
+                            Some(__it) => __it,
                             None => {
-                                return Err(value);
+                                return Err(__value);
                             }
                         }
                     }
                     None => {
-                        return Err(value);
+                        return Err(__value);
                     }
                 };
-                if !((count >= 1) & (count <= 300_000)) {
-                    return Err(value);
+                if !((__count >= 1) & (__count <= 300_000)) {
+                    return Err(__value);
                 }
-                return Ok(Self(value));
+                return Ok(Self(__value));
             }
         }
         impl Timeout {
@@ -253,44 +261,46 @@ mod __timeout {
             pub const MIN: Self = Self(Duration::from_millis(1));
             #[doc = " The largest valid value."]
             pub const MAX: Self = Self(Duration::from_millis(300000));
-            #[doc = " The duration of `count` millis clamped into the domain `1..=300_000`: `count` itself where it is valid, else the nearer end."]
+            #[doc = " The duration of `__count` millis clamped into the domain `1..=300_000`: `__count` itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
-            pub const fn from_count_clamped(count: u64) -> Self {
-                let count = if count < 1 {
+            pub const fn from_count_clamped(__count: u64) -> Self {
+                let __count = if __count < 1 {
                     1
                 }
-                else if count > 300000 {
+                else if __count > 300000 {
                     300000
                 }
                 else {
-                    count
+                    __count
                 };
                 debug_assert!(
-                    ((count >= (1)) & (count <= (300_000))),
+                    ((__count >= (1)) & (__count <= (300_000))),
                     "typekin clamp violated",
                 );
-                return Self(Duration::from_millis(count));
+                return Self(Duration::from_millis(__count));
             }
         }
         impl Timeout {
             #[inline(always)]
             #[track_caller]
-            fn _or_panic(value: Duration) -> Self {
-                let secs = Duration::as_secs(&value);
-                let nanos = Duration::subsec_nanos(&value);
+            fn _or_panic(__value: Duration) -> Self {
+                let secs = Duration::as_secs(&__value);
+                let nanos = Duration::subsec_nanos(&__value);
                 if nanos % 1000000 != 0 {
                     core::panic!(
                         "Timeout: duration not a whole number of millis"
                     );
                 }
-                let count = match u64::checked_mul(secs, 1000) {
-                    Some(scaled) => {
-                        match u64::checked_add(scaled, (nanos / 1000000) as u64)
-                        {
-                            Some(it) => it,
+                let __count = match u64::checked_mul(secs, 1000) {
+                    Some(__scaled) => {
+                        match u64::checked_add(
+                            __scaled,
+                            (nanos / 1000000) as u64,
+                        ) {
+                            Some(__it) => __it,
                             None => {
                                 core::panic!(
                                     "Timeout: duration longer than u64::MAX millis"
@@ -304,16 +314,16 @@ mod __timeout {
                         );
                     }
                 };
-                if !((count >= 1) & (count <= 300_000)) {
+                if !((__count >= 1) & (__count <= 300_000)) {
                     core::panic!("Timeout: millis not in 1..=300_000");
                 }
-                return Self(value);
+                return Self(__value);
             }
             #[inline(always)]
             #[track_caller]
-            fn _count_or_panic(count: u64) -> Self {
-                return if (count >= 1) & (count <= 300_000) {
-                    Self(Duration::from_millis(count))
+            fn _count_or_panic(__count: u64) -> Self {
+                return if (__count >= 1) & (__count <= 300_000) {
+                    Self(Duration::from_millis(__count))
                 }
                 else {
                     core::panic!("Timeout: millis not in 1..=300_000")
@@ -322,8 +332,8 @@ mod __timeout {
         }
         impl From<Timeout> for Duration {
             #[inline(always)]
-            fn from(value: Timeout) -> Self {
-                return value.0;
+            fn from(__value: Timeout) -> Self {
+                return __value.0;
             }
         }
         impl core::ops::Add<Self> for Timeout {
@@ -332,17 +342,18 @@ mod __timeout {
             #[track_caller]
             fn add(
                 self,
-                rhs: Self,
+                __rhs: Self,
             ) -> Self {
-                let count =
-                    match u64::checked_add(Self::count(self), Self::count(rhs))
-                    {
-                        Some(value) => value,
-                        None => {
-                            core::panic!("Timeout: arithmetic overflow")
-                        }
-                    };
-                return Self::_count_or_panic(count);
+                let __count = match u64::checked_add(
+                    Self::count(self),
+                    Self::count(__rhs),
+                ) {
+                    Some(__value) => __value,
+                    None => {
+                        core::panic!("Timeout: arithmetic overflow")
+                    }
+                };
+                return Self::_count_or_panic(__count);
             }
         }
         impl core::ops::AddAssign<Self> for Timeout {
@@ -350,9 +361,9 @@ mod __timeout {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: Self,
+                __rhs: Self,
             ) {
-                *self = <Self as core::ops::Add<Self>>::add(*self, rhs);
+                *self = <Self as core::ops::Add<Self>>::add(*self, __rhs);
             }
         }
         impl Timeout {
@@ -361,49 +372,49 @@ mod __timeout {
             #[inline(always)]
             pub const fn checked_add(
                 self,
-                rhs: Self,
+                __rhs: Self,
             ) -> Option<Self> {
                 return match u64::checked_add(
                     Self::count(self),
-                    Self::count(rhs),
+                    Self::count(__rhs),
                 ) {
-                    Some(count) => match Self::try_from_count(count) {
-                        Ok(it) => Some(it),
+                    Some(__count) => match Self::try_from_count(__count) {
+                        Ok(__it) => Some(__it),
                         Err(_) => None,
                     },
                     None => None,
                 };
             }
         }
-        trait Seal {
+        trait __Seal {
             fn conv_timeout(self) -> Duration;
         }
-        trait Make: Seal {
+        trait __Make: __Seal {
             fn make(self) -> Timeout;
 
             fn try_make(self) -> Result<Timeout, Duration>;
         }
-        trait Rel: Seal {}
-        impl Seal for Duration {
+        trait __Rel: __Seal {}
+        impl __Seal for Duration {
             #[inline(always)]
             fn conv_timeout(self) -> Duration {
                 return Into::<Duration>::into(self);
             }
         }
-        impl Make for Duration {
+        impl __Make for Duration {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Timeout {
-                let raw = <Self as Seal>::conv_timeout(self);
-                return Timeout::_or_panic(raw);
+                let __raw = <Self as __Seal>::conv_timeout(self);
+                return Timeout::_or_panic(__raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Timeout, Duration> {
-                let raw = <Self as Seal>::conv_timeout(self);
-                return Timeout::try_make(raw);
+                let __raw = <Self as __Seal>::conv_timeout(self);
+                return Timeout::try_make(__raw);
             }
         }
-        impl Rel for Duration {}
+        impl __Rel for Duration {}
         impl Timeout {
             #[doc = r" The duration of a `Make` friend; panics where it is no"]
             #[doc = r" whole number of units the domain admits."]
@@ -411,22 +422,22 @@ mod __timeout {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<T>(it: T) -> Self
+            pub fn of<__T>(__it: __T) -> Self
             where
-                T: Make,
+                __T: __Make,
             {
-                return <T as Make>::make(it);
+                return <__T as __Make>::make(__it);
             }
             #[doc = r" The duration of a `Make` friend, when it is a whole"]
             #[doc = r" number of units the domain admits; `try_make`'s error"]
             #[doc = r" otherwise."]
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<T>(it: T) -> Result<Self, Duration>
+            pub fn try_of<__T>(__it: __T) -> Result<Self, Duration>
             where
-                T: Make,
+                __T: __Make,
             {
-                return <T as Make>::try_make(it);
+                return <__T as __Make>::try_make(__it);
             }
         }
         impl PartialEq<Duration> for Timeout
@@ -436,9 +447,9 @@ mod __timeout {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &Duration,
+                __rhs: &Duration,
             ) -> bool {
-                return self.0 == <Duration as Seal>::conv_timeout(*rhs);
+                return self.0 == <Duration as __Seal>::conv_timeout(*__rhs);
             }
         }
         impl PartialOrd<Duration> for Timeout
@@ -448,86 +459,90 @@ mod __timeout {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &Duration,
+                __rhs: &Duration,
             ) -> Option<core::cmp::Ordering> {
-                let rhs = <Duration as Seal>::conv_timeout(*rhs);
-                return Some(Ord::cmp(&self.0, &rhs));
+                let __rhs = <Duration as __Seal>::conv_timeout(*__rhs);
+                return Some(Ord::cmp(&self.0, &__rhs));
             }
         }
         impl PartialEq<Timeout> for Duration {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &Timeout,
+                __rhs: &Timeout,
             ) -> bool {
-                return *self == rhs.0;
+                return *self == __rhs.0;
             }
         }
         impl PartialOrd<Timeout> for Duration {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &Timeout,
+                __rhs: &Timeout,
             ) -> Option<core::cmp::Ordering> {
-                return Some(Ord::cmp(self, &rhs.0));
+                return Some(Ord::cmp(self, &__rhs.0));
             }
         }
         impl core::fmt::Display for Timeout {
             #[inline]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(&Self::count(*self), formatter);
+                return core::fmt::Display::fmt(
+                    &Self::count(*self),
+                    __formatter,
+                );
             }
         }
         impl core::str::FromStr for Timeout {
             type Err = ();
             #[inline]
-            fn from_str(text: &str) -> Result<Self, Self::Err> {
-                let count = match <u64 as core::str::FromStr>::from_str(text) {
-                    Ok(it) => it,
-                    Err(_) => {
-                        return Err(());
-                    }
-                };
-                return match Self::try_from_count(count) {
-                    Ok(it) => Ok(it),
+            fn from_str(__text: &str) -> Result<Self, Self::Err> {
+                let __count =
+                    match <u64 as core::str::FromStr>::from_str(__text) {
+                        Ok(__it) => __it,
+                        Err(_) => {
+                            return Err(());
+                        }
+                    };
+                return match Self::try_from_count(__count) {
+                    Ok(__it) => Ok(__it),
                     Err(_) => Err(()),
                 };
             }
         }
         impl serde::Serialize for Timeout {
             #[inline(always)]
-            fn serialize<S>(
+            fn serialize<__S>(
                 &self,
-                serializer: S,
-            ) -> Result<S::Ok, S::Error>
+                __serializer: __S,
+            ) -> Result<__S::Ok, __S::Error>
             where
-                S: serde::Serializer,
+                __S: serde::Serializer,
             {
                 return serde::Serializer::serialize_u64(
-                    serializer,
+                    __serializer,
                     Self::count(*self),
                 );
             }
         }
-        impl<'de> serde::Deserialize<'de> for Timeout {
+        impl<'__de> serde::Deserialize<'__de> for Timeout {
             #[inline(always)]
-            fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+            fn deserialize<__D>(__deserializer: __D) -> Result<Self, __D::Error>
             where
-                D: serde::Deserializer<'de>,
+                __D: serde::Deserializer<'__de>,
             {
-                let count = <u64 as serde::Deserialize<'de>>::deserialize(
-                    deserializer,
+                let __count = <u64 as serde::Deserialize<'__de>>::deserialize(
+                    __deserializer,
                 )?;
-                return if (count >= 1) & (count <= 300_000) {
-                    Ok(Self(Duration::from_millis(count)))
+                return if (__count >= 1) & (__count <= 300_000) {
+                    Ok(Self(Duration::from_millis(__count)))
                 }
                 else {
-                    Err(<D::Error as serde::de::Error>::custom(format_args!(
+                    Err(<__D::Error as serde::de::Error>::custom(format_args!(
                         "{}{}",
-                        "Timeout: millis not in 1..=300_000: ", count
+                        "Timeout: millis not in 1..=300_000: ", __count
                     )))
                 };
             }
@@ -564,9 +579,9 @@ mod __expiry {
         (const $value: expr) => {
             const {
                 match Expiry::try_from_count($value) {
-                    ::core::result::Result::Ok(value) => {
-                        value.__typekin_lit_c7783f8991c934db();
-                        value
+                    ::core::result::Result::Ok(__value) => {
+                        __value.__typekin_lit_c7783f8991c934db();
+                        __value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -579,20 +594,21 @@ mod __expiry {
             }
         };
         ($value: expr) => {{
-            const VALUE: Expiry = match Expiry::try_from_count($value) {
-                ::core::result::Result::Ok(value) => {
-                    value.__typekin_lit_c7783f8991c934db();
-                    value
-                }
-                ::core::result::Result::Err(_) => ::core::panic!(
-                    "{}",
-                    ::core::concat!(
-                        "Expiry: literal not in 1..=86_400: ",
-                        ::core::stringify!($value)
+            const __TYPEKIN_LIT_C7783F8991C934DB: Expiry =
+                match Expiry::try_from_count($value) {
+                    ::core::result::Result::Ok(__value) => {
+                        __value.__typekin_lit_c7783f8991c934db();
+                        __value
+                    }
+                    ::core::result::Result::Err(_) => ::core::panic!(
+                        "{}",
+                        ::core::concat!(
+                            "Expiry: literal not in 1..=86_400: ",
+                            ::core::stringify!($value)
+                        ),
                     ),
-                ),
-            };
-            VALUE
+                };
+            __TYPEKIN_LIT_C7783F8991C934DB
         }};
     }
     #[doc = " Builds a [`Expiry`] from a constant checked at compile time: an invalid value is a compile error."]
@@ -624,29 +640,29 @@ mod __expiry {
             pub const fn raw(self) -> Duration {
                 return self.0;
             }
-            #[doc = " The duration of `count` secs, when the domain admits the count."]
+            #[doc = " The duration of `__count` secs, when the domain admits the count."]
             #[inline(always)]
-            pub const fn try_from_count(count: u64) -> Result<Self, u64> {
-                return if (count >= 1) & (count <= 86_400) {
-                    Ok(Self(Duration::from_secs(count)))
+            pub const fn try_from_count(__count: u64) -> Result<Self, u64> {
+                return if (__count >= 1) & (__count <= 86_400) {
+                    Ok(Self(Duration::from_secs(__count)))
                 }
                 else {
-                    Err(count)
+                    Err(__count)
                 };
             }
-            #[doc = " `value`, when it is a whole number of secs the domain admits; it is never rounded."]
+            #[doc = " `__value`, when it is a whole number of secs the domain admits; it is never rounded."]
             #[inline(always)]
-            pub const fn try_make(value: Duration) -> Result<Self, Duration> {
-                let secs = Duration::as_secs(&value);
-                let nanos = Duration::subsec_nanos(&value);
+            pub const fn try_make(__value: Duration) -> Result<Self, Duration> {
+                let secs = Duration::as_secs(&__value);
+                let nanos = Duration::subsec_nanos(&__value);
                 if nanos != 0 {
-                    return Err(value);
+                    return Err(__value);
                 }
-                let count = secs;
-                if !((count >= 1) & (count <= 86_400)) {
-                    return Err(value);
+                let __count = secs;
+                if !((__count >= 1) & (__count <= 86_400)) {
+                    return Err(__value);
                 }
-                return Ok(Self(value));
+                return Ok(Self(__value));
             }
         }
         impl Expiry {
@@ -656,32 +672,32 @@ mod __expiry {
             pub const MIN: Self = Self(Duration::from_secs(1));
             #[doc = " The largest valid value."]
             pub const MAX: Self = Self(Duration::from_secs(86400));
-            #[doc = " The duration of `count` secs clamped into the domain `1..=86_400`: `count` itself where it is valid, else the nearer end."]
+            #[doc = " The duration of `__count` secs clamped into the domain `1..=86_400`: `__count` itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
-            pub const fn from_count_clamped(count: u64) -> Self {
-                let count = if count < 1 {
+            pub const fn from_count_clamped(__count: u64) -> Self {
+                let __count = if __count < 1 {
                     1
                 }
-                else if count > 86400 {
+                else if __count > 86400 {
                     86400
                 }
                 else {
-                    count
+                    __count
                 };
                 debug_assert!(
-                    ((count >= (1)) & (count <= (86_400))),
+                    ((__count >= (1)) & (__count <= (86_400))),
                     "typekin clamp violated",
                 );
-                return Self(Duration::from_secs(count));
+                return Self(Duration::from_secs(__count));
             }
         }
         impl From<Expiry> for Duration {
             #[inline(always)]
-            fn from(value: Expiry) -> Self {
-                return value.0;
+            fn from(__value: Expiry) -> Self {
+                return __value.0;
             }
         }
     };

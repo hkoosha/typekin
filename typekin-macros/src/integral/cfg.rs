@@ -42,6 +42,7 @@ use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::zz_flags::{
     Flag,
     FlagSettings,
+    needs,
 };
 use crate::zmachinery::zz_forward::Table;
 use crate::zmachinery::zz_friend::{
@@ -526,6 +527,9 @@ pub(crate) struct Cfg {
     /// profiles leave them. A declared friend adds to them.
     pub(crate) primitive: &'static [Capability],
     root: FlagSettings<IntegralFlag>,
+    /// The first explicit `with` settlement turned off, and why
+    /// (`deny_flags`); `check_denied` reports it at the flag.
+    denied: Option<(Span, String)>,
     /// The `Default` taken from the item's `#[derive]`, which typekin
     /// generates instead.
     pub(crate) derived_default: Option<Path>,
@@ -553,13 +557,16 @@ pub(crate) struct Cfg {
     pub(crate) kind: Kind,
     /// `math = core | std | nightly` (floats only).
     pub(crate) math: MathProvider,
-    /// The value field is not private, so code outside the generated API
-    /// can store any value: generated code must not assume a valid one.
+    /// The value field is not private: code outside the generated API can
+    /// store any raw value in it (`owns_value`).
     pub(crate) visible_value: bool,
     math_span: Option<Span>,
     /// The verdict of failure messages when the validation's own would
     /// show a generated callback: packed sets it.
     pub(crate) verdict: Option<String>,
+    /// What the type's text holds when it is no raw number: bitflag's
+    /// `{Enum} names and hex bits`, which its value type's messages name.
+    pub(crate) syntax: Option<String>,
     /// Why the validation has no `Within` form when the validation's own
     /// reason would name a generated callback: packed sets it.
     pub(crate) opaque: Option<crate::domain::within::Opaque>,
@@ -584,6 +591,21 @@ impl Cfg {
         return self.wrapping_storage;
     }
 
+    /// Whether the value field holds only values typekin validated: it is
+    /// private, the item is hidden (ADR 0013), and typekin declares it (a
+    /// bitflag value type the user declares is not). Whatever trusts a
+    /// stored value reads this: the storage's assumed hull (U1) and
+    /// rewritten storage (enum, narrow, niche, pattern), unchecked
+    /// arithmetic (U3), closure and structural proofs (`_proven` and the
+    /// checks they remove), the bounds `Maker::held` converts within, the
+    /// published `Within` form and table, and the float queries a domain
+    /// decides.
+    pub(crate) fn owns_value(&self) -> bool {
+        return !self.visible_value
+            && !self.user_declared
+            && self.hide_in != HideIn::Off;
+    }
+
     /// The verdict of failure messages: the override, else validation's.
     pub(crate) fn verdict(&self) -> Option<String> {
         return self.verdict.clone().or_else(|| self.validation.verdict());
@@ -595,7 +617,10 @@ impl Cfg {
         ty: &Ident,
         raw: Num,
     ) -> zz::Messages {
-        let syntax = zz::Messages::raw_syntax(raw);
+        let syntax = self
+            .syntax
+            .clone()
+            .unwrap_or_else(|| zz::Messages::raw_syntax(raw));
         let messages =
             zz::Messages::new(ty, self.verdict(), syntax, &self.wide.wording);
         return match &self.version {
@@ -733,7 +758,7 @@ impl Cfg {
     fn settle_slots(
         &mut self,
         generic: bool,
-    ) -> syn::Result<()> {
+    ) {
         let level = Level {
             flags: self.flags,
             arithmetic: self.profile.arithmetic(),
@@ -768,17 +793,17 @@ impl Cfg {
                 .collect();
             self.slots.set(operator.op, row);
         }
-        if let Some((true, span)) = self.explicit_flag(IntegralFlag::Assign)
-            && !OPS
-                .iter()
-                .any(|it| self.slots.of(it.op).iter().any(|slot| slot.assign))
+        if !OPS
+            .iter()
+            .any(|it| self.slots.of(it.op).iter().any(|slot| slot.assign))
         {
-            return span.fail(
-                "assign adds an assignment beside each binary operator with \
-                a `Self` output, and this configuration generates none",
-            );
+            self.deny_flags(&[IntegralFlag::Assign], |_| {
+                return "assign adds an assignment beside each binary operator \
+                    with a `Self` output, and this configuration generates \
+                    none"
+                    .to_string();
+            });
         }
-        return Ok(());
     }
 
     pub(crate) fn explicit_flag(
@@ -814,17 +839,31 @@ impl Cfg {
         });
     }
 
-    /// Turns `flags` off; an explicit request for one fails with `message`.
+    /// Turns `flags` off for `message(flag)`. Settlement turns a flag that
+    /// `with` can name off only through here, so that `check_denied`
+    /// reports an explicit `with` of one; an explicit `without` of an
+    /// absent flag stays accepted (ADR 0022).
     pub(crate) fn deny_flags(
         &mut self,
         flags: &[IntegralFlag],
         message: impl Fn(IntegralFlag) -> String,
-    ) -> syn::Result<()> {
-        if let Some((flag, span)) = self.first_explicit_on(flags) {
-            return span.fail(message(flag));
+    ) {
+        if self.denied.is_none()
+            && let Some((flag, span)) = self.first_explicit_on(flags)
+        {
+            self.denied = Some((span, message(flag)));
         }
         self.flags.clear(flags);
-        return Ok(());
+    }
+
+    /// The pass after resolution, after settlement for the declaration,
+    /// and before emission: the first explicit `with` that settlement
+    /// turned off is an error at the flag, with its reason.
+    pub(crate) fn check_denied(&self) -> syn::Result<()> {
+        return match &self.denied {
+            Some((span, reason)) => span.fail(reason),
+            None => Ok(()),
+        };
     }
 
     /// Kind-dependent configuration that does not depend on flag resolution.
@@ -907,15 +946,15 @@ impl Cfg {
 
     /// `Eq`, `Ord`, `Hash`, and `_cmp` need a domain that rejects NaN. They
     /// default off otherwise, and asking for them is an error.
-    fn apply_float_totality(&mut self) -> syn::Result<()> {
+    fn apply_float_totality(&mut self) {
         if !self.validation.admits_nan() {
-            return Ok(());
+            return;
         }
         let hint = match self.validation.domain.as_ref() {
             Some(_) => "it admits NaN; write (domain) & !is_nan",
             None => "add a domain that rejects NaN, such as !is_nan",
         };
-        return self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
+        self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
             let name = flag.name();
             return format!("{name} requires a NaN-free float type; {hint}");
         });
@@ -923,9 +962,9 @@ impl Cfg {
 
     /// Settles what depends on the declaration: resolves the domain for
     /// the value type, checks that a primitive `produce` names it, then
-    /// `Neg`'s, `core_ascii`'s, `proven`'s, and
-    /// `AsRef`'s defaults, the root's slots (`generic`: the wrapper has
-    /// generic parameters), and the `Default` typekin generates.
+    /// `Neg`'s, `bit_access`'s, `core_ascii`'s, `proven`'s, and `AsRef`'s
+    /// defaults, the root's slots (`generic`: the wrapper has generic
+    /// parameters), and the `Default` typekin generates.
     pub(crate) fn settle(
         &mut self,
         raw: Num,
@@ -934,10 +973,12 @@ impl Cfg {
         self.validation.resolve(raw, self.math)?;
         self.ty_out.check_raw(raw)?;
         self.settle_neg(raw)?;
-        self.settle_ascii(raw)?;
+        self.settle_bit_access(raw);
+        self.settle_ascii(raw);
         self.settle_proven(raw)?;
-        self.settle_as_ref(raw)?;
-        self.settle_slots(generic)?;
+        self.settle_as_ref(raw);
+        self.settle_slots(generic);
+        self.check_denied()?;
         self.settle_default()?;
         let rejects =
             self.validation.has_validation() || self.wide.panic_at.fallible();
@@ -983,13 +1024,13 @@ impl Cfg {
                 "a version has no arithmetic; remove `with = {}`",
                 flag.name()
             );
-        })?;
+        });
         self.flags.clear(IntegralFlag::COUNTER);
         self.deny_flags(&[IntegralFlag::NonZero], |_| {
             return "a version accepts every raw value; `non_zero` would \
                 reject 0"
                 .to_string();
-        })?;
+        });
         for friend in &self.friends {
             for capability in [
                 Capability::Math,
@@ -1075,11 +1116,12 @@ impl Cfg {
                     no `prove`",
                 );
             }
-            return self.deny_flags(IntegralFlag::PROOFS, |_| {
+            self.deny_flags(IntegralFlag::PROOFS, |_| {
                 return "the `checked` profile validates every result and \
                     takes no closure proofs"
                     .to_string();
             });
+            return Ok(());
         }
         if !matches!(raw, Num::Int(_)) {
             return Ok(());
@@ -1119,16 +1161,34 @@ impl Cfg {
         return Ok(());
     }
 
+    /// The bit-access items split an unsigned value into parts: signed
+    /// types turn them off, and asking for them is an error.
+    fn settle_bit_access(
+        &mut self,
+        raw: Num,
+    ) {
+        if !matches!(raw, Num::Int(it) if it.is_signed()) {
+            return;
+        }
+        self.deny_flags(&[IntegralFlag::BitAccess], |flag| {
+            return format!(
+                "{} splits an unsigned value into parts; {} is signed",
+                flag.name(),
+                raw.name(),
+            );
+        });
+    }
+
     /// The ASCII forwards exist for `u8` only: asking for them on another
     /// type is an error.
     fn settle_ascii(
         &mut self,
         raw: Num,
-    ) -> syn::Result<()> {
+    ) {
         if raw == Num::Int(N::U008) {
-            return Ok(());
+            return;
         }
-        return self.deny_flags(&[IntegralFlag::CoreAscii], |flag| {
+        self.deny_flags(&[IntegralFlag::CoreAscii], |flag| {
             let name = flag.name();
             return format!("{name} requires a u8 type");
         });
@@ -1137,8 +1197,8 @@ impl Cfg {
     /// A visible value field lets code outside the type store NaN, which
     /// would break `Eq`, `Ord`, and `Hash`; they default off, and asking for
     /// them is an error.
-    pub(crate) fn require_private_totality(&mut self) -> syn::Result<()> {
-        return self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
+    pub(crate) fn require_private_totality(&mut self) {
+        self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
             let name = flag.name();
             return format!(
                 "{name} on a float type requires a private value field"
@@ -1157,7 +1217,7 @@ impl Cfg {
         self.settle_rt()?;
         self.check_version()?;
         self.resolve_storage_layer();
-        return Ok(());
+        return self.check_denied();
     }
 
     /// The `non_zero` storage policy, which validation also needs.
@@ -1205,31 +1265,39 @@ impl Cfg {
         self.root.apply(&mut self.flags);
     }
 
-    /// What the layered flags rule out: float totality, linear ordering on
-    /// circular profiles, `ord` without `partial_ord` and `eq` without
-    /// `partial_eq`, `range`, and assignment under `produce`.
+    /// What the layered flags rule out: float totality, linear ordering and
+    /// the counter API on circular profiles, a trait whose required trait
+    /// is off (`REQUIRES`), `range`, and assignment under `produce`.
     fn settle_flags(&mut self) -> syn::Result<()> {
         if self.kind == Kind::Float {
-            self.apply_float_totality()?;
+            self.apply_float_totality();
         }
 
         if self.profile.is_circular() {
+            // Only a listed profile turns the counter API on.
+            if IntegralFlag::COUNTER.iter().any(|it| self.flags.has(*it))
+                && let Some(counter) =
+                    self.profile.turning_on(IntegralFlag::COUNTER)
+            {
+                return counter.fail(
+                    "the counter API steps through a linear order, which \
+                    circular profiles lack; remove this profile or the \
+                    circular one",
+                );
+            }
             self.deny_flags(IntegralFlag::ORDERING, |_| {
                 return "circular profiles do not support linear ordering"
                     .to_string();
-            })?;
-            // No linear order to step through or clamp into.
-            self.flags.clear(IntegralFlag::COUNTER);
+            });
+            // No linear order to clamp into.
             self.flags.clear(IntegralFlag::CLAMPED);
         }
 
-        self.flags
-            .check_requires(IntegralFlag::REQUIRES, |flag, needed| {
-                return match self.explicit_flag(needed) {
-                    Some((false, span)) => span,
-                    _ => self.explicit_span(flag),
-                };
-            })?;
+        while let Some((flag, needed)) =
+            self.flags.unmet(IntegralFlag::REQUIRES)
+        {
+            self.deny_flags(&[flag], |_| needs(flag, needed));
+        }
 
         if self.profile.arithmetic() == Arithmetic::Saturating {
             self.flags.clear(IntegralFlag::UNSATURATED);
@@ -1242,24 +1310,25 @@ impl Cfg {
             self.deny_flags(&[IntegralFlag::Assign], |_| {
                 return "produce cannot generate assignment operators"
                     .to_string();
-            })?;
+            });
         }
 
         // A form whose output is fixed cannot report a failure.
         if translate(true, self.wide.panic_at, true).is_none() {
-            self.settle_panic_at()?;
+            self.settle_panic_at();
         }
 
         return Ok(());
     }
 
     /// What `with = nightly` turns on for floats: the float math provider
-    /// `::core::fNN::math`, with `float_math` unless turned off.
+    /// `::core::fNN::math`, with `float_math` unless turned off. Without a
+    /// provider, `float_math` is an error at the flag.
     fn settle_nightly(&mut self) -> syn::Result<()> {
-        if !self.flags.has(IntegralFlag::Nightly) {
+        if self.kind != Kind::Float {
             return Ok(());
         }
-        if self.kind == Kind::Float {
+        if self.flags.has(IntegralFlag::Nightly) {
             if let Some(span) = self.math_span {
                 return span.fail(
                     "`with = nightly` reads float math from \
@@ -1270,6 +1339,15 @@ impl Cfg {
             if self.explicit_flag(IntegralFlag::FloatMath).is_none() {
                 self.flags.set(IntegralFlag::FloatMath, true);
             }
+        }
+        if self.math == MathProvider::Core {
+            self.deny_flags(&[IntegralFlag::FloatMath], |flag| {
+                return format!(
+                    "{} needs a math provider; add `math = std` or \
+                    `with = nightly`",
+                    flag.name(),
+                );
+            });
         }
         return Ok(());
     }
@@ -1324,22 +1402,22 @@ impl Cfg {
     /// What the `checked` profile rules out: assignment operators, which
     /// cannot report failure, `float_math`, and the panicking
     /// `default_or_panic`.
-    fn settle_panic_at(&mut self) -> syn::Result<()> {
+    fn settle_panic_at(&mut self) {
         self.deny_flags(&[IntegralFlag::FloatMath], |flag| {
             return format!(
                 "{} returns `Self` from results it would have to panic on; \
                 the `checked` profile leaves it out",
                 flag.name(),
             );
-        })?;
+        });
         self.deny_flags(&[IntegralFlag::DefaultOrPanic], |flag| {
             return format!(
                 "{} panics when validation rejects the default, which the \
                 `checked` profile rules out",
                 flag.name(),
             );
-        })?;
-        return self.deny_flags(&[IntegralFlag::Assign], |flag| {
+        });
+        self.deny_flags(&[IntegralFlag::Assign], |flag| {
             return format!(
                 "{} cannot report failure; the `checked` profile removes \
                 assignment operators",

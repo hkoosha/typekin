@@ -276,6 +276,24 @@ fn sums_match_the_primitive() {
 "#,
 };
 
+/// A `sequential` sum whose proof would remove the overflow check (U3) on
+/// valid operands, over a visible field: values set through it reach the
+/// checked arithmetic, never `unchecked_add`.
+pub(crate) const MIRI_VISIBLE_FIELD: Case = Case {
+    name: "visible_field",
+    source: r#"
+#[typekin::sequential(domain = 0..=100)]
+pub struct P(pub u8);
+
+#[test]
+#[should_panic(expected = "P: arithmetic overflow")]
+fn a_sum_set_through_the_field_overflows() {
+    let (lhs, rhs) = (P(200), P(200));
+    let _ = lhs + rhs;
+}
+"#,
+};
+
 /// A read of a value outside the hull it assumes (U1) is undefined.
 pub(crate) const MIRI_READ_OUTSIDE: Case = Case {
     name: "read_outside",

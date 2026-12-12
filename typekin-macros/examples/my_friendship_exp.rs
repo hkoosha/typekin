@@ -114,11 +114,11 @@ mod sample {
         impl Document {
             #[allow(private_bounds)]
             #[inline(always)]
-            pub fn of<T>(it: T) -> Self
+            pub fn of<__T>(__it: __T) -> Self
             where
-                T: Make + Seal,
+                __T: Make + Seal,
             {
-                return Self::of_parts(<T as Make>::convert(it));
+                return Self::of_parts(<__T as Make>::convert(__it));
             }
         }
         impl Seal for (u64, u8) {}

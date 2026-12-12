@@ -2,10 +2,7 @@
 mod tests {
     use quote::quote;
 
-    use crate::domain::syntax::{
-        Domain,
-        Tri,
-    };
+    use crate::domain::syntax::Domain;
     use crate::zmachinery::zz_values::{
         Int,
         N,
@@ -442,6 +439,66 @@ mod tests {
     }
 
     #[test]
+    fn unknown_function_lists_only_unsigned_functions_for_unsigned() {
+        let source = "sqrt in ..=3";
+        let error = resolve_error(source, N::U008);
+
+        assert_eq!(
+            error,
+            "unknown domain function sqrt; available for u8: abs_diff, \
+            count_ones, count_zeros, leading_zeros, trailing_zeros, \
+            leading_ones, trailing_ones, rem_euclid, div_euclid, isqrt, \
+            ilog2, is_power_of_two"
+        );
+    }
+
+    #[test]
+    fn unknown_function_lists_only_signed_functions_for_signed() {
+        let source = "sqrt in ..=3";
+        let error = resolve_error(source, N::I008);
+
+        assert_eq!(
+            error,
+            "unknown domain function sqrt; available for i8: abs, \
+            unsigned_abs, abs_diff, signum, count_ones, count_zeros, \
+            leading_zeros, trailing_zeros, leading_ones, trailing_ones, \
+            rem_euclid, div_euclid, is_positive, is_negative"
+        );
+    }
+
+    #[test]
+    fn mismatched_minimum_suggests_the_operand_s_minimum() {
+        let source = "i64::MIN..0";
+        let error = resolve_error(source, N::I128);
+
+        assert_eq!(
+            error,
+            "i64::MIN does not match the i128 operand; write i128::MIN or a \
+            literal"
+        );
+    }
+
+    #[test]
+    fn mismatched_negated_maximum_keeps_its_sign() {
+        let source = "-i64::MAX..0";
+        let error = resolve_error(source, N::I128);
+
+        assert_eq!(
+            error,
+            "-i64::MAX does not match the i128 operand; write -i128::MAX or \
+            a literal"
+        );
+    }
+
+    #[test]
+    fn mismatched_lens_minimum_suggests_the_result_s_minimum() {
+        let source = "abs in u64::MIN..=3";
+        let error = resolve_error(source, N::I032);
+
+        assert_eq!(error, "abs yields u32 here; write u32::MIN or a literal");
+    }
+
+    #[test]
     fn empty_range_is_rejected() {
         let source = "5..1";
         let error = resolve_error(source, N::U032);
@@ -459,10 +516,50 @@ mod tests {
 
     #[test]
     fn contradiction_is_rejected() {
-        let source = "300..";
+        let source = "..0";
         let error = resolve_error(source, N::U008);
 
         assert_eq!(error, "domain admits no u8 value");
+    }
+
+    #[test]
+    fn complement_of_its_own_value_admits_every_value() {
+        let source = "{1} | !{1}";
+        let error = resolve_error(source, N::U008);
+
+        assert_eq!(error, "domain admits every u8 value; remove the domain");
+    }
+
+    #[test]
+    fn lens_covering_every_result_admits_every_value() {
+        let source = "isqrt in ..=15";
+        let error = resolve_error(source, N::U008);
+
+        assert_eq!(error, "domain admits every u8 value; remove the domain");
+    }
+
+    #[test]
+    fn lens_result_never_reached_admits_no_value() {
+        let source = "signum in {2}";
+        let error = resolve_error(source, N::I008);
+
+        assert_eq!(error, "domain admits no i8 value");
+    }
+
+    #[test]
+    fn multiples_and_their_complement_admit_no_value() {
+        let source = "mul(2) & !mul(2)";
+        let error = resolve_error(source, N::U008);
+
+        assert_eq!(error, "domain admits no u8 value");
+    }
+
+    #[test]
+    fn every_value_at_one_pointer_width_only_is_accepted() {
+        let source = "..=65_535 | {70_000}";
+        let resolved = domain(source).resolve(N::USIZ, false);
+
+        assert!(resolved.is_ok(), "{source}: {:?}", resolved.err());
     }
 
     #[test]
@@ -473,16 +570,129 @@ mod tests {
         assert_eq!(error, "100_000 does not fit 16-bit isize");
     }
 
-    // -------------------------------------------------------------------------
-    // Folding and normalization
+    #[test]
+    fn lens_argument_of_a_fixed_width_type_fits_its_width() {
+        let source = "abs_diff(100_000) in ..5";
+        let resolved = domain(source).resolve(N::U032, false);
+
+        assert!(resolved.is_ok(), "{source}: {:?}", resolved.err());
+    }
 
     #[test]
-    fn out_of_range_bound_is_never_emitted() {
-        let source = "-5..10";
-        let emitted = emitted(source, N::U008);
+    fn lens_argument_outside_a_fixed_width_type_names_no_width() {
+        let source = "abs_diff(300) in ..5";
+        let error = resolve_error(source, N::U008);
 
-        assert_eq!(emitted, "(it < (10))", "{source}");
+        assert_eq!(error, "300 does not fit u8");
     }
+
+    #[test]
+    fn negative_lens_argument_on_usize_names_no_width() {
+        let source = "abs_diff(-1) in ..5";
+        let error = resolve_error(source, N::USIZ);
+
+        assert_eq!(error, "-1 does not fit usize");
+    }
+
+    #[test]
+    fn constant_outside_a_fixed_width_type_is_rejected() {
+        let source = "1..=300";
+        let error = resolve_error(source, N::U008);
+
+        assert_eq!(error, "300 does not fit u8");
+    }
+
+    #[test]
+    fn negative_constant_on_an_unsigned_type_is_rejected() {
+        let source = "-5..10";
+        let error = resolve_error(source, N::U008);
+
+        assert_eq!(error, "-5 does not fit u8");
+    }
+
+    #[test]
+    fn constant_outside_a_lens_result_names_the_lens() {
+        let source = "abs in ..=1000";
+        let error = resolve_error(source, N::I008);
+
+        assert_eq!(error, "1000 does not fit u8, which abs yields here");
+    }
+
+    #[test]
+    fn divisor_outside_a_fixed_width_type_is_rejected() {
+        let source = "!mul(300)";
+        let error = resolve_error(source, N::U008);
+
+        assert_eq!(error, "300 does not fit u8");
+    }
+
+    #[test]
+    fn constant_outside_usize_at_some_widths_folds() {
+        let source = "1..=300 | 70_000..";
+        let emitted = emitted(source, N::USIZ);
+
+        assert!(
+            emitted.contains("target_pointer_width = \"16\""),
+            "{source}: {emitted}"
+        );
+    }
+
+    #[test]
+    fn constant_outside_usize_at_every_width_is_rejected() {
+        let source = "-5..10";
+        let error = resolve_error(source, N::USIZ);
+
+        assert_eq!(error, "-5 does not fit usize");
+    }
+
+    #[test]
+    fn long_run_of_complements_cancels_in_pairs() {
+        let source = format!("{}{{1}}", "!".repeat(200_000));
+        let emitted = emitted(&source, N::U008);
+
+        assert_eq!(emitted, "(it == (1))");
+    }
+
+    #[test]
+    fn odd_run_of_complements_complements() {
+        let source = format!("{}{{1}}", "!".repeat(200_001));
+        let emitted = emitted(&source, N::U008);
+
+        assert_eq!(emitted, "(it != (1))");
+    }
+
+    #[test]
+    fn complement_run_before_an_image_suggests_not_in() {
+        let source = "!!!abs in ..3";
+        let error = parse_error(source);
+
+        assert_eq!(
+            error,
+            "a leading `!` reads as complementing `abs`; write `abs !in ..3`"
+        );
+    }
+
+    #[test]
+    fn parentheses_up_to_the_nesting_limit_are_accepted() {
+        let source = format!("{}{{1}}{}", "(".repeat(64), ")".repeat(64));
+        let emitted = emitted(&source, N::U008);
+
+        assert_eq!(emitted, "(it == (1))");
+    }
+
+    #[test]
+    fn parentheses_beyond_the_nesting_limit_are_rejected() {
+        let source = format!("{}{{1}}{}", "(".repeat(65), ")".repeat(65));
+        let error = parse_error(&source);
+
+        assert_eq!(
+            error,
+            "parentheses nest deeper than 64 levels; flatten the domain"
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Folding and normalization
 
     #[test]
     fn unsigned_lower_bound_at_zero_is_dropped() {
@@ -605,7 +815,7 @@ mod tests {
     }
 
     // -------------------------------------------------------------------------
-    // Zero probes
+    // Zero membership
 
     #[test]
     fn count_zeros_of_zero_is_the_16_bit_width() {
@@ -615,32 +825,6 @@ mod tests {
         let zero = Int::NonNegative(0);
 
         assert!(resolved.unwrap().contains(zero, Width::W16), "{source}");
-    }
-
-    #[test]
-    fn untyped_probe_decides_literal_domains() {
-        let excluded = domain("1..").admits_zero_untyped();
-        let admitted = domain("..=0").admits_zero_untyped();
-
-        assert_eq!(excluded, Tri::False);
-        assert_eq!(admitted, Tri::True);
-    }
-
-    #[test]
-    fn untyped_probe_decides_complemented_values() {
-        let excluded = domain("!{0}").admits_zero_untyped();
-        let admitted = domain("!mul(3) | {0}").admits_zero_untyped();
-
-        assert_eq!(excluded, Tri::False);
-        assert_eq!(admitted, Tri::True);
-    }
-
-    #[test]
-    fn untyped_probe_defers_width_dependent_functions() {
-        let source = "count_zeros in {8}";
-        let probe = domain(source).admits_zero_untyped();
-
-        assert_eq!(probe, Tri::Unknown, "{source}");
     }
 }
 

@@ -11,6 +11,7 @@ use proc_macro2::{
 use quote::{
     format_ident,
     quote,
+    quote_spanned,
 };
 use syn::ext::IdentExt as _;
 use syn::parse::{
@@ -42,6 +43,7 @@ use crate::zmachinery::zz_flags::{
     FlagSettings,
     Flags,
 };
+use crate::zmachinery::zz_forward::Table;
 use crate::zmachinery::zz_friend::{
     BITFLAG_ROOT,
     Capability,
@@ -78,16 +80,16 @@ use crate::zmachinery::zz_lit::LitMacro;
 use crate::zmachinery::zz_methods_bitflag::{
     self,
     BitOps,
+    ENUM_FAILURES,
     EnumSite,
     FlagSite,
     IterKind,
     SERDE_FLAG_EXPECTED,
     SERDE_FLAGS_EXPECTED,
-    SERDE_UNDECLARED_RAW,
-    SERDE_UNKNOWN_NAME,
     SerdeRepr,
 };
 use crate::zmachinery::zz_names::{
+    ItemName,
     NameKey,
     Names,
     ResolvedNames,
@@ -100,6 +102,7 @@ use crate::zmachinery::zz_runner::{
 };
 use crate::zmachinery::zz_values::{
     N,
+    Num,
     OPS,
     Op,
     OpKind,
@@ -130,28 +133,23 @@ pub(crate) fn ekran(
 
     reject_generics(&item.generics, "bitflag does not support generic enums")?;
     reject_non_unit_variants(&item)?;
+    if items.is_empty() {
+        return item.ident.fail("a bitflag needs at least one variant");
+    }
 
     let outer = item.vis.clone();
     let mut envelope = Envelope::new(&attr.hide_in, &item, &item.vis);
     envelope.prepare(&mut item, attr.tree.as_ref())?;
 
     let makes_value = attr.bit.has(BitFlag::MakeValue);
-    let rt = attr.bit.has(BitFlag::Rt);
-    let mut maker = Maker::new(ty, repr, attr, items);
-    // Under `rt`, `FlagSet::Flag` names the enum in the value type's impl,
-    // so the value type is no more visible than the enum; otherwise it is
-    // declared `pub` (`ekran_vl`).
-    let exported = match rt {
-        true => {
-            maker.value_vis = envelope.beside();
-            outer
-        }
-        false => syn::parse_quote! { pub },
-    };
+    // The value type, its errors, and its parse error take the enum's
+    // visibility: `FlagSet::Flag` and the value type's functions name the
+    // enum, and a private enum's set of flags is no more visible.
+    let maker = Maker::new(ty, repr, attr, items, envelope.beside());
     let value = maker.vl.clone();
     let lit = lit_macro(&maker, envelope.declared(), makes_value)?;
     if makes_value {
-        envelope.export(exported.clone(), value.clone());
+        envelope.export(outer.clone(), maker.names.item(BitflagName::Value))?;
     }
     let lit_items = lit.as_ref().map(|lit| {
         let guard = lit.guard(quote! {}, &value, quote! {});
@@ -160,7 +158,7 @@ pub(crate) fn ekran(
     });
     let (stream, error_names) = maker.ekran()?;
     for name in error_names {
-        envelope.export(exported.clone(), name);
+        envelope.export(outer.clone(), name)?;
     }
 
     return Ok(envelope.finish(
@@ -170,22 +168,17 @@ pub(crate) fn ekran(
     ));
 }
 
-/// The enum's derives; `Clone` and the comparisons follow `konst`.
+/// The enum's derives: `Clone` and the comparisons follow `konst`; `Copy`
+/// always, and `Hash` and `Debug` by their flags.
 fn derive_attributes(cfg: &Cfg) -> TokenStream {
-    let derive_clone = cfg
-        .bit
-        .has(BitFlag::Clone)
-        .then(|| cfg.konst.derive(quote! { ::core::clone::Clone }));
+    let derive_clone = cfg.konst.derive(quote! { ::core::clone::Clone });
     let derive_comparison = cfg.konst.derive(quote! {
         ::core::cmp::Eq,
         ::core::cmp::PartialEq,
         ::core::cmp::Ord,
         ::core::cmp::PartialOrd
     });
-    let derive_copy = cfg
-        .bit
-        .has(BitFlag::Copy)
-        .then(|| derive_attr(quote! { ::core::marker::Copy }));
+    let derive_copy = derive_attr(quote! { ::core::marker::Copy });
     let derive_hash = cfg
         .bit
         .has(BitFlag::Hash)
@@ -225,7 +218,7 @@ fn lit_macro(
     makes_value: bool,
 ) -> syn::Result<Option<LitMacro>> {
     let int = &maker.cfg.int;
-    return match makes_value && maker.cfg.bit.has(BitFlag::ImplValue) {
+    return match makes_value {
         true if int.lit_macro()? => Ok(Some(LitMacro::new(
             &maker.vl,
             &syn::Generics::default(),
@@ -245,10 +238,8 @@ fn lit_macro(
 }
 
 /// What a bitflag enum may write itself, with the flag of typekin's own;
-/// its `#[repr]` and comparisons are always typekin's.
-const ITEM_ATTRS: [(zz::ItemAttr, BitFlag); 4] = [
-    (zz::ItemAttr::Derive(zz::StdTrait::Clone), BitFlag::Clone),
-    (zz::ItemAttr::Derive(zz::StdTrait::Copy), BitFlag::Copy),
+/// its `#[repr]`, `Clone`, `Copy`, and comparisons are always typekin's.
+const ITEM_ATTRS: [(zz::ItemAttr, BitFlag); 2] = [
     (zz::ItemAttr::Derive(zz::StdTrait::Debug), BitFlag::Debug),
     (zz::ItemAttr::Derive(zz::StdTrait::Hash), BitFlag::Hash),
 ];
@@ -294,7 +285,8 @@ impl FlagKonst {
 
 pub(crate) struct Maker {
     repr: N,
-    el: Ident,
+    /// The repr, as generated code names it.
+    el: N,
     ty: Ident,
     vl: Ident,
     cfg: Box<Cfg>,
@@ -307,11 +299,14 @@ pub(crate) struct Maker {
     /// The value type's raw accessor, `#vl::raw`.
     raw: TokenStream,
     /// The unsigned type of the repr's width, for hexadecimal bits.
-    unsigned: Ident,
+    unsigned: N,
     konst: FlagKonst,
     value_text: ValueText,
     /// The value type's failure messages.
     messages: Messages,
+    /// The enum's failure messages: its Serde's (`zz_methods_bitflag::
+    /// ENUM_FAILURES`), worded for the enum, not the value type.
+    enum_messages: Messages,
     /// `{Value}ParseError`, the value type's `FromStr` error under `error =
     /// Name`.
     parse_error: Option<Ident>,
@@ -319,8 +314,7 @@ pub(crate) struct Maker {
     /// where the nested `integral = [storage = enum]` or
     /// `[storage = niche]` asks for it.
     storage: integral::storage::StoragePlan,
-    /// The value type's declared visibility: `pub`, or under `rt` the
-    /// enum's.
+    /// The value type's declared visibility, the enum's.
     value_vis: Visibility,
 }
 
@@ -330,40 +324,42 @@ impl Maker {
         repr: N,
         mut cfg: Box<Cfg>,
         items: Vec<Ident>,
+        value_vis: Visibility,
     ) -> Self {
         // `value_name` chooses the value type's name.
         let mut names = Names::default();
         if let Some(name) = &cfg.value_name {
             names.choose(BitflagName::Value, name.clone());
         }
-        let names = names.resolve(ty.clone(), BTreeSet::new());
+        let names = names.resolve(ty.clone());
         let vl = names.get(BitflagName::Value);
         let raw = quote! { #vl::raw };
         let value_text = Self::override_nested(&mut cfg);
-        let messages = Messages::new(
-            &vl,
-            cfg.int.verdict(),
-            format!("{} names and hex bits", ty.unraw()),
-            &cfg.int.wide.wording,
-        );
+        // The value type's text is names and hex bits: its messages, and its
+        // integral impls' (the runtime's `FAILURE_SYNTAX`), say so.
+        cfg.int.syntax = Some(format!("{} names and hex bits", ty.unraw()));
+        let messages = cfg.int.messages(&vl, Num::Int(repr));
+        let enum_messages =
+            Messages::new(&ty, None, String::new(), &zz::Wording::default());
         let parse_error = cfg.int.wide.error.named().map(|_| {
             return Names::<IntegralName>::default()
-                .resolve(vl.clone(), BTreeSet::new())
+                .resolve(vl.clone())
                 .get(IntegralName::ParseError);
         });
         let mut this = Self {
             seal: names.get(BitflagName::SealTrait),
             fn_conv: names.get(BitflagName::Conversion),
             raw,
-            unsigned: format_ident!("{}", repr.unsigned().name()),
+            unsigned: repr.unsigned(),
             konst: FlagKonst::new(&cfg.int),
             value_text,
             messages,
+            enum_messages,
             parse_error,
             storage: integral::storage::StoragePlan::primitive(repr),
-            value_vis: syn::parse_quote! { pub },
+            value_vis,
             vl,
-            el: format_ident!("{}", repr.name()),
+            el: repr,
             repr,
             ty,
             cfg,
@@ -443,25 +439,63 @@ impl Maker {
         );
     }
 
-    /// `with = domain_consts` names `MIN`, `MAX`, and `DOMAIN` beside the
-    /// constant of each variant: none may be a variant's name.
-    fn check_domain_consts(&self) -> syn::Result<()> {
-        if !self.cfg.int.flags.has(IntegralFlag::DomainConsts) {
-            return Ok(());
-        }
-        let names = Names::<IntegralName>::default()
-            .resolve(self.vl.clone(), BTreeSet::new());
-        for key in [
+    /// The value type's own constants share the namespace of the variants'
+    /// constants, so none may be a variant's name: the published `Within`
+    /// constants always (ADR 0026), `BITS` with an inline `core_int`, and
+    /// `MIN`, `MAX`, and `DOMAIN` with `domain_consts`.
+    fn check_variant_constants(&self) -> syn::Result<()> {
+        let int = &self.cfg.int;
+        let names = Names::<IntegralName>::default().resolve(self.vl.clone());
+        let within = [
+            IntegralName::WithinRaw,
+            IntegralName::WithinForm,
+            IntegralName::WithinNoForm,
+            IntegralName::WithinTable,
+        ]
+        .map(|key| {
+            return (
+                names.get(key),
+                "the value type publishes",
+                " for `Within` proofs",
+                "",
+            );
+        });
+        let bits = (int.flags.has(IntegralFlag::CoreInt)
+            && !int.rt_forwards(Table::CoreInt))
+        .then(|| {
+            return (
+                format_ident!("{CORE_INT_BITS}"),
+                "`core_int` generates",
+                "",
+                " or write `without = core_int` in integral = [..]",
+            );
+        });
+        let domain = [
             IntegralName::MinConst,
             IntegralName::MaxConst,
             IntegralName::DomainConst,
-        ] {
-            let name = names.get(key);
+        ]
+        .map(|key| {
+            return (
+                names.get(key),
+                "`with = domain_consts` generates",
+                "",
+                " or remove `with = domain_consts`",
+            );
+        });
+        let domain = int
+            .flags
+            .has(IntegralFlag::DomainConsts)
+            .then_some(domain)
+            .into_iter()
+            .flatten();
+        for (name, origin, purpose, remedy) in
+            within.into_iter().chain(bits).chain(domain)
+        {
             if let Some(variant) = self.items.iter().find(|it| **it == name) {
                 return variant.fail(format!(
-                    "`with = domain_consts` generates `{}::{name}`, the name \
-                    of this variant's constant; rename the variant or remove \
-                    `with = domain_consts`",
+                    "{origin} `{}::{name}`{purpose}, the name of this \
+                    variant's constant; rename the variant{remedy}",
                     self.vl,
                 ));
             }
@@ -471,22 +505,25 @@ impl Maker {
 
     /// The value type, its error types, then the lint scope; and the error
     /// types' names, which `hide_in` re-exports.
-    pub(crate) fn ekran(mut self) -> syn::Result<(TokenStream, Vec<Ident>)> {
+    pub(crate) fn ekran(mut self) -> syn::Result<(TokenStream, Vec<ItemName>)> {
         self.cfg.int.validation.resolve(
             crate::zmachinery::zz_values::Num::Int(self.repr),
             crate::domain::float::MathProvider::Core,
         )?;
-        let private = self.cfg.bit.has(BitFlag::MakeValue);
+        // Exact on the resolved domain, before any storage is settled.
+        if self.cfg.int.validation.domain_excludes_zero() {
+            return self.ty.fail("bitflag integral domain must include zero");
+        }
         let repr = crate::zmachinery::zz_values::Num::Int(self.repr);
-        let niche = self.cfg.int.settle_niche_storage(repr, private)?;
-        let hull = self.cfg.int.settle_enum_storage(repr, private)?;
+        let niche = self.cfg.int.settle_niche_storage(repr)?;
+        let hull = self.cfg.int.settle_enum_storage(repr)?;
         if let Some(codes) = niche {
             self.storage =
                 integral::storage::StoragePlan::niche(self.repr, codes);
         }
         if let Some(hull) = hull {
             let name = Names::<IntegralName>::default()
-                .resolve(self.vl.clone(), BTreeSet::new())
+                .resolve(self.vl.clone())
                 .get(IntegralName::StorageEnum);
             self.storage = integral::storage::StoragePlan::enumerated(
                 self.repr,
@@ -499,33 +536,12 @@ impl Maker {
             let span = self.ty.span();
             self.storage = self.storage.clone().unchecked(None, span);
         }
-        // The parse-time check covers domains that exclude zero regardless of
-        // the type; this one covers the rest (`count_zeros == 8`).
-        if self.cfg.int.validation.domain_excludes_zero()
-            || self.cfg.int.requires_non_zero_storage()
-        {
-            return self.ty.fail("bitflag integral domain must include zero");
-        }
-        self.check_domain_consts()?;
-        if let Some(error) = self.cfg.int.wide.error.named()
-            && !self.cfg.bit.has(BitFlag::ImplValue)
-        {
-            return error.fail(
-                "`error` configures the value type's integral impls, which \
-                `without = impl_value` removes",
-            );
-        }
-        if self.cfg.int.rt.as_ref().is_some()
-            && !self.cfg.bit.has(BitFlag::ImplValue)
-        {
-            return self.ty.fail(
-                "`rt` implements the runtime's traits beside the value type's \
-                integral impls, which `without = impl_value` removes",
-            );
-        }
-        let validation = self.cfg.int.validation.emit(&quote! { bits });
+        self.check_variant_constants()?;
+        let validation = self.cfg.int.validation.emit(&quote! { __bits });
         let vl = self.ekran_vl();
         let vl_impl = self.ekran_vl_impl();
+        let checked_values = self.vl_checked_values();
+        let known = self.known_const();
         let vl_impls = self.ekran_vl_impls();
         let ty_delegate = self.ekran_ty_delegate();
         let ty_impl = self.ekran_ty_impl();
@@ -539,19 +555,13 @@ impl Maker {
         let serde_impls = self.ekran_serde(&validation);
 
         let value_vis = self.value_vis.clone();
-        let core = match self.cfg.bit.has(BitFlag::ImplValue) {
-            false => integral::maker::Expansion::default(),
-            true => {
-                let storage = self.vl_storage();
-                integral::maker::ekran_with(
-                    self.vl,
-                    self.el,
-                    self.cfg.int,
-                    storage,
-                    &value_vis,
-                )?
-            }
-        };
+        let storage = self.vl_storage();
+        let core = integral::maker::ekran_with(
+            self.vl,
+            self.cfg.int,
+            storage,
+            &value_vis,
+        )?;
         let impl_int = &core.scoped;
 
         let scope = lint_scope(
@@ -559,9 +569,13 @@ impl Maker {
             quote! {
                 #rt_imports
 
+                #known
+
                 #impl_int
 
                 #vl_impl
+
+                #checked_values
 
                 #vl_impls
 
@@ -595,7 +609,8 @@ impl Maker {
             #scope
         };
         let mut error_names = core.error_names;
-        error_names.extend(parse_error.map(|(_, name)| name));
+        error_names
+            .extend(parse_error.map(|(_, name)| ItemName::derived(name)));
 
         return Ok((it, error_names));
     }
@@ -613,12 +628,7 @@ impl Maker {
             .wide
             .konst
             .derive(quote! { ::core::clone::Clone });
-        let derive_eq = self
-            .cfg
-            .bit
-            .has(BitFlag::ImplValue)
-            .then(|| self.cfg.int.derive_partial_eq(false))
-            .flatten();
+        let derive_eq = self.cfg.int.derive_partial_eq(false);
         let repr = repr_transparent();
         let field = self.storage.field_type();
         let derive_copy = derive_attr(quote! { ::core::marker::Copy });
@@ -666,6 +676,7 @@ impl Maker {
         let ty = &self.ty;
         let el = &self.el;
         let raw = &self.raw;
+        let known = known();
         return FlagSite {
             visibility: Some(quote! { pub }),
             konst: self.konst.value.clone(),
@@ -676,10 +687,10 @@ impl Maker {
             flag: quote! { #ty },
             bits: quote! { #raw(self) },
             from_bits: self.vl_from_bits_body(),
-            all: quote! { #ty::all() },
+            known: quote! { #known },
             zero: quote! { 0 },
-            iter_flags: quote! { IterFlags },
-            iter_values: quote! { IterValues },
+            iter_flags: quote! { __IterFlags },
+            iter_values: quote! { __IterValues },
             items: quote! { #ty::iter() },
             ops: BitOps { int: None },
         };
@@ -701,6 +712,32 @@ impl Maker {
             .collect();
     }
 
+    /// With validation, one `const _` per variant, at the variant, that
+    /// evaluates its constant: `cargo check` then rejects a flag the nested
+    /// validation excludes.
+    fn vl_checked_values(&self) -> TokenStream {
+        if !self.cfg.int.validation.has_validation() {
+            return TokenStream::new();
+        }
+        let vl = &self.vl;
+        return self
+            .items
+            .iter()
+            .map(|it| quote_spanned! { it.span()=> const _: #vl = #vl::#it; })
+            .collect();
+    }
+
+    /// `KNOWN`, the variants' union as raw bits: every mask reads it.
+    fn known_const(&self) -> TokenStream {
+        let el = &self.el;
+        let known = known();
+        let all_bits = self.all_bits();
+        return quote! {
+            #[allow(clippy::unnecessary_cast)]
+            const #known: #el = #all_bits;
+        };
+    }
+
     /// The value type's storage.
     fn vl_storage(&self) -> integral::storage::StoragePlan {
         return self.storage.clone();
@@ -715,7 +752,7 @@ impl Maker {
         let unstorable = self.messages.panic(self.storage.unstorable());
         let storage = self
             .storage
-            .storage_expression(quote! { bits }, &unstorable);
+            .storage_expression(quote! { __bits }, &unstorable);
         return quote! { #constructor(#storage) };
     }
 
@@ -723,11 +760,11 @@ impl Maker {
     /// `Self::_or_panic(bits)` without.
     fn vl_from_bits_body(&self) -> TokenStream {
         if !self.cfg.int.validation.has_validation() {
-            return quote! { Self::_or_panic(bits) };
+            return quote! { Self::_or_panic(__bits) };
         }
 
         return zz::unwrap_or_panic(
-            quote! { Self::try_make(bits) },
+            quote! { Self::try_make(__bits) },
             &self.messages.panic(Failure::Value),
         );
     }
@@ -740,10 +777,10 @@ impl Maker {
         return FnAttrs::of(validated, Output::Unmarked).track_caller;
     }
 
-    /// The body of a `Display` for flag bits: the names of the set flags
-    /// joined by ` | `, then the remaining bits in hexadecimal; under `rt`,
-    /// `rt::flags::format`. Shared by `Display for #vl` (`self.bits()`) and
-    /// `SerdeFlagValue` (`self.0.bits()`).
+    /// The body of a `Display` for flag bits: the names of the flags the bits
+    /// hold joined by ` | `, then the remaining bits in hexadecimal; under
+    /// `rt`, `rt::flags::format`. Shared by `Display for #vl`
+    /// (`self.bits()`) and `SerdeFlagValue` (`self.0.bits()`).
     fn flag_format_body(
         &self,
         bits: TokenStream,
@@ -752,7 +789,7 @@ impl Maker {
         if let Some(rt) = self.cfg.int.rt.as_ref() {
             let flags = rt.item("flags");
             return quote! {
-                return #flags::format::<#ty>(#bits, formatter);
+                return #flags::format::<#ty>(#bits, __formatter);
             };
         }
         let unsigned = &self.unsigned;
@@ -767,13 +804,14 @@ impl Maker {
     /// The body that parses `source`, `|`-separated flag names and
     /// hexadecimal bits, into `bits`; under `rt`, through
     /// `rt::flags::parse`. Shared by `FromStr for #vl` and
-    /// `SerdeFlagValueVisitor::visit_str`; `fail` builds each error from its
-    /// message, and the body ends by validating `bits`: `ok`, else `fail`
-    /// with the value type's `Value` message.
+    /// `SerdeFlagValueVisitor::visit_str`; `fail` builds the error of a
+    /// failure: `Syntax` where the text is no names and bits, `Value` where
+    /// the nested validation rejects them. The body ends by validating
+    /// `bits`: `ok`, else that error.
     fn flag_parse_body(
         &self,
         validation: &zz::Validation,
-        fail: impl Fn(Message) -> TokenStream,
+        fail: impl Fn(Failure) -> TokenStream,
         ok: TokenStream,
     ) -> TokenStream {
         let ty = &self.ty;
@@ -781,20 +819,17 @@ impl Maker {
         let unsigned = &self.unsigned;
         let parsed = validation.construct(
             zz::Check::Validate,
-            zz::OnInvalid::Err(fail(Message::Literal(
-                &self.messages.panic(Failure::Value),
-            ))),
+            zz::OnInvalid::Err(fail(Failure::Value)),
             ok,
         );
         let parts = match self.cfg.int.rt.as_ref() {
             Some(rt) => {
                 let flags = rt.item("flags");
-                let rejected =
-                    fail(Message::Rejection(quote! { rejection.message() }));
+                let rejected = fail(Failure::Syntax);
                 quote! {
-                    let bits = match #flags::parse::<#ty>(source) {
-                        ::core::result::Result::Ok(bits) => bits,
-                        ::core::result::Result::Err(rejection) => {
+                    let __bits = match #flags::parse::<#ty>(__source) {
+                        ::core::result::Result::Ok(__bits) => __bits,
+                        ::core::result::Result::Err(_) => {
                             return ::core::result::Result::Err(#rejected);
                         }
                     };
@@ -805,12 +840,12 @@ impl Maker {
                 &quote! { #el },
                 &quote! { 0 },
                 &BitOps { int: None },
-                |it| fail(Message::Literal(it.name())),
+                |_| fail(Failure::Syntax),
                 |hex, invalid| {
                     return quote! {
                         match <#unsigned>::from_str_radix(#hex, 16) {
-                            ::core::result::Result::Ok(value) => {
-                                value as #el
+                            ::core::result::Result::Ok(__value) => {
+                                __value as #el
                             }
                             ::core::result::Result::Err(_) => {
                                 return ::core::result::Result::Err(#invalid);
@@ -822,7 +857,7 @@ impl Maker {
         };
 
         return quote! {
-            let source = source.trim();
+            let __source = __source.trim();
             #parts
 
             #parsed
@@ -842,7 +877,7 @@ impl Maker {
                 #[inline]
                 fn fmt(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
                     #body
                 }
@@ -878,9 +913,9 @@ impl Maker {
 
                 #[inline]
                 fn from_str(
-                    source: &str,
+                    __source: &::core::primitive::str,
                 ) -> ::core::result::Result<Self, Self::Err> {
-                    return Self::from_name(source.trim()).ok_or(());
+                    return Self::from_name(__source.trim()).ok_or(());
                 }
             }
 
@@ -889,7 +924,7 @@ impl Maker {
 
                 #[inline]
                 fn from_str(
-                    source: &str,
+                    __source: &::core::primitive::str,
                 ) -> ::core::result::Result<Self, Self::Err> {
                     #body
                 }
@@ -968,8 +1003,8 @@ impl Maker {
         ]
         .map(|(serialize, deserialize)| {
             return (
-                quote! { return #serde::#serialize(self, serializer, #repr); },
-                quote! { return #serde::#deserialize(deserializer, #repr); },
+                quote! { return #serde::#serialize(self, __serializer, #repr); },
+                quote! { return #serde::#deserialize(__deserializer, #repr); },
             );
         });
     }
@@ -980,13 +1015,13 @@ impl Maker {
         let body = self.flag_format_body(quote! { self.0.bits() });
 
         return quote! {
-            struct SerdeFlagValue(#vl);
+            struct __SerdeFlagValue(#vl);
 
-            impl ::core::fmt::Display for SerdeFlagValue {
+            impl ::core::fmt::Display for __SerdeFlagValue {
                 #[inline(always)]
                 fn fmt(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
                     #body
                 }
@@ -996,7 +1031,8 @@ impl Maker {
 
     /// `SerdeFlagVisitor` (a flag by name) and `SerdeFlagValueVisitor` (a
     /// value by names and hexadecimal bits). A rejection appends the text
-    /// it read.
+    /// it read to the enum's `FlagName` message, or to the value type's
+    /// `Syntax` or `Value` message.
     fn serde_visitors(
         &self,
         validation: &zz::Validation,
@@ -1005,73 +1041,70 @@ impl Maker {
         let vl = &self.vl;
         let body = self.flag_parse_body(
             validation,
-            |message| {
-                return match message {
-                    Message::Literal(message) => {
-                        let head = format!("{message}: ");
-                        quote! { E::custom(::core::format_args!("{}{}", #head, source)) }
-                    }
-                    Message::Rejection(message) => quote! {
-                        E::custom(::core::format_args!("{}: {}", #message, source))
-                    },
+            |failure| {
+                let head = self.messages.head(failure);
+                return quote! {
+                    __E::custom(::core::format_args!("{}{}", #head, __source))
                 };
             },
             self.vl_of_bits(quote! { #vl }),
         );
+        let unknown = self.enum_messages.head(Failure::FlagName);
 
         return quote! {
-            struct SerdeFlagVisitor;
+            struct __SerdeFlagVisitor;
 
-            impl<'de> ::serde::de::Visitor<'de> for SerdeFlagVisitor {
+            impl<'__de> ::serde::de::Visitor<'__de> for __SerdeFlagVisitor {
                 type Value = #ty;
 
                 #[inline(always)]
                 fn expecting(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return formatter.write_str(#SERDE_FLAG_EXPECTED);
+                    return __formatter.write_str(#SERDE_FLAG_EXPECTED);
                 }
 
                 #[inline(always)]
-                fn visit_str<E>(
+                fn visit_str<__E>(
                     self,
-                    value: &str,
-                ) -> ::core::result::Result<Self::Value, E>
+                    __value: &::core::primitive::str,
+                ) -> ::core::result::Result<Self::Value, __E>
                 where
-                    E: ::serde::de::Error,
+                    __E: ::serde::de::Error,
                 {
-                    return #ty::from_name(value).ok_or_else(|| {
-                        E::custom(::core::format_args!(
-                            #SERDE_UNKNOWN_NAME,
-                            value,
+                    return #ty::from_name(__value).ok_or_else(|| {
+                        __E::custom(::core::format_args!(
+                            "{}{}",
+                            #unknown,
+                            __value,
                         ))
                     });
                 }
             }
 
-            struct SerdeFlagValueVisitor;
+            struct __SerdeFlagValueVisitor;
 
-            impl<'de> ::serde::de::Visitor<'de> for SerdeFlagValueVisitor {
+            impl<'__de> ::serde::de::Visitor<'__de> for __SerdeFlagValueVisitor {
                 type Value = #vl;
 
                 #[inline(always)]
                 fn expecting(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return formatter.write_str(
+                    return __formatter.write_str(
                         #SERDE_FLAGS_EXPECTED,
                     );
                 }
 
                 #[inline(always)]
-                fn visit_str<E>(
+                fn visit_str<__E>(
                     self,
-                    source: &str,
-                ) -> ::core::result::Result<Self::Value, E>
+                    __source: &::core::primitive::str,
+                ) -> ::core::result::Result<Self::Value, __E>
                 where
-                    E: ::serde::de::Error,
+                    __E: ::serde::de::Error,
                 {
                     #body
                 }
@@ -1086,42 +1119,44 @@ impl Maker {
         repr: SerdeRepr,
     ) -> (TokenStream, TokenStream) {
         let el = &self.el;
+        let undeclared = self.enum_messages.head(Failure::FlagValue);
         let serialize_as_name =
-            repr.names(quote! { serializer.is_human_readable() });
+            repr.names(quote! { __serializer.is_human_readable() });
         let deserialize_as_name =
-            repr.names(quote! { deserializer.is_human_readable() });
+            repr.names(quote! { __deserializer.is_human_readable() });
         let serialized = quote! {
             if #serialize_as_name {
-                return serializer.serialize_str(self.name());
+                return __serializer.serialize_str(self.name());
             }
             return <#el as ::serde::Serialize>::serialize(
                 &self.raw(),
-                serializer,
+                __serializer,
             );
         };
         let deserialized = quote! {
             if #deserialize_as_name {
-                return deserializer.deserialize_str(SerdeFlagVisitor);
+                return __deserializer.deserialize_str(__SerdeFlagVisitor);
             }
 
-            let bits =
-                <#el as ::serde::Deserialize<'de>>::deserialize(
-                    deserializer,
+            let __bits =
+                <#el as ::serde::Deserialize<'__de>>::deserialize(
+                    __deserializer,
                 )?;
-            let items = Self::items();
-            let mut index = 0;
-            while index < items.len() {
-                let flag = items[index];
-                if flag.raw() == bits {
-                    return ::core::result::Result::Ok(flag);
+            let __items = Self::items();
+            let mut __index = 0;
+            while __index < __items.len() {
+                let __flag = __items[__index];
+                if __flag.raw() == __bits {
+                    return ::core::result::Result::Ok(__flag);
                 }
-                index += 1;
+                __index += 1;
             }
             return ::core::result::Result::Err(
-                <D::Error as ::serde::de::Error>::custom(
+                <__D::Error as ::serde::de::Error>::custom(
                     ::core::format_args!(
-                        #SERDE_UNDECLARED_RAW,
-                        bits,
+                        "{}{}",
+                        #undeclared,
+                        __bits,
                     ),
                 ),
             );
@@ -1138,38 +1173,38 @@ impl Maker {
     ) -> (TokenStream, TokenStream) {
         let el = &self.el;
         let serialize_as_name =
-            repr.names(quote! { serializer.is_human_readable() });
+            repr.names(quote! { __serializer.is_human_readable() });
         let deserialize_as_name =
-            repr.names(quote! { deserializer.is_human_readable() });
+            repr.names(quote! { __deserializer.is_human_readable() });
         let head = self.messages.head(Failure::Value);
         let deserialized = validation.construct(
             zz::Check::Validate,
             zz::OnInvalid::Err(quote! {
-                <D::Error as ::serde::de::Error>::custom(
-                    ::core::format_args!("{}{}", #head, bits),
+                <__D::Error as ::serde::de::Error>::custom(
+                    ::core::format_args!("{}{}", #head, __bits),
                 )
             }),
             self.vl_of_bits(quote! { Self }),
         );
         let serialized = quote! {
             if #serialize_as_name {
-                return serializer.collect_str(&SerdeFlagValue(*self));
+                return __serializer.collect_str(&__SerdeFlagValue(*self));
             }
             return <#el as ::serde::Serialize>::serialize(
                 &self.bits(),
-                serializer,
+                __serializer,
             );
         };
         let deserialized = quote! {
             if #deserialize_as_name {
-                return deserializer.deserialize_str(
-                    SerdeFlagValueVisitor,
+                return __deserializer.deserialize_str(
+                    __SerdeFlagValueVisitor,
                 );
             }
 
-            let bits =
-                <#el as ::serde::Deserialize<'de>>::deserialize(
-                    deserializer,
+            let __bits =
+                <#el as ::serde::Deserialize<'__de>>::deserialize(
+                    __deserializer,
                 )?;
             #deserialized
         };
@@ -1186,8 +1221,8 @@ impl Maker {
             impl ::core::convert::From<#ty> for #vl {
                 #[inline(always)]
                 #track_caller
-                fn from(flag: #ty) -> Self {
-                    return flag.into_value();
+                fn from(__flag: #ty) -> Self {
+                    return __flag.into_value();
                 }
             }
 
@@ -1219,7 +1254,7 @@ impl Maker {
 
                 #[inline(always)]
                 pub fn iter_defined_names(
-                ) -> impl ::core::iter::Iterator<Item = (&'static str, #vl)> {
+                ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, #vl)> {
                     return #vl::iter_defined_names();
                 }
             }
@@ -1229,7 +1264,7 @@ impl Maker {
     /// The enum's functions that build its value type, inline.
     fn enum_site(&self) -> EnumSite {
         let (vl, el) = (&self.vl, &self.el);
-        let all_bits = self.all_bits();
+        let known = known();
         return EnumSite {
             visibility: Some(quote! { pub }),
             konst: self.konst.value.clone(),
@@ -1238,11 +1273,8 @@ impl Maker {
             value: quote! { #vl },
             output: quote! { #vl },
             raw: quote! { #el },
-            all: quote! {
-                #[allow(clippy::unnecessary_cast)]
-                return #vl::from_bits_retain(#all_bits);
-            },
-            all_unknown: quote! { #vl::from_bits_retain(!#vl::all().bits()) },
+            all: quote! { return #vl::from_bits_retain(#known); },
+            all_unknown: quote! { #vl::from_bits_retain(!#known) },
         };
     }
 
@@ -1262,7 +1294,7 @@ impl Maker {
             .items
             .iter()
             .map(|it| {
-                let name = it.to_string();
+                let name = it.unraw().to_string();
                 return quote! { #ty::#it => #name, };
             })
             .vec();
@@ -1271,7 +1303,7 @@ impl Maker {
             .items
             .iter()
             .map(|it| {
-                let name = it.to_string();
+                let name = it.unraw().to_string();
                 return quote! {
                     #name => ::core::option::Option::Some(#ty::#it),
                 };
@@ -1283,7 +1315,7 @@ impl Maker {
         return quote! {
             #[inline(always)]
             #must_use
-            #visibility #konst fn name(self) -> &'static str {
+            #visibility #konst fn name(self) -> &'static ::core::primitive::str {
                 return match self {
                     #(#name_arms)*
                 };
@@ -1300,9 +1332,9 @@ impl Maker {
             #[inline]
             #must_use
             #visibility #from_konst fn from_name(
-                name: &str,
+                __name: &::core::primitive::str,
             ) -> ::core::option::Option<Self> {
-                return match name {
+                return match __name {
                     #(#from_name_arms)*
 
                     _ => ::core::option::Option::None,
@@ -1334,6 +1366,7 @@ impl Maker {
         let konst = &self.konst.value;
         let iterator_konst = &self.konst.iterator;
         let track_caller = self.track_retain();
+        let known = known();
         let required = self.ty_required(
             Some(quote! { pub }),
             konst.as_ref(),
@@ -1359,14 +1392,17 @@ impl Maker {
                 #[inline(always)]
                 pub #iterator_konst fn iter(
                 ) -> impl ::core::iter::Iterator<Item = Self> {
-                    return IterItems { index: 0 };
+                    return __IterItems { index: 0 };
                 }
 
                 #[inline(always)]
-                #track_caller
                 pub #iterator_konst fn iter_values(
                 ) -> impl ::core::iter::Iterator<Item = #vl> {
-                    return #vl::all().iter();
+                    return __IterValues {
+                        source: #known,
+                        remaining: #known,
+                        index: 0,
+                    };
                 }
 
                 #inserted
@@ -1401,9 +1437,9 @@ impl Maker {
                 #[inline(always)]
                 fn fmt(
                     &self,
-                    f: &mut ::core::fmt::Formatter<'_>,
+                    __f: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return ::core::fmt::Display::fmt(self.name(), f);
+                    return ::core::fmt::Display::fmt(self.name(), __f);
                 }
             }
         });
@@ -1445,13 +1481,13 @@ impl Maker {
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(panics, Output::Unmarked);
         return quote! {
-            #konst impl ::core::ops::#operator<usize> for #ty {
+            #konst impl ::core::ops::#operator<::core::primitive::usize> for #ty {
                 type Output = #value;
 
                 #[inline(always)]
                 #track_caller
-                fn #method(self, rhs: usize) -> Self::Output {
-                    return self.into_value() #symbol rhs;
+                fn #method(self, __rhs: ::core::primitive::usize) -> Self::Output {
+                    return self.into_value() #symbol __rhs;
                 }
             }
         };
@@ -1471,7 +1507,7 @@ impl Maker {
                 (
                     seal.clone(),
                     runtime.path("Bit", value),
-                    quote! { <T as #seal>::conversion },
+                    quote! { <__T as #seal>::conversion },
                 )
             }
             None => {
@@ -1493,18 +1529,18 @@ impl Maker {
         let set_method = set_method(op.op);
         let track_caller = self.track_retain();
         return quote! {
-            #konst impl<T> ::core::ops::#operator<T> for #ty
+            #konst impl<__T> ::core::ops::#operator<__T> for #ty
             where
-                T: #bit_capability + #bounds,
+                __T: #bit_capability + #bounds,
             {
                 type Output = #value;
 
                 #[inline(always)]
                 #track_caller
-                fn #method(self, rhs: T) -> Self::Output {
-                    let rhs = #conversion(rhs);
+                fn #method(self, __rhs: __T) -> Self::Output {
+                    let __rhs = #conversion(__rhs);
                     return self.into_value().#set_method(
-                        #value::from_bits_retain(rhs)
+                        #value::from_bits_retain(__rhs)
                     );
                 }
             }
@@ -1525,8 +1561,8 @@ impl Maker {
             return quote! {
                 #konst impl ::core::cmp::PartialEq<#value> for #ty {
                     #[inline(always)]
-                    fn eq(&self, rhs: &#value) -> bool {
-                        return self.raw() == rhs.raw();
+                    fn eq(&self, __rhs: &#value) -> ::core::primitive::bool {
+                        return self.raw() == __rhs.raw();
                     }
                 }
             };
@@ -1542,9 +1578,9 @@ impl Maker {
                     #[inline(always)]
                     fn partial_cmp(
                         &self,
-                        rhs: &#value,
+                        __rhs: &#value,
                     ) -> ::core::option::Option<::core::cmp::Ordering> {
-                        return self.raw().partial_cmp(&rhs.raw());
+                        return self.raw().partial_cmp(&__rhs.raw());
                     }
                 }
             };
@@ -1584,11 +1620,10 @@ impl Maker {
         }
         let ty = &self.ty;
         let vl = &self.vl;
+        let el = &self.el;
         let konst = &self.konst.iterator;
-        let raw = &self.raw;
         let track_caller = self.track_retain();
         let ops = BitOps { int: None };
-        let value_bits = quote! { #raw(self.value) };
         let [
             items,
             flags,
@@ -1602,40 +1637,42 @@ impl Maker {
             return zz_methods_bitflag::iter_fns(
                 kind,
                 &quote! { #ty },
-                &value_bits,
+                &quote! { 0 },
                 &ops,
                 track_caller.as_ref(),
             );
         });
 
         return quote! {
-            struct IterItems {
-                index: usize,
+            struct __IterItems {
+                index: ::core::primitive::usize,
             }
 
-            #konst impl ::core::iter::Iterator for IterItems {
+            #konst impl ::core::iter::Iterator for __IterItems {
                 type Item = #ty;
 
                 #items
             }
 
-            struct IterFlags {
-                value: #vl,
-                index: usize,
+            struct __IterFlags {
+                source: #el,
+                remaining: #el,
+                index: ::core::primitive::usize,
             }
 
-            #konst impl ::core::iter::Iterator for IterFlags {
+            #konst impl ::core::iter::Iterator for __IterFlags {
                 type Item = #ty;
 
                 #flags
             }
 
-            struct IterValues {
-                value: #vl,
-                index: usize,
+            struct __IterValues {
+                source: #el,
+                remaining: #el,
+                index: ::core::primitive::usize,
             }
 
-            #konst impl ::core::iter::Iterator for IterValues {
+            #konst impl ::core::iter::Iterator for __IterValues {
                 type Item = #vl;
 
                 #values
@@ -1644,10 +1681,11 @@ impl Maker {
     }
 
     /// Under `rt`, the runtime's traits for the enum (`FlagEnum`, whose
-    /// required items are the inline enum's, and `FlagEnumNonConst`) and for
-    /// the value type (`FlagSet`, whose `ALL` is the variants' union, and
-    /// `FlagSetNonConst`); the value type's integral impls bring
-    /// `Typekin`. `FlagEnum` and `FlagSet` are `const impl` by `konst_rt`.
+    /// required items are the inline enum's and its failure messages, and
+    /// `FlagEnumNonConst`) and for the value type (`FlagSet`, whose `ALL`
+    /// is `KNOWN`, and `FlagSetNonConst`); the value type's integral impls
+    /// bring `Typekin`. `FlagEnum` and `FlagSet` are `const impl` by
+    /// `konst_rt`.
     fn make_rt_flags(&self) -> TokenStream {
         let Some(rt) = self.cfg.int.rt.as_ref()
         else {
@@ -1670,12 +1708,19 @@ impl Maker {
         ]
         .map(|it| rt.item(it));
         let required = self.ty_required(None, None, None, None);
-        let all_bits = self.all_bits();
+        let failures = ENUM_FAILURES.iter().map(|it| {
+            let name = format_ident!("{}", it.name);
+            let message = self.enum_messages.panic(it.failure);
+            return quote! { const #name: &'static ::core::primitive::str = #message; };
+        });
+        let known = known();
         return quote! {
             #konst impl #flag_enum for #ty {
                 type Value = #vl;
 
                 #required
+
+                #(#failures)*
             }
 
             impl #flag_enum_non_const for #ty {}
@@ -1683,8 +1728,7 @@ impl Maker {
             #konst impl #flag_set for #vl {
                 type Flag = #ty;
 
-                #[allow(clippy::unnecessary_cast)]
-                const ALL: #el = #all_bits;
+                const ALL: #el = #known;
             }
 
             impl #flag_set_non_const for #vl {}
@@ -1781,19 +1825,19 @@ impl Maker {
         let relation = &self.el;
         let conversion = match &friend.conv {
             Some(conv) if conv.is_ident("self") => quote! {
-                let relation: #relation = self;
-                return relation;
+                let __relation: #relation = self;
+                return __relation;
             },
             Some(conv) => quote! {
                 return #conv(self);
             },
             None => quote! {
-                let relation: #relation = self.into();
-                return relation;
+                let __relation: #relation = self.into();
+                return __relation;
             },
         };
 
-        let ty = friend.ty.path();
+        let ty = friend.ty_tokens();
         return ProtocolFriend {
             ty: syn::parse_quote! { #ty },
             capabilities,
@@ -1806,6 +1850,7 @@ impl Maker {
             make_panics: false,
             try_make_panics: false,
             rescale: None,
+            narrow: None,
         };
     }
 }
@@ -1829,14 +1874,17 @@ fn set_method(op: Op) -> Ident {
     return format_ident!("{}", name);
 }
 
-// =============================================================================
-
-/// A message a parse failure reports: a literal, or under `rt` the
-/// expression of the runtime's `Rejection::message()`.
-enum Message<'a> {
-    Literal(&'a str),
-    Rejection(TokenStream),
+/// `KNOWN`, the private constant of the variants' union in the lint scope
+/// (`Maker::known_const`).
+fn known() -> Ident {
+    return format_ident!("KNOWN");
 }
+
+/// `core_int`'s `BITS`, which `integral::forward` publishes on the value
+/// type beside the variants' constants.
+const CORE_INT_BITS: &str = "BITS";
+
+// =============================================================================
 
 #[derive(Debug)]
 pub(crate) struct Cfg {
@@ -1993,7 +2041,8 @@ impl Cfg {
 
 /// The nested `integral = [..]` configuration (also `[]` when absent): the
 /// default profile, resolved, without `produce`, `non_zero`,
-/// `storage = narrow | pattern`, `Neg` or a domain that excludes zero.
+/// `storage = narrow | pattern`, or `Neg`. `Maker::ekran` rejects a domain
+/// that excludes zero once the domain is resolved.
 fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
     let mut int = integral::cfg::Cfg::parse_with_konst_unresolved(content)?;
     if !int.ty_out.is_self() {
@@ -2012,16 +2061,6 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
         return content.span().fail(
             "bitflag integral configuration does not support `non_zero`",
         );
-    }
-    if int.validation.domain_excludes_zero() {
-        return content
-            .span()
-            .fail("bitflag integral domain must include zero");
-    }
-    if int.requires_non_zero_storage() {
-        return content
-            .span()
-            .fail("bitflag integral configuration cannot use nonzero storage");
     }
     match int.wide.storage {
         Some((Storage::Narrow, span)) => {
@@ -2051,7 +2090,7 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
             "bitflag value types have no `{name}`; the complement of a set \
             of flags is `!`"
         );
-    })?;
+    });
     return Ok(int);
 }
 
@@ -2060,13 +2099,13 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
 /// A name bitflag generates.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum BitflagName {
-    /// `FlagSeal`: the root friend protocol's seal.
+    /// `__FlagSeal`: the root friend protocol's seal.
     SealTrait,
-    /// `FlagBit`: the root friend capability for the enum's bit operators.
+    /// `__FlagBit`: the root friend capability for the enum's bit operators.
     BitTrait,
     /// `conv_{snake}`: the seal's conversion.
     Conversion,
-    /// `FlagToken`: the root protocol's seal under `with = rt` (ADR 0038).
+    /// `__FlagToken`: the root protocol's seal under `with = rt` (ADR 0038).
     Token,
     /// `{Enum}Value`: the value type; `value_name` chooses it.
     Value,
@@ -2080,9 +2119,9 @@ impl NameKey for BitflagName {
         owner: &Ident,
     ) -> String {
         return match self {
-            Self::SealTrait => "FlagSeal".to_string(),
-            Self::Token => "FlagToken".to_string(),
-            Self::BitTrait => Capability::Bit.flag_ident().to_string(),
+            Self::SealTrait => "__FlagSeal".to_string(),
+            Self::Token => "__FlagToken".to_string(),
+            Self::BitTrait => format!("__{}", Capability::Bit.flag_ident()),
             Self::Conversion => {
                 format!("conv_{}", zz_runner::snake_case_of(&owner.to_string()))
             }
@@ -2109,24 +2148,18 @@ pub(crate) type BitFlags = Flags<BitFlag>;
 /// A bitflag `with`/`without` flag.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum BitFlag {
-    Clone,
-    Copy,
     Hash,
     Debug,
     MakeValue,
-    ImplValue,
     Display,
     Rt,
 }
 
 impl Flag for BitFlag {
     const ROWS: &'static [FlagRow<Self>] = &[
-        FlagRow::on(Self::Clone, "clone"),
-        FlagRow::on(Self::Copy, "copy"),
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::on(Self::Debug, "debug"),
         FlagRow::on(Self::MakeValue, "make_value"),
-        FlagRow::on(Self::ImplValue, "impl_value"),
         FlagRow::off(Self::Display, "display"),
         FlagRow::off(Self::Rt, "rt"),
     ];

@@ -98,6 +98,16 @@ impl Parse for Produce {
 
         // `Self(_) -> Self` spells the default and calls nothing.
         if conversion.is_ident("Self") {
+            if !matches!(
+                crate::zmachinery::zz_lib::peeled(&target),
+                Type::Path(it) if it.qself.is_none() && it.path.is_ident("Self")
+            ) {
+                return target.span().fail(
+                    "`Self(_)` outputs the wrapper, so its target is `Self`; \
+                    name a conversion for another type: `conversion(_) -> \
+                    Type`",
+                );
+            }
             return Ok(Self::Wrapper(conversion.span()));
         }
         return Ok(Self::Callback {
@@ -188,10 +198,10 @@ impl OperatorOutput {
         if self.failure.is_none() {
             return convert(raw);
         }
-        let produced = convert(quote! { it });
+        let produced = convert(quote! { __it });
         return quote! {
             match #raw {
-                ::core::option::Option::Some(it) => {
+                ::core::option::Option::Some(__it) => {
                     ::core::result::Result::Ok(#produced)
                 }
                 ::core::option::Option::None => {

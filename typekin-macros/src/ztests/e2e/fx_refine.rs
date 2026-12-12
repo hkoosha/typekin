@@ -168,3 +168,18 @@ pub(crate) enum Mode {
     Read = 1,
     Write = 2,
 }
+
+pub(crate) const fn at_most_fifty(raw: u8) -> bool {
+    return raw <= 50;
+}
+
+/// The root's callback rejects every value the `refine` set admits outside
+/// `domain` (`101..=200`), though `refine`'s accepts half of them: the
+/// proof runs the root's callbacks first, as validation does.
+#[typekin::integral(
+    domain = ..=100,
+    valid = at_most_fifty,
+    refine = [domain = ..=200, valid = is_even],
+    without = domain_consts,
+)]
+pub(crate) struct EvenFifty(u8);

@@ -80,8 +80,26 @@ iterate the tables; no per-site list or order array is kept beside one.
 - **Generated names come from a names table.** Each family's key enum (`IntegralName`, `BitflagName`, `TextName`,
   `FriendsName`, `DurationName`, …) implements `zz_names::NameKey`. An emitter that spells a generated public name, or
   one a user can choose, writes `let seal = names.get(IntegralName::SealTrait);` rather than `format_ident!` or
-  `fresh_ident`. The table keeps the defaults, their spans, and the generic-parameter collision rule; no logic compares
-  a generated name, decisions use the key.
+  `fresh_ident`. The table keeps the defaults and their spans; no logic compares a generated name, decisions use the
+  key. The one exception checks the names a user chose (`error = Name`, `value_name`, a version's `error`, `seal`): each
+  is compared, at the key, with the type and every other item typekin declares beside it (`{Type}ParseError`,
+  `{Type}CountError`, a bitflag's value type, `{Type}Values`, a duration's Serde module, a `friends` protocol's
+  capability traits, the other chosen names), and a chosen name may not take the reserved `__` prefix
+  (`zz_names::check_beside`, run as `Envelope::export` adds each re-export). rustc would otherwise report `E0428` at the
+  attribute.
+
+- **Generated names cannot capture the caller's.** The hidden module sees the caller's items through `use super::*`, so
+  every name generated code introduces is reserved: a type-namespace name that can meet a user's (a protocol trait such
+  as `__Make`, `__Seal`, `__AddRhs`, a runtime token, a private helper item such as bytes' `__Hex`, `__Rejection`,
+  `__encode`, a Serde visitor) defaults to a `__` prefix, as do generic parameters (`__T`, `__F`, `'__de`) and every
+  generated local and parameter (`__value`, `__raw`, `__rhs`); `Self` names the type wherever the scope allows.
+  `Span::mixed_site()` alone is not enough: it keeps a caller's callback from resolving to a local, but a caller's
+  lowercase `const`, `static`, or unit struct of the local's name still turns the binding into a pattern. Primitives are
+  written `::core::primitive::u8` (`N`, `F`, and `Num` are `ToTokens`), which a caller's `type u8 = u16;` cannot shadow;
+  `#[repr(..)]` keeps the bare name. The same holds for the literal macro's `macro_rules!` arms and for the source
+  typekin emits verbatim, the proof engines `domain/within_const.rs` and `integral/rescale_const.rs`: their parameters
+  and locals are `__`-prefixed and their primitives `::core::primitive::u128`. Names starting with `__` are typekin's; a
+  caller's own `__` names may collide (`src/ztests/e2e/fx_hygiene.rs`), and a key may not choose one.
 
 - **Rejected keys are a table, reported at the key.** `parse_inner` reads every `key = value` list at a `Site` (`Root`,
   `FixedProfile`, `Version`, `Nested`, `Packed`, `Text`, `Bytes`, `Refine`, `Duration`). `REJECTIONS` holds

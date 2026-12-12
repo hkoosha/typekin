@@ -2,22 +2,33 @@
 mod tests {
     use quote::format_ident;
 
+    use crate::domain::float::MathProvider;
     use crate::integral::cfg::Cfg;
     use crate::integral::maker::ekran_with;
     use crate::integral::storage::StoragePlan;
-    use crate::zmachinery::zz_lib::Named as _;
     use crate::zmachinery::zz_values::N;
 
     fn expansion_of(
         input: &str,
         el: N,
     ) -> syn::Result<String> {
-        let config = syn::parse_str::<Cfg>(input)?;
+        return expansion_named("Percent", input, el);
+    }
+
+    /// The expansion of a wrapper named `name` (`r#…` for a raw
+    /// identifier).
+    fn expansion_named(
+        name: &str,
+        input: &str,
+        el: N,
+    ) -> syn::Result<String> {
+        let mut config = syn::parse_str::<Cfg>(input)?;
+        // Storage follows the resolved domain, as `ekran` settles it.
+        config.validation.resolve(el.into(), MathProvider::Core)?;
         let storage =
             StoragePlan::new(el, config.requires_non_zero_storage(), false);
         return ekran_with(
-            format_ident!("Percent"),
-            format_ident!("{}", el.name()),
+            format_ident!("{}", name),
             Box::new(config),
             storage,
             &syn::Visibility::Inherited,
@@ -68,7 +79,10 @@ mod tests {
     fn proven_shr_is_documented() {
         let input = "domain = ..=127";
         let expansion = proven_expansion_of(input, N::U008);
-        let body = impl_body(&expansion, ":: core :: ops :: Shr < usize >");
+        let body = impl_body(
+            &expansion,
+            ":: core :: ops :: Shr < :: core :: primitive :: usize >",
+        );
 
         assert!(body.contains(PROOF_DOC), "{input}: {body}");
     }
@@ -77,8 +91,10 @@ mod tests {
     fn proven_shr_assign_is_documented() {
         let input = "domain = ..=127";
         let expansion = proven_expansion_of(input, N::U008);
-        let body =
-            impl_body(&expansion, ":: core :: ops :: ShrAssign < usize >");
+        let body = impl_body(
+            &expansion,
+            ":: core :: ops :: ShrAssign < :: core :: primitive :: usize >",
+        );
 
         assert!(body.contains(PROOF_DOC), "{input}: {body}");
     }
@@ -88,14 +104,14 @@ mod tests {
         let input = "with = proven, domain = 1..=1023 | 49_152..=65_535";
         let expansion = proven_expansion_of(input, N::U016);
         let same = impl_body(&expansion, "BitOrRhs for Percent");
-        let friend = impl_body(&expansion, "BitOrRhs for T");
+        let friend = impl_body(&expansion, "BitOrRhs for __T");
 
         assert!(
-            same.contains("Percent :: _proven (value)"),
+            same.contains("Percent :: _proven (__value)"),
             "{input}: {same}"
         );
         assert!(
-            friend.contains("Percent :: _or_panic (value)"),
+            friend.contains("Percent :: _or_panic (__value)"),
             "{input}: {friend}"
         );
     }
@@ -116,7 +132,7 @@ mod tests {
     }
 
     /// The checked form's constructor of a proven result.
-    const MAKE_PROVEN: &str = "Percent :: _make_proven (value)";
+    const MAKE_PROVEN: &str = "Percent :: _make_proven (__value)";
 
     #[test]
     fn proven_checked_method_skips_validation() {
@@ -245,7 +261,7 @@ mod tests {
         let body = regular_form(&expansion, "AddRhs for Percent");
 
         assert!(
-            body.contains("unsafe { lhs . unchecked_add (rhs) }"),
+            body.contains("unsafe { __lhs . unchecked_add (__rhs) }"),
             "{body}"
         );
         assert!(body.contains(":: core :: debug_assert !"), "{body}");
@@ -266,7 +282,10 @@ mod tests {
         let expansion = proven_expansion_of(input, N::I016);
         let body = impl_body(&expansion, ":: core :: ops :: Neg for Percent");
 
-        assert!(body.contains("Self :: _proven (value)"), "{input}: {body}");
+        assert!(
+            body.contains("Self :: _proven (__value)"),
+            "{input}: {body}"
+        );
     }
 
     #[test]
@@ -362,6 +381,18 @@ mod tests {
             expansion.unwrap_err().to_string(),
             "`Percent + Percent` is not closed: 1 + 100 = 101 is outside \
             `..=100`"
+        );
+    }
+
+    #[test]
+    fn prove_names_a_raw_identifier_type_without_its_prefix() {
+        let input = "domain = ..=100, prove = add";
+        let expansion = expansion_named("r#Type", input, N::U008);
+        assert!(expansion.is_err(), "{input}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "`Type + Type` is not closed: 1 + 100 = 101 is outside `..=100`"
         );
     }
 
@@ -474,7 +505,21 @@ mod tests {
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "`Other` is not a primitive integer or a friend of `Percent`"
+            "`Other` is not a `Math` friend of `Percent`: `Percent / Other` is \
+            not generated"
+        );
+    }
+
+    #[test]
+    fn prove_rejects_a_primitive_right_hand_side_that_is_not_a_friend() {
+        let input = "domain = ..=100, prove = div(u64)";
+        let expansion = expansion_of(input, N::U008);
+        assert!(expansion.is_err(), "{input}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "`u64` is not a `Math` friend of `Percent`: `Percent / u64` is not \
+            generated"
         );
     }
 

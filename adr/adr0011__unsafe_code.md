@@ -106,7 +106,10 @@ The places where an invalid value becomes undefined behavior must be known and d
 +----------------------------------------------------+-----------------------------------+---------------------------+
 
 - **U1** reads the field, tests the hull with `debug_assert!`, then `assert_unchecked`s it. Bitflag value types assume
-  nothing on reads.
+  nothing on reads. Like rewritten storage, U1 needs a value field the wrapper owns (`Cfg::owns_value`: private, hidden
+  (ADR 0013), and declared by typekin, so not a bitflag value type the user declares), and so do U3 and `_proven` with
+  every check a proof removes (`sequential`'s overflow and `Neg` tests, `saturating`'s zero divisor): a visible field
+  can hold any raw value, so there every operation validates its result.
 - **U2** writes `new_unchecked` of the (niche-encoded) value after a debug-build zero test that panics with the
   storage's message. Under `deny` the write is `NonZeroX::new`; ADR 0012 decides what its `None` does.
 - **U3** (`Maker::unproven`) emits `debug_assert!(lhs.checked_op(rhs).is_some(), "typekin proof violated")` first. It
@@ -160,6 +163,13 @@ ADR 0012), no pattern storage (it is an error), no `AsRef<raw>` on `NonZero` sto
 | `bytemuck`) of an invalid  | (U1), and for any value the       | stored 0 is UB (Rust's validity invariant). Enum   |
 | raw value                  | storage type cannot hold          | storage: any value outside the hull is UB          |
 +----------------------------+-----------------------------------+----------------------------------------------------+
+| A visible value field      | no UB: no form and no proof       | the same                                           |
+| (`pub`, `pub(crate)`)      | applies to a field the wrapper    |                                                    |
+| holding an invalid raw     | does not own (`Cfg::owns_value`), |                                                    |
+| value                      | so operations validate their      |                                                    |
+|                            | results and `sequential` keeps    |                                                    |
+|                            | its checked arithmetic            |                                                    |
++----------------------------+-----------------------------------+----------------------------------------------------+
 
 Under `deny`, every typekin write of `NonZero` storage goes through `NonZeroX::new`, refused or panicking (ADR 0012), so
 zero in `NonZero` storage is UB there only through user `unsafe`.
@@ -196,8 +206,12 @@ type, and a consumer that forbids or denies `unsafe` code sets `unsafe_code = de
   types or on sampled wide ones; mutated rules make the sweeps fail.
 - **U3 tokens**: `t_proof`. **Diagnostics**: `t_integral` (and the float, text, bitflag and packed rejections).
 - **Miri** (`test_miri.rs`, `cargo miri test --release`): the forms on valid values in a release build, every `u8`/`i8`
-  value of each niche encoding (`MIRI_NICHE_STORAGE`) and of pattern storage (`MIRI_PATTERN_STORAGE`), and a value
+  value of each niche encoding (`MIRI_NICHE_STORAGE`) and of pattern storage (`MIRI_PATTERN_STORAGE`), a `sequential`
+  sum of values stored through a `pub` field reaching the checked arithmetic, not U3 (`MIRI_VISIBLE_FIELD`), and a value
   transmuted outside the assumed hull reported as undefined behavior.
+- **The emitted operators** (`test_proof_sweep.rs`): every operator of `u8`/`i8` wrappers under `int`, `wrapping`,
+  `sequential`, `circular`, `delta` and `saturating`, over every operand pair, in a release build with debug assertions
+  on, so `_proven`'s and U3's `debug_assert!` see every result a proof lets through.
 - The e2e suite runs under the default `allow`; tests that transmute pin `unsafe_code = deny`.
 
 ## Rejected alternatives

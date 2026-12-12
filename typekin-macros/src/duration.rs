@@ -31,6 +31,7 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
+use syn::spanned::Spanned as _;
 use syn::{
     ItemStruct,
     Path,
@@ -66,6 +67,7 @@ use crate::zmachinery::zz_friend::{
     TryMakeWith,
     VIA_TARGET,
     any_friend_has,
+    assert_copy,
     emit_protocol,
 };
 use crate::zmachinery::zz_hide::{
@@ -96,6 +98,7 @@ use crate::zmachinery::zz_lit::{
 };
 use crate::zmachinery::zz_methods_duration::MathOp;
 use crate::zmachinery::zz_names::{
+    ItemName,
     NameKey,
     Names,
     ResolvedNames,
@@ -219,7 +222,7 @@ impl Unit {
                 let secs = Literal::u64_unsuffixed(secs);
                 (
                     function("from_secs"),
-                    quote! { u64::wrapping_mul(#count, #secs) },
+                    quote! { ::core::primitive::u64::wrapping_mul(#count, #secs) },
                 )
             }
         };
@@ -238,9 +241,9 @@ impl Unit {
             Scale::Sub(1) => {
                 let per_sec = Literal::u64_unsuffixed(NANOS_PER_SEC.into());
                 quote! {
-                    u64::wrapping_add(
-                        u64::wrapping_mul(#secs, #per_sec),
-                        #nanos as u64,
+                    ::core::primitive::u64::wrapping_add(
+                        ::core::primitive::u64::wrapping_mul(#secs, #per_sec),
+                        #nanos as ::core::primitive::u64,
                     )
                 }
             }
@@ -249,9 +252,9 @@ impl Unit {
                     Literal::u64_unsuffixed((NANOS_PER_SEC / nanos_per).into());
                 let nanos_per = Literal::u32_unsuffixed(nanos_per);
                 quote! {
-                    u64::wrapping_add(
-                        u64::wrapping_mul(#secs, #per_sec),
-                        (#nanos / #nanos_per) as u64,
+                    ::core::primitive::u64::wrapping_add(
+                        ::core::primitive::u64::wrapping_mul(#secs, #per_sec),
+                        (#nanos / #nanos_per) as ::core::primitive::u64,
                     )
                 }
             }
@@ -364,13 +367,13 @@ impl MathOp {
 /// A name a duration generates.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum DurationName {
-    /// `Seal`: the friend protocol's seal, converting into a `Duration`.
+    /// `__Seal`: the friend protocol's seal, converting into a `Duration`.
     SealTrait,
-    /// `Make`: friends `of` builds from.
+    /// `__Make`: friends `of` builds from.
     MakeTrait,
-    /// `Rel`: friends the type compares with.
+    /// `__Rel`: friends the type compares with.
     RelTrait,
-    /// `Token`: the protocol's seal under `with = rt` (ADR 0038).
+    /// `__Token`: the protocol's seal under `with = rt` (ADR 0038).
     Token,
     /// `conv_{type}`: the seal's conversion.
     Conversion,
@@ -425,13 +428,13 @@ impl NameKey for DurationName {
         self,
         owner: &Ident,
     ) -> String {
-        let snake = snake_case_of(&owner.unraw().to_string());
+        let snake = snake_case_of(&owner.to_string());
         return match self {
-            Self::SealTrait => "Seal".to_string(),
-            Self::MakeTrait => Capability::Make.name().to_string(),
-            Self::RelTrait => Capability::Rel.name().to_string(),
+            Self::SealTrait => "__Seal".to_string(),
+            Self::MakeTrait => format!("__{}", Capability::Make.name()),
+            Self::RelTrait => format!("__{}", Capability::Rel.name()),
             Self::Conversion => format!("conv_{snake}"),
-            Self::Token => "Token".to_string(),
+            Self::Token => "__Token".to_string(),
             Self::OfFn => "of".to_string(),
             Self::TryOfFn => "try_of".to_string(),
             Self::CountFn => "count".to_string(),
@@ -467,6 +470,8 @@ const FRIENDS: CapabilityPolicy = CapabilityPolicy {
     rejects: &[],
     unknown: "unknown duration capability; duration friends are `Make` or \
         `Rel`",
+    empty: "a duration friend without capabilities generates nothing; \
+        declare `-> Make`, `-> Rel`, or both",
     typekin: Some("`typekin` friends need an integer or text target"),
     via: Some(VIA_TARGET),
 };
@@ -587,17 +592,11 @@ impl Parse for Cfg {
     }
 }
 
-/// `friend = ...`: every friend holds a capability and is another type.
+/// `friend = ...`: every friend is another type.
 fn parse_friends(input: ParseStream) -> syn::Result<BTreeSet<Friend>> {
     let friends = FRIENDS.parse_list(input)?;
     for friend in &friends {
         let path = friend.ty.path();
-        if friend.capabilities.is_empty() {
-            return path.fail(
-                "a duration friend without capabilities generates nothing; \
-                declare `-> Make`, `-> Rel`, or both",
-            );
-        }
         if path.is_ident("Self") {
             return path.fail(
                 "a duration always compares with itself and builds from \
@@ -752,7 +751,7 @@ impl DurationMaker {
         if let Some(name) = cfg.error.named() {
             names.choose(DurationName::Error, name.clone());
         }
-        let names = names.resolve(item.ident.clone(), BTreeSet::new());
+        let names = names.resolve(item.ident.clone());
         let unit = cfg.unit();
         let messages = zz::Messages::new(
             &item.ident,
@@ -858,7 +857,7 @@ impl DurationMaker {
     ) -> TokenStream {
         let secs = quote! { secs };
         let nanos = quote! { nanos };
-        let count = quote! { count };
+        let count = quote! { __count };
         let not_whole = fail(Rejection::NotWhole);
         let counted = match self.unit.scale() {
             Scale::Sub(nanos_per) => {
@@ -866,10 +865,10 @@ impl DurationMaker {
                 let per_sec =
                     Literal::u64_unsuffixed((NANOS_PER_SEC / nanos_per).into());
                 let whole = match nanos_per {
-                    1 => quote! { #nanos as u64 },
+                    1 => quote! { #nanos as ::core::primitive::u64 },
                     _ => {
                         let nanos_per = Literal::u32_unsuffixed(nanos_per);
-                        quote! { (#nanos / #nanos_per) as u64 }
+                        quote! { (#nanos / #nanos_per) as ::core::primitive::u64 }
                     }
                 };
                 let fraction = (nanos_per != 1).then(|| {
@@ -882,10 +881,10 @@ impl DurationMaker {
                 });
                 quote! {
                     #fraction
-                    let #count = match u64::checked_mul(#secs, #per_sec) {
-                        ::core::option::Option::Some(scaled) => {
-                            match u64::checked_add(scaled, #whole) {
-                                ::core::option::Option::Some(it) => it,
+                    let #count = match ::core::primitive::u64::checked_mul(#secs, #per_sec) {
+                        ::core::option::Option::Some(__scaled) => {
+                            match ::core::primitive::u64::checked_add(__scaled, #whole) {
+                                ::core::option::Option::Some(__it) => __it,
                                 ::core::option::Option::None => {
                                     #too_long
                                 }
@@ -938,14 +937,17 @@ impl DurationMaker {
                 let count_error = self.names.get(DurationName::CountError);
                 (quote! { #count_error }, quote! { #name })
             }
-            None => (quote! { u64 }, quote! { ::core::time::Duration }),
+            None => (
+                quote! { ::core::primitive::u64 },
+                quote! { ::core::time::Duration },
+            ),
         };
     }
 
     /// `try_from_count`'s body over `count`, which the runtime's
     /// `UnitDuration::try_from_count` shares.
     fn try_from_count_body(&self) -> TokenStream {
-        let count = quote! { count };
+        let count = quote! { __count };
         let built = self.unit.duration_of(&count);
         let invalid_count = match self.error_name() {
             Some(_) => {
@@ -965,8 +967,8 @@ impl DurationMaker {
     /// `try_make`'s body over `value`, which the runtime's `try_construct`
     /// shares.
     fn try_make_body(&self) -> TokenStream {
-        let count = quote! { count };
-        let value = quote! { value };
+        let count = quote! { __count };
+        let value = quote! { __value };
         let checks = self.checks(&value, |rejection| {
             // Without `error = Name`, `try_make` returns the `Duration`
             // whatever rejected it.
@@ -978,7 +980,7 @@ impl DurationMaker {
         });
         return quote! {
             #checks
-            return ::core::result::Result::Ok(Self(value));
+            return ::core::result::Result::Ok(Self(__value));
         };
     }
 
@@ -997,11 +999,11 @@ impl DurationMaker {
         let try_make_body = self.try_make_body();
         let count_doc = format!(" The number of {unit} this duration holds.");
         let try_from_count_doc = format!(
-            " The duration of `count` {unit}, when the domain admits the \
+            " The duration of `__count` {unit}, when the domain admits the \
             count."
         );
         let try_make_doc = format!(
-            " `value`, when it is a whole number of {unit} the domain \
+            " `__value`, when it is a whole number of {unit} the domain \
             admits; it is never rounded."
         );
         let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
@@ -1011,7 +1013,7 @@ impl DurationMaker {
                 #[doc = #count_doc]
                 #must_use
                 #[inline(always)]
-                pub #konst fn #count_fn(self) -> u64 {
+                pub #konst fn #count_fn(self) -> ::core::primitive::u64 {
                     return #stored;
                 }
 
@@ -1025,7 +1027,7 @@ impl DurationMaker {
                 #[doc = #try_from_count_doc]
                 #[inline(always)]
                 pub #konst fn #try_from_count(
-                    count: u64,
+                    __count: ::core::primitive::u64,
                 ) -> ::core::result::Result<Self, #count_error> {
                     #from_count
                 }
@@ -1033,7 +1035,7 @@ impl DurationMaker {
                 #[doc = #try_make_doc]
                 #[inline(always)]
                 pub #konst fn #try_make(
-                    value: ::core::time::Duration,
+                    __value: ::core::time::Duration,
                 ) -> ::core::result::Result<Self, #duration_error> {
                     #try_make_body
                 }
@@ -1124,7 +1126,7 @@ impl DurationMaker {
                 #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             };
         });
-        let count = quote! { count };
+        let count = quote! { __count };
         let built = self.unit.duration_of(&count);
         let construct = self.validation(&count).construct(
             zz::Check::DebugOnly(CLAMP_VIOLATED),
@@ -1165,7 +1167,7 @@ impl DurationMaker {
                     #proof
                     #must_use
                     #[inline(always)]
-                    pub #konst fn #name(#count: u64) -> Self {
+                    pub #konst fn #name(#count: ::core::primitive::u64) -> Self {
                         #clamp
                         #construct
                     }
@@ -1188,15 +1190,15 @@ impl DurationMaker {
         let unit = self.unit.name();
         if !self.cfg.unwritten {
             return format!(
-                " The duration of `count` {unit} clamped into the domain \
-                `{}`: `count` itself where it is valid, else the nearer end.",
+                " The duration of `__count` {unit} clamped into the domain \
+                `{}`: `__count` itself where it is valid, else the nearer end.",
                 self.cfg.validation.domain_text(),
             );
         }
         return match self.unit.max_count() {
-            u64::MAX => format!(" The duration of `count` {unit}."),
+            u64::MAX => format!(" The duration of `__count` {unit}."),
             max => format!(
-                " The duration of `count` {unit}, at most {max}, the most a \
+                " The duration of `__count` {unit}, at most {max}, the most a \
                 `Duration` holds."
             ),
         };
@@ -1249,7 +1251,7 @@ impl DurationMaker {
             try_construct: (
                 None,
                 quote! {
-                    let value = it;
+                    let __value = __it;
                     #try_make
                 },
             ),
@@ -1280,13 +1282,13 @@ impl DurationMaker {
                 type CountError = #count_error;
 
                 #[inline(always)]
-                fn count(self) -> u64 {
+                fn count(self) -> ::core::primitive::u64 {
                     return #stored;
                 }
 
                 #[inline(always)]
                 fn try_from_count(
-                    count: u64,
+                    __count: ::core::primitive::u64,
                 ) -> ::core::result::Result<Self, #count_error> {
                     #from_count
                 }
@@ -1298,8 +1300,8 @@ impl DurationMaker {
     /// validation that panics with the rejection's static message.
     fn make_or_panic(&self) -> TokenStream {
         let ty = &self.ty;
-        let count = quote! { count };
-        let value = quote! { value };
+        let count = quote! { __count };
+        let value = quote! { __value };
         let or_panic = self.makes().then(|| {
             let name = self.names.get(DurationName::OrPanic);
             let konst = Konst::konst(self.cfg.konst_trait());
@@ -1311,10 +1313,10 @@ impl DurationMaker {
                 #[inline(always)]
                 #[track_caller]
                 #konst fn #name(
-                    value: ::core::time::Duration,
+                    __value: ::core::time::Duration,
                 ) -> Self {
                     #checks
-                    return Self(value);
+                    return Self(__value);
                 }
             };
         });
@@ -1332,7 +1334,7 @@ impl DurationMaker {
             return quote! {
                 #[inline(always)]
                 #track_caller
-                #konst fn #name(count: u64) -> Self {
+                #konst fn #name(__count: ::core::primitive::u64) -> Self {
                     #made
                 }
             };
@@ -1355,8 +1357,8 @@ impl DurationMaker {
         return quote! {
             #konst impl ::core::convert::From<#ty> for ::core::time::Duration {
                 #[inline(always)]
-                fn from(value: #ty) -> Self {
-                    return value.0;
+                fn from(__value: #ty) -> Self {
+                    return __value.0;
                 }
             }
         };
@@ -1404,7 +1406,7 @@ impl DurationMaker {
                     #[inline(always)]
                     pub #konst_value fn #checked(
                         self,
-                        rhs: #rhs_ty,
+                        __rhs: #rhs_ty,
                     ) -> ::core::option::Option<Self> {
                         #body
                     }
@@ -1418,19 +1420,19 @@ impl DurationMaker {
 
                 #[inline(always)]
                 #[track_caller]
-                fn #method(self, rhs: #rhs_ty) -> Self {
-                    let count = #no_result;
-                    return Self::#count_or_panic(count);
+                fn #method(self, __rhs: #rhs_ty) -> Self {
+                    let __count = #no_result;
+                    return Self::#count_or_panic(__count);
                 }
             }
 
             #konst_trait impl ::core::ops::#assign<#rhs_ty> for #ty {
                 #[inline(always)]
                 #[track_caller]
-                fn #assign_method(&mut self, rhs: #rhs_ty) {
+                fn #assign_method(&mut self, __rhs: #rhs_ty) {
                     *self = <Self as ::core::ops::#operator<#rhs_ty>>::#method(
                         *self,
-                        rhs,
+                        __rhs,
                     );
                 }
             }
@@ -1539,6 +1541,7 @@ impl DurationMaker {
             make_panics: true,
             try_make_panics: false,
             rescale: None,
+            narrow: None,
         };
     }
 
@@ -1577,11 +1580,11 @@ impl DurationMaker {
                 #[inline(always)]
                 #track_caller
                 #[allow(private_bounds)]
-                pub #konst fn #of<T>(it: T) -> Self
+                pub #konst fn #of<__T>(__it: __T) -> Self
                 where
-                    T: #bound,
+                    __T: #bound,
                 {
-                    return <T as #make>::make(it);
+                    return <__T as #make>::make(__it);
                 }
 
                 /// The duration of a `Make` friend, when it is a whole
@@ -1589,13 +1592,13 @@ impl DurationMaker {
                 /// otherwise.
                 #[inline(always)]
                 #[allow(private_bounds)]
-                pub #konst fn #try_of<T>(
-                    it: T,
+                pub #konst fn #try_of<__T>(
+                    __it: __T,
                 ) -> ::core::result::Result<Self, #error>
                 where
-                    T: #try_bound,
+                    __T: #try_bound,
                 {
-                    return <T as #try_make>::try_make(it);
+                    return <__T as #try_make>::try_make(__it);
                 }
             }
         };
@@ -1633,12 +1636,18 @@ impl DurationMaker {
             .filter(|it| it.has(Capability::Rel))
             .map(|friend| {
                 let rhs = friend.ty.path();
+                // `Duration` is `Copy`; another friend's is asserted where
+                // it is declared.
+                let copy = (!is_duration(rhs)).then(|| {
+                    let copy = assert_copy(&quote! { #rhs }, rhs.span());
+                    return quote! { const _: () = #copy; };
+                });
                 let duration_left = is_duration(rhs).then(|| {
                     return quote! {
                         impl ::core::cmp::PartialEq<#ty> for ::core::time::Duration {
                             #[inline(always)]
-                            fn eq(&self, rhs: &#ty) -> bool {
-                                return *self == rhs.0;
+                            fn eq(&self, __rhs: &#ty) -> ::core::primitive::bool {
+                                return *self == __rhs.0;
                             }
                         }
 
@@ -1646,23 +1655,25 @@ impl DurationMaker {
                             #[inline(always)]
                             fn partial_cmp(
                                 &self,
-                                rhs: &#ty,
+                                __rhs: &#ty,
                             ) -> ::core::option::Option<::core::cmp::Ordering> {
                                 return ::core::option::Option::Some(
-                                    ::core::cmp::Ord::cmp(self, &rhs.0),
+                                    ::core::cmp::Ord::cmp(self, &__rhs.0),
                                 );
                             }
                         }
                     };
                 });
                 return quote! {
+                    #copy
+
                     impl ::core::cmp::PartialEq<#rhs> for #ty
                     where
                         #rhs: ::core::marker::Copy,
                     {
                         #[inline(always)]
-                        fn eq(&self, rhs: &#rhs) -> bool {
-                            return self.0 == <#rhs as #seal>::#conversion(*rhs);
+                        fn eq(&self, __rhs: &#rhs) -> ::core::primitive::bool {
+                            return self.0 == <#rhs as #seal>::#conversion(*__rhs);
                         }
                     }
 
@@ -1673,11 +1684,11 @@ impl DurationMaker {
                         #[inline(always)]
                         fn partial_cmp(
                             &self,
-                            rhs: &#rhs,
+                            __rhs: &#rhs,
                         ) -> ::core::option::Option<::core::cmp::Ordering> {
-                            let rhs = <#rhs as #seal>::#conversion(*rhs);
+                            let __rhs = <#rhs as #seal>::#conversion(*__rhs);
                             return ::core::option::Option::Some(
-                                ::core::cmp::Ord::cmp(&self.0, &rhs),
+                                ::core::cmp::Ord::cmp(&self.0, &__rhs),
                             );
                         }
                     }
@@ -1703,11 +1714,11 @@ impl DurationMaker {
                 #[inline]
                 fn fmt(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
                     return ::core::fmt::Display::fmt(
                         &Self::#count_fn(*self),
-                        formatter,
+                        __formatter,
                     );
                 }
             }
@@ -1734,17 +1745,17 @@ impl DurationMaker {
 
                 #[inline]
                 fn from_str(
-                    text: &str,
+                    __text: &::core::primitive::str,
                 ) -> ::core::result::Result<Self, Self::Err> {
-                    let count = match <u64 as ::core::str::FromStr>::from_str(text) {
-                        ::core::result::Result::Ok(it) => it,
+                    let __count = match <::core::primitive::u64 as ::core::str::FromStr>::from_str(__text) {
+                        ::core::result::Result::Ok(__it) => __it,
                         ::core::result::Result::Err(_) => {
                             return ::core::result::Result::Err(#rejected);
                         }
                     };
-                    return match Self::#try_from_count(count) {
-                        ::core::result::Result::Ok(it) => {
-                            ::core::result::Result::Ok(it)
+                    return match Self::#try_from_count(__count) {
+                        ::core::result::Result::Ok(__it) => {
+                            ::core::result::Result::Ok(__it)
                         }
                         ::core::result::Result::Err(_) => {
                             ::core::result::Result::Err(#rejected)
@@ -1767,8 +1778,8 @@ impl DurationMaker {
             Some(rt) => {
                 let serde = rt.item("serde");
                 (
-                    quote! { return #serde::serialize_count(self, serializer); },
-                    quote! { return #serde::deserialize_count(deserializer); },
+                    quote! { return #serde::serialize_count(self, __serializer); },
+                    quote! { return #serde::deserialize_count(__deserializer); },
                 )
             }
             None => self.serde_bodies(),
@@ -1780,27 +1791,27 @@ impl DurationMaker {
     /// The inline bodies of `serialize` and `deserialize`.
     fn serde_bodies(&self) -> (TokenStream, TokenStream) {
         let count_fn = self.names.get(DurationName::CountFn);
-        let count = quote! { count };
+        let count = quote! { __count };
         let built = self.unit.duration_of(&count);
         let rejected = self.context(Rejection::Invalid, &count, &count);
         let deserialized = self.validation(&count).construct(
             zz::Check::Validate,
             zz::OnInvalid::Err(quote! {
-                <D::Error as ::serde::de::Error>::custom(#rejected)
+                <__D::Error as ::serde::de::Error>::custom(#rejected)
             }),
             quote! { Self(#built) },
         );
         return (
             quote! {
                 return ::serde::Serializer::serialize_u64(
-                    serializer,
+                    __serializer,
                     Self::#count_fn(*self),
                 );
             },
             quote! {
-                let count =
-                    <u64 as ::serde::Deserialize<'de>>::deserialize(
-                        deserializer,
+                let __count =
+                    <::core::primitive::u64 as ::serde::Deserialize<'__de>>::deserialize(
+                        __deserializer,
                     )?;
                 #deserialized
             },
@@ -1825,13 +1836,13 @@ impl DurationMaker {
         let option = self.names.get(DurationName::SerdeOption);
         let checked = self.names.get(DurationName::SerdeChecked);
         let raw_fn = self.names.get(DurationName::RawFn);
-        let value = quote! { value };
-        let count = quote! { count };
+        let value = quote! { __value };
+        let count = quote! { __count };
         let checks = self.checks(&value, |rejection| {
             let message = self.context(rejection, &count, &value);
             return quote! {
                 return ::core::result::Result::Err(
-                    <E as ::serde::ser::Error>::custom(#message),
+                    <__E as ::serde::ser::Error>::custom(#message),
                 );
             };
         });
@@ -1848,95 +1859,95 @@ impl DurationMaker {
             #[doc = #doc]
             #allows
             #visibility mod #module {
-                /// `value` as a valid duration of the type, else the
+                /// `__value` as a valid duration of the type, else the
                 /// rejection with its context.
                 #[inline(always)]
-                fn #checked<E>(
-                    value: &::core::time::Duration,
-                ) -> ::core::result::Result<super::#ty, E>
+                fn #checked<__E>(
+                    __value: &::core::time::Duration,
+                ) -> ::core::result::Result<super::#ty, __E>
                 where
-                    E: ::serde::ser::Error,
+                    __E: ::serde::ser::Error,
                 {
-                    let value = *value;
+                    let __value = *__value;
                     #checks
-                    return ::core::result::Result::Ok(super::#ty(value));
+                    return ::core::result::Result::Ok(super::#ty(__value));
                 }
 
-                /// Writes the count of `value`.
+                /// Writes the count of `__value`.
                 #[inline(always)]
-                pub fn serialize<S>(
-                    value: &::core::time::Duration,
-                    serializer: S,
-                ) -> ::core::result::Result<S::Ok, S::Error>
+                pub fn serialize<__S>(
+                    __value: &::core::time::Duration,
+                    __serializer: __S,
+                ) -> ::core::result::Result<__S::Ok, __S::Error>
                 where
-                    S: ::serde::Serializer,
+                    __S: ::serde::Serializer,
                 {
-                    let value = #checked::<S::Error>(value)?;
+                    let __value = #checked::<__S::Error>(__value)?;
                     return <super::#ty as ::serde::Serialize>::serialize(
-                        &value,
-                        serializer,
+                        &__value,
+                        __serializer,
                     );
                 }
 
                 /// Reads a count and validates it.
                 #[inline(always)]
-                pub fn deserialize<'de, D>(
-                    deserializer: D,
-                ) -> ::core::result::Result<::core::time::Duration, D::Error>
+                pub fn deserialize<'__de, __D>(
+                    __deserializer: __D,
+                ) -> ::core::result::Result<::core::time::Duration, __D::Error>
                 where
-                    D: ::serde::Deserializer<'de>,
+                    __D: ::serde::Deserializer<'__de>,
                 {
-                    let value =
-                        <super::#ty as ::serde::Deserialize<'de>>::deserialize(
-                            deserializer,
+                    let __value =
+                        <super::#ty as ::serde::Deserialize<'__de>>::deserialize(
+                            __deserializer,
                         )?;
-                    return ::core::result::Result::Ok(super::#ty::#raw_fn(value));
+                    return ::core::result::Result::Ok(super::#ty::#raw_fn(__value));
                 }
 
                 /// The same format for an `Option<Duration>`.
                 pub mod #option {
                     /// Writes the count of a duration, or none.
                     #[inline(always)]
-                    pub fn serialize<S>(
-                        value: &::core::option::Option<::core::time::Duration>,
-                        serializer: S,
-                    ) -> ::core::result::Result<S::Ok, S::Error>
+                    pub fn serialize<__S>(
+                        __value: &::core::option::Option<::core::time::Duration>,
+                        __serializer: __S,
+                    ) -> ::core::result::Result<__S::Ok, __S::Error>
                     where
-                        S: ::serde::Serializer,
+                        __S: ::serde::Serializer,
                     {
-                        return match value {
-                            ::core::option::Option::Some(value) => {
-                                let value = super::#checked::<S::Error>(value)?;
+                        return match __value {
+                            ::core::option::Option::Some(__value) => {
+                                let __value = super::#checked::<__S::Error>(__value)?;
                                 ::serde::Serializer::serialize_some(
-                                    serializer,
-                                    &value,
+                                    __serializer,
+                                    &__value,
                                 )
                             }
                             ::core::option::Option::None => {
-                                ::serde::Serializer::serialize_none(serializer)
+                                ::serde::Serializer::serialize_none(__serializer)
                             }
                         };
                     }
 
                     /// Reads a count and validates it, or none.
                     #[inline(always)]
-                    pub fn deserialize<'de, D>(
-                        deserializer: D,
+                    pub fn deserialize<'__de, __D>(
+                        __deserializer: __D,
                     ) -> ::core::result::Result<
                         ::core::option::Option<::core::time::Duration>,
-                        D::Error,
+                        __D::Error,
                     >
                     where
-                        D: ::serde::Deserializer<'de>,
+                        __D: ::serde::Deserializer<'__de>,
                     {
-                        let value = <::core::option::Option<super::super::#ty>
-                            as ::serde::Deserialize<'de>>::deserialize(
-                            deserializer,
+                        let __value = <::core::option::Option<super::super::#ty>
+                            as ::serde::Deserialize<'__de>>::deserialize(
+                            __deserializer,
                         )?;
-                        return ::core::result::Result::Ok(match value {
-                            ::core::option::Option::Some(value) => {
+                        return ::core::result::Result::Ok(match __value {
+                            ::core::option::Option::Some(__value) => {
                                 ::core::option::Option::Some(
-                                    super::super::#ty::#raw_fn(value),
+                                    super::super::#ty::#raw_fn(__value),
                                 )
                             }
                             ::core::option::Option::None => {
@@ -1956,15 +1967,15 @@ impl DurationMaker {
     fn make_errors(
         &self,
         visibility: &Visibility,
-    ) -> (TokenStream, Vec<Ident>) {
+    ) -> (TokenStream, Vec<ItemName>) {
         let Some(name) = self.error_name()
         else {
             return (TokenStream::new(), Vec::new());
         };
         let count_error = self.names.get(DurationName::CountError);
         let mut names = vec![
-            name.clone(),
-            count_error.clone(),
+            self.names.item(DurationName::Error),
+            self.names.item(DurationName::CountError),
         ];
         let enumeration =
             self.error_enum(&name, visibility, &self.cfg.rejections());
@@ -1976,7 +1987,7 @@ impl DurationMaker {
             self.error_enum(&count_error, visibility, &count_rejections);
         let parse = self.cfg.has(DurationFlag::FromStr).then(|| {
             let name = self.names.get(DurationName::ParseError);
-            names.push(name.clone());
+            names.push(self.names.item(DurationName::ParseError));
             return zz::unit_parse_error(
                 &name,
                 visibility,
@@ -2018,7 +2029,7 @@ impl DurationMaker {
                     quote! { "{:?}" },
                 ),
                 Rejection::Invalid => (
-                    quote! { u64 },
+                    quote! { ::core::primitive::u64 },
                     "The domain rejects the count.",
                     quote! { "{}" },
                 ),
@@ -2030,9 +2041,9 @@ impl DurationMaker {
                 },
                 pattern: quote! { Self::#variant(_) },
                 message: self.message(rejection),
-                display: quote! { Self::#variant(value) },
+                display: quote! { Self::#variant(__value) },
                 context: Some(quote! {
-                    ::core::write!(formatter, #format, value)
+                    ::core::write!(__formatter, #format, __value)
                 }),
             };
         });
@@ -2086,12 +2097,18 @@ impl DurationMaker {
         let beside = envelope.beside();
         let (errors, error_names) = self.make_errors(&beside);
         for name in error_names {
-            envelope.export(envelope.declared().clone(), name);
+            envelope.export(envelope.declared().clone(), name)?;
         }
-        let serde_module = self.make_serde_module(&beside).map(|(it, name)| {
-            envelope.export(envelope.declared().clone(), name);
-            return it;
-        });
+        let serde_module = match self.make_serde_module(&beside) {
+            Some((it, name)) => {
+                envelope.export(
+                    envelope.declared().clone(),
+                    ItemName::derived(name),
+                )?;
+                Some(it)
+            }
+            None => None,
+        };
         let domain_consts = self.domain_consts()?;
         let generated = [
             self.make_core(),
@@ -2149,7 +2166,7 @@ fn check_field(item: &ItemStruct) -> syn::Result<()> {
     let shape =
         "expected a tuple struct with exactly one `core::time::Duration` field";
     let field = zz::sole_field(item, shape)?;
-    if !matches!(&field.ty, Type::Path(path) if path.qself.is_none() && is_duration(&path.path))
+    if !matches!(zz::peeled(&field.ty), Type::Path(path) if path.qself.is_none() && is_duration(&path.path))
     {
         return field.ty.fail(shape);
     }

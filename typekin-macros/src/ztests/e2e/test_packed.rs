@@ -170,6 +170,19 @@ mod accessors {
         assert_eq!(read_level, level);
         assert_eq!(read_flag, flag);
     }
+
+    #[test]
+    fn qualified_primitive_fields_take_their_bits() {
+        let byte = 0xa5;
+        let flag = true;
+
+        let record =
+            QualifiedPrimitives::make(QualifiedPrimitivesValues { byte, flag });
+
+        assert_eq!(record.raw(), 1 << 8 | 0xa5, "{byte} {flag}");
+        assert_eq!(record.byte(), byte, "{byte}");
+        assert_eq!(record.flag(), flag, "{flag}");
+    }
 }
 
 /// `try_make` accepts exactly the canonical raw values.

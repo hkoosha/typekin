@@ -1,6 +1,6 @@
 use crate::*;
 
-#[typekin::integral(konst = nightly)]
+#[typekin::integral(konst = nightly, with = primitive_left)]
 pub(crate) struct My32(u32);
 
 pub(crate) const PRIMITIVE_BELOW_MY32: bool = 4u32 < My32::make(5);
@@ -557,13 +557,9 @@ pub(crate) struct TaggedCounter<T>(u32);
 #[typekin::integral(profile = [counter, limit])]
 pub(crate) struct CountedLimit(u8);
 
-/// A circular layer drops the counter API with the linear order.
-#[typekin::integral(profile = [counter, circular])]
-pub(crate) struct CircularCounter(u8);
-
-/// A capacity: compared with `usize` and converted losslessly, never
-/// computed.
-#[typekin::limit(domain = 1..=65535)]
+/// A capacity: compared with `usize` (on either side) and converted
+/// losslessly, never computed.
+#[typekin::limit(domain = 1..=65535, with = primitive_left)]
 pub(crate) struct PayloadLimit(usize);
 
 #[typekin::limit(konst = none)]
@@ -574,13 +570,13 @@ pub(crate) struct SignedLimit(i32);
 pub(crate) struct ConvertibleLimit(u32);
 
 /// `sequential` drops primitive comparison; a declared `Rel` friend
-/// restores it.
-#[typekin::sequential(friend = _(u16) -> Rel)]
+/// restores it, and `primitive_left` puts the primitive on the left.
+#[typekin::sequential(friend = _(u16) -> Rel, with = primitive_left)]
 pub(crate) struct DeclaredRelSequence(u16);
 
 /// Constants of a non-generic wrapper match as patterns: its `==` is a
-/// derived `PartialEq`. `NonZero` storage.
-#[typekin::integral(domain = 1..=9)]
+/// derived `PartialEq`. `NonZero` storage. `u8 == HubStatus` too.
+#[typekin::integral(domain = 1..=9, with = primitive_left)]
 pub(crate) struct HubStatus(u8);
 
 pub(crate) const HUB_STATUS_OK: HubStatus = hub_status!(1);
@@ -648,6 +644,14 @@ pub(crate) struct WithoutSelfBit(u8);
 
 #[typekin::integral(konst = none, without = [partial_ord, ord])]
 pub(crate) struct WithoutOrdering(u8);
+
+/// `ord` needs `partial_ord`, so it drops beside `without = partial_ord`.
+#[typekin::integral(konst = none, without = partial_ord)]
+pub(crate) struct WithoutPartialOrd(u8);
+
+/// `ord` needs `eq`, so it drops beside `without = eq`.
+#[typekin::integral(konst = none, without = eq)]
+pub(crate) struct WithoutEq(u8);
 
 pub(crate) struct XorOutput;
 
@@ -761,19 +765,6 @@ pub(crate) struct ProfileBeforeRootCoreInt(u8);
     ],
 )]
 pub(crate) struct OrderedProfiles(u16);
-
-#[typekin::integral(
-    konst = none,
-    profile = [
-        int {
-            without = core_int,
-        },
-        int {
-            with = core_int,
-        },
-    ],
-)]
-pub(crate) struct LaterProfileCoreInt(u8);
 
 // ==============================================================================
 
@@ -1156,6 +1147,26 @@ pub(crate) struct SignedPercent(i64);
 #[typekin::integral(konst = none, domain = 0..=9)]
 pub(crate) struct VisibleWideDigit(pub(crate) u128);
 
+/// A `sequential` sum of valid values fits `u8`, so a proof would drop its
+/// overflow check; the visible field holds any raw value.
+#[typekin::sequential(konst = none, domain = 0..=100)]
+pub(crate) struct VisibleScore(pub(crate) u8);
+
+/// `&` of valid values is valid by a closure proof; the visible field holds
+/// any raw value.
+#[typekin::integral(konst = none, domain = 0..=100)]
+pub(crate) struct VisibleLevel(pub(crate) u8);
+
+/// A `saturating` divisor of a domain without 0 is never 0; the visible
+/// field holds any raw value. Under `checked`, `/` then reports 0.
+#[typekin::integral(
+    konst = none,
+    profile = [saturating {}, checked {}],
+    domain = 1..=100,
+    without = non_zero,
+)]
+pub(crate) struct VisibleCeiling(pub(crate) u8);
+
 #[typekin::integral(konst = none, with = core_ascii)]
 pub(crate) struct AsciiByte(u8);
 
@@ -1165,48 +1176,3 @@ pub(crate) struct LowerLetter(u8);
 
 #[typekin::integral(konst = none)]
 pub(crate) struct PlainByte(u8);
-
-/// The source of an empty friend: its conversion is named, never called.
-pub(crate) struct EmptyFriendSource;
-
-impl EmptyFriendSource {
-    #[deny(dead_code)]
-    fn convert(self) -> u32 {
-        panic!("an empty friend must not be converted");
-    }
-}
-
-#[typekin::integral(
-    konst = none,
-    friend = EmptyFriendSource::convert(EmptyFriendSource) -> [],
-)]
-pub(crate) struct EmptyFriendValue(u32);
-
-pub(crate) struct EmptyConstGenericSource<T>(core::marker::PhantomData<T>);
-
-#[typekin::integral(
-    konst = nightly,
-    friend = Self::convert(EmptyConstGenericSource<T>) -> [],
-)]
-pub(crate) struct EmptyConstGenericValue<T: Copy>(u32);
-
-impl<T: Copy> EmptyConstGenericValue<T> {
-    #[deny(dead_code)]
-    const fn convert(_: EmptyConstGenericSource<T>) -> u32 {
-        panic!("an empty friend must not be converted");
-    }
-}
-
-pub(crate) struct EmptyGenericSource<T>(core::marker::PhantomData<T>);
-
-/// Named as typekin's own check of empty friends, which must not shadow it.
-#[deny(dead_code)]
-fn __typekin_check_empty_friends<T>(_: EmptyGenericSource<T>) -> u32 {
-    panic!("an empty friend must not be converted");
-}
-
-#[typekin::integral(
-    konst = none,
-    friend = __typekin_check_empty_friends(EmptyGenericSource<T>) -> [],
-)]
-pub(crate) struct EmptyGenericValue<T>(u32);

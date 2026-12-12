@@ -20,6 +20,11 @@ mod tests {
     }
 
     #[test]
+    fn primitive_comparison_infers_beside_a_dependency_wrapper() {
+        assert_compiles(&LITERAL, &PRIMITIVE_LEFT_OTHER_CRATE);
+    }
+
+    #[test]
     fn const_parameter_types_keep_their_generic_scope() {
         assert_compiles(&DEPENDENT, &CONST_PARAMETER_TYPES);
     }

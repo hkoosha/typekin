@@ -1,13 +1,12 @@
-//! Integer domains: the untyped zero probe, typing, per-width folding,
-//! normalization, exact evaluation, structural closure, and emission. The
-//! grammar and its parser live in `domain::syntax`.
+//! Integer domains: typing, per-width folding, normalization, exact
+//! evaluation, structural closure, and emission. The grammar and its parser
+//! live in `domain::syntax`.
 
 use std::collections::BTreeMap;
 
 use proc_macro2::{
     Ident,
     Literal,
-    Span,
     TokenStream,
 };
 use quote::quote;
@@ -23,16 +22,15 @@ use crate::domain::syntax::{
     Node,
     OperandKey,
     Test,
-    Tri,
     collapse,
     group_in_order,
-    kleene,
     listing,
 };
 use crate::zmachinery::zz_forward::{
     CORE_INT,
     CoreFwd,
     InDomain,
+    Sign,
     domain_functions,
 };
 use crate::zmachinery::zz_lib::Named as _;
@@ -46,84 +44,6 @@ use crate::zmachinery::zz_values::{
     by_width,
 };
 
-impl Domain {
-    /// Whether the domain admits zero, before the value type is known.
-    /// `Unknown` when the answer depends on the type (`count_zeros == 8`).
-    pub(crate) fn admits_zero_untyped(&self) -> Tri {
-        return Tri::from(Self::probe_node(&self.root));
-    }
-
-    fn probe_node(node: &Node) -> Option<bool> {
-        return match node {
-            Node::Or(items) => kleene(items.iter().map(Self::probe_node), true),
-            Node::And(items) => {
-                kleene(items.iter().map(Self::probe_node), false)
-            }
-            Node::Not(inner) => Self::probe_node(inner).map(|it| !it),
-            Node::Atom(atom) => Self::probe_atom(atom),
-        };
-    }
-
-    fn probe_atom(atom: &Atom) -> Option<bool> {
-        let values = Width::ALL.map(|width| Self::probe_atom_at(atom, width));
-        if values.iter().all(|it| *it == Some(true)) {
-            return Some(true);
-        }
-        if values.iter().all(|it| *it == Some(false)) {
-            return Some(false);
-        }
-        return None;
-    }
-
-    fn probe_atom_at(
-        atom: &Atom,
-        width: Width,
-    ) -> Option<bool> {
-        if atom.lens.as_ref().and_then(|it| it.function) == Some(FnName::Ilog2)
-        {
-            return Some(ilog2_admits_zero(&atom.test));
-        }
-        let operand = match &atom.lens {
-            None => Int::NonNegative(0),
-            Some(lens) => lens_at_zero_untyped(lens, width)?,
-        };
-        let value = |it: &Const| const_value_untyped(it, width);
-        return match &atom.test {
-            Test::Predicate => predicate_at_zero(atom.lens.as_ref()?.function),
-            Test::Point {
-                value: point,
-                negated,
-            } => Some((operand == value(point)?) != *negated),
-            Test::Divisible { negated, .. } => Some(!*negated),
-            Test::Range { lo, hi, inclusive } => {
-                let above = match lo {
-                    None => true,
-                    Some(lo) => operand >= value(lo)?,
-                };
-                let below = match hi {
-                    None => true,
-                    Some(hi) if *inclusive => operand <= value(hi)?,
-                    Some(hi) => operand < value(hi)?,
-                };
-                Some(above && below)
-            }
-        };
-    }
-}
-
-fn const_value_untyped(
-    constant: &Const,
-    width: Width,
-) -> Option<Int> {
-    return match &constant.kind {
-        ConstKind::Int { value, .. } => Some(*value),
-        ConstKind::Bound { ty, max, negated } => {
-            Some(bound_at(*ty, *max, *negated, width))
-        }
-        ConstKind::Float { .. } | ConstKind::FloatPath { .. } => None,
-    };
-}
-
 /// `ty::MAX` (or `ty::MIN`), negated where written so, at `width`.
 fn bound_at(
     ty: N,
@@ -134,43 +54,6 @@ fn bound_at(
     let (min, maximum) = ty.bounds_for_pointer_width(width);
     let value = if max { maximum } else { min };
     return if negated { value.negate() } else { value };
-}
-
-fn predicate_at_zero(function: Option<FnName>) -> Option<bool> {
-    return match function {
-        Some(
-            FnName::IsPowerOfTwo | FnName::IsPositive | FnName::IsNegative,
-        ) => Some(false),
-        _ => None,
-    };
-}
-
-/// A lens applied to zero without knowing the operand type: exact except for
-/// the functions whose result at zero is the type's bit width.
-fn lens_at_zero_untyped(
-    lens: &Lens,
-    width: Width,
-) -> Option<Int> {
-    return match lens.function? {
-        FnName::Abs
-        | FnName::UnsignedAbs
-        | FnName::Signum
-        | FnName::CountOnes
-        | FnName::LeadingOnes
-        | FnName::TrailingOnes
-        | FnName::RemEuclid
-        | FnName::DivEuclid
-        | FnName::Isqrt => Some(Int::NonNegative(0)),
-        FnName::AbsDiff => {
-            let arg = const_value_untyped(lens.args.first()?, width)?;
-            Some(match arg {
-                Int::Negative(value) | Int::NonNegative(value) => {
-                    Int::NonNegative(value)
-                }
-            })
-        }
-        _ => None,
-    };
 }
 
 // =============================================================================
@@ -282,17 +165,50 @@ fn lens_row(lens: &Lens) -> Option<(&'static CoreFwd, LensKind)> {
     };
 }
 
-/// "unknown domain function …", listing every integer function.
+/// The functions the domain applies to unsigned operands only, although
+/// their rows exist for signed types too.
+const UNSIGNED_LENSES: [FnName; 2] = [
+    FnName::Isqrt,
+    FnName::Ilog2,
+];
+
+/// Whether the domain may apply `row`'s function to `subject`: the row's
+/// sign, and `UNSIGNED_LENSES` unsigned only.
+fn applies_to(
+    row: &CoreFwd,
+    subject: N,
+) -> bool {
+    let signed = subject.is_signed();
+    let sign = match row.when.sign {
+        Sign::Any => true,
+        Sign::Signed => signed,
+        Sign::Unsigned => !signed,
+    };
+    return sign && !(signed && UNSIGNED_LENSES.contains(&row.name));
+}
+
+/// "unknown domain function …", listing the integer functions the domain
+/// may apply to `subject`.
 fn unknown_function(
     lens: &Lens,
     subject: N,
 ) -> syn::Error {
+    let available = |predicates: bool| {
+        let functions = domain_functions(CORE_INT, predicates)
+            .into_iter()
+            .filter(|it| {
+                return CoreFwd::of(CORE_INT, *it)
+                    .is_some_and(|row| applies_to(row, subject));
+            })
+            .collect::<Vec<_>>();
+        return listing(&functions);
+    };
     return lens.name.errorful(format!(
         "unknown domain function {}; available for {}: {}, {}",
         lens.name,
         subject.name(),
-        listing(&domain_functions(CORE_INT, false)),
-        listing(&domain_functions(CORE_INT, true))
+        available(false),
+        available(true)
     ));
 }
 
@@ -347,14 +263,15 @@ fn check_sign(
         FnName::UnsignedAbs | FnName::Signum if !signed => {
             name.fail(format!("{name} requires a signed operand"))
         }
-        FnName::Isqrt | FnName::Ilog2 if signed => {
+        function if signed && UNSIGNED_LENSES.contains(&function) => {
             name.fail(format!("{name} requires an unsigned operand"))
         }
         _ => Ok(()),
     };
 }
 
-/// The lens arguments at each pointer width, checked to fit `subject`.
+/// The lens arguments at each pointer width, checked to fit `subject`
+/// there: a fixed-width type at its own width, `usize` and `isize` at each.
 fn type_lens_args(
     lens: &Lens,
     subject: N,
@@ -362,19 +279,36 @@ fn type_lens_args(
     let mut args: [Vec<Int>; Width::COUNT] = Default::default();
     for arg in &lens.args {
         let values = type_const(arg, subject, None)?;
-        for (width, value) in Width::ALL.into_iter().zip(values) {
-            let (min, max) = subject.bounds_for_pointer_width(width);
-            if value < min || value > max {
-                return arg.span.fail(format!(
-                    "{} does not fit {width}-bit {}",
-                    arg.tokens,
-                    subject.name()
-                ));
-            }
-            args[width.index()].push(value);
+        let outside = misfits(&values, subject);
+        if outside.iter().all(|it| *it) {
+            return arg.span.fail(format!(
+                "{} does not fit {}",
+                arg.text(),
+                subject.name()
+            ));
+        }
+        if let Some(position) = outside.iter().position(|it| *it) {
+            return arg.span.fail(format!(
+                "{} does not fit {}-bit {}",
+                arg.text(),
+                Width::ALL[position],
+                subject.name()
+            ));
+        }
+        for (index, value) in values.into_iter().enumerate() {
+            args[index].push(value);
         }
     }
     return Ok(args);
+}
+
+/// Whether each of `values` lies outside `ty` at its pointer width.
+fn misfits(
+    values: &[Int; Width::COUNT],
+    ty: N,
+) -> [bool; Width::COUNT] {
+    return Width::ALL
+        .map(|width| !ty.at(width).contains(values[width.index()]));
 }
 
 /// The predicate `lens` names, if it applies to `subject`.
@@ -421,20 +355,6 @@ fn type_const(
     ty: N,
     lens: Option<&str>,
 ) -> syn::Result<[Int; Width::COUNT]> {
-    let mismatch = |found: &str| -> syn::Error {
-        let expected = ty.name();
-        return match lens {
-            None => constant.span.errorful(format!(
-                "{found} does not match the {expected} operand; write \
-                {expected}::MAX or a literal"
-            )),
-            Some(lens) => constant.span.errorful(format!(
-                "{lens} yields {expected} here; write {expected}::MAX or a \
-                literal"
-            )),
-        };
-    };
-
     return match &constant.kind {
         ConstKind::Int { value, suffix } => {
             if !suffix.is_empty() && suffix != ty.name() {
@@ -451,11 +371,23 @@ fn type_const(
             negated,
         } => {
             if *bound != ty {
-                return Err(mismatch(&format!(
-                    "{}::{}",
-                    bound.name(),
-                    if *max { MAX } else { MIN }
-                )));
+                // The suggestion keeps the constant as written: its sign
+                // and `MIN` or `MAX`.
+                let sign = if *negated { "-" } else { "" };
+                let name = if *max { MAX } else { MIN };
+                let expected = ty.name();
+                let written = format!("{sign}{expected}::{name}");
+                return constant.span.fail(match lens {
+                    None => format!(
+                        "{sign}{}::{name} does not match the {expected} \
+                        operand; write {written} or a literal",
+                        bound.name()
+                    ),
+                    Some(lens) => format!(
+                        "{lens} yields {expected} here; write {written} or a \
+                        literal"
+                    ),
+                });
             }
             Ok(Width::ALL.map(|width| bound_at(ty, *max, *negated, width)))
         }
@@ -463,6 +395,28 @@ fn type_const(
             .span
             .fail("integer domains need integer literals; write 1"),
     };
+}
+
+/// A set's constant at each pointer width, typed against `ty` as
+/// `type_const` types it. A constant outside `ty` at every width is an
+/// error, so on a fixed-width type any constant outside it is; `usize`
+/// and `isize` constants outside the type at only some widths fold there.
+fn type_bound(
+    constant: &Const,
+    ty: N,
+    lens: Option<&str>,
+) -> syn::Result<[Int; Width::COUNT]> {
+    let values = type_const(constant, ty, lens)?;
+    if misfits(&values, ty).iter().all(|it| *it) {
+        let (text, ty) = (constant.text(), ty.name());
+        return constant.span.fail(match lens {
+            None => format!("{text} does not fit {ty}"),
+            Some(lens) => {
+                format!("{text} does not fit {ty}, which {lens} yields here")
+            }
+        });
+    }
+    return Ok(values);
 }
 
 fn check_divisor(
@@ -554,40 +508,42 @@ impl Domain {
         (key, every): (&str, &str),
     ) -> syn::Result<ResolvedDomain> {
         let typed = type_node(&self.root, subject)?;
-        let per_width =
-            Width::ALL.map(|width| normalize(fold(&typed, width), width));
-
-        if per_width.iter().all(|it| matches!(it, RNode::Const(true))) {
-            return self.span.fail(format!(
-                "{key} admits every {} value; {every}",
-                subject.name()
-            ));
-        }
-        if per_width.iter().all(|it| matches!(it, RNode::Const(false))) {
-            return self
-                .span
-                .fail(format!("{key} admits no {} value", subject.name()));
-        }
-
-        let per_width = match non_zero {
-            false => per_width,
-            // A second normalize over the folded tree, so N8 sees the same
-            // input.
-            true => {
-                let mut folded = per_width.into_iter();
-                Width::ALL.map(|width| {
-                    let it = folded.next().expect("one tree per width");
-                    return normalize(
-                        RNode::And(vec![
-                            it,
-                            ne_zero(subject),
-                        ]),
-                        width,
-                    );
-                })
-            }
+        let resolved = ResolvedDomain {
+            subject,
+            per_width: Width::ALL
+                .map(|width| normalize(fold(&typed, width), width)),
         };
 
+        match resolved.uniform() {
+            Some(true) => {
+                return self.span.fail(format!(
+                    "{key} admits every {} value; {every}",
+                    subject.name()
+                ));
+            }
+            Some(false) => {
+                return self
+                    .span
+                    .fail(format!("{key} admits no {} value", subject.name()));
+            }
+            None => {}
+        }
+        if !non_zero {
+            return Ok(resolved);
+        }
+
+        // A second normalize over the folded tree, so N8 sees the same input.
+        let mut folded = resolved.per_width.into_iter();
+        let per_width = Width::ALL.map(|width| {
+            let it = folded.next().expect("one tree per width");
+            return normalize(
+                RNode::And(vec![
+                    it,
+                    ne_zero(subject),
+                ]),
+                width,
+            );
+        });
         return Ok(ResolvedDomain { subject, per_width });
     }
 
@@ -597,6 +553,37 @@ impl Domain {
             subject,
             per_width: std::array::from_fn(|_| ne_zero(subject)),
         };
+    }
+}
+
+impl ResolvedDomain {
+    /// `Some(true)` where the domain admits every value at every pointer
+    /// width, `Some(false)` where it admits none, `None` otherwise or
+    /// where it is not decided.
+    fn uniform(&self) -> Option<bool> {
+        let verdicts = Width::ALL.map(|width| self.uniform_at(width));
+        let first = verdicts[0]?;
+        return verdicts
+            .iter()
+            .all(|it| *it == Some(first))
+            .then_some(first);
+    }
+
+    /// `uniform` at `width`: from the exact form where the domain has one,
+    /// else from the normalized tree alone.
+    fn uniform_at(
+        &self,
+        width: Width,
+    ) -> Option<bool> {
+        if let RNode::Const(it) = self.per_width[width.index()] {
+            return Some(it);
+        }
+        let form = self.values(width).ok()?;
+        if form.pieces.is_empty() {
+            return Some(false);
+        }
+        let full = self.subject.bounds_for_pointer_width(width);
+        return (form.interval() == Some(full)).then_some(true);
     }
 }
 
@@ -691,7 +678,7 @@ fn type_atom(
     let typed =
         |it: &Const| -> syn::Result<([Int; Width::COUNT], TokenStream)> {
             return Ok((
-                type_const(it, operand.ty, lens_name.as_deref())?,
+                type_bound(it, operand.ty, lens_name.as_deref())?,
                 it.tokens.clone(),
             ));
         };
@@ -768,8 +755,9 @@ fn check_empty_range(
 }
 
 // -----------------------------------------------------------------------------
-// Per-width folding: constants outside the operand type become `true` or
-// `false`, so no out-of-range literal is ever emitted.
+// Per-width folding: constants outside the operand type at some pointer
+// width (`usize`, `isize`) become `true` or `false` there, so no
+// out-of-range literal is ever emitted.
 
 fn fold(
     node: &TNode,
@@ -879,18 +867,6 @@ fn fold_atom(
         TTest::Range { .. } | TTest::Predicate(..) => false,
     };
     return ilog2_preimage(&folded, zero, operand.subject, width);
-}
-
-/// Whether an `ilog2` atom holds for zero, which has no `ilog2`: exactly
-/// where the atom is a complement (`!= k`, not a multiple), so that `!in`
-/// and `!` inside the results always complement `in` (ADR 0002).
-fn ilog2_admits_zero(test: &Test) -> bool {
-    return match test {
-        Test::Point { negated, .. } | Test::Divisible { negated, .. } => {
-            *negated
-        }
-        Test::Range { .. } | Test::Predicate => false,
-    };
 }
 
 /// The values whose `ilog2` passes `test`, a test of the lens result: for
@@ -1032,7 +1008,7 @@ fn beyond_divisor(
     if min.negate() != divisor {
         return zero;
     }
-    let ty = Ident::new(operand.ty.name(), Span::call_site());
+    let ty = operand.ty;
     let minimum = Bound {
         value: min,
         tokens: quote! { #ty::MIN },

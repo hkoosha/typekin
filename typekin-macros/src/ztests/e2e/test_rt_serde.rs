@@ -131,7 +131,7 @@ mod flags {
     fn enum_rejects_an_undeclared_value() {
         assert_de_tokens_error::<Compact<Mode>>(
             &[Token::U8(3)],
-            "raw value is not a declared flag: 3",
+            "Mode: unknown flag value: 3",
         );
     }
 

@@ -171,8 +171,10 @@ impl Method {
     fn checked_operator(op: Op) -> Option<Self> {
         let spec = op.spec();
         let params = match spec.kind {
-            OpKind::Arith => vec![(format_ident!("rhs"), quote! { Self })],
-            OpKind::Shift => vec![(format_ident!("rhs"), quote! { u32 })],
+            OpKind::Arith => vec![(format_ident!("__rhs"), quote! { Self })],
+            OpKind::Shift => vec![
+                (format_ident!("__rhs"), quote! { ::core::primitive::u32 }),
+            ],
             OpKind::Unary if op == Op::Neg => vec![],
             OpKind::Unary | OpKind::Bitwise => return None,
         };
@@ -192,7 +194,7 @@ impl Method {
             name: format_ident!("is_zero"),
             receiver: Some(quote! { self }),
             params: Vec::new(),
-            ret: quote! { bool },
+            ret: quote! { ::core::primitive::bool },
             body: Some(quote! { return self == 0; }),
         };
     }
@@ -212,8 +214,8 @@ impl Method {
             format_ident!("bit_{}", spec.method.trim_start_matches("bit"));
         let (params, body) = match binary {
             true => (
-                vec![(format_ident!("rhs"), quote! { Self })],
-                quote! { return self #token rhs; },
+                vec![(format_ident!("__rhs"), quote! { Self })],
+                quote! { return self #token __rhs; },
             ),
             false => (Vec::new(), quote! { return #token self; }),
         };
@@ -232,12 +234,14 @@ impl Method {
         return Self {
             name: format_ident!("from_hex_bits"),
             receiver: None,
-            params: vec![(format_ident!("text"), quote! { &str })],
+            params: vec![
+                (format_ident!("__text"), quote! { &::core::primitive::str }),
+            ],
             ret: quote! { ::core::option::Option<Self> },
             body: Some(quote! {
-                return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-                    ::core::result::Result::Ok(it) => {
-                        ::core::option::Option::Some(it as Self)
+                return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+                    ::core::result::Result::Ok(__it) => {
+                        ::core::option::Option::Some(__it as Self)
                     }
                     ::core::result::Result::Err(_) => ::core::option::Option::None,
                 };
@@ -252,14 +256,14 @@ impl Method {
             name: format_ident!("unsigned_bits"),
             receiver: Some(quote! { self }),
             params: Vec::new(),
-            ret: quote! { u128 },
+            ret: quote! { ::core::primitive::u128 },
             body: Some(quote! {
                 #[allow(
                     clippy::unnecessary_cast,
                     reason = "`u128` is its own unsigned type"
                 )]
-                let bits = self as <Self as Int>::Unsigned as u128;
-                return bits;
+                let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+                return __bits;
             }),
         };
     }
@@ -376,7 +380,7 @@ fn extra_consts(extras: Extras) -> Vec<Const> {
     return match extras {
         Extras::None => Vec::new(),
         Extras::Int => vec![
-            Const::own("BITS", quote! { u32 }),
+            Const::own("BITS", quote! { ::core::primitive::u32 }),
             Const::own("MIN", quote! { Self }),
             Const::own("MAX", quote! { Self }),
             literal("ZERO", quote! { 0 }),
@@ -488,7 +492,7 @@ fn try_into_prim(variant: Variant) -> TokenStream {
                 let target = format_ident!("{}", target.name());
                 (
                     cfg,
-                    quote! { return ::core::result::Result::Ok(r as #target); },
+                    quote! { return ::core::result::Result::Ok(__r as #target); },
                 )
             });
             let lossy = pointer_width_cfg(|width| !lossless(width))
@@ -500,7 +504,7 @@ fn try_into_prim(variant: Variant) -> TokenStream {
                     #[inline(always)]
                     #[allow(clippy::unnecessary_cast)]
                     #signature {
-                        let r = self;
+                        let __r = self;
                         #body
                     }
                 };

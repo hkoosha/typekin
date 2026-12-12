@@ -1,18 +1,19 @@
 # ADR 0022: Function groups and opt-outs
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/zmachinery/zz_flags.rs` (`Flag`, `Flag::of`, `FlagRow`, `FlagRow::preset_on`,
   `FlagRow::preset_off`, `FlagSettings::parse`), `typekin-macros/src/zmachinery/zz_lib.rs` (`Form`, `check_attributes`,
   `ItemAttr`, `take_derive`, `derive_attr`, `repr_transparent`), `typekin-macros/src/integral/flags.rs`
   (`IntegralFlag::ROWS`, `INT_ONLY_FLAGS`, `FALLIBLE_CONVERSIONS`, `NOMINAL_OFF`),
   `typekin-macros/src/integral/maker.rs` (`ITEM_ATTRS`), `typekin-macros/src/integral/forward.rs` (`make_forwards`),
   `typekin-macros/src/integral/impls.rs` (`operator_checked_forms`, `make_cast_impls`),
-  `typekin-macros/src/integral/items.rs` (`makes_raw`), `typekin-macros/src/integral/friend.rs` (`empty_friends`,
-  `empty_friend_check`, `protocol_trait_used`), `typekin-macros/src/text/maker.rs` (`make_forwards`, `ITEM_ATTRS`),
-  `typekin-macros/src/bitflag.rs` (`ITEM_ATTRS`), `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_INT`,
-  `CORE_FLOAT`, `FLOAT_MATH`, `CORE_ASCII`); ADR 0001, ADR 0004, ADR 0005, ADR 0013, ADR 0014, ADR 0018, ADR 0019, ADR
-  0021, ADR 0024, ADR 0026, ADR 0028, ADR 0030, ADR 0031, ADR 0034, ADR 0038
+  `typekin-macros/src/integral/items.rs` (`makes_raw`), `typekin-macros/src/integral/friend.rs` (`protocol_trait_used`),
+  `typekin-macros/src/integral/cfg.rs` (`Cfg::deny_flags`, `Cfg::check_denied`), `typekin-macros/src/text/maker.rs`
+  (`make_forwards`, `ITEM_ATTRS`), `typekin-macros/src/bitflag.rs` (`ITEM_ATTRS`),
+  `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`, `CORE_ASCII`); ADR 0001, ADR
+  0004, ADR 0005, ADR 0013, ADR 0014, ADR 0018, ADR 0019, ADR 0021, ADR 0024, ADR 0026, ADR 0028, ADR 0030, ADR 0031,
+  ADR 0034, ADR 0038
 
 ## Context
 
@@ -99,10 +100,9 @@ expresses something a profile does not.
   trait is declared exactly where something uses it (`protocol_trait_used`; ADR 0024). A type with fewer friends takes a
   profile that grants its primitive less and declares none. `make` exists only on an unvalidated wrapper, whose
   primitive is a `Make` friend (`makes_raw`, ADR 0018).
-- **A friend nothing calls is still type-checked.** A friend declared with a conversion but no capability gets a
-  generated check that names its callback without calling it: `let _: fn(Source) -> Raw = callback;`, or, where the
-  friendship is `const`, a `[const] FnOnce(Source) -> Raw` bound. Its input and output types (and constness) are
-  asserted, so it keeps compiling if generated code starts calling it.
+- **A friend grants something.** A friend declared without capabilities (`-> []`) would generate nothing, so it is an
+  error at the friend in every family but standalone `friends` (`CapabilityPolicy::empty`), and so is a friend declared
+  twice, at the second declaration (`duplicated friend`).
 
 ### Opt-outs never hide mistakes
 
@@ -110,9 +110,20 @@ expresses something a profile does not.
   `` flag specified in both `with` and `without` ``).
 - An explicit `with` of something the type cannot have is an error at the flag (`core_int requires an integer type` on a
   float; the owner-dependent text flags; ADR 0004, ADR 0031).
+- **Settlement never drops an explicit `with` silently.** Settlement turns off a flag that `with` can name only through
+  `Cfg::deny_flags`, which records why when a `with` asks for it; one pass, `Cfg::check_denied`, after resolution, after
+  settlement for the declaration, and before emission, reports it at the flag
+  (`bit_access splits an unsigned value into parts; i16 is signed`). A trait whose required trait is off
+  (`IntegralFlag::REQUIRES`: `eq` needs `partial_eq`, `ord` needs `partial_ord` and `eq`) drops where only its default
+  turned it on, and is an error where a `with` asks for it. An explicit `without` of something that is off anyway stays
+  accepted.
 
 ## Rejected alternatives
 
+- **Check-only friends.** A friend declared with a conversion but no capability got a generated check that named its
+  callback without calling it (`let _: fn(Source) -> Raw = callback;`, or a `[const] FnOnce(Source) -> Raw` bound where
+  the friendship was `const`). Removed: it generated nothing a caller could use, while a friend that grants nothing is a
+  mistake in every other family.
 - **Per-function removal, `without = fn_<name>`.** Implemented first and removed: every row of the forward tables, its
   `checked_` form, each operator's checked form, and every text method could be removed one by one, a few hundred names
   in all. Each removal had to be keyed by form and name (`Forward`, `Removals`, `FlagGrammar`; `fn_try_push` was the

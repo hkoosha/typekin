@@ -476,17 +476,19 @@ impl LenRange {
 
     /// Whether `length`, a `usize` expression, lies in the range: the
     /// bounds that restrict, compared explicitly (`contains` is not
-    /// `const`).
+    /// `const`) and as `u64`, so a bound above a 32-bit `usize::MAX`
+    /// compares as written.
     fn condition(
         &self,
         length: &TokenStream,
     ) -> TokenStream {
+        let length = quote! { (#length as ::core::primitive::u64) };
         let lo = (self.lo > 0).then(|| {
-            let lo = proc_macro2::Literal::u64_unsuffixed(self.lo);
+            let lo = proc_macro2::Literal::u64_suffixed(self.lo);
             return quote! { #lo <= #length };
         });
         let hi = self.hi.map(|hi| {
-            let hi = proc_macro2::Literal::u64_unsuffixed(hi);
+            let hi = proc_macro2::Literal::u64_suffixed(hi);
             return quote! { #length <= #hi };
         });
         return lo
@@ -542,7 +544,7 @@ pub(crate) struct Parsed {
 impl Parse for Parsed {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let ty = input.parse::<Type>()?;
-        let name = match &ty {
+        let name = match zz::peeled(&ty) {
             Type::Path(path) if path.qself.is_none() => path
                 .path
                 .segments
@@ -655,8 +657,9 @@ impl Constraints {
         );
     }
 
-    /// The checks across keys: every key rejects something the others
-    /// admit, and `allow` lists only exceptions to `forbid`.
+    /// The checks across keys: every key and every `chars` and `forbid`
+    /// member changes what the others admit, and `allow` lists only
+    /// exceptions to `forbid`.
     pub(crate) fn check(&self) -> syn::Result<()> {
         if let Some(allow) = &self.allow {
             let Some(forbid) = &self.forbid
@@ -697,6 +700,7 @@ impl Constraints {
                     remove it",
                 );
             }
+            self.check_forbid_members(forbid, &admitted)?;
         }
         let admitted = admitted.minus(&self.forbidden());
         if let Some((case, span)) = &self.case
@@ -716,6 +720,71 @@ impl Constraints {
                 "the character constraints admit no character, only the \
                 empty text",
             );
+        }
+        return self.check_chars_members();
+    }
+
+    /// Every `forbid` member rejects a character `chars` admits and
+    /// `allow` does not except; `admitted` is what `chars` admits.
+    fn check_forbid_members(
+        &self,
+        forbid: &CharList,
+        admitted: &CharSet,
+    ) -> syn::Result<()> {
+        let allowed = self
+            .allow
+            .as_ref()
+            .map_or_else(|| CharSet::of([]), |it| it.set.clone());
+        for member in &forbid.members {
+            let set = member.set();
+            if set.minus(&allowed).intersects(admitted) {
+                continue;
+            }
+            let place = match set.is_subset(&allowed) {
+                true => "in `allow`",
+                false => "in `allow` wherever `chars` admits it",
+            };
+            return member.span().fail(format!(
+                "`{}` is {place}; `forbid` would reject nothing",
+                member.spelled(),
+            ));
+        }
+        return Ok(());
+    }
+
+    /// Every `chars` member admits a character that `forbid` (without
+    /// `allow`) and `case` do not reject.
+    fn check_chars_members(&self) -> syn::Result<()> {
+        let Some(chars) = &self.chars
+        else {
+            return Ok(());
+        };
+        let forbidden = self.forbidden();
+        let case = self.case.as_ref().map(|(case, _)| case);
+        let other_case = case.map_or_else(
+            || CharSet::of([]),
+            |it| {
+                return it.rejected();
+            },
+        );
+        for member in &chars.members {
+            let set = member.set();
+            if !set.minus(&forbidden).minus(&other_case).is_empty() {
+                continue;
+            }
+            let case = case.map(|it| format!("`case = {}`", it.name()));
+            let by = match (set.is_subset(&forbidden), case) {
+                (true, _) => "`forbid`".to_string(),
+                (false, Some(case)) if set.is_subset(&other_case) => case,
+                (false, Some(case)) => format!("`forbid` and {case} together"),
+                (false, None) => {
+                    unreachable!("only `forbid` and `case` reject")
+                }
+            };
+            return member.span().fail(format!(
+                "`{}` is rejected by {by}; `chars` would admit nothing by it",
+                member.spelled(),
+            ));
         }
         return Ok(());
     }
@@ -834,40 +903,41 @@ impl Constraints {
                 .expect("a hexadecimal literal");
         let code = quote! { code };
         let classify = self.classify(&code);
-        let classify_ascii = self.classify(&quote! { (byte as u32) });
+        let classify_ascii =
+            self.classify(&quote! { (__byte as ::core::primitive::u32) });
         let above = accepted.intersect(&CharSet::above_ascii());
         let reject = quote! {
-            let character = match ::core::char::from_u32(code) {
-                ::core::option::Option::Some(character) => character,
+            let __character = match ::core::char::from_u32(code) {
+                ::core::option::Option::Some(__character) => __character,
                 ::core::option::Option::None => {
                     ::core::panic!("typekin text decoding invariant violated")
                 }
             };
-            return ::core::option::Option::Some((offset, character, #classify));
+            return ::core::option::Option::Some((__offset, __character, #classify));
         };
         let decode = |width: TokenStream| {
             return quote! {
-                let (code, #width) = if byte < 0xE0 {
+                let (code, #width) = if __byte < 0xE0 {
                     (
-                        ((byte as u32 & 0x1F) << 6)
-                            | (bytes[offset + 1] as u32 & 0x3F),
+                        ((__byte as ::core::primitive::u32 & 0x1F) << 6)
+                            | (__bytes[__offset + 1] as ::core::primitive::u32 & 0x3F),
                         2,
                     )
                 }
-                else if byte < 0xF0 {
+                else if __byte < 0xF0 {
                     (
-                        ((byte as u32 & 0x0F) << 12)
-                            | ((bytes[offset + 1] as u32 & 0x3F) << 6)
-                            | (bytes[offset + 2] as u32 & 0x3F),
+                        ((__byte as ::core::primitive::u32 & 0x0F) << 12)
+                            | ((__bytes[__offset + 1] as ::core::primitive::u32 & 0x3F) << 6)
+                            | (__bytes[__offset + 2] as ::core::primitive::u32 & 0x3F),
                         3,
                     )
                 }
                 else {
                     (
-                        ((byte as u32 & 0x07) << 18)
-                            | ((bytes[offset + 1] as u32 & 0x3F) << 12)
-                            | ((bytes[offset + 2] as u32 & 0x3F) << 6)
-                            | (bytes[offset + 3] as u32 & 0x3F),
+                        ((__byte as ::core::primitive::u32 & 0x07) << 18)
+                            | ((__bytes[__offset + 1] as ::core::primitive::u32 & 0x3F) << 12)
+                            | ((__bytes[__offset + 2] as ::core::primitive::u32 & 0x3F) << 6)
+                            | (__bytes[__offset + 3] as ::core::primitive::u32 & 0x3F),
                         4,
                     )
                 };
@@ -876,7 +946,7 @@ impl Constraints {
         let non_ascii = if above == CharSet::above_ascii() {
             // Every character above ASCII passes: skip its bytes, which
             // are all above ASCII too.
-            quote! { offset += 1; }
+            quote! { __offset += 1; }
         }
         else if above.is_empty() {
             let decode = decode(quote! { _ });
@@ -893,7 +963,7 @@ impl Constraints {
                 if !#admitted {
                     #reject
                 }
-                offset += width;
+                __offset += width;
             }
         };
         return quote! {
@@ -901,16 +971,16 @@ impl Constraints {
             /// byte offset, the character, and the constraint (`0` chars,
             /// `1` forbid, `2` case).
             #[inline(always)]
-            const fn #scan(value: &str) -> ::core::option::Option<(usize, char, u8)> {
-                let bytes = value.as_bytes();
-                let mut offset = 0;
-                while offset < bytes.len() {
-                    let byte = bytes[offset];
-                    if byte < 0x80 {
-                        if (#mask >> byte) & 1 == 0 {
-                            return ::core::option::Option::Some((offset, byte as char, #classify_ascii));
+            const fn #scan(__value: &::core::primitive::str) -> ::core::option::Option<(::core::primitive::usize, ::core::primitive::char, ::core::primitive::u8)> {
+                let __bytes = __value.as_bytes();
+                let mut __offset = 0;
+                while __offset < __bytes.len() {
+                    let __byte = __bytes[__offset];
+                    if __byte < 0x80 {
+                        if (#mask >> __byte) & 1 == 0 {
+                            return ::core::option::Option::Some((__offset, __byte as ::core::primitive::char, #classify_ascii));
                         }
-                        offset += 1;
+                        __offset += 1;
                     }
                     else {
                         #non_ascii
@@ -999,8 +1069,8 @@ impl Constraints {
             let found = |rule| {
                 return fail(Rejection::Character {
                     rule,
-                    character: quote! { found.1 },
-                    offset: quote! { found.0 },
+                    character: quote! { __found.1 },
+                    offset: quote! { __found.0 },
                 });
             };
             let rules = self.char_rules();
@@ -1014,7 +1084,7 @@ impl Constraints {
                     });
                     let last = found(*last);
                     quote! {
-                        match found.2 {
+                        match __found.2 {
                             #(#arms)*
                             _ => #last,
                         }
@@ -1023,7 +1093,7 @@ impl Constraints {
                 [] => unreachable!("a character constraint is present"),
             };
             return quote! {
-                if let ::core::option::Option::Some(found) = Self::#scan(#value) {
+                if let ::core::option::Option::Some(__found) = Self::#scan(#value) {
                     return #failed;
                 }
             };
@@ -1042,28 +1112,31 @@ impl Constraints {
         let parsed = self.parsed.as_ref()?;
         let from_str = parsed.parse_call(value);
         let fail = fail(Rejection::Parsed {
-            error: quote! { error },
+            error: quote! { __error },
         });
         return Some(quote! {
-            if let ::core::result::Result::Err(error) = #from_str {
+            if let ::core::result::Result::Err(__error) = #from_str {
                 return #fail;
             }
         });
     }
 
     /// The inclusive length bounds a text's values have, as published in
-    /// `__TYPEKIN_TEXT_V1_LENGTH: (usize, usize)`.
+    /// `TEXT_LENGTH: (u64, u64)`: a bound above a 32-bit `usize::MAX`
+    /// stays as written.
     pub(crate) fn published_length(&self) -> TokenStream {
         let (lo, hi) = match &self.len {
             Some(len) => (len.lo, len.hi),
             None => (0, None),
         };
-        let lo = proc_macro2::Literal::u64_unsuffixed(lo);
+        let lo = proc_macro2::Literal::u64_suffixed(lo);
         let hi = match hi {
             Some(hi) => {
-                proc_macro2::Literal::u64_unsuffixed(hi).into_token_stream()
+                proc_macro2::Literal::u64_suffixed(hi).into_token_stream()
             }
-            None => quote! { usize::MAX },
+            None => {
+                quote! { ::core::primitive::usize::MAX as ::core::primitive::u64 }
+            }
         };
         return quote! { (#lo, #hi) };
     }
@@ -1085,11 +1158,11 @@ impl Constraints {
     ) -> TokenStream {
         let length = self.len.as_ref().map(|len| {
             let lo = (len.lo > 0).then(|| {
-                let lo = proc_macro2::Literal::u64_unsuffixed(len.lo);
+                let lo = proc_macro2::Literal::u64_suffixed(len.lo);
                 return quote! { #lo <= #length.0 };
             });
             let hi = len.hi.map(|hi| {
-                let hi = proc_macro2::Literal::u64_unsuffixed(hi);
+                let hi = proc_macro2::Literal::u64_suffixed(hi);
                 return quote! { #length.1 <= #hi };
             });
             return lo
@@ -1106,24 +1179,24 @@ impl Constraints {
                     // target's are maximal, so their union holds it only
                     // then.
                     const fn covered(
-                        source: &[(u32, u32)],
-                        target: &[(u32, u32)],
-                    ) -> bool {
-                        let mut index = 0;
-                        while index < source.len() {
-                            let (lo, hi) = source[index];
-                            let mut inner = 0;
-                            let mut found = false;
-                            while inner < target.len() {
-                                if target[inner].0 <= lo && hi <= target[inner].1 {
-                                    found = true;
+                        __source: &[(::core::primitive::u32, ::core::primitive::u32)],
+                        __target: &[(::core::primitive::u32, ::core::primitive::u32)],
+                    ) -> ::core::primitive::bool {
+                        let mut __index = 0;
+                        while __index < __source.len() {
+                            let (lo, hi) = __source[__index];
+                            let mut __inner = 0;
+                            let mut __found = false;
+                            while __inner < __target.len() {
+                                if __target[__inner].0 <= lo && hi <= __target[__inner].1 {
+                                    __found = true;
                                 }
-                                inner += 1;
+                                __inner += 1;
                             }
-                            if !found {
+                            if !__found {
                                 return false;
                             }
-                            index += 1;
+                            __index += 1;
                         }
                         return true;
                     }

@@ -1,9 +1,9 @@
 # ADR 0024: Friendship model
 
 - Status: Accepted (partly implemented: the runtime protocol of ADR 0038 is not)
-- Date: 2026-11-04 (revised 2026-12-11)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/zmachinery/zz_friend.rs` (`Friend`, `Capability`, `CapabilityPolicy`, `Protocol`,
-  `Construction`, `Reporting`, `TryMakeWith`, `emit_protocol`), `typekin-macros/src/integral/friend.rs`
+  `Construction`, `Reporting`, `TryMakeWith`, `emit_protocol`, `assert_copy`), `typekin-macros/src/integral/friend.rs`
   (`BUILTIN_RULES`, `fix_friendship`, `add_safe_cast_make_friends`, `protocol_capabilities`, `protocol_trait_used`,
   `own_friendship`, `protocol_friend`, `friend_constructors`), `typekin-macros/src/integral/profile.rs`
   (`ProfileSpec::primitive`), `typekin-macros/src/integral/cfg.rs` (`Cfg::primitive`, `Cfg::without_of`),
@@ -72,11 +72,18 @@ The target owns relation-to-target construction; each friend only supplies the t
   ```
 
   - `_(Source)` converts an integer primitive (and any primitive into a float target) with `as`, and anything else with
-    `Into<Relation>`. Integral also accepts `self(Primitive)`, which converts as `_(Primitive)` does. A bare `_` is not
-    a declaration; `Self(T)` is an error pointing to `_(T)` ("friend implicit conversion is `_(Type)`, not
-    `Self(Type)`").
-  - Integral and float default an omitted capability list to `Math`; text, duration, and the bitflag root to none. On an
-    integral, `-> []` grants nothing; its conversion is still type-checked (ADR 0022).
+    `Into<Relation>`; a written conversion is always called, never replaced by `as`. Integral also accepts
+    `self(Primitive)`, which converts as `_(Primitive)` does. A bare `_` is not a declaration; `Self(T)` is an error
+    pointing to `_(T)` ("friend implicit conversion is `_(Type)`, not `Self(Type)`").
+  - An integer primitive converted with `as` must be exact at every pointer width (`can_safe_cast_to`) to be a `Rel`,
+    `Math`, or `Bit` friend, else that is an error at the capability
+    (`` u16 -> u8 is lossy; primitive `Rel` friends must convert exactly ``), as for floats (ADR 0004). A lossy one may
+    be a `Make` friend: `make` and `try_make` test its value against the raw type's range before the `as` and fail on it
+    as on an invalid value, so `0x1_0000_0007u64` is never stored as 7 (a type without validation whose `error = Name`
+    has no `Invalid` variant rejects such a friend at expansion).
+  - Integral and float default an omitted capability list to `Math`; text, duration, and the bitflag root to none. A
+    friend that grants nothing (`-> []`, or an omitted list where the default is none) is an error at the friend, and so
+    is a friend declared twice, at the second declaration (ADR 0022).
   - The `typekin` marker before a declaration and `via Type` after its source are properties of the friend, not
     capabilities (ADR 0025).
 
@@ -114,13 +121,17 @@ The target owns relation-to-target construction; each friend only supplies the t
 - **There is no arithmetic-only capability**: `Math` brings `Bit`. `Rel` is the one comparison capability; `Ord` is not
   separable from `Eq` because `PartialOrd<Rhs>` requires `PartialEq<Rhs>`.
 - **`Rel` friends are `Copy`.** `PartialEq`/`PartialOrd` take the right-hand side by reference and cannot call a
-  consuming conversion, so a `Rel` friend is copied; one without `Copy` fails the bound of its comparison impls (ADR
-  0020).
-- **The primitive compares on the left too.** When the wrapper's own primitive holds `Rel` (by its profile, or a
-  declared friend), typekin also emits `PartialEq<W> for P` and `PartialOrd<W> for P` under the same comparison flags
-  and constness, so `len > cap` reads as written rather than reversed to `cap < len`. The orphan rule allows them
-  because `W` is local. Only the raw primitive gets them: another `Rel` friend may be a typekin wrapper whose own friend
-  impls could overlap. A duration does the same for `_(Duration) -> Rel` (ADR 0035).
+  consuming conversion, so a `Rel` friend is copied; its comparison impls are bounded on `Copy` (ADR 0020), and the
+  friend's `Copy` is also asserted where it is declared (`assert_copy`), so one without it fails there even on a generic
+  wrapper whose comparisons nothing uses.
+- **The primitive compares on the left on request.** `W == P` is the `Rel` friend impl. With `with = primitive_left`
+  (off by default; integral and float), typekin also emits `PartialEq<W> for P` and `PartialOrd<W> for P` under the same
+  comparison flags and constness, so `len > cap` reads as written rather than reversed to `cap < len`. The orphan rule
+  allows them because `W` is local. They are opt-in because an impl on a primitive is seen by every crate that links the
+  wrapper's: beside `PartialEq<u8> for u8` it makes `byte == "5".parse().unwrap()` ambiguous (E0283) in a crate that
+  never names the wrapper. The flag needs the primitive to hold `Rel` (by its profile, or a declared friend); without it
+  the flag is an error. Only the raw primitive gets them: another `Rel` friend may be a typekin wrapper whose own friend
+  impls could overlap. A duration emits them for `_(Duration) -> Rel` (ADR 0035).
 - **Per family**, a capability a site does not accept is an error at the capability. Integral targets and a bitflag's
   nested `integral = [..]` accept all six. Floats accept `Make`, `Math` (implying `Make` only), and `Rel`, and primitive
   `Rel`/`Math` friends must convert exactly (ADR 0004). The bitflag root accepts `Bit` only, implying nothing, for the
@@ -227,17 +238,22 @@ impl Document {
   `extra_caps = Ident | [Ident, ...]` (capability traits without a friend), and `scope = self | _ | [vis] module`.
 - **Capabilities are user names** (`Inspector`): typekin gives them no meaning beyond a trait the user's own code bounds
   on. Every friend also gets `Make`, since `of` takes every friend.
-- **Each capability trait declares and implements its own conversion; `Seal` is an empty marker.** A source type may be
-  listed more than once with disjoint capability sets, each declaration keeping its own conversion; an overlap is an
-  error ("friend capabilities overlap for a source type"). Every friend needs an explicit conversion ("concrete
-  friendship requires `conversion(Type) -> Capabilities`"); `typekin` and `via` are rejected at parse.
+- **Each capability trait declares and implements its own conversion; `Seal` is an empty marker.** A source converts one
+  way: it may be listed more than once only with the same conversion and disjoint capability sets, which merge into one
+  friend. Every declaration grants `Make`, so a second conversion would compete with the first for it ("a source
+  declared again must name the same conversion"); an overlap is an error ("friend capabilities overlap for a source
+  type"); both are reported at the later declaration. Every friend needs an explicit conversion ("concrete friendship
+  requires `conversion(Type) -> Capabilities`"); `typekin` and `via` are rejected at parse.
 - **`of<T: Make + Seal>(it: T) -> Self`** calls `Self::of_parts(<T as Make>::conversion(it))`: the user writes
-  `of_parts`, typekin never constructs the item. The relation implements `Seal` and `Make` as itself, so the relation
-  converts without any friend.
+  `of_parts`, typekin never constructs the item. The relation implements `Seal` and `Make`, so the relation converts
+  without any friend: as itself, or with `Into` when `value` names another type (rustc reports a missing `From` at
+  `value`).
 - **Scope is explicit.** `_` (the default) wraps the protocol in `const _: () = { .. };`, `self` emits it beside the
   item, and a module name emits it into that module, which sees the item's module through `use super::*`; written
   `self::`/`super::` paths gain one level, and `of`'s visibility is re-anchored one level deeper, never widened
-  (`inner_visibility`, as hiding does, ADR 0013). The protocol's declarations and impls always share one scope.
+  (`inner_visibility`, as hiding does, ADR 0013). The protocol's declarations and impls always share one scope. Beside
+  the item, the default `Seal` and `Make` carry the item's name (`DocumentSeal`, `DocumentMake`), so two `scope = self`
+  protocols share a module.
 
 ### Emitters
 
@@ -291,8 +307,11 @@ impl Document {
 - **Capability-only `_ -> Caps` markers.** Added to replace a dummy `conv = x`, then removed (`5d21fb1`): there is no
   standalone marker declaration. Typed `_(T)` was removed in `5d21fb1` in favour of `self(Prim)` and restored in
   `3beaaef`; no reason was recorded for either change.
-- **One conversion on `Seal` for standalone `friends`.** Merging disjoint declarations of one source let the later
-  conversion overwrite the earlier, so `Make` ran the wrong function: "each trait extending Seal must do it on its own."
+- **One conversion on `Seal` for standalone `friends`.** "each trait extending Seal must do it on its own": each
+  capability trait declares its conversion.
+- **A conversion per capability for one source (`[a(Src) -> Make, b(Src) -> Bit]`).** Every declaration also grants
+  `Make`, so merging let the later conversion replace the earlier one for `Make` and `of`, and `[a(Src), b(Src)]` left
+  `a` unused. A source now converts one way.
 - **Making the literal `of(123)` work by renaming the generic `of` to `of_friend`.** An API cutover.
   **Befriending `i32`** for it was rejected too ("`i32 → u32` is not a safe cast"); unvalidated types have `make(raw)`
   instead (ADR 0018).
@@ -339,8 +358,8 @@ impl Document {
 - An untrusted friend producing an invalid value panics in `of`; the contract has to be documented. `try_of` gives the
   rejection as a value with and without `checked`, so every type with a `Make` friend has `try_of`, and its `Make` trait
   `try_make`.
-- `u8 == Percent` (the reversed `Rel` impls) is part of every `int` type; a type that must not have it uses a restricted
-  profile and declares the friends it wants.
+- `Percent == u8` is part of every `int` type, `u8 == Percent` only of one with `with = primitive_left`; a type that
+  must not compare with its primitive uses a restricted profile and declares the friends it wants.
 - A type whose friends and operators never use a capability carries no public trait for it, and under `rt` no impl of
   the runtime's.
 - The integral/bitflag/float/duration protocol, standalone `friends`, and text differ in where the conversion lives; a

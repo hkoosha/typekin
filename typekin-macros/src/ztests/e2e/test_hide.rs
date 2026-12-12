@@ -127,4 +127,13 @@ mod tests {
 
         assert_eq!(value.map(|it| it.into_inner()), Ok(raw.to_owned()));
     }
+
+    #[test]
+    fn raw_identifier_text_debug_names_the_type() {
+        let raw = "typed";
+        let value = type_in_default_module(raw);
+        assert!(value.is_ok(), "{raw}");
+
+        assert_eq!(format!("{:?}", value.unwrap()), "Type(\"typed\")");
+    }
 }

@@ -18,10 +18,7 @@ use crate::domain::closure::{
     Rhs,
 };
 use crate::domain::int::LensKind;
-use crate::zmachinery::zz_lib::{
-    Named as _,
-    ValidationCfg,
-};
+use crate::zmachinery::zz_lib::ValidationCfg;
 use crate::zmachinery::zz_values::{
     F,
     FnName,
@@ -191,10 +188,12 @@ impl Plain {
     /// follow the primitive: `Unsigned`, `Signed`, `Bytes`.
     pub(crate) fn fixed(self) -> Option<TokenStream> {
         return match self {
-            Self::Bool => Some(quote! { bool }),
-            Self::U32 => Some(quote! { u32 }),
-            Self::I32 => Some(quote! { i32 }),
-            Self::OptionU32 => Some(quote! { ::core::option::Option<u32> }),
+            Self::Bool => Some(quote! { ::core::primitive::bool }),
+            Self::U32 => Some(quote! { ::core::primitive::u32 }),
+            Self::I32 => Some(quote! { ::core::primitive::i32 }),
+            Self::OptionU32 => {
+                Some(quote! { ::core::option::Option<::core::primitive::u32> })
+            }
             Self::Category => Some(quote! { ::core::num::FpCategory }),
             Self::Ordering => Some(quote! { ::core::cmp::Ordering }),
             Self::AsciiEscape => Some(quote! { ::core::ascii::EscapeDefault }),
@@ -210,21 +209,19 @@ impl Plain {
         if let Some(fixed) = self.fixed() {
             return fixed;
         }
-        let name = match (self, prim) {
-            (Self::Unsigned, Num::Int(int)) => int.unsigned().name(),
-            (Self::Unsigned, Num::Float(F::F032)) => N::U032.name(),
-            (Self::Unsigned, Num::Float(F::F064)) => N::U064.name(),
-            (Self::Signed, Num::Int(int)) => int.signed().name(),
+        let ty = match (self, prim) {
+            (Self::Unsigned, Num::Int(int)) => int.unsigned(),
+            (Self::Unsigned, Num::Float(F::F032)) => N::U032,
+            (Self::Unsigned, Num::Float(F::F064)) => N::U064,
+            (Self::Signed, Num::Int(int)) => int.signed(),
             (Self::Signed, Num::Float(_)) => {
                 unreachable!("no float row names a signed type")
             }
             _ => {
-                let prim = format_ident!("{}", prim.name());
-                return quote! { [u8; ::core::mem::size_of::<#prim>()] };
+                return quote! { [::core::primitive::u8; ::core::mem::size_of::<#prim>()] };
             }
         };
-        let name = format_ident!("{name}");
-        return quote! { #name };
+        return quote! { #ty };
     }
 }
 
@@ -250,7 +247,7 @@ impl Ret {
     ) -> TokenStream {
         let el = |it: RetEl| match it {
             RetEl::Wrap(_) => quote! { Self },
-            RetEl::Bool(_) => quote! { bool },
+            RetEl::Bool(_) => quote! { ::core::primitive::bool },
         };
         return match self {
             Self::Raw(it) => plain(it),

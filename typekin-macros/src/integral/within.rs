@@ -131,8 +131,8 @@ impl Maker {
             &form,
             &quote! {
                 ::core::option::Option<(
-                    u128,
-                    &'static [(u128, bool, u128, bool, u128)],
+                    ::core::primitive::u128,
+                    &'static [(::core::primitive::u128, ::core::primitive::bool, ::core::primitive::u128, ::core::primitive::bool, ::core::primitive::u128)],
                 )>
             },
             form_values,
@@ -143,7 +143,7 @@ impl Maker {
                 /// Why `WITHIN_FORM` is `None`; empty where it is `Some`.
             },
             &no_form,
-            &quote! { &'static str },
+            &quote! { &'static ::core::primitive::str },
             no_form_values,
         );
         let table_value = self.within_table();
@@ -152,14 +152,14 @@ impl Maker {
         return quote! {
             /// Whether the raw type is signed, and its bits, for typekin's
             /// proofs.
-            pub const #raw: (bool, u32) = (#signed, #el::BITS);
+            pub const #raw: (::core::primitive::bool, ::core::primitive::u32) = (#signed, #el::BITS);
             #form
             #no_form
             /// For an 8-bit raw type, whether this type can hold each
             /// value, indexed by the value (offset by 128 when signed), for
             /// typekin's proofs; `None` for a wider raw type or where
             /// validation cannot run in a constant.
-            pub const #table: ::core::option::Option<[bool; 256]> =
+            pub const #table: ::core::option::Option<[::core::primitive::bool; 256]> =
                 #table_value;
             #read_fn
         };
@@ -173,7 +173,7 @@ impl Maker {
         let el = &self.el;
         let name = self.ctx.names.get(IntegralName::WithinReadFn);
         let body = self.construction(
-            quote! { value },
+            quote! { __value },
             Check::Validate,
             OnInvalid::None,
         );
@@ -186,13 +186,13 @@ impl Maker {
             track_caller,
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
         return quote! {
-            /// `value` as this type, `None` where validation rejects it,
+            /// `__value` as this type, `None` where validation rejects it,
             /// for typekin types that store this one (packed records).
             #must_use
             #[inline(always)]
             #track_caller
             pub #konst fn #name(
-                value: #el,
+                __value: #el,
             ) -> ::core::option::Option<Self> {
                 #body
             }
@@ -200,16 +200,16 @@ impl Maker {
     }
 
     /// The values the wrapper can hold at `width`, as dependents see them:
-    /// every raw value when its value field is visible, else what the API
-    /// domain admits (ADR 0006: `refine` narrows what is held, never what
-    /// is published).
+    /// every raw value where it does not own its value field
+    /// (`Cfg::owns_value`), else what the API domain admits (ADR 0006:
+    /// `refine` narrows what is held, never what is published).
     fn source_form(
         &self,
         width: Width,
     ) -> Result<Form, Opaque> {
         let repr = self.repr();
         let cfg = &self.ctx.cfg;
-        if cfg.visible_value {
+        if !cfg.owns_value() {
             return Ok(Form::full(repr, width));
         }
         let form = cfg.validation.api_form(repr, width);
@@ -233,11 +233,13 @@ impl Maker {
     fn within_table(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         let decode = match self.repr() {
-            N::U008 => quote! { index as u8 },
-            N::I008 => quote! { (index as i16 - 128) as i8 },
+            N::U008 => quote! { __index as ::core::primitive::u8 },
+            N::I008 => {
+                quote! { (__index as ::core::primitive::i16 - 128) as ::core::primitive::i8 }
+            }
             _ => return quote! { ::core::option::Option::None },
         };
-        if cfg.visible_value || !cfg.validation.has_validation() {
+        if !cfg.owns_value() || !cfg.validation.has_validation() {
             return quote! { ::core::option::Option::Some([true; 256]) };
         }
         let api_callbacks = cfg.validation.api_view().callbacks.is_empty();
@@ -245,17 +247,17 @@ impl Maker {
             return quote! { ::core::option::Option::None };
         }
         let el = &self.el;
-        let validation = cfg.validation.api_emit(&quote! { value });
+        let validation = cfg.validation.api_emit(&quote! { __value });
         return quote! {
             {
-                let mut table = [false; 256];
-                let mut index = 0;
-                while index < 256 {
-                    let value: #el = #decode;
-                    table[index] = #validation;
-                    index += 1;
+                let mut __table = [false; 256];
+                let mut __index = 0;
+                while __index < 256 {
+                    let __value: #el = #decode;
+                    __table[__index] = #validation;
+                    __index += 1;
                 }
-                ::core::option::Option::Some(table)
+                ::core::option::Option::Some(__table)
             }
         };
     }
@@ -342,10 +344,14 @@ impl Maker {
     }
 
     /// The target's raw range as the 8-bit table tiers test it: `i16`
-    /// bounds clamped to the table's `-128..=255`.
+    /// bounds clamped to the table's `-128..=255`, compared before
+    /// narrowing so that a 128-bit bound saturates.
     fn table_bounds(&self) -> (Literal, Literal) {
         let (min, max) = self.target_bounds(Width::W16);
-        let clamp = |it: Int| it.to_i128().clamp(-128, 255) as i16;
+        let clamp = |it: Int| {
+            let clamped = it.clamp(Int::from_i128(-128), Int::from_i128(255));
+            return clamped.to_i128() as i16;
+        };
         return (
             Literal::i16_unsuffixed(clamp(min)),
             Literal::i16_unsuffixed(clamp(max)),
@@ -357,10 +363,12 @@ impl Maker {
     fn raw_extremes(&self) -> (TokenStream, TokenStream) {
         let el = &self.el;
         let min = match self.repr().is_signed() {
-            true => quote! { (true, (#el::MIN as i128).unsigned_abs()) },
+            true => {
+                quote! { (true, (#el::MIN as ::core::primitive::i128).unsigned_abs()) }
+            }
             false => quote! { (false, 0u128) },
         };
-        return (min, quote! { (false, #el::MAX as u128) });
+        return (min, quote! { (false, #el::MAX as ::core::primitive::u128) });
     }
 
     /// A primitive domain source at every width: `true` when proven,
@@ -486,7 +494,7 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let value = self.domain_source_raw(friend, &self.el);
+        let value = self.domain_source_raw(friend, self.el);
         let force = match self.within_proof(friend) {
             WithinProof::Compiled { index, .. }
                 if self.target.has_generics() =>
@@ -504,14 +512,23 @@ impl Maker {
         };
     }
 
-    /// The raw value of `friend`'s domain source (a `Within` or `Rescale`
-    /// friend's), `as cast`: a primitive's own value, else what its
-    /// `raw` reads; a `via` friend converts into its `via` type
-    /// with `Into` first.
+    /// The raw value of `friend`'s domain source (a `Within`, `Rescale`, or
+    /// `typekin` friend's), `as cast`.
     pub(crate) fn domain_source_raw(
         &self,
         friend: &Friend,
         cast: impl ToTokens,
+    ) -> TokenStream {
+        let value = self.domain_source_value(friend);
+        return quote! { #value as #cast };
+    }
+
+    /// The raw value of `friend`'s domain source in its own type: a
+    /// primitive's own value, else what its `raw` reads; a `via` friend
+    /// converts into its `via` type with `Into` first.
+    pub(crate) fn domain_source_value(
+        &self,
+        friend: &Friend,
     ) -> TokenStream {
         let path = friend.domain_source();
         let source = self.target.external_type(&parse_quote! { #path });
@@ -522,10 +539,10 @@ impl Maker {
             None => quote! { self },
         };
         return match friend.domain_primitive() {
-            Some(_) => quote! { #friend_value as #cast },
+            Some(_) => friend_value,
             None => {
                 let raw = self.ctx.names.get(IntegralName::RawFn);
-                quote! { <#source>::#raw(#friend_value) as #cast }
+                quote! { <#source>::#raw(#friend_value) }
             }
         };
     }
@@ -627,7 +644,7 @@ impl Maker {
             });
             quote! {
                 #(const _: () = <#target>::#proofs;)*
-                #(const _: &[bool] = <#target>::#implied;)*
+                #(const _: &[::core::primitive::bool] = <#target>::#implied;)*
                 #refine
             }
         });
@@ -638,13 +655,14 @@ impl Maker {
         };
     }
 
-    /// The proof that `refine`'s callbacks reject every value its set
-    /// admits outside `domain` (ADR 0006), where it admits some: an
-    /// associated constant rustc evaluates, calling the callbacks on each
-    /// of those values (`ValidationCfg::escapes`) at the pointer width
-    /// compiled for, and failing with the first they accept. A non-generic
-    /// type forces it during `cargo check` (`ekran_within`), a generic one
-    /// where a constructor is instantiated (`refine_force`).
+    /// The proof that the accepted validation's callbacks reject every
+    /// value the `refine` set admits outside `domain` (ADR 0006), where it
+    /// admits some: an associated constant rustc evaluates, calling the
+    /// root's callbacks (where validation is const), then `refine`'s, on
+    /// each of those values (`ValidationCfg::escapes`) at the pointer width
+    /// compiled for, and failing with the first they all accept. A
+    /// non-generic type forces it during `cargo check` (`ekran_within`), a
+    /// generic one where a constructor is instantiated (`refine_force`).
     pub(crate) fn make_refine_proof(&self) -> TokenStream {
         let validation = &self.ctx.cfg.validation;
         let Some(escapes) = validation.escapes()
@@ -653,8 +671,13 @@ impl Maker {
         };
         let el = &self.el;
         let name = self.ctx.names.get(IntegralName::RefineProof);
-        let callbacks = validation.refine_callbacks();
-        let accepts = Validation::new(None, callbacks, &quote! { value });
+        // The root's callbacks run first, as the accepted validation runs
+        // them, where validation is const: they are then `const fn`.
+        let callbacks = match self.validation_konst() {
+            true => &validation.callbacks,
+            false => validation.refine_callbacks(),
+        };
+        let accepts = Validation::new(None, callbacks, &quote! { __value });
         let head = format!(
             "{}: refine not within domain: value not in {} accepted by {}: ",
             self.target.ident.unraw(),
@@ -662,8 +685,10 @@ impl Maker {
             callback_names(callbacks),
         );
         let counterexample = match self.repr().is_signed() {
-            true => quote! { (value < 0, value.unsigned_abs() as u128) },
-            false => quote! { (false, value as u128) },
+            true => {
+                quote! { (__value < 0, __value.unsigned_abs() as ::core::primitive::u128) }
+            }
+            false => quote! { (false, __value as ::core::primitive::u128) },
         };
         let checks = escapes.each_ref().map(|form| {
             if form.pieces.is_empty() {
@@ -677,26 +702,26 @@ impl Maker {
                 return quote! { (#negative, #magnitude, #members) };
             });
             return quote! {
-                let pieces: &[(bool, u128, u128)] = &[#(#pieces),*];
-                let step = #step as #el;
-                let mut piece = 0usize;
-                while piece < pieces.len() {
-                    let (negative, magnitude, members) = pieces[piece];
-                    let mut value = if negative {
-                        (0 as #el).wrapping_sub(magnitude as #el)
+                let __pieces: &[(::core::primitive::bool, ::core::primitive::u128, ::core::primitive::u128)] = &[#(#pieces),*];
+                let __step = #step as #el;
+                let mut __piece = 0usize;
+                while __piece < __pieces.len() {
+                    let (__negative, __magnitude, __members) = __pieces[__piece];
+                    let mut __value = if __negative {
+                        (0 as #el).wrapping_sub(__magnitude as #el)
                     }
                     else {
-                        magnitude as #el
+                        __magnitude as #el
                     };
-                    let mut member = 0u128;
-                    while member < members {
+                    let mut __member = 0u128;
+                    while __member < __members {
                         if #accepts {
                             __typekin_within_refute(#head, #counterexample);
                         }
-                        value = value.wrapping_add(step);
-                        member += 1;
+                        __value = __value.wrapping_add(__step);
+                        __member += 1;
                     }
-                    piece += 1;
+                    __piece += 1;
                 }
             };
         });
@@ -764,7 +789,7 @@ impl Maker {
         let otherwise = form.map(|form| quote! { else { #form } });
         return quote! {
             {
-                if let ::core::option::Option::Some(table) = #table {
+                if let ::core::option::Option::Some(__table) = #table {
                     #table_tier
                 }
                 #otherwise
@@ -784,26 +809,26 @@ impl Maker {
         let (lo, hi) = self.table_bounds();
         let ProofTexts { range, domain, .. } = texts;
         return quote! {
-            let signed: bool = #signed;
-            let mut index = 0usize;
-            while index < 256 {
-                if table[index] {
-                    let raw: i16 = if signed {
-                        index as i16 - 128
+            let __signed: ::core::primitive::bool = #signed;
+            let mut __index = 0usize;
+            while __index < 256 {
+                if __table[__index] {
+                    let __raw: ::core::primitive::i16 = if __signed {
+                        __index as ::core::primitive::i16 - 128
                     }
                     else {
-                        index as i16
+                        __index as ::core::primitive::i16
                     };
-                    let counterexample = (raw < 0, raw.unsigned_abs() as u128);
-                    if raw < #lo || raw > #hi {
-                        __typekin_within_refute(#range, counterexample);
+                    let __counterexample = (__raw < 0, __raw.unsigned_abs() as ::core::primitive::u128);
+                    if __raw < #lo || __raw > #hi {
+                        __typekin_within_refute(#range, __counterexample);
                     }
-                    let value = raw as #el;
+                    let __value = __raw as #el;
                     if !(#validation) {
-                        __typekin_within_refute(#domain, counterexample);
+                        __typekin_within_refute(#domain, __counterexample);
                     }
                 }
-                index += 1;
+                __index += 1;
             }
         };
     }
@@ -828,16 +853,16 @@ impl Maker {
                 Ok(target) => {
                     let target = target.tokens();
                     quote! {
-                        match __typekin_within_subset(source, #target, #min, #max) {
+                        match __typekin_within_subset(__source, #target, #min, #max) {
                             __TypekinWithin::Proven => {}
-                            __TypekinWithin::Range(negative, magnitude) => {
-                                __typekin_within_refute(#range, (negative, magnitude))
+                            __TypekinWithin::Range(__negative, __magnitude) => {
+                                __typekin_within_refute(#range, (__negative, __magnitude))
                             }
-                            __TypekinWithin::Domain(negative, magnitude) => {
-                                __typekin_within_refute(#domain, (negative, magnitude))
+                            __TypekinWithin::Domain(__negative, __magnitude) => {
+                                __typekin_within_refute(#domain, (__negative, __magnitude))
                             }
-                            __TypekinWithin::Budget(needed) => {
-                                __typekin_within_refute(#budget, (false, needed))
+                            __TypekinWithin::Budget(__needed) => {
+                                __typekin_within_refute(#budget, (false, __needed))
                             }
                         }
                     }
@@ -852,7 +877,7 @@ impl Maker {
         let check = per_width_statement(checks);
         return quote! {
             match #source_form {
-                ::core::option::Option::Some(source) => { #check }
+                ::core::option::Option::Some(__source) => { #check }
                 ::core::option::Option::None => {
                     __typekin_within_explain(#cannot, #source_why)
                 }
@@ -958,7 +983,7 @@ impl Maker {
         let implied = names.get(IntegralName::TypekinImplied(index));
         let validation = || {
             return self.ctx.cfg.validation.emit_skipping(
-                &quote! { it },
+                &quote! { __it },
                 |i| quote! { Self::#implied[#i] },
             );
         };
@@ -976,122 +1001,269 @@ impl Maker {
 
     /// `__TYPEKIN_IMPLIED_{index}`: per check of the type's validation
     /// (callbacks first, then the domain's conjuncts), whether every value
-    /// `friend` holds passes it, so that its `make` skips it.
+    /// `friend` holds passes it, so that its `make` skips it. Where the
+    /// friend also compares or computes (`typekin_exact`), evaluating it
+    /// fails unless every value it holds fits the raw type.
     fn typekin_implied(
         &self,
         index: usize,
         friend: &Friend,
     ) -> TokenStream {
         let name = self.ctx.names.get(IntegralName::TypekinImplied(index));
-        let path = friend.domain_source();
         let values = Width::ALL.map(|width| {
-            let tiers = self.typekin_tiers(path, width);
+            let tiers = self.typekin_tiers(friend, width);
             return quote! { &{ #tiers } };
         });
         return per_width_const(
             &TokenStream::new(),
             &TokenStream::new(),
             &name,
-            &quote! { &'static [bool] },
+            &quote! { &'static [::core::primitive::bool] },
             values,
         );
     }
 
+    /// Whether `friend`, a `typekin` friend, compares or computes with its
+    /// source's raw value (`Rel`, `Math`, `Bit`): the seal conversion's
+    /// `as` must then be exact, where `make` tests the range instead.
+    fn typekin_exact(
+        &self,
+        friend: &Friend,
+    ) -> bool {
+        return [
+            Capability::Rel,
+            Capability::Math,
+            Capability::Bit,
+        ]
+        .into_iter()
+        .any(|it| friend.has(it));
+    }
+
+    /// The seal conversion of a `typekin` friend: its domain source's raw
+    /// value, cast, never `Into` (ADR 0025). Where the friend compares or
+    /// computes, its implied checks prove the cast exact, so a generic
+    /// target evaluates them here; `make` tests the range itself
+    /// (`Maker::friend_narrow`).
+    pub(crate) fn typekin_conversion(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        let value = self.domain_source_raw(friend, self.el);
+        let force = (self.typekin_exact(friend) && self.target.has_generics())
+            .then(|| {
+                let target = self.target.ty();
+                let index =
+                    self.typekin_index(friend).expect("a typekin friend");
+                let implied =
+                    self.ctx.names.get(IntegralName::TypekinImplied(index));
+                quote! { let _: ::core::primitive::usize = <#target>::#implied.len(); }
+            });
+        return quote! {
+            #force
+            return #value;
+        };
+    }
+
     /// The implied checks at `width`, as an array: exact from an 8-bit
     /// source's table where the checks are const-callable, else from the
-    /// source's form against each domain conjunct's.
+    /// source's form against each domain conjunct's. Values outside the raw
+    /// type never reach the checks, `make` rejects them first; where the
+    /// friend must convert exactly they fail evaluation instead.
     fn typekin_tiers(
         &self,
-        path: &syn::Path,
+        friend: &Friend,
         width: Width,
     ) -> TokenStream {
+        let path = friend.domain_source();
         let names = &self.ctx.names;
         let table = names.get(IntegralName::WithinTable);
         let form = names.get(IntegralName::WithinForm);
-        let raw = names.get(IntegralName::WithinRaw);
+        let why = names.get(IntegralName::WithinNoForm);
         let validation = &self.ctx.cfg.validation;
         let callbacks = validation.callbacks.len();
         let conjuncts = validation
             .resolved()
-            .map(|it| it.emit_conjuncts(width, &quote! { value }))
+            .map(|it| it.emit_conjuncts(width, &quote! { __value }))
             .unwrap_or_default();
         let count = callbacks + conjuncts.len();
         let callback_checks = validation
             .callbacks
             .iter()
             .enumerate()
-            .filter(|_| self.validation_konst());
-        let table_checks = callback_checks
-            .map(|(i, it)| (i, quote! { #it(value) }))
-            .chain(
-                conjuncts
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, it)| (callbacks + i, it)),
-            )
+            .filter(|_| self.validation_konst())
+            .map(|(i, it)| (i, quote! { #it(__value) }))
             .collect::<Vec<_>>();
-        let table_tier =
-            self.typekin_table_tier(&table_checks, count, path, &raw);
+        let conjunct_checks = conjuncts
+            .into_iter()
+            .enumerate()
+            .map(|(i, it)| (callbacks + i, it))
+            .collect::<Vec<_>>();
+        let exact = self.typekin_exact(friend).then(|| {
+            return ExactTexts::new(self, friend);
+        });
+        let table_tier = self.typekin_table_tier(
+            &callback_checks,
+            &conjunct_checks,
+            path,
+            exact.as_ref(),
+        );
         let form_tier = self.typekin_form_tier(callbacks, width);
+        let (exact_form, exact_none) = match &exact {
+            Some(texts) => {
+                let (min, max) = self.raw_extremes();
+                let full = Form::full(self.repr(), width).tokens();
+                let ExactTexts {
+                    lossy,
+                    cannot,
+                    budget,
+                } = texts;
+                (
+                    quote! {
+                        match __typekin_within_subset(__source, #full, #min, #max) {
+                            __TypekinWithin::Range(__negative, __magnitude) => {
+                                __typekin_within_refute(#lossy, (__negative, __magnitude))
+                            }
+                            __TypekinWithin::Budget(__needed) => {
+                                __typekin_within_refute(#budget, (false, __needed))
+                            }
+                            __TypekinWithin::Proven
+                            | __TypekinWithin::Domain(..) => {}
+                        }
+                    },
+                    self.typekin_exact_unknown(path, cannot, &why),
+                )
+            }
+            None => (TokenStream::new(), TokenStream::new()),
+        };
         return quote! {
-            let mut implied = [false; #count];
+            let mut __implied = [false; #count];
             match <#path>::#table {
-                ::core::option::Option::Some(table) => { #table_tier }
+                ::core::option::Option::Some(__table) => { #table_tier }
                 ::core::option::Option::None => {
                     match <#path>::#form {
-                        ::core::option::Option::Some(source) => {
+                        ::core::option::Option::Some(__source) => {
+                            #exact_form
                             #form_tier
                         }
-                        ::core::option::Option::None => {}
+                        ::core::option::Option::None => { #exact_none }
                     }
                 }
             }
-            implied
+            __implied
         };
     }
 
-    /// Each check `checks` lists (its index, its condition on `value`) is
-    /// implied when every value the table admits fits the raw type and
-    /// passes it.
-    fn typekin_table_tier(
+    /// An exact friend's source that publishes neither a table nor a form:
+    /// its raw type alone (`WITHIN_RAW`) must fit the target's, else the
+    /// friend cannot be proven exact and the reason (`WITHIN_NO_FORM`)
+    /// follows `cannot`.
+    fn typekin_exact_unknown(
         &self,
-        checks: &[(usize, TokenStream)],
-        count: usize,
         path: &syn::Path,
-        raw: &proc_macro2::Ident,
+        cannot: &str,
+        why: &proc_macro2::Ident,
     ) -> TokenStream {
         let el = &self.el;
+        let raw = self.ctx.names.get(IntegralName::WithinRaw);
+        let fits = match self.repr().is_signed() {
+            true => quote! {
+                if __signed {
+                    __bits <= #el::BITS
+                }
+                else {
+                    __bits < #el::BITS
+                }
+            },
+            false => quote! { !__signed && __bits <= #el::BITS },
+        };
+        return quote! {
+            let (__signed, __bits): (::core::primitive::bool, ::core::primitive::u32) = <#path>::#raw;
+            if !(#fits) {
+                __typekin_within_explain(#cannot, <#path>::#why)
+            }
+        };
+    }
+
+    /// Each check is implied when every value the table admits within the
+    /// raw type passes it, tested as validation runs it: each domain
+    /// conjunct (its index, its condition on `value`) on every such value,
+    /// each callback only on values every conjunct and every earlier
+    /// callback passed. A value outside the raw type refutes an `exact`
+    /// friend and is skipped otherwise.
+    fn typekin_table_tier(
+        &self,
+        callbacks: &[(usize, TokenStream)],
+        conjuncts: &[(usize, TokenStream)],
+        path: &syn::Path,
+        exact: Option<&ExactTexts>,
+    ) -> TokenStream {
+        let el = &self.el;
+        let raw = self.ctx.names.get(IntegralName::WithinRaw);
         let (lo, hi) = self.table_bounds();
-        let start = checks.iter().map(|(index, _)| {
-            return quote! { implied[#index] = true; };
+        let start = callbacks.iter().chain(conjuncts).map(|(index, _)| {
+            return quote! { __implied[#index] = true; };
         });
-        let tests = checks.iter().map(|(index, check)| {
+        let conjunct_tests = conjuncts.iter().map(|(index, check)| {
             return quote! {
                 if !(#check) {
-                    implied[#index] = false;
+                    __implied[#index] = false;
                 }
             };
         });
+        let callback_tests = (!callbacks.is_empty()).then(|| {
+            let chain = callbacks.iter().map(|(index, check)| {
+                return quote! {
+                    if !(#check) {
+                        __implied[#index] = false;
+                    }
+                };
+            });
+            let chain = quote! { #(#chain)else* };
+            if conjuncts.is_empty() {
+                return chain;
+            }
+            let admitted = conjuncts.iter().map(|(_, check)| check);
+            return quote! {
+                if #((#admitted))&&* {
+                    #chain
+                }
+            };
+        });
+        let tests = quote! {
+            let __value = __raw as #el;
+            #(#conjunct_tests)*
+            #callback_tests
+        };
+        let checked = match exact {
+            Some(ExactTexts { lossy, .. }) => quote! {
+                if __raw < #lo || __raw > #hi {
+                    let __counterexample =
+                        (__raw < 0, __raw.unsigned_abs() as ::core::primitive::u128);
+                    __typekin_within_refute(#lossy, __counterexample);
+                }
+                #tests
+            },
+            None => quote! {
+                if __raw >= #lo && __raw <= #hi {
+                    #tests
+                }
+            },
+        };
         return quote! {
             #(#start)*
-            let signed: bool = <#path>::#raw.0;
-            let mut index = 0usize;
-            while index < 256 {
-                if table[index] {
-                    let raw: i16 = if signed {
-                        index as i16 - 128
+            let __signed: ::core::primitive::bool = <#path>::#raw.0;
+            let mut __index = 0usize;
+            while __index < 256 {
+                if __table[__index] {
+                    let __raw: ::core::primitive::i16 = if __signed {
+                        __index as ::core::primitive::i16 - 128
                     }
                     else {
-                        index as i16
+                        __index as ::core::primitive::i16
                     };
-                    if raw < #lo || raw > #hi {
-                        implied = [false; #count];
-                        break;
-                    }
-                    let value = raw as #el;
-                    #(#tests)*
+                    #checked
                 }
-                index += 1;
+                __index += 1;
             }
         };
     }
@@ -1116,13 +1288,48 @@ impl Maker {
             let target = form.ok()?.tokens();
             let index = callbacks + i;
             return Some(quote! {
-                implied[#index] = ::core::matches!(
-                    __typekin_within_subset(source, #target, #min, #max),
+                __implied[#index] = ::core::matches!(
+                    __typekin_within_subset(__source, #target, #min, #max),
                     __TypekinWithin::Proven
                 );
             });
         });
         return quote! { #(#checks)* };
+    }
+}
+
+/// The message heads of a `typekin` friend's proof that it converts
+/// exactly, each followed by its context (ADR 0007).
+struct ExactTexts {
+    /// "S -> T is lossy: value outside u8: ", before a value outside the
+    /// raw type.
+    lossy: String,
+    /// "cannot prove S -> T lossless: ", before a reason.
+    cannot: String,
+    /// "cannot prove S -> T lossless: steps above the subdomain proof
+    /// budget of 65536: ", before the steps the check needs.
+    budget: String,
+}
+
+impl ExactTexts {
+    fn new(
+        maker: &Maker,
+        friend: &Friend,
+    ) -> Self {
+        let label = friend.spelled();
+        let ty = maker.target.ident.unraw();
+        let cannot = format!("cannot prove {label} -> {ty} lossless: ");
+        return Self {
+            lossy: format!(
+                "{label} -> {ty} is lossy: value outside {}: ",
+                maker.el.name()
+            ),
+            budget: format!(
+                "{cannot}steps above the subdomain proof budget of \
+                {__TYPEKIN_WITHIN_BUDGET}: "
+            ),
+            cannot,
+        };
     }
 }
 
@@ -1160,7 +1367,7 @@ impl ProofTexts {
         let refuted = format!("{source} not within {ty}: value");
         let cannot = format!("cannot prove {source} within {ty}: ");
         return Self {
-            range: format!("{refuted} outside {}: ", maker.el),
+            range: format!("{refuted} outside {}: ", maker.el.name()),
             domain: format!(
                 "{refuted} {}: ",
                 maker

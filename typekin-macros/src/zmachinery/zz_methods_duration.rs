@@ -67,7 +67,7 @@ impl MathOp {
     /// The type of the right-hand side: `Self`, or the `u64` factor.
     pub(crate) fn rhs_ty(self) -> TokenStream {
         return match self.counts_rhs() {
-            true => quote! { u64 },
+            true => quote! { ::core::primitive::u64 },
             false => quote! { Self },
         };
     }
@@ -80,10 +80,10 @@ impl MathOp {
     ) -> TokenStream {
         let primitive = format_ident!("checked_{}", self.name());
         let rhs = match self.counts_rhs() {
-            true => quote! { rhs },
-            false => quote! { #count(rhs) },
+            true => quote! { __rhs },
+            false => quote! { #count(__rhs) },
         };
-        return quote! { u64::#primitive(#count(self), #rhs) };
+        return quote! { ::core::primitive::u64::#primitive(#count(self), #rhs) };
     }
 
     /// The body of `checked_{op}(self, rhs) -> Option<Self>`: `None` where
@@ -97,10 +97,10 @@ impl MathOp {
         let computed = self.computed(count);
         return quote! {
             return match #computed {
-                ::core::option::Option::Some(count) => {
-                    match #try_from_count(count) {
-                        ::core::result::Result::Ok(it) => {
-                            ::core::option::Option::Some(it)
+                ::core::option::Option::Some(__count) => {
+                    match #try_from_count(__count) {
+                        ::core::result::Result::Ok(__it) => {
+                            ::core::option::Option::Some(__it)
                         }
                         ::core::result::Result::Err(_) => {
                             ::core::option::Option::None

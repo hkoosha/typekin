@@ -52,15 +52,15 @@ mod __device_uid {
         #[inline]
         fn fmt(
             &self,
-            formatter: &mut core::fmt::Formatter<'_>,
+            __formatter: &mut core::fmt::Formatter<'_>,
         ) -> core::fmt::Result {
             return match self {
-                Self::Invalid(bytes) => {
-                    formatter
+                Self::Invalid(__bytes) => {
+                    __formatter
                         .write_str("DeviceUid: value rejected by not_zero: ")?;
                     {
-                        for byte in bytes {
-                            write!(formatter, "{:02x}", byte)?;
+                        for __byte in __bytes {
+                            write!(__formatter, "{:02x}", __byte)?;
                         }
                         Ok(())
                     }
@@ -101,25 +101,28 @@ mod __device_uid {
         #[inline]
         fn fmt(
             &self,
-            formatter: &mut core::fmt::Formatter<'_>,
+            __formatter: &mut core::fmt::Formatter<'_>,
         ) -> core::fmt::Result {
             return match self {
-                Self::Length(count) => {
-                    formatter
+                Self::Length(__count) => {
+                    __formatter
                         .write_str("DeviceUid: text not 24 hex digits: ")?;
-                    core::fmt::Display::fmt(count, formatter)
+                    core::fmt::Display::fmt(__count, __formatter)
                 }
-                Self::Digit(character) => {
-                    formatter
+                Self::Digit(__character) => {
+                    __formatter
                         .write_str("DeviceUid: character not a hex digit: ")?;
-                    core::fmt::Display::fmt(character, formatter)
+                    core::fmt::Display::fmt(
+                        &__character.escape_debug(),
+                        __formatter,
+                    )
                 }
-                Self::Invalid(bytes) => {
-                    formatter
+                Self::Invalid(__bytes) => {
+                    __formatter
                         .write_str("DeviceUid: value rejected by not_zero: ")?;
                     {
-                        for byte in bytes {
-                            write!(formatter, "{:02x}", byte)?;
+                        for __byte in __bytes {
+                            write!(__formatter, "{:02x}", __byte)?;
                         }
                         Ok(())
                     }
@@ -132,72 +135,72 @@ mod __device_uid {
     #[allow(unused_qualifications)]
     const _: () = {
         #[inline]
-        fn encode(bytes: &[u8; 12]) -> [u8; 24] {
+        fn __encode(__bytes: &[u8; 12]) -> [u8; 24] {
             const DIGITS: &[u8; 16] = b"0123456789abcdef";
-            let mut text = [0u8; 24];
-            for (pair, byte) in text.chunks_exact_mut(2).zip(bytes) {
-                pair[0] = DIGITS[usize::from(byte >> 4)];
-                pair[1] = DIGITS[usize::from(byte & 0x0f)];
+            let mut __text = [0u8; 24];
+            for (pair, __byte) in __text.chunks_exact_mut(2).zip(__bytes) {
+                pair[0] = DIGITS[usize::from(__byte >> 4)];
+                pair[1] = DIGITS[usize::from(__byte & 0x0f)];
             }
-            return text;
+            return __text;
         }
-        struct Hex<'a>(&'a [u8; 12]);
+        struct __Hex<'a>(&'a [u8; 12]);
 
-        impl core::fmt::Display for Hex<'_> {
+        impl core::fmt::Display for __Hex<'_> {
             #[inline]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let text = encode(self.0);
-                return match core::str::from_utf8(&text) {
-                    Ok(text) => formatter.pad(text),
+                let __text = __encode(self.0);
+                return match core::str::from_utf8(&__text) {
+                    Ok(__text) => __formatter.pad(__text),
                     Err(_) => Err(core::fmt::Error),
                 };
             }
         }
-        impl core::fmt::Debug for Hex<'_> {
+        impl core::fmt::Debug for __Hex<'_> {
             #[inline]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(self, formatter);
+                return core::fmt::Display::fmt(self, __formatter);
             }
         }
-        enum Rejection {
+        enum __Rejection {
             Length(usize),
             Digit(char),
         }
         #[inline]
-        fn decode(text: &str) -> Result<[u8; 12], Rejection> {
-            let mut bytes = [0u8; 12];
-            let mut count = 0usize;
-            for character in text.chars() {
-                let Some(digit) = character.to_digit(16)
+        fn __decode(__text: &str) -> Result<[u8; 12], __Rejection> {
+            let mut __bytes = [0u8; 12];
+            let mut __count = 0usize;
+            for __character in __text.chars() {
+                let Some(__digit) = __character.to_digit(16)
                 else {
-                    return Err(Rejection::Digit(character));
+                    return Err(__Rejection::Digit(__character));
                 };
-                if let Some(byte) = bytes.get_mut(count / 2) {
-                    *byte = *byte << 4 | digit as u8;
+                if let Some(__byte) = __bytes.get_mut(__count / 2) {
+                    *__byte = *__byte << 4 | __digit as u8;
                 }
-                count += 1;
+                __count += 1;
             }
-            return match count == 24 {
-                true => Ok(bytes),
-                false => Err(Rejection::Length(count)),
+            return match __count == 24 {
+                true => Ok(__bytes),
+                false => Err(__Rejection::Length(__count)),
             };
         }
         impl DeviceUid {
             #[inline(always)]
             pub const fn try_from_bytes(
-                bytes: [u8; 12]
+                __bytes: [u8; 12]
             ) -> Result<Self, DeviceUidError> {
-                return if not_zero(&bytes) {
-                    Ok(DeviceUid(bytes))
+                return if not_zero(&__bytes) {
+                    Ok(DeviceUid(__bytes))
                 }
                 else {
-                    Err(DeviceUidError::Invalid(bytes))
+                    Err(DeviceUidError::Invalid(__bytes))
                 };
             }
             #[must_use]
@@ -215,14 +218,14 @@ mod __device_uid {
         impl TryFrom<[u8; 12]> for DeviceUid {
             type Error = DeviceUidError;
             #[inline(always)]
-            fn try_from(bytes: [u8; 12]) -> Result<Self, Self::Error> {
-                return Self::try_from_bytes(bytes);
+            fn try_from(__bytes: [u8; 12]) -> Result<Self, Self::Error> {
+                return Self::try_from_bytes(__bytes);
             }
         }
         impl From<DeviceUid> for [u8; 12] {
             #[inline(always)]
-            fn from(value: DeviceUid) -> Self {
-                return value.0;
+            fn from(__value: DeviceUid) -> Self {
+                return __value.0;
             }
         }
         impl AsRef<[u8]> for DeviceUid {
@@ -235,11 +238,11 @@ mod __device_uid {
             #[inline]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return formatter
+                return __formatter
                     .debug_tuple("DeviceUid")
-                    .field(&Hex(&self.0))
+                    .field(&__Hex(&self.0))
                     .finish();
             }
         }
@@ -247,199 +250,197 @@ mod __device_uid {
             #[inline]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(&Hex(&self.0), formatter);
+                return core::fmt::Display::fmt(&__Hex(&self.0), __formatter);
             }
         }
         impl core::str::FromStr for DeviceUid {
             type Err = DeviceUidParseError;
             #[inline]
-            fn from_str(text: &str) -> Result<Self, Self::Err> {
-                let bytes = match decode(text) {
-                    Ok(bytes) => bytes,
-                    Err(Rejection::Length(count)) => {
-                        return Err(DeviceUidParseError::Length(count));
+            fn from_str(__text: &str) -> Result<Self, Self::Err> {
+                let __bytes = match __decode(__text) {
+                    Ok(__bytes) => __bytes,
+                    Err(__Rejection::Length(__count)) => {
+                        return Err(DeviceUidParseError::Length(__count));
                     }
-                    Err(Rejection::Digit(character)) => {
-                        return Err(DeviceUidParseError::Digit(character));
+                    Err(__Rejection::Digit(__character)) => {
+                        return Err(DeviceUidParseError::Digit(__character));
                     }
                 };
-                return if not_zero(&bytes) {
-                    Ok(DeviceUid(bytes))
+                return if not_zero(&__bytes) {
+                    Ok(DeviceUid(__bytes))
                 }
                 else {
-                    Err(DeviceUidParseError::Invalid(bytes))
+                    Err(DeviceUidParseError::Invalid(__bytes))
                 };
             }
         }
         impl serde::Serialize for DeviceUid {
             #[inline(always)]
-            fn serialize<S>(
+            fn serialize<__S>(
                 &self,
-                serializer: S,
-            ) -> Result<S::Ok, S::Error>
+                __serializer: __S,
+            ) -> Result<__S::Ok, __S::Error>
             where
-                S: serde::Serializer,
+                __S: serde::Serializer,
             {
-                if serde::Serializer::is_human_readable(&serializer) {
-                    let text = encode(&self.0);
-                    return match core::str::from_utf8(&text) {
-                        Ok(text) => {
-                            serde::Serializer::serialize_str(serializer, text)
+                if serde::Serializer::is_human_readable(&__serializer) {
+                    let __text = __encode(&self.0);
+                    return match core::str::from_utf8(&__text) {
+                        Ok(__text) => serde::Serializer::serialize_str(
+                            __serializer,
+                            __text,
+                        ),
+                        Err(_) => {
+                            Err(<__S::Error as serde::ser::Error>::custom(
+                                "typekin hex encoding violated",
+                            ))
                         }
-                        Err(_) => Err(<S::Error as serde::ser::Error>::custom(
-                            "typekin hex encoding violated",
-                        )),
                     };
                 }
-                let mut tuple =
-                    serde::Serializer::serialize_tuple(serializer, 12)?;
-                for byte in &self.0 {
+                let mut __tuple =
+                    serde::Serializer::serialize_tuple(__serializer, 12)?;
+                for __byte in &self.0 {
                     serde::ser::SerializeTuple::serialize_element(
-                        &mut tuple,
-                        byte,
+                        &mut __tuple,
+                        __byte,
                     )?;
                 }
-                return serde::ser::SerializeTuple::end(tuple);
+                return serde::ser::SerializeTuple::end(__tuple);
             }
         }
-        impl<'de> serde::Deserialize<'de> for DeviceUid {
+        impl<'__de> serde::Deserialize<'__de> for DeviceUid {
             #[inline(always)]
-            fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+            fn deserialize<__D>(__deserializer: __D) -> Result<Self, __D::Error>
             where
-                D: serde::Deserializer<'de>,
+                __D: serde::Deserializer<'__de>,
             {
-                if serde::Deserializer::is_human_readable(&deserializer) {
+                if serde::Deserializer::is_human_readable(&__deserializer) {
                     return serde::Deserializer::deserialize_str(
-                        deserializer,
-                        HexVisitor,
+                        __deserializer,
+                        __HexVisitor,
                     );
                 }
                 return serde::Deserializer::deserialize_tuple(
-                    deserializer,
+                    __deserializer,
                     12,
-                    BytesVisitor,
+                    __BytesVisitor,
                 );
             }
         }
-        struct HexVisitor;
+        struct __HexVisitor;
 
-        impl<'de> serde::de::Visitor<'de> for HexVisitor {
+        impl<'__de> serde::de::Visitor<'__de> for __HexVisitor {
             type Value = DeviceUid;
             #[inline(always)]
             fn expecting(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return formatter.write_str("24 hex digits");
+                return __formatter.write_str("24 hex digits");
             }
             #[inline(always)]
-            fn visit_str<E>(
+            fn visit_str<__E>(
                 self,
-                text: &str,
-            ) -> Result<DeviceUid, E>
+                __text: &str,
+            ) -> Result<DeviceUid, __E>
             where
-                E: serde::de::Error,
+                __E: serde::de::Error,
             {
-                let bytes = match decode(text) {
-                    Ok(bytes) => bytes,
-                    Err(Rejection::Length(count)) => {
-                        return Err(<E as serde::de::Error>::custom(
+                let __bytes = match __decode(__text) {
+                    Ok(__bytes) => __bytes,
+                    Err(__Rejection::Length(__count)) => {
+                        return Err(<__E as serde::de::Error>::custom(
                             format_args!(
                                 "{}{}",
-                                "DeviceUid: text not 24 hex digits: ", count
+                                "DeviceUid: text not 24 hex digits: ", __count
                             ),
                         ));
                     }
-                    Err(Rejection::Digit(character)) => {
-                        return Err(<E as serde::de::Error>::custom(
+                    Err(__Rejection::Digit(__character)) => {
+                        return Err(<__E as serde::de::Error>::custom(
                             format_args!(
                                 "{}{}",
                                 "DeviceUid: character not a hex digit: ",
-                                character
+                                __character.escape_debug()
                             ),
                         ));
                     }
                 };
-                return if not_zero(&bytes) {
-                    Ok(DeviceUid(bytes))
+                return if not_zero(&__bytes) {
+                    Ok(DeviceUid(__bytes))
                 }
                 else {
-                    Err(<E as serde::de::Error>::custom(format_args!(
+                    Err(<__E as serde::de::Error>::custom(format_args!(
                         "{}{}",
-                        "DeviceUid: value rejected by not_zero: ", text
+                        "DeviceUid: value rejected by not_zero: ", __text
                     )))
                 };
             }
         }
-        struct BytesVisitor;
+        struct __BytesVisitor;
 
-        impl<'de> serde::de::Visitor<'de> for BytesVisitor {
+        impl<'__de> serde::de::Visitor<'__de> for __BytesVisitor {
             type Value = DeviceUid;
             #[inline(always)]
             fn expecting(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return formatter.write_str("12 bytes");
+                return __formatter.write_str("12 bytes");
             }
             #[inline(always)]
-            fn visit_seq<A>(
+            fn visit_seq<__A>(
                 self,
-                mut sequence: A,
-            ) -> Result<DeviceUid, A::Error>
+                mut __sequence: __A,
+            ) -> Result<DeviceUid, __A::Error>
             where
-                A: serde::de::SeqAccess<'de>,
+                __A: serde::de::SeqAccess<'__de>,
             {
-                let mut bytes = [0u8; 12];
-                for (index, byte) in bytes.iter_mut().enumerate() {
-                    *byte = match serde::de::SeqAccess::next_element::<u8>(
-                        &mut sequence,
+                let mut __bytes = [0u8; 12];
+                for (__index, __byte) in __bytes.iter_mut().enumerate() {
+                    *__byte = match serde::de::SeqAccess::next_element::<u8>(
+                        &mut __sequence,
                     )? {
-                        Some(byte) => byte,
+                        Some(__byte) => __byte,
                         None => {
-                            return Err(
-                                <A::Error as serde::de::Error>::invalid_length(
-                                    index,
-                                    &self,
-                                ),
-                            );
+                            return Err(<__A::Error as serde::de::Error> ::invalid_length(__index, &self),);
                         }
                     };
                 }
-                return admit(bytes);
+                return __admit(__bytes);
             }
             #[inline(always)]
-            fn visit_bytes<E>(
+            fn visit_bytes<__E>(
                 self,
-                value: &[u8],
-            ) -> Result<DeviceUid, E>
+                __value: &[u8],
+            ) -> Result<DeviceUid, __E>
             where
-                E: serde::de::Error,
+                __E: serde::de::Error,
             {
-                return match <[u8; 12] as TryFrom<&[u8]>>::try_from(value) {
-                    Ok(bytes) => admit(bytes),
-                    Err(_) => Err(<E as serde::de::Error>::invalid_length(
-                        value.len(),
+                return match <[u8; 12] as TryFrom<&[u8]>>::try_from(__value) {
+                    Ok(__bytes) => __admit(__bytes),
+                    Err(_) => Err(<__E as serde::de::Error>::invalid_length(
+                        __value.len(),
                         &self,
                     )),
                 };
             }
         }
         #[inline(always)]
-        fn admit<E>(bytes: [u8; 12]) -> Result<DeviceUid, E>
+        fn __admit<__E>(__bytes: [u8; 12]) -> Result<DeviceUid, __E>
         where
-            E: serde::de::Error,
+            __E: serde::de::Error,
         {
-            return if not_zero(&bytes) {
-                Ok(DeviceUid(bytes))
+            return if not_zero(&__bytes) {
+                Ok(DeviceUid(__bytes))
             }
             else {
-                Err(<E as serde::de::Error>::custom(format_args!(
+                Err(<__E as serde::de::Error>::custom(format_args!(
                     "{}{}",
                     "DeviceUid: value rejected by not_zero: ",
-                    Hex(&bytes)
+                    __Hex(&__bytes)
                 )))
             };
         }
@@ -473,67 +474,67 @@ mod __mac {
     #[allow(unused_qualifications)]
     const _: () = {
         #[inline]
-        fn encode(bytes: &[u8; 6]) -> [u8; 12] {
+        fn __encode(__bytes: &[u8; 6]) -> [u8; 12] {
             const DIGITS: &[u8; 16] = b"0123456789ABCDEF";
-            let mut text = [0u8; 12];
-            for (pair, byte) in text.chunks_exact_mut(2).zip(bytes) {
-                pair[0] = DIGITS[usize::from(byte >> 4)];
-                pair[1] = DIGITS[usize::from(byte & 0x0f)];
+            let mut __text = [0u8; 12];
+            for (pair, __byte) in __text.chunks_exact_mut(2).zip(__bytes) {
+                pair[0] = DIGITS[usize::from(__byte >> 4)];
+                pair[1] = DIGITS[usize::from(__byte & 0x0f)];
             }
-            return text;
+            return __text;
         }
-        struct Hex<'a>(&'a [u8; 6]);
+        struct __Hex<'a>(&'a [u8; 6]);
 
-        impl core::fmt::Display for Hex<'_> {
+        impl core::fmt::Display for __Hex<'_> {
             #[inline]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let text = encode(self.0);
-                return match core::str::from_utf8(&text) {
-                    Ok(text) => formatter.pad(text),
+                let __text = __encode(self.0);
+                return match core::str::from_utf8(&__text) {
+                    Ok(__text) => __formatter.pad(__text),
                     Err(_) => Err(core::fmt::Error),
                 };
             }
         }
-        impl core::fmt::Debug for Hex<'_> {
+        impl core::fmt::Debug for __Hex<'_> {
             #[inline]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(self, formatter);
+                return core::fmt::Display::fmt(self, __formatter);
             }
         }
-        enum Rejection {
+        enum __Rejection {
             Length(usize),
             Digit(char),
         }
         #[inline]
-        fn decode(text: &str) -> Result<[u8; 6], Rejection> {
-            let mut bytes = [0u8; 6];
-            let mut count = 0usize;
-            for character in text.chars() {
-                let Some(digit) = character.to_digit(16)
+        fn __decode(__text: &str) -> Result<[u8; 6], __Rejection> {
+            let mut __bytes = [0u8; 6];
+            let mut __count = 0usize;
+            for __character in __text.chars() {
+                let Some(__digit) = __character.to_digit(16)
                 else {
-                    return Err(Rejection::Digit(character));
+                    return Err(__Rejection::Digit(__character));
                 };
-                if let Some(byte) = bytes.get_mut(count / 2) {
-                    *byte = *byte << 4 | digit as u8;
+                if let Some(__byte) = __bytes.get_mut(__count / 2) {
+                    *__byte = *__byte << 4 | __digit as u8;
                 }
-                count += 1;
+                __count += 1;
             }
-            return match count == 12 {
-                true => Ok(bytes),
-                false => Err(Rejection::Length(count)),
+            return match __count == 12 {
+                true => Ok(__bytes),
+                false => Err(__Rejection::Length(__count)),
             };
         }
         impl Mac {
             #[must_use]
             #[inline(always)]
-            pub const fn from_bytes(bytes: [u8; 6]) -> Self {
-                return Self(bytes);
+            pub const fn from_bytes(__bytes: [u8; 6]) -> Self {
+                return Self(__bytes);
             }
             #[must_use]
             #[inline(always)]
@@ -549,14 +550,14 @@ mod __mac {
         }
         impl From<[u8; 6]> for Mac {
             #[inline(always)]
-            fn from(bytes: [u8; 6]) -> Self {
-                return Self(bytes);
+            fn from(__bytes: [u8; 6]) -> Self {
+                return Self(__bytes);
             }
         }
         impl From<Mac> for [u8; 6] {
             #[inline(always)]
-            fn from(value: Mac) -> Self {
-                return value.0;
+            fn from(__value: Mac) -> Self {
+                return __value.0;
             }
         }
         impl AsRef<[u8]> for Mac {
@@ -569,11 +570,11 @@ mod __mac {
             #[inline]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return formatter
+                return __formatter
                     .debug_tuple("Mac")
-                    .field(&Hex(&self.0))
+                    .field(&__Hex(&self.0))
                     .finish();
             }
         }
@@ -581,22 +582,22 @@ mod __mac {
             #[inline]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(&Hex(&self.0), formatter);
+                return core::fmt::Display::fmt(&__Hex(&self.0), __formatter);
             }
         }
         impl core::str::FromStr for Mac {
             type Err = ();
             #[inline]
-            fn from_str(text: &str) -> Result<Self, Self::Err> {
-                let bytes = match decode(text) {
-                    Ok(bytes) => bytes,
+            fn from_str(__text: &str) -> Result<Self, Self::Err> {
+                let __bytes = match __decode(__text) {
+                    Ok(__bytes) => __bytes,
                     Err(_) => {
                         return Err(());
                     }
                 };
-                return Ok(Mac(bytes));
+                return Ok(Mac(__bytes));
             }
         }
     };

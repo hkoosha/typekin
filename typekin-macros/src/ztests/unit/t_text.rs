@@ -426,10 +426,21 @@ mod tests {
     }
 
     #[test]
-    fn rejects_implicit_make_friend() {
+    fn rejects_implicit_make_friend_at_the_friend() {
         let input = "friend = [_(Source) -> Make]";
-        syn::parse_str::<Cfg>(input)
-            .expect_err("Make friends must provide an owning conversion");
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "text Make friend requires `conversion(Type) -> Make`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("Source").unwrap(),
+            "{input}",
+        );
     }
 
     #[test]

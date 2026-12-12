@@ -22,58 +22,6 @@ mod tests {
     }
 
     #[test]
-    fn empty_friend_capabilities_do_not_call_conversion() {
-        let raw = 7u32;
-        let value = EmptyFriendValue::make(raw);
-        assert_eq!(value.raw(), raw);
-    }
-
-    #[test]
-    fn empty_const_generic_friend_uses_its_conversion_in_scope() {
-        #[derive(Clone, Copy)]
-        struct CopyMarker;
-        let raw = 7u32;
-        let value = EmptyConstGenericValue::<CopyMarker>::make(raw);
-        assert_eq!(value.raw(), raw);
-    }
-
-    #[test]
-    fn empty_generic_friend_does_not_shadow_its_callback() {
-        let raw = 7u32;
-        let value = EmptyGenericValue::<()>::make(raw);
-        assert_eq!(value.raw(), raw);
-    }
-
-    #[test]
-    fn empty_self_friend_capabilities_reference_the_declared_conversion() {
-        #[typekin::integral(konst = none, friend = Self::convert(Self) -> [])]
-        struct Value(u32);
-
-        impl Value {
-            #[deny(dead_code)]
-            fn convert(_: Self) -> u32 {
-                panic!("an empty friend must not be converted");
-            }
-        }
-
-        let raw = 7u32;
-        let value = Value::make(raw);
-        assert_eq!(value.raw(), raw);
-    }
-
-    #[test]
-    fn empty_implicit_friend_does_not_require_a_conversion() {
-        struct Source;
-
-        #[typekin::integral(konst = none, friend = _(Source) -> [])]
-        struct Value(u32);
-
-        let raw = 7u32;
-        let value = Value::make(raw);
-        assert_eq!(value.raw(), raw);
-    }
-
-    #[test]
     fn step_iterates_forward_and_backward() {
         let range = RangeValue::make(2)..RangeValue::make(5);
         assert_eq!(range.size_hint(), (3, Some(3)));
@@ -2134,6 +2082,25 @@ mod tests {
     }
 
     #[test]
+    fn without_partial_ord_drops_ord() {
+        let value = WithoutPartialOrd::make(3);
+
+        assert_eq!(value, WithoutPartialOrd::make(3));
+        assert_not_impl!(WithoutPartialOrd: PartialOrd);
+        assert_not_impl!(WithoutPartialOrd: Ord);
+    }
+
+    #[test]
+    fn without_eq_drops_ord() {
+        let lower = WithoutEq::make(2);
+        let higher = WithoutEq::make(3);
+
+        assert!(lower < higher, "{lower:?} < {higher:?}");
+        assert_not_impl!(WithoutEq: Eq);
+        assert_not_impl!(WithoutEq: Ord);
+    }
+
+    #[test]
     fn output_type_removes_bitxor_assignment() {
         assert_not_impl!(
             OutputWithoutXorAssign: core::ops::BitXorAssign<OutputWithoutXorAssign>
@@ -2780,14 +2747,6 @@ mod profiles {
     }
 
     #[test]
-    fn circular_layer_drops_the_counter_api() {
-        assert_no_method!(CircularCounter, next);
-        assert_no_method!(CircularCounter, saturating_next);
-        assert_no_method!(CircularCounter, checked_next);
-        assert_not_impl!(CircularCounter: core::cmp::PartialOrd);
-    }
-
-    #[test]
     fn limit_profile_compares_with_its_primitive() {
         let limit = PayloadLimit::try_make(1024).unwrap();
         let longer = 2048usize;
@@ -2979,13 +2938,6 @@ mod profiles {
         assert_no_method!(OrderedProfiles, precedes);
         assert_no_method!(OrderedProfiles, lo8);
     }
-
-    #[test]
-    fn later_profile_body_overrides_earlier_profile_body() {
-        let value = LaterProfileCoreInt::make(0b1011);
-
-        assert_eq!(value.count_ones(), 3);
-    }
 }
 
 #[cfg(test)]
@@ -3140,12 +3092,31 @@ mod friends {
     }
 
     #[test]
+    fn primitive_compares_on_the_right_only_by_default() {
+        let value = MyAuto64::make(5);
+        let same = 5u64;
+
+        assert!(value == same);
+        assert!(value <= same);
+        assert_not_impl!(u64: core::cmp::PartialEq<MyAuto64>);
+        assert_not_impl!(u64: core::cmp::PartialOrd<MyAuto64>);
+    }
+
+    #[test]
     fn raw_identifier_type_builds_its_friend_protocol() {
         let raw = 7;
         let value = r#Type::of(raw);
 
         assert_eq!(value.raw(), raw, "{raw}");
         assert_eq!(r#Type::make(raw), value, "{raw}");
+    }
+
+    #[test]
+    fn raw_identifier_type_debug_names_the_type() {
+        let raw = 7;
+        let value = r#Type::make(raw);
+
+        assert_eq!(format!("{value:?}"), "Type(7)", "{raw}");
     }
 
     #[test]
@@ -3623,6 +3594,33 @@ mod domain_conversions {
         assert_eq!(digit.try_into_u8(), Ok(7));
         assert_no_method!(VisibleWideDigit, into_u8);
         assert_not_impl!(VisibleWideDigit: core::convert::Into<u8>);
+    }
+}
+
+#[cfg(test)]
+mod visible_field {
+    use super::*;
+
+    #[test]
+    #[should_panic(expected = "VisibleScore: arithmetic overflow")]
+    fn sequential_sum_set_through_the_field_overflows() {
+        let (lhs, rhs) = (VisibleScore(200), VisibleScore(200));
+        let _ = lhs + rhs;
+    }
+
+    #[test]
+    #[should_panic(expected = "VisibleLevel: value not in 0..=100")]
+    fn closed_operator_validates_an_operand_set_through_the_field() {
+        let (lhs, rhs) = (VisibleLevel(200), VisibleLevel(200));
+        let _ = lhs & rhs;
+    }
+
+    #[test]
+    fn saturating_division_reports_a_zero_set_through_the_field() {
+        let (lhs, zero) = (VisibleCeiling(5), VisibleCeiling(0));
+        let quotient = lhs / zero;
+
+        assert_eq!(quotient.map(VisibleCeiling::raw), Err(None));
     }
 }
 

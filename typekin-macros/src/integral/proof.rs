@@ -9,6 +9,7 @@ use quote::{
     quote,
 };
 use syn::Path;
+use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
     ParseStream,
@@ -28,10 +29,13 @@ use crate::integral::profile::{
     RhsKind,
     Slot,
 };
-use crate::zmachinery::zz_forward::Structural;
+use crate::zmachinery::zz_forward::{
+    CoreFwd,
+    Structural,
+};
 use crate::zmachinery::zz_friend::{
+    Capability,
     Friend,
-    primitive,
 };
 use crate::zmachinery::zz_lib::{
     Konsts,
@@ -114,7 +118,8 @@ impl Maker {
 
     /// A unary `op` of a valid value is valid, by the domain's shape
     /// (`structural`) or by a closure proof, and there is validation for a
-    /// proof to skip: a domain.
+    /// proof to skip: a domain, over a value field the wrapper owns
+    /// (`Cfg::owns_value`), so the operand is valid.
     pub(crate) fn validated_closed(
         &self,
         structural: bool,
@@ -123,16 +128,19 @@ impl Maker {
     ) -> bool {
         let cfg = &self.ctx.cfg;
         return cfg.validation.has_validation()
+            && cfg.owns_value()
             && (structural || self.proven(op, Rhs::Unary, policy));
     }
 
-    /// Integer wrappers validated by their domain alone can construct
-    /// results that a closure proof (`domain::closure`) shows valid
-    /// through `_proven`. Callbacks are opaque to proofs, and operations
-    /// that report failure validate every result instead.
+    /// Integer wrappers validated by their domain alone, owning their value
+    /// field (`Cfg::owns_value`: a proof holds of valid operands only), can
+    /// construct results that a closure proof (`domain::closure`) shows
+    /// valid through `_proven`. Callbacks are opaque to proofs, and
+    /// operations that report failure validate every result instead.
     pub(crate) fn proofs_available(&self) -> bool {
         let cfg = &self.ctx.cfg;
         return matches!(self.num, Num::Int(_))
+            && cfg.owns_value()
             && cfg.validation.has_validation()
             && cfg.validation.callbacks.is_empty()
             && !cfg.wide.panic_at.fallible();
@@ -199,7 +207,8 @@ impl Maker {
 
     /// Whether a §4.1 obligation `holds` of the domain, so a check typekin
     /// adds (`sequential`'s) can go: without `checked`, with proofs
-    /// on and within budget. `valid` callbacks only reject more values, so
+    /// on and within budget, over a value field the wrapper owns
+    /// (`Cfg::owns_value`). `valid` callbacks only reject more values, so
     /// the domain alone decides.
     pub(crate) fn obligation(
         &self,
@@ -207,6 +216,7 @@ impl Maker {
     ) -> bool {
         let cfg = &self.ctx.cfg;
         return matches!(self.num, Num::Int(_))
+            && cfg.owns_value()
             && !cfg.wide.panic_at.fallible()
             && cfg.flags.has(IntegralFlag::Proven)
             && cfg
@@ -377,7 +387,9 @@ impl Maker {
     }
 
     /// One `prove` entry: the operation, its right-hand side, the
-    /// prerequisites, then the structural shortcut and the closure proof.
+    /// prerequisites, then its proof over the API domain (the structural
+    /// shortcut or the closure proof) and the emitters' decision over the
+    /// accepted one.
     fn check_prove_item(
         &self,
         item: &ProveItem,
@@ -396,21 +408,69 @@ impl Maker {
                 "`prove` lists `{name}`, which is not generated"
             ));
         }
-        let (rhs, rhs_text) = self.prove_rhs(item, &target)?;
+        let (rhs, rhs_text, slot) = self.prove_rhs(item, &target)?;
         let expression =
             prove_expression(&self.target.ident, name, &target, &rhs_text);
         self.check_prove_prerequisites(item)?;
 
+        let Some(emitted) = self.prove_emitted(&target, &slot)
+        else {
+            return name.fail(format!(
+                "`prove` lists `{expression}`, which is not generated"
+            ));
+        };
+
         // `prove` promises what dependents see: the API domain.
         let validation = self.ctx.cfg.validation.api_view();
+        self.check_prove_over(item, &target, rhs, &expression, validation)?;
+        // And that the operation skips validation: what the emitters decide,
+        // over the accepted domain (ADR 0006).
+        if emitted {
+            return Ok(());
+        }
+        let validation = &self.ctx.cfg.validation;
+        if validation.refined() {
+            self.check_prove_over(item, &target, rhs, &expression, validation)?;
+        }
+        let over_budget = validation
+            .resolved()
+            .is_some_and(|it| !self.within_budget(it));
+        return match over_budget {
+            true => name.fail(format!(
+                "cannot prove `{expression}`: the domain has more than \
+                {MAX_BUDGET} intervals at some pointer width"
+            )),
+            false => name.fail(format!(
+                "cannot prove `{expression}`: typekin still validates its \
+                result"
+            )),
+        };
+    }
+
+    /// The structural shortcut, then the closure proof of `target` over
+    /// `validation`: the API domain, or where `refine` narrows it, the
+    /// accepted one.
+    fn check_prove_over(
+        &self,
+        item: &ProveItem,
+        target: &ProveTarget,
+        rhs: Rhs,
+        expression: &str,
+        validation: &ValidationCfg,
+    ) -> syn::Result<()> {
+        let name = &item.name;
         if target.structural.is_some_and(|it| it.closed(validation)) {
             return Ok(());
         }
         if !validation.callbacks.is_empty() {
-            return name.fail(
-                "`prove` needs an interval domain; `valid` callbacks are \
+            let whose = match validation.api_view().callbacks.is_empty() {
+                true => "`refine`'s `valid`",
+                false => "`valid`",
+            };
+            return name.fail(format!(
+                "`prove` needs an interval domain; {whose} callbacks are \
                 opaque to closure proofs",
-            );
+            ));
         }
         let Some(resolved) = validation.resolved()
         else {
@@ -420,11 +480,38 @@ impl Maker {
         let closure = resolved.closure(target.op, rhs, target.policy);
         return closure_failure(
             item,
-            &expression,
+            expression,
             target.symbol,
             &domain,
             closure,
         );
+    }
+
+    /// Whether the emitters skip validation of `target`'s result:
+    /// `slot_proven` for each of its operator's slots taking `slot`'s
+    /// right-hand side (`None` where none does), `core_fwd_closed` for a
+    /// forward.
+    fn prove_emitted(
+        &self,
+        target: &ProveTarget,
+        slot: &RhsKind,
+    ) -> Option<bool> {
+        let operator = match target.emitter {
+            Emitter::Forward(row) => return Some(self.core_fwd_closed(row)),
+            Emitter::Operator(operator) => operator,
+        };
+        let slots = self
+            .ctx
+            .cfg
+            .slots
+            .of(operator.op)
+            .iter()
+            .filter(|it| same_rhs(&it.rhs, slot))
+            .collect::<Vec<_>>();
+        if slots.is_empty() {
+            return None;
+        }
+        return Some(slots.iter().all(|it| self.slot_proven(operator, it)));
     }
 
     /// The question `prove` asks for `name`: an operator, named by its
@@ -447,6 +534,7 @@ impl Maker {
                 enabled: self.ctx.cfg.flags.has(flag),
                 symbol: Some(operator.symbol),
                 structural: (operator.op == Op::Neg).then_some(Structural::Neg),
+                emitter: Emitter::Operator(operator),
             });
         }
 
@@ -460,36 +548,65 @@ impl Maker {
             enabled: self.forward_generated(function),
             symbol: None,
             structural: forward.structural,
+            emitter: Emitter::Forward(forward),
         });
     }
 
-    /// The right-hand side `prove` checks and its text: the wrapper itself,
-    /// or the type an operator entry names (a primitive integer or a
-    /// friend).
+    /// The right-hand side `prove` checks, its text, and the slot that
+    /// takes it: the wrapper itself (or none), or the type an operator entry
+    /// names, a friend holding the capability of the operator's friend
+    /// slot (the wrapper's own primitive by default).
     fn prove_rhs(
         &self,
         item: &ProveItem,
         target: &ProveTarget,
-    ) -> syn::Result<(Rhs, String)> {
-        let ty = &self.target.ident;
+    ) -> syn::Result<(Rhs, String, RhsKind)> {
+        let ty = self.target.ident.unraw();
         let Some(path) = &item.rhs
         else {
-            return Ok((target.rhs, ty.to_string()));
+            let slot = match target.rhs {
+                Rhs::Unary => RhsKind::Unary,
+                Rhs::Shift => RhsKind::Amount,
+                Rhs::SameDomain | Rhs::Full => RhsKind::Same,
+            };
+            return Ok((target.rhs, ty.to_string(), slot));
         };
-        if !matches!(target.rhs, Rhs::SameDomain) || target.symbol.is_none() {
+        let (Rhs::SameDomain, Emitter::Operator(operator)) =
+            (target.rhs, target.emitter)
+        else {
             return path.fail(format!(
                 "`{}` takes no right-hand side type in `prove`",
                 item.name,
             ));
-        }
-        let integer = matches!(primitive(path), Some(Num::Int(_)));
-        if !integer && !self.ctx.cfg.friends.contains(&Friend::from(path)) {
+        };
+        let capability = match operator.family {
+            Konsts::Bit => Capability::Bit,
+            _ => Capability::Math,
+        };
+        let slot = RhsKind::Friend(capability);
+        let held = self
+            .ctx
+            .cfg
+            .friends
+            .get(&Friend::from(path))
+            .is_some_and(|it| it.has(capability));
+        let taken = self
+            .ctx
+            .cfg
+            .slots
+            .of(operator.op)
+            .iter()
+            .any(|it| same_rhs(&it.rhs, &slot));
+        let text = path.to_token_stream().to_string();
+        if !(held && taken) {
             return path.fail(format!(
-                "`{}` is not a primitive integer or a friend of `{ty}`",
-                path.to_token_stream(),
+                "`{text}` is not a `{}` friend of `{ty}`: `{ty} {} {text}` is \
+                not generated",
+                capability.name(),
+                operator.symbol,
             ));
         }
-        return Ok((Rhs::Full, path.to_token_stream().to_string()));
+        return Ok((Rhs::Full, text, slot));
     }
 
     /// A proof skips validation, so `prove` needs a domain.
@@ -534,6 +651,28 @@ struct ProveTarget {
     /// Operators only.
     symbol: Option<&'static str>,
     structural: Option<Structural>,
+    emitter: Emitter,
+}
+
+/// What decides whether the generated code skips validation of an entry's
+/// result.
+#[derive(Clone, Copy)]
+enum Emitter {
+    /// An operator's slots (`Maker::slot_proven`).
+    Operator(&'static OpSpec),
+    /// A `core_int` forward (`Maker::core_fwd_closed`).
+    Forward(&'static CoreFwd),
+}
+
+/// Whether two slots take the same right-hand side.
+fn same_rhs(
+    one: &RhsKind,
+    other: &RhsKind,
+) -> bool {
+    return match (one, other) {
+        (RhsKind::Friend(one), RhsKind::Friend(other)) => one == other,
+        _ => ::core::mem::discriminant(one) == ::core::mem::discriminant(other),
+    };
 }
 
 /// The operation as `prove` reports it: `-T`, `T >> usize`, `T + rhs` or
@@ -544,6 +683,7 @@ fn prove_expression(
     target: &ProveTarget,
     rhs: &str,
 ) -> String {
+    let ty = ty.unraw();
     return match (target.symbol, target.rhs) {
         (Some(symbol), Rhs::Unary) => format!("{symbol}{ty}"),
         (Some(symbol), Rhs::Shift) => format!("{ty} {symbol} usize"),

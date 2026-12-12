@@ -1,16 +1,16 @@
 # ADR 0014: Integral profiles
 
 - Status: Accepted (partly implemented: the runtime aspects of ADR 0038 are not)
-- Date: 2026-11-04 (revised 2026-12-11)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/integral/profile.rs` (`Arithmetic`, `ProfileSpec`, `ProfileSpec::primitive`,
-  `ProfileSpec::checked`, `PROFILES`, `ProfileKind`, `Profile`, `Profile::checks`, `Profiles`, `Profiles::step_span`),
-  `typekin-macros/src/integral/flags.rs` (the flag groups `RESTRICTED_OPERATORS`, `SATURATING_OFF`, `UNSATURATED`,
-  `ORDERING`, `ADDITIVE_MATH`, `FALLIBLE_CONVERSIONS`, `POINT_OFF`, `NOMINAL_OFF`, `COUNTER`, `CLAMPED`; the
-  `IntegralFlag` rows), `typekin-macros/src/integral/cfg.rs` (`Cfg::parse_kind_with_profile`, `Cfg::resolve`,
-  `resolve_layers`, `settle_flags`, `settle_step`, `Cfg::primitive`), `typekin-macros/src/zmachinery/zz_flags.rs`
-  (`FlagRow::preset_on`, `FlagRow::preset_off`), `typekin-macros/src/lib.rs` (the fixed-profile entry points,
-  `profiled_integral`, `profile_kind`), `typekin-macros/src/zmachinery/zz_lib.rs` (`Site::FixedProfile`),
-  `typekin-macros/src/integral/items.rs` (`make_first`, `first_error`, `make_counter`),
+  `ProfileSpec::checked`, `PROFILES`, `ProfileKind`, `Profile`, `Profile::checks`, `Profiles`, `Profiles::step_span`,
+  `Profiles::turning_on`), `typekin-macros/src/integral/flags.rs` (the flag groups `RESTRICTED_OPERATORS`,
+  `SATURATING_OFF`, `UNSATURATED`, `ORDERING`, `ADDITIVE_MATH`, `FALLIBLE_CONVERSIONS`, `POINT_OFF`, `NOMINAL_OFF`,
+  `COUNTER`, `CLAMPED`; the `IntegralFlag` rows), `typekin-macros/src/integral/cfg.rs` (`Cfg::parse_kind_with_profile`,
+  `Cfg::resolve`, `resolve_layers`, `settle_flags`, `settle_step`, `Cfg::primitive`),
+  `typekin-macros/src/zmachinery/zz_flags.rs` (`FlagRow::preset_on`, `FlagRow::preset_off`), `typekin-macros/src/lib.rs`
+  (the fixed-profile entry points, `profiled_integral`, `profile_kind`), `typekin-macros/src/zmachinery/zz_lib.rs`
+  (`Site::FixedProfile`), `typekin-macros/src/integral/items.rs` (`make_first`, `first_error`, `make_counter`),
   `typekin-macros/src/integral/impls.rs` (`Maker::plan_step`), `typekin-macros/src/bitflag.rs` (`parse_integral`),
   `typekin-macros/examples/my_counter.rs`, `typekin-macros/examples/my_limit.rs`,
   `typekin-macros/examples/my_nominal.rs`, `typekin-macros/examples/my_f32_point.rs`; ADR 0005, ADR 0006, ADR 0008, ADR
@@ -51,7 +51,8 @@ the `with`/`without` flags without a second configuration system.
   and `sequential` and `counter` both select `Checked`; no runtime item names a profile's operators.
 - No profile given is not `int`: `Profiles` is a `Vec<Profile>` and `is_default()` means the list is empty. Without a
   profile the arithmetic is `Primitive` and no preset applies. Bitflag's nested `integral = [..]` checks `is_default()`
-  and rejects any profile (`bitflag integral configuration only supports the default profile`).
+  and rejects any profile (`bitflag integral configuration only supports the default profile`). A profile listed twice
+  is an error at the second (`duplicated profile`).
 - Profiles say how a type's values compute and which operations it has. Two are modifiers, `checked` and `step` (below):
   they select no arithmetic, preset nothing, and stand in a list beside the other profiles, in either order. Outside
   `checked`, rustc's own checks stay rustc's (ADR 0009); `sequential`'s and `counter`'s overflow check is typekin's and
@@ -123,11 +124,12 @@ The groups; the operator, `map`, counter, and clamping flags among them are pres
 - **`int`**: primitive operators; the full default surface.
 
 - **`circular`** and **`delta`**: `+`, `-`, and `Neg` wrap (`wrapping_*` on primitive storage); no linear order.
-  Circular profiles deny `ord`/`partial_ord` (`circular profiles do not support linear ordering`), clear the counter API
-  and the clamping constructors (no linear order to step through or clamp into; ADR 0027), and reject the `step` profile
-  (`Step`'s successor laws cannot hold across wraparound; ADR 0019). They keep their conversions (`into_*`, `Into`,
-  `try_into_*`): a conversion yields the value's representation, a sequence number's wire integer, not an order.
-  `circular` always has `precedes`, `delta` never (ADR 0015).
+  Circular profiles deny `ord`/`partial_ord` (`circular profiles do not support linear ordering`), clear the clamping
+  constructors (no linear order to clamp into; ADR 0027), reject a counter API that a listed profile turned on
+  (`profile = [counter, circular]`: no linear order to step through), and reject the `step` profile (`Step`'s successor
+  laws cannot hold across wraparound; ADR 0019). They keep their conversions (`into_*`, `Into`, `try_into_*`): a
+  conversion yields the value's representation, a sequence number's wire integer, not an order. `circular` always has
+  `precedes`, `delta` never (ADR 0015).
 
 - **`sequential`**: `+`, `-`, and `Neg` with checked arithmetic, failing with typekin's `Overflow` message, or reporting
   no result under `checked`.
@@ -198,8 +200,9 @@ The groups; the operator, `map`, counter, and clamping flags among them are pres
 ### The counter API
 
 - Four preset flags, `first`, `fn_next`, `fn_saturating_next`, and `fn_checked_next`, off by default. The `counter`
-  preset turns them on, also in a list beside other profiles (`profile = [counter, limit]`); circular profiles and
-  `version` clear them; `nominal` after `counter` turns them off.
+  preset turns them on, also in a list beside other profiles (`profile = [counter, limit]`); a circular profile after it
+  is an error at `counter` (`Profiles::turning_on`), `version` clears them, and `nominal` after `counter` turns them
+  off.
 - `FIRST` is the least value of the validation's `Within` form (ADR 0026) at each pointer width, of the accepted domain
   where `refine` is given (ADR 0006), built without validation; it shares its emitter with `MIN` (ADR 0023). A
   validation without a form fails at the first callback, else the domain:

@@ -25,20 +25,21 @@ use crate::zmachinery::zz_lib::{
     error_derive,
     unit_parse_error,
 };
+use crate::zmachinery::zz_names::ItemName;
 use crate::zmachinery::zz_values::Num;
 
 impl Maker {
     /// The error types `ekran_errors` declares, which `hide_in` re-exports.
-    pub(crate) fn error_names(&self) -> Vec<Ident> {
+    pub(crate) fn error_names(&self) -> Vec<ItemName> {
         let mut names = Vec::new();
-        if let Some(error) = &self.ctx.error {
-            names.push(error.clone());
+        if self.ctx.error.is_some() {
+            names.push(self.ctx.names.item(IntegralName::Error));
             if self.ctx.cfg.flags.has(IntegralFlag::FromStr) {
-                names.push(self.ctx.names.get(IntegralName::ParseError));
+                names.push(self.ctx.names.item(IntegralName::ParseError));
             }
         }
         if self.ctx.cfg.version.is_some() {
-            names.push(self.ctx.names.get(IntegralName::Unsupported));
+            names.push(self.ctx.names.item(IntegralName::Unsupported));
         }
         return names;
     }
@@ -90,9 +91,9 @@ impl Maker {
                 },
                 pattern: quote! { Self::Invalid(_) },
                 message: self.message(Failure::Value),
-                display: quote! { Self::Invalid(value) },
+                display: quote! { Self::Invalid(__value) },
                 context: Some(
-                    quote! { ::core::write!(formatter, "{}", value) },
+                    quote! { ::core::write!(__formatter, "{}", __value) },
                 ),
             });
         }
@@ -157,7 +158,7 @@ impl Maker {
                 /// What failed, naming the type and the versions it reads.
                 #[must_use]
                 #[inline(always)]
-                pub #konst fn message(&self) -> &'static str {
+                pub #konst fn message(&self) -> &'static ::core::primitive::str {
                     return #message;
                 }
             }
@@ -166,10 +167,10 @@ impl Maker {
                 #[inline]
                 fn fmt(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    formatter.write_str(#head)?;
-                    return ::core::write!(formatter, "{}", self.0);
+                    __formatter.write_str(#head)?;
+                    return ::core::write!(__formatter, "{}", self.0);
                 }
             }
 

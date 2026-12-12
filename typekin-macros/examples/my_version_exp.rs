@@ -33,10 +33,10 @@ mod __format_version {
         #[inline]
         fn fmt(
             &self,
-            formatter: &mut core::fmt::Formatter<'_>,
+            __formatter: &mut core::fmt::Formatter<'_>,
         ) -> core::fmt::Result {
-            formatter.write_str("FormatVersion: version not in 1..=2: ")?;
-            return write!(formatter, "{}", self.0);
+            __formatter.write_str("FormatVersion: version not in 1..=2: ")?;
+            return write!(__formatter, "{}", self.0);
         }
     }
     impl core::error::Error for FormatVersionUnsupported {}
@@ -51,110 +51,120 @@ mod __format_version {
         if !(align_of::<FormatVersion>() == align_of::<u16>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait Seal {
+        trait __Seal {
             fn conv_format_version(self) -> u16;
         }
-        trait Make: Seal {
+        trait __Make: __Seal {
             fn make(self) -> FormatVersion;
 
             fn try_make(self) -> Result<FormatVersion, u16>;
         }
-        impl Seal for FormatVersion {
+        impl __Seal for FormatVersion {
             #[inline(always)]
             fn conv_format_version(self) -> u16 {
                 return Self::raw(self);
             }
         }
-        impl Make for FormatVersion {
+        impl __Make for FormatVersion {
             #[inline(always)]
             fn make(self) -> FormatVersion {
-                let raw = <Self as Seal>::conv_format_version(self);
-                return FormatVersion::_or_panic(raw);
+                let __raw = <Self as __Seal>::conv_format_version(self);
+                return FormatVersion::_or_panic(__raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<FormatVersion, u16> {
-                let raw = <Self as Seal>::conv_format_version(self);
-                return FormatVersion::_try_make(raw);
+                let __raw = <Self as __Seal>::conv_format_version(self);
+                return FormatVersion::_try_make(__raw);
             }
         }
-        impl Seal for u16 {
+        impl __Seal for u16 {
             #[inline(always)]
             fn conv_format_version(self) -> u16 {
                 return self as u16;
             }
         }
-        impl Make for u16 {
+        impl __Make for u16 {
             #[inline(always)]
             fn make(self) -> FormatVersion {
-                let raw = <Self as Seal>::conv_format_version(self);
-                return FormatVersion::_or_panic(raw);
+                let __raw = <Self as __Seal>::conv_format_version(self);
+                return FormatVersion::_or_panic(__raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<FormatVersion, u16> {
-                let raw = <Self as Seal>::conv_format_version(self);
-                return FormatVersion::_try_make(raw);
+                let __raw = <Self as __Seal>::conv_format_version(self);
+                return FormatVersion::_try_make(__raw);
             }
         }
-        impl Seal for u8 {
+        impl __Seal for u8 {
             #[inline(always)]
             fn conv_format_version(self) -> u16 {
                 return self as u16;
             }
         }
-        impl Make for u8 {
+        impl __Make for u8 {
             #[inline(always)]
             fn make(self) -> FormatVersion {
-                let raw = <Self as Seal>::conv_format_version(self);
-                return FormatVersion::_or_panic(raw);
+                let __raw = <Self as __Seal>::conv_format_version(self);
+                return FormatVersion::_or_panic(__raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<FormatVersion, u16> {
-                let raw = <Self as Seal>::conv_format_version(self);
-                return FormatVersion::_try_make(raw);
+                let __raw = <Self as __Seal>::conv_format_version(self);
+                return FormatVersion::_try_make(__raw);
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl Seal for usize {
+        impl __Seal for usize {
             #[inline(always)]
             fn conv_format_version(self) -> u16 {
                 return self as u16;
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl Make for usize {
+        impl __Make for usize {
             #[inline(always)]
+            #[track_caller]
             fn make(self) -> FormatVersion {
-                let raw = <Self as Seal>::conv_format_version(self);
-                return FormatVersion::_or_panic(raw);
+                let __wide = self;
+                let __raw = __wide as u16;
+                if !(__wide as u128 <= u16::MAX as u128) {
+                    core::panic!("FormatVersion: value rejected")
+                }
+                return FormatVersion::_or_panic(__raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<FormatVersion, u16> {
-                let raw = <Self as Seal>::conv_format_version(self);
-                return FormatVersion::_try_make(raw);
+                let __wide = self;
+                let __raw = __wide as u16;
+                if !(__wide as u128 <= u16::MAX as u128) {
+                    return Err(__raw);
+                }
+                return FormatVersion::_try_make(__raw);
             }
         }
         impl FormatVersion {
             #[must_use]
             #[inline(always)]
+            #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<T>(it: T) -> FormatVersion
+            pub fn of<__T>(__it: __T) -> FormatVersion
             where
-                T: Make,
+                __T: __Make,
             {
-                return <T as Make>::make(it);
+                return <__T as __Make>::make(__it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<T>(it: T) -> Result<FormatVersion, u16>
+            pub fn try_of<__T>(__it: __T) -> Result<FormatVersion, u16>
             where
-                T: Make,
+                __T: __Make,
             {
-                return <T as Make>::try_make(it);
+                return <__T as __Make>::try_make(__it);
             }
             #[must_use]
             #[inline(always)]
-            pub const fn make(it: u16) -> FormatVersion {
-                return Self::_or_panic(it);
+            pub const fn make(__it: u16) -> FormatVersion {
+                return Self::_or_panic(__it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -170,32 +180,32 @@ mod __format_version {
             #[must_use]
             #[inline(always)]
             pub const fn is_supported(self) -> bool {
-                let value = self.0;
-                return (value >= 1) & (value <= 2);
+                let __value = self.0;
+                return (__value >= 1) & (__value <= 2);
             }
             #[doc = " This version where this build reads it (it lies in `1..=2`), else the error carrying it."]
             #[inline(always)]
             pub const fn require_supported(
                 self
             ) -> Result<Self, FormatVersionUnsupported> {
-                let value = self.0;
-                if (value >= 1) & (value <= 2) {
+                let __value = self.0;
+                if (__value >= 1) & (__value <= 2) {
                     return Ok(self);
                 }
-                return Err(FormatVersionUnsupported(value));
+                return Err(FormatVersionUnsupported(__value));
             }
             #[inline(always)]
-            pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return Ok(Self::_or_panic(it));
+            pub const fn try_make(__it: u16) -> Result<Self, u16> {
+                return Ok(Self::_or_panic(__it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: u16) -> Self {
-                return Self(it);
+            pub(self) const fn _or_panic(__it: u16) -> Self {
+                return Self(__it);
             }
             #[inline(always)]
-            pub(self) const fn _try_make(it: u16) -> Result<Self, u16> {
-                return Ok(Self::_or_panic(it));
+            pub(self) const fn _try_make(__it: u16) -> Result<Self, u16> {
+                return Ok(Self::_or_panic(__it));
             }
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
             #[doc = r" proofs."]
@@ -218,17 +228,17 @@ mod __format_version {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" `value` as this type, `None` where validation rejects it,"]
+            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
-            pub const fn within_read(value: u16) -> Option<Self> {
-                return Some(Self(value));
+            pub const fn within_read(__value: u16) -> Option<Self> {
+                return Some(Self(__value));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _make(value: u16) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn _make(__value: u16) -> Option<Self> {
+                return Some(Self(__value));
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -236,20 +246,23 @@ mod __format_version {
         impl core::fmt::Debug for FormatVersion {
             fn fmt(
                 &self,
-                f: &mut core::fmt::Formatter<'_>,
+                __f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("FormatVersion").field(&self.0).finish();
+                return __f
+                    .debug_tuple("FormatVersion")
+                    .field(&self.0)
+                    .finish();
             }
         }
         impl core::hash::Hash for FormatVersion {
             #[inline(always)]
-            fn hash<H>(
+            fn hash<__H>(
                 &self,
-                state: &mut H,
+                __state: &mut __H,
             ) where
-                H: core::hash::Hasher,
+                __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0, state);
+                return core::hash::Hash::hash(&self.0, __state);
             }
         }
         impl Eq for FormatVersion {}
@@ -257,58 +270,58 @@ mod __format_version {
             #[inline(always)]
             fn cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
+                return self.partial_cmp(__that).unwrap();
             }
         }
         impl core::fmt::Display for FormatVersion {
             #[inline(always)]
             fn fmt(
                 &self,
-                f: &mut core::fmt::Formatter<'_>,
+                __f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::Display::fmt(&raw, f);
+                let __raw = Self::raw(*self);
+                return core::fmt::Display::fmt(&__raw, __f);
             }
         }
         impl PartialOrd for FormatVersion {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &Self,
+                __rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
+                let __lhs = Self::raw(*self);
+                let __rhs = Self::raw(*__rhs);
+                return PartialOrd::partial_cmp(&__lhs, &__rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &Self,
+                __rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
+                return Self::raw(*self) < Self::raw(*__rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &Self,
+                __rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
+                return Self::raw(*self) <= Self::raw(*__rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &Self,
+                __rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
+                return Self::raw(*self) > Self::raw(*__rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &Self,
+                __rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
+                return Self::raw(*self) >= Self::raw(*__rhs);
             }
         }
     };

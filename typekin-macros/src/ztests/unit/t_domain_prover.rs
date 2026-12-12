@@ -1158,23 +1158,22 @@ mod full_sweeps {
 }
 
 /// The facts the `unsafe` forms assume besides closure: `fits_in` (U3, no
-/// overflow) on every domain of narrow types, and on a corpus of written
-/// domains of 8- and 16-bit types, every value: the intervals the prover
-/// reads agree with membership, the hull (U1, enum and pattern storage)
-/// holds every accepted value, and the untyped zero probe (U2, `NonZero`
-/// storage before resolution) agrees with membership.
+/// overflow) on every domain of narrow types; on a corpus of written domains
+/// of 8- and 16-bit types, `fits` (8-bit), `excludes_in` at `MIN` (`Neg`'s
+/// check), `neg_closed`, and `abs_closed` against the exact or wrapped
+/// result of every valid value; and on that corpus, every value: the
+/// intervals the prover reads agree with membership, and the hull (U1, enum
+/// and pattern storage) holds every accepted value.
 #[cfg(test)]
 mod facts {
     use super::machinery::*;
     use crate::domain::closure::{
+        ClosureOp,
         Rhs,
         fits_in,
     };
     use crate::domain::int::ResolvedDomain;
-    use crate::domain::syntax::{
-        Domain,
-        Tri,
-    };
+    use crate::domain::syntax::Domain;
     use crate::zmachinery::zz_values::{
         Int,
         IntTy,
@@ -1305,37 +1304,17 @@ mod facts {
         assert!(hulls > 0, "no domain has a hull");
     }
 
-    #[test]
-    fn zero_probe_agrees_with_membership() {
-        let mut definite = 0;
-        for source in SOURCES {
-            let domain = parsed(source);
-            let probe = domain.admits_zero_untyped();
-            for subject in SUBJECTS {
-                let Ok(resolved) = domain.resolve(subject, false)
-                else {
-                    continue;
-                };
-                let zero = Int::NonNegative(0);
-                let admitted = Width::ALL.map(|it| resolved.contains(zero, it));
-                let case = format!("{source} as {subject:?}: {admitted:?}");
-                match probe {
-                    Tri::True => {
-                        definite += 1;
-
-                        assert!(admitted.iter().all(|it| *it), "{case}");
-                    }
-                    Tri::False => {
-                        definite += 1;
-
-                        assert!(admitted.iter().all(|it| !*it), "{case}");
-                        assert!(resolved.excludes_in(|_| zero), "{case}");
-                    }
-                    Tri::Unknown => {}
-                }
-            }
+    /// Every operation and right-hand side `fits_in` decides.
+    fn fit_questions() -> Vec<(ClosureOp, Rhs)> {
+        let mut combos = Vec::new();
+        for op in BINARY {
+            combos.push((op, Rhs::SameDomain));
+            combos.push((op, Rhs::Full));
         }
-        assert!(definite > 0, "no probe is definite");
+        for op in UNARY {
+            combos.push((op, Rhs::Unary));
+        }
+        return combos;
     }
 
     /// Wherever `fits_in` holds, no exact result of valid operands leaves
@@ -1346,14 +1325,7 @@ mod facts {
     ) {
         let mut fitting = 0;
         let mut overflowing = 0;
-        let mut combos = Vec::new();
-        for op in BINARY {
-            combos.push((op, Rhs::SameDomain));
-            combos.push((op, Rhs::Full));
-        }
-        for op in UNARY {
-            combos.push((op, Rhs::Unary));
-        }
+        let combos = fit_questions();
         for domain in domains {
             let set = IntervalSet::new(domain.clone());
             for (op, rhs) in &combos {
@@ -1409,6 +1381,254 @@ mod facts {
         assert_fits(four, &unions(four));
         let five = IntTy::of(true, 5);
         assert_fits(five, &intervals(five));
+    }
+
+    /// Wherever `ResolvedDomain::fits` holds of a corpus domain of
+    /// `subject`, no exact result of its valid operands leaves the type.
+    /// The subject is 8-bit: the same type at every pointer width.
+    fn assert_resolved_fits(subject: N) {
+        let mut fitting = 0;
+        let mut overflowing = 0;
+        let ty = subject.at(Width::W64);
+        let domains = corpus().into_iter().filter(|it| it.1 == subject);
+        for (source, _, domain) in domains {
+            let valid = values(ty)
+                .into_iter()
+                .filter(|it| domain.contains(*it, Width::W64))
+                .collect::<Vec<_>>();
+            for (op, rhs) in fit_questions() {
+                if !domain.fits(op, rhs) {
+                    overflowing += 1;
+                    continue;
+                }
+                fitting += 1;
+                let right = match rhs {
+                    Rhs::SameDomain => {
+                        valid.iter().copied().map(Some).collect()
+                    }
+                    Rhs::Full => values(ty).into_iter().map(Some).collect(),
+                    _ => vec![None],
+                };
+                for lhs in &valid {
+                    for operand in &right {
+                        let result = exact(op, ty, *lhs, *operand);
+                        let inside = match result {
+                            None => true,
+                            Some(Exact::Value(it)) => {
+                                ty.min <= it && it <= ty.max
+                            }
+                            Some(_) => false,
+                        };
+
+                        assert!(
+                            inside,
+                            "{source} as {subject:?}: {lhs} {op:?} \
+                            {operand:?} is {result:?}, said to fit"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(fitting > 0 && overflowing > 0, "{fitting} {overflowing}");
+    }
+
+    #[test]
+    fn resolved_fits_holds_on_u8() {
+        assert_resolved_fits(N::U008);
+    }
+
+    #[test]
+    fn resolved_fits_holds_on_i8() {
+        assert_resolved_fits(N::I008);
+    }
+
+    /// `excludes_in` at `MIN`, which lets `Neg` drop `sequential`'s check:
+    /// where it holds, no valid value negates past the type.
+    #[test]
+    fn excluded_min_negates_inside_the_type() {
+        let mut excluding = 0;
+        let mut admitting = 0;
+        for (source, subject, domain) in corpus() {
+            if !subject.is_signed() {
+                continue;
+            }
+            if !domain.excludes_in(|ty| ty.min) {
+                admitting += 1;
+                continue;
+            }
+            excluding += 1;
+            for width in Width::ALL {
+                let ty = subject.at(width);
+                let valid = values(ty)
+                    .into_iter()
+                    .filter(|it| domain.contains(*it, width));
+                for value in valid {
+                    let negated = exact(ClosureOp::Neg, ty, value, None);
+                    let inside = matches!(
+                        negated,
+                        Some(Exact::Value(it)) if ty.min <= it && it <= ty.max
+                    );
+
+                    assert!(
+                        inside,
+                        "{source} as {subject:?}: -{value} is {negated:?} at \
+                        {width} bits"
+                    );
+                }
+            }
+        }
+        assert!(excluding > 0 && admitting > 0, "{excluding} {admitting}");
+    }
+
+    /// Wherever `closed` says a domain of a signed corpus subject is closed
+    /// under `unary` (wrapping, as `-MIN` and `MIN.abs()` are in a release
+    /// build), every valid value's result is valid. Only signed integers
+    /// have `Neg` and `abs`.
+    fn assert_unary_closed(
+        closed: impl Fn(&ResolvedDomain) -> bool,
+        unary: impl Fn(i128) -> i128,
+    ) {
+        let mut proven = 0;
+        let mut open = 0;
+        for (source, subject, domain) in corpus() {
+            if !subject.is_signed() {
+                continue;
+            }
+            if !closed(&domain) {
+                open += 1;
+                continue;
+            }
+            proven += 1;
+            for width in Width::ALL {
+                let ty = subject.at(width);
+                let valid = values(ty)
+                    .into_iter()
+                    .filter(|it| domain.contains(*it, width));
+                for value in valid {
+                    let result = reduce(ty, unary(value.to_i128()) as u128);
+
+                    assert!(
+                        domain.contains(result, width),
+                        "{source} as {subject:?}: {value} gives {result} at \
+                        {width} bits"
+                    );
+                }
+            }
+        }
+        assert!(proven > 0 && open > 0, "{proven} {open}");
+    }
+
+    #[test]
+    fn neg_closed_holds_on_signed_types() {
+        assert_unary_closed(ResolvedDomain::neg_closed, |it| -it);
+    }
+
+    #[test]
+    fn abs_closed_holds_on_signed_types() {
+        assert_unary_closed(ResolvedDomain::abs_closed, i128::abs);
+    }
+}
+
+/// `neg_closed` and `abs_closed` of float domains against Rust's own `-`
+/// and `abs`, on every `f32` and `f64` whose bits below the top 16 are
+/// zero: both signs, every exponent, NaN, the infinities, and both zeros.
+#[cfg(test)]
+mod float_facts {
+    use crate::domain::float::{
+        MathProvider,
+        ResolvedFloatDomain,
+    };
+    use crate::domain::syntax::Domain;
+    use crate::zmachinery::zz_values::F;
+
+    const SOURCES: &[&str] = &[
+        "-1.0..=1.0",
+        "-1.0..1.0",
+        "0.0..=1.0",
+        "0.0..",
+        "0.0.. & !{0.0}",
+        "..=-1.0 | 1.0..",
+        "!(-2.0..=2.0)",
+        "(0.0..1.0 | 10.0..) & !{0.5}",
+        "!{0.5}",
+        "!{0.0}",
+        "!is_nan",
+        "is_normal",
+        "is_sign_positive",
+        "is_sign_negative",
+        "abs in ..=1.0",
+        "abs in 1.0..=2.0",
+        "mul(0.25)",
+        "mul(0.5) & 0.0..=4.0",
+    ];
+
+    /// Every value of `subject` whose bits below the top 16 are zero.
+    fn samples(subject: F) -> Vec<f64> {
+        return (0..=u16::MAX)
+            .map(|top| match subject {
+                F::F032 => f64::from(f32::from_bits(u32::from(top) << 16)),
+                F::F064 => f64::from_bits(u64::from(top) << 48),
+            })
+            .collect();
+    }
+
+    /// Every source resolved for `f32` and `f64`.
+    fn corpus() -> Vec<(&'static str, F, ResolvedFloatDomain)> {
+        let mut result = Vec::new();
+        for source in SOURCES {
+            let domain = syn::parse_str::<Domain>(source);
+            assert!(domain.is_ok(), "{source}");
+            let domain = domain.unwrap();
+            for subject in [
+                F::F032,
+                F::F064,
+            ] {
+                let resolved =
+                    domain.resolve_float(subject, MathProvider::Core);
+                assert!(resolved.is_ok(), "{source} as {subject:?}");
+                result.push((*source, subject, resolved.unwrap()));
+            }
+        }
+        return result;
+    }
+
+    /// Wherever `closed` says a corpus domain is closed under `unary`,
+    /// every sampled valid value's result is valid.
+    fn assert_unary_closed(
+        closed: impl Fn(&ResolvedFloatDomain) -> bool,
+        unary: impl Fn(f64) -> f64,
+    ) {
+        let mut proven = 0;
+        let mut open = 0;
+        for (source, subject, domain) in corpus() {
+            if !closed(&domain) {
+                open += 1;
+                continue;
+            }
+            proven += 1;
+            for value in samples(subject) {
+                if !domain.contains(value) {
+                    continue;
+                }
+                let result = unary(value);
+
+                assert!(
+                    domain.contains(result),
+                    "{source} as {subject:?}: {value:e} gives {result:e}"
+                );
+            }
+        }
+        assert!(proven > 0 && open > 0, "{proven} {open}");
+    }
+
+    #[test]
+    fn neg_closed_holds_on_sampled_values() {
+        assert_unary_closed(ResolvedFloatDomain::neg_closed, |it| -it);
+    }
+
+    #[test]
+    fn abs_closed_holds_on_sampled_values() {
+        assert_unary_closed(ResolvedFloatDomain::abs_closed, f64::abs);
     }
 }
 

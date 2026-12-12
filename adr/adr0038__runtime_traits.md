@@ -357,23 +357,23 @@ pub trait Construct: Typekin {
 ### Bitflags
 
 - The root's `with = rt` and `rt_path` are the value type's (`Cfg::embed_rt`): its integral impls bring `Typekin` and
-  the integer traits. `without = impl_value` beside `rt` is an error at the type:
-  `` `rt` implements the runtime's traits beside the value type's integral impls, which `without = impl_value` removes ``.
+  the integer traits. Its `FAILURE_SYNTAX` names its text, `{Value}: text not {Enum} names and hex bits`.
 - `FlagEnum: Copy + 'static` requires `type Value`, `items`, `name`, `from_name`, and `raw`, whose bodies are the inline
-  enum's, and has the value builders (`into_value`, `all`, `inserted`, the `from_bits*`, `empty`, `all_*`) as defaults;
-  `FlagEnumNonConst` holds `iter`, `iter_values`, and `iter_defined_names`.
-- `FlagSet` (`Typekin<Raw: num::Int> + Copy`) requires `type Flag` and `const ALL` (the variants' union) and has the set
-  algebra, known and unknown bits, `from_name`, and `into_flag` as defaults, building through `try_construct` and
-  panicking with `FAILURE_VALUE`; `FlagSetNonConst` holds the iterators and `contains`. The primitive layer has
-  `bit_and`, `bit_or`, `bit_xor`, `bit_not`, `from_hex_bits`, and `unsigned_bits`, since operator traits are not `const`
-  on primitives in generic code.
+  enum's, and the messages of its Serde rejections, `FAILURE_FLAG_NAME` and `FAILURE_FLAG_VALUE` (ADR 0028), and has the
+  value builders (`into_value`, `all`, `inserted`, the `from_bits*`, `empty`, `all_*`) as defaults; `FlagEnumNonConst`
+  holds `iter`, `iter_values`, and `iter_defined_names`.
+- `FlagSet` (`Typekin<Raw: num::Int> + Copy`) requires `type Flag` and `const ALL` (the variants' union, which every
+  mask reads) and has the set algebra, known and unknown bits, `from_name`, and `into_flag` as defaults, building
+  through `try_construct` and panicking with `FAILURE_VALUE`; `FlagSetNonConst` holds the iterators and `contains`. The
+  primitive layer has `bit_and`, `bit_or`, `bit_xor`, `bit_not`, `from_hex_bits`, and `unsigned_bits`, since operator
+  traits are not `const` on primitives in generic code.
 - `rt::flags` holds the text grammar (`format`, `parse`, `Rejection`), which `Display`, `FromStr`, and Serde call, and
-  the iterators `IterItems`, `IterFlags`, and `IterValues`.
+  the iterators `IterItems`, `IterFlags`, and `IterValues`, the last two over raw bits.
 - One table, `zz_methods_bitflag.rs`, renders the value type's inline functions, the runtime's defaults, the grammar,
   and the iterators, so inline and `rt` bitflags cannot drift apart.
-- Under `rt` the value type is declared with the enum's visibility (re-anchored for the hidden module, ADR 0013), not
-  `pub`, since `FlagSet::Flag` names the enum in a public impl. The iterators and `contains` are no `const` methods. The
-  non-const traits carry no where clauses, so each alone suffices as a generic bound.
+- The value type is declared with the enum's visibility (re-anchored for the hidden module, ADR 0013; ADR 0028), which
+  `FlagSet::Flag`, naming the enum in a public impl, needs as well. The iterators and `contains` are no `const` methods.
+  The non-const traits carry no where clauses, so each alone suffices as a generic bound.
 - Stay generated (ADR 0028): the variant constants, the enum's operators, comparisons, `Not`, `Display`, Serde, and the
   literal macro. The root's friend protocol is the runtime's (above), with the root's own token.
 

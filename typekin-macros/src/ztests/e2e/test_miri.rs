@@ -19,6 +19,7 @@ mod tests {
                 &MIRI_NICHE_STORAGE,
                 &MIRI_PATTERN_STORAGE,
                 &MIRI_PROVEN_OPERATIONS,
+                &MIRI_VISIBLE_FIELD,
             ]),
         );
 

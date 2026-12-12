@@ -253,11 +253,11 @@ mod tokens {
     fn make_constructs_through_the_proven_constructor() {
         let config = "domain = ..=255, friend = _(Percent) -> Within";
         let expansion = expanded(config, "pub struct Byte(u16);");
-        let start = expansion.find("impl Make for Percent").unwrap();
+        let start = expansion.find("impl __Make for Percent").unwrap();
         let rest = &expansion[start + 1..];
         let make = &rest[..rest.find(" impl ").unwrap_or(rest.len())];
 
-        assert!(make.contains("return Byte :: _within (raw) ;"), "{make}");
+        assert!(make.contains("return Byte :: _within (__raw) ;"), "{make}");
         assert!(!make.contains("_or_panic"), "{make}");
     }
 
@@ -280,10 +280,13 @@ mod tokens {
         let config = "domain = 1.., unsafe_code = deny, friend = _(Port) -> \
             Within";
         let expansion = expanded(config, "pub struct Positive(u16);");
-        let body = body_from(&expansion, "fn _within (raw : u16) -> Self");
+        let body = body_from(
+            &expansion,
+            "fn _within (__raw : :: core :: primitive :: u16) -> Self",
+        );
 
         assert!(body.contains(":: core :: debug_assert !"), "{body}");
-        assert!(body.contains("NonZeroU16 :: new (raw)"), "{body}");
+        assert!(body.contains("NonZeroU16 :: new (__raw)"), "{body}");
         assert!(!body.contains("unsafe"), "{body}");
     }
 
@@ -325,9 +328,12 @@ mod tokens {
         assert!(
             expansion.contains(
                 "pub const WITHIN_FORM : :: core :: option :: \
-                Option < (u128 , & 'static [(u128 , bool , u128 , bool , \
-                u128)] ,) > = :: core :: option :: Option :: Some ((1u128 , & \
-                [(0u128 , false , 0u128 , false , 100u128)])) ;"
+                Option < (:: core :: primitive :: u128 , & 'static [(:: core \
+                :: primitive :: u128 , :: core :: primitive :: bool , :: core \
+                :: primitive :: u128 , :: core :: primitive :: bool , :: core \
+                :: primitive :: u128)] ,) > = :: core :: option :: Option :: \
+                Some ((1u128 , & [(0u128 , false , 0u128 , false , \
+                100u128)])) ;"
             ),
             "{config}: {expansion}"
         );
@@ -352,7 +358,8 @@ mod tokens {
 
         assert!(
             expansion.contains(
-                "pub const WITHIN_NO_FORM : & 'static str = \
+                "pub const WITHIN_NO_FORM : & 'static :: core :: primitive :: \
+                str = \
                 \"the domain of Wide uses count_ones, which is opaque to \
                 subdomain proofs\" ;"
             ),
@@ -374,7 +381,8 @@ mod tokens {
         assert!(
             expansion.contains(
                 "WITHIN_TABLE : :: core :: option :: Option < \
-                [bool ; 256] > = :: core :: option :: Option :: Some ([true ; \
+                [:: core :: primitive :: bool ; \
+                256] > = :: core :: option :: Option :: Some ([true ; \
                 256]) ;"
             ),
             "{config}: {expansion}"
@@ -389,7 +397,8 @@ mod tokens {
         assert!(
             expansion.contains(
                 "WITHIN_TABLE : :: core :: option :: Option < \
-                [bool ; 256] > = :: core :: option :: Option :: None ;"
+                [:: core :: primitive :: bool ; \
+                256] > = :: core :: option :: Option :: None ;"
             ),
             "{config}: {expansion}"
         );
@@ -644,11 +653,11 @@ mod via {
         let config =
             "domain = ..=255, friend = _(Reading) via Percent -> Within";
         let expansion = expanded(config, SOURCE);
-        let start = expansion.find("impl Make for Reading").unwrap();
+        let start = expansion.find("impl __Make for Reading").unwrap();
         let rest = &expansion[start + 1..];
         let make = &rest[..rest.find(" impl ").unwrap_or(rest.len())];
 
-        assert!(make.contains("return Byte :: _within (raw) ;"), "{make}");
+        assert!(make.contains("return Byte :: _within (__raw) ;"), "{make}");
         assert!(!make.contains("_or_panic"), "{make}");
     }
 
@@ -661,7 +670,8 @@ mod via {
         assert!(
             expansion.contains(
                 "< Percent > :: raw (< Self as :: core :: \
-                convert :: Into < Percent >> :: into (self)) as u16"
+                convert :: Into < Percent >> :: into (self)) as :: core :: \
+                primitive :: u16"
             ),
             "{config}: {expansion}"
         );

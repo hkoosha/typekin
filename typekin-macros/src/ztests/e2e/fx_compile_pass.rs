@@ -68,6 +68,24 @@ pub fn percent() -> u8 {
 "#,
 };
 
+/// `literal_provider` declares a default integral over `u8` (`Percent`):
+/// without `primitive_left` it puts no `PartialEq<Percent>` on `u8`, so the
+/// primitive's own comparison still infers its right-hand side.
+pub(crate) const PRIMITIVE_LEFT_OTHER_CRATE: Case = Case {
+    name: "primitive_comparison_infers_beside_a_dependency_wrapper",
+    source: r#"
+use literal_provider::net::Percent;
+
+pub fn is_five(byte: u8) -> bool {
+    return byte == "5".parse().unwrap();
+}
+
+pub fn is_percent(percent: Percent, byte: u8) -> bool {
+    return percent == byte;
+}
+"#,
+};
+
 /// `konst = nightly`: the runtime traits' impls are `const impl`, usable in
 /// constants and `const fn`s.
 pub(crate) const RUNTIME_CONST: Case = Case {
@@ -361,6 +379,7 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
         &cases(&[
             &PUBLIC_LITERAL,
             &PATH_LITERAL_EXPORT,
+            &PRIMITIVE_LEFT_OTHER_CRATE,
             &WITHIN_OTHER_CRATE_SOURCE,
             &WITHIN_GENERIC_UNINSTANTIATED,
             &RT_WITHIN_GENERIC_UNINSTANTIATED,

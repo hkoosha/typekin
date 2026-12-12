@@ -31,7 +31,7 @@ const fn id_to_header(it: PageId) -> u32 {
 
 const fn state_to_header(it: PageState) -> u32 {
     let bits = it.0 as u32;
-    return bits << 8;
+    return bits << 16;
 }
 
 impl PageData {

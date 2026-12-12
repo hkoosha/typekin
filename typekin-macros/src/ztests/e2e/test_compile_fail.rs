@@ -47,6 +47,21 @@ mod generated_unsafe {
 }
 
 #[cfg(test)]
+mod bitflags {
+    use super::*;
+
+    #[test]
+    fn bitflag_rejects_a_variant_outside_the_nested_domain() {
+        assert_rejected(&CHECKED, &BITFLAG_VARIANT_OUTSIDE_DOMAIN);
+    }
+
+    #[test]
+    fn bitflag_value_type_of_a_private_enum_is_private() {
+        assert_rejected(&CHECKED, &BITFLAG_PRIVATE_VALUE);
+    }
+}
+
+#[cfg(test)]
 mod friends {
     use super::*;
 
@@ -66,8 +81,22 @@ mod friends {
     }
 
     #[test]
+    fn friends_reports_a_value_without_into_at_the_key() {
+        assert_rejected_at(
+            &CHECKED,
+            &FRIENDS_VALUE_WITHOUT_INTO,
+            "value = u16",
+        );
+    }
+
+    #[test]
     fn integral_rejects_a_non_copy_rel_friend() {
         assert_rejected(&CHECKED, &NON_COPY_REL_FRIEND);
+    }
+
+    #[test]
+    fn integral_rejects_a_generic_non_copy_rel_friend() {
+        assert_rejected(&CHECKED, &NON_COPY_GENERIC_REL_FRIEND);
     }
 }
 
@@ -93,6 +122,11 @@ mod literal_macros {
     #[test]
     fn lit_path_must_name_the_annotated_type() {
         assert_rejected(&CHECKED, &LITERAL_PATH_OF_ANOTHER_TYPE);
+    }
+
+    #[test]
+    fn literal_export_of_one_macro_needs_lit_path() {
+        assert_rejected(&CHECKED, &LITERAL_EXPORT_OF_ONE_MACRO);
     }
 
     #[test]
@@ -201,6 +235,11 @@ mod within {
     }
 
     #[test]
+    fn typekin_friend_rel_rejects_a_wider_source() {
+        assert_rejected(&CHECKED, &TYPEKIN_FRIEND_LOSSY);
+    }
+
+    #[test]
     fn typekin_text_friend_rejects_an_owned_source_of_a_static_target() {
         assert_rejected(&CHECKED, &TYPEKIN_TEXT_FRIEND_OWNED_SOURCE);
     }
@@ -298,6 +337,37 @@ mod packed {
     #[test]
     fn packed_names_a_packed_field_narrower_than_its_repr() {
         assert_rejected(&CHECKED, &PACKED_PACKED_FIELD_NARROW);
+    }
+
+    #[test]
+    fn packed_reports_a_plain_enum_field_at_the_field() {
+        assert_rejected_at(&CHECKED, &PACKED_PLAIN_ENUM_FIELD, "mode: Mode");
+    }
+
+    #[test]
+    fn packed_reports_a_float_wrapper_field_at_the_field() {
+        assert_rejected_at(
+            &CHECKED,
+            &PACKED_FLOAT_WRAPPER_FIELD,
+            "ratio: Ratio",
+        );
+    }
+
+    #[test]
+    fn packed_reports_an_aliased_primitive_field_at_the_field() {
+        assert_rejected_at(
+            &CHECKED,
+            &PACKED_ALIASED_PRIMITIVE_FIELD,
+            "byte: Byte",
+        );
+    }
+
+    /// The negative control of `assert_rejected_at`: errors on another line
+    /// than the one named fail it.
+    #[test]
+    #[should_panic(expected = "was rejected elsewhere than at")]
+    fn rejection_at_another_line_fails_the_located_assertion() {
+        assert_rejected_at(&CHECKED, &PACKED_PLAIN_ENUM_FIELD, "#[bits(0..2)]");
     }
 }
 

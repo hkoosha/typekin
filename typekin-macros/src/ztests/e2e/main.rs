@@ -61,11 +61,13 @@ mod fx_error;
 mod fx_float;
 mod fx_friendship;
 mod fx_hide;
+mod fx_hygiene;
 mod fx_integral;
 mod fx_integral_generic;
 mod fx_integral_neg;
 mod fx_konst_read;
 mod fx_lit;
+mod fx_macro_fragments;
 mod fx_marker_tree;
 mod fx_messages;
 mod fx_miri;
@@ -77,6 +79,7 @@ mod fx_panic_location;
 mod fx_parsed;
 mod fx_pattern_storage;
 mod fx_pointer_width_compile;
+mod fx_proof_sweep;
 mod fx_refine;
 mod fx_rescale;
 mod fx_rt;
@@ -112,11 +115,13 @@ mod test_error;
 mod test_float;
 mod test_friendship;
 mod test_hide;
+mod test_hygiene;
 mod test_integral;
 mod test_integral_generic;
 mod test_integral_neg;
 mod test_konst_read;
 mod test_lit;
+mod test_macro_fragments;
 mod test_marker_tree;
 mod test_messages;
 mod test_niche_storage;
@@ -174,6 +179,8 @@ mod test_no_std;
 mod test_packed_asm;
 #[cfg(feature = "default")]
 mod test_pointer_width_compile;
+#[cfg(feature = "default")]
+mod test_proof_sweep;
 #[cfg(feature = "default")]
 mod test_rt_asm;
 #[cfg(feature = "default")]

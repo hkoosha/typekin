@@ -127,7 +127,7 @@ mod tests {
 
         #[test]
         fn of_no_value_fails() {
-            let input = "supported = 300.., current = 1";
+            let input = "supported = {7} & !{7}, current = 1";
             let error = item_error(input, "struct Format(u8);");
 
             assert_eq!(error.to_string(), "supported admits no u8 value");

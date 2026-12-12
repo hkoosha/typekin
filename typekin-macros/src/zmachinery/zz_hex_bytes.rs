@@ -25,9 +25,9 @@ pub(crate) fn encode_loop(
     bytes: &TokenStream,
 ) -> TokenStream {
     return quote! {
-        for (pair, byte) in #text.chunks_exact_mut(2).zip(#bytes) {
-            pair[0] = #digits[usize::from(byte >> 4)];
-            pair[1] = #digits[usize::from(byte & 0x0f)];
+        for (pair, __byte) in #text.chunks_exact_mut(2).zip(#bytes) {
+            pair[0] = #digits[::core::primitive::usize::from(__byte >> 4)];
+            pair[1] = #digits[::core::primitive::usize::from(__byte & 0x0f)];
         }
     };
 }
@@ -42,21 +42,21 @@ pub(crate) fn decode_body(
     rejection: &TokenStream,
 ) -> TokenStream {
     return quote! {
-        let mut bytes = [0u8; #n];
-        let mut count = 0usize;
-        for character in text.chars() {
-            let ::core::option::Option::Some(digit) = character.to_digit(16)
+        let mut __bytes = [0u8; #n];
+        let mut __count = 0usize;
+        for __character in __text.chars() {
+            let ::core::option::Option::Some(__digit) = __character.to_digit(16)
             else {
-                return ::core::result::Result::Err(#rejection::Digit(character));
+                return ::core::result::Result::Err(#rejection::Digit(__character));
             };
-            if let ::core::option::Option::Some(byte) = bytes.get_mut(count / 2) {
-                *byte = (*byte << 4) | digit as u8;
+            if let ::core::option::Option::Some(__byte) = __bytes.get_mut(__count / 2) {
+                *__byte = (*__byte << 4) | __digit as ::core::primitive::u8;
             }
-            count += 1;
+            __count += 1;
         }
-        return match count == #digits {
-            true => ::core::result::Result::Ok(bytes),
-            false => ::core::result::Result::Err(#rejection::Length(count)),
+        return match __count == #digits {
+            true => ::core::result::Result::Ok(__bytes),
+            false => ::core::result::Result::Err(#rejection::Length(__count)),
         };
     };
 }
@@ -71,7 +71,7 @@ pub(crate) fn pad_body(
     return quote! {
         #bind
         return match ::core::str::from_utf8(#bytes) {
-            ::core::result::Result::Ok(text) => formatter.pad(text),
+            ::core::result::Result::Ok(__text) => __formatter.pad(__text),
             ::core::result::Result::Err(_) => {
                 ::core::result::Result::Err(::core::fmt::Error)
             }
@@ -89,58 +89,58 @@ pub(crate) fn serialize_body(
     bytes: &TokenStream,
 ) -> TokenStream {
     return quote! {
-        if ::serde::Serializer::is_human_readable(&serializer) {
-            let text = #encode;
+        if ::serde::Serializer::is_human_readable(&__serializer) {
+            let __text = #encode;
             return match ::core::str::from_utf8(#digits) {
-                ::core::result::Result::Ok(text) => {
-                    ::serde::Serializer::serialize_str(serializer, text)
+                ::core::result::Result::Ok(__text) => {
+                    ::serde::Serializer::serialize_str(__serializer, __text)
                 }
                 ::core::result::Result::Err(_) => ::core::result::Result::Err(
-                    <S::Error as ::serde::ser::Error>::custom(
+                    <__S::Error as ::serde::ser::Error>::custom(
                         "typekin hex encoding violated",
                     ),
                 ),
             };
         }
-        let mut tuple = ::serde::Serializer::serialize_tuple(serializer, #n)?;
-        for byte in #bytes {
-            ::serde::ser::SerializeTuple::serialize_element(&mut tuple, byte)?;
+        let mut __tuple = ::serde::Serializer::serialize_tuple(__serializer, #n)?;
+        for __byte in #bytes {
+            ::serde::ser::SerializeTuple::serialize_element(&mut __tuple, __byte)?;
         }
-        return ::serde::ser::SerializeTuple::end(tuple);
+        return ::serde::ser::SerializeTuple::end(__tuple);
     };
 }
 
 /// The body of a bytes visitor's `visit_seq`: `n` bytes from `sequence`,
-/// handed to `admit`.
+/// handed to `__admit`.
 pub(crate) fn visit_seq_body(n: &TokenStream) -> TokenStream {
     return quote! {
-        let mut bytes = [0u8; #n];
-        for (index, byte) in bytes.iter_mut().enumerate() {
-            *byte = match ::serde::de::SeqAccess::next_element::<u8>(&mut sequence)? {
-                ::core::option::Option::Some(byte) => byte,
+        let mut __bytes = [0u8; #n];
+        for (__index, __byte) in __bytes.iter_mut().enumerate() {
+            *__byte = match ::serde::de::SeqAccess::next_element::<::core::primitive::u8>(&mut __sequence)? {
+                ::core::option::Option::Some(__byte) => __byte,
                 ::core::option::Option::None => {
                     return ::core::result::Result::Err(
-                        <A::Error as ::serde::de::Error>::invalid_length(index, &self),
+                        <__A::Error as ::serde::de::Error>::invalid_length(__index, &self),
                     );
                 }
             };
         }
-        return admit(bytes);
+        return __admit(__bytes);
     };
 }
 
 /// The body of a bytes visitor's `visit_bytes`: `value` as an `array`,
-/// handed to `admit`, else a length rejected through `error` (the
+/// handed to `__admit`, else a length rejected through `error` (the
 /// visitor's `E` as `serde::de::Error`).
 pub(crate) fn visit_bytes_body(
     array: &TokenStream,
     error: &TokenStream,
 ) -> TokenStream {
     return quote! {
-        return match <#array as ::core::convert::TryFrom<&[u8]>>::try_from(value) {
-            ::core::result::Result::Ok(bytes) => admit(bytes),
+        return match <#array as ::core::convert::TryFrom<&[::core::primitive::u8]>>::try_from(__value) {
+            ::core::result::Result::Ok(__bytes) => __admit(__bytes),
             ::core::result::Result::Err(_) => ::core::result::Result::Err(
-                #error::invalid_length(value.len(), &self),
+                #error::invalid_length(__value.len(), &self),
             ),
         };
     };

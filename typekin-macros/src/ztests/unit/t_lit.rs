@@ -89,6 +89,59 @@ mod tests {
     }
 
     #[test]
+    fn cfg_select_shadowing_name_is_rejected() {
+        let ty = "CfgSelect";
+        let lit = private_lit(ty);
+        assert!(lit.is_err(), "{ty}");
+
+        assert_eq!(
+            lit.err().unwrap().to_string(),
+            "`CfgSelect` would generate `cfg_select!`, shadowing \
+            `core::cfg_select!`; set `lit_name` or add \
+            `without = lit_macro`"
+        );
+    }
+
+    #[test]
+    fn prelude_shadowing_lit_name_is_rejected() {
+        let config = "domain = 1.., lit_name = println";
+        let expansion = expand(config, "struct Port(u16);");
+        assert!(expansion.is_err(), "{config}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "`lit_name = println` would generate `println!`, shadowing \
+            `core::println!`; choose another name"
+        );
+    }
+
+    #[test]
+    fn cfg_select_lit_name_is_rejected() {
+        let config = "domain = 1.., lit_name = cfg_select";
+        let expansion = expand(config, "struct Port(u16);");
+        assert!(expansion.is_err(), "{config}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "`lit_name = cfg_select` would generate `cfg_select!`, shadowing \
+            `core::cfg_select!`; choose another name"
+        );
+    }
+
+    #[test]
+    fn keyword_lit_name_is_rejected() {
+        let config = "domain = 1.., lit_name = r#loop";
+        let expansion = expand(config, "struct Port(u16);");
+        assert!(expansion.is_err(), "{config}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "`lit_name = loop` would generate `loop!`, which is a keyword; \
+            choose another name"
+        );
+    }
+
+    #[test]
     fn lit_path_must_start_at_the_crate_root() {
         let config = "domain = 1.., lit_path = net::Port";
         let expansion = expand(config, "struct Port(u16);");
@@ -125,7 +178,7 @@ mod tests {
             "{source}: {definition}"
         );
         assert!(
-            definition.contains("([$ ($ args : tt) *] $ value : expr)"),
+            definition.contains("([$ ($ args : tt) *] : $ value : expr)"),
             "{source}: {definition}"
         );
     }

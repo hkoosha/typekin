@@ -98,7 +98,7 @@ mod tests {
 
     #[test]
     fn rejects_ord_without_partial_ord_in_integral() {
-        let it = "integral = [without = partial_ord]";
+        let it = "integral = [with = ord, without = partial_ord]";
         let this = syn::parse_str::<Cfg>(it);
         let error = this.unwrap_err();
 
@@ -178,6 +178,38 @@ mod tests {
     fn rejects_root_cmp_capability_at_its_span() {
         let it = "friend = convert(Source) -> Cmp";
         assert_root_capability_rejected(it, "Cmp");
+    }
+
+    #[test]
+    fn rejects_a_root_friend_without_capabilities() {
+        let it = "friend = convert(Source)";
+        let this = syn::parse_str::<Cfg>(it);
+        let error = this.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "a bitflag root friend without capabilities generates nothing; \
+            declare `-> Bit`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.find("Source").unwrap(),
+            "{it}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_repeated_root_friend() {
+        let it = "friend = [convert(Source) -> Bit, _(Source) -> Bit]";
+        let this = syn::parse_str::<Cfg>(it);
+        let error = this.unwrap_err();
+
+        assert_eq!(error.to_string(), "duplicated friend");
+        assert_eq!(
+            error.span().start().column,
+            it.rfind("Source").unwrap(),
+            "{it}",
+        );
     }
 
     #[test]
@@ -393,8 +425,9 @@ mod tests {
 
     #[test]
     fn rejects_integral_domain_that_excludes_zero() {
-        let error = syn::parse_str::<Cfg>("integral = [domain = 1..]")
-            .expect_err("bitflag domains must contain zero");
+        let input = "konst = none, repr = u8, integral = [domain = 1..]";
+        let source = "enum Perm { Read = 1 }";
+        let error = expansion_error(input, source);
 
         assert_eq!(
             error.to_string(),
@@ -406,12 +439,29 @@ mod tests {
     fn rejects_negative_pointer_domain_in_integral() {
         let input = "
             konst = none,
+            repr = isize,
             integral = [
                 domain = isize::MIN..-2_147_483_648 | -isize::MAX..0
             ]
         ";
-        let this = syn::parse_str::<Cfg>(input);
-        let error = this.unwrap_err();
+        let source = "enum Perm { Read = 1 }";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "bitflag integral domain must include zero",
+        );
+    }
+
+    #[test]
+    fn rejects_integral_domain_that_excludes_zero_at_its_repr_s_width() {
+        let input = "
+            konst = none,
+            repr = u8,
+            integral = [domain = count_zeros !in {8}]
+        ";
+        let source = "enum Perm { Read = 1 }";
+        let error = expansion_error(input, source);
 
         assert_eq!(
             error.to_string(),
@@ -581,25 +631,53 @@ mod tests {
     }
 
     #[test]
-    fn error_rejects_a_value_type_without_integral_impls() {
-        let input = "
-            konst = none,
-            repr = u8,
-            without = impl_value,
-            integral = [domain = ..=3, error = PermError]
-        ";
-        let source = "enum Perm { Read = 1 }";
+    fn rejects_an_enum_without_variants() {
+        let input = "konst = none, repr = u8";
+        let source = "enum Perm {}";
+        let error = expansion_error(input, source);
+
+        assert_eq!(error.to_string(), "a bitflag needs at least one variant");
+        assert_eq!(
+            error.span().start().column,
+            source.find("Perm").unwrap(),
+            "{source}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_variant_named_like_the_core_int_bits() {
+        let input = "konst = none, repr = u8";
+        let source = "enum Perm { Read = 1, BITS = 2 }";
         let error = expansion_error(input, source);
 
         assert_eq!(
             error.to_string(),
-            "`error` configures the value type's integral impls, which \
-            `without = impl_value` removes",
+            "`core_int` generates `PermValue::BITS`, the name of this \
+            variant's constant; rename the variant or write \
+            `without = core_int` in integral = [..]",
         );
         assert_eq!(
             error.span().start().column,
-            input.lines().nth(4).unwrap().find("PermError").unwrap(),
-            "{input}",
+            source.find("BITS").unwrap(),
+            "{source}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_variant_named_like_a_published_within_constant() {
+        let input = "konst = none, repr = u8";
+        let source = "enum Perm { Read = 1, WITHIN_TABLE = 2 }";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "the value type publishes `PermValue::WITHIN_TABLE` for `Within` \
+            proofs, the name of this variant's constant; rename the variant",
+        );
+        assert_eq!(
+            error.span().start().column,
+            source.find("WITHIN_TABLE").unwrap(),
+            "{source}",
         );
     }
 

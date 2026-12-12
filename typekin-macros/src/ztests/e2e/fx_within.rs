@@ -242,3 +242,77 @@ impl From<Tally> for Small {
     friend = typekin _(Tally) via Small -> Make,
 )]
 pub(crate) struct SparseTally(u8);
+
+/// A `typekin` friend source without typekin's own `Into<u16>`: the user's
+/// adds 5000, which a friend reading the raw value never sees.
+#[typekin::integral(domain = ..=10, without = into)]
+pub(crate) struct Offset(u8);
+
+impl From<Offset> for u16 {
+    fn from(it: Offset) -> Self {
+        return u16::from(it.raw()) + 5000;
+    }
+}
+
+/// `Offset`'s domain implies all of `..=1000`: `Make` validates nothing.
+#[typekin::integral(domain = ..=1000, friend = typekin _(Offset) -> Make)]
+pub(crate) struct Tiny(u16);
+
+/// A dial that converts into an `Offset`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Dial(pub(crate) u8);
+
+impl From<Dial> for Offset {
+    fn from(it: Dial) -> Self {
+        return Offset::try_make(it.0).expect("dials stay in ..=10");
+    }
+}
+
+/// `Dial` via `Offset`: `Offset`'s raw value, never its `Into<u16>`.
+#[typekin::integral(
+    domain = ..=1000,
+    friend = typekin _(Dial) via Offset -> Make,
+)]
+pub(crate) struct TinyDial(u16);
+
+/// A source whose raw type and domain are wider than `Narrowed`'s raw
+/// type: `300 as u8` would be 44, inside `Narrowed`'s domain.
+#[typekin::integral(domain = ..=300)]
+pub(crate) struct Wide(u16);
+
+#[typekin::integral(domain = ..=100, friend = typekin _(Wide) -> Make)]
+pub(crate) struct Narrowed(u8);
+
+/// An 8-bit source into a 128-bit target, whose raw range the 8-bit table
+/// sees saturated.
+#[typekin::integral(domain = ..=1000, friend = _(Percent) -> Within)]
+pub(crate) struct Huge(u128);
+
+/// A 128-bit `typekin` target whose domain `Small` implies.
+#[typekin::integral(
+    domain = 1..10,
+    unsafe_code = deny,
+    friend = typekin _(Small) -> Make,
+)]
+pub(crate) struct HugeSparse(u128);
+
+/// What `admitted` indexes: one entry per value of `Indexed`'s domain.
+const ADMITTED: [bool; 8] = [true; 8];
+
+pub(crate) const fn admitted(raw: u8) -> bool {
+    return ADMITTED[raw as usize];
+}
+
+/// An 8-bit source reaching past what `admitted` indexes.
+#[typekin::integral(domain = ..=20)]
+pub(crate) struct Reach(u8);
+
+/// The implied-check proof calls `admitted` only on values the domain
+/// admits, as validation does; on `8..=20` it would index out of bounds.
+#[typekin::integral(
+    domain = ..=7,
+    valid = admitted,
+    without = domain_consts,
+    friend = typekin _(Reach) -> Make,
+)]
+pub(crate) struct Indexed(u8);

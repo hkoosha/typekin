@@ -20,7 +20,12 @@
 //! `$crate::…` instead, a check beside the type proves the path names it,
 //! and the export name follows the path (ADR 0034).
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
+use std::sync::{
+    Mutex,
+    PoisonError,
+};
 
 use proc_macro2::{
     Ident,
@@ -112,11 +117,12 @@ const KEYWORDS: [&str; 51] = [
 
 /// Macros usable without an import: a generated macro with one of these
 /// names would silently replace it in the defining module.
-const PRELUDE_MACROS: [&str; 39] = [
+const PRELUDE_MACROS: [&str; 40] = [
     "assert",
     "assert_eq",
     "assert_ne",
     "cfg",
+    "cfg_select",
     "column",
     "compile_error",
     "concat",
@@ -171,6 +177,10 @@ pub(crate) struct LitMacro {
     /// The failure message and `: `, which the stringified constant
     /// follows: `Port: literal not in 1..=1023: 0`.
     head: String,
+    /// The block-level constant the item form builds, named with the
+    /// declaration's hash: the value may name a constant of the caller's
+    /// (`port!(VALUE)`), which a fixed name would shadow.
+    konst: Ident,
     /// The const constructor the expansion calls: `try_make`, a duration's
     /// `try_from_count`, or a text's literal check.
     constructor: Ident,
@@ -201,7 +211,7 @@ impl NameKey for LitMacroName {
         self,
         owner: &Ident,
     ) -> String {
-        return snake_case_of(&owner.unraw().to_string());
+        return snake_case_of(&owner.to_string());
     }
 
     fn default_span(
@@ -291,45 +301,33 @@ impl LitMacro {
         lit: &LitCfg,
         messages: &Messages,
     ) -> syn::Result<Self> {
-        let type_name = ty.unraw().to_string();
+        check_name(ty, lit.name.as_ref())?;
         let mut names = Names::default();
-        match &lit.name {
-            Some(name) => names.choose(LitMacroName, name.clone()),
-            None => {
-                let derived = LitMacroName.default_name(ty);
-                if KEYWORDS.contains(&derived.as_str()) {
-                    return ty.fail(format!(
-                        "`{type_name}` would generate `{derived}!`, which is \
-                        a keyword; set `lit_name` or add \
-                        `without = lit_macro`"
-                    ));
-                }
-                if PRELUDE_MACROS.contains(&derived.as_str()) {
-                    return ty.fail(format!(
-                        "`{type_name}` would generate `{derived}!`, shadowing \
-                        `core::{derived}!`; set `lit_name` or add \
-                        `without = lit_macro`"
-                    ));
-                }
-            }
+        if let Some(name) = &lit.name {
+            names.choose(LitMacroName, name.clone());
         }
-        let name = names.resolve(ty.clone(), BTreeSet::new()).get(LitMacroName);
+        let name = names.resolve(ty.clone()).get(LitMacroName);
 
+        let hash = hash_of(ty);
         let (anchor, path) = match &lit.path {
             Some(path) => (Anchor::Path(path.clone()), crate_path(path)?),
             None => {
-                let guard = format_ident!("__typekin_lit_{}", hash_of(ty));
+                let guard = format_ident!("__typekin_lit_{hash}");
                 (Anchor::Guard(guard), ty.to_token_stream())
             }
         };
-        let exported = matches!(visibility, Visibility::Public(_)).then(|| {
-            return match &anchor {
-                Anchor::Path(path) => path_export(&name, path),
-                Anchor::Guard(_) => {
-                    format_ident!("__typekin_{}_{}", name.unraw(), hash_of(ty))
-                }
-            };
-        });
+        let exported = match (visibility, &anchor) {
+            (Visibility::Public(_), Anchor::Path(path)) => {
+                Some(path_export(&name, path))
+            }
+            (Visibility::Public(_), Anchor::Guard(_)) => {
+                let exported =
+                    format_ident!("__typekin_{}_{hash}", name.unraw());
+                claim_export(&exported, ty)?;
+                Some(exported)
+            }
+            _ => None,
+        };
         let defaults = generics.params.iter().all(|it| match it {
             GenericParam::Lifetime(_) => true,
             GenericParam::Type(it) => it.default.is_some(),
@@ -346,6 +344,7 @@ impl LitMacro {
             generic: !generics.params.is_empty(),
             defaults,
             head: messages.head(Failure::Literal),
+            konst: format_ident!("__TYPEKIN_LIT_{}", hash.to_uppercase()),
             constructor: Ident::new("try_make", Span::call_site()),
             build: None,
         });
@@ -407,9 +406,9 @@ impl LitMacro {
                     const _: () = {
                         #[allow(dead_code)]
                         fn names_the_type #impl_generics(
-                            it: #path #ty_generics,
+                            __it: #path #ty_generics,
                         ) -> #own #ty_generics #where_clause {
-                            return it;
+                            return __it;
                         }
                     };
                 }
@@ -417,13 +416,13 @@ impl LitMacro {
         };
     }
 
-    /// The guard call on `value`, the built value, where there is a guard.
+    /// The guard call on `__value`, the built value, where there is a guard.
     fn guard_call(&self) -> Option<TokenStream> {
         let Anchor::Guard(guard) = &self.anchor
         else {
             return None;
         };
-        return Some(quote! { value.#guard(); });
+        return Some(quote! { __value.#guard(); });
     }
 
     /// The macro and the `use` that makes it path-addressable in its module.
@@ -492,8 +491,8 @@ impl LitMacro {
                 built at runtime, without a check."
             ),
             (true, _) => format!(
-                " `{name}!([Args] value)` uses a `const` item, checked by \
-                `cargo check`; `{name}!(const [Args] value)` uses an inline \
+                " `{name}!([Args]: value)` uses a `const` item, checked by \
+                `cargo check`; `{name}!(const [Args]: value)` uses an inline \
                 `const` block, and `{name}!(const value)` infers the \
                 arguments."
             ),
@@ -511,12 +510,13 @@ impl LitMacro {
         if let Some(build) = &self.build {
             return self.built_arms(build);
         }
+        let konst = &self.konst;
         let item = |ty_tokens: TokenStream, call: TokenStream| {
             let checked = self.checked(call);
             return quote! {
                 {
-                    const VALUE: #ty_tokens = #checked;
-                    VALUE
+                    const #konst: #ty_tokens = #checked;
+                    #konst
                 }
             };
         };
@@ -534,7 +534,7 @@ impl LitMacro {
             (true, false) => {
                 let name = &self.name;
                 let message = format!(
-                    "`{name}!` needs generic arguments: `{name}!([Args] \
+                    "`{name}!` needs generic arguments: `{name}!([Args]: \
                     value)`, or `{name}!(const value)` to infer them"
                 );
                 quote! {
@@ -552,14 +552,16 @@ impl LitMacro {
             };
         }
 
+        // The arguments' brackets are followed by `:`, which no expression
+        // is, so `[5, 6][0]` stays an expression.
         let explicit_ty = quote! { #ty<$($args)*> };
         let explicit_call = quote! { #ty::<$($args)*>::#constructor($value) };
         let inline_explicit = inline(explicit_call.clone());
         let item_explicit = item(explicit_ty, explicit_call);
         return quote! {
-            (const [$($args:tt)*] $value:expr) => { #inline_explicit };
+            (const [$($args:tt)*]: $value:expr) => { #inline_explicit };
             (const $value:expr) => { #inline_plain };
-            ([$($args:tt)*] $value:expr) => { #item_explicit };
+            ([$($args:tt)*]: $value:expr) => { #item_explicit };
             #plain
         };
     }
@@ -578,14 +580,14 @@ impl LitMacro {
         let failure = self.failure();
         let proof = quote! {
             match #ty::#constructor($value) {
-                ::core::option::Option::Some(proof) => proof,
+                ::core::option::Option::Some(__proof) => __proof,
                 ::core::option::Option::None => #failure,
             }
         };
         let value = quote! {
-            let value = #ty::#build(const { #proof });
+            let __value = #ty::#build(const { #proof });
             #guard
-            value
+            __value
         };
         return quote! {
             (const $value:expr) => {
@@ -614,9 +616,9 @@ impl LitMacro {
         let failure = self.failure();
         return quote! {
             match #call {
-                ::core::result::Result::Ok(value) => {
+                ::core::result::Result::Ok(__value) => {
                     #guard
-                    value
+                    __value
                 }
                 ::core::result::Result::Err(_) => #failure,
             }
@@ -634,6 +636,39 @@ impl LitMacro {
             )
         };
     }
+}
+
+/// Fails where the macro's name, `lit_name` (`chosen`) or else the one
+/// derived from `ty`, is a keyword or shadows a prelude macro: at the key,
+/// or at the type.
+fn check_name(
+    ty: &Ident,
+    chosen: Option<&Ident>,
+) -> syn::Result<()> {
+    let name = match chosen {
+        Some(it) => it.unraw().to_string(),
+        None => LitMacroName.default_name(ty),
+    };
+    let problem = if KEYWORDS.contains(&name.as_str()) {
+        "which is a keyword".to_string()
+    }
+    else if PRELUDE_MACROS.contains(&name.as_str()) {
+        format!("shadowing `core::{name}!`")
+    }
+    else {
+        return Ok(());
+    };
+    return match chosen {
+        Some(it) => it.fail(format!(
+            "`lit_name = {name}` would generate `{name}!`, {problem}; choose \
+            another name"
+        )),
+        None => ty.fail(format!(
+            "`{}` would generate `{name}!`, {problem}; set `lit_name` or add \
+            `without = lit_macro`",
+            ty.unraw(),
+        )),
+    };
 }
 
 /// `crate::a::Type` as `$crate::a::Type`.
@@ -677,15 +712,75 @@ fn path_export(
 /// FNV-1a over the type name and its source location, for a macro without
 /// `lit_path`: distinct for same-named types in different modules of one
 /// crate, whose `#[macro_export]` names share the crate root, and for their
-/// guards. The names change whenever the declaration moves.
+/// guards. The file is relative to the crate's manifest directory, so the
+/// names are the same in every checkout; they change whenever the
+/// declaration moves.
 fn hash_of(ty: &Ident) -> String {
     let span = ty.span();
     let start = span.start();
-    let key = format!("{}:{}:{}:{}", ty, span.file(), start.line, start.column);
+    let file = manifest_relative(&span.file());
+    let key = format!("{}:{}:{}:{}", ty, file, start.line, start.column);
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in key.bytes() {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
     return format!("{hash:016x}");
+}
+
+/// `file` as rustc names it (relative to its working directory, or
+/// absolute) relative to `CARGO_MANIFEST_DIR`; as named where it lies
+/// outside it or Cargo did not invoke rustc.
+fn manifest_relative(file: &str) -> String {
+    let Some(manifest) = std::env::var_os("CARGO_MANIFEST_DIR")
+    else {
+        return file.to_string();
+    };
+    let Ok(absolute) = std::env::current_dir().map(|it| it.join(file))
+    else {
+        return file.to_string();
+    };
+    return match absolute.strip_prefix(manifest) {
+        Ok(relative) => relative.to_string_lossy().into_owned(),
+        Err(_) => file.to_string(),
+    };
+}
+
+/// The `#[macro_export]` names of hashed exports this compilation has
+/// generated, each with the declaration (its span's `Debug`: location and
+/// macro expansion) that took it.
+static EXPORTS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+
+/// Claims `exported` for the declaration of `ty`. A `macro_rules!` that
+/// declares a `pub` type expands it at one location each time, so each
+/// expansion hashes to the same export: that is an error recommending
+/// `lit_path` at the second, where rustc would only report the duplicate
+/// macro. Where the span names no file on disk (rust-analyzer, unit tests),
+/// locations tell no declarations apart, and nothing is claimed.
+fn claim_export(
+    exported: &Ident,
+    ty: &Ident,
+) -> syn::Result<()> {
+    let span = ty.span();
+    if span.local_file().is_none() {
+        return Ok(());
+    }
+    let declaration = format!("{span:?}");
+    let mut exports = EXPORTS.lock().unwrap_or_else(PoisonError::into_inner);
+    match exports.entry(exported.to_string()) {
+        Entry::Vacant(it) => {
+            it.insert(declaration);
+        }
+        Entry::Occupied(it) if *it.get() == declaration => {}
+        Entry::Occupied(_) => {
+            return ty.fail(format!(
+                "another `pub` `{ty}` declared at this location (by a macro \
+                expanded more than once) already exports its literal macro \
+                as `{exported}`; set `lit_path = crate::…::{ty}` to export \
+                each by its path, or add `without = lit_macro`",
+                ty = ty.unraw(),
+            ));
+        }
+    }
+    return Ok(());
 }

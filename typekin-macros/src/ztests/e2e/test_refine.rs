@@ -330,3 +330,28 @@ mod callbacks {
         assert_eq!(Factor::of(small).raw(), 2, "{small:?}");
     }
 }
+
+/// The proof that nothing outside `domain` is accepted runs the accepted
+/// validation's callbacks in its order: the root's, then `refine`'s.
+#[cfg(test)]
+mod escape_proof {
+    use super::*;
+
+    #[test]
+    fn root_callback_rejecting_the_escapes_compiles() {
+        let raw = 40;
+
+        let even = EvenFifty::try_make(raw).map(EvenFifty::raw);
+
+        assert_eq!(even, Ok(raw), "{raw}");
+    }
+
+    #[test]
+    fn escape_the_root_callback_rejects_is_not_accepted() {
+        let raw = 102;
+
+        let even = EvenFifty::try_make(raw);
+
+        assert_eq!(even.unwrap_err(), raw, "{raw}");
+    }
+}

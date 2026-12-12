@@ -9,7 +9,7 @@
 pub trait Int: ::core::marker::Copy {
     type Unsigned;
     type Bytes;
-    const BITS: u32;
+    const BITS: ::core::primitive::u32;
     const MIN: Self;
     const MAX: Self;
     const ZERO: Self;
@@ -18,12 +18,12 @@ pub trait Int: ::core::marker::Copy {
         self,
         rhs: Self,
     ) -> Self::Unsigned;
-    fn count_ones(self) -> u32;
-    fn count_zeros(self) -> u32;
-    fn leading_zeros(self) -> u32;
-    fn trailing_zeros(self) -> u32;
-    fn leading_ones(self) -> u32;
-    fn trailing_ones(self) -> u32;
+    fn count_ones(self) -> ::core::primitive::u32;
+    fn count_zeros(self) -> ::core::primitive::u32;
+    fn leading_zeros(self) -> ::core::primitive::u32;
+    fn trailing_zeros(self) -> ::core::primitive::u32;
+    fn leading_ones(self) -> ::core::primitive::u32;
+    fn trailing_ones(self) -> ::core::primitive::u32;
     fn rem_euclid(
         self,
         rhs: Self,
@@ -33,30 +33,30 @@ pub trait Int: ::core::marker::Copy {
         rhs: Self,
     ) -> Self;
     fn isqrt(self) -> Self;
-    fn highest_one(self) -> ::core::option::Option<u32>;
-    fn lowest_one(self) -> ::core::option::Option<u32>;
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32>;
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32>;
     fn ilog(
         self,
         base: Self,
-    ) -> u32;
-    fn ilog2(self) -> u32;
-    fn ilog10(self) -> u32;
+    ) -> ::core::primitive::u32;
+    fn ilog2(self) -> ::core::primitive::u32;
+    fn ilog10(self) -> ::core::primitive::u32;
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32>;
-    fn checked_ilog2(self) -> ::core::option::Option<u32>;
-    fn checked_ilog10(self) -> ::core::option::Option<u32>;
+    ) -> ::core::option::Option<::core::primitive::u32>;
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32>;
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32>;
     fn to_be_bytes(self) -> Self::Bytes;
     fn to_le_bytes(self) -> Self::Bytes;
     fn to_ne_bytes(self) -> Self::Bytes;
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self;
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self;
     fn swap_bytes(self) -> Self;
     fn reverse_bits(self) -> Self;
@@ -79,7 +79,7 @@ pub trait Int: ::core::marker::Copy {
     ) -> ::core::option::Option<Self>;
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self>;
     fn midpoint(
         self,
@@ -87,11 +87,11 @@ pub trait Int: ::core::marker::Copy {
     ) -> Self;
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self;
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self;
     fn saturating_add(
         self,
@@ -111,7 +111,7 @@ pub trait Int: ::core::marker::Copy {
     ) -> Self;
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self;
     fn wrapping_add(
         self,
@@ -144,19 +144,19 @@ pub trait Int: ::core::marker::Copy {
     ) -> Self;
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self;
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self;
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self;
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self;
     fn strict_add(
         self,
@@ -189,107 +189,110 @@ pub trait Int: ::core::marker::Copy {
     ) -> Self;
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self;
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self;
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self;
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool);
+    ) -> (Self, ::core::primitive::bool);
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool);
-    fn overflowing_neg(self) -> (Self, bool);
+    ) -> (Self, ::core::primitive::bool);
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool);
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool);
+    ) -> (Self, ::core::primitive::bool);
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool);
+    ) -> (Self, ::core::primitive::bool);
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool);
+    ) -> (Self, ::core::primitive::bool);
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool);
+    ) -> (Self, ::core::primitive::bool);
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool);
+    ) -> (Self, ::core::primitive::bool);
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool);
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool);
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool);
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool);
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool);
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool);
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self>;
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self>;
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self>;
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self>;
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self>;
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self>;
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self>;
     fn checked_neg(self) -> ::core::option::Option<Self>;
-    fn is_zero(self) -> bool;
+    fn is_zero(self) -> ::core::primitive::bool;
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self;
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self;
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self;
     fn bit_not(self) -> Self;
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self>;
-    fn unsigned_bits(self) -> u128;
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self>;
+    fn unsigned_bits(self) -> ::core::primitive::u128;
 }
 impl Int for usize {
-    type Unsigned = usize;
-    type Bytes = [u8; ::core::mem::size_of::<usize>()];
-    const BITS: u32 = <usize>::BITS;
+    type Unsigned = ::core::primitive::usize;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::usize>()];
+    const BITS: ::core::primitive::u32 = <usize>::BITS;
     const MIN: Self = <usize>::MIN;
     const MAX: Self = <usize>::MAX;
     const ZERO: Self = 0;
@@ -302,27 +305,27 @@ impl Int for usize {
         return (&self).abs_diff(rhs);
     }
     #[inline(always)]
-    fn count_ones(self) -> u32 {
+    fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
     #[inline(always)]
-    fn count_zeros(self) -> u32 {
+    fn count_zeros(self) -> ::core::primitive::u32 {
         return (&self).count_zeros();
     }
     #[inline(always)]
-    fn leading_zeros(self) -> u32 {
+    fn leading_zeros(self) -> ::core::primitive::u32 {
         return (&self).leading_zeros();
     }
     #[inline(always)]
-    fn trailing_zeros(self) -> u32 {
+    fn trailing_zeros(self) -> ::core::primitive::u32 {
         return (&self).trailing_zeros();
     }
     #[inline(always)]
-    fn leading_ones(self) -> u32 {
+    fn leading_ones(self) -> ::core::primitive::u32 {
         return (&self).leading_ones();
     }
     #[inline(always)]
-    fn trailing_ones(self) -> u32 {
+    fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
     }
     #[inline(always)]
@@ -344,41 +347,41 @@ impl Int for usize {
         return (&self).isqrt();
     }
     #[inline(always)]
-    fn highest_one(self) -> ::core::option::Option<u32> {
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).highest_one();
     }
     #[inline(always)]
-    fn lowest_one(self) -> ::core::option::Option<u32> {
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).lowest_one();
     }
     #[inline(always)]
     fn ilog(
         self,
         base: Self,
-    ) -> u32 {
+    ) -> ::core::primitive::u32 {
         return (&self).ilog(base);
     }
     #[inline(always)]
-    fn ilog2(self) -> u32 {
+    fn ilog2(self) -> ::core::primitive::u32 {
         return (&self).ilog2();
     }
     #[inline(always)]
-    fn ilog10(self) -> u32 {
+    fn ilog10(self) -> ::core::primitive::u32 {
         return (&self).ilog10();
     }
     #[inline(always)]
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32> {
+    ) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog(base);
     }
     #[inline(always)]
-    fn checked_ilog2(self) -> ::core::option::Option<u32> {
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog2();
     }
     #[inline(always)]
-    fn checked_ilog10(self) -> ::core::option::Option<u32> {
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
@@ -396,14 +399,14 @@ impl Int for usize {
     #[inline(always)]
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_left(n);
     }
     #[inline(always)]
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_right(n);
     }
@@ -468,7 +471,7 @@ impl Int for usize {
     #[inline(always)]
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
         return (&self).checked_pow(exp);
     }
@@ -482,14 +485,14 @@ impl Int for usize {
     #[inline(always)]
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shl(rhs);
     }
     #[inline(always)]
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shr(rhs);
     }
@@ -524,7 +527,7 @@ impl Int for usize {
     #[inline(always)]
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).saturating_pow(exp);
     }
@@ -584,28 +587,28 @@ impl Int for usize {
     #[inline(always)]
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shl(rhs);
     }
     #[inline(always)]
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shr(rhs);
     }
     #[inline(always)]
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).pow(exp);
     }
@@ -665,21 +668,21 @@ impl Int for usize {
     #[inline(always)]
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shl(rhs);
     }
     #[inline(always)]
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shr(rhs);
     }
     #[inline(always)]
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_pow(exp);
     }
@@ -687,181 +690,184 @@ impl Int for usize {
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_add(rhs);
     }
     #[inline(always)]
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_sub(rhs);
     }
     #[inline(always)]
-    fn overflowing_neg(self) -> (Self, bool) {
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_neg();
     }
     #[inline(always)]
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_mul(rhs);
     }
     #[inline(always)]
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div(rhs);
     }
     #[inline(always)]
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem(rhs);
     }
     #[inline(always)]
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shl(rhs);
     }
     #[inline(always)]
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shr(rhs);
     }
     #[inline(always)]
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool) {
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(rhs);
+        return (&self).checked_add(__rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(rhs);
+        return (&self).checked_sub(__rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(rhs);
+        return (&self).checked_mul(__rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(rhs);
+        return (&self).checked_div(__rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(rhs);
+        return (&self).checked_rem(__rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(rhs);
+        return (&self).checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(rhs);
+        return (&self).checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
         return (&self).checked_neg();
     }
     #[inline(always)]
-    fn is_zero(self) -> bool {
+    fn is_zero(self) -> ::core::primitive::bool {
         return self == 0;
     }
     #[inline(always)]
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self & rhs;
+        return self & __rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self | rhs;
+        return self | __rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self ^ rhs;
+        return self ^ __rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
         return !self;
     }
     #[inline(always)]
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-            ::core::result::Result::Ok(it) => {
-                ::core::option::Option::Some(it as Self)
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
     #[inline(always)]
-    fn unsigned_bits(self) -> u128 {
+    fn unsigned_bits(self) -> ::core::primitive::u128 {
         #[allow(
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let bits = self as <Self as Int>::Unsigned as u128;
-        return bits;
+        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return __bits;
     }
 }
 impl Int for isize {
-    type Unsigned = usize;
-    type Bytes = [u8; ::core::mem::size_of::<isize>()];
-    const BITS: u32 = <isize>::BITS;
+    type Unsigned = ::core::primitive::usize;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::isize>()];
+    const BITS: ::core::primitive::u32 = <isize>::BITS;
     const MIN: Self = <isize>::MIN;
     const MAX: Self = <isize>::MAX;
     const ZERO: Self = 0;
@@ -874,27 +880,27 @@ impl Int for isize {
         return (&self).abs_diff(rhs);
     }
     #[inline(always)]
-    fn count_ones(self) -> u32 {
+    fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
     #[inline(always)]
-    fn count_zeros(self) -> u32 {
+    fn count_zeros(self) -> ::core::primitive::u32 {
         return (&self).count_zeros();
     }
     #[inline(always)]
-    fn leading_zeros(self) -> u32 {
+    fn leading_zeros(self) -> ::core::primitive::u32 {
         return (&self).leading_zeros();
     }
     #[inline(always)]
-    fn trailing_zeros(self) -> u32 {
+    fn trailing_zeros(self) -> ::core::primitive::u32 {
         return (&self).trailing_zeros();
     }
     #[inline(always)]
-    fn leading_ones(self) -> u32 {
+    fn leading_ones(self) -> ::core::primitive::u32 {
         return (&self).leading_ones();
     }
     #[inline(always)]
-    fn trailing_ones(self) -> u32 {
+    fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
     }
     #[inline(always)]
@@ -916,41 +922,41 @@ impl Int for isize {
         return (&self).isqrt();
     }
     #[inline(always)]
-    fn highest_one(self) -> ::core::option::Option<u32> {
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).highest_one();
     }
     #[inline(always)]
-    fn lowest_one(self) -> ::core::option::Option<u32> {
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).lowest_one();
     }
     #[inline(always)]
     fn ilog(
         self,
         base: Self,
-    ) -> u32 {
+    ) -> ::core::primitive::u32 {
         return (&self).ilog(base);
     }
     #[inline(always)]
-    fn ilog2(self) -> u32 {
+    fn ilog2(self) -> ::core::primitive::u32 {
         return (&self).ilog2();
     }
     #[inline(always)]
-    fn ilog10(self) -> u32 {
+    fn ilog10(self) -> ::core::primitive::u32 {
         return (&self).ilog10();
     }
     #[inline(always)]
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32> {
+    ) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog(base);
     }
     #[inline(always)]
-    fn checked_ilog2(self) -> ::core::option::Option<u32> {
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog2();
     }
     #[inline(always)]
-    fn checked_ilog10(self) -> ::core::option::Option<u32> {
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
@@ -968,14 +974,14 @@ impl Int for isize {
     #[inline(always)]
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_left(n);
     }
     #[inline(always)]
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_right(n);
     }
@@ -1040,7 +1046,7 @@ impl Int for isize {
     #[inline(always)]
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
         return (&self).checked_pow(exp);
     }
@@ -1054,14 +1060,14 @@ impl Int for isize {
     #[inline(always)]
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shl(rhs);
     }
     #[inline(always)]
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shr(rhs);
     }
@@ -1096,7 +1102,7 @@ impl Int for isize {
     #[inline(always)]
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).saturating_pow(exp);
     }
@@ -1156,28 +1162,28 @@ impl Int for isize {
     #[inline(always)]
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shl(rhs);
     }
     #[inline(always)]
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shr(rhs);
     }
     #[inline(always)]
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).pow(exp);
     }
@@ -1237,21 +1243,21 @@ impl Int for isize {
     #[inline(always)]
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shl(rhs);
     }
     #[inline(always)]
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shr(rhs);
     }
     #[inline(always)]
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_pow(exp);
     }
@@ -1259,181 +1265,184 @@ impl Int for isize {
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_add(rhs);
     }
     #[inline(always)]
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_sub(rhs);
     }
     #[inline(always)]
-    fn overflowing_neg(self) -> (Self, bool) {
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_neg();
     }
     #[inline(always)]
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_mul(rhs);
     }
     #[inline(always)]
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div(rhs);
     }
     #[inline(always)]
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem(rhs);
     }
     #[inline(always)]
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shl(rhs);
     }
     #[inline(always)]
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shr(rhs);
     }
     #[inline(always)]
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool) {
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(rhs);
+        return (&self).checked_add(__rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(rhs);
+        return (&self).checked_sub(__rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(rhs);
+        return (&self).checked_mul(__rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(rhs);
+        return (&self).checked_div(__rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(rhs);
+        return (&self).checked_rem(__rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(rhs);
+        return (&self).checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(rhs);
+        return (&self).checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
         return (&self).checked_neg();
     }
     #[inline(always)]
-    fn is_zero(self) -> bool {
+    fn is_zero(self) -> ::core::primitive::bool {
         return self == 0;
     }
     #[inline(always)]
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self & rhs;
+        return self & __rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self | rhs;
+        return self | __rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self ^ rhs;
+        return self ^ __rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
         return !self;
     }
     #[inline(always)]
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-            ::core::result::Result::Ok(it) => {
-                ::core::option::Option::Some(it as Self)
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
     #[inline(always)]
-    fn unsigned_bits(self) -> u128 {
+    fn unsigned_bits(self) -> ::core::primitive::u128 {
         #[allow(
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let bits = self as <Self as Int>::Unsigned as u128;
-        return bits;
+        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return __bits;
     }
 }
 impl Int for u8 {
-    type Unsigned = u8;
-    type Bytes = [u8; ::core::mem::size_of::<u8>()];
-    const BITS: u32 = <u8>::BITS;
+    type Unsigned = ::core::primitive::u8;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::u8>()];
+    const BITS: ::core::primitive::u32 = <u8>::BITS;
     const MIN: Self = <u8>::MIN;
     const MAX: Self = <u8>::MAX;
     const ZERO: Self = 0;
@@ -1446,27 +1455,27 @@ impl Int for u8 {
         return (&self).abs_diff(rhs);
     }
     #[inline(always)]
-    fn count_ones(self) -> u32 {
+    fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
     #[inline(always)]
-    fn count_zeros(self) -> u32 {
+    fn count_zeros(self) -> ::core::primitive::u32 {
         return (&self).count_zeros();
     }
     #[inline(always)]
-    fn leading_zeros(self) -> u32 {
+    fn leading_zeros(self) -> ::core::primitive::u32 {
         return (&self).leading_zeros();
     }
     #[inline(always)]
-    fn trailing_zeros(self) -> u32 {
+    fn trailing_zeros(self) -> ::core::primitive::u32 {
         return (&self).trailing_zeros();
     }
     #[inline(always)]
-    fn leading_ones(self) -> u32 {
+    fn leading_ones(self) -> ::core::primitive::u32 {
         return (&self).leading_ones();
     }
     #[inline(always)]
-    fn trailing_ones(self) -> u32 {
+    fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
     }
     #[inline(always)]
@@ -1488,41 +1497,41 @@ impl Int for u8 {
         return (&self).isqrt();
     }
     #[inline(always)]
-    fn highest_one(self) -> ::core::option::Option<u32> {
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).highest_one();
     }
     #[inline(always)]
-    fn lowest_one(self) -> ::core::option::Option<u32> {
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).lowest_one();
     }
     #[inline(always)]
     fn ilog(
         self,
         base: Self,
-    ) -> u32 {
+    ) -> ::core::primitive::u32 {
         return (&self).ilog(base);
     }
     #[inline(always)]
-    fn ilog2(self) -> u32 {
+    fn ilog2(self) -> ::core::primitive::u32 {
         return (&self).ilog2();
     }
     #[inline(always)]
-    fn ilog10(self) -> u32 {
+    fn ilog10(self) -> ::core::primitive::u32 {
         return (&self).ilog10();
     }
     #[inline(always)]
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32> {
+    ) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog(base);
     }
     #[inline(always)]
-    fn checked_ilog2(self) -> ::core::option::Option<u32> {
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog2();
     }
     #[inline(always)]
-    fn checked_ilog10(self) -> ::core::option::Option<u32> {
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
@@ -1540,14 +1549,14 @@ impl Int for u8 {
     #[inline(always)]
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_left(n);
     }
     #[inline(always)]
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_right(n);
     }
@@ -1612,7 +1621,7 @@ impl Int for u8 {
     #[inline(always)]
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
         return (&self).checked_pow(exp);
     }
@@ -1626,14 +1635,14 @@ impl Int for u8 {
     #[inline(always)]
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shl(rhs);
     }
     #[inline(always)]
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shr(rhs);
     }
@@ -1668,7 +1677,7 @@ impl Int for u8 {
     #[inline(always)]
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).saturating_pow(exp);
     }
@@ -1728,28 +1737,28 @@ impl Int for u8 {
     #[inline(always)]
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shl(rhs);
     }
     #[inline(always)]
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shr(rhs);
     }
     #[inline(always)]
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).pow(exp);
     }
@@ -1809,21 +1818,21 @@ impl Int for u8 {
     #[inline(always)]
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shl(rhs);
     }
     #[inline(always)]
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shr(rhs);
     }
     #[inline(always)]
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_pow(exp);
     }
@@ -1831,181 +1840,184 @@ impl Int for u8 {
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_add(rhs);
     }
     #[inline(always)]
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_sub(rhs);
     }
     #[inline(always)]
-    fn overflowing_neg(self) -> (Self, bool) {
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_neg();
     }
     #[inline(always)]
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_mul(rhs);
     }
     #[inline(always)]
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div(rhs);
     }
     #[inline(always)]
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem(rhs);
     }
     #[inline(always)]
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shl(rhs);
     }
     #[inline(always)]
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shr(rhs);
     }
     #[inline(always)]
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool) {
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(rhs);
+        return (&self).checked_add(__rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(rhs);
+        return (&self).checked_sub(__rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(rhs);
+        return (&self).checked_mul(__rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(rhs);
+        return (&self).checked_div(__rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(rhs);
+        return (&self).checked_rem(__rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(rhs);
+        return (&self).checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(rhs);
+        return (&self).checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
         return (&self).checked_neg();
     }
     #[inline(always)]
-    fn is_zero(self) -> bool {
+    fn is_zero(self) -> ::core::primitive::bool {
         return self == 0;
     }
     #[inline(always)]
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self & rhs;
+        return self & __rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self | rhs;
+        return self | __rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self ^ rhs;
+        return self ^ __rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
         return !self;
     }
     #[inline(always)]
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-            ::core::result::Result::Ok(it) => {
-                ::core::option::Option::Some(it as Self)
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
     #[inline(always)]
-    fn unsigned_bits(self) -> u128 {
+    fn unsigned_bits(self) -> ::core::primitive::u128 {
         #[allow(
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let bits = self as <Self as Int>::Unsigned as u128;
-        return bits;
+        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return __bits;
     }
 }
 impl Int for u16 {
-    type Unsigned = u16;
-    type Bytes = [u8; ::core::mem::size_of::<u16>()];
-    const BITS: u32 = <u16>::BITS;
+    type Unsigned = ::core::primitive::u16;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::u16>()];
+    const BITS: ::core::primitive::u32 = <u16>::BITS;
     const MIN: Self = <u16>::MIN;
     const MAX: Self = <u16>::MAX;
     const ZERO: Self = 0;
@@ -2018,27 +2030,27 @@ impl Int for u16 {
         return (&self).abs_diff(rhs);
     }
     #[inline(always)]
-    fn count_ones(self) -> u32 {
+    fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
     #[inline(always)]
-    fn count_zeros(self) -> u32 {
+    fn count_zeros(self) -> ::core::primitive::u32 {
         return (&self).count_zeros();
     }
     #[inline(always)]
-    fn leading_zeros(self) -> u32 {
+    fn leading_zeros(self) -> ::core::primitive::u32 {
         return (&self).leading_zeros();
     }
     #[inline(always)]
-    fn trailing_zeros(self) -> u32 {
+    fn trailing_zeros(self) -> ::core::primitive::u32 {
         return (&self).trailing_zeros();
     }
     #[inline(always)]
-    fn leading_ones(self) -> u32 {
+    fn leading_ones(self) -> ::core::primitive::u32 {
         return (&self).leading_ones();
     }
     #[inline(always)]
-    fn trailing_ones(self) -> u32 {
+    fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
     }
     #[inline(always)]
@@ -2060,41 +2072,41 @@ impl Int for u16 {
         return (&self).isqrt();
     }
     #[inline(always)]
-    fn highest_one(self) -> ::core::option::Option<u32> {
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).highest_one();
     }
     #[inline(always)]
-    fn lowest_one(self) -> ::core::option::Option<u32> {
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).lowest_one();
     }
     #[inline(always)]
     fn ilog(
         self,
         base: Self,
-    ) -> u32 {
+    ) -> ::core::primitive::u32 {
         return (&self).ilog(base);
     }
     #[inline(always)]
-    fn ilog2(self) -> u32 {
+    fn ilog2(self) -> ::core::primitive::u32 {
         return (&self).ilog2();
     }
     #[inline(always)]
-    fn ilog10(self) -> u32 {
+    fn ilog10(self) -> ::core::primitive::u32 {
         return (&self).ilog10();
     }
     #[inline(always)]
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32> {
+    ) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog(base);
     }
     #[inline(always)]
-    fn checked_ilog2(self) -> ::core::option::Option<u32> {
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog2();
     }
     #[inline(always)]
-    fn checked_ilog10(self) -> ::core::option::Option<u32> {
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
@@ -2112,14 +2124,14 @@ impl Int for u16 {
     #[inline(always)]
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_left(n);
     }
     #[inline(always)]
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_right(n);
     }
@@ -2184,7 +2196,7 @@ impl Int for u16 {
     #[inline(always)]
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
         return (&self).checked_pow(exp);
     }
@@ -2198,14 +2210,14 @@ impl Int for u16 {
     #[inline(always)]
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shl(rhs);
     }
     #[inline(always)]
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shr(rhs);
     }
@@ -2240,7 +2252,7 @@ impl Int for u16 {
     #[inline(always)]
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).saturating_pow(exp);
     }
@@ -2300,28 +2312,28 @@ impl Int for u16 {
     #[inline(always)]
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shl(rhs);
     }
     #[inline(always)]
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shr(rhs);
     }
     #[inline(always)]
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).pow(exp);
     }
@@ -2381,21 +2393,21 @@ impl Int for u16 {
     #[inline(always)]
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shl(rhs);
     }
     #[inline(always)]
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shr(rhs);
     }
     #[inline(always)]
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_pow(exp);
     }
@@ -2403,181 +2415,184 @@ impl Int for u16 {
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_add(rhs);
     }
     #[inline(always)]
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_sub(rhs);
     }
     #[inline(always)]
-    fn overflowing_neg(self) -> (Self, bool) {
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_neg();
     }
     #[inline(always)]
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_mul(rhs);
     }
     #[inline(always)]
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div(rhs);
     }
     #[inline(always)]
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem(rhs);
     }
     #[inline(always)]
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shl(rhs);
     }
     #[inline(always)]
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shr(rhs);
     }
     #[inline(always)]
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool) {
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(rhs);
+        return (&self).checked_add(__rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(rhs);
+        return (&self).checked_sub(__rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(rhs);
+        return (&self).checked_mul(__rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(rhs);
+        return (&self).checked_div(__rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(rhs);
+        return (&self).checked_rem(__rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(rhs);
+        return (&self).checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(rhs);
+        return (&self).checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
         return (&self).checked_neg();
     }
     #[inline(always)]
-    fn is_zero(self) -> bool {
+    fn is_zero(self) -> ::core::primitive::bool {
         return self == 0;
     }
     #[inline(always)]
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self & rhs;
+        return self & __rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self | rhs;
+        return self | __rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self ^ rhs;
+        return self ^ __rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
         return !self;
     }
     #[inline(always)]
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-            ::core::result::Result::Ok(it) => {
-                ::core::option::Option::Some(it as Self)
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
     #[inline(always)]
-    fn unsigned_bits(self) -> u128 {
+    fn unsigned_bits(self) -> ::core::primitive::u128 {
         #[allow(
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let bits = self as <Self as Int>::Unsigned as u128;
-        return bits;
+        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return __bits;
     }
 }
 impl Int for u32 {
-    type Unsigned = u32;
-    type Bytes = [u8; ::core::mem::size_of::<u32>()];
-    const BITS: u32 = <u32>::BITS;
+    type Unsigned = ::core::primitive::u32;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::u32>()];
+    const BITS: ::core::primitive::u32 = <u32>::BITS;
     const MIN: Self = <u32>::MIN;
     const MAX: Self = <u32>::MAX;
     const ZERO: Self = 0;
@@ -2590,27 +2605,27 @@ impl Int for u32 {
         return (&self).abs_diff(rhs);
     }
     #[inline(always)]
-    fn count_ones(self) -> u32 {
+    fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
     #[inline(always)]
-    fn count_zeros(self) -> u32 {
+    fn count_zeros(self) -> ::core::primitive::u32 {
         return (&self).count_zeros();
     }
     #[inline(always)]
-    fn leading_zeros(self) -> u32 {
+    fn leading_zeros(self) -> ::core::primitive::u32 {
         return (&self).leading_zeros();
     }
     #[inline(always)]
-    fn trailing_zeros(self) -> u32 {
+    fn trailing_zeros(self) -> ::core::primitive::u32 {
         return (&self).trailing_zeros();
     }
     #[inline(always)]
-    fn leading_ones(self) -> u32 {
+    fn leading_ones(self) -> ::core::primitive::u32 {
         return (&self).leading_ones();
     }
     #[inline(always)]
-    fn trailing_ones(self) -> u32 {
+    fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
     }
     #[inline(always)]
@@ -2632,41 +2647,41 @@ impl Int for u32 {
         return (&self).isqrt();
     }
     #[inline(always)]
-    fn highest_one(self) -> ::core::option::Option<u32> {
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).highest_one();
     }
     #[inline(always)]
-    fn lowest_one(self) -> ::core::option::Option<u32> {
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).lowest_one();
     }
     #[inline(always)]
     fn ilog(
         self,
         base: Self,
-    ) -> u32 {
+    ) -> ::core::primitive::u32 {
         return (&self).ilog(base);
     }
     #[inline(always)]
-    fn ilog2(self) -> u32 {
+    fn ilog2(self) -> ::core::primitive::u32 {
         return (&self).ilog2();
     }
     #[inline(always)]
-    fn ilog10(self) -> u32 {
+    fn ilog10(self) -> ::core::primitive::u32 {
         return (&self).ilog10();
     }
     #[inline(always)]
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32> {
+    ) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog(base);
     }
     #[inline(always)]
-    fn checked_ilog2(self) -> ::core::option::Option<u32> {
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog2();
     }
     #[inline(always)]
-    fn checked_ilog10(self) -> ::core::option::Option<u32> {
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
@@ -2684,14 +2699,14 @@ impl Int for u32 {
     #[inline(always)]
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_left(n);
     }
     #[inline(always)]
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_right(n);
     }
@@ -2756,7 +2771,7 @@ impl Int for u32 {
     #[inline(always)]
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
         return (&self).checked_pow(exp);
     }
@@ -2770,14 +2785,14 @@ impl Int for u32 {
     #[inline(always)]
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shl(rhs);
     }
     #[inline(always)]
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shr(rhs);
     }
@@ -2812,7 +2827,7 @@ impl Int for u32 {
     #[inline(always)]
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).saturating_pow(exp);
     }
@@ -2872,28 +2887,28 @@ impl Int for u32 {
     #[inline(always)]
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shl(rhs);
     }
     #[inline(always)]
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shr(rhs);
     }
     #[inline(always)]
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).pow(exp);
     }
@@ -2953,21 +2968,21 @@ impl Int for u32 {
     #[inline(always)]
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shl(rhs);
     }
     #[inline(always)]
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shr(rhs);
     }
     #[inline(always)]
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_pow(exp);
     }
@@ -2975,181 +2990,184 @@ impl Int for u32 {
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_add(rhs);
     }
     #[inline(always)]
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_sub(rhs);
     }
     #[inline(always)]
-    fn overflowing_neg(self) -> (Self, bool) {
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_neg();
     }
     #[inline(always)]
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_mul(rhs);
     }
     #[inline(always)]
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div(rhs);
     }
     #[inline(always)]
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem(rhs);
     }
     #[inline(always)]
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shl(rhs);
     }
     #[inline(always)]
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shr(rhs);
     }
     #[inline(always)]
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool) {
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(rhs);
+        return (&self).checked_add(__rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(rhs);
+        return (&self).checked_sub(__rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(rhs);
+        return (&self).checked_mul(__rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(rhs);
+        return (&self).checked_div(__rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(rhs);
+        return (&self).checked_rem(__rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(rhs);
+        return (&self).checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(rhs);
+        return (&self).checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
         return (&self).checked_neg();
     }
     #[inline(always)]
-    fn is_zero(self) -> bool {
+    fn is_zero(self) -> ::core::primitive::bool {
         return self == 0;
     }
     #[inline(always)]
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self & rhs;
+        return self & __rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self | rhs;
+        return self | __rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self ^ rhs;
+        return self ^ __rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
         return !self;
     }
     #[inline(always)]
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-            ::core::result::Result::Ok(it) => {
-                ::core::option::Option::Some(it as Self)
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
     #[inline(always)]
-    fn unsigned_bits(self) -> u128 {
+    fn unsigned_bits(self) -> ::core::primitive::u128 {
         #[allow(
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let bits = self as <Self as Int>::Unsigned as u128;
-        return bits;
+        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return __bits;
     }
 }
 impl Int for u64 {
-    type Unsigned = u64;
-    type Bytes = [u8; ::core::mem::size_of::<u64>()];
-    const BITS: u32 = <u64>::BITS;
+    type Unsigned = ::core::primitive::u64;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::u64>()];
+    const BITS: ::core::primitive::u32 = <u64>::BITS;
     const MIN: Self = <u64>::MIN;
     const MAX: Self = <u64>::MAX;
     const ZERO: Self = 0;
@@ -3162,27 +3180,27 @@ impl Int for u64 {
         return (&self).abs_diff(rhs);
     }
     #[inline(always)]
-    fn count_ones(self) -> u32 {
+    fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
     #[inline(always)]
-    fn count_zeros(self) -> u32 {
+    fn count_zeros(self) -> ::core::primitive::u32 {
         return (&self).count_zeros();
     }
     #[inline(always)]
-    fn leading_zeros(self) -> u32 {
+    fn leading_zeros(self) -> ::core::primitive::u32 {
         return (&self).leading_zeros();
     }
     #[inline(always)]
-    fn trailing_zeros(self) -> u32 {
+    fn trailing_zeros(self) -> ::core::primitive::u32 {
         return (&self).trailing_zeros();
     }
     #[inline(always)]
-    fn leading_ones(self) -> u32 {
+    fn leading_ones(self) -> ::core::primitive::u32 {
         return (&self).leading_ones();
     }
     #[inline(always)]
-    fn trailing_ones(self) -> u32 {
+    fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
     }
     #[inline(always)]
@@ -3204,41 +3222,41 @@ impl Int for u64 {
         return (&self).isqrt();
     }
     #[inline(always)]
-    fn highest_one(self) -> ::core::option::Option<u32> {
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).highest_one();
     }
     #[inline(always)]
-    fn lowest_one(self) -> ::core::option::Option<u32> {
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).lowest_one();
     }
     #[inline(always)]
     fn ilog(
         self,
         base: Self,
-    ) -> u32 {
+    ) -> ::core::primitive::u32 {
         return (&self).ilog(base);
     }
     #[inline(always)]
-    fn ilog2(self) -> u32 {
+    fn ilog2(self) -> ::core::primitive::u32 {
         return (&self).ilog2();
     }
     #[inline(always)]
-    fn ilog10(self) -> u32 {
+    fn ilog10(self) -> ::core::primitive::u32 {
         return (&self).ilog10();
     }
     #[inline(always)]
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32> {
+    ) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog(base);
     }
     #[inline(always)]
-    fn checked_ilog2(self) -> ::core::option::Option<u32> {
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog2();
     }
     #[inline(always)]
-    fn checked_ilog10(self) -> ::core::option::Option<u32> {
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
@@ -3256,14 +3274,14 @@ impl Int for u64 {
     #[inline(always)]
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_left(n);
     }
     #[inline(always)]
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_right(n);
     }
@@ -3328,7 +3346,7 @@ impl Int for u64 {
     #[inline(always)]
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
         return (&self).checked_pow(exp);
     }
@@ -3342,14 +3360,14 @@ impl Int for u64 {
     #[inline(always)]
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shl(rhs);
     }
     #[inline(always)]
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shr(rhs);
     }
@@ -3384,7 +3402,7 @@ impl Int for u64 {
     #[inline(always)]
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).saturating_pow(exp);
     }
@@ -3444,28 +3462,28 @@ impl Int for u64 {
     #[inline(always)]
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shl(rhs);
     }
     #[inline(always)]
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shr(rhs);
     }
     #[inline(always)]
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).pow(exp);
     }
@@ -3525,21 +3543,21 @@ impl Int for u64 {
     #[inline(always)]
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shl(rhs);
     }
     #[inline(always)]
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shr(rhs);
     }
     #[inline(always)]
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_pow(exp);
     }
@@ -3547,181 +3565,184 @@ impl Int for u64 {
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_add(rhs);
     }
     #[inline(always)]
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_sub(rhs);
     }
     #[inline(always)]
-    fn overflowing_neg(self) -> (Self, bool) {
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_neg();
     }
     #[inline(always)]
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_mul(rhs);
     }
     #[inline(always)]
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div(rhs);
     }
     #[inline(always)]
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem(rhs);
     }
     #[inline(always)]
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shl(rhs);
     }
     #[inline(always)]
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shr(rhs);
     }
     #[inline(always)]
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool) {
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(rhs);
+        return (&self).checked_add(__rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(rhs);
+        return (&self).checked_sub(__rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(rhs);
+        return (&self).checked_mul(__rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(rhs);
+        return (&self).checked_div(__rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(rhs);
+        return (&self).checked_rem(__rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(rhs);
+        return (&self).checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(rhs);
+        return (&self).checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
         return (&self).checked_neg();
     }
     #[inline(always)]
-    fn is_zero(self) -> bool {
+    fn is_zero(self) -> ::core::primitive::bool {
         return self == 0;
     }
     #[inline(always)]
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self & rhs;
+        return self & __rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self | rhs;
+        return self | __rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self ^ rhs;
+        return self ^ __rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
         return !self;
     }
     #[inline(always)]
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-            ::core::result::Result::Ok(it) => {
-                ::core::option::Option::Some(it as Self)
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
     #[inline(always)]
-    fn unsigned_bits(self) -> u128 {
+    fn unsigned_bits(self) -> ::core::primitive::u128 {
         #[allow(
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let bits = self as <Self as Int>::Unsigned as u128;
-        return bits;
+        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return __bits;
     }
 }
 impl Int for u128 {
-    type Unsigned = u128;
-    type Bytes = [u8; ::core::mem::size_of::<u128>()];
-    const BITS: u32 = <u128>::BITS;
+    type Unsigned = ::core::primitive::u128;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::u128>()];
+    const BITS: ::core::primitive::u32 = <u128>::BITS;
     const MIN: Self = <u128>::MIN;
     const MAX: Self = <u128>::MAX;
     const ZERO: Self = 0;
@@ -3734,27 +3755,27 @@ impl Int for u128 {
         return (&self).abs_diff(rhs);
     }
     #[inline(always)]
-    fn count_ones(self) -> u32 {
+    fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
     #[inline(always)]
-    fn count_zeros(self) -> u32 {
+    fn count_zeros(self) -> ::core::primitive::u32 {
         return (&self).count_zeros();
     }
     #[inline(always)]
-    fn leading_zeros(self) -> u32 {
+    fn leading_zeros(self) -> ::core::primitive::u32 {
         return (&self).leading_zeros();
     }
     #[inline(always)]
-    fn trailing_zeros(self) -> u32 {
+    fn trailing_zeros(self) -> ::core::primitive::u32 {
         return (&self).trailing_zeros();
     }
     #[inline(always)]
-    fn leading_ones(self) -> u32 {
+    fn leading_ones(self) -> ::core::primitive::u32 {
         return (&self).leading_ones();
     }
     #[inline(always)]
-    fn trailing_ones(self) -> u32 {
+    fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
     }
     #[inline(always)]
@@ -3776,41 +3797,41 @@ impl Int for u128 {
         return (&self).isqrt();
     }
     #[inline(always)]
-    fn highest_one(self) -> ::core::option::Option<u32> {
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).highest_one();
     }
     #[inline(always)]
-    fn lowest_one(self) -> ::core::option::Option<u32> {
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).lowest_one();
     }
     #[inline(always)]
     fn ilog(
         self,
         base: Self,
-    ) -> u32 {
+    ) -> ::core::primitive::u32 {
         return (&self).ilog(base);
     }
     #[inline(always)]
-    fn ilog2(self) -> u32 {
+    fn ilog2(self) -> ::core::primitive::u32 {
         return (&self).ilog2();
     }
     #[inline(always)]
-    fn ilog10(self) -> u32 {
+    fn ilog10(self) -> ::core::primitive::u32 {
         return (&self).ilog10();
     }
     #[inline(always)]
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32> {
+    ) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog(base);
     }
     #[inline(always)]
-    fn checked_ilog2(self) -> ::core::option::Option<u32> {
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog2();
     }
     #[inline(always)]
-    fn checked_ilog10(self) -> ::core::option::Option<u32> {
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
@@ -3828,14 +3849,14 @@ impl Int for u128 {
     #[inline(always)]
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_left(n);
     }
     #[inline(always)]
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_right(n);
     }
@@ -3900,7 +3921,7 @@ impl Int for u128 {
     #[inline(always)]
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
         return (&self).checked_pow(exp);
     }
@@ -3914,14 +3935,14 @@ impl Int for u128 {
     #[inline(always)]
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shl(rhs);
     }
     #[inline(always)]
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shr(rhs);
     }
@@ -3956,7 +3977,7 @@ impl Int for u128 {
     #[inline(always)]
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).saturating_pow(exp);
     }
@@ -4016,28 +4037,28 @@ impl Int for u128 {
     #[inline(always)]
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shl(rhs);
     }
     #[inline(always)]
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shr(rhs);
     }
     #[inline(always)]
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).pow(exp);
     }
@@ -4097,21 +4118,21 @@ impl Int for u128 {
     #[inline(always)]
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shl(rhs);
     }
     #[inline(always)]
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shr(rhs);
     }
     #[inline(always)]
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_pow(exp);
     }
@@ -4119,181 +4140,184 @@ impl Int for u128 {
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_add(rhs);
     }
     #[inline(always)]
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_sub(rhs);
     }
     #[inline(always)]
-    fn overflowing_neg(self) -> (Self, bool) {
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_neg();
     }
     #[inline(always)]
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_mul(rhs);
     }
     #[inline(always)]
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div(rhs);
     }
     #[inline(always)]
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem(rhs);
     }
     #[inline(always)]
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shl(rhs);
     }
     #[inline(always)]
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shr(rhs);
     }
     #[inline(always)]
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool) {
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(rhs);
+        return (&self).checked_add(__rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(rhs);
+        return (&self).checked_sub(__rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(rhs);
+        return (&self).checked_mul(__rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(rhs);
+        return (&self).checked_div(__rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(rhs);
+        return (&self).checked_rem(__rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(rhs);
+        return (&self).checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(rhs);
+        return (&self).checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
         return (&self).checked_neg();
     }
     #[inline(always)]
-    fn is_zero(self) -> bool {
+    fn is_zero(self) -> ::core::primitive::bool {
         return self == 0;
     }
     #[inline(always)]
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self & rhs;
+        return self & __rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self | rhs;
+        return self | __rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self ^ rhs;
+        return self ^ __rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
         return !self;
     }
     #[inline(always)]
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-            ::core::result::Result::Ok(it) => {
-                ::core::option::Option::Some(it as Self)
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
     #[inline(always)]
-    fn unsigned_bits(self) -> u128 {
+    fn unsigned_bits(self) -> ::core::primitive::u128 {
         #[allow(
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let bits = self as <Self as Int>::Unsigned as u128;
-        return bits;
+        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return __bits;
     }
 }
 impl Int for i8 {
-    type Unsigned = u8;
-    type Bytes = [u8; ::core::mem::size_of::<i8>()];
-    const BITS: u32 = <i8>::BITS;
+    type Unsigned = ::core::primitive::u8;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::i8>()];
+    const BITS: ::core::primitive::u32 = <i8>::BITS;
     const MIN: Self = <i8>::MIN;
     const MAX: Self = <i8>::MAX;
     const ZERO: Self = 0;
@@ -4306,27 +4330,27 @@ impl Int for i8 {
         return (&self).abs_diff(rhs);
     }
     #[inline(always)]
-    fn count_ones(self) -> u32 {
+    fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
     #[inline(always)]
-    fn count_zeros(self) -> u32 {
+    fn count_zeros(self) -> ::core::primitive::u32 {
         return (&self).count_zeros();
     }
     #[inline(always)]
-    fn leading_zeros(self) -> u32 {
+    fn leading_zeros(self) -> ::core::primitive::u32 {
         return (&self).leading_zeros();
     }
     #[inline(always)]
-    fn trailing_zeros(self) -> u32 {
+    fn trailing_zeros(self) -> ::core::primitive::u32 {
         return (&self).trailing_zeros();
     }
     #[inline(always)]
-    fn leading_ones(self) -> u32 {
+    fn leading_ones(self) -> ::core::primitive::u32 {
         return (&self).leading_ones();
     }
     #[inline(always)]
-    fn trailing_ones(self) -> u32 {
+    fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
     }
     #[inline(always)]
@@ -4348,41 +4372,41 @@ impl Int for i8 {
         return (&self).isqrt();
     }
     #[inline(always)]
-    fn highest_one(self) -> ::core::option::Option<u32> {
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).highest_one();
     }
     #[inline(always)]
-    fn lowest_one(self) -> ::core::option::Option<u32> {
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).lowest_one();
     }
     #[inline(always)]
     fn ilog(
         self,
         base: Self,
-    ) -> u32 {
+    ) -> ::core::primitive::u32 {
         return (&self).ilog(base);
     }
     #[inline(always)]
-    fn ilog2(self) -> u32 {
+    fn ilog2(self) -> ::core::primitive::u32 {
         return (&self).ilog2();
     }
     #[inline(always)]
-    fn ilog10(self) -> u32 {
+    fn ilog10(self) -> ::core::primitive::u32 {
         return (&self).ilog10();
     }
     #[inline(always)]
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32> {
+    ) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog(base);
     }
     #[inline(always)]
-    fn checked_ilog2(self) -> ::core::option::Option<u32> {
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog2();
     }
     #[inline(always)]
-    fn checked_ilog10(self) -> ::core::option::Option<u32> {
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
@@ -4400,14 +4424,14 @@ impl Int for i8 {
     #[inline(always)]
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_left(n);
     }
     #[inline(always)]
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_right(n);
     }
@@ -4472,7 +4496,7 @@ impl Int for i8 {
     #[inline(always)]
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
         return (&self).checked_pow(exp);
     }
@@ -4486,14 +4510,14 @@ impl Int for i8 {
     #[inline(always)]
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shl(rhs);
     }
     #[inline(always)]
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shr(rhs);
     }
@@ -4528,7 +4552,7 @@ impl Int for i8 {
     #[inline(always)]
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).saturating_pow(exp);
     }
@@ -4588,28 +4612,28 @@ impl Int for i8 {
     #[inline(always)]
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shl(rhs);
     }
     #[inline(always)]
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shr(rhs);
     }
     #[inline(always)]
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).pow(exp);
     }
@@ -4669,21 +4693,21 @@ impl Int for i8 {
     #[inline(always)]
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shl(rhs);
     }
     #[inline(always)]
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shr(rhs);
     }
     #[inline(always)]
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_pow(exp);
     }
@@ -4691,181 +4715,184 @@ impl Int for i8 {
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_add(rhs);
     }
     #[inline(always)]
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_sub(rhs);
     }
     #[inline(always)]
-    fn overflowing_neg(self) -> (Self, bool) {
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_neg();
     }
     #[inline(always)]
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_mul(rhs);
     }
     #[inline(always)]
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div(rhs);
     }
     #[inline(always)]
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem(rhs);
     }
     #[inline(always)]
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shl(rhs);
     }
     #[inline(always)]
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shr(rhs);
     }
     #[inline(always)]
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool) {
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(rhs);
+        return (&self).checked_add(__rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(rhs);
+        return (&self).checked_sub(__rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(rhs);
+        return (&self).checked_mul(__rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(rhs);
+        return (&self).checked_div(__rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(rhs);
+        return (&self).checked_rem(__rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(rhs);
+        return (&self).checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(rhs);
+        return (&self).checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
         return (&self).checked_neg();
     }
     #[inline(always)]
-    fn is_zero(self) -> bool {
+    fn is_zero(self) -> ::core::primitive::bool {
         return self == 0;
     }
     #[inline(always)]
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self & rhs;
+        return self & __rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self | rhs;
+        return self | __rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self ^ rhs;
+        return self ^ __rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
         return !self;
     }
     #[inline(always)]
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-            ::core::result::Result::Ok(it) => {
-                ::core::option::Option::Some(it as Self)
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
     #[inline(always)]
-    fn unsigned_bits(self) -> u128 {
+    fn unsigned_bits(self) -> ::core::primitive::u128 {
         #[allow(
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let bits = self as <Self as Int>::Unsigned as u128;
-        return bits;
+        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return __bits;
     }
 }
 impl Int for i16 {
-    type Unsigned = u16;
-    type Bytes = [u8; ::core::mem::size_of::<i16>()];
-    const BITS: u32 = <i16>::BITS;
+    type Unsigned = ::core::primitive::u16;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::i16>()];
+    const BITS: ::core::primitive::u32 = <i16>::BITS;
     const MIN: Self = <i16>::MIN;
     const MAX: Self = <i16>::MAX;
     const ZERO: Self = 0;
@@ -4878,27 +4905,27 @@ impl Int for i16 {
         return (&self).abs_diff(rhs);
     }
     #[inline(always)]
-    fn count_ones(self) -> u32 {
+    fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
     #[inline(always)]
-    fn count_zeros(self) -> u32 {
+    fn count_zeros(self) -> ::core::primitive::u32 {
         return (&self).count_zeros();
     }
     #[inline(always)]
-    fn leading_zeros(self) -> u32 {
+    fn leading_zeros(self) -> ::core::primitive::u32 {
         return (&self).leading_zeros();
     }
     #[inline(always)]
-    fn trailing_zeros(self) -> u32 {
+    fn trailing_zeros(self) -> ::core::primitive::u32 {
         return (&self).trailing_zeros();
     }
     #[inline(always)]
-    fn leading_ones(self) -> u32 {
+    fn leading_ones(self) -> ::core::primitive::u32 {
         return (&self).leading_ones();
     }
     #[inline(always)]
-    fn trailing_ones(self) -> u32 {
+    fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
     }
     #[inline(always)]
@@ -4920,41 +4947,41 @@ impl Int for i16 {
         return (&self).isqrt();
     }
     #[inline(always)]
-    fn highest_one(self) -> ::core::option::Option<u32> {
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).highest_one();
     }
     #[inline(always)]
-    fn lowest_one(self) -> ::core::option::Option<u32> {
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).lowest_one();
     }
     #[inline(always)]
     fn ilog(
         self,
         base: Self,
-    ) -> u32 {
+    ) -> ::core::primitive::u32 {
         return (&self).ilog(base);
     }
     #[inline(always)]
-    fn ilog2(self) -> u32 {
+    fn ilog2(self) -> ::core::primitive::u32 {
         return (&self).ilog2();
     }
     #[inline(always)]
-    fn ilog10(self) -> u32 {
+    fn ilog10(self) -> ::core::primitive::u32 {
         return (&self).ilog10();
     }
     #[inline(always)]
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32> {
+    ) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog(base);
     }
     #[inline(always)]
-    fn checked_ilog2(self) -> ::core::option::Option<u32> {
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog2();
     }
     #[inline(always)]
-    fn checked_ilog10(self) -> ::core::option::Option<u32> {
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
@@ -4972,14 +4999,14 @@ impl Int for i16 {
     #[inline(always)]
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_left(n);
     }
     #[inline(always)]
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_right(n);
     }
@@ -5044,7 +5071,7 @@ impl Int for i16 {
     #[inline(always)]
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
         return (&self).checked_pow(exp);
     }
@@ -5058,14 +5085,14 @@ impl Int for i16 {
     #[inline(always)]
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shl(rhs);
     }
     #[inline(always)]
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shr(rhs);
     }
@@ -5100,7 +5127,7 @@ impl Int for i16 {
     #[inline(always)]
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).saturating_pow(exp);
     }
@@ -5160,28 +5187,28 @@ impl Int for i16 {
     #[inline(always)]
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shl(rhs);
     }
     #[inline(always)]
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shr(rhs);
     }
     #[inline(always)]
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).pow(exp);
     }
@@ -5241,21 +5268,21 @@ impl Int for i16 {
     #[inline(always)]
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shl(rhs);
     }
     #[inline(always)]
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shr(rhs);
     }
     #[inline(always)]
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_pow(exp);
     }
@@ -5263,181 +5290,184 @@ impl Int for i16 {
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_add(rhs);
     }
     #[inline(always)]
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_sub(rhs);
     }
     #[inline(always)]
-    fn overflowing_neg(self) -> (Self, bool) {
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_neg();
     }
     #[inline(always)]
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_mul(rhs);
     }
     #[inline(always)]
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div(rhs);
     }
     #[inline(always)]
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem(rhs);
     }
     #[inline(always)]
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shl(rhs);
     }
     #[inline(always)]
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shr(rhs);
     }
     #[inline(always)]
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool) {
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(rhs);
+        return (&self).checked_add(__rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(rhs);
+        return (&self).checked_sub(__rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(rhs);
+        return (&self).checked_mul(__rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(rhs);
+        return (&self).checked_div(__rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(rhs);
+        return (&self).checked_rem(__rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(rhs);
+        return (&self).checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(rhs);
+        return (&self).checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
         return (&self).checked_neg();
     }
     #[inline(always)]
-    fn is_zero(self) -> bool {
+    fn is_zero(self) -> ::core::primitive::bool {
         return self == 0;
     }
     #[inline(always)]
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self & rhs;
+        return self & __rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self | rhs;
+        return self | __rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self ^ rhs;
+        return self ^ __rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
         return !self;
     }
     #[inline(always)]
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-            ::core::result::Result::Ok(it) => {
-                ::core::option::Option::Some(it as Self)
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
     #[inline(always)]
-    fn unsigned_bits(self) -> u128 {
+    fn unsigned_bits(self) -> ::core::primitive::u128 {
         #[allow(
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let bits = self as <Self as Int>::Unsigned as u128;
-        return bits;
+        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return __bits;
     }
 }
 impl Int for i32 {
-    type Unsigned = u32;
-    type Bytes = [u8; ::core::mem::size_of::<i32>()];
-    const BITS: u32 = <i32>::BITS;
+    type Unsigned = ::core::primitive::u32;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::i32>()];
+    const BITS: ::core::primitive::u32 = <i32>::BITS;
     const MIN: Self = <i32>::MIN;
     const MAX: Self = <i32>::MAX;
     const ZERO: Self = 0;
@@ -5450,27 +5480,27 @@ impl Int for i32 {
         return (&self).abs_diff(rhs);
     }
     #[inline(always)]
-    fn count_ones(self) -> u32 {
+    fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
     #[inline(always)]
-    fn count_zeros(self) -> u32 {
+    fn count_zeros(self) -> ::core::primitive::u32 {
         return (&self).count_zeros();
     }
     #[inline(always)]
-    fn leading_zeros(self) -> u32 {
+    fn leading_zeros(self) -> ::core::primitive::u32 {
         return (&self).leading_zeros();
     }
     #[inline(always)]
-    fn trailing_zeros(self) -> u32 {
+    fn trailing_zeros(self) -> ::core::primitive::u32 {
         return (&self).trailing_zeros();
     }
     #[inline(always)]
-    fn leading_ones(self) -> u32 {
+    fn leading_ones(self) -> ::core::primitive::u32 {
         return (&self).leading_ones();
     }
     #[inline(always)]
-    fn trailing_ones(self) -> u32 {
+    fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
     }
     #[inline(always)]
@@ -5492,41 +5522,41 @@ impl Int for i32 {
         return (&self).isqrt();
     }
     #[inline(always)]
-    fn highest_one(self) -> ::core::option::Option<u32> {
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).highest_one();
     }
     #[inline(always)]
-    fn lowest_one(self) -> ::core::option::Option<u32> {
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).lowest_one();
     }
     #[inline(always)]
     fn ilog(
         self,
         base: Self,
-    ) -> u32 {
+    ) -> ::core::primitive::u32 {
         return (&self).ilog(base);
     }
     #[inline(always)]
-    fn ilog2(self) -> u32 {
+    fn ilog2(self) -> ::core::primitive::u32 {
         return (&self).ilog2();
     }
     #[inline(always)]
-    fn ilog10(self) -> u32 {
+    fn ilog10(self) -> ::core::primitive::u32 {
         return (&self).ilog10();
     }
     #[inline(always)]
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32> {
+    ) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog(base);
     }
     #[inline(always)]
-    fn checked_ilog2(self) -> ::core::option::Option<u32> {
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog2();
     }
     #[inline(always)]
-    fn checked_ilog10(self) -> ::core::option::Option<u32> {
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
@@ -5544,14 +5574,14 @@ impl Int for i32 {
     #[inline(always)]
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_left(n);
     }
     #[inline(always)]
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_right(n);
     }
@@ -5616,7 +5646,7 @@ impl Int for i32 {
     #[inline(always)]
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
         return (&self).checked_pow(exp);
     }
@@ -5630,14 +5660,14 @@ impl Int for i32 {
     #[inline(always)]
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shl(rhs);
     }
     #[inline(always)]
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shr(rhs);
     }
@@ -5672,7 +5702,7 @@ impl Int for i32 {
     #[inline(always)]
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).saturating_pow(exp);
     }
@@ -5732,28 +5762,28 @@ impl Int for i32 {
     #[inline(always)]
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shl(rhs);
     }
     #[inline(always)]
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shr(rhs);
     }
     #[inline(always)]
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).pow(exp);
     }
@@ -5813,21 +5843,21 @@ impl Int for i32 {
     #[inline(always)]
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shl(rhs);
     }
     #[inline(always)]
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shr(rhs);
     }
     #[inline(always)]
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_pow(exp);
     }
@@ -5835,181 +5865,184 @@ impl Int for i32 {
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_add(rhs);
     }
     #[inline(always)]
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_sub(rhs);
     }
     #[inline(always)]
-    fn overflowing_neg(self) -> (Self, bool) {
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_neg();
     }
     #[inline(always)]
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_mul(rhs);
     }
     #[inline(always)]
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div(rhs);
     }
     #[inline(always)]
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem(rhs);
     }
     #[inline(always)]
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shl(rhs);
     }
     #[inline(always)]
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shr(rhs);
     }
     #[inline(always)]
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool) {
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(rhs);
+        return (&self).checked_add(__rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(rhs);
+        return (&self).checked_sub(__rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(rhs);
+        return (&self).checked_mul(__rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(rhs);
+        return (&self).checked_div(__rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(rhs);
+        return (&self).checked_rem(__rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(rhs);
+        return (&self).checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(rhs);
+        return (&self).checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
         return (&self).checked_neg();
     }
     #[inline(always)]
-    fn is_zero(self) -> bool {
+    fn is_zero(self) -> ::core::primitive::bool {
         return self == 0;
     }
     #[inline(always)]
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self & rhs;
+        return self & __rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self | rhs;
+        return self | __rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self ^ rhs;
+        return self ^ __rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
         return !self;
     }
     #[inline(always)]
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-            ::core::result::Result::Ok(it) => {
-                ::core::option::Option::Some(it as Self)
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
     #[inline(always)]
-    fn unsigned_bits(self) -> u128 {
+    fn unsigned_bits(self) -> ::core::primitive::u128 {
         #[allow(
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let bits = self as <Self as Int>::Unsigned as u128;
-        return bits;
+        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return __bits;
     }
 }
 impl Int for i64 {
-    type Unsigned = u64;
-    type Bytes = [u8; ::core::mem::size_of::<i64>()];
-    const BITS: u32 = <i64>::BITS;
+    type Unsigned = ::core::primitive::u64;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::i64>()];
+    const BITS: ::core::primitive::u32 = <i64>::BITS;
     const MIN: Self = <i64>::MIN;
     const MAX: Self = <i64>::MAX;
     const ZERO: Self = 0;
@@ -6022,27 +6055,27 @@ impl Int for i64 {
         return (&self).abs_diff(rhs);
     }
     #[inline(always)]
-    fn count_ones(self) -> u32 {
+    fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
     #[inline(always)]
-    fn count_zeros(self) -> u32 {
+    fn count_zeros(self) -> ::core::primitive::u32 {
         return (&self).count_zeros();
     }
     #[inline(always)]
-    fn leading_zeros(self) -> u32 {
+    fn leading_zeros(self) -> ::core::primitive::u32 {
         return (&self).leading_zeros();
     }
     #[inline(always)]
-    fn trailing_zeros(self) -> u32 {
+    fn trailing_zeros(self) -> ::core::primitive::u32 {
         return (&self).trailing_zeros();
     }
     #[inline(always)]
-    fn leading_ones(self) -> u32 {
+    fn leading_ones(self) -> ::core::primitive::u32 {
         return (&self).leading_ones();
     }
     #[inline(always)]
-    fn trailing_ones(self) -> u32 {
+    fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
     }
     #[inline(always)]
@@ -6064,41 +6097,41 @@ impl Int for i64 {
         return (&self).isqrt();
     }
     #[inline(always)]
-    fn highest_one(self) -> ::core::option::Option<u32> {
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).highest_one();
     }
     #[inline(always)]
-    fn lowest_one(self) -> ::core::option::Option<u32> {
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).lowest_one();
     }
     #[inline(always)]
     fn ilog(
         self,
         base: Self,
-    ) -> u32 {
+    ) -> ::core::primitive::u32 {
         return (&self).ilog(base);
     }
     #[inline(always)]
-    fn ilog2(self) -> u32 {
+    fn ilog2(self) -> ::core::primitive::u32 {
         return (&self).ilog2();
     }
     #[inline(always)]
-    fn ilog10(self) -> u32 {
+    fn ilog10(self) -> ::core::primitive::u32 {
         return (&self).ilog10();
     }
     #[inline(always)]
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32> {
+    ) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog(base);
     }
     #[inline(always)]
-    fn checked_ilog2(self) -> ::core::option::Option<u32> {
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog2();
     }
     #[inline(always)]
-    fn checked_ilog10(self) -> ::core::option::Option<u32> {
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
@@ -6116,14 +6149,14 @@ impl Int for i64 {
     #[inline(always)]
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_left(n);
     }
     #[inline(always)]
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_right(n);
     }
@@ -6188,7 +6221,7 @@ impl Int for i64 {
     #[inline(always)]
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
         return (&self).checked_pow(exp);
     }
@@ -6202,14 +6235,14 @@ impl Int for i64 {
     #[inline(always)]
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shl(rhs);
     }
     #[inline(always)]
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shr(rhs);
     }
@@ -6244,7 +6277,7 @@ impl Int for i64 {
     #[inline(always)]
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).saturating_pow(exp);
     }
@@ -6304,28 +6337,28 @@ impl Int for i64 {
     #[inline(always)]
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shl(rhs);
     }
     #[inline(always)]
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shr(rhs);
     }
     #[inline(always)]
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).pow(exp);
     }
@@ -6385,21 +6418,21 @@ impl Int for i64 {
     #[inline(always)]
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shl(rhs);
     }
     #[inline(always)]
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shr(rhs);
     }
     #[inline(always)]
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_pow(exp);
     }
@@ -6407,181 +6440,184 @@ impl Int for i64 {
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_add(rhs);
     }
     #[inline(always)]
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_sub(rhs);
     }
     #[inline(always)]
-    fn overflowing_neg(self) -> (Self, bool) {
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_neg();
     }
     #[inline(always)]
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_mul(rhs);
     }
     #[inline(always)]
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div(rhs);
     }
     #[inline(always)]
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem(rhs);
     }
     #[inline(always)]
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shl(rhs);
     }
     #[inline(always)]
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shr(rhs);
     }
     #[inline(always)]
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool) {
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(rhs);
+        return (&self).checked_add(__rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(rhs);
+        return (&self).checked_sub(__rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(rhs);
+        return (&self).checked_mul(__rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(rhs);
+        return (&self).checked_div(__rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(rhs);
+        return (&self).checked_rem(__rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(rhs);
+        return (&self).checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(rhs);
+        return (&self).checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
         return (&self).checked_neg();
     }
     #[inline(always)]
-    fn is_zero(self) -> bool {
+    fn is_zero(self) -> ::core::primitive::bool {
         return self == 0;
     }
     #[inline(always)]
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self & rhs;
+        return self & __rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self | rhs;
+        return self | __rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self ^ rhs;
+        return self ^ __rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
         return !self;
     }
     #[inline(always)]
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-            ::core::result::Result::Ok(it) => {
-                ::core::option::Option::Some(it as Self)
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
     #[inline(always)]
-    fn unsigned_bits(self) -> u128 {
+    fn unsigned_bits(self) -> ::core::primitive::u128 {
         #[allow(
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let bits = self as <Self as Int>::Unsigned as u128;
-        return bits;
+        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return __bits;
     }
 }
 impl Int for i128 {
-    type Unsigned = u128;
-    type Bytes = [u8; ::core::mem::size_of::<i128>()];
-    const BITS: u32 = <i128>::BITS;
+    type Unsigned = ::core::primitive::u128;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::i128>()];
+    const BITS: ::core::primitive::u32 = <i128>::BITS;
     const MIN: Self = <i128>::MIN;
     const MAX: Self = <i128>::MAX;
     const ZERO: Self = 0;
@@ -6594,27 +6630,27 @@ impl Int for i128 {
         return (&self).abs_diff(rhs);
     }
     #[inline(always)]
-    fn count_ones(self) -> u32 {
+    fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
     #[inline(always)]
-    fn count_zeros(self) -> u32 {
+    fn count_zeros(self) -> ::core::primitive::u32 {
         return (&self).count_zeros();
     }
     #[inline(always)]
-    fn leading_zeros(self) -> u32 {
+    fn leading_zeros(self) -> ::core::primitive::u32 {
         return (&self).leading_zeros();
     }
     #[inline(always)]
-    fn trailing_zeros(self) -> u32 {
+    fn trailing_zeros(self) -> ::core::primitive::u32 {
         return (&self).trailing_zeros();
     }
     #[inline(always)]
-    fn leading_ones(self) -> u32 {
+    fn leading_ones(self) -> ::core::primitive::u32 {
         return (&self).leading_ones();
     }
     #[inline(always)]
-    fn trailing_ones(self) -> u32 {
+    fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
     }
     #[inline(always)]
@@ -6636,41 +6672,41 @@ impl Int for i128 {
         return (&self).isqrt();
     }
     #[inline(always)]
-    fn highest_one(self) -> ::core::option::Option<u32> {
+    fn highest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).highest_one();
     }
     #[inline(always)]
-    fn lowest_one(self) -> ::core::option::Option<u32> {
+    fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).lowest_one();
     }
     #[inline(always)]
     fn ilog(
         self,
         base: Self,
-    ) -> u32 {
+    ) -> ::core::primitive::u32 {
         return (&self).ilog(base);
     }
     #[inline(always)]
-    fn ilog2(self) -> u32 {
+    fn ilog2(self) -> ::core::primitive::u32 {
         return (&self).ilog2();
     }
     #[inline(always)]
-    fn ilog10(self) -> u32 {
+    fn ilog10(self) -> ::core::primitive::u32 {
         return (&self).ilog10();
     }
     #[inline(always)]
     fn checked_ilog(
         self,
         base: Self,
-    ) -> ::core::option::Option<u32> {
+    ) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog(base);
     }
     #[inline(always)]
-    fn checked_ilog2(self) -> ::core::option::Option<u32> {
+    fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog2();
     }
     #[inline(always)]
-    fn checked_ilog10(self) -> ::core::option::Option<u32> {
+    fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32> {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
@@ -6688,14 +6724,14 @@ impl Int for i128 {
     #[inline(always)]
     fn rotate_left(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_left(n);
     }
     #[inline(always)]
     fn rotate_right(
         self,
-        n: u32,
+        n: ::core::primitive::u32,
     ) -> Self {
         return (&self).rotate_right(n);
     }
@@ -6760,7 +6796,7 @@ impl Int for i128 {
     #[inline(always)]
     fn checked_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
         return (&self).checked_pow(exp);
     }
@@ -6774,14 +6810,14 @@ impl Int for i128 {
     #[inline(always)]
     fn unbounded_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shl(rhs);
     }
     #[inline(always)]
     fn unbounded_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).unbounded_shr(rhs);
     }
@@ -6816,7 +6852,7 @@ impl Int for i128 {
     #[inline(always)]
     fn saturating_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).saturating_pow(exp);
     }
@@ -6876,28 +6912,28 @@ impl Int for i128 {
     #[inline(always)]
     fn wrapping_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shl(rhs);
     }
     #[inline(always)]
     fn wrapping_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_shr(rhs);
     }
     #[inline(always)]
     fn wrapping_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
     fn pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).pow(exp);
     }
@@ -6957,21 +6993,21 @@ impl Int for i128 {
     #[inline(always)]
     fn strict_shl(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shl(rhs);
     }
     #[inline(always)]
     fn strict_shr(
         self,
-        rhs: u32,
+        rhs: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_shr(rhs);
     }
     #[inline(always)]
     fn strict_pow(
         self,
-        exp: u32,
+        exp: ::core::primitive::u32,
     ) -> Self {
         return (&self).strict_pow(exp);
     }
@@ -6979,175 +7015,177 @@ impl Int for i128 {
     fn overflowing_add(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_add(rhs);
     }
     #[inline(always)]
     fn overflowing_sub(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_sub(rhs);
     }
     #[inline(always)]
-    fn overflowing_neg(self) -> (Self, bool) {
+    fn overflowing_neg(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_neg();
     }
     #[inline(always)]
     fn overflowing_mul(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_mul(rhs);
     }
     #[inline(always)]
     fn overflowing_div(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div(rhs);
     }
     #[inline(always)]
     fn overflowing_rem(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem(rhs);
     }
     #[inline(always)]
     fn overflowing_div_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_div_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_rem_euclid(
         self,
         rhs: Self,
-    ) -> (Self, bool) {
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_rem_euclid(rhs);
     }
     #[inline(always)]
     fn overflowing_shl(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shl(rhs);
     }
     #[inline(always)]
     fn overflowing_shr(
         self,
-        rhs: u32,
-    ) -> (Self, bool) {
+        rhs: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_shr(rhs);
     }
     #[inline(always)]
     fn overflowing_pow(
         self,
-        exp: u32,
-    ) -> (Self, bool) {
+        exp: ::core::primitive::u32,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_add(rhs);
+        return (&self).checked_add(__rhs);
     }
     #[inline(always)]
     fn checked_sub(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_sub(rhs);
+        return (&self).checked_sub(__rhs);
     }
     #[inline(always)]
     fn checked_mul(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_mul(rhs);
+        return (&self).checked_mul(__rhs);
     }
     #[inline(always)]
     fn checked_div(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_div(rhs);
+        return (&self).checked_div(__rhs);
     }
     #[inline(always)]
     fn checked_rem(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_rem(rhs);
+        return (&self).checked_rem(__rhs);
     }
     #[inline(always)]
     fn checked_shl(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shl(rhs);
+        return (&self).checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked_shr(
         self,
-        rhs: u32,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<Self> {
-        return (&self).checked_shr(rhs);
+        return (&self).checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked_neg(self) -> ::core::option::Option<Self> {
         return (&self).checked_neg();
     }
     #[inline(always)]
-    fn is_zero(self) -> bool {
+    fn is_zero(self) -> ::core::primitive::bool {
         return self == 0;
     }
     #[inline(always)]
     fn bit_and(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self & rhs;
+        return self & __rhs;
     }
     #[inline(always)]
     fn bit_or(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self | rhs;
+        return self | __rhs;
     }
     #[inline(always)]
     fn bit_xor(
         self,
-        rhs: Self,
+        __rhs: Self,
     ) -> Self {
-        return self ^ rhs;
+        return self ^ __rhs;
     }
     #[inline(always)]
     fn bit_not(self) -> Self {
         return !self;
     }
     #[inline(always)]
-    fn from_hex_bits(text: &str) -> ::core::option::Option<Self> {
-        return match <Self as Int>::Unsigned::from_str_radix(text, 16) {
-            ::core::result::Result::Ok(it) => {
-                ::core::option::Option::Some(it as Self)
+    fn from_hex_bits(
+        __text: &::core::primitive::str
+    ) -> ::core::option::Option<Self> {
+        return match <Self as Int>::Unsigned::from_str_radix(__text, 16) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it as Self)
             }
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
     #[inline(always)]
-    fn unsigned_bits(self) -> u128 {
+    fn unsigned_bits(self) -> ::core::primitive::u128 {
         #[allow(
             clippy::unnecessary_cast,
             reason = "`u128` is its own unsigned type"
         )]
-        let bits = self as <Self as Int>::Unsigned as u128;
-        return bits;
+        let __bits = self as <Self as Int>::Unsigned as ::core::primitive::u128;
+        return __bits;
     }
 }
 /// A signed primitive integer: the functions only signed integers have.
@@ -7155,8 +7193,8 @@ pub trait SignedInt: Int {
     fn abs(self) -> Self;
     fn unsigned_abs(self) -> Self::Unsigned;
     fn signum(self) -> Self;
-    fn is_positive(self) -> bool;
-    fn is_negative(self) -> bool;
+    fn is_positive(self) -> ::core::primitive::bool;
+    fn is_negative(self) -> ::core::primitive::bool;
     fn cast_unsigned(self) -> Self::Unsigned;
     fn checked_abs(self) -> ::core::option::Option<Self>;
     fn checked_isqrt(self) -> ::core::option::Option<Self>;
@@ -7164,7 +7202,7 @@ pub trait SignedInt: Int {
     fn saturating_neg(self) -> Self;
     fn saturating_abs(self) -> Self;
     fn wrapping_abs(self) -> Self;
-    fn overflowing_abs(self) -> (Self, bool);
+    fn overflowing_abs(self) -> (Self, ::core::primitive::bool);
 }
 impl SignedInt for isize {
     #[inline(always)]
@@ -7180,11 +7218,11 @@ impl SignedInt for isize {
         return (&self).signum();
     }
     #[inline(always)]
-    fn is_positive(self) -> bool {
+    fn is_positive(self) -> ::core::primitive::bool {
         return (&self).is_positive();
     }
     #[inline(always)]
-    fn is_negative(self) -> bool {
+    fn is_negative(self) -> ::core::primitive::bool {
         return (&self).is_negative();
     }
     #[inline(always)]
@@ -7216,7 +7254,7 @@ impl SignedInt for isize {
         return (&self).wrapping_abs();
     }
     #[inline(always)]
-    fn overflowing_abs(self) -> (Self, bool) {
+    fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_abs();
     }
 }
@@ -7234,11 +7272,11 @@ impl SignedInt for i8 {
         return (&self).signum();
     }
     #[inline(always)]
-    fn is_positive(self) -> bool {
+    fn is_positive(self) -> ::core::primitive::bool {
         return (&self).is_positive();
     }
     #[inline(always)]
-    fn is_negative(self) -> bool {
+    fn is_negative(self) -> ::core::primitive::bool {
         return (&self).is_negative();
     }
     #[inline(always)]
@@ -7270,7 +7308,7 @@ impl SignedInt for i8 {
         return (&self).wrapping_abs();
     }
     #[inline(always)]
-    fn overflowing_abs(self) -> (Self, bool) {
+    fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_abs();
     }
 }
@@ -7288,11 +7326,11 @@ impl SignedInt for i16 {
         return (&self).signum();
     }
     #[inline(always)]
-    fn is_positive(self) -> bool {
+    fn is_positive(self) -> ::core::primitive::bool {
         return (&self).is_positive();
     }
     #[inline(always)]
-    fn is_negative(self) -> bool {
+    fn is_negative(self) -> ::core::primitive::bool {
         return (&self).is_negative();
     }
     #[inline(always)]
@@ -7324,7 +7362,7 @@ impl SignedInt for i16 {
         return (&self).wrapping_abs();
     }
     #[inline(always)]
-    fn overflowing_abs(self) -> (Self, bool) {
+    fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_abs();
     }
 }
@@ -7342,11 +7380,11 @@ impl SignedInt for i32 {
         return (&self).signum();
     }
     #[inline(always)]
-    fn is_positive(self) -> bool {
+    fn is_positive(self) -> ::core::primitive::bool {
         return (&self).is_positive();
     }
     #[inline(always)]
-    fn is_negative(self) -> bool {
+    fn is_negative(self) -> ::core::primitive::bool {
         return (&self).is_negative();
     }
     #[inline(always)]
@@ -7378,7 +7416,7 @@ impl SignedInt for i32 {
         return (&self).wrapping_abs();
     }
     #[inline(always)]
-    fn overflowing_abs(self) -> (Self, bool) {
+    fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_abs();
     }
 }
@@ -7396,11 +7434,11 @@ impl SignedInt for i64 {
         return (&self).signum();
     }
     #[inline(always)]
-    fn is_positive(self) -> bool {
+    fn is_positive(self) -> ::core::primitive::bool {
         return (&self).is_positive();
     }
     #[inline(always)]
-    fn is_negative(self) -> bool {
+    fn is_negative(self) -> ::core::primitive::bool {
         return (&self).is_negative();
     }
     #[inline(always)]
@@ -7432,7 +7470,7 @@ impl SignedInt for i64 {
         return (&self).wrapping_abs();
     }
     #[inline(always)]
-    fn overflowing_abs(self) -> (Self, bool) {
+    fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_abs();
     }
 }
@@ -7450,11 +7488,11 @@ impl SignedInt for i128 {
         return (&self).signum();
     }
     #[inline(always)]
-    fn is_positive(self) -> bool {
+    fn is_positive(self) -> ::core::primitive::bool {
         return (&self).is_positive();
     }
     #[inline(always)]
-    fn is_negative(self) -> bool {
+    fn is_negative(self) -> ::core::primitive::bool {
         return (&self).is_negative();
     }
     #[inline(always)]
@@ -7486,20 +7524,20 @@ impl SignedInt for i128 {
         return (&self).wrapping_abs();
     }
     #[inline(always)]
-    fn overflowing_abs(self) -> (Self, bool) {
+    fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_abs();
     }
 }
 /// An unsigned primitive integer: the functions only unsigned integers have.
 pub trait UnsignedInt: Int {
     type Signed;
-    fn is_power_of_two(self) -> bool;
+    fn is_power_of_two(self) -> ::core::primitive::bool;
     fn cast_signed(self) -> Self::Signed;
-    fn bit_width(self) -> u32;
+    fn bit_width(self) -> ::core::primitive::u32;
     fn is_multiple_of(
         self,
         rhs: Self,
-    ) -> bool;
+    ) -> ::core::primitive::bool;
     fn next_power_of_two(self) -> Self;
     fn checked_next_power_of_two(self) -> ::core::option::Option<Self>;
     fn div_ceil(
@@ -7516,9 +7554,9 @@ pub trait UnsignedInt: Int {
     ) -> ::core::option::Option<Self>;
 }
 impl UnsignedInt for usize {
-    type Signed = isize;
+    type Signed = ::core::primitive::isize;
     #[inline(always)]
-    fn is_power_of_two(self) -> bool {
+    fn is_power_of_two(self) -> ::core::primitive::bool {
         return (&self).is_power_of_two();
     }
     #[inline(always)]
@@ -7526,14 +7564,14 @@ impl UnsignedInt for usize {
         return (&self).cast_signed();
     }
     #[inline(always)]
-    fn bit_width(self) -> u32 {
+    fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
     }
     #[inline(always)]
     fn is_multiple_of(
         self,
         rhs: Self,
-    ) -> bool {
+    ) -> ::core::primitive::bool {
         return (&self).is_multiple_of(rhs);
     }
     #[inline(always)]
@@ -7567,9 +7605,9 @@ impl UnsignedInt for usize {
     }
 }
 impl UnsignedInt for u8 {
-    type Signed = i8;
+    type Signed = ::core::primitive::i8;
     #[inline(always)]
-    fn is_power_of_two(self) -> bool {
+    fn is_power_of_two(self) -> ::core::primitive::bool {
         return (&self).is_power_of_two();
     }
     #[inline(always)]
@@ -7577,14 +7615,14 @@ impl UnsignedInt for u8 {
         return (&self).cast_signed();
     }
     #[inline(always)]
-    fn bit_width(self) -> u32 {
+    fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
     }
     #[inline(always)]
     fn is_multiple_of(
         self,
         rhs: Self,
-    ) -> bool {
+    ) -> ::core::primitive::bool {
         return (&self).is_multiple_of(rhs);
     }
     #[inline(always)]
@@ -7618,9 +7656,9 @@ impl UnsignedInt for u8 {
     }
 }
 impl UnsignedInt for u16 {
-    type Signed = i16;
+    type Signed = ::core::primitive::i16;
     #[inline(always)]
-    fn is_power_of_two(self) -> bool {
+    fn is_power_of_two(self) -> ::core::primitive::bool {
         return (&self).is_power_of_two();
     }
     #[inline(always)]
@@ -7628,14 +7666,14 @@ impl UnsignedInt for u16 {
         return (&self).cast_signed();
     }
     #[inline(always)]
-    fn bit_width(self) -> u32 {
+    fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
     }
     #[inline(always)]
     fn is_multiple_of(
         self,
         rhs: Self,
-    ) -> bool {
+    ) -> ::core::primitive::bool {
         return (&self).is_multiple_of(rhs);
     }
     #[inline(always)]
@@ -7669,9 +7707,9 @@ impl UnsignedInt for u16 {
     }
 }
 impl UnsignedInt for u32 {
-    type Signed = i32;
+    type Signed = ::core::primitive::i32;
     #[inline(always)]
-    fn is_power_of_two(self) -> bool {
+    fn is_power_of_two(self) -> ::core::primitive::bool {
         return (&self).is_power_of_two();
     }
     #[inline(always)]
@@ -7679,14 +7717,14 @@ impl UnsignedInt for u32 {
         return (&self).cast_signed();
     }
     #[inline(always)]
-    fn bit_width(self) -> u32 {
+    fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
     }
     #[inline(always)]
     fn is_multiple_of(
         self,
         rhs: Self,
-    ) -> bool {
+    ) -> ::core::primitive::bool {
         return (&self).is_multiple_of(rhs);
     }
     #[inline(always)]
@@ -7720,9 +7758,9 @@ impl UnsignedInt for u32 {
     }
 }
 impl UnsignedInt for u64 {
-    type Signed = i64;
+    type Signed = ::core::primitive::i64;
     #[inline(always)]
-    fn is_power_of_two(self) -> bool {
+    fn is_power_of_two(self) -> ::core::primitive::bool {
         return (&self).is_power_of_two();
     }
     #[inline(always)]
@@ -7730,14 +7768,14 @@ impl UnsignedInt for u64 {
         return (&self).cast_signed();
     }
     #[inline(always)]
-    fn bit_width(self) -> u32 {
+    fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
     }
     #[inline(always)]
     fn is_multiple_of(
         self,
         rhs: Self,
-    ) -> bool {
+    ) -> ::core::primitive::bool {
         return (&self).is_multiple_of(rhs);
     }
     #[inline(always)]
@@ -7771,9 +7809,9 @@ impl UnsignedInt for u64 {
     }
 }
 impl UnsignedInt for u128 {
-    type Signed = i128;
+    type Signed = ::core::primitive::i128;
     #[inline(always)]
-    fn is_power_of_two(self) -> bool {
+    fn is_power_of_two(self) -> ::core::primitive::bool {
         return (&self).is_power_of_two();
     }
     #[inline(always)]
@@ -7781,14 +7819,14 @@ impl UnsignedInt for u128 {
         return (&self).cast_signed();
     }
     #[inline(always)]
-    fn bit_width(self) -> u32 {
+    fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
     }
     #[inline(always)]
     fn is_multiple_of(
         self,
         rhs: Self,
-    ) -> bool {
+    ) -> ::core::primitive::bool {
         return (&self).is_multiple_of(rhs);
     }
     #[inline(always)]
@@ -7826,13 +7864,13 @@ pub trait UnsignedIntNonConst: UnsignedInt {
     fn carrying_add(
         self,
         rhs: Self,
-        carry: bool,
-    ) -> (Self, bool);
+        carry: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool);
     fn borrowing_sub(
         self,
         rhs: Self,
-        borrow: bool,
-    ) -> (Self, bool);
+        borrow: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool);
     fn carrying_mul(
         self,
         rhs: Self,
@@ -7850,16 +7888,16 @@ impl UnsignedIntNonConst for usize {
     fn carrying_add(
         self,
         rhs: Self,
-        carry: bool,
-    ) -> (Self, bool) {
+        carry: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).carrying_add(rhs, carry);
     }
     #[inline(always)]
     fn borrowing_sub(
         self,
         rhs: Self,
-        borrow: bool,
-    ) -> (Self, bool) {
+        borrow: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).borrowing_sub(rhs, borrow);
     }
     #[inline(always)]
@@ -7885,16 +7923,16 @@ impl UnsignedIntNonConst for u8 {
     fn carrying_add(
         self,
         rhs: Self,
-        carry: bool,
-    ) -> (Self, bool) {
+        carry: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).carrying_add(rhs, carry);
     }
     #[inline(always)]
     fn borrowing_sub(
         self,
         rhs: Self,
-        borrow: bool,
-    ) -> (Self, bool) {
+        borrow: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).borrowing_sub(rhs, borrow);
     }
     #[inline(always)]
@@ -7920,16 +7958,16 @@ impl UnsignedIntNonConst for u16 {
     fn carrying_add(
         self,
         rhs: Self,
-        carry: bool,
-    ) -> (Self, bool) {
+        carry: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).carrying_add(rhs, carry);
     }
     #[inline(always)]
     fn borrowing_sub(
         self,
         rhs: Self,
-        borrow: bool,
-    ) -> (Self, bool) {
+        borrow: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).borrowing_sub(rhs, borrow);
     }
     #[inline(always)]
@@ -7955,16 +7993,16 @@ impl UnsignedIntNonConst for u32 {
     fn carrying_add(
         self,
         rhs: Self,
-        carry: bool,
-    ) -> (Self, bool) {
+        carry: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).carrying_add(rhs, carry);
     }
     #[inline(always)]
     fn borrowing_sub(
         self,
         rhs: Self,
-        borrow: bool,
-    ) -> (Self, bool) {
+        borrow: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).borrowing_sub(rhs, borrow);
     }
     #[inline(always)]
@@ -7990,16 +8028,16 @@ impl UnsignedIntNonConst for u64 {
     fn carrying_add(
         self,
         rhs: Self,
-        carry: bool,
-    ) -> (Self, bool) {
+        carry: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).carrying_add(rhs, carry);
     }
     #[inline(always)]
     fn borrowing_sub(
         self,
         rhs: Self,
-        borrow: bool,
-    ) -> (Self, bool) {
+        borrow: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).borrowing_sub(rhs, borrow);
     }
     #[inline(always)]
@@ -8025,16 +8063,16 @@ impl UnsignedIntNonConst for u128 {
     fn carrying_add(
         self,
         rhs: Self,
-        carry: bool,
-    ) -> (Self, bool) {
+        carry: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).carrying_add(rhs, carry);
     }
     #[inline(always)]
     fn borrowing_sub(
         self,
         rhs: Self,
-        borrow: bool,
-    ) -> (Self, bool) {
+        borrow: ::core::primitive::bool,
+    ) -> (Self, ::core::primitive::bool) {
         return (&self).borrowing_sub(rhs, borrow);
     }
     #[inline(always)]
@@ -8066,13 +8104,13 @@ pub trait Float: ::core::marker::Copy {
     const MAX_EXP: i32;
     const MIN_10_EXP: i32;
     const MAX_10_EXP: i32;
-    fn is_nan(self) -> bool;
-    fn is_finite(self) -> bool;
-    fn is_infinite(self) -> bool;
-    fn is_normal(self) -> bool;
-    fn is_subnormal(self) -> bool;
-    fn is_sign_positive(self) -> bool;
-    fn is_sign_negative(self) -> bool;
+    fn is_nan(self) -> ::core::primitive::bool;
+    fn is_finite(self) -> ::core::primitive::bool;
+    fn is_infinite(self) -> ::core::primitive::bool;
+    fn is_normal(self) -> ::core::primitive::bool;
+    fn is_subnormal(self) -> ::core::primitive::bool;
+    fn is_sign_positive(self) -> ::core::primitive::bool;
+    fn is_sign_negative(self) -> ::core::primitive::bool;
     fn abs(self) -> Self;
     fn signum(self) -> Self;
     fn copysign(
@@ -8099,8 +8137,9 @@ pub trait Float: ::core::marker::Copy {
     fn from_le_bytes(bytes: Self::Bytes) -> Self;
 }
 impl Float for f32 {
-    type Unsigned = u32;
-    type Bytes = [u8; ::core::mem::size_of::<f32>()];
+    type Unsigned = ::core::primitive::u32;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::f32>()];
     const RADIX: u32 = <f32>::RADIX;
     const MANTISSA_DIGITS: u32 = <f32>::MANTISSA_DIGITS;
     const DIGITS: u32 = <f32>::DIGITS;
@@ -8109,31 +8148,31 @@ impl Float for f32 {
     const MIN_10_EXP: i32 = <f32>::MIN_10_EXP;
     const MAX_10_EXP: i32 = <f32>::MAX_10_EXP;
     #[inline(always)]
-    fn is_nan(self) -> bool {
+    fn is_nan(self) -> ::core::primitive::bool {
         return (&self).is_nan();
     }
     #[inline(always)]
-    fn is_finite(self) -> bool {
+    fn is_finite(self) -> ::core::primitive::bool {
         return (&self).is_finite();
     }
     #[inline(always)]
-    fn is_infinite(self) -> bool {
+    fn is_infinite(self) -> ::core::primitive::bool {
         return (&self).is_infinite();
     }
     #[inline(always)]
-    fn is_normal(self) -> bool {
+    fn is_normal(self) -> ::core::primitive::bool {
         return (&self).is_normal();
     }
     #[inline(always)]
-    fn is_subnormal(self) -> bool {
+    fn is_subnormal(self) -> ::core::primitive::bool {
         return (&self).is_subnormal();
     }
     #[inline(always)]
-    fn is_sign_positive(self) -> bool {
+    fn is_sign_positive(self) -> ::core::primitive::bool {
         return (&self).is_sign_positive();
     }
     #[inline(always)]
-    fn is_sign_negative(self) -> bool {
+    fn is_sign_negative(self) -> ::core::primitive::bool {
         return (&self).is_sign_negative();
     }
     #[inline(always)]
@@ -8216,8 +8255,9 @@ impl Float for f32 {
     }
 }
 impl Float for f64 {
-    type Unsigned = u64;
-    type Bytes = [u8; ::core::mem::size_of::<f64>()];
+    type Unsigned = ::core::primitive::u64;
+    type Bytes = [::core::primitive::u8;
+        ::core::mem::size_of::<::core::primitive::f64>()];
     const RADIX: u32 = <f64>::RADIX;
     const MANTISSA_DIGITS: u32 = <f64>::MANTISSA_DIGITS;
     const DIGITS: u32 = <f64>::DIGITS;
@@ -8226,31 +8266,31 @@ impl Float for f64 {
     const MIN_10_EXP: i32 = <f64>::MIN_10_EXP;
     const MAX_10_EXP: i32 = <f64>::MAX_10_EXP;
     #[inline(always)]
-    fn is_nan(self) -> bool {
+    fn is_nan(self) -> ::core::primitive::bool {
         return (&self).is_nan();
     }
     #[inline(always)]
-    fn is_finite(self) -> bool {
+    fn is_finite(self) -> ::core::primitive::bool {
         return (&self).is_finite();
     }
     #[inline(always)]
-    fn is_infinite(self) -> bool {
+    fn is_infinite(self) -> ::core::primitive::bool {
         return (&self).is_infinite();
     }
     #[inline(always)]
-    fn is_normal(self) -> bool {
+    fn is_normal(self) -> ::core::primitive::bool {
         return (&self).is_normal();
     }
     #[inline(always)]
-    fn is_subnormal(self) -> bool {
+    fn is_subnormal(self) -> ::core::primitive::bool {
         return (&self).is_subnormal();
     }
     #[inline(always)]
-    fn is_sign_positive(self) -> bool {
+    fn is_sign_positive(self) -> ::core::primitive::bool {
         return (&self).is_sign_positive();
     }
     #[inline(always)]
-    fn is_sign_negative(self) -> bool {
+    fn is_sign_negative(self) -> ::core::primitive::bool {
         return (&self).is_sign_negative();
     }
     #[inline(always)]
@@ -8521,7 +8561,7 @@ pub trait FloatMathNonConst: FloatMath {
     ) -> Self;
     fn powi(
         self,
-        a: i32,
+        a: ::core::primitive::i32,
     ) -> Self;
 }
 #[cfg(feature = "std")]
@@ -8551,7 +8591,7 @@ impl FloatMathNonConst for f32 {
     #[inline(always)]
     fn powi(
         self,
-        a: i32,
+        a: ::core::primitive::i32,
     ) -> Self {
         return (&self).powi(a);
     }
@@ -8583,7 +8623,7 @@ impl FloatMathNonConst for f64 {
     #[inline(always)]
     fn powi(
         self,
-        a: i32,
+        a: ::core::primitive::i32,
     ) -> Self {
         return (&self).powi(a);
     }
@@ -8852,74 +8892,74 @@ impl FloatMathStd for f64 {
 }
 /// `u8` as an ASCII byte: the queries and case conversions.
 pub trait Ascii: ::core::marker::Copy {
-    fn is_ascii(self) -> bool;
-    fn is_ascii_alphabetic(self) -> bool;
-    fn is_ascii_uppercase(self) -> bool;
-    fn is_ascii_lowercase(self) -> bool;
-    fn is_ascii_alphanumeric(self) -> bool;
-    fn is_ascii_digit(self) -> bool;
-    fn is_ascii_hexdigit(self) -> bool;
-    fn is_ascii_punctuation(self) -> bool;
-    fn is_ascii_graphic(self) -> bool;
-    fn is_ascii_whitespace(self) -> bool;
-    fn is_ascii_control(self) -> bool;
+    fn is_ascii(self) -> ::core::primitive::bool;
+    fn is_ascii_alphabetic(self) -> ::core::primitive::bool;
+    fn is_ascii_uppercase(self) -> ::core::primitive::bool;
+    fn is_ascii_lowercase(self) -> ::core::primitive::bool;
+    fn is_ascii_alphanumeric(self) -> ::core::primitive::bool;
+    fn is_ascii_digit(self) -> ::core::primitive::bool;
+    fn is_ascii_hexdigit(self) -> ::core::primitive::bool;
+    fn is_ascii_punctuation(self) -> ::core::primitive::bool;
+    fn is_ascii_graphic(self) -> ::core::primitive::bool;
+    fn is_ascii_whitespace(self) -> ::core::primitive::bool;
+    fn is_ascii_control(self) -> ::core::primitive::bool;
     fn eq_ignore_ascii_case(
         self,
         other: &Self,
-    ) -> bool;
+    ) -> ::core::primitive::bool;
     fn to_ascii_uppercase(self) -> Self;
     fn to_ascii_lowercase(self) -> Self;
 }
 impl Ascii for u8 {
     #[inline(always)]
-    fn is_ascii(self) -> bool {
+    fn is_ascii(self) -> ::core::primitive::bool {
         return (&self).is_ascii();
     }
     #[inline(always)]
-    fn is_ascii_alphabetic(self) -> bool {
+    fn is_ascii_alphabetic(self) -> ::core::primitive::bool {
         return (&self).is_ascii_alphabetic();
     }
     #[inline(always)]
-    fn is_ascii_uppercase(self) -> bool {
+    fn is_ascii_uppercase(self) -> ::core::primitive::bool {
         return (&self).is_ascii_uppercase();
     }
     #[inline(always)]
-    fn is_ascii_lowercase(self) -> bool {
+    fn is_ascii_lowercase(self) -> ::core::primitive::bool {
         return (&self).is_ascii_lowercase();
     }
     #[inline(always)]
-    fn is_ascii_alphanumeric(self) -> bool {
+    fn is_ascii_alphanumeric(self) -> ::core::primitive::bool {
         return (&self).is_ascii_alphanumeric();
     }
     #[inline(always)]
-    fn is_ascii_digit(self) -> bool {
+    fn is_ascii_digit(self) -> ::core::primitive::bool {
         return (&self).is_ascii_digit();
     }
     #[inline(always)]
-    fn is_ascii_hexdigit(self) -> bool {
+    fn is_ascii_hexdigit(self) -> ::core::primitive::bool {
         return (&self).is_ascii_hexdigit();
     }
     #[inline(always)]
-    fn is_ascii_punctuation(self) -> bool {
+    fn is_ascii_punctuation(self) -> ::core::primitive::bool {
         return (&self).is_ascii_punctuation();
     }
     #[inline(always)]
-    fn is_ascii_graphic(self) -> bool {
+    fn is_ascii_graphic(self) -> ::core::primitive::bool {
         return (&self).is_ascii_graphic();
     }
     #[inline(always)]
-    fn is_ascii_whitespace(self) -> bool {
+    fn is_ascii_whitespace(self) -> ::core::primitive::bool {
         return (&self).is_ascii_whitespace();
     }
     #[inline(always)]
-    fn is_ascii_control(self) -> bool {
+    fn is_ascii_control(self) -> ::core::primitive::bool {
         return (&self).is_ascii_control();
     }
     #[inline(always)]
     fn eq_ignore_ascii_case(
         self,
         other: &Self,
-    ) -> bool {
+    ) -> ::core::primitive::bool {
         return (&self).eq_ignore_ascii_case(other);
     }
     #[inline(always)]
@@ -8966,17 +9006,17 @@ impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as usize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as usize);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        let s = t as usize;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        let __s = __t as ::core::primitive::usize;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -8985,11 +9025,11 @@ impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        let s = t as usize;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        let __s = __t as ::core::primitive::usize;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -8999,18 +9039,18 @@ impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u16);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u16);
     }
     #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        let t = r as u16;
-        let s = t as usize;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u16;
+        let __s = __t as ::core::primitive::usize;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9020,18 +9060,18 @@ impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u32);
     }
     #[cfg(target_pointer_width = "64")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        let t = r as u32;
-        let s = t as usize;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u32;
+        let __s = __t as ::core::primitive::usize;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9040,23 +9080,23 @@ impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        let s = t as usize;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        let __s = __t as ::core::primitive::usize;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9065,11 +9105,11 @@ impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        let t = r as i16;
-        let s = t as usize;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i16;
+        let __s = __t as ::core::primitive::usize;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9079,18 +9119,18 @@ impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i32);
     }
     #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        let t = r as i32;
-        let s = t as usize;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i32;
+        let __s = __t as ::core::primitive::usize;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9100,18 +9140,18 @@ impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i64);
     }
     #[cfg(target_pointer_width = "64")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        let t = r as i64;
-        let s = t as usize;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i64;
+        let __s = __t as ::core::primitive::usize;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9120,24 +9160,24 @@ impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i128);
     }
     #[cfg(target_pointer_width = "16")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f32);
     }
     #[cfg(target_pointer_width = "32")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        let t = r as f32;
-        return if t as usize == r && t < 4294967296.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f32;
+        return if __t as ::core::primitive::usize == __r && __t < 4294967296.0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9147,10 +9187,12 @@ impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        let t = r as f32;
-        return if t as usize == r && t < 18446744073709551616.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f32;
+        return if __t as ::core::primitive::usize == __r
+            && __t < 18446744073709551616.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9160,17 +9202,19 @@ impl TryIntoPrim for usize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f64);
     }
     #[cfg(target_pointer_width = "64")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        let t = r as f64;
-        return if t as usize == r && t < 18446744073709551616.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f64;
+        return if __t as ::core::primitive::usize == __r
+            && __t < 18446744073709551616.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9181,11 +9225,11 @@ impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        let s = t as isize;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        let __s = __t as ::core::primitive::isize;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9194,17 +9238,17 @@ impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as isize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as isize);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        let s = t as isize;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        let __s = __t as ::core::primitive::isize;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9213,11 +9257,11 @@ impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        let t = r as u16;
-        let s = t as isize;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u16;
+        let __s = __t as ::core::primitive::isize;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9226,11 +9270,11 @@ impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        let t = r as u32;
-        let s = t as isize;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u32;
+        let __s = __t as ::core::primitive::isize;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9239,11 +9283,11 @@ impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        let t = r as u64;
-        let s = t as isize;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u64;
+        let __s = __t as ::core::primitive::isize;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9252,11 +9296,11 @@ impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        let t = r as u128;
-        let s = t as isize;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u128;
+        let __s = __t as ::core::primitive::isize;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9265,11 +9309,11 @@ impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        let s = t as isize;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        let __s = __t as ::core::primitive::isize;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9279,18 +9323,18 @@ impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i16);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i16);
     }
     #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        let t = r as i16;
-        let s = t as isize;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i16;
+        let __s = __t as ::core::primitive::isize;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9300,18 +9344,18 @@ impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i32);
     }
     #[cfg(target_pointer_width = "64")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        let t = r as i32;
-        let s = t as isize;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i32;
+        let __s = __t as ::core::primitive::isize;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9320,30 +9364,30 @@ impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i128);
     }
     #[cfg(target_pointer_width = "16")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f32);
     }
     #[cfg(target_pointer_width = "32")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        let t = r as f32;
-        return if t as isize == r && t < 2147483648.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f32;
+        return if __t as ::core::primitive::isize == __r && __t < 2147483648.0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9353,10 +9397,12 @@ impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        let t = r as f32;
-        return if t as isize == r && t < 9223372036854775808.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f32;
+        return if __t as ::core::primitive::isize == __r
+            && __t < 9223372036854775808.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9366,17 +9412,19 @@ impl TryIntoPrim for isize {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f64);
     }
     #[cfg(target_pointer_width = "64")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        let t = r as f64;
-        return if t as isize == r && t < 9223372036854775808.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f64;
+        return if __t as ::core::primitive::isize == __r
+            && __t < 9223372036854775808.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9387,53 +9435,53 @@ impl TryIntoPrim for u8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as usize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as usize);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as isize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as isize);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u8);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u8);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u16);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u16);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        let s = t as u8;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        let __s = __t as ::core::primitive::u8;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9442,63 +9490,63 @@ impl TryIntoPrim for u8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i16);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i16);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f64);
     }
 }
 impl TryIntoPrim for u16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as usize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as usize);
     }
     #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as isize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as isize);
     }
     #[cfg(target_pointer_width = "16")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        let s = t as u16;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        let __s = __t as ::core::primitive::u16;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9507,11 +9555,11 @@ impl TryIntoPrim for u16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        let s = t as u16;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        let __s = __t as ::core::primitive::u16;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9520,35 +9568,35 @@ impl TryIntoPrim for u16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u16);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u16);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        let s = t as u16;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        let __s = __t as ::core::primitive::u16;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9557,11 +9605,11 @@ impl TryIntoPrim for u16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        let t = r as i16;
-        let s = t as u16;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i16;
+        let __s = __t as ::core::primitive::u16;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9570,32 +9618,32 @@ impl TryIntoPrim for u16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f64);
     }
 }
 impl TryIntoPrim for u32 {
@@ -9603,18 +9651,18 @@ impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as usize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as usize);
     }
     #[cfg(target_pointer_width = "16")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        let s = t as u32;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        let __s = __t as ::core::primitive::u32;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9624,18 +9672,18 @@ impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as isize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as isize);
     }
     #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        let s = t as u32;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        let __s = __t as ::core::primitive::u32;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9644,11 +9692,11 @@ impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        let s = t as u32;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        let __s = __t as ::core::primitive::u32;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9657,11 +9705,11 @@ impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        let t = r as u16;
-        let s = t as u32;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u16;
+        let __s = __t as ::core::primitive::u32;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9670,29 +9718,29 @@ impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        let s = t as u32;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        let __s = __t as ::core::primitive::u32;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9701,11 +9749,11 @@ impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        let t = r as i16;
-        let s = t as u32;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i16;
+        let __s = __t as ::core::primitive::u32;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9714,11 +9762,11 @@ impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        let t = r as i32;
-        let s = t as u32;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i32;
+        let __s = __t as ::core::primitive::u32;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9727,22 +9775,22 @@ impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        let t = r as f32;
-        return if t as u32 == r && t < 4294967296.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f32;
+        return if __t as ::core::primitive::u32 == __r && __t < 4294967296.0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9751,8 +9799,8 @@ impl TryIntoPrim for u32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f64);
     }
 }
 impl TryIntoPrim for u64 {
@@ -9760,18 +9808,18 @@ impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as usize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as usize);
     }
     #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        let s = t as u64;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        let __s = __t as ::core::primitive::u64;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9780,11 +9828,11 @@ impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        let s = t as u64;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        let __s = __t as ::core::primitive::u64;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9793,11 +9841,11 @@ impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        let s = t as u64;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        let __s = __t as ::core::primitive::u64;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9806,11 +9854,11 @@ impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        let t = r as u16;
-        let s = t as u64;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u16;
+        let __s = __t as ::core::primitive::u64;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9819,11 +9867,11 @@ impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        let t = r as u32;
-        let s = t as u64;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u32;
+        let __s = __t as ::core::primitive::u64;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9832,23 +9880,23 @@ impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        let s = t as u64;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        let __s = __t as ::core::primitive::u64;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9857,11 +9905,11 @@ impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        let t = r as i16;
-        let s = t as u64;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i16;
+        let __s = __t as ::core::primitive::u64;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9870,11 +9918,11 @@ impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        let t = r as i32;
-        let s = t as u64;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i32;
+        let __s = __t as ::core::primitive::u64;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9883,11 +9931,11 @@ impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        let t = r as i64;
-        let s = t as u64;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i64;
+        let __s = __t as ::core::primitive::u64;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9896,16 +9944,18 @@ impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        let t = r as f32;
-        return if t as u64 == r && t < 18446744073709551616.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f32;
+        return if __t as ::core::primitive::u64 == __r
+            && __t < 18446744073709551616.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9914,10 +9964,12 @@ impl TryIntoPrim for u64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        let t = r as f64;
-        return if t as u64 == r && t < 18446744073709551616.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f64;
+        return if __t as ::core::primitive::u64 == __r
+            && __t < 18446744073709551616.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9928,11 +9980,11 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        let s = t as u128;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        let __s = __t as ::core::primitive::u128;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9941,11 +9993,11 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        let s = t as u128;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        let __s = __t as ::core::primitive::u128;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9954,11 +10006,11 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        let s = t as u128;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        let __s = __t as ::core::primitive::u128;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9967,11 +10019,11 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        let t = r as u16;
-        let s = t as u128;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u16;
+        let __s = __t as ::core::primitive::u128;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9980,11 +10032,11 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        let t = r as u32;
-        let s = t as u128;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u32;
+        let __s = __t as ::core::primitive::u128;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -9993,11 +10045,11 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        let t = r as u64;
-        let s = t as u128;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u64;
+        let __s = __t as ::core::primitive::u128;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10006,17 +10058,17 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as u128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as u128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        let s = t as u128;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        let __s = __t as ::core::primitive::u128;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10025,11 +10077,11 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        let t = r as i16;
-        let s = t as u128;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i16;
+        let __s = __t as ::core::primitive::u128;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10038,11 +10090,11 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        let t = r as i32;
-        let s = t as u128;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i32;
+        let __s = __t as ::core::primitive::u128;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10051,11 +10103,11 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        let t = r as i64;
-        let s = t as u128;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i64;
+        let __s = __t as ::core::primitive::u128;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10064,11 +10116,11 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        let t = r as i128;
-        let s = t as u128;
-        return if s == r && t >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i128;
+        let __s = __t as ::core::primitive::u128;
+        return if __s == __r && __t >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10077,10 +10129,12 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        let t = r as f32;
-        return if t as u128 == r && t < ::core::primitive::f32::INFINITY {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f32;
+        return if __t as ::core::primitive::u128 == __r
+            && __t < ::core::primitive::f32::INFINITY
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10089,12 +10143,12 @@ impl TryIntoPrim for u128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        let t = r as f64;
-        return if t as u128 == r
-            && t < 340282366920938463463374607431768211456.0
+        let __r = self;
+        let __t = __r as ::core::primitive::f64;
+        return if __t as ::core::primitive::u128 == __r
+            && __t < 340282366920938463463374607431768211456.0
         {
-            ::core::result::Result::Ok(t)
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10105,11 +10159,11 @@ impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        let s = t as i8;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        let __s = __t as ::core::primitive::i8;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10118,17 +10172,17 @@ impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as isize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as isize);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        let s = t as i8;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        let __s = __t as ::core::primitive::i8;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10137,11 +10191,11 @@ impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        let t = r as u16;
-        let s = t as i8;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u16;
+        let __s = __t as ::core::primitive::i8;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10150,11 +10204,11 @@ impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        let t = r as u32;
-        let s = t as i8;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u32;
+        let __s = __t as ::core::primitive::i8;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10163,11 +10217,11 @@ impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        let t = r as u64;
-        let s = t as i8;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u64;
+        let __s = __t as ::core::primitive::i8;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10176,11 +10230,11 @@ impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        let t = r as u128;
-        let s = t as i8;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u128;
+        let __s = __t as ::core::primitive::i8;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10189,55 +10243,55 @@ impl TryIntoPrim for i8 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i8);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i8);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i16);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i16);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f64);
     }
 }
 impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        let s = t as i16;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        let __s = __t as ::core::primitive::i16;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10246,17 +10300,17 @@ impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as isize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as isize);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        let s = t as i16;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        let __s = __t as ::core::primitive::i16;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10265,11 +10319,11 @@ impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        let t = r as u16;
-        let s = t as i16;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u16;
+        let __s = __t as ::core::primitive::i16;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10278,11 +10332,11 @@ impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        let t = r as u32;
-        let s = t as i16;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u32;
+        let __s = __t as ::core::primitive::i16;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10291,11 +10345,11 @@ impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        let t = r as u64;
-        let s = t as i16;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u64;
+        let __s = __t as ::core::primitive::i16;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10304,11 +10358,11 @@ impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        let t = r as u128;
-        let s = t as i16;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u128;
+        let __s = __t as ::core::primitive::i16;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10317,11 +10371,11 @@ impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        let s = t as i16;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        let __s = __t as ::core::primitive::i16;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10330,49 +10384,49 @@ impl TryIntoPrim for i16 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i16);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i16);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f64);
     }
 }
 impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        let s = t as i32;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        let __s = __t as ::core::primitive::i32;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10382,18 +10436,18 @@ impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as isize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as isize);
     }
     #[cfg(target_pointer_width = "16")]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        let s = t as i32;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        let __s = __t as ::core::primitive::i32;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10402,11 +10456,11 @@ impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        let s = t as i32;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        let __s = __t as ::core::primitive::i32;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10415,11 +10469,11 @@ impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        let t = r as u16;
-        let s = t as i32;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u16;
+        let __s = __t as ::core::primitive::i32;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10428,11 +10482,11 @@ impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        let t = r as u32;
-        let s = t as i32;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u32;
+        let __s = __t as ::core::primitive::i32;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10441,11 +10495,11 @@ impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        let t = r as u64;
-        let s = t as i32;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u64;
+        let __s = __t as ::core::primitive::i32;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10454,11 +10508,11 @@ impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        let t = r as u128;
-        let s = t as i32;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u128;
+        let __s = __t as ::core::primitive::i32;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10467,11 +10521,11 @@ impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        let s = t as i32;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        let __s = __t as ::core::primitive::i32;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10480,11 +10534,11 @@ impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        let t = r as i16;
-        let s = t as i32;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i16;
+        let __s = __t as ::core::primitive::i32;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10493,28 +10547,28 @@ impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        let t = r as f32;
-        return if t as i32 == r && t < 2147483648.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f32;
+        return if __t as ::core::primitive::i32 == __r && __t < 2147483648.0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10523,19 +10577,19 @@ impl TryIntoPrim for i32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f64);
     }
 }
 impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        let s = t as i64;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        let __s = __t as ::core::primitive::i64;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10545,18 +10599,18 @@ impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as isize);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as isize);
     }
     #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        let s = t as i64;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        let __s = __t as ::core::primitive::i64;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10565,11 +10619,11 @@ impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        let s = t as i64;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        let __s = __t as ::core::primitive::i64;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10578,11 +10632,11 @@ impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        let t = r as u16;
-        let s = t as i64;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u16;
+        let __s = __t as ::core::primitive::i64;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10591,11 +10645,11 @@ impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        let t = r as u32;
-        let s = t as i64;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u32;
+        let __s = __t as ::core::primitive::i64;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10604,11 +10658,11 @@ impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        let t = r as u64;
-        let s = t as i64;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u64;
+        let __s = __t as ::core::primitive::i64;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10617,11 +10671,11 @@ impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        let t = r as u128;
-        let s = t as i64;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u128;
+        let __s = __t as ::core::primitive::i64;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10630,11 +10684,11 @@ impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        let s = t as i64;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        let __s = __t as ::core::primitive::i64;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10643,11 +10697,11 @@ impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        let t = r as i16;
-        let s = t as i64;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i16;
+        let __s = __t as ::core::primitive::i64;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10656,11 +10710,11 @@ impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        let t = r as i32;
-        let s = t as i64;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i32;
+        let __s = __t as ::core::primitive::i64;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10669,22 +10723,24 @@ impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i64);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        let t = r as f32;
-        return if t as i64 == r && t < 9223372036854775808.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f32;
+        return if __t as ::core::primitive::i64 == __r
+            && __t < 9223372036854775808.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10693,10 +10749,12 @@ impl TryIntoPrim for i64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        let t = r as f64;
-        return if t as i64 == r && t < 9223372036854775808.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f64;
+        return if __t as ::core::primitive::i64 == __r
+            && __t < 9223372036854775808.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10707,11 +10765,11 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        let s = t as i128;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        let __s = __t as ::core::primitive::i128;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10720,11 +10778,11 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        let s = t as i128;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        let __s = __t as ::core::primitive::i128;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10733,11 +10791,11 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        let s = t as i128;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        let __s = __t as ::core::primitive::i128;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10746,11 +10804,11 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        let t = r as u16;
-        let s = t as i128;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u16;
+        let __s = __t as ::core::primitive::i128;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10759,11 +10817,11 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        let t = r as u32;
-        let s = t as i128;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u32;
+        let __s = __t as ::core::primitive::i128;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10772,11 +10830,11 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        let t = r as u64;
-        let s = t as i128;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u64;
+        let __s = __t as ::core::primitive::i128;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10785,11 +10843,11 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        let t = r as u128;
-        let s = t as i128;
-        return if s == r && r >= 0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u128;
+        let __s = __t as ::core::primitive::i128;
+        return if __s == __r && __r >= 0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10798,11 +10856,11 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        let s = t as i128;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        let __s = __t as ::core::primitive::i128;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10811,11 +10869,11 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        let t = r as i16;
-        let s = t as i128;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i16;
+        let __s = __t as ::core::primitive::i128;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10824,11 +10882,11 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        let t = r as i32;
-        let s = t as i128;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i32;
+        let __s = __t as ::core::primitive::i128;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10837,11 +10895,11 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        let t = r as i64;
-        let s = t as i128;
-        return if s == r && true {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i64;
+        let __s = __t as ::core::primitive::i128;
+        return if __s == __r && true {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10850,18 +10908,18 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as i128);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as i128);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        let t = r as f32;
-        return if t as i128 == r
-            && t < 170141183460469231731687303715884105728.0
+        let __r = self;
+        let __t = __r as ::core::primitive::f32;
+        return if __t as ::core::primitive::i128 == __r
+            && __t < 170141183460469231731687303715884105728.0
         {
-            ::core::result::Result::Ok(t)
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10870,12 +10928,12 @@ impl TryIntoPrim for i128 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        let t = r as f64;
-        return if t as i128 == r
-            && t < 170141183460469231731687303715884105728.0
+        let __r = self;
+        let __t = __r as ::core::primitive::f64;
+        return if __t as ::core::primitive::i128 == __r
+            && __t < 170141183460469231731687303715884105728.0
         {
-            ::core::result::Result::Ok(t)
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10887,10 +10945,10 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        return if t as f32 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        return if __t as ::core::primitive::f32 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10900,10 +10958,10 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        return if t as f32 == r && r < 4294967296.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        return if __t as ::core::primitive::f32 == __r && __r < 4294967296.0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10913,10 +10971,12 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        return if t as f32 == r && r < 18446744073709551616.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        return if __t as ::core::primitive::f32 == __r
+            && __r < 18446744073709551616.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10926,10 +10986,10 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        return if t as f32 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        return if __t as ::core::primitive::f32 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10939,10 +10999,10 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        return if t as f32 == r && r < 2147483648.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        return if __t as ::core::primitive::f32 == __r && __r < 2147483648.0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10952,10 +11012,12 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        return if t as f32 == r && r < 9223372036854775808.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        return if __t as ::core::primitive::f32 == __r
+            && __r < 9223372036854775808.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10964,10 +11026,10 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        return if t as f32 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        return if __t as ::core::primitive::f32 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10976,10 +11038,10 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        let t = r as u16;
-        return if t as f32 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u16;
+        return if __t as ::core::primitive::f32 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -10988,10 +11050,10 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        let t = r as u32;
-        return if t as f32 == r && r < 4294967296.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u32;
+        return if __t as ::core::primitive::f32 == __r && __r < 4294967296.0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11000,10 +11062,12 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        let t = r as u64;
-        return if t as f32 == r && r < 18446744073709551616.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u64;
+        return if __t as ::core::primitive::f32 == __r
+            && __r < 18446744073709551616.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11012,10 +11076,12 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        let t = r as u128;
-        return if t as f32 == r && r < ::core::primitive::f32::INFINITY {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u128;
+        return if __t as ::core::primitive::f32 == __r
+            && __r < ::core::primitive::f32::INFINITY
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11024,10 +11090,10 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        return if t as f32 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        return if __t as ::core::primitive::f32 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11036,10 +11102,10 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        let t = r as i16;
-        return if t as f32 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i16;
+        return if __t as ::core::primitive::f32 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11048,10 +11114,10 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        let t = r as i32;
-        return if t as f32 == r && r < 2147483648.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i32;
+        return if __t as ::core::primitive::f32 == __r && __r < 2147483648.0 {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11060,10 +11126,12 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        let t = r as i64;
-        return if t as f32 == r && r < 9223372036854775808.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i64;
+        return if __t as ::core::primitive::f32 == __r
+            && __r < 9223372036854775808.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11072,11 +11140,12 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        let t = r as i128;
-        return if t as f32 == r && r < 170141183460469231731687303715884105728.0
+        let __r = self;
+        let __t = __r as ::core::primitive::i128;
+        return if __t as ::core::primitive::f32 == __r
+            && __r < 170141183460469231731687303715884105728.0
         {
-            ::core::result::Result::Ok(t)
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11085,14 +11154,14 @@ impl TryIntoPrim for f32 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f32);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f32);
     }
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f64);
     }
 }
 impl TryIntoPrim for f64 {
@@ -11100,10 +11169,10 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        return if t as f64 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        return if __t as ::core::primitive::f64 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11113,10 +11182,12 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_usize(self) -> ::core::result::Result<usize, ()> {
-        let r = self;
-        let t = r as usize;
-        return if t as f64 == r && r < 18446744073709551616.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::usize;
+        return if __t as ::core::primitive::f64 == __r
+            && __r < 18446744073709551616.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11126,10 +11197,10 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        return if t as f64 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        return if __t as ::core::primitive::f64 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11139,10 +11210,12 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_isize(self) -> ::core::result::Result<isize, ()> {
-        let r = self;
-        let t = r as isize;
-        return if t as f64 == r && r < 9223372036854775808.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::isize;
+        return if __t as ::core::primitive::f64 == __r
+            && __r < 9223372036854775808.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11151,10 +11224,10 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u8(self) -> ::core::result::Result<u8, ()> {
-        let r = self;
-        let t = r as u8;
-        return if t as f64 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u8;
+        return if __t as ::core::primitive::f64 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11163,10 +11236,10 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u16(self) -> ::core::result::Result<u16, ()> {
-        let r = self;
-        let t = r as u16;
-        return if t as f64 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u16;
+        return if __t as ::core::primitive::f64 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11175,10 +11248,10 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u32(self) -> ::core::result::Result<u32, ()> {
-        let r = self;
-        let t = r as u32;
-        return if t as f64 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u32;
+        return if __t as ::core::primitive::f64 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11187,10 +11260,12 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u64(self) -> ::core::result::Result<u64, ()> {
-        let r = self;
-        let t = r as u64;
-        return if t as f64 == r && r < 18446744073709551616.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::u64;
+        return if __t as ::core::primitive::f64 == __r
+            && __r < 18446744073709551616.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11199,11 +11274,12 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_u128(self) -> ::core::result::Result<u128, ()> {
-        let r = self;
-        let t = r as u128;
-        return if t as f64 == r && r < 340282366920938463463374607431768211456.0
+        let __r = self;
+        let __t = __r as ::core::primitive::u128;
+        return if __t as ::core::primitive::f64 == __r
+            && __r < 340282366920938463463374607431768211456.0
         {
-            ::core::result::Result::Ok(t)
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11212,10 +11288,10 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i8(self) -> ::core::result::Result<i8, ()> {
-        let r = self;
-        let t = r as i8;
-        return if t as f64 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i8;
+        return if __t as ::core::primitive::f64 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11224,10 +11300,10 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i16(self) -> ::core::result::Result<i16, ()> {
-        let r = self;
-        let t = r as i16;
-        return if t as f64 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i16;
+        return if __t as ::core::primitive::f64 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11236,10 +11312,10 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i32(self) -> ::core::result::Result<i32, ()> {
-        let r = self;
-        let t = r as i32;
-        return if t as f64 == r {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i32;
+        return if __t as ::core::primitive::f64 == __r {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11248,10 +11324,12 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i64(self) -> ::core::result::Result<i64, ()> {
-        let r = self;
-        let t = r as i64;
-        return if t as f64 == r && r < 9223372036854775808.0 {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::i64;
+        return if __t as ::core::primitive::f64 == __r
+            && __r < 9223372036854775808.0
+        {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11260,11 +11338,12 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_i128(self) -> ::core::result::Result<i128, ()> {
-        let r = self;
-        let t = r as i128;
-        return if t as f64 == r && r < 170141183460469231731687303715884105728.0
+        let __r = self;
+        let __t = __r as ::core::primitive::i128;
+        return if __t as ::core::primitive::f64 == __r
+            && __r < 170141183460469231731687303715884105728.0
         {
-            ::core::result::Result::Ok(t)
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11273,10 +11352,10 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f32(self) -> ::core::result::Result<f32, ()> {
-        let r = self;
-        let t = r as f32;
-        return if t as f64 == r || r.is_nan() {
-            ::core::result::Result::Ok(t)
+        let __r = self;
+        let __t = __r as ::core::primitive::f32;
+        return if __t as ::core::primitive::f64 == __r || __r.is_nan() {
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -11285,7 +11364,7 @@ impl TryIntoPrim for f64 {
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)]
     fn try_into_f64(self) -> ::core::result::Result<f64, ()> {
-        let r = self;
-        return ::core::result::Result::Ok(r as f64);
+        let __r = self;
+        return ::core::result::Result::Ok(__r as f64);
     }
 }

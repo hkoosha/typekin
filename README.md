@@ -186,7 +186,8 @@ fn main() {
 ```
 
 Integral types also implement `FromStr`. Parsing first uses the wrapped primitive's parser and then applies the same
-validation; either failure returns `Err(())`. Use `without = [from_str]` to omit this implementation.
+validation; either failure returns `Err(())`, or the zero-sized `{Type}ParseError` with `error = Name`. Use
+`without = [from_str]` to omit this implementation.
 
 An unvalidated integral has raw `make`. Configuring `domain` or `valid` suppresses that constructor and exposes
 `try_make(raw) -> Result<Self, Raw>` instead. The rustdoc of every validated integral or float type ends with a
@@ -220,9 +221,11 @@ fn main() {
 Constants are integer literals (an optional suffix must match the operand type) or the operand type's `MIN`/`MAX`,
 optionally negated; arithmetic, parenthesized constants, other paths, and calls are rejected, so `1..10 - 2` is an
 error, not `1..8`. A single value is a set only in braces: `{5}`. A function's result type types its constants: `abs` on
-`i32` yields `u32`. Divisors must be at least 2. Constants outside the type fold away per pointer width, so `-5..10` on
-`u8` checks only `< 10`. Typekin merges and sorts overlapping or adjacent ranges and drops redundant exclusions
-(`!{c}`), never adding a comparison, and rejects a domain that admits every value or none. The domain is checked before
+`i32` yields `u32`. Divisors must be at least 2. A constant outside a fixed-width operand type is an error at the
+constant (`-5..10` on `u8`); only `usize` and `isize` fold a constant that fits at some pointer widths and not at
+others, so `..=70_000` on `usize` admits every value at 16 bits. Typekin merges and sorts overlapping or adjacent ranges
+and drops redundant exclusions (`!{c}`), never adding a comparison, and rejects a domain that admits every value or none
+at every pointer width, decided on the exact set (`{1} | !{1}`, `mul(2) & !mul(2)`). The domain is checked before
 `valid` callbacks; both must accept the value. Generated construction and enabled mathematical or bitwise operations
 reject values that fail them.
 
@@ -250,10 +253,10 @@ deserializing fails), and since storage follows `refine`, narrowing it can chang
 prove against `domain`. Floats, text, and packed records reject `refine`.
 
 A wrapper with a `domain` publishes `DOMAIN`, the domain as written, and `MIN` and `MAX`, its least and greatest valid
-value, built without a runtime check. Beside `valid` callbacks, or for a domain typekin cannot bound
-(`count_ones in {3}`), expansion fails unless `without = domain_consts` drops all three. Where the accepted domain is
-one interval, `make_clamped(raw)` returns the nearest valid value and `from_f64_clamped(f64)` rounds half away from zero
-first, returning `None` only for NaN:
+value, built without a runtime check (`nominal` publishes them only with `with = domain_consts`). Beside `valid`
+callbacks, or for a domain typekin cannot bound (`count_ones in {3}`), expansion fails unless `without = domain_consts`
+drops all three. Where the accepted domain is one interval, `make_clamped(raw)` returns the nearest valid value and
+`from_f64_clamped(f64)` rounds half away from zero first, returning `None` only for NaN:
 
 ```rust
 #[typekin::integral(domain = -50..=50)]
@@ -340,7 +343,9 @@ the operation and runs when each domain has at most 8 intervals at every width; 
 `without = [proven]` turns proofs off. `valid` callbacks are opaque to it. Proven operations compile without validation
 and document "Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain rules out.
 The rest keep their check. Under `checked` nothing is proven. `prove` lists operations that must be proven and fails
-expansion with a counterexample:
+expansion with a counterexample. It checks `domain`, then that the generated operation really skips validation over the
+accepted domain (`refine` and its callbacks included); naming a right-hand side the type has no operator for (`div(u64)`
+on a `u8` wrapper without a `u64` `Math` friend) is an error too:
 
 ```rust
 #[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]
@@ -427,15 +432,21 @@ fn main() {
 }
 ```
 
-The source's domain is trusted: a source value that user `unsafe` code built outside it is not checked again, and under
-`unsafe_code = allow` it is undefined behavior. Primitive sources are errors. For text, `typekin _(Source) -> Make`
-converts through `Source::into_inner` and skips validation when every literal of the source's `domain` is in the
-target's; a target with `valid` callbacks always validates.
+An integral `typekin` friend converts through the source's `raw()`, never through a `From` impl that could change the
+value. A source whose raw type is wider than the target's is range-tested before the cast, so a value that does not fit
+fails like an invalid one; with `Rel`, `Math`, or `Bit` the source's domain must fit the target's raw type, which rustc
+checks at compile time. The source's domain is trusted: a source value that user `unsafe` code built outside it is not
+checked again, and under `unsafe_code = allow` it is undefined behavior. Primitive sources are errors. For text,
+`typekin _(Source) -> Make` converts through `Source::into_inner` and skips validation when every literal of the
+source's `domain` is in the target's; a target with `valid` callbacks always validates, and a source with a public field
+publishes nothing to skip, since any value can be written into it.
 
 Standalone `friends` generates `Self::of` for the relationship and every declared friend; targets provide
 `fn of_parts(relation) -> Self`, and `scope` controls where the generated protocol is placed. It has no generated
 validator to bypass: the configured `of_parts` function always runs, including its own checks. Relations and friend
-inputs can both be non-`Copy`.
+inputs can both be non-`Copy`. A source declared twice must name the same conversion both times. `value = T` converts
+the relation with `Into<T>`. Under `scope = self` the protocol's traits are named after the item (`VolumeSeal`,
+`VolumeMake`), so two protocols fit in one module.
 
 ### Proven friendship (`Within`)
 
@@ -454,7 +465,7 @@ pub struct Percent(u8);
 pub struct Byte(u16);
 
 // `_(Byte) -> Within` on `domain = 1..` fails with:
-// `Byte` is not within `Positive`: 0 is outside the domain of `Positive`
+// Byte not within Positive: value not in 1..: 0
 ```
 
 Sources are integral wrappers, bitflag value types, packed records, or primitive integers. Wrappers publish documented
@@ -516,7 +527,12 @@ fn main() {
 ```
 
 - The module is `__` plus the snake-cased type name (`PageHeader` → `__page_header`). Hiding cannot be turned off: code
-  that reached the field could store a value outside the domain, which the generated code trusts.
+  that reached the field could store a value outside the domain, which the generated code trusts. Two types whose
+  snake-cased names match (`HTTPServer` and `HttpServer`) cannot share a module.
+- Every name typekin generates beside or inside the type (generic parameters, protocol traits, helpers, locals) starts
+  with `__`, and primitives are written `::core::primitive::u8`, so the defining module's own names (a type `T` or
+  `Make`, a `const value`, a `type u8 = u16`) never collide with them. Names you choose (`error = Name`, `value_name`)
+  must not start with `__` or repeat another name generated beside the type.
 - The module starts with `use super::*`, so callbacks, friend types, and private helpers of the defining module resolve
   as usual. `self::` and `super::` paths in the configuration and item are adjusted for the extra level; paths inside
   string literals are not, so a non-doc attribute string starting with `super::` is rejected.
@@ -580,16 +596,17 @@ fn main() {
 ```
 
 ```text
-error[E0080]: evaluation panicked: 0 is outside the domain of Port
+error[E0080]: evaluation panicked: Port: literal not in 1..=1023 | 49_152..=65_535: 0
 ```
 
 - `port!(EXPR)` checks `EXPR` in a block-level `const` item. `port!(const EXPR)` uses an inline `const` block, which
-  generic code needs: `packet!(const 1)` infers `Packet<D>`'s arguments, `packet!([Out] 7)` names them. `cargo check`
+  generic code needs: `packet!(const 1)` infers `Packet<D>`'s arguments, `packet!([Out]: 7)` names them. `cargo check`
   does not report an invalid inline form in a fn body; `cargo build` does.
 - The expansion names the type as written, so import the type beside the macro, or set `lit_path = crate::net::Port` to
-  make the macro self-contained.
+  make the macro self-contained. Two `pub` types of one name declared by the same `macro_rules!` call would export the
+  same macro; that is an error asking for `lit_path`.
 - `lit_name = name` renames the macro; a type whose macro name would be a keyword or shadow a prelude macro (`Ref`,
-  `Line`) must set it. `without = lit_macro` omits the macro.
+  `Line`) must set it, and a chosen name follows the same rule. `without = lit_macro` omits the macro.
 
 ### Conversions and ASCII
 
@@ -699,7 +716,7 @@ pub struct UserId(u64);
 #[typekin::counter(domain = 1..)]
 pub struct Revision(u64);
 
-#[typekin::limit(domain = 1..=65535)]
+#[typekin::limit(domain = 1..=65535, with = primitive_left)]
 pub struct PayloadLimit(usize);
 
 #[typekin::saturating(domain = 1..=100)]
@@ -715,11 +732,12 @@ fn main() {
 ```
 
 - `nominal` values are only told apart: they keep construction, `raw()`, `Eq`, `Hash`, `Debug`, `Copy`, and `Clone`, and
-  drop every operator, ordering, conversion, `FromStr`, and `map`.
+  drop every operator, ordering, conversion, `FromStr`, `map`, and the `MIN`/`MAX`/`DOMAIN` constants.
 - `counter` adds `FIRST` (the lowest valid value), `next()`, which panics past the domain, `saturating_next()`, and
   `checked_next()`, and drops every operator. `FIRST` is found at expansion, so `valid` callbacks are an error.
-- `limit` keeps comparison with its primitive on either side (`len > limit`) and the lossless `into_*`. It drops every
-  operator, so no `limit * 2` can leave the domain at run time, and the fallible conversions (`with = try_into`).
+- `limit` keeps comparison with its primitive (`limit < len`; `len > limit` with `with = primitive_left`) and the
+  lossless `into_*`. It drops every operator, so no `limit * 2` can leave the domain at run time, and the fallible
+  conversions (`with = try_into`).
 - `saturating` clamps `+`, `-`, `*`, `/`, their assignments, and signed `Neg` at the bounds of the accepted domain
   (`refine` where given), not the primitive's; only division by zero can fail. The domain must be one interval without
   `valid` callbacks, and `%` and the bitwise operators are errors.
@@ -760,7 +778,8 @@ Physical storage rewriting requires a private tuple field.
 `profile` accepts one profile or an ordered list. Resolution starts from the default integral profile, then applies each
 profile's defaults and body in list order. Untouched settings carry forward, later settings win, and root-level `with`
 and `without` are applied last. The last arithmetic profile selects the arithmetic policy; a following `point` profile
-does not replace it.
+does not replace it. A profile listed twice is an error, and so is `counter` before a circular profile, which would drop
+the counter API it asked for.
 
 Empty bodies are optional for profiles: `profile = circular`, `profile = [circular, point]`, and `profile = delta` use
 defaults. Keep braces for configuration, such as `delta { without = assign }`.
@@ -873,7 +892,7 @@ const fn is_valid(value: u32) -> bool { value != 0 }
 #[typekin::integral(
   konst = nightly,         // Enables all const flags.
   friend = [
-    self(u16) -> Bit,      // Only bitwise operations, using `Into<u32>`
+    self(u16) -> Bit,      // Only bitwise operations, converting with `as`
     Foo::to_u32(Foo),      // Omitted capabilities default to Math
   ],
   valid = is_valid,        // Reject invalid raw values in checked construction
@@ -883,9 +902,18 @@ struct Example(u32);
 
 Capabilities are explicit: `Make` gates `of`, `Bit` gates bitwise operations and implies `Make`, and `Math` enables
 construction, arithmetic, and bitwise operations. Every implied `Make` validates the friend's value unless the friend is
-marked `typekin`. `Rel` enables `==`, `!=`, `<`, `<=`, `>`, and `>=` against `Copy` friends. `Within` grants `Make`
-without validation once proven (see "Proven friendship"), and `Rescale` adds `rescale` (see "Rescaling friends").
-Integral friends with no `->` capability clause default to `Math`; write `-> []` to grant no capabilities.
+marked `typekin`. `Rel` enables `==`, `!=`, `<`, `<=`, `>`, and `>=` against `Copy` friends; the friend's `Copy` is
+checked where it is declared. `Within` grants `Make` without validation once proven (see "Proven friendship"), and
+`Rescale` adds `rescale` (see "Rescaling friends"). Integral friends with no `->` capability clause default to `Math`. A
+friend that grants nothing (`-> []`) is an error, and so is a friend declared twice.
+
+A written conversion is always called. An integer primitive friend without one converts with `as`: with `Rel`, `Math`,
+or `Bit` it must be exact at every pointer width (`_(u16) -> Rel` on a `u8` wrapper is an error), and a wider `Make`
+friend is range-tested before the cast, so `0x1_0000_0007u64` is rejected rather than stored as 7.
+
+The wrapper's own primitive is a `Rel` friend under `int` and `limit`, so `percent == 5u8` compiles. The mirrored
+`5u8 == percent` needs `with = primitive_left`: an impl on a primitive is seen by every crate that links the wrapper's,
+and beside `u8`'s own `PartialEq<u8>` it makes `byte == "5".parse().unwrap()` ambiguous there.
 
 ### Embedded marker trees
 
@@ -954,7 +982,7 @@ The catches:
 - A type that can hold NaN (`domain = !{0.5}`, callbacks alone, no domain) has no `Eq`, `Ord`, or `Hash`; requesting
   them is an error, as is requesting them with a public value field.
 - `Sum` and `Product` fold raw values like `f64`'s own implementations and validate once, at the end. An empty sum is
-  `-0.0`.
+  `+0.0` and an empty product `1.0`.
 - There are no bitwise operations, `non_zero` storage, `Step`, or circular, delta, sequential, and wrapping profiles.
   `Math` friends grant arithmetic and `Make` only. Primitive `Make` friends convert with `as` and may round; `Rel` and
   `Math` friends must convert exactly. `typekin` friends and `unsafe_code` are rejected; generated float code is always
@@ -1069,8 +1097,9 @@ Apply `bitflag` to a unit enum with an integral `repr`. It generates the enum, a
 combined or unknown bits, and flag/value helpers such as `name()`, `items()`, `from_name()`, and `contains()`. It is
 modeled after [bitflags](https://crates.io/crates/bitflags), but with a different implementation.
 
-`konst` defaults to `stable`. `suffix` and `value_name` control the generated value-type name. The value type has no
-`Neg`, even for a signed `repr`: the complement of a set of flags is `!`.
+`konst` defaults to `stable`. `value_name` names the generated value type, which takes the enum's visibility. The enum
+always derives `Clone` and `Copy`. The value type has no `Neg`, even for a signed `repr`: the complement of a set of
+flags is `!`.
 
 ### Example
 
@@ -1095,7 +1124,7 @@ fn main() {
     assert_eq!(Perm::Read.name(), "Read");
 
     let names: Vec<_> = rw.iter_known_flags().map(Perm::name).collect();
-    assert_eq!(names, vec!["None", "Read", "Write"]);
+    assert_eq!(names, vec!["Read", "Write"]);
 
     let raw = PermValue::try_make(0b111).unwrap();
     assert!(raw.contains(Perm::Exec));
@@ -1110,6 +1139,13 @@ fn main() {
     assert_eq!(mixed.into_flag(), Err(mixed));
 }
 ```
+
+- Text and iteration follow `bitflags`: a flag is named while it intersects what is left, so overlapping multi-bit flags
+  all appear, and a zero-valued flag (`None` above) is never yielded or printed.
+- With a nested `integral = [domain = ..]`, every variant must lie in the domain; `cargo check` reports one that does
+  not. Masks such as `known_bits` read a raw constant and never validate, and `from_bits_truncate` clears unknown bits
+  before it validates.
+- Parse and Serde failures use the type's message (`Perm: unknown flag name: Delete`).
 
 ## Packed records - `#[typekin::packed]`
 
@@ -1173,12 +1209,13 @@ an integral wrapper, a bitflag value type, or another packed record. The window 
 value; signed raw types are sign-extended on read. Windows may not overlap, and field docs and visibility carry over to
 the accessors.
 
-- `make` takes the generated `{Type}Values` struct (`values_name` renames it), `fields` returns it, and every field gets
+- `make` takes the generated `{Type}Values` struct (`value_name` renames it), `fields` returns it, and every field gets
   a getter and a `with_{field}` setter. None of them validate: every field value is already valid, and rustc proves
   during `cargo check` that each wrapper type's values fit its window. Debug builds still `debug_assert!` the record.
 - A type that may not fit is a compile error naming the least counterexample, never a mask: `domain = ..=64` on
-  `Version` above fails with `` `Version` does not fit bits 10..16 of `PageHeader`: 64 needs more than 6 bits ``. A
-  window wider than the field's raw type is an error too.
+  `Version` above fails with `Version does not fit bits 10..16 of PageHeader: value needs more than 6 bits: 64`, at the
+  field. A window wider than the field's raw type is an error too, and so is a field type that is no primitive (a
+  `core::primitive::u8` path counts) or typekin integer type, such as a plain enum or a type alias.
 - Unclaimed bits are always zero, so the representation is canonical and `PartialEq`, `Eq`, and `Hash` compare the raw
   value. Raw ingress (`try_make`, Serde) rejects a set unclaimed bit and any field bits the field's `try_make` rejects.
 - Getters re-check through the field's `try_make`. When the window implies the domain (`Version`), optimization removes
@@ -1291,9 +1328,13 @@ traits on a wrapper using this option.
 ## Configuration
 
 Generation of individual features can be disabled with `without`; see the flag lists in
-[integral](typekin-macros/src/integral/cfg.rs), [bitflag](typekin-macros/src/bitflag.rs),
-[packed](typekin-macros/src/packed.rs), [text](typekin-macros/src/text/maker.rs),
+[integral](typekin-macros/src/integral/flags.rs), [bitflag](typekin-macros/src/bitflag.rs),
+[packed](typekin-macros/src/packed.rs), [text](typekin-macros/src/text/cfg.rs),
 [duration](typekin-macros/src/duration.rs), and [bytes](typekin-macros/src/bytes.rs).
+
+A `with` that the rest of the configuration turns off again (`bit_access` on a signed type, `float_math` without a
+`math` provider) is an error at the flag. A flag that is on only by default drops silently when what it needs is
+removed: `without = eq` also drops `Ord`, while `with = ord` beside `without = eq` is an error.
 
 ## Reference: wrapper-wide keys
 
@@ -1314,6 +1355,10 @@ undefined behavior at its first read or construction instead of an invalid but d
 lints do not flag wrappers with enum, `NonZero`, niche, narrow, or pattern storage, so pass the raw primitive across FFI
 and call `try_make`. Each such type's generated `# Layout` doc paragraph states what it stores, which bit patterns are
 valid, and which key keeps the primitive (`storage = default`, `without = non_zero`, `unsafe_code = deny`).
+
+A public value field is no boundary: any value can be written into it, so generated code trusts nothing it reads there.
+It emits none of these `unsafe` forms, validates every operation result, and publishes the raw type's full range to
+`Within` targets and `typekin` friends.
 
 Floats, text, and packed records reject the key; bitflag takes it on its root. Generated `unsafe` is visible to rustc's
 `unsafe_code` lint at the type's name: a crate with `#![forbid(unsafe_code)]` or `#![deny(unsafe_code)]` gets one error

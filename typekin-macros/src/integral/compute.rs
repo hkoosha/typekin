@@ -30,6 +30,7 @@ use crate::zmachinery::zz_lib::{
     Konsts,
     Named as _,
     fail_on_none,
+    panic_with,
 };
 use crate::zmachinery::zz_values::{
     Int,
@@ -71,10 +72,12 @@ pub(crate) enum OpRef<'a> {
         row: &'a CoreFwd,
         flag: IntegralFlag,
     },
-    /// `Sum` or `Product` as `core` folds the raw type: the `core::iter`
-    /// method of this name on `items`, an iterator of raw values.
+    /// `Sum` or `Product` of `items`, an iterator of raw values: `spec`
+    /// (`+` or `*`) folded from the first item, which is what `core`
+    /// computes for floats, and `+0.0` or `1.0` for no items (`core`'s
+    /// empty float sum is `-0.0`).
     Fold {
-        method: &'a Ident,
+        spec: &'a OpSpec,
         items: &'a TokenStream,
     },
     /// One step of that fold: `spec` (`+` or `*`) on the raw values of
@@ -183,28 +186,45 @@ impl Maker {
                 fails: validated && !self.core_fwd_closed(row),
                 panics: false,
             },
-            OpRef::Fold { method, items } => Body {
-                tokens: quote! { #items.#method::<#el>() },
-                fails: level.fallible() || validated,
-                panics: false,
-            },
+            OpRef::Fold { spec, items } => {
+                let symbol = spec.token();
+                let empty = match spec.op {
+                    Op::Add => quote! { 0.0 },
+                    Op::Mul => quote! { 1.0 },
+                    _ => unreachable!("only `+` and `*` fold"),
+                };
+                Body {
+                    tokens: quote! {
+                        {
+                            let mut __items = #items;
+                            match __items.next() {
+                                ::core::option::Option::Some(__first) => __items
+                                    .fold(__first, |__folded, __it| __folded #symbol __it),
+                                ::core::option::Option::None => #empty,
+                            }
+                        }
+                    },
+                    fails: level.fallible() || validated,
+                    panics: false,
+                }
+            }
             OpRef::FoldStep { spec, item } => {
                 // `Self` is not the target where a fold takes steps.
                 let raw_fn = self.target.qualify_path(&self.ctx.raw_fn);
                 let symbol = spec.token();
                 Body {
                     tokens: quote! {
-                        #raw_fn(folded) #symbol #raw_fn(#item)
+                        #raw_fn(__folded) #symbol #raw_fn(#item)
                     },
                     fails: level.fallible() || validated,
                     panics: false,
                 }
             }
             OpRef::Step(method) => {
-                let start = self.storage.extract(quote! { start.0 });
+                let start = self.storage.extract(quote! { __start.0 });
                 Body {
                     tokens: quote! {
-                        <#el as ::core::iter::Step>::#method(#start, count)
+                        <#el as ::core::iter::Step>::#method(#start, __count)
                     },
                     fails: validated,
                     panics: false,
@@ -255,24 +275,24 @@ impl Maker {
         return computes || writes;
     }
 
-    /// Whether a forward's result can fail. A raw result is never invalid;
-    /// there is none where the primitive function panics (`ilog*`) and
-    /// `level` checks such input. A validated `Self` (also in an `Option`
-    /// or a tuple) fails like an operator's result: under `checked`
-    /// always, else unless the type is unvalidated or the row is closed.
+    /// Whether a forward's result can fail: a validated `Self` (also in an
+    /// `Option` or a tuple) unless the row is closed, and, where `level`
+    /// checks such input, a row whose primitive function panics (`ilog*`),
+    /// which then has no result. A raw result is never invalid, and an
+    /// unvalidated `Self` is not either, with or without `checked`.
     fn forward_fails(
         &self,
         row: &CoreFwd,
         level: PanicAt,
     ) -> bool {
-        return match row.ret {
-            Ret::Raw(_) => row.panics != Panics::Never && level.fallible(),
+        let invalid = match row.ret {
+            Ret::Raw(_) => false,
             Ret::Wrap | Ret::Opt | Ret::Pair(..) => {
-                level.fallible()
-                    || (self.ctx.cfg.validation.has_validation()
-                        && !self.core_fwd_closed(row))
+                self.ctx.cfg.validation.has_validation()
+                    && !self.core_fwd_closed(row)
             }
         };
+        return invalid || (level.fallible() && row.panics != Panics::Never);
     }
 
     /// `spec` on the raw `lhs` (and `rhs`), and whether that can panic. Bit
@@ -324,10 +344,10 @@ impl Maker {
     ) -> Body {
         let method = format_ident!("saturating_{}", spec.method);
         let operand = method_rhs(spec);
-        let value = self.clamped_to_domain(quote! { lhs.#method(#operand) });
+        let value = self.clamped_to_domain(quote! { __lhs.#method(#operand) });
         let zero = Int::NonNegative(0);
         let zero_free = rhs == Rhs::SameDomain
-            && !self.ctx.cfg.visible_value
+            && self.ctx.cfg.owns_value()
             && self.saturation.is_some_and(|hulls| {
                 return hulls.iter().all(|&(lo, hi)| zero < lo || hi < zero);
             });
@@ -341,7 +361,7 @@ impl Maker {
         if self.ctx.cfg.wide.panic_at.fallible() {
             return Body {
                 tokens: quote! {
-                    if rhs == 0 {
+                    if __rhs == 0 {
                         ::core::option::Option::None
                     }
                     else {
@@ -389,8 +409,9 @@ impl Maker {
     /// `spec` on the raw operands under `arithmetic`, panicking where that
     /// arithmetic does. rustc checks the raw and wrapping operators;
     /// `sequential` checks with its own `checked_*`, failing with
-    /// `Overflow`, except where a proof over `rhs` shows that check never
-    /// fails (`check_free`).
+    /// `DivisionByZero` on a zero divisor and `Overflow` otherwise
+    /// (`MIN / -1` included), except where a proof over `rhs` shows that
+    /// check never fails (`check_free`).
     fn panicking(
         &self,
         arithmetic: Arithmetic,
@@ -405,7 +426,24 @@ impl Maker {
         {
             return free;
         }
-        return fail_on_none(checked(spec), &self.message(Failure::Overflow));
+        let overflow = self.message(Failure::Overflow);
+        if !is_division(spec) {
+            return fail_on_none(checked(spec), &overflow);
+        }
+        let checked = checked(spec);
+        let zero = panic_with(&self.message(Failure::DivisionByZero));
+        let overflow = panic_with(&overflow);
+        return quote! {
+            match #checked {
+                ::core::option::Option::Some(__value) => __value,
+                ::core::option::Option::None if __rhs == 0 => {
+                    #zero
+                }
+                ::core::option::Option::None => {
+                    #overflow
+                }
+            }
+        };
     }
 
     /// Whether `slot`'s operator drops `sequential`'s check by a proof
@@ -447,24 +485,27 @@ impl Maker {
     }
 
     /// A proven `spec` (no overflow) in the form that tells LLVM so, under
-    /// `unsafe_code = allow`: `unchecked_add`/`sub`/`mul` (U3). Debug builds
-    /// test the fact first. `None` under `deny`, or for an operation
-    /// without such a form.
+    /// `unsafe_code = allow`: `unchecked_add`/`sub`/`mul` (U3). The proof
+    /// holds of valid operands only, so the wrapper must own its value field
+    /// (`Cfg::owns_value`). Debug builds test the fact first. `None` under
+    /// `deny`, for a visible field, or for an operation without such a
+    /// form.
     fn unproven(
         &self,
         spec: &OpSpec,
     ) -> Option<TokenStream> {
-        if !self.ctx.cfg.generates_unsafe(self.num) {
+        let cfg = &self.ctx.cfg;
+        if !cfg.generates_unsafe(self.num) || !cfg.owns_value() {
             return None;
         }
         let checked = format_ident!("{}", spec.checked.name());
-        let fact = quote! { lhs.#checked(rhs).is_some() };
+        let fact = quote! { __lhs.#checked(__rhs).is_some() };
         let form = match spec.op {
             Op::Add | Op::Sub | Op::Mul => {
                 let unchecked = format_ident!("unchecked_{}", spec.method);
                 let call = crate::zmachinery::zz_lib::unsafe_block(
                     self.target.ident.span(),
-                    quote! { lhs.#unchecked(rhs) },
+                    quote! { __lhs.#unchecked(__rhs) },
                 );
                 quote! {
                     // SAFETY: a proof (ADR 0005 E13) shows the result fits.
@@ -507,7 +548,7 @@ impl Maker {
         if division && level.fallible() {
             let value = some(computed(arithmetic, spec));
             let guarded = quote! {
-                if rhs == 0 {
+                if __rhs == 0 {
                     ::core::option::Option::None
                 }
                 else {
@@ -532,13 +573,13 @@ impl Maker {
         forward: bool,
     ) -> (TokenStream, bool) {
         let el = &self.el;
-        let start = self.storage.extract(quote! { start.0 });
+        let start = self.storage.extract(quote! { __start.0 });
         let step = quote! { <#el as ::core::iter::Step> };
         let checked = format_ident!("{}_checked", direction);
         return match self.ctx.cfg.profile.arithmetic() {
             Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
                 let overflowing = format_ident!("{}_overflowing", direction);
-                (quote! { #step::#overflowing(#start, count).0 }, false)
+                (quote! { #step::#overflowing(#start, __count).0 }, false)
             }
             Arithmetic::Saturating => {
                 let end = match forward {
@@ -546,19 +587,19 @@ impl Maker {
                     false => quote! { #el::MIN },
                 };
                 let tokens = self.clamped_to_domain(quote! {
-                    match #step::#checked(#start, count) {
-                        ::core::option::Option::Some(value) => value,
+                    match #step::#checked(#start, __count) {
+                        ::core::option::Option::Some(__value) => __value,
                         ::core::option::Option::None => #end,
                     }
                 });
                 (tokens, false)
             }
             Arithmetic::Primitive => {
-                (quote! { #step::#direction(#start, count) }, true)
+                (quote! { #step::#direction(#start, __count) }, true)
             }
             Arithmetic::Checked => {
                 let tokens = fail_on_none(
-                    quote! { #step::#checked(#start, count) },
+                    quote! { #step::#checked(#start, __count) },
                     &self.message(Failure::Overflow),
                 );
                 (tokens, true)
@@ -589,11 +630,11 @@ impl Maker {
             Panics::Never => value.clone(),
             Panics::RhsZero => {
                 let raw_fn = &self.ctx.raw_fn;
-                none_if(quote! { #raw_fn(rhs) == 0 })
+                none_if(quote! { #raw_fn(__rhs) == 0 })
             }
             Panics::AmountPastBits => {
                 let el = &self.el;
-                none_if(quote! { n >= #el::BITS })
+                none_if(quote! { __n >= #el::BITS })
             }
             Panics::Unchecked => {
                 unreachable!("an unchecked panic has no generated form")
@@ -617,9 +658,9 @@ pub(crate) fn is_division(spec: &OpSpec) -> bool {
 /// none.
 fn method_rhs(spec: &OpSpec) -> TokenStream {
     return match spec.kind {
-        OpKind::Shift => quote! { rhs as u32 },
+        OpKind::Shift => quote! { __rhs as ::core::primitive::u32 },
         OpKind::Unary => TokenStream::new(),
-        OpKind::Arith | OpKind::Bitwise => quote! { rhs },
+        OpKind::Arith | OpKind::Bitwise => quote! { __rhs },
     };
 }
 
@@ -627,8 +668,8 @@ fn method_rhs(spec: &OpSpec) -> TokenStream {
 pub(crate) fn raw_operator(spec: &OpSpec) -> TokenStream {
     let symbol = spec.token();
     return match spec.kind == OpKind::Unary {
-        true => quote! { #symbol lhs },
-        false => quote! { lhs #symbol rhs },
+        true => quote! { #symbol __lhs },
+        false => quote! { __lhs #symbol __rhs },
     };
 }
 
@@ -645,21 +686,21 @@ pub(crate) fn computed(
         Arithmetic::PrimitiveWrapping => {
             let method = format_ident!("wrapping_{}", spec.method);
             let rhs = method_rhs(spec);
-            quote! { lhs.#method(#rhs) }
+            quote! { __lhs.#method(#rhs) }
         }
         Arithmetic::Saturating => {
             let method = format_ident!("saturating_{}", spec.method);
             let rhs = method_rhs(spec);
-            quote! { lhs.#method(#rhs) }
+            quote! { __lhs.#method(#rhs) }
         }
         Arithmetic::WrapperWrapping => {
             let rhs = match spec.kind == OpKind::Shift {
-                true => quote! { rhs },
-                false => quote! { ::core::num::Wrapping(rhs) },
+                true => quote! { __rhs },
+                false => quote! { ::core::num::Wrapping(__rhs) },
             };
             quote! {
                 (
-                    ::core::num::Wrapping(lhs)
+                    ::core::num::Wrapping(__lhs)
                         #symbol #rhs
                 ).0
             }
@@ -688,10 +729,10 @@ pub(crate) fn arithmetic_panics(
 pub(crate) fn checked(spec: &OpSpec) -> TokenStream {
     let method = format_ident!("checked_{}", spec.method);
     let rhs = method_rhs(spec);
-    let call = quote! { lhs.#method(#rhs) };
+    let call = quote! { __lhs.#method(#rhs) };
     return match spec.kind == OpKind::Shift {
         true => quote! {
-            if rhs > u32::MAX as usize {
+            if __rhs > ::core::primitive::u32::MAX as ::core::primitive::usize {
                 ::core::option::Option::None
             }
             else {

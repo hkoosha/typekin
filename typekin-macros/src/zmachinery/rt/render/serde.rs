@@ -11,8 +11,6 @@ use crate::zmachinery::zz_lib::Named as _;
 use crate::zmachinery::zz_methods_bitflag::{
     SERDE_FLAG_EXPECTED,
     SERDE_FLAGS_EXPECTED,
-    SERDE_UNDECLARED_RAW,
-    SERDE_UNKNOWN_NAME,
     SerdeRepr,
 };
 
@@ -53,85 +51,85 @@ pub(crate) fn serde_module() -> TokenStream {
 /// A wrapper as its raw value, and a duration as its count.
 fn raw_fns() -> TokenStream {
     return quote! {
-        /// `value` as its raw value.
+        /// `__value` as its raw value.
         #[inline(always)]
-        pub fn serialize_raw<T, S>(
-            value: &T,
-            serializer: S,
-        ) -> ::core::result::Result<S::Ok, S::Error>
+        pub fn serialize_raw<__T, __S>(
+            __value: &__T,
+            __serializer: __S,
+        ) -> ::core::result::Result<__S::Ok, __S::Error>
         where
-            T: Typekin + ::core::marker::Copy,
-            T::Raw: ::serde::Serialize,
-            S: ::serde::Serializer,
+            __T: Typekin + ::core::marker::Copy,
+            __T::Raw: ::serde::Serialize,
+            __S: ::serde::Serializer,
         {
-            return ::serde::Serialize::serialize(&Typekin::raw(*value), serializer);
+            return ::serde::Serialize::serialize(&Typekin::raw(*__value), __serializer);
         }
 
         /// A raw value, validated through `try_construct`; a rejection is
         /// `FAILURE_VALUE` and the value.
         #[inline(always)]
-        pub fn deserialize_raw<'de, T, D>(
-            deserializer: D,
-        ) -> ::core::result::Result<T, D::Error>
+        pub fn deserialize_raw<'__de, __T, __D>(
+            __deserializer: __D,
+        ) -> ::core::result::Result<__T, __D::Error>
         where
-            T: Typekin,
-            T::Raw: ::serde::Deserialize<'de>
+            __T: Typekin,
+            __T::Raw: ::serde::Deserialize<'__de>
                 + ::core::marker::Copy
                 + ::core::fmt::Display,
-            D: ::serde::Deserializer<'de>,
+            __D: ::serde::Deserializer<'__de>,
         {
-            let value = <T::Raw as ::serde::Deserialize<'de>>::deserialize(deserializer)?;
-            return match T::try_construct(value) {
-                ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
+            let __value = <__T::Raw as ::serde::Deserialize<'__de>>::deserialize(__deserializer)?;
+            return match __T::try_construct(__value) {
+                ::core::result::Result::Ok(__it) => ::core::result::Result::Ok(__it),
                 ::core::result::Result::Err(_) => {
-                    ::core::result::Result::Err(rejected(T::FAILURE_VALUE, value))
+                    ::core::result::Result::Err(rejected(__T::FAILURE_VALUE, __value))
                 }
             };
         }
 
         /// A duration as its count.
         #[inline(always)]
-        pub fn serialize_count<T, S>(
-            value: &T,
-            serializer: S,
-        ) -> ::core::result::Result<S::Ok, S::Error>
+        pub fn serialize_count<__T, __S>(
+            __value: &__T,
+            __serializer: __S,
+        ) -> ::core::result::Result<__S::Ok, __S::Error>
         where
-            T: UnitDuration + ::core::marker::Copy,
-            S: ::serde::Serializer,
+            __T: UnitDuration + ::core::marker::Copy,
+            __S: ::serde::Serializer,
         {
-            return ::serde::Serializer::serialize_u64(serializer, UnitDuration::count(*value));
+            return ::serde::Serializer::serialize_u64(__serializer, UnitDuration::count(*__value));
         }
 
         /// A count, validated through `try_from_count`; a rejection is
         /// `FAILURE_VALUE` and the count.
         #[inline(always)]
-        pub fn deserialize_count<'de, T, D>(
-            deserializer: D,
-        ) -> ::core::result::Result<T, D::Error>
+        pub fn deserialize_count<'__de, __T, __D>(
+            __deserializer: __D,
+        ) -> ::core::result::Result<__T, __D::Error>
         where
-            T: UnitDuration,
-            D: ::serde::Deserializer<'de>,
+            __T: UnitDuration,
+            __D: ::serde::Deserializer<'__de>,
         {
-            let count = <u64 as ::serde::Deserialize<'de>>::deserialize(deserializer)?;
-            return match T::try_from_count(count) {
-                ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
+            let __count = <::core::primitive::u64 as ::serde::Deserialize<'__de>>::deserialize(__deserializer)?;
+            return match __T::try_from_count(__count) {
+                ::core::result::Result::Ok(__it) => ::core::result::Result::Ok(__it),
                 ::core::result::Result::Err(_) => {
-                    ::core::result::Result::Err(rejected(T::FAILURE_VALUE, count))
+                    ::core::result::Result::Err(rejected(__T::FAILURE_VALUE, __count))
                 }
             };
         }
 
         /// A rejection (ADR 0007): the static `message`, then `: ` and the
-        /// `context` read.
+        /// `__context` read.
         #[inline(always)]
-        fn rejected<E>(
-            message: &str,
-            context: impl ::core::fmt::Display,
-        ) -> E
+        fn rejected<__E>(
+            message: &::core::primitive::str,
+            __context: impl ::core::fmt::Display,
+        ) -> __E
         where
-            E: ::serde::de::Error,
+            __E: ::serde::de::Error,
         {
-            return E::custom(::core::format_args!("{}: {}", message, context));
+            return __E::custom(::core::format_args!("{}: {}", message, __context));
         }
     };
 }
@@ -140,17 +138,17 @@ fn raw_fns() -> TokenStream {
 /// which validates before it gives the `String` away.
 fn text_fns() -> TokenStream {
     return quote! {
-        /// `value` as `str`.
+        /// `__value` as `str`.
         #[inline(always)]
-        pub fn serialize_text<T, S>(
-            value: &T,
-            serializer: S,
-        ) -> ::core::result::Result<S::Ok, S::Error>
+        pub fn serialize_text<__T, __S>(
+            __value: &__T,
+            __serializer: __S,
+        ) -> ::core::result::Result<__S::Ok, __S::Error>
         where
-            T: Text,
-            S: ::serde::Serializer,
+            __T: Text,
+            __S: ::serde::Serializer,
         {
-            return ::serde::Serializer::serialize_str(serializer, Text::as_str(value));
+            return ::serde::Serializer::serialize_str(__serializer, Text::as_str(__value));
         }
     };
 }
@@ -159,90 +157,92 @@ fn text_fns() -> TokenStream {
 /// tuple of `N` bytes, or a byte string read) otherwise.
 fn hex_fns() -> TokenStream {
     let serialized = zz_hex_bytes::serialize_body(
-        &quote! { T::encode(&bytes) },
-        &quote! { text.as_ref() },
+        &quote! { __T::encode(&__bytes) },
+        &quote! { __text.as_ref() },
         &quote! { N },
-        &quote! { &bytes },
+        &quote! { &__bytes },
     );
     let visit_seq = zz_hex_bytes::visit_seq_body(&quote! { N });
-    let visit_bytes =
-        zz_hex_bytes::visit_bytes_body(&quote! { [u8; N] }, &quote! { E });
+    let visit_bytes = zz_hex_bytes::visit_bytes_body(
+        &quote! { [::core::primitive::u8; N] },
+        &quote! { __E },
+    );
     return quote! {
-        /// `value` as its hex digits, or a tuple of its bytes.
+        /// `__value` as its hex digits, or a tuple of its bytes.
         #[inline(always)]
-        pub fn serialize_hex<const N: usize, T, S>(
-            value: &T,
-            serializer: S,
-        ) -> ::core::result::Result<S::Ok, S::Error>
+        pub fn serialize_hex<const N: ::core::primitive::usize, __T, __S>(
+            __value: &__T,
+            __serializer: __S,
+        ) -> ::core::result::Result<__S::Ok, __S::Error>
         where
-            T: HexBytes<N> + ::core::marker::Copy,
-            S: ::serde::Serializer,
+            __T: HexBytes<N> + ::core::marker::Copy,
+            __S: ::serde::Serializer,
         {
-            let bytes = Typekin::raw(*value);
+            let __bytes = Typekin::raw(*__value);
             #serialized
         }
 
         /// Hex digits of either case, or `N` bytes, validated through
         /// `try_construct`.
         #[inline(always)]
-        pub fn deserialize_hex<'de, const N: usize, T, D>(
-            deserializer: D,
-        ) -> ::core::result::Result<T, D::Error>
+        pub fn deserialize_hex<'__de, const N: ::core::primitive::usize, __T, __D>(
+            __deserializer: __D,
+        ) -> ::core::result::Result<__T, __D::Error>
         where
-            T: HexBytes<N>,
-            D: ::serde::Deserializer<'de>,
+            __T: HexBytes<N>,
+            __D: ::serde::Deserializer<'__de>,
         {
-            if ::serde::Deserializer::is_human_readable(&deserializer) {
+            if ::serde::Deserializer::is_human_readable(&__deserializer) {
                 return ::serde::Deserializer::deserialize_str(
-                    deserializer,
-                    HexVisitor::<N, T>(::core::marker::PhantomData),
+                    __deserializer,
+                    HexVisitor::<N, __T>(::core::marker::PhantomData),
                 );
             }
             return ::serde::Deserializer::deserialize_tuple(
-                deserializer,
+                __deserializer,
                 N,
-                BytesVisitor::<N, T>(::core::marker::PhantomData),
+                BytesVisitor::<N, __T>(::core::marker::PhantomData),
             );
         }
 
         /// Reads the hex text, either case.
-        struct HexVisitor<const N: usize, T>(::core::marker::PhantomData<T>);
+        struct HexVisitor<const N: ::core::primitive::usize, __T>(::core::marker::PhantomData<__T>);
 
-        impl<'de, const N: usize, T: HexBytes<N>> ::serde::de::Visitor<'de> for HexVisitor<N, T> {
-            type Value = T;
+        impl<'__de, const N: ::core::primitive::usize, __T: HexBytes<N>> ::serde::de::Visitor<'__de> for HexVisitor<N, __T> {
+            type Value = __T;
 
             #[inline(always)]
             fn expecting(
                 &self,
-                formatter: &mut ::core::fmt::Formatter<'_>,
+                __formatter: &mut ::core::fmt::Formatter<'_>,
             ) -> ::core::fmt::Result {
-                return formatter.write_fmt(::core::format_args!("{} hex digits", 2 * N));
+                return __formatter.write_fmt(::core::format_args!("{} hex digits", 2 * N));
             }
 
             #[inline(always)]
-            fn visit_str<E>(
+            fn visit_str<__E>(
                 self,
-                text: &str,
-            ) -> ::core::result::Result<T, E>
+                __text: &::core::primitive::str,
+            ) -> ::core::result::Result<__T, __E>
             where
-                E: ::serde::de::Error,
+                __E: ::serde::de::Error,
             {
-                let bytes = match T::decode(text) {
-                    ::core::result::Result::Ok(bytes) => bytes,
-                    ::core::result::Result::Err(hex::Rejection::Length(count)) => {
-                        return ::core::result::Result::Err(rejected(T::FAILURE_SYNTAX, count));
+                let __bytes = match __T::decode(__text) {
+                    ::core::result::Result::Ok(__bytes) => __bytes,
+                    ::core::result::Result::Err(hex::Rejection::Length(__count)) => {
+                        return ::core::result::Result::Err(rejected(__T::FAILURE_SYNTAX, __count));
                     }
-                    ::core::result::Result::Err(hex::Rejection::Digit(character)) => {
+                    ::core::result::Result::Err(hex::Rejection::Digit(__character)) => {
                         return ::core::result::Result::Err(rejected(
-                            T::FAILURE_HEX_DIGIT,
-                            character,
+                            __T::FAILURE_HEX_DIGIT,
+                            __character.escape_debug(),
                         ));
                     }
                 };
-                return match T::try_construct(bytes) {
-                    ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
+                return match __T::try_construct(__bytes) {
+                    ::core::result::Result::Ok(__it) => ::core::result::Result::Ok(__it),
                     ::core::result::Result::Err(_) => {
-                        ::core::result::Result::Err(rejected(T::FAILURE_VALUE, text))
+                        ::core::result::Result::Err(rejected(__T::FAILURE_VALUE, __text))
                     }
                 };
             }
@@ -250,37 +250,37 @@ fn hex_fns() -> TokenStream {
 
         /// Reads `N` bytes: a tuple, as `[u8; N]` writes itself, or a byte
         /// string.
-        struct BytesVisitor<const N: usize, T>(::core::marker::PhantomData<T>);
+        struct BytesVisitor<const N: ::core::primitive::usize, __T>(::core::marker::PhantomData<__T>);
 
-        impl<'de, const N: usize, T: HexBytes<N>> ::serde::de::Visitor<'de> for BytesVisitor<N, T> {
-            type Value = T;
+        impl<'__de, const N: ::core::primitive::usize, __T: HexBytes<N>> ::serde::de::Visitor<'__de> for BytesVisitor<N, __T> {
+            type Value = __T;
 
             #[inline(always)]
             fn expecting(
                 &self,
-                formatter: &mut ::core::fmt::Formatter<'_>,
+                __formatter: &mut ::core::fmt::Formatter<'_>,
             ) -> ::core::fmt::Result {
-                return formatter.write_fmt(::core::format_args!("{} bytes", N));
+                return __formatter.write_fmt(::core::format_args!("{} bytes", N));
             }
 
             #[inline(always)]
-            fn visit_seq<A>(
+            fn visit_seq<__A>(
                 self,
-                mut sequence: A,
-            ) -> ::core::result::Result<T, A::Error>
+                mut __sequence: __A,
+            ) -> ::core::result::Result<__T, __A::Error>
             where
-                A: ::serde::de::SeqAccess<'de>,
+                __A: ::serde::de::SeqAccess<'__de>,
             {
                 #visit_seq
             }
 
             #[inline(always)]
-            fn visit_bytes<E>(
+            fn visit_bytes<__E>(
                 self,
-                value: &[u8],
-            ) -> ::core::result::Result<T, E>
+                __value: &[::core::primitive::u8],
+            ) -> ::core::result::Result<__T, __E>
             where
-                E: ::serde::de::Error,
+                __E: ::serde::de::Error,
             {
                 #visit_bytes
             }
@@ -289,16 +289,16 @@ fn hex_fns() -> TokenStream {
         /// Validates bytes read without text; a rejection appends them as
         /// hex.
         #[inline(always)]
-        fn admit<const N: usize, T, E>(bytes: [u8; N]) -> ::core::result::Result<T, E>
+        fn __admit<const N: ::core::primitive::usize, __T, __E>(__bytes: [::core::primitive::u8; N]) -> ::core::result::Result<__T, __E>
         where
-            T: HexBytes<N>,
-            E: ::serde::de::Error,
+            __T: HexBytes<N>,
+            __E: ::serde::de::Error,
         {
-            return match T::try_construct(bytes) {
-                ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
+            return match __T::try_construct(__bytes) {
+                ::core::result::Result::Ok(__it) => ::core::result::Result::Ok(__it),
                 ::core::result::Result::Err(_) => ::core::result::Result::Err(rejected(
-                    T::FAILURE_VALUE,
-                    hex::HexText(T::encode(&bytes)),
+                    __T::FAILURE_VALUE,
+                    hex::HexText(__T::encode(&__bytes)),
                 )),
             };
         }
@@ -309,13 +309,13 @@ fn hex_fns() -> TokenStream {
 /// hexadecimal bits or its bits.
 fn flag_fns() -> TokenStream {
     let int = quote! { crate::num::Int };
-    let raw = quote! { <F::Value as Typekin>::Raw };
+    let raw = quote! { <__F::Value as Typekin>::Raw };
     let variants = SerdeRepr::items()
         .map(SerdeRepr::variant)
         .collect::<Vec<_>>();
     let names = SerdeRepr::items().map(|it| {
         let variant = it.variant();
-        let names = it.names(quote! { human_readable });
+        let names = it.names(quote! { __human_readable });
         return quote! { Self::#variant => #names, };
     });
     return quote! {
@@ -339,7 +339,7 @@ fn flag_fns() -> TokenStream {
             /// or not.
             #[must_use]
             #[inline(always)]
-            pub const fn names(self, human_readable: bool) -> bool {
+            pub const fn names(self, __human_readable: ::core::primitive::bool) -> ::core::primitive::bool {
                 return match self {
                     #(#names)*
                 };
@@ -348,87 +348,85 @@ fn flag_fns() -> TokenStream {
 
         /// A flag as its name or its raw value.
         #[inline(always)]
-        pub fn serialize_flag<F, S>(
-            flag: &F,
-            serializer: S,
+        pub fn serialize_flag<__F, __S>(
+            __flag: &__F,
+            __serializer: __S,
             repr: FlagRepr,
-        ) -> ::core::result::Result<S::Ok, S::Error>
+        ) -> ::core::result::Result<__S::Ok, __S::Error>
         where
-            F: FlagEnum,
+            __F: FlagEnum,
             #raw: ::serde::Serialize,
-            S: ::serde::Serializer,
+            __S: ::serde::Serializer,
         {
-            if repr.names(::serde::Serializer::is_human_readable(&serializer)) {
-                return ::serde::Serializer::serialize_str(serializer, flag.name());
+            if repr.names(::serde::Serializer::is_human_readable(&__serializer)) {
+                return ::serde::Serializer::serialize_str(__serializer, __flag.name());
             }
-            return ::serde::Serialize::serialize(&flag.raw(), serializer);
+            return ::serde::Serialize::serialize(&__flag.raw(), __serializer);
         }
 
         /// A flag by its name, or a raw value that is a flag's.
         #[inline(always)]
-        pub fn deserialize_flag<'de, F, D>(
-            deserializer: D,
+        pub fn deserialize_flag<'__de, __F, __D>(
+            __deserializer: __D,
             repr: FlagRepr,
-        ) -> ::core::result::Result<F, D::Error>
+        ) -> ::core::result::Result<__F, __D::Error>
         where
-            F: FlagEnum,
-            #raw: ::serde::Deserialize<'de> + ::core::fmt::Display,
-            D: ::serde::Deserializer<'de>,
+            __F: FlagEnum,
+            #raw: ::serde::Deserialize<'__de> + ::core::fmt::Display,
+            __D: ::serde::Deserializer<'__de>,
         {
-            if repr.names(::serde::Deserializer::is_human_readable(&deserializer)) {
+            if repr.names(::serde::Deserializer::is_human_readable(&__deserializer)) {
                 return ::serde::Deserializer::deserialize_str(
-                    deserializer,
-                    FlagVisitor::<F>(::core::marker::PhantomData),
+                    __deserializer,
+                    FlagVisitor::<__F>(::core::marker::PhantomData),
                 );
             }
-            let bits = <#raw as ::serde::Deserialize<'de>>::deserialize(deserializer)?;
-            for flag in F::items() {
-                if #int::is_zero(#int::bit_xor(flag.raw(), bits)) {
-                    return ::core::result::Result::Ok(*flag);
+            let __bits = <#raw as ::serde::Deserialize<'__de>>::deserialize(__deserializer)?;
+            for __flag in __F::items() {
+                if #int::is_zero(#int::bit_xor(__flag.raw(), __bits)) {
+                    return ::core::result::Result::Ok(*__flag);
                 }
             }
-            return ::core::result::Result::Err(<D::Error as ::serde::de::Error>::custom(
-                ::core::format_args!(#SERDE_UNDECLARED_RAW, bits),
-            ));
+            return ::core::result::Result::Err(rejected(__F::FAILURE_FLAG_VALUE, __bits));
         }
 
         /// A value as its names and hexadecimal bits, or its bits.
         #[inline(always)]
-        pub fn serialize_flags<V, S>(
-            value: &V,
-            serializer: S,
+        pub fn serialize_flags<V, __S>(
+            __value: &V,
+            __serializer: __S,
             repr: FlagRepr,
-        ) -> ::core::result::Result<S::Ok, S::Error>
+        ) -> ::core::result::Result<__S::Ok, __S::Error>
         where
             V: FlagSet,
             V::Raw: ::serde::Serialize,
-            S: ::serde::Serializer,
+            __S: ::serde::Serializer,
         {
-            if repr.names(::serde::Serializer::is_human_readable(&serializer)) {
-                return ::serde::Serializer::collect_str(serializer, &FlagText(*value));
+            if repr.names(::serde::Serializer::is_human_readable(&__serializer)) {
+                return ::serde::Serializer::collect_str(__serializer, &FlagText(*__value));
             }
-            return ::serde::Serialize::serialize(&value.bits(), serializer);
+            return ::serde::Serialize::serialize(&__value.bits(), __serializer);
         }
 
         /// A value by its names and hexadecimal bits, or its bits,
         /// validated through `try_construct`.
         #[inline(always)]
-        pub fn deserialize_flags<'de, V, D>(
-            deserializer: D,
+        pub fn deserialize_flags<'__de, V, __D>(
+            __deserializer: __D,
             repr: FlagRepr,
-        ) -> ::core::result::Result<V, D::Error>
+        ) -> ::core::result::Result<V, __D::Error>
         where
             V: FlagSet,
-            V::Raw: ::serde::Deserialize<'de> + ::core::fmt::Display,
-            D: ::serde::Deserializer<'de>,
+            V::Raw: ::serde::Deserialize<'__de> + ::core::fmt::Display,
+            __D: ::serde::Deserializer<'__de>,
         {
-            if repr.names(::serde::Deserializer::is_human_readable(&deserializer)) {
+            if repr.names(::serde::Deserializer::is_human_readable(&__deserializer)) {
                 return ::serde::Deserializer::deserialize_str(
-                    deserializer,
+                    __deserializer,
                     FlagsVisitor::<V>(::core::marker::PhantomData),
                 );
             }
-            return deserialize_raw(deserializer);
+            return deserialize_raw(__deserializer);
         }
 
         /// A value's names and bits, as `flags::format` writes them.
@@ -438,39 +436,39 @@ fn flag_fns() -> TokenStream {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut ::core::fmt::Formatter<'_>,
+                __formatter: &mut ::core::fmt::Formatter<'_>,
             ) -> ::core::fmt::Result {
-                return flags::format::<V::Flag>(self.0.bits(), formatter);
+                return flags::format::<V::Flag>(self.0.bits(), __formatter);
             }
         }
 
         /// Reads a flag by name.
-        struct FlagVisitor<F>(::core::marker::PhantomData<F>);
+        struct FlagVisitor<__F>(::core::marker::PhantomData<__F>);
 
-        impl<'de, F: FlagEnum> ::serde::de::Visitor<'de> for FlagVisitor<F> {
-            type Value = F;
+        impl<'__de, __F: FlagEnum> ::serde::de::Visitor<'__de> for FlagVisitor<__F> {
+            type Value = __F;
 
             #[inline(always)]
             fn expecting(
                 &self,
-                formatter: &mut ::core::fmt::Formatter<'_>,
+                __formatter: &mut ::core::fmt::Formatter<'_>,
             ) -> ::core::fmt::Result {
-                return formatter.write_str(#SERDE_FLAG_EXPECTED);
+                return __formatter.write_str(#SERDE_FLAG_EXPECTED);
             }
 
             #[inline(always)]
-            fn visit_str<E>(
+            fn visit_str<__E>(
                 self,
-                value: &str,
-            ) -> ::core::result::Result<F, E>
+                __value: &::core::primitive::str,
+            ) -> ::core::result::Result<__F, __E>
             where
-                E: ::serde::de::Error,
+                __E: ::serde::de::Error,
             {
-                return match F::from_name(value) {
-                    ::core::option::Option::Some(flag) => ::core::result::Result::Ok(flag),
-                    ::core::option::Option::None => ::core::result::Result::Err(E::custom(
-                        ::core::format_args!(#SERDE_UNKNOWN_NAME, value),
-                    )),
+                return match __F::from_name(__value) {
+                    ::core::option::Option::Some(__flag) => ::core::result::Result::Ok(__flag),
+                    ::core::option::Option::None => {
+                        ::core::result::Result::Err(rejected(__F::FAILURE_FLAG_NAME, __value))
+                    }
                 };
             }
         }
@@ -478,38 +476,38 @@ fn flag_fns() -> TokenStream {
         /// Reads a value by names and hexadecimal bits.
         struct FlagsVisitor<V>(::core::marker::PhantomData<V>);
 
-        impl<'de, V: FlagSet> ::serde::de::Visitor<'de> for FlagsVisitor<V> {
+        impl<'__de, V: FlagSet> ::serde::de::Visitor<'__de> for FlagsVisitor<V> {
             type Value = V;
 
             #[inline(always)]
             fn expecting(
                 &self,
-                formatter: &mut ::core::fmt::Formatter<'_>,
+                __formatter: &mut ::core::fmt::Formatter<'_>,
             ) -> ::core::fmt::Result {
-                return formatter.write_str(
+                return __formatter.write_str(
                     #SERDE_FLAGS_EXPECTED,
                 );
             }
 
             #[inline(always)]
-            fn visit_str<E>(
+            fn visit_str<__E>(
                 self,
-                source: &str,
-            ) -> ::core::result::Result<V, E>
+                __source: &::core::primitive::str,
+            ) -> ::core::result::Result<V, __E>
             where
-                E: ::serde::de::Error,
+                __E: ::serde::de::Error,
             {
-                let source = source.trim();
-                let bits = match flags::parse::<V::Flag>(source) {
-                    ::core::result::Result::Ok(bits) => bits,
-                    ::core::result::Result::Err(rejection) => {
-                        return ::core::result::Result::Err(rejected(rejection.message(), source));
+                let __source = __source.trim();
+                let __bits = match flags::parse::<V::Flag>(__source) {
+                    ::core::result::Result::Ok(__bits) => __bits,
+                    ::core::result::Result::Err(_) => {
+                        return ::core::result::Result::Err(rejected(V::FAILURE_SYNTAX, __source));
                     }
                 };
-                return match V::try_construct(bits) {
-                    ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
+                return match V::try_construct(__bits) {
+                    ::core::result::Result::Ok(__it) => ::core::result::Result::Ok(__it),
                     ::core::result::Result::Err(_) => {
-                        ::core::result::Result::Err(rejected(V::FAILURE_VALUE, source))
+                        ::core::result::Result::Err(rejected(V::FAILURE_VALUE, __source))
                     }
                 };
             }

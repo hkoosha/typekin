@@ -64,7 +64,6 @@ mod tests {
         assert!(config.is_ok(), "{input}");
         let expansion = ekran_with(
             format_ident!("Point"),
-            format_ident!("u32"),
             Box::new(config.unwrap()),
             StoragePlan::primitive(N::U032),
             &syn::Visibility::Inherited,
@@ -310,7 +309,8 @@ mod tests {
         let expansion = item_expansion(input, "struct Big(usize);").to_string();
         let narrow = "# [cfg (any (target_pointer_width = \"16\" , \
             target_pointer_width = \"32\"))] # [doc = \" The largest valid \
-            value.\"] pub const MAX : Self = Self (usize :: MAX) ;";
+            value.\"] pub const MAX : Self = Self (:: core :: primitive :: \
+            usize :: MAX) ;";
         let wide = "# [cfg (target_pointer_width = \"64\")] # [doc = \" The \
             largest valid value.\"] pub const MAX : Self = Self \
             (4294967296) ;";
@@ -341,14 +341,29 @@ mod tests {
     }
 
     #[test]
-    fn rewritten_storage_requires_a_private_field() {
-        let input = "domain = 1..";
+    fn inferred_non_zero_storage_requires_a_private_field() {
+        let input = "domain = 1..=5";
+        let source = "pub struct A(pub u8);";
+        let error = item_error(input, source);
+
+        assert_eq!(
+            error,
+            "the domain excludes zero, so the value is stored as `NonZero`, \
+            which needs a private tuple field; make the field private, or \
+            keep the primitive with `without = non_zero`",
+        );
+    }
+
+    #[test]
+    fn requested_non_zero_storage_requires_a_private_field() {
+        let input = "with = non_zero";
         let source = "struct Code(pub u8);";
         let error = item_error(input, source);
 
         assert_eq!(
             error,
-            "integral storage can only rewrite a private tuple field",
+            "`with = non_zero` stores the value as `NonZero`, which needs a \
+            private tuple field",
         );
     }
 
@@ -564,14 +579,15 @@ mod tests {
 
         assert!(
             expansion.contains(
-                "# [cfg (target_pointer_width = \"64\")] let coded = raw . \
-                wrapping_sub (65535) ;"
+                "# [cfg (target_pointer_width = \"64\")] let __coded = __raw \
+                . wrapping_sub (65535) ;"
             ),
             "{expansion}",
         );
         assert!(
             expansion.contains(
-                "# [cfg (target_pointer_width = \"32\")] let coded = ! raw ;"
+                "# [cfg (target_pointer_width = \"32\")] let __coded = ! \
+                __raw ;"
             ),
             "{expansion}",
         );
@@ -680,7 +696,8 @@ mod tests {
 
         assert_eq!(
             error,
-            "integral storage can only rewrite a private tuple field",
+            "the `wrapping` profile stores the value in `Wrapping`, which \
+            needs a private tuple field",
         );
     }
 
@@ -1176,7 +1193,7 @@ mod tests {
         let expansion = expansion_of(input);
 
         assert!(
-            expansion.contains("Wrapping (lhs) + :: core :: num :: Wrapping"),
+            expansion.contains("Wrapping (__lhs) + :: core :: num :: Wrapping"),
             "{input}: {expansion}"
         );
     }
@@ -1187,7 +1204,7 @@ mod tests {
         let expansion = expansion_of(input);
 
         assert!(
-            expansion.contains("lhs . wrapping_add (rhs)"),
+            expansion.contains("__lhs . wrapping_add (__rhs)"),
             "{input}: {expansion}"
         );
     }
@@ -1358,28 +1375,141 @@ mod tests {
 
     #[test]
     fn rejects_ord_without_partial_ord() {
-        let input = "without = partial_ord";
+        let input = "with = ord, without = partial_ord";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
         assert_eq!(error.to_string(), "`ord` needs `partial_ord`; remove both");
         assert_eq!(
             error.span().start().column,
-            input.find("partial_ord").unwrap(),
+            input.find("ord").unwrap(),
             "{input}",
         );
     }
 
     #[test]
     fn rejects_eq_without_partial_eq() {
-        let input = "without = partial_eq";
+        let input = "with = eq, without = partial_eq";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
         assert_eq!(error.to_string(), "`eq` needs `partial_eq`; remove both");
         assert_eq!(
             error.span().start().column,
-            input.find("partial_eq").unwrap(),
+            input.find("eq").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_ord_without_eq() {
+        let input = "with = ord, without = eq";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(error.to_string(), "`ord` needs `eq`; remove both");
+        assert_eq!(
+            error.span().start().column,
+            input.find("ord").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_counter_profile_that_a_circular_one_clears() {
+        let input = "profile = [counter, circular]";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "the counter API steps through a linear order, which circular \
+            profiles lack; remove this profile or the circular one",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("counter").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_repeated_profile() {
+        let input = "profile = [checked, sequential, checked]";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(error.to_string(), "duplicated profile");
+        assert_eq!(
+            error.span().start().column,
+            input.rfind("checked").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_repeated_friend() {
+        let input = "friend = [_(Source) -> Within, _(Source) -> Rescale]";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(error.to_string(), "duplicated friend");
+        assert_eq!(
+            error.span().start().column,
+            input.rfind("Source").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_friend_without_capabilities() {
+        let input = "friend = convert(Source) -> []";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "a friend without capabilities generates nothing; declare `-> \
+            Make` or another capability, or remove the friend",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("Source").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_self_produce_of_another_type() {
+        let input = "produce = Self(_) -> u8";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "`Self(_)` outputs the wrapper, so its target is `Self`; name a \
+            conversion for another type: `conversion(_) -> Type`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("u8").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_bit_access_on_a_signed_type() {
+        let input = "with = bit_access";
+        let source = "struct Signed(i16);";
+        let error = item_failure(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "bit_access splits an unsigned value into parts; i16 is signed",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("bit_access").unwrap(),
             "{input}",
         );
     }
@@ -2156,6 +2286,23 @@ mod tests {
         );
     }
 
+    #[test]
+    fn primitive_left_rejects_a_primitive_without_rel_at_the_flag() {
+        let input = "profile = sequential, with = primitive_left";
+        let error = item_failure(input, "struct Ticket(u16);");
+
+        assert_eq!(
+            error.to_string(),
+            "primitive_left needs `u16` to compare with the wrapper; declare \
+            `_(u16) -> Rel`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("primitive_left").unwrap(),
+            "{input}",
+        );
+    }
+
     /// The error of expanding `source` under `input`, span included.
     fn item_failure(
         input: &str,
@@ -2469,7 +2616,11 @@ mod storage_type {
         let config = "konst = none, profile = wrapping {}";
         let storage = storage_of(config, "struct Sequence(u8);");
 
-        assert_eq!(storage, ":: core :: num :: Wrapping < u8 >", "{config}");
+        assert_eq!(
+            storage,
+            ":: core :: num :: Wrapping < :: core :: primitive :: u8 >",
+            "{config}"
+        );
     }
 
     #[test]
@@ -2489,7 +2640,11 @@ mod storage_type {
         let config = "konst = none, profile = [wrapping, point], produce = u8";
         let storage = storage_of(config, "struct Point(u8);");
 
-        assert_eq!(storage, ":: core :: num :: Wrapping < u8 >", "{config}");
+        assert_eq!(
+            storage,
+            ":: core :: num :: Wrapping < :: core :: primitive :: u8 >",
+            "{config}"
+        );
     }
 
     #[test]
@@ -2497,7 +2652,11 @@ mod storage_type {
         let config = "konst = none, profile = [circular {}, wrapping {}]";
         let storage = storage_of(config, "struct Sequence(u8);");
 
-        assert_eq!(storage, ":: core :: num :: Wrapping < u8 >", "{config}");
+        assert_eq!(
+            storage,
+            ":: core :: num :: Wrapping < :: core :: primitive :: u8 >",
+            "{config}"
+        );
     }
 
     #[test]
@@ -2681,6 +2840,66 @@ mod item_attributes {
         assert_eq!(
             error, "typekin types do not support `#[serde]`",
             "{source}",
+        );
+    }
+}
+
+/// Primitive friends without a conversion cast with `as`: only `Make` may
+/// narrow, and only where it can report the values that do not fit.
+#[cfg(test)]
+mod primitive_friends {
+    use crate::integral::cfg::Cfg;
+    use crate::integral::maker::ekran;
+
+    fn error(
+        config: &str,
+        source: &str,
+    ) -> String {
+        let config = syn::parse_str::<Cfg>(config);
+        assert!(config.is_ok(), "{source}");
+        let item = syn::parse_str::<syn::ItemStruct>(source);
+        assert!(item.is_ok(), "{source}");
+        let expansion = ekran(Box::new(config.unwrap()), item.unwrap());
+        assert!(expansion.is_err(), "{source}");
+        return expansion.unwrap_err().to_string();
+    }
+
+    #[test]
+    fn rejects_a_lossy_relation_friend() {
+        let config = "domain = ..=10, friend = _(u16) -> [Rel, Math]";
+        let error = error(config, "struct A(u8);");
+
+        assert_eq!(
+            error,
+            "u16 -> u8 is lossy; primitive `Rel` friends must convert exactly",
+            "{config}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_friend_lossy_at_one_pointer_width() {
+        let config = "friend = _(u64) -> Math";
+        let error = error(config, "struct A(usize);");
+
+        assert_eq!(
+            error,
+            "u64 -> usize is lossy at 16-bit pointer width; primitive `Math` \
+            friends must convert exactly",
+            "{config}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_narrowing_friend_without_an_invalid_variant() {
+        let config =
+            "profile = checked, error = AError, friend = _(u64) -> Make";
+        let error = error(config, "struct A(u8);");
+
+        assert_eq!(
+            error,
+            "`u64` may not fit `u8`, and without validation `error = AError` \
+            has no `Invalid` variant to report it",
+            "{config}",
         );
     }
 }

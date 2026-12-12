@@ -241,6 +241,31 @@ mod forwards {
     }
 
     #[test]
+    fn unvalidated_integer_keeps_forwards_returning_values() {
+        let value = Tally::make(0x81);
+        let max = Tally::make(u8::MAX);
+        let one = Tally::make(1);
+        let bytes = [0x81];
+
+        assert_eq!(value.wrapping_add(max).raw(), 0x80, "{value:?}");
+        assert_eq!(value.rotate_left(1).raw(), 0x03, "{value:?}");
+        assert_eq!(value.swap_bytes().raw(), 0x81, "{value:?}");
+        assert_eq!(max.saturating_add(one).raw(), u8::MAX, "{max:?}");
+        assert_eq!(Tally::from_be_bytes(bytes).raw(), 0x81, "{bytes:?}");
+    }
+
+    #[test]
+    fn unvalidated_float_keeps_forwards_returning_values() {
+        let value = Drift::make(-2.5);
+        let sign = Drift::make(1.0);
+        let bits = 2.5f64.to_bits();
+
+        assert_eq!(value.abs().raw(), 2.5, "{value:?}");
+        assert_eq!(value.copysign(sign).raw(), 2.5, "{value:?}");
+        assert_eq!(Drift::from_bits(bits).raw(), 2.5, "{bits}");
+    }
+
+    #[test]
     fn non_failing_forwards_stay() {
         let half = Share::try_make(0.5).unwrap();
 
@@ -288,6 +313,18 @@ mod folds {
 
         assert_eq!(product.map(Share::raw), Ok(0.25));
         assert_eq!(empty.map(Share::raw), Ok(0.0));
+    }
+
+    #[test]
+    fn empty_sum_is_positive_zero() {
+        let empty: [PositiveShare; 0] = [];
+
+        let sum: Result<PositiveShare, Option<f64>> = empty.into_iter().sum();
+
+        assert!(sum.is_ok(), "{sum:?}");
+        let sum = sum.unwrap().raw();
+        assert!(sum.is_sign_positive(), "{sum}");
+        assert_eq!(sum, 0.0);
     }
 
     #[test]

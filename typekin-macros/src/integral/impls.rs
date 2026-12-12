@@ -6,7 +6,9 @@ use quote::{
     format_ident,
     quote,
 };
+use syn::ext::IdentExt as _;
 use syn::parse_quote;
+use syn::spanned::Spanned as _;
 
 use crate::integral::cfg::{
     Translation,
@@ -31,7 +33,8 @@ use crate::zmachinery::rt::base::{
 };
 use crate::zmachinery::zz_friend::{
     Capability,
-    Friend,
+    assert_copy,
+    primitive,
 };
 use crate::zmachinery::zz_lib::{
     Check,
@@ -107,10 +110,10 @@ impl Maker {
             .iter()
             .filter(|friend| friend.has(Capability::Rel))
             .map(|friend| {
-                let friend_ty = friend.ty.path();
+                let friend_ty = friend.ty_tokens();
                 let rhs_ty =
                     self.target.external_type(&parse_quote! { #friend_ty });
-                let raw = quote! { <#rhs_ty as #seal>::#conversion(*rhs) };
+                let raw = quote! { <#rhs_ty as #seal>::#conversion(*__rhs) };
                 return self.impl_trait_with(
                     is_konst,
                     &[],
@@ -157,8 +160,8 @@ impl Maker {
 
         let el = &self.el;
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Iterator]);
-        let start = self.storage.extract(quote! { start.0 });
-        let end = self.storage.extract(quote! { end.0 });
+        let start = self.storage.extract(quote! { __start.0 });
+        let end = self.storage.extract(quote! { __end.0 });
         let (Some(forward), Some(backward)) = (
             self.step_direction(true, hulls.as_ref()),
             self.step_direction(false, hulls.as_ref()),
@@ -173,9 +176,9 @@ impl Maker {
             quote! {
                 #[inline(always)]
                 fn steps_between(
-                    start: &Self,
-                    end: &Self,
-                ) -> (usize, ::core::option::Option<usize>) {
+                    __start: &Self,
+                    __end: &Self,
+                ) -> (::core::primitive::usize, ::core::option::Option<::core::primitive::usize>) {
                     return <#el as ::core::iter::Step>::steps_between(
                         &#start,
                         &#end,
@@ -215,8 +218,11 @@ impl Maker {
             forward,
         });
         let fixed_translation = translate(fixed.fails, panic_at, true)?;
-        let fixed_constructed =
-            self.constructed(fixed.fails, fixed_translation, quote! { value });
+        let fixed_constructed = self.constructed(
+            fixed.fails,
+            fixed_translation,
+            quote! { __value },
+        );
         let track = |panics| FnAttrs::of(panics, Output::Unmarked).track_caller;
         let fixed_track_caller = track(self.form_panics(
             fixed.panics,
@@ -233,7 +239,7 @@ impl Maker {
                 };
                 let stepped = stepped.tokens;
                 let valid = self.construction(
-                    quote! { value },
+                    quote! { __value },
                     Check::Validate,
                     OnInvalid::None,
                 );
@@ -244,24 +250,24 @@ impl Maker {
                             #end
                         }
                         else {
-                            value
+                            __value
                         }
                     },
                 );
                 let built = self.construction_paired(
-                    quote! { raw },
-                    quote! { overflowed || raw != value },
+                    quote! { __raw },
+                    quote! { overflowed || __raw != __value },
                 );
                 let checked_body = quote! {
-                    let ::core::option::Option::Some(value) = #stepped
+                    let ::core::option::Option::Some(__value) = #stepped
                     else {
                         return ::core::option::Option::None;
                     };
                     #valid
                 };
                 let overflowing_body = quote! {
-                    let (value, overflowed) = #wrapped;
-                    let raw = #clamped;
+                    let (__value, overflowed) = #wrapped;
+                    let __raw = #clamped;
                     #built
                 };
                 let panics = self.form_panics(false, true, Translation::Pass);
@@ -272,7 +278,7 @@ impl Maker {
                 let constructed = self.constructed(
                     stepped.fails,
                     translation,
-                    quote! { value },
+                    quote! { __value },
                 );
                 let panics = self.form_panics(
                     stepped.panics,
@@ -283,7 +289,7 @@ impl Maker {
                 let wrapped = wrapped.tokens;
                 let checked_body = quote! {
                     return match #stepped {
-                        ::core::option::Option::Some(value) => {
+                        ::core::option::Option::Some(__value) => {
                             ::core::option::Option::Some(#constructed)
                         }
                         ::core::option::Option::None => {
@@ -292,7 +298,7 @@ impl Maker {
                     };
                 };
                 let overflowing_body = quote! {
-                    let (value, overflowed) = #wrapped;
+                    let (__value, overflowed) = #wrapped;
                     return (#constructed, overflowed);
                 };
                 (checked_body, overflowing_body, track(panics))
@@ -304,8 +310,8 @@ impl Maker {
             #[inline(always)]
             #track_caller
             fn #checked(
-                start: Self,
-                count: usize,
+                __start: Self,
+                __count: ::core::primitive::usize,
             ) -> ::core::option::Option<Self> {
                 #checked_body
             }
@@ -313,19 +319,19 @@ impl Maker {
             #[inline(always)]
             #track_caller
             fn #overflowing(
-                start: Self,
-                count: usize,
-            ) -> (Self, bool) {
+                __start: Self,
+                __count: ::core::primitive::usize,
+            ) -> (Self, ::core::primitive::bool) {
                 #overflowing_body
             }
 
             #[inline(always)]
             #fixed_track_caller
             fn #plain(
-                start: Self,
-                count: usize,
+                __start: Self,
+                __count: ::core::primitive::usize,
             ) -> Self {
-                let value = #fixed;
+                let __value = #fixed;
                 return #fixed_constructed;
             }
         });
@@ -377,9 +383,9 @@ impl Maker {
             Some(rt) => {
                 let parse = rt.item("parse");
                 quote! {
-                    return match #parse::<Self>(source) {
-                        ::core::option::Option::Some(it) => {
-                            ::core::result::Result::Ok(it)
+                    return match #parse::<Self>(__source) {
+                        ::core::option::Option::Some(__it) => {
+                            ::core::result::Result::Ok(__it)
                         }
                         ::core::option::Option::None => {
                             ::core::result::Result::Err(#error)
@@ -389,14 +395,14 @@ impl Maker {
             }
             None => {
                 let result = self.construction(
-                    quote! { value },
+                    quote! { __value },
                     Check::Validate,
                     OnInvalid::Err(error.clone()),
                 );
                 quote! {
-                    let value =
-                        match <#el as ::core::str::FromStr>::from_str(source) {
-                            ::core::result::Result::Ok(value) => value,
+                    let __value =
+                        match <#el as ::core::str::FromStr>::from_str(__source) {
+                            ::core::result::Result::Ok(__value) => __value,
                             ::core::result::Result::Err(_) => {
                                 return ::core::result::Result::Err(#error);
                             }
@@ -416,7 +422,7 @@ impl Maker {
                 #[inline(always)]
                 #track_caller
                 fn from_str(
-                    source: &str,
+                    __source: &::core::primitive::str,
                 ) -> ::core::result::Result<Self, Self::Err> {
                     #body
                 }
@@ -434,40 +440,40 @@ impl Maker {
 
         let el = &self.el;
         let raw_fn = &self.ctx.raw_fn;
-        let serializer = self.target.fresh_ident("S");
-        let deserializer = self.target.fresh_ident("D");
-        let de = self.target.fresh_lifetime("de");
+        let serializer = format_ident!("__S");
+        let deserializer = format_ident!("__D");
+        let de = syn::Lifetime::new("'__de", proc_macro2::Span::call_site());
         let (serialized, deserialized) = match self.ctx.cfg.rt.as_ref() {
             Some(rt) => {
                 let serde = rt.item("serde");
                 (
-                    quote! { return #serde::serialize_raw(self, serializer); },
-                    quote! { return #serde::deserialize_raw(deserializer); },
+                    quote! { return #serde::serialize_raw(self, __serializer); },
+                    quote! { return #serde::deserialize_raw(__deserializer); },
                 )
             }
             None => {
                 let head = self.ctx.messages.head(Failure::Value);
                 let result = self.construction(
-                    quote! { value },
+                    quote! { __value },
                     Check::Validate,
                     OnInvalid::Err(quote! {
                         <#deserializer::Error as ::serde::de::Error>::custom(
-                            ::core::format_args!("{}{}", #head, value),
+                            ::core::format_args!("{}{}", #head, __value),
                         )
                     }),
                 );
                 (
                     quote! {
-                        let value = #raw_fn(*self);
+                        let __value = #raw_fn(*self);
                         return <#el as ::serde::Serialize>::serialize(
-                            &value,
-                            serializer,
+                            &__value,
+                            __serializer,
                         );
                     },
                     quote! {
-                        let value =
+                        let __value =
                             <#el as ::serde::Deserialize<#de>>::deserialize(
-                                deserializer,
+                                __deserializer,
                             )?;
 
                         #result
@@ -479,7 +485,7 @@ impl Maker {
             #[inline(always)]
             fn serialize<#serializer>(
                 &self,
-                serializer: #serializer,
+                __serializer: #serializer,
             ) -> ::core::result::Result<#serializer::Ok, #serializer::Error>
             where
                 #serializer: ::serde::Serializer,
@@ -500,7 +506,7 @@ impl Maker {
             #[inline(always)]
             #track_caller
             fn deserialize<#deserializer>(
-                deserializer: #deserializer,
+                __deserializer: #deserializer,
             ) -> ::core::result::Result<Self, #deserializer::Error>
             where
                 #deserializer: ::serde::Deserializer<#de>,
@@ -560,7 +566,7 @@ impl Maker {
         return self
             .cast_targets(safe)
             .map(|(it, cfg)| {
-                let target = format_ident!("{}", it.name());
+                let target = it;
                 let (path, body) = match safe {
                     true => {
                         let conv = self.ctx.names.get(IntegralName::Into(it));
@@ -614,16 +620,16 @@ impl Maker {
         }
 
         let self_raw = &self.ctx.self_raw;
-        let name = self.target.ident.to_string();
+        let name = self.target.ident.unraw().to_string();
         return self.impl_trait(
             false,
             quote! { ::core::fmt::Debug },
             quote! {
                 fn fmt(
                     &self,
-                    f: &mut ::core::fmt::Formatter<'_>,
+                    __f: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return f
+                    return __f
                         .debug_tuple(#name)
                         .field(&#self_raw)
                         .finish();
@@ -647,7 +653,7 @@ impl Maker {
         let (body, track_caller) = match or_panic {
             true => (
                 self.construction(
-                    quote! { it },
+                    quote! { __it },
                     Check::Validate,
                     OnInvalid::Panic(self.message(Failure::Default)),
                 ),
@@ -655,7 +661,7 @@ impl Maker {
                     .track_caller,
             ),
             false => {
-                let constructed = self.construct_self(quote! { it });
+                let constructed = self.construct_self(quote! { __it });
                 (quote! { return #constructed; }, self.track_write())
             }
         };
@@ -666,7 +672,7 @@ impl Maker {
                 #[inline(always)]
                 #track_caller
                 fn default() -> Self {
-                    let it = <#el as ::core::default::Default>::default();
+                    let __it = <#el as ::core::default::Default>::default();
                     #body
                 }
             },
@@ -706,7 +712,7 @@ impl Maker {
             quote! {
                 #[inline(always)]
                 #track_caller
-                fn construct(it: #el) -> Self {
+                fn construct(__it: #el) -> Self {
                     #body
                 }
             },
@@ -775,7 +781,6 @@ impl Maker {
                     && !self.num.can_safe_cast_to(target, width);
             })?;
             let name = format_ident!("try_into_{}", target.name());
-            let target = format_ident!("{}", target.name());
             return Some(quote! {
                 #cfg
                 #[inline(always)]
@@ -838,7 +843,7 @@ impl Maker {
         }
 
         let self_raw = &self.ctx.self_raw;
-        let hasher = self.target.fresh_ident("H");
+        let hasher = format_ident!("__H");
         // Equal floats hash alike: `-0.0 + 0.0` is `+0.0`. The addition is
         // left out when the domain admits at most one zero.
         let hashed = match self.num {
@@ -861,12 +866,12 @@ impl Maker {
                 #[inline(always)]
                 fn hash<#hasher>(
                     &self,
-                    state: &mut #hasher,
+                    __state: &mut #hasher,
                 )
                 where
                     #hasher: ::core::hash::Hasher,
                 {
-                    return ::core::hash::Hash::hash(&#hashed, state);
+                    return ::core::hash::Hash::hash(&#hashed, __state);
                 }
             },
         );
@@ -901,15 +906,15 @@ impl Maker {
         ]);
         let body = match self.num {
             Num::Int(_) => quote! {
-                return self.partial_cmp(that).unwrap();
+                return self.partial_cmp(__that).unwrap();
             },
             // NaN-free: no panic path, const on every konst mode.
             Num::Float(_) => {
                 let raw_fn = &self.ctx.raw_fn;
                 let compared = Self::float_cmp();
                 quote! {
-                    let lhs = #raw_fn(*self);
-                    let rhs = #raw_fn(*that);
+                    let __lhs = #raw_fn(*self);
+                    let __rhs = #raw_fn(*__that);
                     #compared
                 }
             }
@@ -919,16 +924,30 @@ impl Maker {
             quote! { ::core::cmp::Ord },
             quote! {
                 #[inline(always)]
-                fn cmp(&self, that: &Self) -> ::core::cmp::Ordering {
+                fn cmp(&self, __that: &Self) -> ::core::cmp::Ordering {
                     #body
                 }
             },
         );
     }
 
+    /// The layout assertions, and the `Copy` of each declared `Rel` friend
+    /// at its declaration (a primitive always has it, and the wrapper
+    /// compares with itself only where it has it).
     pub(crate) fn make_assertions(&self) -> TokenStream {
         let ty = &self.ctx.ty;
-        let assertions = self.storage.layout_assertions(quote! { #ty });
+        let mut assertions = self.storage.layout_assertions(quote! { #ty });
+        for friend in &self.ctx.cfg.friends {
+            let path = friend.ty.path();
+            if friend.has(Capability::Rel)
+                && primitive(path).is_none()
+                && !self.target.is_target(path)
+            {
+                let friend_ty =
+                    self.target.external_type(&parse_quote! { #path });
+                assertions.extend(assert_copy(&friend_ty, path.span()));
+            }
+        }
         if !self.target.has_generics() {
             return assertions;
         }
@@ -1029,19 +1048,19 @@ impl Maker {
             Some(dispatch) => {
                 let checked = format_ident!("{}", operator.checked.name());
                 let amount =
-                    (operator.kind == OpKind::Shift).then(|| quote! { rhs });
+                    (operator.kind == OpKind::Shift).then(|| quote! { __rhs });
                 quote! { return #dispatch::#checked(self, #amount); }
             }
             None => {
                 let result = self.checked_result(slot, &body, false);
                 quote! {
-                    let lhs = #raw_fn(self);
+                    let __lhs = #raw_fn(self);
                     #result
                 }
             }
         };
-        let parameter =
-            (operator.kind == OpKind::Shift).then(|| quote! { rhs: usize, });
+        let parameter = (operator.kind == OpKind::Shift)
+            .then(|| quote! { __rhs: ::core::primitive::usize, });
         let konst = Konst::konst(is_konst);
         let doc = self.proof_doc(
             self.ctx.cfg.validation.has_validation() && !body.fails,
@@ -1102,19 +1121,19 @@ impl Maker {
                     true => self.target.qualify_path(&constructor),
                     false => quote! { #constructor },
                 };
-                quote! { #constructor(value) }
+                quote! { #constructor(__value) }
             }
             false => {
                 let output =
                     self.output_of(slot, external, false, Translation::Pass);
                 let produced =
-                    output.produce(quote! { value }, &self.no_result());
+                    output.produce(quote! { __value }, &self.no_result());
                 quote! { ::core::option::Option::Some(#produced) }
             }
         };
         return quote! {
             return match #value {
-                ::core::option::Option::Some(value) => #produced,
+                ::core::option::Option::Some(__value) => #produced,
                 ::core::option::Option::None => ::core::option::Option::None,
             };
         };
@@ -1241,7 +1260,7 @@ impl Maker {
         let method = format_ident!("{}", operator.method);
         let raw_fn = &self.ctx.raw_fn;
         let tokens = &body.tokens;
-        let amount = (operator.kind == OpKind::Shift).then(|| quote! { rhs });
+        let amount = (operator.kind == OpKind::Shift).then(|| quote! { __rhs });
         let dispatch = self.rt_per_wrapper(operator, slot);
         let result = match (dispatch, slot.produce.is_self()) {
             (Some(dispatch), _) => quote! {
@@ -1251,11 +1270,11 @@ impl Maker {
                 let constructed = self.constructed(
                     body.fails,
                     form.translation,
-                    quote! { value },
+                    quote! { __value },
                 );
                 quote! {
-                    let lhs = #raw_fn(self);
-                    let value = #tokens;
+                    let __lhs = #raw_fn(self);
+                    let __value = #tokens;
                     return #constructed;
                 }
             }
@@ -1263,15 +1282,15 @@ impl Maker {
                 let produced =
                     output.produce(tokens.clone(), &self.no_result());
                 quote! {
-                    let lhs = #raw_fn(self);
+                    let __lhs = #raw_fn(self);
                     return #produced;
                 }
             }
         };
         let (path, parameter) = match operator.kind == OpKind::Shift {
             true => (
-                quote! { ::core::ops::#trait_name<usize> },
-                quote! { rhs: usize, },
+                quote! { ::core::ops::#trait_name<::core::primitive::usize> },
+                quote! { __rhs: ::core::primitive::usize, },
             ),
             false => (quote! { ::core::ops::#trait_name }, TokenStream::new()),
         };
@@ -1313,14 +1332,14 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         let tokens = &body.tokens;
         let constructed =
-            self.constructed(body.fails, form.translation, quote! { value });
+            self.constructed(body.fails, form.translation, quote! { __value });
         let assignment = match self.rt_per_wrapper(operator, slot) {
             Some(dispatch) => quote! {
-                *self = #dispatch::#operation(*self, rhs);
+                *self = #dispatch::#operation(*self, __rhs);
             },
             None => quote! {
-                let lhs = #raw_fn(*self);
-                let value = #tokens;
+                let __lhs = #raw_fn(*self);
+                let __value = #tokens;
                 *self = #constructed;
             },
         };
@@ -1329,14 +1348,14 @@ impl Maker {
             FnAttrs::of(form.panics, Output::Unmarked);
         return self.impl_trait(
             is_konst,
-            quote! { ::core::ops::#trait_name<usize> },
+            quote! { ::core::ops::#trait_name<::core::primitive::usize> },
             quote! {
                 #doc
                 #[inline(always)]
                 #track_caller
                 fn #method(
                     &mut self,
-                    rhs: usize,
+                    __rhs: ::core::primitive::usize,
                 ) {
                     #assignment
                 }
@@ -1367,10 +1386,10 @@ impl Maker {
                     #[inline(always)]
                     fn fmt(
                         &self,
-                        f: &mut ::core::fmt::Formatter<'_>,
+                        __f: &mut ::core::fmt::Formatter<'_>,
                     ) -> ::core::fmt::Result {
-                        let raw = #raw_fn(*self);
-                        return ::core::fmt::#format::fmt(&raw, f);
+                        let __raw = #raw_fn(*self);
+                        return ::core::fmt::#format::fmt(&__raw, __f);
                     }
                 },
             ));
@@ -1400,11 +1419,11 @@ impl Maker {
                     #[inline(always)]
                     fn eq(
                         &self,
-                        rhs: &#rhs_ty,
-                    ) -> bool {
-                        let lhs = #raw_fn(*self);
-                        let rhs = #raw;
-                        return lhs == rhs;
+                        __rhs: &#rhs_ty,
+                    ) -> ::core::primitive::bool {
+                        let __lhs = #raw_fn(*self);
+                        let __rhs = #raw;
+                        return __lhs == __rhs;
                     }
                 };
             },
@@ -1440,7 +1459,7 @@ impl Maker {
                         Self::partial_ord_body(
                             &quote! { Self },
                             &lhs,
-                            &quote! { #raw_fn(*rhs) },
+                            &quote! { #raw_fn(*__rhs) },
                         ),
                     );
                 });
@@ -1472,8 +1491,8 @@ impl Maker {
                 #[inline(always)]
                 fn #method(
                     &self,
-                    rhs: &#rhs,
-                ) -> bool {
+                    __rhs: &#rhs,
+                ) -> ::core::primitive::bool {
                     return #lhs #symbol #rhs_raw;
                 }
             };
@@ -1483,34 +1502,28 @@ impl Maker {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &#rhs,
+                __rhs: &#rhs,
             ) -> ::core::option::Option<::core::cmp::Ordering> {
-                let lhs = #lhs;
-                let rhs = #rhs_raw;
-                return ::core::cmp::PartialOrd::partial_cmp(&lhs, &rhs);
+                let __lhs = #lhs;
+                let __rhs = #rhs_raw;
+                return ::core::cmp::PartialOrd::partial_cmp(&__lhs, &__rhs);
             }
 
             #comparisons
         };
     }
 
-    /// `PartialEq<Ty>` and `PartialOrd<Ty>` for the primitive, wherever the
-    /// wrapper compares with it (its `Rel` friend): `len > limit` beside
-    /// `limit < len`. The orphan rule allows them because the wrapper is
-    /// local; they follow the wrapper's own comparison flags and constness.
+    /// `PartialEq<Ty>` and `PartialOrd<Ty>` for the primitive under
+    /// `primitive_left`, which needs the primitive as a `Rel` friend
+    /// (`Maker::fix_friendship`): `len > limit` beside `limit < len`. The
+    /// orphan rule allows them because the wrapper is local; they follow
+    /// the wrapper's own comparison flags and constness.
     pub(crate) fn make_primitive_comparisons(&self) -> TokenStream {
-        let el = &self.el;
-        let compares = self
-            .ctx
-            .cfg
-            .friends
-            .get(&Friend::from(el))
-            .is_some_and(|it| it.has(Capability::Rel));
-        if !compares {
+        let flags = &self.ctx.cfg.flags;
+        if !flags.has(IntegralFlag::PrimitiveLeft) {
             return TokenStream::new();
         }
 
-        let flags = &self.ctx.cfg.flags;
         let ty = &self.ctx.ty;
         // `Self` is the primitive in these impls.
         let raw_fn = self.target.qualify_path(&self.ctx.raw_fn);
@@ -1526,9 +1539,9 @@ impl Maker {
                     #[inline(always)]
                     fn eq(
                         &self,
-                        rhs: &#ty,
-                    ) -> bool {
-                        return *self == #raw_fn(*rhs);
+                        __rhs: &#ty,
+                    ) -> ::core::primitive::bool {
+                        return *self == #raw_fn(*__rhs);
                     }
                 },
             );
@@ -1544,7 +1557,7 @@ impl Maker {
                 Self::partial_ord_body(
                     ty,
                     &quote! { *self },
-                    &quote! { #raw_fn(*rhs) },
+                    &quote! { #raw_fn(*__rhs) },
                 ),
             );
         });

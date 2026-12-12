@@ -51,16 +51,21 @@ where its values are checked, by the typekin type's own validation.
 - **Diagnostics** (at the marker or the conversion):
 
   - a primitive friend: "a primitive friend's domain is its whole type; remove `typekin`";
-  - an explicit conversion: "a `typekin` friend converts through the source's raw value; write `_(Source)`". The friend
-    converts as `_` does: an integral source through its lossless `Into` of the target's raw type, which exists only
-    where every source value fits (ADR 0018); a text source through `into_inner`;
+  - an explicit conversion: "a `typekin` friend converts through the source's raw value; write `_(Source)`". An integral
+    source converts through its own raw value (`raw()`, after `via`'s `Into`), never its `Into`, which a user `From`
+    could make anything; the value is cast to the target's raw type only after `make` and `try_make` test that it fits,
+    failing as an invalid value otherwise, so a truncated value is never what gets validated. A friend that also
+    compares or computes (`Rel`, `Math`, `Bit`) must convert exactly: `__TYPEKIN_IMPLIED_{n}` fails to evaluate where
+    the source can hold a value outside the target's raw type (`Wide -> Narrow is lossy: value outside u8: 256`), and a
+    generic target evaluates it in the conversion. A text source converts through `into_inner`;
   - `Within` beside it: "`Within` already reads the friend's domain; remove `typekin`";
   - a friend without `Make`: "`typekin` changes how `Make` constructs; give the friend `Make`, `Math` or `Bit`";
   - the target itself: "a type always admits its own values; remove `typekin`".
 
 - **A source must publish its domain.** Every typekin integer type publishes its `WITHIN_*` items and every text type
   its `TEXT_*` items (ADR 0026, ADR 0030); an integral target's friend without them (no typekin type, or a float
-  wrapper) fails to compile at the marker (`no associated item named WITHIN_…`).
+  wrapper) fails to compile at the marker (`no associated item named WITHIN_…`, and `no method named raw` where it has
+  no `raw()`).
 
 ### Integral: per-conjunct implication
 
@@ -69,7 +74,9 @@ where its values are checked, by the typekin type's own validation.
   `__TYPEKIN_IMPLIED_{n}: &[bool]`, one entry per check, per pointer width where the checks differ (ADR 0003): whether
   every value the source can hold passes that check.
   - From an 8-bit source's published table (ADR 0026), exactly, for every check that is const-callable (callbacks
-    included when the validation is `const`).
+    included when the validation is `const`), in validation's order: each conjunct on every value the target's raw type
+    holds (the range test rejects the others first), each callback only on values every conjunct and every earlier
+    callback passed, so a callback never sees a value validation would not hand it.
   - Otherwise from the source's published form against each conjunct's form, with the shared `Within` subset check (ADR
     0026); callbacks stay checked. A source whose form is opaque (callbacks, lenses) gets nothing beyond its table.
   - Non-generic targets force the constants during `cargo check`, as `Within` proofs are.
@@ -194,7 +201,9 @@ where its values are checked, by the typekin type's own validation.
 - Tests: `test_within.rs` (`typekin_friends`: a friend `1..4` into `1..10 & !{3}` rejects 3, a transmuted friend value
   200 passes unchecked, without the marker it panics, `Bit` implies a validating `Make`, `try_of` skips the same checks;
   `typekin_text_friends`; `via_friends`: construction, `Rel`, a generic target, a primitive `via` type, a bitflag value,
-  `typekin` via), `test_panic_at.rs` (`via` friends keep `of` under `checked`), `t_integral_within.rs`
-  (`typekin_diagnostics`, `via`), one rejection each in `t_bitflag.rs`, `t_friendship.rs`, `t_text.rs`, and
-  `t_duration.rs`, the compile-fail cases `TYPEKIN_FRIEND_UNPUBLISHED` and `WITHIN_VIA_OUTSIDE_DOMAIN`, and the assembly
-  case `typekin friend implied` with `unmarked typekin friend` as its negative control (ADR 0040).
+  `typekin` via; `typekin_raw_values`: the raw value and never a user `Into`, with and without `via`, a wider source's
+  value that does not fit is rejected; `table_tiers`: a 128-bit target, a callback indexing a table), `test_panic_at.rs`
+  (`via` friends keep `of` under `checked`), `t_integral_within.rs` (`typekin_diagnostics`, `via`), one rejection each
+  in `t_bitflag.rs`, `t_friendship.rs`, `t_text.rs`, and `t_duration.rs`, the compile-fail cases
+  `TYPEKIN_FRIEND_UNPUBLISHED`, `TYPEKIN_FRIEND_LOSSY`, and `WITHIN_VIA_OUTSIDE_DOMAIN`, and the assembly case
+  `typekin friend implied` with `unmarked typekin friend` as its negative control (ADR 0040).

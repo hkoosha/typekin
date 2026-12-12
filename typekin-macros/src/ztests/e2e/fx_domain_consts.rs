@@ -36,8 +36,12 @@ pub struct Visible(pub u8);
 #[typekin::counter(domain = 5..)]
 pub(crate) struct Ticket(u64);
 
-#[typekin::nominal(domain = 1..=1023)]
+/// `nominal` publishes no domain constants unless asked to.
+#[typekin::nominal(domain = 1..=1023, with = domain_consts)]
 pub(crate) struct Port(u16);
+
+#[typekin::nominal(domain = 1..=1023)]
+pub(crate) struct Socket(u16);
 
 #[typekin::integral(domain = 1..=10, without = domain_consts)]
 pub(crate) struct Quiet(u8);

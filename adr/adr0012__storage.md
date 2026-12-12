@@ -81,9 +81,10 @@ bitflag's nested `integral = [..]`. Floats take only `default` (`storage = enum 
 - **`enum`, `narrow`, `niche`, `pattern`**: that storage, or an error at the key naming what it lacks
   (`enum storage needs a hull of at most 4096 values`, `narrow storage needs a private value field`, …).
 
-**Rewritten storage owns the field.** Enum, narrow, niche and pattern storage need a private field and no `Wrapping`
-storage (`Cfg::owns_field`). They hold no raw value to lend, so `AsRef<raw>` is off beside them, and an explicit
-`with = as_ref` is an error, automatic enum storage included:
+**Rewritten storage owns the field.** Enum, narrow, niche and pattern storage need a value field the wrapper owns
+(`Cfg::owns_value`: private, hidden, declared by typekin) and no `Wrapping` storage (`Cfg::owns_field`). They hold no
+raw value to lend, so `AsRef<raw>` is off beside them, and an explicit `with = as_ref` is an error, automatic enum
+storage included:
 
 ``` text
 as_ref cannot borrow the raw value of enum storage; use `storage = default` to keep the primitive

@@ -63,6 +63,12 @@ pub(crate) const RUNTIME_FAILURES: &[RuntimeFailure] = &[
             `Ticket: arithmetic overflow`.",
     },
     RuntimeFailure {
+        failure: Failure::DivisionByZero,
+        name: "FAILURE_DIVISION_BY_ZERO",
+        doc: "Checked division had a zero divisor (`/` and `%` of \
+            `sequential`): `Ticket: division by zero`.",
+    },
+    RuntimeFailure {
         failure: Failure::Syntax,
         name: "FAILURE_SYNTAX",
         doc: "A text did not have the type's form (Serde of `bytes`): \
@@ -210,7 +216,7 @@ impl DomainConsts {
         );
         return quote! {
             /// The domain, as written.
-            pub const #domain: &'static str = #text;
+            pub const #domain: &'static ::core::primitive::str = #text;
             #bounds
         };
     }
@@ -256,7 +262,7 @@ impl Rt {
             .map(|row| {
                 let name = format_ident!("{}", row.name);
                 let literal = messages.panic(row.failure);
-                return quote! { const #name: &'static str = #literal; };
+                return quote! { const #name: &'static ::core::primitive::str = #literal; };
             })
             .collect();
     }
@@ -284,7 +290,7 @@ impl Rt {
             #[inline(always)]
             #track_caller
             fn try_construct(
-                it: #raw,
+                __it: #raw,
             ) -> ::core::result::Result<Self, #error> {
                 #try_construct
             }
@@ -318,7 +324,7 @@ impl Rt {
             &format_ident!("MAX"),
         );
         let items = quote! {
-            const DOMAIN: &'static str = #text;
+            const DOMAIN: &'static ::core::primitive::str = #text;
             #bounds
         };
         let implementation = header(self.item("Bounded"), items);

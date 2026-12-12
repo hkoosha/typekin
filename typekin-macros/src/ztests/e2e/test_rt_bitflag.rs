@@ -200,10 +200,18 @@ mod text {
     }
 
     #[test]
-    fn serde_reports_the_runtime_rejection() {
+    fn serde_reports_text_that_is_no_names_and_bits() {
         assert_de_tokens_error::<Readable<SmallValue>>(
             &[Token::Str("A | C")],
-            "unknown flag name: A | C",
+            "SmallValue: text not Small names and hex bits: A | C",
+        );
+    }
+
+    #[test]
+    fn serde_reports_an_unknown_name_for_the_enum() {
+        assert_de_tokens_error::<Readable<Small>>(
+            &[Token::Str("C")],
+            "Small: unknown flag name: C",
         );
     }
 

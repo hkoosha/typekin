@@ -123,6 +123,18 @@ pub(crate) struct ProducedRaw(u8);
 #[typekin::float(konst = none, profile = checked, domain = 0.0..=1.0)]
 pub(crate) struct Share(f64);
 
+/// `+0.0` but not `-0.0`: an empty sum must be `Ok(+0.0)`.
+#[typekin::float(
+    konst = none,
+    profile = checked,
+    domain = is_sign_positive & 0.0..=1.0,
+)]
+pub(crate) struct PositiveShare(f64);
+
+/// Unvalidated: no forward returning `Self` can fail.
+#[typekin::float(konst = none, profile = checked)]
+pub(crate) struct Drift(f64);
+
 #[typekin::integral(konst = nightly, profile = checked, domain = 1..=100)]
 pub(crate) struct ConstScore(u8);
 

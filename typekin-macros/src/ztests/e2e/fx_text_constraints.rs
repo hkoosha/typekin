@@ -144,6 +144,45 @@ pub(crate) struct Hue(String);
 )]
 pub(crate) struct Tint(String);
 
+/// A source whose field code outside it can write: it publishes every
+/// length and character.
+#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+pub(crate) struct OpenWord(pub String);
+
+/// A literal-domain source whose field code outside it can write: it
+/// publishes no literal domain.
+#[typekin::text(domain = {"red", "green"})]
+pub(crate) struct OpenHue(pub String);
+
+/// Would imply a private `OpenWord`'s or `OpenHue`'s constraints.
+#[typekin::text(
+    len = 1..=64,
+    chars = [ascii_lowercase, ' '],
+    friend = [typekin _(OpenWord) -> Make, typekin _(OpenHue) -> Make],
+)]
+pub(crate) struct Sentence(String);
+
+/// Would imply a private `OpenHue`'s domain.
+#[typekin::text(
+    domain = {"red", "green", "blue"},
+    friend = typekin _(OpenHue) -> Make,
+)]
+pub(crate) struct Paint(String);
+
+/// An `OpenWord` whose field was written outside its constraints.
+pub(crate) fn written_word(text: &str) -> OpenWord {
+    let mut word = OpenWord::try_from_str("hello").unwrap();
+    word.0 = String::from(text);
+    return word;
+}
+
+/// An `OpenHue` whose field was written outside its domain.
+pub(crate) fn written_hue(text: &str) -> OpenHue {
+    let mut hue = OpenHue::try_from_str("red").unwrap();
+    hue.0 = String::from(text);
+    return hue;
+}
+
 /// A `Word` outside its constraints, as `unsafe` code may build one.
 pub(crate) fn word_outside(text: &str) -> Word {
     // SAFETY: `Word` is a transparent `String`; the value breaks only its

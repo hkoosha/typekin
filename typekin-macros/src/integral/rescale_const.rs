@@ -12,7 +12,11 @@
 // `::core` paths, no `use`, no edition-specific syntax, `__typekin`-prefixed
 // items (the generated scope is the caller's module when
 // unhidden, `HideIn::Off`), `pub(crate)` for typekin's own use of the module (the
-// emitted copy drops it), and stable `const fn` throughout.
+// emitted copy drops it), and stable `const fn` throughout. The generated
+// scope sees the caller's items, so every parameter and local is
+// `__`-prefixed (a caller's `const lo` would turn a binding into a pattern)
+// and every primitive is written `::core::primitive::u128` (a caller's
+// `type u128 = u8;` would replace it).
 //
 // Values are two's-complement bits in a `u128` (`value as u128` for every
 // primitive integer), so one implementation covers every integer type up
@@ -25,7 +29,7 @@
 pub(crate) enum __TypekinRescaleHull {
     // Every value from the least member to the greatest is a member: the
     // least member's bits and the span to the greatest.
-    Interval(u128, u128),
+    Interval(::core::primitive::u128, ::core::primitive::u128),
     // The source publishes no form, and its reason instead.
     Opaque,
     // A value between the least and the greatest member is missing.
@@ -45,171 +49,184 @@ pub(crate) enum __TypekinRescaleRound {
 }
 
 // The two's-complement bits of a sign-magnitude value.
-pub(crate) const fn __typekin_rescale_bits(value: (bool, u128)) -> u128 {
-    if value.0 {
-        return 0u128.wrapping_sub(value.1);
+pub(crate) const fn __typekin_rescale_bits(
+    __value: (::core::primitive::bool, ::core::primitive::u128)
+) -> ::core::primitive::u128 {
+    if __value.0 {
+        return 0u128.wrapping_sub(__value.1);
     }
-    return value.1;
+    return __value.1;
 }
 
-// `left < right` for sign-magnitude values; zero is never negative.
+// `__left < __right` for sign-magnitude values; zero is never negative.
 const fn __typekin_rescale_less(
-    left: (bool, u128),
-    right: (bool, u128),
-) -> bool {
-    return match (left.0, right.0) {
+    __left: (::core::primitive::bool, ::core::primitive::u128),
+    __right: (::core::primitive::bool, ::core::primitive::u128),
+) -> ::core::primitive::bool {
+    return match (__left.0, __right.0) {
         (true, false) => true,
         (false, true) => false,
-        (false, false) => left.1 < right.1,
-        (true, true) => left.1 > right.1,
+        (false, false) => __left.1 < __right.1,
+        (true, true) => __left.1 > __right.1,
     };
 }
 
 // A piece of a published form: `(residue, lo_negative, lo, hi_negative,
 // hi)`.
-pub(crate) type __TypekinRescalePiece = (u128, bool, u128, bool, u128);
+pub(crate) type __TypekinRescalePiece = (
+    ::core::primitive::u128,
+    ::core::primitive::bool,
+    ::core::primitive::u128,
+    ::core::primitive::bool,
+    ::core::primitive::u128,
+);
 
 // The hull of a form (`(modulus, pieces)`, its pieces disjoint and ending
 // in members) when its members are one interval: the pieces then hold
 // exactly `span + 1` members.
 pub(crate) const fn __typekin_rescale_hull(
-    form: ::core::option::Option<(u128, &[__TypekinRescalePiece])>
+    __form: ::core::option::Option<(
+        ::core::primitive::u128,
+        &[__TypekinRescalePiece],
+    )>
 ) -> __TypekinRescaleHull {
-    let (modulus, pieces) = match form {
-        ::core::option::Option::Some(it) => it,
+    let (__modulus, __pieces) = match __form {
+        ::core::option::Option::Some(__it) => __it,
         ::core::option::Option::None => {
             return __TypekinRescaleHull::Opaque;
         }
     };
-    if pieces.is_empty() {
+    if __pieces.is_empty() {
         return __TypekinRescaleHull::Point;
     }
-    let mut least = (pieces[0].1, pieces[0].2);
-    let mut greatest = (pieces[0].3, pieces[0].4);
+    let mut __least = (__pieces[0].1, __pieces[0].2);
+    let mut __greatest = (__pieces[0].3, __pieces[0].4);
     // The members counted so far, less one.
-    let mut steps = 0u128;
-    let mut index = 0;
-    while index < pieces.len() {
-        let lo = (pieces[index].1, pieces[index].2);
-        let hi = (pieces[index].3, pieces[index].4);
-        if __typekin_rescale_less(lo, least) {
-            least = lo;
+    let mut __steps = 0u128;
+    let mut __index = 0;
+    while __index < __pieces.len() {
+        let __lo = (__pieces[__index].1, __pieces[__index].2);
+        let __hi = (__pieces[__index].3, __pieces[__index].4);
+        if __typekin_rescale_less(__lo, __least) {
+            __least = __lo;
         }
-        if __typekin_rescale_less(greatest, hi) {
-            greatest = hi;
+        if __typekin_rescale_less(__greatest, __hi) {
+            __greatest = __hi;
         }
-        let gap =
-            __typekin_rescale_bits(hi).wrapping_sub(__typekin_rescale_bits(lo));
-        let piece = match index {
-            0 => gap / modulus,
-            _ => gap / modulus + 1,
+        let __gap = __typekin_rescale_bits(__hi)
+            .wrapping_sub(__typekin_rescale_bits(__lo));
+        let __piece = match __index {
+            0 => __gap / __modulus,
+            _ => __gap / __modulus + 1,
         };
-        steps = match steps.checked_add(piece) {
-            ::core::option::Option::Some(it) => it,
+        __steps = match __steps.checked_add(__piece) {
+            ::core::option::Option::Some(__it) => __it,
             ::core::option::Option::None => return __TypekinRescaleHull::Holes,
         };
-        index += 1;
+        __index += 1;
     }
-    let least = __typekin_rescale_bits(least);
-    let span = __typekin_rescale_bits(greatest).wrapping_sub(least);
-    if span == 0 {
+    let __least = __typekin_rescale_bits(__least);
+    let __span = __typekin_rescale_bits(__greatest).wrapping_sub(__least);
+    if __span == 0 {
         return __TypekinRescaleHull::Point;
     }
-    if steps != span {
+    if __steps != __span {
         return __TypekinRescaleHull::Holes;
     }
-    return __TypekinRescaleHull::Interval(least, span);
+    return __TypekinRescaleHull::Interval(__least, __span);
 }
 
-// `left * right` as 256 bits: `(high, low)`.
+// `__left * __right` as 256 bits: `(high, low)`.
 const fn __typekin_rescale_wide(
-    left: u128,
-    right: u128,
-) -> (u128, u128) {
-    let half = u64::MAX as u128;
-    let (left_high, left_low) = (left >> 64, left & half);
-    let (right_high, right_low) = (right >> 64, right & half);
-    let low = left_low.wrapping_mul(right_low);
-    let cross = left_low.wrapping_mul(right_high);
-    let other = left_high.wrapping_mul(right_low);
-    let high = left_high.wrapping_mul(right_high);
-    let middle = (low >> 64)
-        .wrapping_add(cross & half)
-        .wrapping_add(other & half);
-    let high = high
-        .wrapping_add(cross >> 64)
-        .wrapping_add(other >> 64)
-        .wrapping_add(middle >> 64);
-    return (high, (middle << 64) | (low & half));
+    __left: ::core::primitive::u128,
+    __right: ::core::primitive::u128,
+) -> (::core::primitive::u128, ::core::primitive::u128) {
+    let __half = ::core::primitive::u64::MAX as ::core::primitive::u128;
+    let (__left_high, __left_low) = (__left >> 64, __left & __half);
+    let (__right_high, __right_low) = (__right >> 64, __right & __half);
+    let __low = __left_low.wrapping_mul(__right_low);
+    let __cross = __left_low.wrapping_mul(__right_high);
+    let __other = __left_high.wrapping_mul(__right_low);
+    let __high = __left_high.wrapping_mul(__right_high);
+    let __middle = (__low >> 64)
+        .wrapping_add(__cross & __half)
+        .wrapping_add(__other & __half);
+    let __high = __high
+        .wrapping_add(__cross >> 64)
+        .wrapping_add(__other >> 64)
+        .wrapping_add(__middle >> 64);
+    return (__high, (__middle << 64) | (__low & __half));
 }
 
-// `left * right / divisor` and its remainder, exact, for `left <= divisor`
-// and `divisor > 0`: the quotient is at most `right`. Both operands below
-// `2^64` multiply in a `u128`; otherwise the 256-bit product is divided bit
-// by bit. A caller passes `divisor` and `right` as constants, so only one
-// branch remains.
+// `__left * __right / __divisor` and its remainder, exact, for
+// `__left <= __divisor` and `__divisor > 0`: the quotient is at most
+// `__right`. Both operands below `2^64` multiply in a `u128`; otherwise the
+// 256-bit product is divided bit by bit. A caller passes `__divisor` and
+// `__right` as constants, so only one branch remains.
 pub(crate) const fn __typekin_rescale_muldiv(
-    left: u128,
-    right: u128,
-    divisor: u128,
-) -> (u128, u128) {
-    if divisor <= u64::MAX as u128 && right <= u64::MAX as u128 {
-        let product = left.wrapping_mul(right);
-        return (product / divisor, product % divisor);
+    __left: ::core::primitive::u128,
+    __right: ::core::primitive::u128,
+    __divisor: ::core::primitive::u128,
+) -> (::core::primitive::u128, ::core::primitive::u128) {
+    if __divisor <= ::core::primitive::u64::MAX as ::core::primitive::u128
+        && __right <= ::core::primitive::u64::MAX as ::core::primitive::u128
+    {
+        let __product = __left.wrapping_mul(__right);
+        return (__product / __divisor, __product % __divisor);
     }
-    // `left <= divisor` puts `high` below `divisor`: the remainder stays
-    // below it, so each step's subtraction is exact.
-    let (high, low) = __typekin_rescale_wide(left, right);
-    let mut remainder = high;
-    let mut quotient = 0u128;
-    let mut bit = 128;
-    while bit > 0 {
-        bit -= 1;
-        let carry = remainder >> 127;
-        remainder = (remainder << 1) | ((low >> bit) & 1);
-        quotient <<= 1;
-        if carry != 0 || remainder >= divisor {
-            remainder = remainder.wrapping_sub(divisor);
-            quotient |= 1;
+    // `__left <= __divisor` puts `__high` below `__divisor`: the remainder
+    // stays below it, so each step's subtraction is exact.
+    let (__high, __low) = __typekin_rescale_wide(__left, __right);
+    let mut __remainder = __high;
+    let mut __quotient = 0u128;
+    let mut __bit = 128;
+    while __bit > 0 {
+        __bit -= 1;
+        let __carry = __remainder >> 127;
+        __remainder = (__remainder << 1) | ((__low >> __bit) & 1);
+        __quotient <<= 1;
+        if __carry != 0 || __remainder >= __divisor {
+            __remainder = __remainder.wrapping_sub(__divisor);
+            __quotient |= 1;
         }
     }
-    return (quotient, remainder);
+    return (__quotient, __remainder);
 }
 
-// `value`, a member of the source hull `(least bits, span)`, mapped
-// linearly onto the target hull, rounded as `round` says: the target
-// value's bits. `signed`: the target type is signed, so a tie below zero
+// `__value`, a member of the source hull `(least bits, span)`, mapped
+// linearly onto the target hull, rounded as `__round` says: the target
+// value's bits. `__signed`: the target type is signed, so a tie below zero
 // rounds down, away from zero.
 #[inline(always)]
 pub(crate) const fn __typekin_rescale(
-    value: u128,
-    source: (u128, u128),
-    target: (u128, u128),
-    signed: bool,
-    round: __TypekinRescaleRound,
-) -> u128 {
-    let offset = value.wrapping_sub(source.0);
-    let (quotient, remainder) =
-        __typekin_rescale_muldiv(offset, target.1, source.1);
-    let rest = source.1.wrapping_sub(remainder);
-    let up = match round {
+    __value: ::core::primitive::u128,
+    __source: (::core::primitive::u128, ::core::primitive::u128),
+    __target: (::core::primitive::u128, ::core::primitive::u128),
+    __signed: ::core::primitive::bool,
+    __round: __TypekinRescaleRound,
+) -> ::core::primitive::u128 {
+    let __offset = __value.wrapping_sub(__source.0);
+    let (__quotient, __remainder) =
+        __typekin_rescale_muldiv(__offset, __target.1, __source.1);
+    let __rest = __source.1.wrapping_sub(__remainder);
+    let __up = match __round {
         __TypekinRescaleRound::Floor => false,
-        __TypekinRescaleRound::Ceil => remainder != 0,
+        __TypekinRescaleRound::Ceil => __remainder != 0,
         __TypekinRescaleRound::HalfAway => {
-            if remainder != rest {
-                remainder > rest
+            if __remainder != __rest {
+                __remainder > __rest
             }
             else {
                 // Halfway between the target value below and the one
                 // above: up where the one below is not negative.
-                let below = target.0.wrapping_add(quotient);
-                !signed || (below as i128) >= 0
+                let __below = __target.0.wrapping_add(__quotient);
+                !__signed || (__below as ::core::primitive::i128) >= 0
             }
         }
     };
-    let steps = match up {
-        true => quotient.wrapping_add(1),
-        false => quotient,
+    let __steps = match __up {
+        true => __quotient.wrapping_add(1),
+        false => __quotient,
     };
-    return target.0.wrapping_add(steps);
+    return __target.0.wrapping_add(__steps);
 }

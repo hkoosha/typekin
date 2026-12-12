@@ -4,8 +4,15 @@ use std::fmt::{
     Formatter,
 };
 
-use proc_macro2::TokenStream;
-use quote::quote;
+use proc_macro2::{
+    Ident,
+    Span,
+    TokenStream,
+};
+use quote::{
+    ToTokens,
+    quote,
+};
 
 use crate::domain::closure::ClosureOp;
 use crate::zmachinery::zz_lib::{
@@ -422,6 +429,46 @@ pub(crate) fn pow2_literal(exponent: u32) -> String {
         .collect::<String>();
     result.push_str(".0");
     return result;
+}
+
+// =============================================================================
+
+/// `::core::primitive::{name}`: generated code names a primitive by its full
+/// path, which a caller's item of the same name (`type u8 = u16;`, brought
+/// into the hidden module by `use super::*`) cannot shadow.
+fn primitive_path(
+    name: &str,
+    tokens: &mut TokenStream,
+) {
+    let name = Ident::new(name, Span::call_site());
+    tokens.extend(quote! { ::core::primitive::#name });
+}
+
+impl ToTokens for N {
+    fn to_tokens(
+        &self,
+        tokens: &mut TokenStream,
+    ) {
+        primitive_path(self.name(), tokens);
+    }
+}
+
+impl ToTokens for F {
+    fn to_tokens(
+        &self,
+        tokens: &mut TokenStream,
+    ) {
+        primitive_path(self.name(), tokens);
+    }
+}
+
+impl ToTokens for Num {
+    fn to_tokens(
+        &self,
+        tokens: &mut TokenStream,
+    ) {
+        primitive_path(self.name(), tokens);
+    }
 }
 
 // =============================================================================

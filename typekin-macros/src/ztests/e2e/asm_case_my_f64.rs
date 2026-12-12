@@ -675,11 +675,17 @@ pub extern "C" fn wrapped_classify_f64(value: MyF64) -> core::num::FpCategory {
     return value.classify();
 }
 
+/// `Sum` folds from the first value, so an empty sum is `+0.0` (core's own
+/// float sum folds from `-0.0`).
 #[allow(improper_ctypes_definitions)]
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn raw_sum_f64(values: &[f64; 4]) -> f64 {
-    return values.iter().sum();
+    let mut values = values.iter().copied();
+    return match values.next() {
+        Some(first) => values.fold(first, |sum, it| sum + it),
+        None => 0.0,
+    };
 }
 
 #[allow(improper_ctypes_definitions)]
@@ -693,7 +699,11 @@ pub extern "C" fn wrapped_sum_f64(values: &[MyF64; 4]) -> MyF64 {
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn raw_product_f64(values: &[f64; 4]) -> f64 {
-    return values.iter().product();
+    let mut values = values.iter().copied();
+    return match values.next() {
+        Some(first) => values.fold(first, |product, it| product * it),
+        None => 1.0,
+    };
 }
 
 #[allow(improper_ctypes_definitions)]
@@ -710,7 +720,11 @@ pub extern "C" fn raw_dot_f64(
     lhs: &[f64; 4],
     rhs: &[f64; 4],
 ) -> f64 {
-    return lhs.iter().zip(rhs).map(|(lhs, rhs)| lhs * rhs).sum();
+    let mut products = lhs.iter().zip(rhs).map(|(lhs, rhs)| lhs * rhs);
+    return match products.next() {
+        Some(first) => products.fold(first, |sum, it| sum + it),
+        None => 0.0,
+    };
 }
 
 #[allow(improper_ctypes_definitions)]

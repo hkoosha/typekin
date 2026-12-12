@@ -175,6 +175,22 @@ mod serialization {
     }
 
     #[test]
+    fn readable_formats_escape_a_nul() {
+        assert_de_tokens_error::<Readable<Serial>>(
+            &[Token::Str("0\u{0}00")],
+            "Serial: character not a hex digit: \\0",
+        );
+    }
+
+    #[test]
+    fn readable_formats_escape_a_newline() {
+        assert_de_tokens_error::<Readable<Serial>>(
+            &[Token::Str("0\n00")],
+            "Serial: character not a hex digit: \\n",
+        );
+    }
+
+    #[test]
     fn readable_formats_run_the_callbacks() {
         assert_de_tokens_error::<Readable<Serial>>(
             &[Token::Str("0000")],

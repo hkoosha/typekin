@@ -29,7 +29,11 @@ decisions.
 
 - Floats use the domain grammar of ADR 0002 with float constants (`fNN::MAX`, `fNN::INFINITY`, `fNN::consts::PI`,
   emitted through `::core`); `fNN::NAN` is not a constant, and `{f64::NAN}` is an error
-  (`NaN never compares equal; use is_nan or !is_nan`).
+  (`NaN never compares equal; use is_nan or !is_nan`). A literal that overflows to infinity or a non-zero literal that
+  underflows to zero is an error (`1e-400 underflows f64 to zero; write 0.0 or a larger magnitude`).
+- A domain that admits every value or none, NaN included, is an error. Where it tests only the value itself, a
+  representative of every stretch between its breakpoints decides it (`..f64::NEG_INFINITY` admits no value); otherwise
+  the normalized tree does.
 - Ranges, rosters and multiples never hold NaN; complement is taken within the type, so `!{0.5}` admits NaN. There is no
   `>`: `0.0.. & !{0.0}` reads "positive" and compiles to the single comparison `> 0.0`.
 - Whether a domain admits NaN is decided at parse time, independent of `f32`/`f64` (`admits_nan_untyped`, both NaN signs
@@ -108,8 +112,10 @@ decisions.
 - Integer → float: `into_*` where every value the wrapper can hold is exact (`2^mantissa_digits` bounds the held
   magnitude, ADR 0018), otherwise `try_into_*` with the round trip plus `t < 2^bits`, because `MAX` can round up to
   `2^bits` and saturate back.
-- Primitive friends: `Make` friends convert with `as` and may round; `Rel` and `Math` primitive friends must convert
-  exactly at every width (`i64 -> f64 is lossy; float Rel and Math friends must convert exactly`).
+- Primitive friends without a written conversion: `Make` friends convert with `as` and may round; `Rel` and `Math`
+  primitive friends must convert exactly at every width
+  (`` i64 -> f64 is lossy; primitive `Rel` friends must convert exactly ``), as integer targets require of theirs (ADR
+  0024).
 
 ### Non-goals
 

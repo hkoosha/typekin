@@ -6,6 +6,13 @@ pub(crate) enum r#Type {
     Two = 0b10,
 }
 
+/// A variant written as a raw identifier.
+#[typekin::bitflag(repr = u8, with = display)]
+pub(crate) enum Raw {
+    r#Read = 0b01,
+    Write = 0b10,
+}
+
 #[typekin::bitflag(
     repr = u8,
     with = display,
@@ -112,12 +119,6 @@ pub(crate) enum FullyGeneratedConstFlag {
 
 pub(crate) const FULLY_GENERATED_FLAG_CLONE: FullyGeneratedConstFlag =
     FullyGeneratedConstFlag::Read;
-
-#[derive(Copy, Clone)]
-#[typekin::bitflag(repr = u8, without = [clone, copy],)]
-pub(crate) enum ManuallyDerivedFlag {
-    Read = 0b0001,
-}
 
 pub(crate) const THINGY_READ_VALUE: ThingyValue = ThingyValue::ReadThing;
 
@@ -279,13 +280,12 @@ pub(crate) const DEFAULT_UNION: Thingies2 =
 
 // =============================================================================
 
-#[typekin::bitflag(repr = u8, with = [clone, copy, hash, debug])]
+#[typekin::bitflag(repr = u8, with = [hash, debug])]
 pub(crate) enum DerivedFlag {
     Read = 1,
 }
 
-#[derive(Copy, Clone)]
-#[typekin::bitflag(repr = u8, without = [clone, copy, hash, debug])]
+#[typekin::bitflag(repr = u8, without = [hash, debug])]
 pub(crate) enum UnderivedFlag {
     Read = 1,
 }
@@ -382,4 +382,49 @@ pub(crate) enum UnsignedWithoutNested {
 pub(crate) enum UnsignedEmptyNested {
     Read = 1,
     Write = 2,
+}
+
+/// Zero lies in the domain: `abs_diff(5)` of zero is 5, no multiple of 3;
+/// so do both flags (4 and 1 away from 5).
+#[typekin::bitflag(repr = u8, integral = [domain = abs_diff(5) in !mul(3)])]
+pub(crate) enum OffThreeFlag {
+    Low = 0b001,
+    High = 0b100,
+}
+
+// =============================================================================
+
+/// Every valid value is one flag or none: the variants' union, 7, is not.
+#[typekin::bitflag(repr = u8, integral = [domain = {0, 1, 2, 4}])]
+pub(crate) enum NestedSingle {
+    A = 1,
+    B = 2,
+    C = 4,
+}
+
+/// Every value `NestedSingleValue` holds.
+pub(crate) fn nested_single_values() -> [NestedSingleValue; 4] {
+    return [
+        NestedSingleValue::empty(),
+        NestedSingleValue::A,
+        NestedSingleValue::B,
+        NestedSingleValue::C,
+    ];
+}
+
+/// `C` overlaps `A`, and `Z` holds no bits.
+#[typekin::bitflag(repr = u8, with = display)]
+pub(crate) enum Overlapping {
+    A = 1,
+    C = 5,
+    Z = 0,
+}
+
+/// `iter`'s `size_hint` after its first item, and how many items follow.
+pub(crate) fn hint_after_first<I: Iterator>(
+    mut iter: I
+) -> ((usize, Option<usize>), usize) {
+    let _ = iter.next();
+    let hint = iter.size_hint();
+    return (hint, iter.count());
 }

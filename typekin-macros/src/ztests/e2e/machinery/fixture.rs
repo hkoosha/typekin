@@ -8,8 +8,10 @@
 //! later checks (such as constant evaluation) once it has reported errors.
 //! [`compile`] runs `cargo build` instead, for errors only monomorphization
 //! reports, such as constants evaluated in generic code, [`clippy`] runs
-//! Clippy, whose lints the fixture's header denies, and [`miri`] runs the
-//! cases' tests under Miri, which reports undefined behavior.
+//! Clippy, whose lints the fixture's header denies, [`miri`] runs the
+//! cases' tests under Miri, which reports undefined behavior, and
+//! [`test_asserted`] runs them with debug assertions and without overflow
+//! checks, so every proof's `debug_assert!` sees wrapped results.
 //!
 //! Each fixture keeps its crate and target directory under the testing
 //! crate's `target/`, so dependencies build once and later runs only
@@ -261,6 +263,27 @@ pub fn miri(
     );
 }
 
+/// Runs the tests of every case of `fixture` in a release build with debug
+/// assertions on and overflow checks off: every `debug_assert!` runs, and
+/// arithmetic wraps where a release build's does.
+pub fn test_asserted(
+    fixture: &Fixture,
+    cases: &[(&'static str, &'static str)],
+) -> Checked {
+    return run(
+        fixture,
+        cases,
+        &[
+            "test",
+            "--release",
+            "--config",
+            "profile.release.debug-assertions=true",
+            "--config",
+            "profile.release.overflow-checks=false",
+        ],
+    );
+}
+
 /// Runs `cargo <subcommand>` on one crate holding every case of `fixture`.
 fn run(
     fixture: &Fixture,
@@ -381,6 +404,34 @@ pub fn assert_rejected(
         case.name,
         case.expected,
         unexpected,
+        checked.report()
+    );
+}
+
+/// [`assert_rejected`], and each of the errors lies on the line of
+/// `case.source` that contains `at`: rustc reports them where the span says.
+pub fn assert_rejected_at(
+    checked: &Checked,
+    case: &Rejection,
+    at: &str,
+) {
+    assert_rejected(checked, case);
+    let lines = checked.lines_of(case.name);
+    // `mod <case> {` comes first, then the source line by line.
+    let source = case.source.lines().collect::<Vec<_>>();
+    let elsewhere = checked
+        .errors
+        .iter()
+        .filter(|it| lines.contains(&it.line))
+        .find(|it| {
+            let line = source.get(it.line - lines.start() - 1);
+            return !line.is_some_and(|line| line.contains(at));
+        });
+    assert!(
+        elsewhere.is_none(),
+        "`{}` was rejected elsewhere than at `{at}`: {:?}; {}",
+        case.name,
+        elsewhere,
         checked.report()
     );
 }

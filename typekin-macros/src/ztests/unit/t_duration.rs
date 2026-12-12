@@ -79,6 +79,19 @@ mod configuration {
     }
 
     #[test]
+    fn rejects_a_repeated_friend() {
+        let input = "unit = secs, friend = [_(Span) -> Make, _(Span) -> Rel]";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+        assert_eq!(error.to_string(), "duplicated friend");
+        assert_eq!(
+            error.span().start().column,
+            input.rfind("Span").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
     fn rejects_a_math_friend() {
         let input = "unit = secs, friend = _(Duration) -> Math";
         let error = parse_error(input, "Math");

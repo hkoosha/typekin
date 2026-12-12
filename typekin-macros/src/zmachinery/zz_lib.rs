@@ -37,10 +37,7 @@ use crate::domain::float::{
     ResolvedFloatDomain,
 };
 use crate::domain::int::ResolvedDomain;
-use crate::domain::syntax::{
-    Domain,
-    Tri,
-};
+use crate::domain::syntax::Domain;
 use crate::domain::within::{
     Form as Values,
     check_refines,
@@ -457,13 +454,13 @@ pub(crate) fn serde_impls(
 ) -> TokenStream {
     let deserialize = deserialize.map(|body| {
         return quote! {
-            impl<'de> ::serde::Deserialize<'de> for #ty {
+            impl<'__de> ::serde::Deserialize<'__de> for #ty {
                 #[inline(always)]
-                fn deserialize<D>(
-                    deserializer: D,
-                ) -> ::core::result::Result<Self, D::Error>
+                fn deserialize<__D>(
+                    __deserializer: __D,
+                ) -> ::core::result::Result<Self, __D::Error>
                 where
-                    D: ::serde::Deserializer<'de>,
+                    __D: ::serde::Deserializer<'__de>,
                 {
                     #body
                 }
@@ -473,12 +470,12 @@ pub(crate) fn serde_impls(
     return quote! {
         impl ::serde::Serialize for #ty {
             #[inline(always)]
-            fn serialize<S>(
+            fn serialize<__S>(
                 &self,
-                serializer: S,
-            ) -> ::core::result::Result<S::Ok, S::Error>
+                __serializer: __S,
+            ) -> ::core::result::Result<__S::Ok, __S::Error>
             where
-                S: ::serde::Serializer,
+                __S: ::serde::Serializer,
             {
                 #serialize
             }
@@ -618,7 +615,7 @@ pub(crate) fn unwrap_or_panic(
     let panic = panic_with(message);
     return quote! {
         match #expr {
-            ::core::result::Result::Ok(value) => value,
+            ::core::result::Result::Ok(__value) => __value,
             ::core::result::Result::Err(_) => {
                 #panic
             }
@@ -634,7 +631,7 @@ pub(crate) fn fail_on_none(
     let panic = panic_with(message);
     return quote! {
         match #expr {
-            ::core::option::Option::Some(value) => value,
+            ::core::option::Option::Some(__value) => __value,
             ::core::option::Option::None => {
                 #panic
             }
@@ -658,6 +655,8 @@ pub(crate) enum Failure {
     Default,
     /// `sequential`'s checked arithmetic overflowed.
     Overflow,
+    /// `sequential`'s checked division (`/`, `%`) had a zero divisor.
+    DivisionByZero,
     /// `NonZero` storage was handed zero.
     Zero,
     /// Enum storage was handed a value outside its hull.
@@ -682,6 +681,10 @@ pub(crate) enum Failure {
     /// `bytes`' `FromStr` or Serde read a character that is not a hex
     /// digit.
     HexDigit,
+    /// A bitflag enum's Serde read a name no variant has (ADR 0028).
+    FlagName,
+    /// A bitflag enum's Serde read a raw value no variant has (ADR 0028).
+    FlagValue,
     /// A text's byte length lies outside its `len` (ADR 0032); its verdict
     /// is the range, given to `Messages::rejection`.
     TextLength,
@@ -703,6 +706,7 @@ impl Named for Failure {
         (Self::Map, "map result"),
         (Self::Default, "default value"),
         (Self::Overflow, "arithmetic overflow"),
+        (Self::DivisionByZero, "division by zero"),
         (Self::Zero, "zero cannot be stored"),
         (Self::Unstorable, "value outside the stored range"),
         (Self::TextAdd, "text addition result"),
@@ -716,6 +720,8 @@ impl Named for Failure {
         (Self::Version, "version"),
         (Self::Syntax, "text not"),
         (Self::HexDigit, "character not a hex digit"),
+        (Self::FlagName, "unknown flag name"),
+        (Self::FlagValue, "unknown flag value"),
         (Self::TextLength, "length"),
         (Self::TextCharacter, "character"),
         (Self::TextParsed, "text"),
@@ -744,11 +750,14 @@ impl Failure {
         return !matches!(
             self,
             Self::Overflow
+                | Self::DivisionByZero
                 | Self::Zero
                 | Self::Unstorable
                 | Self::Arithmetic
                 | Self::Syntax
                 | Self::HexDigit
+                | Self::FlagName
+                | Self::FlagValue
         );
     }
 }
@@ -981,7 +990,7 @@ impl ErrorChoice {
 /// `()` or the identifier of the error type to generate.
 pub(crate) fn parse_error(input: ParseStream) -> syn::Result<ErrorChoice> {
     let error: Type = input.parse()?;
-    return match &error {
+    return match peeled(&error) {
         Type::Tuple(tuple) if tuple.elems.is_empty() => Ok(ErrorChoice::Unit),
         Type::Path(path) if path.qself.is_none() => {
             match path.path.get_ident() {
@@ -1047,7 +1056,7 @@ pub(crate) fn unit_error(
             /// What failed, naming the type and its validation.
             #[must_use]
             #[inline(always)]
-            pub #konst fn message(&self) -> &'static str {
+            pub #konst fn message(&self) -> &'static ::core::primitive::str {
                 return #message;
             }
         }
@@ -1056,9 +1065,9 @@ pub(crate) fn unit_error(
             #[inline]
             fn fmt(
                 &self,
-                formatter: &mut ::core::fmt::Formatter<'_>,
+                __formatter: &mut ::core::fmt::Formatter<'_>,
             ) -> ::core::fmt::Result {
-                return formatter.write_str(#message);
+                return __formatter.write_str(#message);
             }
         }
 
@@ -1144,12 +1153,12 @@ impl ErrorEnum<'_> {
             let (display, message) = (&it.display, &it.message);
             let Some(context) = &it.context
             else {
-                return quote! { #display => formatter.write_str(#message), };
+                return quote! { #display => __formatter.write_str(#message), };
             };
             let head = format!("{message}: ");
             return quote! {
                 #display => {
-                    formatter.write_str(#head)?;
+                    __formatter.write_str(#head)?;
                     #context
                 }
             };
@@ -1165,7 +1174,7 @@ impl ErrorEnum<'_> {
                 #message_doc
                 #[must_use]
                 #[inline(always)]
-                pub #konst fn message(&self) -> &'static str {
+                pub #konst fn message(&self) -> &'static ::core::primitive::str {
                     return match #scrutinee {
                         #(#messages)*
                     };
@@ -1178,7 +1187,7 @@ impl ErrorEnum<'_> {
                 #[inline]
                 fn fmt(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
                     return match #scrutinee {
                         #(#displays)*
@@ -1335,7 +1344,7 @@ impl Validation {
         };
         return quote! {
             if #self {
-                if let ::core::option::Option::Some(value) = #stored {
+                if let ::core::option::Option::Some(__value) = #stored {
                     return #valid;
                 }
             }
@@ -1824,23 +1833,20 @@ impl ValidationCfg {
         };
     }
 
-    /// Zero is rejected at every pointer width: exact once resolved; before
-    /// that, only when the untyped probe of `refine` or `domain` is
-    /// definite.
+    /// Zero is rejected at every pointer width. Exact: it reads the
+    /// resolved domain (with `non_zero`), so it runs after resolution.
     pub(crate) fn domain_excludes_zero(&self) -> bool {
-        match &self.resolved {
-            Some(Resolved::Int(it)) => {
-                return it.excludes_in(|_| Int::NonNegative(0));
+        return match &self.resolved {
+            Some(Resolved::Int(it)) => it.excludes_in(|_| Int::NonNegative(0)),
+            Some(Resolved::Float(_)) => false,
+            None => {
+                assert!(
+                    self.domain.is_none() && !self.non_zero,
+                    "the zero probe runs after the domain is resolved"
+                );
+                false
             }
-            Some(Resolved::Float(_)) => return false,
-            None => {}
-        }
-        let set = self.refine.as_ref().and_then(|it| it.set.as_ref());
-        return self
-            .domain
-            .iter()
-            .chain(set)
-            .any(|it| it.admits_zero_untyped() == Tri::False);
+        };
     }
 
     /// The domain (with `non_zero`) admits the primitive's default, `0` or
@@ -1944,6 +1950,19 @@ pub(crate) fn sole_field<'a>(
         syn::Fields::Unit => item.ident.fail(shape),
         fields => fields.fail(shape),
     };
+}
+
+/// `ty` as its shape checks see it: without the invisible groups a
+/// `macro_rules!` fragment (`$t:ty`) wraps it in, and without parentheses.
+pub(crate) fn peeled(ty: &Type) -> &Type {
+    let mut ty = ty;
+    loop {
+        ty = match ty {
+            Type::Group(it) => &it.elem,
+            Type::Paren(it) => &it.elem,
+            _ => return ty,
+        };
+    }
 }
 
 pub(crate) fn get_concrete_type(

@@ -84,6 +84,16 @@ mod tests {
     }
 
     #[test]
+    fn lens_multiple_domain_admitting_zero_keeps_primitive_storage() {
+        let zero = 0;
+        let zero_result = OffThree::try_make(zero).map(OffThree::raw);
+
+        assert_eq!(zero_result, Ok(zero), "{zero}");
+        assert_eq!(size_of::<OffThree>(), size_of::<u8>());
+        assert_eq!(size_of::<Option<OffThree>>(), 2);
+    }
+
+    #[test]
     fn non_zero_flag_folds_into_the_domain() {
         assert_eq!(
             size_of::<Option<PositiveNonZero>>(),
@@ -317,13 +327,13 @@ mod tests {
     }
 
     #[test]
-    fn negative_bound_on_unsigned_is_folded() {
+    fn bound_above_some_pointer_widths_holds_at_the_host_s() {
         let zero = 0;
-        let last = 9;
-        let end = 10;
-        let zero_result = BelowTen::try_make(zero).map(BelowTen::raw);
-        let last_result = BelowTen::try_make(last).map(BelowTen::raw);
-        let end_result = BelowTen::try_make(end).map(BelowTen::raw);
+        let last = 70_000;
+        let end = 70_001;
+        let zero_result = PointerLimit::try_make(zero).map(PointerLimit::raw);
+        let last_result = PointerLimit::try_make(last).map(PointerLimit::raw);
+        let end_result = PointerLimit::try_make(end).map(PointerLimit::raw);
 
         assert_eq!(zero_result, Ok(zero), "{zero}");
         assert_eq!(last_result, Ok(last), "{last}");

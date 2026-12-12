@@ -113,61 +113,21 @@ impl declared_document_protocol::DocumentDeclared for Reader {
 
 // ==============================================================================
 
-#[typekin::friends(
-    relation = ::core::primitive::u128,
-    friend = [
-        make_parts(CapabilitySpecificSource) -> Make,
-        bit_parts(CapabilitySpecificSource) -> Bit,
-    ],
-    scope = capability_specific_protocol,
-)]
-pub struct CapabilitySpecificTarget(u128);
-
-pub struct CapabilitySpecificSource(pub(crate) u128);
-
-pub fn make_parts(source: CapabilitySpecificSource) -> u128 {
-    return source.0 / 4;
-}
-
-pub fn bit_parts(source: CapabilitySpecificSource) -> u128 {
-    return source.0 / 2;
-}
-
-impl CapabilitySpecificTarget {
-    pub fn of_parts(value: u128) -> Self {
-        return Self(value);
-    }
-}
-
-pub(crate) fn capability_specific_bit(
-    source: CapabilitySpecificSource
-) -> u128 {
-    return capability_specific_protocol::Bit::to_u128(source);
-}
-
-pub(crate) fn capability_specific_value(
-    target: &CapabilitySpecificTarget
-) -> u128 {
-    return target.0;
-}
-
 pub(crate) mod qualified_sources {
     pub(crate) struct Source(pub(crate) u8);
 }
 
-pub(crate) fn qualified_make(source: qualified_sources::Source) -> u8 {
+pub(crate) fn qualified_raw(source: qualified_sources::Source) -> u8 {
     return source.0 + 1;
 }
 
-pub(crate) fn qualified_bit(source: qualified_sources::Source) -> u8 {
-    return source.0 + 2;
-}
-
+/// One source declared twice with one conversion: a single friend with
+/// both capabilities.
 #[typekin::friends(
-    relation = u8,
+    relation = ::core::primitive::u8,
     friend = [
-        qualified_make(qualified_sources::Source) -> Make,
-        qualified_bit(qualified_sources::Source) -> Bit,
+        qualified_raw(qualified_sources::Source) -> Make,
+        qualified_raw(qualified_sources::Source) -> Bit,
     ],
     scope = qualified_friend_protocol,
 )]
@@ -557,3 +517,98 @@ pub(crate) struct Percent(u8);
 /// A float whose primitive friend converts with `as`.
 #[typekin::float(domain = 0.0..=1.0, friend = _(f32) -> Make)]
 pub(crate) struct Ratio(f64);
+
+pub(crate) struct Tick(pub(crate) u16);
+
+pub(crate) fn tick_count(tick: Tick) -> u16 {
+    return tick.0;
+}
+
+/// A `value` other than the relation: the relation converts with `Into`.
+#[typekin::friends(
+    relation = u8,
+    value = u16,
+    friend = tick_count(Tick) -> Make,
+    scope = widened_protocol,
+)]
+pub(crate) struct Widened(u16);
+
+impl Widened {
+    fn of_parts(count: u16) -> Self {
+        return Self(count);
+    }
+}
+
+pub(crate) fn widened_count(widened: &Widened) -> u16 {
+    return widened.0;
+}
+
+/// Two `scope = self` protocols in one module: the default trait names
+/// carry the item's name.
+pub(crate) mod beside {
+    pub(crate) struct Knob(pub(crate) u8);
+
+    pub(crate) fn knob_level(knob: Knob) -> u8 {
+        return knob.0;
+    }
+
+    #[typekin::friends(
+        relation = u8,
+        friend = knob_level(Knob) -> Make,
+        scope = self,
+    )]
+    pub(crate) struct Volume(u8);
+
+    impl Volume {
+        fn of_parts(level: u8) -> Self {
+            return Self(level);
+        }
+    }
+
+    #[typekin::friends(
+        relation = u8,
+        friend = knob_level(Knob) -> Make,
+        scope = self,
+    )]
+    pub(crate) struct Balance(u8);
+
+    impl Balance {
+        fn of_parts(level: u8) -> Self {
+            return Self(level);
+        }
+    }
+
+    pub(crate) fn volume_level(volume: &Volume) -> u8 {
+        return volume.0;
+    }
+
+    pub(crate) fn balance_level(balance: &Balance) -> u8 {
+        return balance.0;
+    }
+
+    /// Converts through `Volume`'s protocol, by its traits' names.
+    #[allow(private_bounds)]
+    pub(crate) fn volume_convert<T: VolumeMake + VolumeSeal>(it: T) -> u8 {
+        return VolumeMake::to_u8(it);
+    }
+
+    /// Converts through `Balance`'s protocol, by its traits' names.
+    #[allow(private_bounds)]
+    pub(crate) fn balance_convert<T: BalanceMake + BalanceSeal>(it: T) -> u8 {
+        return BalanceMake::to_u8(it);
+    }
+}
+
+pub(crate) const fn double(raw: u8) -> u16 {
+    return raw as u16 * 2;
+}
+
+/// A primitive friend with a written conversion: `Make` and `Rel` call it
+/// rather than casting.
+#[typekin::integral(domain = ..=1000, friend = double(u8) -> [Make, Rel])]
+pub(crate) struct Doubled(u16);
+
+/// A `Make` friend wider than the raw type: its value is range-tested
+/// before the cast, so `0x1_0000_0007` is never stored as 7.
+#[typekin::integral(domain = ..=10, friend = _(u64) -> Make)]
+pub(crate) struct Narrow(u8);

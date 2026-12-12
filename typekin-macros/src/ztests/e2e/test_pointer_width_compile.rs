@@ -66,6 +66,11 @@ mod accepted {
     fn wasm32_usize_niche_storage_complements_at_32_bits() {
         assert_compiles(&ACCEPTED_CHECKED, &USIZE_NICHE_ENCODING);
     }
+
+    #[test]
+    fn wasm32_text_len_bounds_above_usize_compare_as_written() {
+        assert_compiles(&ACCEPTED_CHECKED, &TEXT_LEN_ABOVE_USIZE);
+    }
 }
 
 #[cfg(test)]

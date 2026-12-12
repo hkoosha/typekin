@@ -131,7 +131,7 @@ impl Maker {
         return quote! {
             impl #impl_generics #ty #where_clause {
                 /// The number of bits in the wrapped primitive integer.
-                pub const BITS: u32 = #el::BITS;
+                pub const BITS: ::core::primitive::u32 = #el::BITS;
             }
         };
     }
@@ -284,7 +284,10 @@ impl Maker {
         row: &CoreFwd,
     ) -> impl Iterator<Item = TokenStream> {
         let params = row.params(|it| it.concrete(self.num));
-        return params.into_iter().map(|(name, ty)| quote! { #name: #ty });
+        return params.into_iter().map(|(name, ty)| {
+            let name = format_ident!("__{name}");
+            return quote! { #name: #ty };
+        });
     }
 
     /// The argument a forward passes on for a parameter.
@@ -295,15 +298,15 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         return match arg {
             Arg::Wrapped(name) => {
-                let name = format_ident!("{}", name);
+                let name = format_ident!("__{}", name);
                 quote! { #raw_fn(#name) }
             }
             Arg::Ref(name) => {
-                let name = format_ident!("{}", name);
+                let name = format_ident!("__{}", name);
                 quote! { &#raw_fn(*#name) }
             }
             Arg::Plain(name, _) => {
-                let name = format_ident!("{}", name);
+                let name = format_ident!("__{}", name);
                 quote! { #name }
             }
         };
@@ -325,8 +328,11 @@ impl Maker {
             match self.ctx.cfg.math {
                 MathProvider::Std => {}
                 MathProvider::Nightly => {
+                    // `::core::fNN::math`, the module of the primitive's
+                    // name.
+                    let module = format_ident!("{}", self.el.name());
                     return quote! {
-                        ::core::#el::math::#name(#raw_fn(self) #(, #passed)*)
+                        ::core::#module::math::#name(#raw_fn(self) #(, #passed)*)
                     };
                 }
                 MathProvider::Core => {
@@ -343,7 +349,8 @@ impl Maker {
 
     /// A row's result needs no validation: by its closure proof, or by
     /// the domain's shape where validation that it may skip is configured
-    /// (a domain and the generated `_or_panic`).
+    /// (a domain and the generated `_or_panic`) over a value field the
+    /// wrapper owns (`Cfg::owns_value`).
     pub(crate) fn core_fwd_closed(
         &self,
         row: &CoreFwd,
@@ -355,6 +362,7 @@ impl Maker {
         return proven
             || row.structural.is_some_and(|it| {
                 return cfg.validation.has_validation()
+                    && cfg.owns_value()
                     && it.closed(self.proof_validation());
             });
     }
@@ -405,9 +413,9 @@ impl Maker {
         let tokens = match row.ret {
             Ret::Raw(_) => quote! { return #call; },
             Ret::Wrap if binds => {
-                let result = constructed(quote! { it });
+                let result = constructed(quote! { __it });
                 quote! {
-                    let it = #call;
+                    let __it = #call;
                     return #result;
                 }
             }
@@ -419,8 +427,8 @@ impl Maker {
                 let constructor = self.option_constructor(body.fails);
                 quote! {
                     return match #call {
-                        ::core::option::Option::Some(value) => {
-                            #constructor(value)
+                        ::core::option::Option::Some(__value) => {
+                            #constructor(__value)
                         }
                         ::core::option::Option::None => {
                             ::core::option::Option::None
@@ -436,11 +444,11 @@ impl Maker {
                 .into_iter()
                 .map(|it| match it {
                     RetEl::Wrap(name) => {
-                        let name = format_ident!("{}", name);
+                        let name = format_ident!("__{}", name);
                         (quote! { #name }, constructed(quote! { #name }))
                     }
                     RetEl::Bool(name) => {
-                        let name = format_ident!("{}", name);
+                        let name = format_ident!("__{}", name);
                         (quote! { #name }, quote! { #name })
                     }
                 })
@@ -638,8 +646,8 @@ impl Maker {
                 #(#declared),*
             ) -> ::core::option::Option<Self> {
                 return match #value {
-                    ::core::option::Option::Some(value) => {
-                        #constructor(value)
+                    ::core::option::Option::Some(__value) => {
+                        #constructor(__value)
                     }
                     ::core::option::Option::None => {
                         ::core::option::Option::None
@@ -651,8 +659,8 @@ impl Maker {
 
     /// `_result_or_panic` validates an operation's raw result for the
     /// forwards, `Sum` and `Product`. Its output is fixed, so it only
-    /// exists where an invalid value may panic: operations that report
-    /// failure call none of those.
+    /// exists where an invalid value may panic, or where it cannot panic:
+    /// an unvalidated type's forwards build through it under `checked` too.
     fn make_result_helpers(&self) -> TokenStream {
         let flags = &self.ctx.cfg.flags;
         let used = FORWARDS
@@ -664,13 +672,13 @@ impl Maker {
                 IntegralFlag::Product,
             ])
             .any(|it| flags.has(it));
-        if !used || self.fixed_form().is_none() {
+        if !used || (self.fixed_form().is_none() && self.validation_panics()) {
             return TokenStream::new();
         }
         let el = &self.el;
         let konst = self.core_konst_validating();
         let body = self.construction(
-            quote! { value },
+            quote! { __value },
             Check::Validate,
             OnInvalid::Panic(self.message(Failure::Result)),
         );
@@ -683,7 +691,7 @@ impl Maker {
             #must_use
             #[inline(always)]
             #track_caller
-            pub(self) #konst fn _result_or_panic(value: #el) -> Self {
+            pub(self) #konst fn _result_or_panic(__value: #el) -> Self {
                 #body
             }
         };
@@ -700,7 +708,7 @@ impl Maker {
                 || self.ctx.cfg.helper_konst(),
         );
         let body = self.construction(
-            quote! { value },
+            quote! { __value },
             Check::Validate,
             OnInvalid::None,
         );
@@ -714,7 +722,7 @@ impl Maker {
             #[inline(always)]
             #track_caller
             pub(self) #konst fn _make(
-                value: #el,
+                __value: #el,
             ) -> ::core::option::Option<Self> {
                 #body
             }
@@ -726,10 +734,10 @@ impl Maker {
                 #[inline(always)]
                 #track_caller
                 pub(self) const fn _make_proven(
-                    value: #el,
+                    __value: #el,
                 ) -> ::core::option::Option<Self> {
                     return ::core::option::Option::Some(
-                        Self::#proven(value),
+                        Self::#proven(__value),
                     );
                 }
             });

@@ -36,7 +36,6 @@ use crate::zmachinery::zz_lib::{
     FnAttrs,
     Konst,
     Konsts,
-    Named as _,
     OnInvalid,
     Output,
     Validation,
@@ -158,10 +157,10 @@ impl Maker {
         };
     }
 
+    /// The bit-access items, which `Cfg::settle` leaves on only for an
+    /// unsigned value.
     pub(crate) fn ekran_bit_access_items(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::BitAccess)
-            || self.repr().is_signed()
-        {
+        if !self.ctx.cfg.flags.has(IntegralFlag::BitAccess) {
             return TokenStream::new();
         }
 
@@ -182,7 +181,7 @@ impl Maker {
         let el = &self.el;
         let repr = self.repr();
         let bits = part.bits_for_pointer_width(Width::W64);
-        let ty = format_ident!("{}", part.name());
+        let ty = part;
         let shift = Literal::usize_unsuffixed(bits);
         let mask = LitInt::new(
             &format!("0x{}", "F".repeat(bits / 4)),
@@ -221,7 +220,7 @@ impl Maker {
         };
 
         let names = &self.ctx.names;
-        let ty = format_ident!("{}", half.name());
+        let ty = half;
         let low = names.get(IntegralName::LowHalf(half));
         let high = names.get(IntegralName::HighHalf(half));
         let low_part = names.get(IntegralName::BitPart(half, 0));
@@ -287,7 +286,7 @@ impl Maker {
         let konst = Konst::konst(is_konst);
         let what = self.ctx.friends.bound(capability);
         let bound = Konst::bound(is_konst, what.clone());
-        let parameter = self.target.fresh_ident("T");
+        let parameter = format_ident!("__T");
         let FnAttrs {
             must_use,
             track_caller,
@@ -300,12 +299,12 @@ impl Maker {
             #track_caller
             #[allow(private_bounds)]
             pub #konst fn #name<#parameter>(
-                it: #parameter,
+                __it: #parameter,
             ) -> #ty
             where
                 #parameter: #bound,
             {
-                return <#parameter as #what>::make(it);
+                return <#parameter as #what>::make(__it);
             }
         };
     }
@@ -320,7 +319,7 @@ impl Maker {
         let konst = Konst::konst(is_konst);
         let what = self.ctx.friends.try_bound();
         let bound = Konst::bound(is_konst, what.clone());
-        let parameter = self.target.fresh_ident("T");
+        let parameter = format_ident!("__T");
         let fn_try_of = self.ctx.names.get(IntegralName::TryOfFn);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.try_of_panics(), Output::MustUseType);
@@ -329,12 +328,12 @@ impl Maker {
             #track_caller
             #[allow(private_bounds)]
             pub #konst fn #fn_try_of<#parameter>(
-                it: #parameter,
+                __it: #parameter,
             ) -> ::core::result::Result<#ty, #rejection>
             where
                 #parameter: #bound,
             {
-                return <#parameter as #what>::try_make(it);
+                return <#parameter as #what>::try_make(__it);
             }
         };
     }
@@ -367,7 +366,7 @@ impl Maker {
             #must_use
             #[inline(always)]
             #track_caller
-            pub const fn #fn_make(it: #el) -> #ty {
+            pub const fn #fn_make(__it: #el) -> #ty {
                 #body
             }
         };
@@ -380,7 +379,7 @@ impl Maker {
             .ctx
             .cfg
             .friends
-            .get(&Friend::from(&self.el))
+            .get(&Friend::from(self.el))
             .is_some_and(|it| it.has(Capability::Make));
         return el_makes && !self.ctx.cfg.validation.has_validation();
     }
@@ -394,7 +393,7 @@ impl Maker {
         return (
             track_caller,
             quote! {
-                return #fp_or_panic(it);
+                return #fp_or_panic(__it);
             },
         );
     }
@@ -425,7 +424,7 @@ impl Maker {
         return self
             .cast_targets(true)
             .map(|(it, cfg)| {
-                let target = format_ident!("{}", it.name());
+                let target = it;
                 let conv = self.ctx.names.get(IntegralName::Into(it));
                 return quote! {
                     #cfg
@@ -433,8 +432,8 @@ impl Maker {
                     #[inline(always)]
                     #[allow(clippy::unnecessary_cast)]
                     pub const fn #conv(self) -> #target {
-                        let it = #raw_fn(self);
-                        return it as #target;
+                        let __it = #raw_fn(self);
+                        return __it as #target;
                     }
                 };
             })
@@ -456,10 +455,10 @@ impl Maker {
         let konst = Konst::konst(is_konst);
         let bound =
             Konst::bound(is_konst, quote! { ::core::ops::FnOnce(#el) -> #el });
-        let callback = self.target.fresh_ident("F");
+        let callback = format_ident!("__F");
         let map = self.fixed_form().filter(|_| !rt).map(|_| {
             let mapped = self.construction(
-                quote! { value },
+                quote! { __value },
                 Check::Validate,
                 OnInvalid::Panic(self.message(Failure::Map)),
             );
@@ -473,21 +472,21 @@ impl Maker {
                 #track_caller
                 pub #konst fn map<#callback>(
                     self,
-                    function: #callback,
+                    __function: #callback,
                 ) -> Self
                 where
                     #callback: #bound,
                 {
-                    let value = function(#raw_fn(self));
+                    let __value = __function(#raw_fn(self));
                     #mapped
                 }
             }
         });
         let try_map = (!rt).then(|| {
             let result = self.construction(
-                quote! { value },
+                quote! { __value },
                 Check::Validate,
-                OnInvalid::Err(self.rejected(quote! { value })),
+                OnInvalid::Err(self.rejected(quote! { __value })),
             );
             let rejection = self.rejection();
             let track_caller = self.track_rejecting_write();
@@ -496,12 +495,12 @@ impl Maker {
                 #track_caller
                 pub #konst fn try_map<#callback>(
                     self,
-                    function: #callback,
+                    __function: #callback,
                 ) -> ::core::result::Result<Self, #rejection>
                 where
                     #callback: #bound,
                 {
-                    let value = function(#raw_fn(self));
+                    let __value = __function(#raw_fn(self));
                     #result
                 }
             }
@@ -528,7 +527,7 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         return self.cast_targets(true)
             .map(|(it, cfg)| {
-                let target = format_ident!("{}", it.name());
+                let target = it;
                 let conv = self.ctx.names.get(IntegralName::TryInto(it));
                 return quote! {
                     #cfg
@@ -554,7 +553,7 @@ impl Maker {
         let held = self.held();
         return self.cast_targets(false)
             .flat_map(|(it, cfg)| {
-                let target = format_ident!("{}", it.name());
+                let target = it;
                 let name = self.ctx.names.get(IntegralName::TryInto(it));
                 let bodies = cast::lossy_bodies(self.num, it, cfg, |width| {
                     return self.lossless(&held, it, width);
@@ -565,7 +564,7 @@ impl Maker {
                         #[inline(always)]
                         #[allow(clippy::unnecessary_cast)]
                         pub const fn #name(self) -> ::core::result::Result<#target, ()> {
-                            let r = #raw_fn(self);
+                            let __r = #raw_fn(self);
                             #body
                         }
                     };
@@ -580,17 +579,17 @@ impl Maker {
         }
 
         let raw_fn = &self.ctx.raw_fn;
-        let unsigned = format_ident!("{}", self.repr().unsigned().name());
+        let unsigned = self.repr().unsigned();
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         return quote! {
             #[must_use]
             #[inline(always)]
-            pub #konst fn precedes(self, that: Self) -> bool {
-                let lhs = #raw_fn(self) as #unsigned;
-                let rhs = #raw_fn(that) as #unsigned;
-                let difference = rhs.wrapping_sub(lhs);
-                let half = (1 as #unsigned) << (#unsigned::BITS - 1);
-                return difference != 0 && difference < half;
+            pub #konst fn precedes(self, __that: Self) -> ::core::primitive::bool {
+                let __lhs = #raw_fn(self) as #unsigned;
+                let __rhs = #raw_fn(__that) as #unsigned;
+                let __difference = __rhs.wrapping_sub(__lhs);
+                let __half = (1 as #unsigned) << (#unsigned::BITS - 1);
+                return __difference != 0 && __difference < __half;
             }
         };
     }
@@ -817,7 +816,7 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         let el = &self.el;
         let expression = &body.tokens;
-        let result = self.constructed(body.fails, translation, quote! { it });
+        let result = self.constructed(body.fails, translation, quote! { __it });
         return quote! {
             /// The value after this one: `self + 1`, which never wraps.
             #doc
@@ -825,9 +824,9 @@ impl Maker {
             #[inline(always)]
             #track_caller
             #visibility #konst fn #name(self) -> #output {
-                let lhs = #raw_fn(self);
-                let rhs: #el = 1;
-                let it = #expression;
+                let __lhs = #raw_fn(self);
+                let __rhs: #el = 1;
+                let __it = #expression;
                 return #result;
             }
         };
@@ -846,13 +845,13 @@ impl Maker {
         let body = self.compute(OpRef::Next { saturating: true });
         let result = match body.fails {
             true => self.construction(
-                quote! { it },
+                quote! { __it },
                 Check::Validate,
                 miss.invalid(),
             ),
             false => {
                 let constructed =
-                    self.constructed(false, Translation::Pass, quote! { it });
+                    self.constructed(false, Translation::Pass, quote! { __it });
                 miss.found(constructed)
             }
         };
@@ -889,9 +888,9 @@ impl Maker {
             #[inline(always)]
             #track_caller
             #visibility #konst fn #name(self) -> #output {
-                let lhs = #lhs;
-                let rhs: #el = 1;
-                let ::core::option::Option::Some(it) = #expression
+                let __lhs = #lhs;
+                let __rhs: #el = 1;
+                let ::core::option::Option::Some(__it) = #expression
                 else {
                     return #missed;
                 };
@@ -933,7 +932,7 @@ impl Maker {
                 let konst =
                     Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
                 let doc = format!(
-                    " `value` rounded half away from zero, then clamped into \
+                    " `__value` rounded half away from zero, then clamped into \
                     the domain `{}`; `None` only for NaN, and the infinities \
                     clamp to the ends.",
                     self.ctx.cfg.validation.domain_text(),
@@ -948,30 +947,30 @@ impl Maker {
                     #[inline(always)]
                     #track_caller
                     pub #konst fn #name(
-                        value: #f64,
+                        __value: #f64,
                     ) -> ::core::option::Option<Self> {
-                        if value.is_nan() {
+                        if __value.is_nan() {
                             return ::core::option::Option::None;
                         }
-                        let rounded = if value > -4503599627370496.0
-                            && value < 4503599627370496.0
+                        let __rounded = if __value > -4503599627370496.0
+                            && __value < 4503599627370496.0
                         {
-                            let whole = value as ::core::primitive::i64 as #f64;
-                            let fraction = value - whole;
-                            if fraction >= 0.5 {
-                                whole + 1.0
+                            let __whole = __value as ::core::primitive::i64 as #f64;
+                            let __fraction = __value - __whole;
+                            if __fraction >= 0.5 {
+                                __whole + 1.0
                             }
-                            else if fraction <= -0.5 {
-                                whole - 1.0
+                            else if __fraction <= -0.5 {
+                                __whole - 1.0
                             }
                             else {
-                                whole
+                                __whole
                             }
                         }
                         else {
-                            value
+                            __value
                         };
-                        let raw = rounded as #el;
+                        let __raw = __rounded as #el;
                         #clamp
                         #construct
                     }
@@ -996,7 +995,7 @@ impl Maker {
                 let konst =
                     Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
                 let doc = format!(
-                    " `raw` clamped into the domain `{}`: `raw` itself where \
+                    " `__raw` clamped into the domain `{}`: `__raw` itself where \
                     it is valid, else the nearer end.",
                     self.ctx.cfg.validation.domain_text(),
                 );
@@ -1007,7 +1006,7 @@ impl Maker {
                     #must_use
                     #[inline(always)]
                     #track_caller
-                    pub #konst fn #name(raw: #el) -> Self {
+                    pub #konst fn #name(__raw: #el) -> Self {
                         #clamp
                         #construct
                     }
@@ -1050,7 +1049,7 @@ impl Maker {
                     false => OnInvalid::Panic(CLAMP_VIOLATED.to_string()),
                 };
                 let construct = self.construction(
-                    quote! { raw },
+                    quote! { __raw },
                     Check::DebugOnly(CLAMP_VIOLATED),
                     on_invalid,
                 );
@@ -1123,9 +1122,9 @@ impl Maker {
         );
         return quote! {
             {
-                let raw = #value;
+                let __raw = #value;
                 #(#clamps)*
-                raw
+                __raw
             }
         };
     }
@@ -1153,7 +1152,7 @@ impl Maker {
         let below = (lo != Extreme::Min).then(|| {
             let lo = self.extreme_tokens(lo);
             quote! {
-                if raw < #lo {
+                if __raw < #lo {
                     #lo
                 }
                 else
@@ -1162,15 +1161,15 @@ impl Maker {
         let above = (hi != Extreme::Max).then(|| {
             let hi = self.extreme_tokens(hi);
             quote! {
-                if raw > #hi {
+                if __raw > #hi {
                     #hi
                 }
                 else
             }
         });
         return quote! {
-            let raw = #below #above {
-                raw
+            let __raw = #below #above {
+                __raw
             };
         };
     }
@@ -1197,10 +1196,10 @@ impl Maker {
     /// Total order of two non-NaN floats `lhs` and `rhs` (`-0.0 == +0.0`).
     pub(crate) fn float_cmp() -> TokenStream {
         return quote! {
-            return if lhs < rhs {
+            return if __lhs < __rhs {
                 ::core::cmp::Ordering::Less
             }
-            else if lhs > rhs {
+            else if __lhs > __rhs {
                 ::core::cmp::Ordering::Greater
             }
             else {
@@ -1220,7 +1219,7 @@ impl Maker {
             #[inline(always)]
             #track_caller
             pub #konst fn try_make(
-                it: #el,
+                __it: #el,
             ) -> ::core::result::Result<Self, #rejection> {
                 #body
             }
@@ -1231,7 +1230,7 @@ impl Maker {
     /// `Typekin::try_construct` shares.
     pub(crate) fn try_make_body(&self) -> (Option<TokenStream>, TokenStream) {
         return self.try_make_body_by(|| {
-            return self.ctx.cfg.validation.emit(&quote! { it });
+            return self.ctx.cfg.validation.emit(&quote! { __it });
         });
     }
 
@@ -1248,16 +1247,16 @@ impl Maker {
             return (
                 track_caller,
                 quote! {
-                    return ::core::result::Result::Ok(#fp_or_panic(it));
+                    return ::core::result::Result::Ok(#fp_or_panic(__it));
                 },
             );
         }
 
         let body = self.construction_by(
             validation(),
-            quote! { it },
+            quote! { __it },
             Check::Validate,
-            OnInvalid::Err(self.rejected(quote! { it })),
+            OnInvalid::Err(self.rejected(quote! { __it })),
         );
         return (self.track_rejecting_write(), body);
     }
@@ -1279,7 +1278,7 @@ impl Maker {
         let name = self.ctx.names.get(IntegralName::OrPanic);
         return self.or_panic_fn(
             &name,
-            || self.ctx.cfg.validation.emit(&quote! { it }),
+            || self.ctx.cfg.validation.emit(&quote! { __it }),
             false,
         );
     }
@@ -1304,12 +1303,12 @@ impl Maker {
         let body = match translation {
             Translation::Unwrap => self.construction_by(
                 validation(),
-                quote! { it },
+                quote! { __it },
                 Check::Validate,
                 OnInvalid::Panic(self.message(Failure::Value)),
             ),
             Translation::Pass => {
-                let constructed = self.construct_self(quote! { it });
+                let constructed = self.construct_self(quote! { __it });
                 quote! { return #constructed; }
             }
         };
@@ -1326,7 +1325,7 @@ impl Maker {
             #must_use
             #[inline(always)]
             #track_caller
-            pub(self) #konst fn #name(it: #el) -> Self {
+            pub(self) #konst fn #name(__it: #el) -> Self {
                 #body
             }
         };
@@ -1345,7 +1344,7 @@ impl Maker {
         let name = self.ctx.names.get(IntegralName::TryMakeFriendFn);
         return self.try_make_friend_fn(
             &name,
-            || self.ctx.cfg.validation.emit(&quote! { it }),
+            || self.ctx.cfg.validation.emit(&quote! { __it }),
             false,
         );
     }
@@ -1368,7 +1367,7 @@ impl Maker {
             #[inline(always)]
             #track_caller
             pub(self) #konst fn #name(
-                it: #el,
+                __it: #el,
             ) -> ::core::result::Result<Self, #rejection> {
                 #body
             }
@@ -1383,7 +1382,7 @@ impl Maker {
         let name = self.ctx.names.get(IntegralName::OrErr);
         return self.or_err_fn(
             &name,
-            || self.ctx.cfg.validation.emit(&quote! { it }),
+            || self.ctx.cfg.validation.emit(&quote! { __it }),
             false,
         );
     }
@@ -1404,12 +1403,12 @@ impl Maker {
         let konst = Konst::konst(self.ctx.cfg.helper_konst());
         let none = self.no_result();
         let invalid = match &self.ctx.error {
-            Some(error) => quote! { #error::Invalid(it) },
-            None => quote! { ::core::option::Option::Some(it) },
+            Some(error) => quote! { #error::Invalid(__it) },
+            None => quote! { ::core::option::Option::Some(__it) },
         };
         let body = self.construction_by(
             validation(),
-            quote! { it },
+            quote! { __it },
             Check::Validate,
             OnInvalid::Err(invalid),
         );
@@ -1420,9 +1419,9 @@ impl Maker {
             #[inline(always)]
             #track_caller
             pub(self) #konst fn #name(
-                it: ::core::option::Option<#el>,
+                __it: ::core::option::Option<#el>,
             ) -> ::core::result::Result<Self, #failure> {
-                let ::core::option::Option::Some(it) = it
+                let ::core::option::Option::Some(__it) = __it
                 else {
                     return ::core::result::Result::Err(#none);
                 };
@@ -1475,7 +1474,7 @@ impl Maker {
         let is_supported = self.ctx.names.get(IntegralName::IsSupportedFn);
         let require = self.ctx.names.get(IntegralName::RequireSupportedFn);
         let error = self.ctx.names.get(IntegralName::Unsupported);
-        let condition = version.supported().emit(&quote! { value });
+        let condition = version.supported().emit(&quote! { __value });
         let raw = &self.ctx.self_raw;
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let is_doc = format!(
@@ -1490,13 +1489,13 @@ impl Maker {
             #current
 
             /// The versions this build reads, as written.
-            pub const #supported: &'static str = #text;
+            pub const #supported: &'static ::core::primitive::str = #text;
 
             #[doc = #is_doc]
             #[must_use]
             #[inline(always)]
-            pub #konst fn #is_supported(self) -> bool {
-                let value = #raw;
+            pub #konst fn #is_supported(self) -> ::core::primitive::bool {
+                let __value = #raw;
                 return #condition;
             }
 
@@ -1505,11 +1504,11 @@ impl Maker {
             pub #konst fn #require(
                 self,
             ) -> ::core::result::Result<Self, #error> {
-                let value = #raw;
+                let __value = #raw;
                 if #condition {
                     return ::core::result::Result::Ok(self);
                 }
-                return ::core::result::Result::Err(#error(value));
+                return ::core::result::Result::Err(#error(__value));
             }
         };
     }

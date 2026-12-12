@@ -256,8 +256,9 @@ mod tokens {
 
         assert!(
             expansion.contains(
-                "const _ : (u128 , u128 , u128 , u128) = < Percent > :: \
-                __TYPEKIN_RESCALE_0 ;"
+                "const _ : (:: core :: primitive :: u128 , :: core :: \
+                primitive :: u128 , :: core :: primitive :: u128 , :: core :: \
+                primitive :: u128) = < Percent > :: __TYPEKIN_RESCALE_0 ;"
             ),
             "{config}: {expansion}"
         );

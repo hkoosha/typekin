@@ -19,29 +19,29 @@ mod __my_tag {
     macro_rules! __typekin_my_tag_d7124a1c67cda21a {
         (const $value: expr) => {
             {
-                let value = MyTag::__typekin_literal_proven(const {
+                let __value = MyTag::__typekin_literal_proven(const {
                     match MyTag::__typekin_literal($value){
-                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                        ::core::option::Option::Some(__proof) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
                     }
                 });
-                value.__typekin_lit_d7124a1c67cda21a();
-                value
+                __value.__typekin_lit_d7124a1c67cda21a();
+                __value
             }
         };
         ($value: expr) => {
             {
                 const _: () = {
                     match MyTag::__typekin_literal($value){
-                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                        ::core::option::Option::Some(__proof) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
                     };
                 };
-                let value = MyTag::__typekin_literal_proven(const {
+                let __value = MyTag::__typekin_literal_proven(const {
                     match MyTag::__typekin_literal($value){
-                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                        ::core::option::Option::Some(__proof) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
                     }
                 });
-                value.__typekin_lit_d7124a1c67cda21a();
-                value
+                __value.__typekin_lit_d7124a1c67cda21a();
+                __value
             }
         };
     }
@@ -62,37 +62,37 @@ mod __my_tag {
         impl MyTag {
             #[must_use]
             #[inline(always)]
-            fn is_valid(value: &str) -> bool {
-                value == "draft"
-                    || value == "published"
-                    || value == "published-new"
-                    || value == "archive"
-                    || value == "-"
+            fn is_valid(__value: &str) -> bool {
+                __value == "draft"
+                    || __value == "published"
+                    || __value == "published-new"
+                    || __value == "archive"
+                    || __value == "-"
             }
             #[inline(always)]
-            pub fn try_make(value: String) -> Result<Self, ()> {
-                return if Self::is_valid(value.as_str()) {
-                    Ok(Self(value))
+            pub fn try_make(__value: String) -> Result<Self, ()> {
+                return if Self::is_valid(__value.as_str()) {
+                    Ok(Self(__value))
                 }
                 else {
                     Err(())
                 };
             }
             #[inline(always)]
-            pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(value));
+            pub fn try_from_str(__value: &str) -> Result<Self, ()> {
+                return Self::try_make(<String as From<&str>>::from(__value));
             }
             #[inline(always)]
-            pub fn map<F>(
+            pub fn map<__F>(
                 self,
-                function: F,
+                __function: __F,
             ) -> Result<Self, ()>
             where
-                F: FnOnce(&mut String),
+                __F: FnOnce(&mut String),
             {
-                let mut value = self.0;
-                function(&mut value);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __function(&mut __value);
+                return Self::try_make(__value);
             }
             #[must_use]
             #[inline(always)]
@@ -107,38 +107,38 @@ mod __my_tag {
             }
         }
         impl MyTag {
-            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" The literal macro's check: `__value`'s proof when"]
             #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_literal(
-                value: &'static str
+                __value: &'static str
             ) -> Option<__MyTagLiteral> {
                 const fn same(
-                    lhs: &str,
-                    rhs: &str,
+                    __lhs: &str,
+                    __rhs: &str,
                 ) -> bool {
-                    let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
-                    if lhs.len() != rhs.len() {
+                    let (__lhs, __rhs) = (__lhs.as_bytes(), __rhs.as_bytes());
+                    if __lhs.len() != __rhs.len() {
                         return false;
                     }
-                    let mut index = 0;
-                    while index < lhs.len() {
-                        if lhs[index] != rhs[index] {
+                    let mut __index = 0;
+                    while __index < __lhs.len() {
+                        if __lhs[__index] != __rhs[__index] {
                             return false;
                         }
-                        index += 1;
+                        __index += 1;
                     }
                     return true;
                 }
-                return if same(value, "draft")
-                    || same(value, "published")
-                    || same(value, "published-new")
-                    || same(value, "archive")
-                    || same(value, "-")
+                return if same(__value, "draft")
+                    || same(__value, "published")
+                    || same(__value, "published-new")
+                    || same(__value, "archive")
+                    || same(__value, "-")
                 {
-                    Some(__MyTagLiteral(value))
+                    Some(__MyTagLiteral(__value))
                 }
                 else {
                     None
@@ -149,117 +149,117 @@ mod __my_tag {
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            pub fn __typekin_literal_proven(proof: __MyTagLiteral) -> Self {
+            pub fn __typekin_literal_proven(__proof: __MyTagLiteral) -> Self {
                 debug_assert!(
-                    Self::is_valid(proof.0),
+                    Self::is_valid(__proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(<String as From<&str>>::from(proof.0));
+                return Self(<String as From<&str>>::from(__proof.0));
             }
         }
         impl MyTag {
             #[inline(always)]
             pub fn try_push(
                 self,
-                character: char,
+                __character: char,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.push(character);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.push(__character);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             pub fn try_push_str(
                 self,
-                text: &str,
+                __text: &str,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.push_str(text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.push_str(__text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_insert(
                 self,
-                index: usize,
-                character: char,
+                __index: usize,
+                __character: char,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert(index, character);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.insert(__index, __character);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_insert_str(
                 self,
-                index: usize,
-                text: &str,
+                __index: usize,
+                __text: &str,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert_str(index, text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.insert_str(__index, __text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
-            pub fn try_replace_range<R>(
+            pub fn try_replace_range<__R>(
                 self,
-                range: R,
-                text: &str,
+                __range: __R,
+                __text: &str,
             ) -> Result<Self, ()>
             where
-                R: core::ops::RangeBounds<usize>,
+                __R: core::ops::RangeBounds<usize>,
             {
-                let mut value = self.0;
-                value.replace_range(range, text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.replace_range(__range, __text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_truncate(
                 self,
-                length: usize,
+                __length: usize,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.truncate(length);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.truncate(__length);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             pub fn try_clear(self) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.clear();
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.clear();
+                return Self::try_make(__value);
             }
             #[inline(always)]
-            pub fn try_retain<F>(
+            pub fn try_retain<__F>(
                 self,
-                predicate: F,
+                __predicate: __F,
             ) -> Result<Self, ()>
             where
-                F: FnMut(char) -> bool,
+                __F: FnMut(char) -> bool,
             {
-                let mut value = self.0;
-                value.retain(predicate);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.retain(__predicate);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_remove(
                 self,
-                index: usize,
+                __index: usize,
             ) -> Result<(Self, char), ()> {
-                let mut value = self.0;
-                let removed = value.remove(index);
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, removed)),
-                    Err(error) => Err(error),
+                let mut __value = self.0;
+                let __removed = __value.remove(__index);
+                return match Self::try_make(__value) {
+                    Ok(__value) => Ok((__value, __removed)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[inline(always)]
             pub fn try_pop(self) -> Result<(Self, Option<char>), ()> {
-                let mut value = self.0;
-                let popped = value.pop();
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, popped)),
-                    Err(error) => Err(error),
+                let mut __value = self.0;
+                let __popped = __value.pop();
+                return match Self::try_make(__value) {
+                    Ok(__value) => Ok((__value, __popped)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[must_use]
@@ -299,10 +299,10 @@ mod __my_tag {
             #[track_caller]
             fn add(
                 self,
-                text: &str,
+                __text: &str,
             ) -> Self {
-                return match self.map(|value| value.push_str(text)) {
-                    Ok(value) => value,
+                return match self.map(|__value| __value.push_str(__text)) {
+                    Ok(__value) => __value,
                     Err(_) => {
                         core::panic!(
                             "MyTag: text addition result not in {{\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}}"
@@ -340,9 +340,9 @@ mod __my_tag {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return formatter
+                return __formatter
                     .debug_tuple("MyTag")
                     .field(&self.0.as_str())
                     .finish();
@@ -350,22 +350,22 @@ mod __my_tag {
         }
         impl core::hash::Hash for MyTag {
             #[inline(always)]
-            fn hash<H>(
+            fn hash<__H>(
                 &self,
-                state: &mut H,
+                __state: &mut __H,
             ) where
-                H: core::hash::Hasher,
+                __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(self.0.as_str(), state);
+                return core::hash::Hash::hash(self.0.as_str(), __state);
             }
         }
         impl PartialEq for MyTag {
             #[inline(always)]
             fn eq(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> bool {
-                return self.0.as_str() == that.0.as_str();
+                return self.0.as_str() == __that.0.as_str();
             }
         }
         impl Eq for MyTag {}
@@ -373,54 +373,54 @@ mod __my_tag {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
+                return Some(self.cmp(__that));
             }
         }
         impl Ord for MyTag {
             #[inline(always)]
             fn cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
+                return self.0.as_str().cmp(__that.0.as_str());
             }
         }
         impl From<MyTag> for String {
             #[inline(always)]
-            fn from(value: MyTag) -> Self {
-                return value.into_inner();
+            fn from(__value: MyTag) -> Self {
+                return __value.into_inner();
             }
         }
         impl core::str::FromStr for MyTag {
             type Err = ();
             #[inline(always)]
-            fn from_str(text: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(text));
+            fn from_str(__text: &str) -> Result<Self, ()> {
+                return Self::try_make(<String as From<&str>>::from(__text));
             }
         }
         impl core::fmt::Display for MyTag {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(self.0.as_str(), formatter);
+                return core::fmt::Display::fmt(self.0.as_str(), __formatter);
             }
         }
-        trait TextMake {
+        trait __TextMake {
             fn make_text(self) -> MyTag;
 
             fn try_make_text(self) -> Result<MyTag, ()>;
         }
-        impl TextMake for MyHeadline<'_> {
+        impl __TextMake for MyHeadline<'_> {
             #[inline(always)]
             #[track_caller]
             fn make_text(self) -> MyTag {
-                let value = into_my_tag(self);
-                return match MyTag::try_make(value) {
-                    Ok(value) => value,
+                let __value = into_my_tag(self);
+                return match MyTag::try_make(__value) {
+                    Ok(__value) => __value,
                     Err(_) => {
                         core::panic!(
                             "MyTag: friend value not in {{\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}}"
@@ -430,8 +430,8 @@ mod __my_tag {
             }
             #[inline(always)]
             fn try_make_text(self) -> Result<MyTag, ()> {
-                let value = into_my_tag(self);
-                return MyTag::try_make(value);
+                let __value = into_my_tag(self);
+                return MyTag::try_make(__value);
             }
         }
         impl MyTag {
@@ -439,24 +439,25 @@ mod __my_tag {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn of<T>(value: T) -> Self
+            pub fn of<__T>(__value: __T) -> Self
             where
-                T: TextMake,
+                __T: __TextMake,
             {
-                return TextMake::make_text(value);
+                return __TextMake::make_text(__value);
             }
             #[allow(private_bounds)]
             #[inline(always)]
-            pub fn try_of<T>(value: T) -> Result<Self, ()>
+            pub fn try_of<__T>(__value: __T) -> Result<Self, ()>
             where
-                T: TextMake,
+                __T: __TextMake,
             {
-                return TextMake::try_make_text(value);
+                return __TextMake::try_make_text(__value);
             }
         }
         impl MyTag {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain`."]
+            #[doc = r" other text types; `None` without a literal `domain` or"]
+            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = Some(&[
                 "draft",
                 "published",
@@ -466,11 +467,12 @@ mod __my_tag {
             ]);
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len`."]
-            pub const TEXT_LENGTH: (usize, usize) = (0, usize::MAX);
+            #[doc = r" `len` or with a visible field."]
+            pub const TEXT_LENGTH: (u64, u64) = (0u64, usize::MAX as u64);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints."]
+            #[doc = r" every character without character constraints or with a"]
+            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 0u8;
@@ -563,29 +565,29 @@ mod __my_stage {
     macro_rules! __typekin_my_stage_bc0c749263618b60 {
         (const $value: expr) => {
             {
-                let value = MyStage::__typekin_literal_proven(const {
+                let __value = MyStage::__typekin_literal_proven(const {
                     match MyStage::__typekin_literal($value){
-                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
+                        ::core::option::Option::Some(__proof) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
                     }
                 });
-                value.__typekin_lit_bc0c749263618b60();
-                value
+                __value.__typekin_lit_bc0c749263618b60();
+                __value
             }
         };
         ($value: expr) => {
             {
                 const _: () = {
                     match MyStage::__typekin_literal($value){
-                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
+                        ::core::option::Option::Some(__proof) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
                     };
                 };
-                let value = MyStage::__typekin_literal_proven(const {
+                let __value = MyStage::__typekin_literal_proven(const {
                     match MyStage::__typekin_literal($value){
-                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
+                        ::core::option::Option::Some(__proof) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
                     }
                 });
-                value.__typekin_lit_bc0c749263618b60();
-                value
+                __value.__typekin_lit_bc0c749263618b60();
+                __value
             }
         };
     }
@@ -606,30 +608,30 @@ mod __my_stage {
         impl MyStage {
             #[must_use]
             #[inline(always)]
-            const fn is_valid(value: &str) -> bool {
+            const fn is_valid(__value: &str) -> bool {
                 const fn same(
-                    lhs: &str,
-                    rhs: &str,
+                    __lhs: &str,
+                    __rhs: &str,
                 ) -> bool {
-                    let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
-                    if lhs.len() != rhs.len() {
+                    let (__lhs, __rhs) = (__lhs.as_bytes(), __rhs.as_bytes());
+                    if __lhs.len() != __rhs.len() {
                         return false;
                     }
-                    let mut index = 0;
-                    while index < lhs.len() {
-                        if lhs[index] != rhs[index] {
+                    let mut __index = 0;
+                    while __index < __lhs.len() {
+                        if __lhs[__index] != __rhs[__index] {
                             return false;
                         }
-                        index += 1;
+                        __index += 1;
                     }
                     return true;
                 }
-                same(value, "draft") || same(value, "published")
+                same(__value, "draft") || same(__value, "published")
             }
             #[inline(always)]
-            pub const fn try_make(value: &'static str) -> Result<Self, ()> {
-                return if Self::is_valid(value) {
-                    Ok(Self(value))
+            pub const fn try_make(__value: &'static str) -> Result<Self, ()> {
+                return if Self::is_valid(__value) {
+                    Ok(Self(__value))
                 }
                 else {
                     Err(())
@@ -648,33 +650,33 @@ mod __my_stage {
             }
         }
         impl MyStage {
-            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" The literal macro's check: `__value`'s proof when"]
             #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_literal(
-                value: &'static str
+                __value: &'static str
             ) -> Option<__MyStageLiteral> {
                 const fn same(
-                    lhs: &str,
-                    rhs: &str,
+                    __lhs: &str,
+                    __rhs: &str,
                 ) -> bool {
-                    let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
-                    if lhs.len() != rhs.len() {
+                    let (__lhs, __rhs) = (__lhs.as_bytes(), __rhs.as_bytes());
+                    if __lhs.len() != __rhs.len() {
                         return false;
                     }
-                    let mut index = 0;
-                    while index < lhs.len() {
-                        if lhs[index] != rhs[index] {
+                    let mut __index = 0;
+                    while __index < __lhs.len() {
+                        if __lhs[__index] != __rhs[__index] {
                             return false;
                         }
-                        index += 1;
+                        __index += 1;
                     }
                     return true;
                 }
-                return if same(value, "draft") || same(value, "published") {
-                    Some(__MyStageLiteral(value))
+                return if same(__value, "draft") || same(__value, "published") {
+                    Some(__MyStageLiteral(__value))
                 }
                 else {
                     None
@@ -686,13 +688,13 @@ mod __my_stage {
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_literal_proven(
-                proof: __MyStageLiteral
+                __proof: __MyStageLiteral
             ) -> Self {
                 debug_assert!(
-                    Self::is_valid(proof.0),
+                    Self::is_valid(__proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(proof.0);
+                return Self(__proof.0);
             }
         }
         impl MyStage {
@@ -746,9 +748,9 @@ mod __my_stage {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return formatter
+                return __formatter
                     .debug_tuple("MyStage")
                     .field(&self.0)
                     .finish();
@@ -756,22 +758,22 @@ mod __my_stage {
         }
         impl core::hash::Hash for MyStage {
             #[inline(always)]
-            fn hash<H>(
+            fn hash<__H>(
                 &self,
-                state: &mut H,
+                __state: &mut __H,
             ) where
-                H: core::hash::Hasher,
+                __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(self.0, state);
+                return core::hash::Hash::hash(self.0, __state);
             }
         }
         impl PartialEq for MyStage {
             #[inline(always)]
             fn eq(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> bool {
-                return self.0 == that.0;
+                return self.0 == __that.0;
             }
         }
         impl Eq for MyStage {}
@@ -779,49 +781,51 @@ mod __my_stage {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
+                return Some(self.cmp(__that));
             }
         }
         impl Ord for MyStage {
             #[inline(always)]
             fn cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> core::cmp::Ordering {
-                return self.0.cmp(that.0);
+                return self.0.cmp(__that.0);
             }
         }
         impl From<MyStage> for &'static str {
             #[inline(always)]
-            fn from(value: MyStage) -> Self {
-                return value.into_inner();
+            fn from(__value: MyStage) -> Self {
+                return __value.into_inner();
             }
         }
         impl core::fmt::Display for MyStage {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(self.0, formatter);
+                return core::fmt::Display::fmt(self.0, __formatter);
             }
         }
         impl MyStage {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain`."]
+            #[doc = r" other text types; `None` without a literal `domain` or"]
+            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = Some(&[
                 "draft",
                 "published",
             ]);
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len`."]
-            pub const TEXT_LENGTH: (usize, usize) = (0, usize::MAX);
+            #[doc = r" `len` or with a visible field."]
+            pub const TEXT_LENGTH: (u64, u64) = (0u64, usize::MAX as u64);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints."]
+            #[doc = r" every character without character constraints or with a"]
+            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 3u8;
@@ -856,10 +860,10 @@ mod __my_label {
     #[macro_export]
     macro_rules! __typekin_my_label_2da2ce22ee565904 {
         (const $value: expr) => {{
-            let value = MyLabel::__typekin_literal_proven(
+            let __value = MyLabel::__typekin_literal_proven(
                 const {
                     match MyLabel::__typekin_literal($value) {
-                        ::core::option::Option::Some(proof) => proof,
+                        ::core::option::Option::Some(__proof) => __proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
                             ::core::concat!(
@@ -870,13 +874,13 @@ mod __my_label {
                     }
                 },
             );
-            value.__typekin_lit_2da2ce22ee565904();
-            value
+            __value.__typekin_lit_2da2ce22ee565904();
+            __value
         }};
         ($value: expr) => {{
             const _: () = {
                 match MyLabel::__typekin_literal($value) {
-                    ::core::option::Option::Some(proof) => proof,
+                    ::core::option::Option::Some(__proof) => __proof,
                     ::core::option::Option::None => ::core::panic!(
                         "{}",
                         ::core::concat!(
@@ -886,10 +890,10 @@ mod __my_label {
                     ),
                 };
             };
-            let value = MyLabel::__typekin_literal_proven(
+            let __value = MyLabel::__typekin_literal_proven(
                 const {
                     match MyLabel::__typekin_literal($value) {
-                        ::core::option::Option::Some(proof) => proof,
+                        ::core::option::Option::Some(__proof) => __proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
                             ::core::concat!(
@@ -900,8 +904,8 @@ mod __my_label {
                     }
                 },
             );
-            value.__typekin_lit_2da2ce22ee565904();
-            value
+            __value.__typekin_lit_2da2ce22ee565904();
+            __value
         }};
     }
     #[doc = " Builds a [`MyLabel`] from a constant checked at compile time: an invalid value is a compile error."]
@@ -921,21 +925,21 @@ mod __my_label {
         impl MyLabel {
             #[must_use]
             #[inline(always)]
-            fn is_valid(value: &str) -> bool {
-                1 <= value.len() && value.len() <= 64
+            fn is_valid(__value: &str) -> bool {
+                1u64 <= __value.len() as u64 && __value.len() as u64 <= 64u64
             }
             #[inline(always)]
-            pub fn try_make(value: Arc<str>) -> Result<Self, ()> {
-                return if Self::is_valid(&*value) {
-                    Ok(Self(value))
+            pub fn try_make(__value: Arc<str>) -> Result<Self, ()> {
+                return if Self::is_valid(&*__value) {
+                    Ok(Self(__value))
                 }
                 else {
                     Err(())
                 };
             }
             #[inline(always)]
-            pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return Self::try_make(<Arc<str> as From<&str>>::from(value));
+            pub fn try_from_str(__value: &str) -> Result<Self, ()> {
+                return Self::try_make(<Arc<str> as From<&str>>::from(__value));
             }
             #[must_use]
             #[inline(always)]
@@ -950,16 +954,18 @@ mod __my_label {
             }
         }
         impl MyLabel {
-            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" The literal macro's check: `__value`'s proof when"]
             #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_literal(
-                value: &'static str
+                __value: &'static str
             ) -> Option<__MyLabelLiteral> {
-                return if 1 <= value.len() && value.len() <= 64 {
-                    Some(__MyLabelLiteral(value))
+                return if 1u64 <= __value.len() as u64
+                    && __value.len() as u64 <= 64u64
+                {
+                    Some(__MyLabelLiteral(__value))
                 }
                 else {
                     None
@@ -970,12 +976,12 @@ mod __my_label {
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            pub fn __typekin_literal_proven(proof: __MyLabelLiteral) -> Self {
+            pub fn __typekin_literal_proven(__proof: __MyLabelLiteral) -> Self {
                 debug_assert!(
-                    Self::is_valid(proof.0),
+                    Self::is_valid(__proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(<Arc<str> as From<&str>>::from(proof.0));
+                return Self(<Arc<str> as From<&str>>::from(__proof.0));
             }
         }
         impl MyLabel {
@@ -1029,9 +1035,9 @@ mod __my_label {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return formatter
+                return __formatter
                     .debug_tuple("MyLabel")
                     .field(&&*self.0)
                     .finish();
@@ -1039,22 +1045,22 @@ mod __my_label {
         }
         impl core::hash::Hash for MyLabel {
             #[inline(always)]
-            fn hash<H>(
+            fn hash<__H>(
                 &self,
-                state: &mut H,
+                __state: &mut __H,
             ) where
-                H: core::hash::Hasher,
+                __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&*self.0, state);
+                return core::hash::Hash::hash(&*self.0, __state);
             }
         }
         impl PartialEq for MyLabel {
             #[inline(always)]
             fn eq(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> bool {
-                return &*self.0 == &*that.0;
+                return &*self.0 == &*__that.0;
             }
         }
         impl Eq for MyLabel {}
@@ -1062,107 +1068,108 @@ mod __my_label {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
+                return Some(self.cmp(__that));
             }
         }
         impl Ord for MyLabel {
             #[inline(always)]
             fn cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> core::cmp::Ordering {
-                return (&*self.0).cmp(&*that.0);
+                return (&*self.0).cmp(&*__that.0);
             }
         }
         impl From<MyLabel> for Arc<str> {
             #[inline(always)]
-            fn from(value: MyLabel) -> Self {
-                return value.into_inner();
+            fn from(__value: MyLabel) -> Self {
+                return __value.into_inner();
             }
         }
         impl core::str::FromStr for MyLabel {
             type Err = ();
             #[inline(always)]
-            fn from_str(text: &str) -> Result<Self, ()> {
-                return Self::try_make(<Arc<str> as From<&str>>::from(text));
+            fn from_str(__text: &str) -> Result<Self, ()> {
+                return Self::try_make(<Arc<str> as From<&str>>::from(__text));
             }
         }
         impl core::fmt::Display for MyLabel {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(&*self.0, formatter);
+                return core::fmt::Display::fmt(&*self.0, __formatter);
             }
         }
-        trait TextMake {
+        trait __TextMake {
             fn make_text(self) -> MyLabel;
 
             fn try_make_text(self) -> Result<MyLabel, ()>;
         }
         impl MyLabel {
             #[doc(hidden)]
-            const __TYPEKIN_TEXT_IMPLIED_0: bool =
-                1 <= <MyStage>::TEXT_LENGTH.0 && <MyStage>::TEXT_LENGTH.1 <= 64
-                    || match <MyStage>::TEXT_VALUES {
-                        None => false,
-                        Some(values) => {
-                            let mut index = 0;
-                            let mut every = true;
-                            while index < values.len() {
-                                if !(1 <= values[index].len()
-                                    && values[index].len() <= 64)
-                                {
-                                    every = false;
-                                }
-                                index += 1;
+            const __TYPEKIN_TEXT_IMPLIED_0: bool = 1u64
+                <= <MyStage>::TEXT_LENGTH.0
+                && <MyStage>::TEXT_LENGTH.1 <= 64u64
+                || match <MyStage>::TEXT_VALUES {
+                    None => false,
+                    Some(__values) => {
+                        let mut __index = 0;
+                        let mut __every = true;
+                        while __index < __values.len() {
+                            if !(1u64 <= __values[__index].len() as u64
+                                && __values[__index].len() as u64 <= 64u64)
+                            {
+                                __every = false;
                             }
-                            every
+                            __index += 1;
                         }
-                    };
+                        __every
+                    }
+                };
         }
         const _: bool = MyLabel::__TYPEKIN_TEXT_IMPLIED_0;
-        trait TextOwnerInto {
+        trait __TextOwnerInto {
             fn into_owner(self) -> Arc<str>;
         }
-        impl TextOwnerInto for String {
+        impl __TextOwnerInto for String {
             #[inline(always)]
             fn into_owner(self) -> Arc<str> {
                 return <Arc<str> as From<String>>::from(self);
             }
         }
-        impl TextOwnerInto for Box<str> {
+        impl __TextOwnerInto for Box<str> {
             #[inline(always)]
             fn into_owner(self) -> Arc<str> {
                 return <Arc<str> as From<Box<str>>>::from(self);
             }
         }
-        impl TextOwnerInto for Arc<str> {
+        impl __TextOwnerInto for Arc<str> {
             #[inline(always)]
             fn into_owner(self) -> Arc<str> {
                 return self;
             }
         }
-        impl TextOwnerInto for &'static str {
+        impl __TextOwnerInto for &'static str {
             #[inline(always)]
             fn into_owner(self) -> Arc<str> {
                 return <Arc<str> as From<&str>>::from(self);
             }
         }
-        impl TextMake for MyStage {
+        impl __TextMake for MyStage {
             #[inline(always)]
             #[track_caller]
             fn make_text(self) -> MyLabel {
-                let value =
-                    TextOwnerInto::into_owner(<MyStage>::into_inner(self));
+                let __value =
+                    __TextOwnerInto::into_owner(<MyStage>::into_inner(self));
                 if MyLabel::__TYPEKIN_TEXT_IMPLIED_0 {
-                    return MyLabel(value);
+                    return MyLabel(__value);
                 }
-                return match MyLabel::try_make(value) {
-                    Ok(value) => value,
+                return match MyLabel::try_make(__value) {
+                    Ok(__value) => __value,
                     Err(_) => {
                         core::panic!("MyLabel: friend value rejected by len")
                     }
@@ -1170,12 +1177,12 @@ mod __my_label {
             }
             #[inline(always)]
             fn try_make_text(self) -> Result<MyLabel, ()> {
-                let value =
-                    TextOwnerInto::into_owner(<MyStage>::into_inner(self));
+                let __value =
+                    __TextOwnerInto::into_owner(<MyStage>::into_inner(self));
                 if MyLabel::__TYPEKIN_TEXT_IMPLIED_0 {
-                    return Ok(MyLabel(value));
+                    return Ok(MyLabel(__value));
                 }
-                return MyLabel::try_make(value);
+                return MyLabel::try_make(__value);
             }
         }
         impl MyLabel {
@@ -1183,32 +1190,34 @@ mod __my_label {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn of<T>(value: T) -> Self
+            pub fn of<__T>(__value: __T) -> Self
             where
-                T: TextMake,
+                __T: __TextMake,
             {
-                return TextMake::make_text(value);
+                return __TextMake::make_text(__value);
             }
             #[allow(private_bounds)]
             #[inline(always)]
-            pub fn try_of<T>(value: T) -> Result<Self, ()>
+            pub fn try_of<__T>(__value: __T) -> Result<Self, ()>
             where
-                T: TextMake,
+                __T: __TextMake,
             {
-                return TextMake::try_make_text(value);
+                return __TextMake::try_make_text(__value);
             }
         }
         impl MyLabel {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain`."]
+            #[doc = r" other text types; `None` without a literal `domain` or"]
+            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len`."]
-            pub const TEXT_LENGTH: (usize, usize) = (1, 64);
+            #[doc = r" `len` or with a visible field."]
+            pub const TEXT_LENGTH: (u64, u64) = (1u64, 64u64);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints."]
+            #[doc = r" every character without character constraints or with a"]
+            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 2u8;

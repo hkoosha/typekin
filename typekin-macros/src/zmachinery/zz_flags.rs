@@ -137,6 +137,8 @@ impl<F: Flag> Flags<F> {
         flag: F,
         on: bool,
     ) {
+        // Every family's flags fit the `u128`; `set` is the one writer.
+        const { assert!(F::ROWS.len() <= 128) };
         match on {
             true => self.bits |= 1 << flag.index(),
             false => self.bits &= !(1 << flag.index()),
@@ -161,26 +163,42 @@ impl<F: Flag> Flags<F> {
             .filter(move |it| self.has(*it));
     }
 
+    /// The first `(flag, needed)` of `requires` whose `flag` is on without
+    /// its `needed`: the trait of `flag` requires the trait of `needed`.
+    pub(crate) fn unmet(
+        self,
+        requires: &[(F, F)],
+    ) -> Option<(F, F)> {
+        return requires
+            .iter()
+            .copied()
+            .find(|&(flag, needed)| self.has(flag) && !self.has(needed));
+    }
+
     /// `requires` holds `(flag, needed)`: the trait of `flag` requires the
     /// trait of `needed`. The first `flag` on without its `needed` is
-    /// "`flag` needs `needed`; remove both" at `setting(flag, needed)`, the
-    /// explicit setting that caused it.
+    /// `needs(flag, needed)` at `setting(flag, needed)`, the explicit
+    /// setting that caused it.
     pub(crate) fn check_requires(
         self,
         requires: &[(F, F)],
         setting: impl Fn(F, F) -> Span,
     ) -> syn::Result<()> {
-        for &(flag, needed) in requires {
-            if self.has(flag) && !self.has(needed) {
-                return setting(flag, needed).fail(format!(
-                    "`{}` needs `{}`; remove both",
-                    flag.name(),
-                    needed.name(),
-                ));
+        return match self.unmet(requires) {
+            Some((flag, needed)) => {
+                setting(flag, needed).fail(needs(flag, needed))
             }
-        }
-        return Ok(());
+            None => Ok(()),
+        };
     }
+}
+
+/// Why `flag` cannot stay on: its trait requires the trait of `needed`.
+pub(crate) fn needs<F: Flag>(
+    flag: F,
+    needed: F,
+) -> String {
+    return format!("`{}` needs `{}`; remove both", flag.name(), needed.name());
 }
 
 impl<F: Flag> Default for Flags<F> {

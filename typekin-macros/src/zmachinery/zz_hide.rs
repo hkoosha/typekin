@@ -4,8 +4,6 @@
 //! defining module. Every family hides; no configuration turns it off or
 //! names the module (ADR 0013).
 
-use std::collections::BTreeSet;
-
 use proc_macro2::{
     Delimiter,
     Group,
@@ -27,8 +25,10 @@ use syn::{
 
 use crate::zmachinery::zz_lit::LitMacro;
 use crate::zmachinery::zz_names::{
+    ItemName,
     NameKey,
     Names,
+    check_beside,
 };
 use crate::zmachinery::zz_runner::snake_case_of;
 
@@ -40,11 +40,10 @@ pub(crate) enum HideIn {
     Default,
     /// No hiding. Disabled: no configuration selects it, since an unhidden
     /// private field is reachable from the defining module, whose code can
-    /// then build a value outside the domain; generated code trusts the
-    /// domain (`_proven`, `_within`, enum and `NonZero` storage, and under
-    /// `unsafe_code = allow` `assert_unchecked`), so such a value is
-    /// undefined behavior. Kept so typekin's own token tests can read the
-    /// unhidden expansion.
+    /// then build a value outside the domain; an integral wrapper then does
+    /// not own its value field (`integral::cfg::Cfg::owns_value`), so its
+    /// generated code trusts no stored value. Kept so typekin's own token
+    /// tests can read the unhidden expansion.
     #[cfg_attr(not(test), allow(dead_code))]
     Off,
 }
@@ -73,11 +72,7 @@ impl HideIn {
         if *self == Self::Off {
             return None;
         }
-        return Some(
-            Names::default()
-                .resolve(ty.clone(), BTreeSet::new())
-                .get(ModuleName),
-        );
+        return Some(Names::default().resolve(ty.clone()).get(ModuleName));
     }
 }
 
@@ -320,6 +315,9 @@ pub(crate) struct Envelope {
     declared: Visibility,
     /// Re-exported after the item's own name, in order.
     exports: Vec<(Visibility, Ident)>,
+    /// The item's own name, then every type-namespace item exported beside
+    /// it, for `check_beside`.
+    beside: Vec<ItemName>,
     tree: Option<TokenStream>,
 }
 
@@ -333,6 +331,7 @@ impl Envelope {
             module: hide_in.module_for(item.ident()),
             declared: declared.clone(),
             exports: Vec::new(),
+            beside: vec![ItemName::derived(item.ident().clone())],
             tree: None,
         };
     }
@@ -372,13 +371,18 @@ impl Envelope {
         return Ok(());
     }
 
-    /// Re-exports `name` with `visibility` after the item.
+    /// Re-exports `item` with `visibility` after the item, failing at the
+    /// key where its chosen name clashes beside the type
+    /// (`check_beside`).
     pub(crate) fn export(
         &mut self,
         visibility: Visibility,
-        name: Ident,
-    ) {
-        self.exports.push((visibility, name));
+        item: ItemName,
+    ) -> syn::Result<()> {
+        check_beside(&self.beside[0].name, &self.beside, &item)?;
+        self.exports.push((visibility, item.name.clone()));
+        self.beside.push(item);
+        return Ok(());
     }
 
     /// The literal macro's definition, re-exported with the item's

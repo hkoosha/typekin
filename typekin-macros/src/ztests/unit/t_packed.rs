@@ -221,6 +221,26 @@ mod configuration {
     }
 
     #[test]
+    fn rejects_value_name_without_values_struct() {
+        let it = "repr = u8, value_name = Parts, without = values_struct";
+        let this = syn::parse_str::<crate::packed::Cfg>(it);
+        assert!(this.is_err(), "{it}");
+
+        let error = this.unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "`value_name` names the values struct, which `without = \
+            values_struct` removes",
+            "{it}",
+        );
+        assert_eq!(
+            error.span().start().column,
+            it.find("Parts").unwrap(),
+            "{it}"
+        );
+    }
+
+    #[test]
     fn rejects_rt_path_without_rt() {
         let it = "repr = u32, rt_path = ::my_rt";
         let error = error(it, RECORD);
@@ -415,6 +435,23 @@ mod item {
     }
 
     #[test]
+    fn rejects_bit_past_every_index_as_too_high() {
+        let source = "struct Header { #[bit(4294967295)] on: bool }";
+        let error = error(CONFIG, source);
+        assert_eq!(error, "bit 4294967295 exceeds `u32` (32 bits)", "{source}");
+    }
+
+    #[test]
+    fn rejects_inclusive_range_past_every_index_as_too_high() {
+        let source = "struct Header { #[bits(0..=4294967295)] small: Small }";
+        let error = error(CONFIG, source);
+        assert_eq!(
+            error, "bits 0..4294967296 exceed `u32` (32 bits)",
+            "{source}"
+        );
+    }
+
+    #[test]
     fn accepts_inclusive_range_to_the_last_bit() {
         let source = "struct Header { #[bits(24..=31)] byte: u8 }";
         let expansion = expanded(CONFIG, source);
@@ -499,6 +536,38 @@ mod item {
     #[test]
     fn rejects_float_field() {
         let source = "struct Header { #[bits(0..32)] ratio: f32 }";
+        let error = error(CONFIG, source);
+        assert_eq!(error, "packed fields cannot be floats", "{source}");
+    }
+
+    #[test]
+    fn reads_a_core_primitive_path_as_the_primitive() {
+        let source =
+            "struct Header { #[bits(0..6)] byte: core::primitive::u8 }";
+        let error = error(CONFIG, source);
+        assert_eq!(
+            error,
+            "`u8` needs exactly 8 bits; use a wrapper with a narrower \
+            `domain`",
+            "{source}",
+        );
+    }
+
+    #[test]
+    fn reads_a_std_primitive_path_as_the_primitive() {
+        let source =
+            "struct Header { #[bits(0..2)] on: ::std::primitive::bool }";
+        let error = error(CONFIG, source);
+        assert_eq!(
+            error, "`bool` takes exactly one bit; use `#[bit(N)]`",
+            "{source}"
+        );
+    }
+
+    #[test]
+    fn rejects_a_float_named_through_core_primitive() {
+        let source =
+            "struct Header { #[bits(0..32)] ratio: core::primitive::f32 }";
         let error = error(CONFIG, source);
         assert_eq!(error, "packed fields cannot be floats", "{source}");
     }
@@ -600,7 +669,7 @@ mod tokens {
         assert_eq!(make.matches("__typekin_packed_valid").count(), 1, "{make}",);
         assert!(
             make.contains(
-                ":: core :: debug_assert ! (__typekin_packed_valid (raw)"
+                ":: core :: debug_assert ! (__typekin_packed_valid (__raw)"
             ),
             "{make}",
         );
@@ -617,7 +686,7 @@ mod tokens {
         );
         assert!(
             setter.contains(
-                ":: core :: debug_assert ! (__typekin_packed_valid (raw)"
+                ":: core :: debug_assert ! (__typekin_packed_valid (__raw)"
             ),
             "{setter}",
         );
@@ -628,7 +697,7 @@ mod tokens {
         let expansion = expanded("repr = u32, with = non_zero", RECORD);
         let make = body_of(&expansion, "make");
         assert!(!make.contains("unsafe"), "{make}");
-        assert!(make.contains("NonZeroU32 :: new (raw)"), "{make}");
+        assert!(make.contains("NonZeroU32 :: new (__raw)"), "{make}");
     }
 
     #[test]
@@ -642,7 +711,10 @@ mod tokens {
         let expansion = expanded("repr = u32", RECORD);
         assert_eq!(
             expansion
-                .matches("let (signed , bits) : (bool , u32) =")
+                .matches(
+                    "let (__signed , __bits) : (:: core :: primitive :: bool , \
+                    :: core :: primitive :: u32) ="
+                )
                 .count(),
             2,
             "{expansion}",

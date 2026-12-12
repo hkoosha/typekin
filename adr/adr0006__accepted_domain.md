@@ -57,13 +57,16 @@ root `valid` callback belongs to what dependents see too, and since typekin cann
     trees `SET & !domain`, sampled into an exact form by the machinery and limits every form uses. Where none exist at
     any width (callbacks alone, or a set inside `domain`) there is nothing to prove and no constant.
   - Otherwise the inherent impl gets a hidden constant, `__TYPEKIN_REFINE_PROOF`, that walks those values at the pointer
-    width compiled for (pieces of the form, `wrapping_add` by its modulus) and calls `refine`'s callbacks on each; the
-    first value they all accept fails evaluation in ADR 0007's format:
-    `Wide: refine not within domain: value not in ..=100 accepted by is_even: 102`. It reuses the `Within` message
-    helper (`__typekin_within_refute`), so `ekran_within` emits the helpers for it too.
-  - Only `refine`'s callbacks run there. That suffices: every accepted value lies in the set and passes them, so one
-    outside `domain` would be a value they accept, and the root's callbacks are part of both validations. It also keeps
-    a root callback free of the const requirement; a root callback meant to reject those values belongs in `refine`.
+    width compiled for (pieces of the form, `wrapping_add` by its modulus) and calls the accepted validation's callbacks
+    on each, in its order: the root's, then `refine`'s; the first value they all accept fails evaluation in ADR 0007's
+    format: `Wide: refine not within domain: value not in ..=100 accepted by is_even: 102`. It reuses the `Within`
+    message helper (`__typekin_within_refute`), so `ekran_within` emits the helpers for it too.
+  - The root's callbacks run there only where validation runs in const items (`Maker::validation_konst`: `try_make` or a
+    validating helper is `const`), so that they are `const fn` already; otherwise `refine`'s run alone. That still
+    suffices, only less precisely: every accepted value lies in the set and passes `refine`'s callbacks, so one outside
+    `domain` would be a value they accept. With the root's, a configuration whose root callback rejects every value
+    outside `domain` (`valid = at_most_fifty` beside `refine = [domain = ..=200, valid = is_even]`) compiles, as its
+    validation accepts nothing there.
   - At most `MAX_ESCAPES` (65 536) values per pointer width; more is an error at the set
     (`` `refine` admits 65537 values outside `domain`, above the limit of 65536 that its `valid` callbacks are checked on; narrow the `refine` set ``,
     with a width suffix where it holds only at some widths); values without a form (`count_ones`, a combined period
@@ -85,7 +88,7 @@ root `valid` callback belongs to what dependents see too, and since typekin cann
 | Domain   | Decides                                                                                                   |
 +==========+===========================================================================================================+
 | `domain` | the published `WITHIN_*` items and 8-bit table (ADR 0026), the bounds of the lossless conversions         |
-|          | (`Maker::held`, ADR 0018), what `prove = [...]` checks, the "Cannot fail validation" doc lines            |
+|          | (`Maker::held`, ADR 0018), what `prove = [...]` promises, the "Cannot fail validation" doc lines          |
 +----------+-----------------------------------------------------------------------------------------------------------+
 | `refine` | every ingress and result validation (`try_make`, `of`, parsing, Serde, literal macros, operators),        |
 |          | failure messages, closure proofs that choose `_proven` or remove checks (`check_free`, ADR 0005),         |
@@ -106,9 +109,12 @@ domain.
   less precise.
 - **Doc lines and `prove` promise what dependents see.** An item's "Cannot fail validation" line appears only when its
   result is proven over the accepted domain (so it constructs through `_proven`) and over the API domain, and it names
-  `domain`. `prove = [...]` checks the API domain and fails with its counterexample; whether a listed operation skips
-  validation is the accepted domain's proof. The proof machinery asks the API domain through `Maker::on_api`, which
-  selects `ValidationCfg::api_view` for the proofs it runs (memoized per domain).
+  `domain`. `prove = [...]` asserts both: it checks the API domain and fails with its counterexample, then requires what
+  the emitters decide for the slot or forward it names (`slot_proven`, `core_fwd_closed`, over the accepted domain) and
+  fails with the accepted domain's counterexample where they still validate
+  (`` `Pct / Pct` is not closed: 1 / 2 = 0 is outside `1..=100` `` under `refine = 1..=100`). The proof machinery asks
+  the API domain through `Maker::on_api`, which selects `ValidationCfg::api_view` for the proofs it runs (memoized per
+  domain).
 
 What `refine`'s callbacks change, beside the table above:
 
@@ -137,8 +143,8 @@ What `refine`'s callbacks change, beside the table above:
 | `Within` target, `typekin` | the accepted validation: the form is opaque (the 8-bit table tier or `cannot prove`),  |
 | friend target              | and `refine`'s callbacks are implied checks like the root's                            |
 +----------------------------+----------------------------------------------------------------------------------------+
-| `prove = [...]`            | the API domain, so `refine`'s callbacks never fail it; they only keep the operation    |
-|                            | validated                                                                              |
+| `prove = [...]`            | an error, as root callbacks are: the operation stays validated                         |
+|                            | (`` `prove` needs an interval domain; `refine`'s `valid` callbacks are opaque ... ``)  |
 +----------------------------+----------------------------------------------------------------------------------------+
 | `Default`                  | the callback rules (`with = default_or_panic`)                                         |
 +----------------------------+----------------------------------------------------------------------------------------+
@@ -184,8 +190,8 @@ pub struct Score(u8); // dependents see `..=100`; `Score::try_make(0)` is `Err(0
   `refine`, a public-API change under a setting meant to leave the API alone.
 - **Doc lines from the accepted proof alone.** They would document an operation as closed over `domain` (the text it
   names) when only `refine` makes it so, and they would appear and disappear as `refine` narrows.
-- **`prove` against both domains.** `prove` states a promise to readers of the type's API; the accepted proof is an
-  optimization that `refine` decides and needs no promise.
+- **`prove` against the API domain alone.** `prove` would then pass for an operation that still validates every result
+  (`int(domain = ..=100, refine = 1..=100, prove = [div])`): a promise that the generated code does not keep.
 - **Float `refine`.** Float domains have no forms, so the subset check cannot run; narrowing a float `domain` directly
   costs nothing (floats have no `Within`, enum, or `NonZero` storage).
 - **`refine` as a domain expression only.** A callback could not narrow the accepted domain, since expansion cannot
@@ -194,9 +200,8 @@ pub struct Score(u8); // dependents see `..=100`; `Score::try_make(0)` is `Err(0
   positional item with keys, and an atom `valid(cb)` would bring callbacks into the shared domain grammar, where `|`,
   `!`, lenses, and float domains would each need a rule against them. The key list reuses the root's keys verbatim and
   reads as the validation it is.
-- **All accepted callbacks in the proof** (the root's too). Slightly more precise, but a non-const root `valid` would
-  then break the build of a type that only added a `refine` callback, and a root callback rejecting values outside
-  `domain` is a `refine` callback in all but name.
+- **All accepted callbacks in the proof, whatever `konst` says.** A non-const root `valid` would then break the build of
+  a type that only added a `refine` callback; where validation is const the root's callbacks are `const fn` already.
 - **A proof beyond enumeration** (sampling, intervals of callback results). Callbacks are opaque functions; only calling
   them decides, and the 8-bit table of ADR 0026 is the same enumeration over a smaller set.
 - **No bound, or rustc's lint as the bound.** A wide set would then surface as a slow `cargo check` or a lint inside
@@ -209,8 +214,8 @@ pub struct Score(u8); // dependents see `..=100`; `Score::try_make(0)` is `Err(0
 
 ## Consequences
 
-- The published constants (`WITHIN_*`), conversions, doc lines, and `prove` results of a type are a function of `domain`
-  and the root's callbacks alone.
+- The published constants (`WITHIN_*`), conversions, and doc lines of a type are a function of `domain` and the root's
+  callbacks alone; `prove` also asks the accepted domain.
 - A callback can narrow what a type accepts while `Within` targets keep proving it, which a root `valid` prevents.
 - A wrong subset check or a wrong escape set would let `refine` admit values the published form omits, and a dependent's
   `_within` would then construct without validation from them: keep `check_refines` on the shared, differentially tested

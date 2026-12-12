@@ -95,9 +95,9 @@ impl TextSite {
                     #[inline(always)]
                     #track_caller
                     #visibility fn #name(self #parameters) -> ::core::result::Result<Self, #error> {
-                        let mut value = #take;
-                        value.#call;
-                        return #build(value);
+                        let mut __value = #take;
+                        __value.#call;
+                        return #build(__value);
                     }
                 };
             }),
@@ -159,13 +159,13 @@ impl TextSite {
                     return quote! {
                         #[inline(always)]
                         #track_caller
-                        #visibility fn #name<R>(self, range: R, text: &str) -> ::core::result::Result<Self, #error>
+                        #visibility fn #name<__R>(self, __range: __R, __text: &::core::primitive::str) -> ::core::result::Result<Self, #error>
                         where
-                            R: ::core::ops::RangeBounds<usize>,
+                            __R: ::core::ops::RangeBounds<::core::primitive::usize>,
                         {
-                            let mut value = #take;
-                            value.replace_range(range, text);
-                            return #build(value);
+                            let mut __value = #take;
+                            __value.replace_range(__range, __text);
+                            return #build(__value);
                         }
                     };
                 }),
@@ -178,13 +178,13 @@ impl TextSite {
             render: Box::new(move |name| {
                 return quote! {
                     #[inline(always)]
-                    #visibility fn #name<F>(self, predicate: F) -> ::core::result::Result<Self, #error>
+                    #visibility fn #name<__F>(self, __predicate: __F) -> ::core::result::Result<Self, #error>
                     where
-                        F: ::core::ops::FnMut(char) -> bool,
+                        __F: ::core::ops::FnMut(::core::primitive::char) -> ::core::primitive::bool,
                     {
-                        let mut value = #take;
-                        value.retain(predicate);
-                        return #build(value);
+                        let mut __value = #take;
+                        __value.retain(__predicate);
+                        return #build(__value);
                     }
                 };
             }),
@@ -192,33 +192,33 @@ impl TextSite {
         return vec![
             self.edit(
                 FnName::Push,
-                quote! { , character: char },
-                quote! { push(character) },
+                quote! { , __character: ::core::primitive::char },
+                quote! { push(__character) },
                 false,
             ),
             self.edit(
                 FnName::PushStr,
-                quote! { , text: &str },
-                quote! { push_str(text) },
+                quote! { , __text: &::core::primitive::str },
+                quote! { push_str(__text) },
                 false,
             ),
             self.edit(
                 FnName::Insert,
-                quote! { , index: usize, character: char },
-                quote! { insert(index, character) },
+                quote! { , __index: ::core::primitive::usize, __character: ::core::primitive::char },
+                quote! { insert(__index, __character) },
                 true,
             ),
             self.edit(
                 FnName::InsertStr,
-                quote! { , index: usize, text: &str },
-                quote! { insert_str(index, text) },
+                quote! { , __index: ::core::primitive::usize, __text: &::core::primitive::str },
+                quote! { insert_str(__index, __text) },
                 true,
             ),
             replace_range,
             self.edit(
                 FnName::Truncate,
-                quote! { , length: usize },
-                quote! { truncate(length) },
+                quote! { , __length: ::core::primitive::usize },
+                quote! { truncate(__length) },
                 true,
             ),
             self.edit(FnName::Clear, quote! {}, quote! { clear() }, false),
@@ -245,12 +245,12 @@ impl TextSite {
                 return quote! {
                     #[inline(always)]
                     #track_remove
-                    #visibility fn #name(self, index: usize) -> ::core::result::Result<(Self, char), #error> {
-                        let mut value = #take;
-                        let removed = value.remove(index);
-                        return match #build(value) {
-                            ::core::result::Result::Ok(value) => ::core::result::Result::Ok((value, removed)),
-                            ::core::result::Result::Err(error) => ::core::result::Result::Err(error),
+                    #visibility fn #name(self, __index: ::core::primitive::usize) -> ::core::result::Result<(Self, ::core::primitive::char), #error> {
+                        let mut __value = #take;
+                        let __removed = __value.remove(__index);
+                        return match #build(__value) {
+                            ::core::result::Result::Ok(__value) => ::core::result::Result::Ok((__value, __removed)),
+                            ::core::result::Result::Err(__error) => ::core::result::Result::Err(__error),
                         };
                     }
                 };
@@ -263,12 +263,12 @@ impl TextSite {
             render: Box::new(move |name| {
                 return quote! {
                     #[inline(always)]
-                    #visibility fn #name(self) -> ::core::result::Result<(Self, ::core::option::Option<char>), #error> {
-                        let mut value = #take;
-                        let popped = value.pop();
-                        return match #build(value) {
-                            ::core::result::Result::Ok(value) => ::core::result::Result::Ok((value, popped)),
-                            ::core::result::Result::Err(error) => ::core::result::Result::Err(error),
+                    #visibility fn #name(self) -> ::core::result::Result<(Self, ::core::option::Option<::core::primitive::char>), #error> {
+                        let mut __value = #take;
+                        let __popped = __value.pop();
+                        return match #build(__value) {
+                            ::core::result::Result::Ok(__value) => ::core::result::Result::Ok((__value, __popped)),
+                            ::core::result::Result::Err(__error) => ::core::result::Result::Err(__error),
                         };
                     }
                 };
@@ -282,7 +282,7 @@ impl TextSite {
                 return quote! {
                     #[must_use]
                     #[inline(always)]
-                    #visibility #konst fn #name(self) -> #vec<u8> {
+                    #visibility #konst fn #name(self) -> #vec<::core::primitive::u8> {
                         return #take.#name();
                     }
                 };
@@ -292,13 +292,29 @@ impl TextSite {
             remove,
             pop,
             into_bytes,
-            self.access(FnName::AsStr, quote! { &str }, TextGroup::Str),
-            self.access(FnName::AsBytes, quote! { &[u8] }, TextGroup::Read),
-            self.access(FnName::Len, quote! { usize }, TextGroup::Read),
-            self.access(FnName::IsEmpty, quote! { bool }, TextGroup::Read),
+            self.access(
+                FnName::AsStr,
+                quote! { &::core::primitive::str },
+                TextGroup::Str,
+            ),
+            self.access(
+                FnName::AsBytes,
+                quote! { &[::core::primitive::u8] },
+                TextGroup::Read,
+            ),
+            self.access(
+                FnName::Len,
+                quote! { ::core::primitive::usize },
+                TextGroup::Read,
+            ),
+            self.access(
+                FnName::IsEmpty,
+                quote! { ::core::primitive::bool },
+                TextGroup::Read,
+            ),
             self.access(
                 FnName::Capacity,
-                quote! { usize },
+                quote! { ::core::primitive::usize },
                 TextGroup::StringRead,
             ),
         ];

@@ -64,26 +64,15 @@ mod tests {
     }
 
     #[test]
-    fn capabilities_use_their_own_conversions() {
-        assert_eq!(capability_specific_bit(CapabilitySpecificSource(12)), 6,);
-        assert_eq!(
-            capability_specific_value(&CapabilitySpecificTarget::of(
-                CapabilitySpecificSource(12)
-            )),
-            3,
-        );
-    }
-
-    #[test]
-    fn qualified_friend_capabilities_share_source_identity() {
+    fn repeated_source_merges_into_one_friend() {
         let value = 4;
         let source = qualified_sources::Source(value);
         let constructed = QualifiedTarget::of(source);
-        assert_eq!(qualified_value(&constructed), value + 1);
+        assert_eq!(qualified_value(&constructed), value + 1, "{value}");
 
         let source = qualified_sources::Source(value);
         let converted = qualified_friend_bit(source);
-        assert_eq!(converted, value + 2);
+        assert_eq!(converted, value + 1, "{value}");
     }
 
     #[test]
@@ -155,6 +144,53 @@ mod tests {
 
         assert_eq!(converted, reading, "{reading}");
         assert_eq!(gauge_value(&gauge), reading, "{reading}");
+    }
+
+    #[test]
+    fn relation_converts_into_another_value_type() {
+        let relation = 7u8;
+
+        let widened = Widened::of(relation);
+
+        assert_eq!(widened_count(&widened), 7, "{relation}");
+    }
+
+    #[test]
+    fn friend_converts_into_another_value_type() {
+        let count = 300;
+
+        let widened = Widened::of(Tick(count));
+
+        assert_eq!(widened_count(&widened), count, "{count}");
+    }
+}
+
+/// `scope = self`: the protocol sits beside the item, its default trait
+/// names prefixed by the item's name.
+#[cfg(test)]
+mod self_scope {
+    use super::*;
+
+    #[test]
+    fn two_protocols_share_a_module() {
+        let level = 3;
+
+        let volume = beside::Volume::of(beside::Knob(level));
+        let balance = beside::Balance::of(beside::Knob(level));
+
+        assert_eq!(beside::volume_level(&volume), level, "{level}");
+        assert_eq!(beside::balance_level(&balance), level, "{level}");
+    }
+
+    #[test]
+    fn traits_carry_the_item_name() {
+        let level = 5;
+
+        let volume = beside::volume_convert(beside::Knob(level));
+        let balance = beside::balance_convert(level);
+
+        assert_eq!(volume, level, "{level}");
+        assert_eq!(balance, level, "{level}");
     }
 }
 
@@ -293,5 +329,52 @@ mod try_of {
         let ratio = Ratio::try_of(raw);
 
         assert_eq!(ratio.map(Ratio::raw), Ok(0.5), "{raw}");
+    }
+}
+
+/// Primitive friends cast with `as` only where no conversion is written,
+/// and a wider `Make` friend's value is range-tested before the cast.
+#[cfg(test)]
+mod primitive_friends {
+    use super::*;
+
+    #[test]
+    fn written_conversion_constructs() {
+        let raw = 3u8;
+
+        let doubled = Doubled::of(raw);
+
+        assert_eq!(doubled.raw(), 6, "{raw}");
+    }
+
+    #[test]
+    fn written_conversion_compares() {
+        let doubled = Doubled::try_make(6).unwrap();
+
+        assert!(doubled == 3u8, "{doubled:?}");
+    }
+
+    #[test]
+    fn wider_value_that_fits_constructs() {
+        let raw = 7u64;
+
+        let narrow = Narrow::of(raw);
+
+        assert_eq!(narrow.raw(), 7, "{raw}");
+    }
+
+    #[test]
+    #[should_panic(expected = "Narrow: value not in ..=10")]
+    fn wider_value_is_not_truncated() {
+        let _ = Narrow::of(0x1_0000_0007u64);
+    }
+
+    #[test]
+    fn try_of_rejects_a_wider_value() {
+        let raw = 0x1_0000_0007u64;
+
+        let narrow = Narrow::try_of(raw);
+
+        assert!(narrow.is_err(), "{raw}");
     }
 }

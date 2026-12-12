@@ -46,7 +46,7 @@ use crate::zmachinery::zz_values::Num;
 fn built(value: TokenStream) -> TokenStream {
     return quote! {
         match Self::try_construct(#value) {
-            ::core::result::Result::Ok(it) => it,
+            ::core::result::Result::Ok(__it) => __it,
             ::core::result::Result::Err(_) => {
                 crate::fail(Self::FAILURE_RESULT)
             }
@@ -58,7 +58,7 @@ fn built(value: TokenStream) -> TokenStream {
 fn built_ok(value: TokenStream) -> TokenStream {
     return quote! {
         match Self::try_construct(#value) {
-            ::core::result::Result::Ok(it) => ::core::option::Option::Some(it),
+            ::core::result::Result::Ok(__it) => ::core::option::Option::Some(__it),
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         }
     };
@@ -67,10 +67,10 @@ fn built_ok(value: TokenStream) -> TokenStream {
 /// `value`, an `Option` of the raw type, as an `Option<Self>`: `None` also
 /// for an invalid value.
 fn built_option(value: TokenStream) -> TokenStream {
-    let built = built_ok(quote! { value });
+    let built = built_ok(quote! { __value });
     return quote! {
         match #value {
-            ::core::option::Option::Some(value) => {
+            ::core::option::Option::Some(__value) => {
                 #built
             }
             ::core::option::Option::None => ::core::option::Option::None,
@@ -418,7 +418,7 @@ fn counter(variant: Variant) -> TokenStream {
     let successor = quote! { #int::checked_add(Typekin::raw(self), #int::ONE) };
     let builds = method_where(variant.nightly(), true, false);
     let copies = method_where(variant.nightly(), true, true);
-    let built = built(quote! { value });
+    let built = built(quote! { __value });
     let checked = built_option(successor.clone());
     let doc = doc("A counter: the value after this one, which never wraps.");
     return quote! {
@@ -432,8 +432,8 @@ fn counter(variant: Variant) -> TokenStream {
             fn next(self) -> Self
             #builds
             {
-                let value = match #successor {
-                    ::core::option::Option::Some(value) => value,
+                let __value = match #successor {
+                    ::core::option::Option::Some(__value) => __value,
                     ::core::option::Option::None => {
                         crate::fail(Self::FAILURE_OVERFLOW)
                     }
@@ -447,12 +447,12 @@ fn counter(variant: Variant) -> TokenStream {
             fn saturating_next(self) -> Self
             #copies
             {
-                let value = match #successor {
-                    ::core::option::Option::Some(value) => value,
+                let __value = match #successor {
+                    ::core::option::Option::Some(__value) => __value,
                     ::core::option::Option::None => return self,
                 };
-                return match Self::try_construct(value) {
-                    ::core::result::Result::Ok(it) => it,
+                return match Self::try_construct(__value) {
+                    ::core::result::Result::Ok(__it) => __it,
                     ::core::result::Result::Err(_) => self,
                 };
             }
@@ -495,7 +495,7 @@ fn unit_duration(variant: Variant) -> TokenStream {
             #[inline(always)]
             fn #name(
                 self,
-                rhs: #rhs_ty,
+                __rhs: #rhs_ty,
             ) -> ::core::option::Option<Self>
             #drops
             {
@@ -513,12 +513,12 @@ fn unit_duration(variant: Variant) -> TokenStream {
             type CountError;
 
             /// The number of units this duration holds.
-            fn count(self) -> u64;
+            fn count(self) -> ::core::primitive::u64;
 
-            /// The duration of `count` units, when the type's domain admits
+            /// The duration of `__count` units, when the type's domain admits
             /// the count.
             fn try_from_count(
-                count: u64,
+                __count: ::core::primitive::u64,
             ) -> ::core::result::Result<Self, Self::CountError>;
 
             #(#methods)*
@@ -532,9 +532,9 @@ fn hex_bytes() -> TokenStream {
     let lower = zz_hex_bytes::table(false);
     let upper = zz_hex_bytes::table(true);
     let encode = zz_hex_bytes::encode_loop(
-        &quote! { digits },
-        &quote! { text },
-        &quote! { bytes },
+        &quote! { __digits },
+        &quote! { __text },
+        &quote! { __bytes },
     );
     let decode = zz_hex_bytes::decode_body(
         &quote! { N },
@@ -542,39 +542,39 @@ fn hex_bytes() -> TokenStream {
         &quote! { Rejection },
     );
     let pad = zz_hex_bytes::pad_body(
-        &quote! { let text = self.0.as_ref(); },
-        &quote! { text },
+        &quote! { let __text = self.0.as_ref(); },
+        &quote! { __text },
     );
     let doc = doc("Fixed-width bytes written as hex digits (`bytes`).");
     return quote! {
         #doc
-        pub trait HexBytes<const N: usize>: Typekin<Raw = [u8; N]> {
+        pub trait HexBytes<const N: ::core::primitive::usize>: Typekin<Raw = [::core::primitive::u8; N]> {
             /// The hex digits of `N` bytes, `[u8; 2 * N]`, which stable Rust
             /// cannot name from `N`.
             type Text: ::core::marker::Copy
-                + ::core::convert::AsRef<[u8]>
-                + ::core::convert::AsMut<[u8]>;
+                + ::core::convert::AsRef<[::core::primitive::u8]>
+                + ::core::convert::AsMut<[::core::primitive::u8]>;
 
             /// `Text`, zeroed: the buffer `encode` writes.
             const BLANK: Self::Text;
 
             /// Whether the digits are upper case (`fmt = hex_upper`).
-            const UPPER: bool;
+            const UPPER: ::core::primitive::bool;
 
-            /// `bytes` as `2N` hex digits in the type's case.
+            /// `__bytes` as `2N` hex digits in the type's case.
             #[inline]
-            fn encode(bytes: &[u8; N]) -> Self::Text {
-                let mut text = Self::BLANK;
-                hex::encode(bytes, Self::UPPER, text.as_mut());
-                return text;
+            fn encode(__bytes: &[::core::primitive::u8; N]) -> Self::Text {
+                let mut __text = Self::BLANK;
+                hex::encode(__bytes, Self::UPPER, __text.as_mut());
+                return __text;
             }
 
             /// The bytes of `2N` hex digits of either case.
             #[inline]
             fn decode(
-                text: &str,
-            ) -> ::core::result::Result<[u8; N], hex::Rejection> {
-                return hex::decode(text);
+                __text: &::core::primitive::str,
+            ) -> ::core::result::Result<[::core::primitive::u8; N], hex::Rejection> {
+                return hex::decode(__text);
             }
         }
 
@@ -591,12 +591,12 @@ fn hex_bytes() -> TokenStream {
             )]
             pub enum Rejection {
                 /// This many characters, all hex digits, not `2N`.
-                Length(usize),
+                Length(::core::primitive::usize),
                 /// The first character that is not a hex digit.
-                Digit(char),
+                Digit(::core::primitive::char),
             }
 
-            /// `bytes` as hex digits into `text`, which holds two per byte,
+            /// `__bytes` as hex digits into `__text`, which holds two per byte,
             /// most significant nibble first.
             #[inline]
             #[allow(
@@ -604,8 +604,8 @@ fn hex_bytes() -> TokenStream {
                 reason = "the loop is the one `bytes` emits inline, whose \
                     text is an array"
             )]
-            pub fn encode(bytes: &[u8], upper: bool, text: &mut [u8]) {
-                let digits: &[u8; 16] = match upper {
+            pub fn encode(__bytes: &[::core::primitive::u8], __upper: ::core::primitive::bool, __text: &mut [::core::primitive::u8]) {
+                let __digits: &[::core::primitive::u8; 16] = match __upper {
                     true => #upper,
                     false => #lower,
                 };
@@ -616,34 +616,34 @@ fn hex_bytes() -> TokenStream {
             /// character that is not a hex digit is reported before the
             /// length.
             #[inline]
-            pub fn decode<const N: usize>(
-                text: &str,
-            ) -> ::core::result::Result<[u8; N], Rejection> {
+            pub fn decode<const N: ::core::primitive::usize>(
+                __text: &::core::primitive::str,
+            ) -> ::core::result::Result<[::core::primitive::u8; N], Rejection> {
                 #decode
             }
 
             /// Hex digits (`HexBytes::Text`) as `Display` and `Debug`,
             /// padded as the formatter asks.
             #[derive(::core::clone::Clone, ::core::marker::Copy)]
-            pub struct HexText<T>(pub T);
+            pub struct HexText<__T>(pub __T);
 
-            impl<T: ::core::convert::AsRef<[u8]>> ::core::fmt::Display for HexText<T> {
+            impl<__T: ::core::convert::AsRef<[::core::primitive::u8]>> ::core::fmt::Display for HexText<__T> {
                 #[inline]
                 fn fmt(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
                     #pad
                 }
             }
 
-            impl<T: ::core::convert::AsRef<[u8]>> ::core::fmt::Debug for HexText<T> {
+            impl<__T: ::core::convert::AsRef<[::core::primitive::u8]>> ::core::fmt::Debug for HexText<__T> {
                 #[inline]
                 fn fmt(
                     &self,
-                    formatter: &mut ::core::fmt::Formatter<'_>,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
                 ) -> ::core::fmt::Result {
-                    return ::core::fmt::Display::fmt(self, formatter);
+                    return ::core::fmt::Display::fmt(self, __formatter);
                 }
             }
         }
@@ -700,7 +700,7 @@ fn text(variant: Variant) -> TokenStream {
         #text_doc
         pub #konst trait Text: #typekin {
             #as_str_doc
-            fn as_str(&self) -> &str;
+            fn as_str(&self) -> &::core::primitive::str;
 
             #reads
         }

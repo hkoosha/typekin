@@ -9,7 +9,7 @@ use std::hash::{
 
 use crate::*;
 
-#[typekin::float(konst = none)]
+#[typekin::float(konst = none, with = primitive_left)]
 pub struct Meters(f64);
 
 pub(crate) const METERS_TWO: Meters = Meters::make(2.0);
@@ -22,6 +22,10 @@ pub struct Unit(f64);
 
 #[typekin::float(konst = none, domain = 1.0..)]
 pub struct AtLeastOne(f64);
+
+/// `+0.0` but not `-0.0`: an empty sum must be `+0.0`.
+#[typekin::float(konst = none, domain = is_sign_positive & 0.0..)]
+pub struct Tare(f64);
 
 #[typekin::float(konst = none, domain = !{0.5})]
 pub struct NotHalf(f64);
@@ -141,6 +145,10 @@ pub struct Tiny(f32);
 
 #[typekin::float(konst = none, domain = 0.0..=1.0)]
 pub struct ExposedUnit(pub f64);
+
+/// A symmetric domain, so `-x` of a valid value is valid.
+#[typekin::float(konst = none, domain = -1.0..=1.0)]
+pub struct ExposedSigned(pub f64);
 
 #[typekin::float(konst = none, domain = 0.0..1.0)]
 pub struct HalfOpen(f64);

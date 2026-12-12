@@ -3,19 +3,16 @@ use std::ops::BitXor;
 #[derive(Debug, Clone, Copy)]
 struct Thing0(u128);
 
-fn convert_for_make(it: Thing0) -> u128 {
-    return it.0 / 4;
-}
-
-fn convert_for_bit(it: Thing0) -> u128 {
+// A source converts one way: declared again, it names the same conversion.
+fn convert(it: Thing0) -> u128 {
     return it.0.bitxor(0b01);
 }
 
 #[typekin::friends(
     relation = u128,
     friend = [
-        convert_for_make(Thing0) -> [Make],
-        convert_for_bit(Thing0) -> [Bit],
+        convert(Thing0) -> [Make],
+        convert(Thing0) -> [Bit],
     ],
     scope = things,
 )]
@@ -35,7 +32,7 @@ fn requires_bit<T: things::Bit>(it: T) -> u128 {
 fn main() {
     let vv = Thing0(7);
     let it = Thingy::of(vv);
-    assert_eq!(it.0, vv.0 / 4);
+    assert_eq!(it.0, vv.0.bitxor(0b01));
 
     let vv = Thing0(0b01101);
     let bit = requires_bit(vv);

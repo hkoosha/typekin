@@ -711,6 +711,20 @@ mod core_float {
     }
 
     #[test]
+    #[should_panic(expected = "ExposedUnit: operation result not in 0.0..=1.0")]
+    fn visible_field_abs_validates_its_result() {
+        let outside = ExposedUnit(-5.0);
+        let _ = outside.abs();
+    }
+
+    #[test]
+    #[should_panic(expected = "ExposedSigned: value not in -1.0..=1.0")]
+    fn visible_field_negation_validates_its_result() {
+        let outside = ExposedSigned(5.0);
+        let _ = -outside;
+    }
+
+    #[test]
     fn core_float_consts_describe_the_raw_type() {
         assert_eq!(Meters::MANTISSA_DIGITS, f64::MANTISSA_DIGITS);
         assert_eq!(Small::DIGITS, f32::DIGITS);
@@ -836,12 +850,32 @@ mod sum_and_product {
     }
 
     #[test]
-    fn empty_sum_is_negative_zero() {
+    fn empty_sum_is_positive_zero() {
         let empty: [Meters; 0] = [];
 
         let sum: Meters = empty.into_iter().sum();
 
-        assert!(sum.raw().is_sign_negative());
+        assert!(sum.raw().is_sign_positive(), "{sum:?}");
+        assert_eq!(sum.raw(), 0.0);
+    }
+
+    #[test]
+    fn sum_of_negative_zero_keeps_its_sign() {
+        let values = [-0.0];
+        let wrapped = values.map(Meters::make);
+
+        let sum: Meters = wrapped.into_iter().sum();
+
+        assert!(sum.raw().is_sign_negative(), "{values:?}");
+    }
+
+    #[test]
+    fn empty_sum_is_valid_where_only_positive_zero_is() {
+        let empty: [Tare; 0] = [];
+
+        let sum: Tare = empty.into_iter().sum();
+
+        assert!(sum.raw().is_sign_positive(), "{sum:?}");
         assert_eq!(sum.raw(), 0.0);
     }
 

@@ -1,16 +1,15 @@
 # ADR 0002: The `domain` language
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/domain/syntax.rs` (the EBNF module doc, the parser), `typekin-macros/src/domain/int.rs`
-  (zero probe, typing, folding, normalization N1-N8, exact evaluation, emission; `LensKind::Ilog2`, `ilog2_preimage`,
-  `ilog2_admits_zero`, `check_sign`), `typekin-macros/src/domain/float.rs`, `typekin-macros/src/zmachinery/zz_lib.rs`
-  (`ValidationCfg::emit`, `ValidationCfg::resolve`, `ValidationCfg::domain_excludes_zero`, `set`),
-  `typekin-macros/src/zmachinery/zz_forward.rs` (the `lens` column of `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`, the
-  `ilog2` row; `domain_functions`), `typekin-macros/src/zmachinery/zz_values.rs` (`Int`),
-  `typekin-macros/src/ztests/unit/t_domain.rs`, README "Validation"; ADR 0003 (pointer widths), ADR 0004 (float
-  domains), ADR 0005 (closure proofs), ADR 0006 (`refine`), ADR 0012 (`NonZero` storage), ADR 0030 (text), ADR 0034
-  (literal macros)
+  (typing, folding, normalization N1-N8, exact evaluation, emission; `LensKind::Ilog2`, `ilog2_preimage`, `check_sign`),
+  `typekin-macros/src/domain/float.rs`, `typekin-macros/src/zmachinery/zz_lib.rs` (`ValidationCfg::emit`,
+  `ValidationCfg::resolve`, `ValidationCfg::domain_excludes_zero`, `set`), `typekin-macros/src/zmachinery/zz_forward.rs`
+  (the `lens` column of `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`, the `ilog2` row; `domain_functions`),
+  `typekin-macros/src/zmachinery/zz_values.rs` (`Int`), `typekin-macros/src/ztests/unit/t_domain.rs`, README
+  "Validation"; ADR 0003 (pointer widths), ADR 0004 (float domains), ADR 0005 (closure proofs), ADR 0006 (`refine`), ADR
+  0012 (`NonZero` storage), ADR 0030 (text), ADR 0034 (literal macros)
 
 ## Context
 
@@ -41,6 +40,9 @@ prevent any of that analysis.
 - Precedence: `&` binds tighter than `|`, as in Rust and in logic. That is the only precedence rule; every other
   ambiguity is an error that asks for parentheses.
 
+- Parentheses nest at most 64 levels deep (`parentheses nest deeper than 64 levels; flatten the domain`): every stage
+  recurses per level. A run of `!` is read as a loop and cancels in pairs, so its length is not limited.
+
 - An `in` set is one value-unary. `|` or `&` right after it is an error, because it could extend either the image's
   values or the surrounding set:
 
@@ -68,15 +70,21 @@ prevent any of that analysis.
 ### Resolution
 
 - Parsing is syntax only. The value type is known later: `resolve` (`Domain::resolve_as`) types the constants, folds
-  out-of-range constants per pointer width (ADR 0003), normalizes, and emits one expression or a per-width `cfg` block.
-  Integer bounds are stored as sign and magnitude over `u128` (`Int::{Negative, NonNegative}`): `i128` cannot represent
-  `u128::MAX`, and `u128` cannot store a negative value.
+  them per pointer width (ADR 0003), normalizes, and emits one expression or a per-width `cfg` block. A constant outside
+  its operand type at every pointer width is an error at the constant (`300 does not fit u8`; after a lens,
+  `1000 does not fit u8, which abs yields here`), so on a fixed-width type every out-of-range constant is; a `usize` or
+  `isize` constant outside the type at only some widths folds there (`..=70_000` on `usize` admits every value at 16
+  bits). Lens arguments must fit at every width (`100_000 does not fit 16-bit isize`). Integer bounds are stored as sign
+  and magnitude over `u128` (`Int::{Negative, NonNegative}`): `i128` cannot represent `u128::MAX`, and `u128` cannot
+  store a negative value.
 - Normalization never adds a comparison. N3 sorts and merges overlapping or adjacent intervals per operand, N4
-  intersects them, N5 drops bounds at or beyond the type's limits (`-5..10` on `u8` checks only `< 10`), N7 drops a
+  intersects them, N5 drops bounds at or beyond the type's limits (`0..10` on `u8` checks only `< 10`), N7 drops a
   `!{c}` that a sibling interval already excludes, and N8 turns a `!{c}` at an interval end into an exclusive end, so
   `0.. & !{0}` compiles to the single comparison `> 0`.
-- A domain that admits every value or none is an error (`domain admits every u8 value; remove the domain`,
-  `domain admits no u8 value`); `..` inside a larger expression is fine.
+- A domain that admits every value or none at every pointer width is an error
+  (`domain admits every u8 value; remove the domain`, `domain admits no u8 value`); `..` inside a larger expression is
+  fine. It is decided from the exact form of each width (the residue-class form of `Within`, ADR 0026), so `{1} | !{1}`
+  and `mul(2) & !mul(2)` are caught, and from the normalized tree where a width has no form.
 - `with = non_zero` is ANDed into the resolved tree as `!= 0` and normalized again, so N8 sees the same input.
 - `ilog2` is typed away. `ilog2 in S` holds the values with `ilog2` in `S`, the binary-digit classes `2^k..2^(k + 1)`;
   typing folds every `ilog2` atom into ranges of the value at each pointer width (`ilog2_preimage`): each result `k` the
@@ -85,18 +93,17 @@ prevent any of that analysis.
   clamping treat it as any union of intervals.
 - Zero has no `ilog2`. An `ilog2` atom holds for zero exactly when it is a complement (`!= k`, not a multiple), and a
   complemented range is a `Not` node, so zero lies in no `ilog2 in S` and in every complement of one: `ilog2 !in S` and
-  `!` inside `S` always complement `in`, whatever shape the parser gives them (`ilog2_admits_zero`).
+  `!` inside `S` always complement `in`, whatever shape the parser gives them (`fold_atom`).
 - The domain is checked before `valid` callbacks, which run in declaration order (`ValidationCfg::emit`): callbacks only
   ever see in-domain values, and the cheap rejection runs first.
 
-### Zero probe
+### Zero membership
 
-- Before the value type is known, `Domain::admits_zero_untyped` evaluates the tree at zero in three-valued (Kleene)
-  logic at every pointer width; it answers unknown where the result depends on the type (`count_zeros in {8}`). An
-  `ilog2` atom answers by the zero rule above.
-- Once resolved, zero membership is exact at every width (`ResolvedDomain::excludes_in`, `contains`).
-- `NonZero` storage (ADR 0012) is inferred only from a definite answer, so validated construction never reaches the zero
-  test of `NonZeroX::new` (or the debug-build zero test before `new_unchecked`). The probe and the emitter read the same
+- Zero membership is decided once the domain is resolved, exactly at every width (`ResolvedDomain::excludes_in`,
+  `contains`). Nothing asks earlier: `ValidationCfg::domain_excludes_zero` asserts that the domain is resolved, and
+  bitflag's "must include zero" check runs after resolution.
+- `NonZero` storage (ADR 0012) is inferred only from that answer, so validated construction never reaches the zero test
+  of `NonZeroX::new` (or the debug-build zero test before `new_unchecked`). The answer and the emitter read the same
   resolved tree.
 
 ### Other domains
@@ -141,7 +148,7 @@ Measured instruction counts of alternatives to the emitted shape (the generated 
   written `rem_euclid(16) in {3}`.
 - **A difference operator `-` / constant arithmetic.** "`1..10 - 2` should in no case be `1..8`" (user). `& !` is
   preferred.
-- **User constants in bounds.** Constants are evaluated at expansion time for the zero probe and the closure proofs.
+- **User constants in bounds.** Constants are evaluated at expansion time for zero membership and the closure proofs.
   Allowing user constants would give up those analyses for any atom that used one.
 - **No precedence at all.** Tried: mixing `|` and `&` required parentheses, on the argument that ∪/∩ have no agreed
   precedence. Reverted by the user ("AndOverOr was exception, let's bring that one back"). Kept from the attempt: the
@@ -167,6 +174,11 @@ Measured instruction counts of alternatives to the emitted shape (the generated 
   them.
 - **Accepting tautologies and contradictions silently.** Rejected; no further reason recorded. `domain = ..` is an
   error, while `..` inside a larger expression is fine.
+- **Folding out-of-range constants on fixed-width types.** `1..=300` on `u8` silently meant `1..`; the user chose an
+  error at the constant, and folding only where a constant fits some pointer widths and not others.
+- **An untyped zero probe before the value type is known.** It evaluated the tree at zero in three-valued logic, ignored
+  a lens beside `mul` (it read `abs_diff(5) in !mul(3)` as excluding zero, which a bitflag then rejected), and no
+  storage decision needs zero membership before resolution.
 - **Keeping `[..]` beside the expression syntax, or migration diagnostics.** AGENTS.md forbids compatibility shims and
   migration diagnostics, and the user declined them.
 
@@ -177,5 +189,5 @@ Measured instruction counts of alternatives to the emitted shape (the generated 
 - A named constant cannot be used in a domain; the value has to be repeated as a literal.
 - The ambiguity errors quote the user's spelling and name both readings (`t_domain.rs`).
 - `domain = ilog2 in 3..=5` on `u16` is `8..=63` and publishes `MIN = 8`, `MAX = 63`.
-- Every analysis (zero probe, closure proofs, `Within` forms, `refine`'s subset check, storage hulls) reads the same
-  resolved tree, so a domain means the same thing to each of them.
+- Every analysis (zero membership, closure proofs, `Within` forms, `refine`'s subset check, storage hulls) reads the
+  same resolved tree, so a domain means the same thing to each of them.

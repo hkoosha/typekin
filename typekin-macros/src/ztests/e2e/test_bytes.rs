@@ -400,6 +400,29 @@ mod parsing {
     }
 
     #[test]
+    fn from_str_escapes_a_nul_in_its_message() {
+        let text = "0\u{0}00";
+        let rejected = text.parse::<Tag>().unwrap_err();
+        assert_eq!(rejected, TagParseError::Digit('\0'), "{text:?}");
+        assert_eq!(
+            rejected.to_string(),
+            "Tag: character not a hex digit: \\0",
+            "{text:?}"
+        );
+    }
+
+    #[test]
+    fn from_str_escapes_a_newline_in_its_message() {
+        let text = "0\n00";
+        let rejected = text.parse::<Tag>().unwrap_err();
+        assert_eq!(
+            rejected.to_string(),
+            "Tag: character not a hex digit: \\n",
+            "{text:?}"
+        );
+    }
+
+    #[test]
     fn without_callbacks_name_is_the_parse_error() {
         let short = "00a102030405060708090af";
         let digit = "00a102030405060708090afg";
@@ -531,6 +554,22 @@ mod serialization {
         assert_de_tokens_error::<Readable<DeviceUid>>(
             &[Token::Str("00a102030405060708090afg")],
             "DeviceUid: character not a hex digit: g",
+        );
+    }
+
+    #[test]
+    fn readable_formats_escape_a_nul() {
+        assert_de_tokens_error::<Readable<DeviceUid>>(
+            &[Token::Str("00a102030405060708090a\u{0}0")],
+            "DeviceUid: character not a hex digit: \\0",
+        );
+    }
+
+    #[test]
+    fn readable_formats_escape_a_newline() {
+        assert_de_tokens_error::<Readable<DeviceUid>>(
+            &[Token::Str("00a102030405060708090a\n0")],
+            "DeviceUid: character not a hex digit: \\n",
         );
     }
 

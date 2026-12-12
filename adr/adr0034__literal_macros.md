@@ -1,7 +1,7 @@
 # ADR 0034: Literal macros
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/zmachinery/zz_lit.rs` (`LitMacro`, `LitCfg::resolve`, `path_export`, `hash_of`),
   `typekin-macros/src/integral/cfg.rs` (`Cfg::lit_macro`), `typekin-macros/src/bitflag.rs` (`lit_macro`),
   `typekin-macros/src/text/cfg.rs` (`Cfg::lit_macro`), `typekin-macros/src/text/maker.rs` (`make_literal`),
@@ -43,17 +43,19 @@ pub struct Packet<D: Direction>(u32);
 fn first<D: Direction>() -> Packet<D> {
     return packet!(const 1);    // inline `const` block: generic contexts
 }
-let outbound = packet!([Out] 7); // explicit generic arguments, `const` item
+let outbound = packet!([Out]: 7); // explicit generic arguments, `const` item
 ```
 
 - A literal macro is the only literal syntax; typekin generates no `lit::<RAW>()` method.
-- `name!(v)` expands to a block holding `const VALUE: T = match T::try_make(v) { … };` and yields `VALUE`, so
-  `cargo check` reports an invalid `v`, also inside function bodies. `name!(const v)` uses an inline `const` block
-  instead, for a type that mentions generic parameters of the enclosing function (the block-level item cannot name them:
-  E0401).
-- A generic type also takes `name!([Args] v)` (a `const` item of `T<Args>`) and `name!(const [Args] v)`;
-  `name!(const v)` infers the arguments. Where every type and const parameter has a default, `name!(v)` names the type
-  without arguments; otherwise it is a `compile_error!` that shows the other forms.
+- `name!(v)` expands to a block holding `const __TYPEKIN_LIT_{HASH}: T = match T::try_make(v) { … };` and yields it, so
+  `cargo check` reports an invalid `v`, also inside function bodies. The constant is named with the declaration's hash
+  (below): a block item shadows the caller's items of its name, so `v` could not name a `const VALUE` of the caller's
+  under a fixed name. `name!(const v)` uses an inline `const` block instead, for a type that mentions generic parameters
+  of the enclosing function (the block-level item cannot name them: E0401).
+- A generic type also takes `name!([Args]: v)` (a `const` item of `T<Args>`) and `name!(const [Args]: v)`;
+  `name!(const v)` infers the arguments. The `:` after the brackets, which no expression continues with, keeps a value
+  that starts with `[` an expression: `name!(const [5, 6, 7][0])`. Where every type and const parameter has a default,
+  `name!(v)` names the type without arguments; otherwise it is a `compile_error!` that shows the other forms.
 - A rejected literal panics during const evaluation (E0080) at the call site with the type's literal message (ADR 0007):
   `{Type}: literal {verdict}: {tokens}`, the literal's tokens as written by `concat!` and `stringify!`, since a constant
   cannot format the value: `Port: literal not in 1..=1023: 0`, `Hex: literal not in 1..=255: 0x0`,
@@ -77,9 +79,10 @@ let outbound = packet!([Out] 7); // explicit generic arguments, `const` item
 
 ### Names and export
 
-- The macro is named after the snake-cased type (`Port` → `port!`); `lit_name = IDENT` renames it. A derived name that
-  is a keyword or shadows a prelude macro is an error asking for `lit_name` or `without = lit_macro` ("`Line` would
-  generate `line!`, shadowing `core::line!`; …"): a macro shadowing `line!` or `write!` would silently change unrelated
+- The macro is named after the snake-cased type (`Port` → `port!`); `lit_name = IDENT` renames it. A name that is a
+  keyword or shadows a prelude macro is an error: a derived one asks for `lit_name` or `without = lit_macro` ("`Line`
+  would generate `line!`, shadowing `core::line!`; …"), a chosen one fails at the key ("`lit_name = println` would
+  generate `println!`, …; choose another name"): a macro shadowing `line!` or `write!` would silently change unrelated
   code in the module. A text named `Format`, `Line`, or `Ref` hits it too.
 - Below `pub`, the macro is a `macro_rules!` made path-addressable by a `use` with the type's visibility (inside a
   hidden module, ADR 0013, `pub(crate)`, narrowed by the re-export beside the type). A `pub` type's macro is a
@@ -89,7 +92,15 @@ let outbound = packet!([Out] 7); // explicit generic arguments, `const` item
   method only this type has (`__typekin_lit_{hash}(&self)`, a `const fn` that does nothing) on the built value, so a
   different type of the same name in the caller's scope fails to compile. It is a method rather than a constant so it
   also works where generic arguments are inferred. The export is `__typekin_{name}_{hash}`; the hash is FNV-1a over the
-  type's name, file, line, and column, so same-named `pub` types in different modules do not collide at the crate root.
+  type's name, its file relative to `CARGO_MANIFEST_DIR` (rustc names a file relative to its working directory or
+  absolute, which differs between checkouts), line, and column, so same-named `pub` types in different modules do not
+  collide at the crate root, and a checkout's location does not change the names.
+- A `macro_rules!` that declares a `pub` type with its name written in the macro declares it at one location in every
+  expansion, so the exports collide. Typekin reports that at the second declaration and recommends `lit_path`, where
+  rustc would only report a duplicate macro. It remembers the hashed exports of the compilation in a process-wide set,
+  each with its declaration's span (location and macro expansion), so the same declaration expanded again is no
+  collision. Where the span names no file on disk (rust-analyzer, typekin's unit tests), locations tell declarations
+  apart no better than the hash, and nothing is checked.
 - **With `lit_path = crate::net::tcp::Port`**, a crate-relative path without generic arguments (anything else is an
   error: "lit_path must be a crate-relative path such as `crate::net::Port`"):
   - the expansion names `$crate::net::tcp::Port`, which cannot resolve to another type at the call site, so there is no
@@ -211,6 +222,11 @@ A prototype `Port::lit::<443>()` (`const fn lit<const RAW: u16>()` with an inlin
   the same name.
 - **Keeping the guard beside `lit_path`.** The expansion's `$crate` path already resolves to one type; the guard would
   only repeat the hash `lit_path` removes.
+- **A counter that tells colliding exports apart.** Its value depends on the order and number of expansions, which
+  incremental builds and rust-analyzer change, so the export name would not be deterministic.
+- **`name!([Args] v)` without the `:`.** `name!(const [5, 6, 7][0])` read `5, 6, 7` as generic arguments and `[0]` as
+  the value. Trying the expression arm first instead fails hard on arguments that are no expression
+  (`['static, str, 3]`, `[Vec<u8>]`): `macro_rules!` does not backtrack out of a fragment parser's error.
 
 ## Consequences
 

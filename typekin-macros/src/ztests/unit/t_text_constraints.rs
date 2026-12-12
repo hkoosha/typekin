@@ -190,6 +190,85 @@ mod tests {
     }
 
     #[test]
+    fn rejects_a_forbid_member_wholly_in_allow() {
+        let input = "forbid = ['a', 'b'], allow = 'a'";
+        let error = parse_error(input);
+
+        assert_eq!(
+            error.to_string(),
+            "`'a'` is in `allow`; `forbid` would reject nothing",
+        );
+        assert_eq!(error.span().start().column, column(input, "'a'", 0));
+    }
+
+    #[test]
+    fn rejects_a_forbid_member_allowed_wherever_chars_admits_it() {
+        let input = "chars = ['a', '1'], forbid = [ascii_alphabetic, \
+            ascii_digit], allow = 'a'";
+        let error = parse_error(input);
+
+        assert_eq!(
+            error.to_string(),
+            "`ascii_alphabetic` is in `allow` wherever `chars` admits it; \
+            `forbid` would reject nothing",
+        );
+        assert_eq!(
+            error.span().start().column,
+            column(input, "ascii_alphabetic", 0),
+        );
+    }
+
+    #[test]
+    fn rejects_a_chars_member_that_forbid_removes() {
+        let input = "chars = [ascii_lowercase, 'A'], forbid = 'A'";
+        let error = parse_error(input);
+
+        assert_eq!(
+            error.to_string(),
+            "`'A'` is rejected by `forbid`; `chars` would admit nothing by it",
+        );
+        assert_eq!(error.span().start().column, column(input, "'A'", 0));
+    }
+
+    #[test]
+    fn rejects_a_chars_member_that_case_removes() {
+        let input = "chars = [ascii_digit, 'A'], case = lower";
+        let error = parse_error(input);
+
+        assert_eq!(
+            error.to_string(),
+            "`'A'` is rejected by `case = lower`; `chars` would admit nothing \
+            by it",
+        );
+        assert_eq!(error.span().start().column, column(input, "'A'", 0));
+    }
+
+    #[test]
+    fn rejects_a_chars_member_that_forbid_and_case_remove_together() {
+        let input = "chars = [ascii_digit, ascii_alphabetic], \
+            forbid = ascii_lowercase, case = lower";
+        let error = parse_error(input);
+
+        assert_eq!(
+            error.to_string(),
+            "`ascii_alphabetic` is rejected by `forbid` and `case = lower` \
+            together; `chars` would admit nothing by it",
+        );
+        assert_eq!(
+            error.span().start().column,
+            column(input, "ascii_alphabetic", 0),
+        );
+    }
+
+    #[test]
+    fn keeps_a_chars_member_that_forbid_removes_only_in_part() {
+        let input = "chars = [ascii_digit, ascii_alphabetic], forbid = 'x'";
+        let config = syn::parse_str::<Cfg>(input);
+
+        assert!(config.is_ok(), "{input}");
+    }
+
+    #[test]
     fn rejects_an_empty_length_range() {
         let input = "len = 5..5";
         let error = parse_error(input);

@@ -11,7 +11,7 @@
     konst = nightly,
     profile = step,
     with = nightly,
-    friend = MyFriend::my_conv(MyFriend) -> [],
+    friend = MyFriend::my_conv(MyFriend) -> Make,
 )]
 pub struct MyU32(u32);
 

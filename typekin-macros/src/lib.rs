@@ -1130,11 +1130,12 @@ pub fn tree(
 ///
 /// # Inputs
 ///
-/// - **Required item:** a non-generic enum with only unit variants.
+/// - **Required item:** a non-generic enum with at least one variant, all of
+///   them unit variants.
 /// - **Item attributes:** doc comments and lint attributes on the enum and
-///   its variants; the enum may also derive `Clone`, `Copy`, `Debug`, or
-///   `Hash` beside `without = clone`, `copy`, `debug`, or `hash`. Any other
-///   attribute is an error, as in [`integral`].
+///   its variants; the enum may also derive `Debug` or `Hash` beside
+///   `without = debug` or `hash`. It always derives `Clone` and `Copy`. Any
+///   other attribute is an error, as in [`integral`].
 /// - **Required argument:** `repr = TYPE`, the enum's numeric
 ///   representation; typekin writes the enum's `#[repr(TYPE)]`, so the enum
 ///   carries no `#[repr(..)]` of its own.
@@ -1166,10 +1167,13 @@ pub fn tree(
 /// the value type's error enum, and the value type's `FromStr` fails with
 /// `{Value}ParseError`; the enum's `FromStr` keeps `()`.
 /// Pointer-sized conversions follow the target width, as with [`integral`].
-/// The value type publishes `MIN`, `MAX`, and `DOMAIN` only with
-/// `with = domain_consts` in `integral = [..]`, since the variants'
-/// constants share their namespace; a variant of one of those names is
-/// then an error.
+/// The value type, its errors, and its parse error take the enum's
+/// visibility. The variants' constants share the value type's namespace:
+/// a variant named like a constant it gets (`WITHIN_RAW` and the other
+/// published `Within` constants, `BITS` with `core_int`, and `MIN`, `MAX`,
+/// and `DOMAIN`, which it publishes only with `with = domain_consts` in
+/// `integral = [..]`) is an error, and with validation `cargo check`
+/// rejects a variant the nested validation excludes.
 #[proc_macro_attribute]
 pub fn bitflag(
     attr: proc_macro::TokenStream,
@@ -1893,7 +1897,7 @@ fn profile_kind(
 fn float_field(item: &proc_macro2::TokenStream) -> Option<proc_macro2::Span> {
     let item = syn::parse2::<ItemStruct>(item.clone()).ok()?;
     let field = item.fields.iter().next()?;
-    return match &field.ty {
+    return match crate::zmachinery::zz_lib::peeled(&field.ty) {
         syn::Type::Path(path)
             if path
                 .path

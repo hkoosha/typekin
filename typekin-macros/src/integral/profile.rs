@@ -618,6 +618,22 @@ impl Profiles {
             .map(|profile| profile.span);
     }
 
+    /// Where the last profile whose preset turns one of `flags` on is
+    /// named, if one does.
+    pub(crate) fn turning_on(
+        &self,
+        flags: &[IntegralFlag],
+    ) -> Option<Span> {
+        return self
+            .0
+            .iter()
+            .rev()
+            .find(|profile| {
+                return profile.preset_on().iter().any(|it| flags.contains(it));
+            })
+            .map(|profile| profile.span);
+    }
+
     /// The explicit setting of `flag` that survives the profiles in order:
     /// a profile whose preset resets `flag` drops earlier settings before
     /// its own apply.
@@ -638,9 +654,17 @@ impl Profiles {
     }
 }
 
+/// One profile or a list; a profile listed twice is an error at the second.
 impl Parse for Profiles {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        return Ok(Self(zz::one_or_list::<Profile>(input)?.collect()));
+        let mut profiles = Vec::<Profile>::new();
+        for profile in zz::one_or_list::<Profile>(input)? {
+            if profiles.iter().any(|it| it.kind == profile.kind) {
+                return profile.span.fail("duplicated profile");
+            }
+            profiles.push(profile);
+        }
+        return Ok(Self(profiles));
     }
 }
 

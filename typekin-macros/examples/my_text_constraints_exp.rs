@@ -46,21 +46,24 @@ mod __display_name {
         #[inline]
         fn fmt(
             &self,
-            formatter: &mut core::fmt::Formatter<'_>,
+            __formatter: &mut core::fmt::Formatter<'_>,
         ) -> core::fmt::Result {
             return match self {
-                Self::Length { length } => {
-                    formatter
+                Self::Length { length: __length } => {
+                    __formatter
                         .write_str("DisplayName: length not in 3..=30: ")?;
-                    core::fmt::Display::fmt(length, formatter)
+                    core::fmt::Display::fmt(__length, __formatter)
                 }
-                Self::Chars { character, .. } => {
-                    formatter.write_str(
+                Self::Chars {
+                    character: __character,
+                    ..
+                } => {
+                    __formatter.write_str(
                         "DisplayName: character not allowed by chars: ",
                     )?;
                     core::fmt::Display::fmt(
-                        &character.escape_debug(),
-                        formatter,
+                        &__character.escape_debug(),
+                        __formatter,
                     )
                 }
             };
@@ -77,10 +80,10 @@ mod __display_name {
     #[macro_export]
     macro_rules! __typekin_display_name_ac86493abc635733 {
         (const $value: expr) => {{
-            let value = DisplayName::__typekin_literal_proven(
+            let __value = DisplayName::__typekin_literal_proven(
                 const {
                     match DisplayName::__typekin_literal($value) {
-                        ::core::option::Option::Some(proof) => proof,
+                        ::core::option::Option::Some(__proof) => __proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
                             ::core::concat!(
@@ -91,13 +94,13 @@ mod __display_name {
                     }
                 },
             );
-            value.__typekin_lit_ac86493abc635733();
-            value
+            __value.__typekin_lit_ac86493abc635733();
+            __value
         }};
         ($value: expr) => {{
             const _: () = {
                 match DisplayName::__typekin_literal($value) {
-                    ::core::option::Option::Some(proof) => proof,
+                    ::core::option::Option::Some(__proof) => __proof,
                     ::core::option::Option::None => ::core::panic!(
                         "{}",
                         ::core::concat!(
@@ -107,10 +110,10 @@ mod __display_name {
                     ),
                 };
             };
-            let value = DisplayName::__typekin_literal_proven(
+            let __value = DisplayName::__typekin_literal_proven(
                 const {
                     match DisplayName::__typekin_literal($value) {
-                        ::core::option::Option::Some(proof) => proof,
+                        ::core::option::Option::Some(__proof) => __proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
                             ::core::concat!(
@@ -121,8 +124,8 @@ mod __display_name {
                     }
                 },
             );
-            value.__typekin_lit_ac86493abc635733();
-            value
+            __value.__typekin_lit_ac86493abc635733();
+            __value
         }};
     }
     #[doc = " Builds a [`DisplayName`] from a constant checked at compile time: an invalid value is a compile error."]
@@ -145,99 +148,106 @@ mod __display_name {
             #[doc = r" `1` forbid, `2` case)."]
             #[inline(always)]
             const fn __typekin_rejected_character(
-                value: &str
+                __value: &str
             ) -> Option<(usize, char, u8)> {
-                let bytes = value.as_bytes();
-                let mut offset = 0;
-                while offset < bytes.len() {
-                    let byte = bytes[offset];
-                    if byte < 0x80 {
-                        if 0x7FFFFFE87FFFFFE03FF200100000000_u128 >> byte & 1
+                let __bytes = __value.as_bytes();
+                let mut __offset = 0;
+                while __offset < __bytes.len() {
+                    let __byte = __bytes[__offset];
+                    if __byte < 0x80 {
+                        if 0x7FFFFFE87FFFFFE03FF200100000000_u128 >> __byte & 1
                             == 0
                         {
-                            return Some((offset, byte as char, 0));
+                            return Some((__offset, __byte as char, 0));
                         }
-                        offset += 1;
+                        __offset += 1;
                     }
                     else {
-                        let (code, _) = if byte < 0xE0 {
+                        let (code, _) = if __byte < 0xE0 {
                             (
-                                (byte as u32 & 0x1F) << 6
-                                    | bytes[offset + 1] as u32 & 0x3F,
+                                (__byte as u32 & 0x1F) << 6
+                                    | __bytes[__offset + 1] as u32 & 0x3F,
                                 2,
                             )
                         }
-                        else if byte < 0xF0 {
+                        else if __byte < 0xF0 {
                             (
-                                (byte as u32 & 0x0F) << 12
-                                    | (bytes[offset + 1] as u32 & 0x3F) << 6
-                                    | bytes[offset + 2] as u32 & 0x3F,
+                                (__byte as u32 & 0x0F) << 12
+                                    | (__bytes[__offset + 1] as u32 & 0x3F)
+                                        << 6
+                                    | __bytes[__offset + 2] as u32 & 0x3F,
                                 3,
                             )
                         }
                         else {
                             (
-                                (byte as u32 & 0x07) << 18
-                                    | (bytes[offset + 1] as u32 & 0x3F) << 12
-                                    | (bytes[offset + 2] as u32 & 0x3F) << 6
-                                    | bytes[offset + 3] as u32 & 0x3F,
+                                (__byte as u32 & 0x07) << 18
+                                    | (__bytes[__offset + 1] as u32 & 0x3F)
+                                        << 12
+                                    | (__bytes[__offset + 2] as u32 & 0x3F)
+                                        << 6
+                                    | __bytes[__offset + 3] as u32 & 0x3F,
                                 4,
                             )
                         };
-                        let character = match core::char::from_u32(code) {
-                            Some(character) => character,
+                        let __character = match core::char::from_u32(code) {
+                            Some(__character) => __character,
                             None => {
                                 core::panic!(
                                     "typekin text decoding invariant violated"
                                 )
                             }
                         };
-                        return Some((offset, character, 0));
+                        return Some((__offset, __character, 0));
                     }
                 }
                 return None;
             }
             #[must_use]
             #[inline(always)]
-            fn is_valid(value: &str) -> bool {
-                3 <= value.len()
-                    && value.len() <= 30
+            fn is_valid(__value: &str) -> bool {
+                3u64 <= __value.len() as u64
+                    && __value.len() as u64 <= 30u64
                     && Option::is_none(&Self::__typekin_rejected_character(
-                        value,
+                        __value,
                     ))
             }
             #[inline(always)]
-            pub fn try_make(value: String) -> Result<Self, DisplayNameError> {
-                if !(3 <= value.as_str().len() && value.as_str().len() <= 30) {
+            pub fn try_make(__value: String) -> Result<Self, DisplayNameError> {
+                if !(3u64 <= __value.as_str().len() as u64
+                    && __value.as_str().len() as u64 <= 30u64)
+                {
                     return Err(DisplayNameError::Length {
-                        length: value.as_str().len(),
+                        length: __value.as_str().len(),
                     });
                 }
-                if let Some(found) =
-                    Self::__typekin_rejected_character(value.as_str())
+                if let Some(__found) =
+                    Self::__typekin_rejected_character(__value.as_str())
                 {
                     return Err(DisplayNameError::Chars {
-                        character: found.1,
-                        offset: found.0,
+                        character: __found.1,
+                        offset: __found.0,
                     });
                 }
-                return Ok(Self(value));
+                return Ok(Self(__value));
             }
             #[inline(always)]
-            pub fn try_from_str(value: &str) -> Result<Self, DisplayNameError> {
-                return Self::try_make(<String as From<&str>>::from(value));
+            pub fn try_from_str(
+                __value: &str
+            ) -> Result<Self, DisplayNameError> {
+                return Self::try_make(<String as From<&str>>::from(__value));
             }
             #[inline(always)]
-            pub fn map<F>(
+            pub fn map<__F>(
                 self,
-                function: F,
+                __function: __F,
             ) -> Result<Self, DisplayNameError>
             where
-                F: FnOnce(&mut String),
+                __F: FnOnce(&mut String),
             {
-                let mut value = self.0;
-                function(&mut value);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __function(&mut __value);
+                return Self::try_make(__value);
             }
             #[must_use]
             #[inline(always)]
@@ -252,20 +262,20 @@ mod __display_name {
             }
         }
         impl DisplayName {
-            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" The literal macro's check: `__value`'s proof when"]
             #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_literal(
-                value: &'static str
+                __value: &'static str
             ) -> Option<__DisplayNameLiteral> {
-                return if 3 <= value.len()
-                    && value.len() <= 30
+                return if 3u64 <= __value.len() as u64
+                    && __value.len() as u64 <= 30u64
                     && Option::is_none(&Self::__typekin_rejected_character(
-                        value,
+                        __value,
                     )) {
-                    Some(__DisplayNameLiteral(value))
+                    Some(__DisplayNameLiteral(__value))
                 }
                 else {
                     None
@@ -277,120 +287,120 @@ mod __display_name {
             #[must_use]
             #[inline(always)]
             pub fn __typekin_literal_proven(
-                proof: __DisplayNameLiteral
+                __proof: __DisplayNameLiteral
             ) -> Self {
                 debug_assert!(
-                    Self::is_valid(proof.0),
+                    Self::is_valid(__proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(<String as From<&str>>::from(proof.0));
+                return Self(<String as From<&str>>::from(__proof.0));
             }
         }
         impl DisplayName {
             #[inline(always)]
             pub fn try_push(
                 self,
-                character: char,
+                __character: char,
             ) -> Result<Self, DisplayNameError> {
-                let mut value = self.0;
-                value.push(character);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.push(__character);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             pub fn try_push_str(
                 self,
-                text: &str,
+                __text: &str,
             ) -> Result<Self, DisplayNameError> {
-                let mut value = self.0;
-                value.push_str(text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.push_str(__text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_insert(
                 self,
-                index: usize,
-                character: char,
+                __index: usize,
+                __character: char,
             ) -> Result<Self, DisplayNameError> {
-                let mut value = self.0;
-                value.insert(index, character);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.insert(__index, __character);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_insert_str(
                 self,
-                index: usize,
-                text: &str,
+                __index: usize,
+                __text: &str,
             ) -> Result<Self, DisplayNameError> {
-                let mut value = self.0;
-                value.insert_str(index, text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.insert_str(__index, __text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
-            pub fn try_replace_range<R>(
+            pub fn try_replace_range<__R>(
                 self,
-                range: R,
-                text: &str,
+                __range: __R,
+                __text: &str,
             ) -> Result<Self, DisplayNameError>
             where
-                R: core::ops::RangeBounds<usize>,
+                __R: core::ops::RangeBounds<usize>,
             {
-                let mut value = self.0;
-                value.replace_range(range, text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.replace_range(__range, __text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_truncate(
                 self,
-                length: usize,
+                __length: usize,
             ) -> Result<Self, DisplayNameError> {
-                let mut value = self.0;
-                value.truncate(length);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.truncate(__length);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             pub fn try_clear(self) -> Result<Self, DisplayNameError> {
-                let mut value = self.0;
-                value.clear();
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.clear();
+                return Self::try_make(__value);
             }
             #[inline(always)]
-            pub fn try_retain<F>(
+            pub fn try_retain<__F>(
                 self,
-                predicate: F,
+                __predicate: __F,
             ) -> Result<Self, DisplayNameError>
             where
-                F: FnMut(char) -> bool,
+                __F: FnMut(char) -> bool,
             {
-                let mut value = self.0;
-                value.retain(predicate);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.retain(__predicate);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_remove(
                 self,
-                index: usize,
+                __index: usize,
             ) -> Result<(Self, char), DisplayNameError> {
-                let mut value = self.0;
-                let removed = value.remove(index);
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, removed)),
-                    Err(error) => Err(error),
+                let mut __value = self.0;
+                let __removed = __value.remove(__index);
+                return match Self::try_make(__value) {
+                    Ok(__value) => Ok((__value, __removed)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[inline(always)]
             pub fn try_pop(
                 self
             ) -> Result<(Self, Option<char>), DisplayNameError> {
-                let mut value = self.0;
-                let popped = value.pop();
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, popped)),
-                    Err(error) => Err(error),
+                let mut __value = self.0;
+                let __popped = __value.pop();
+                return match Self::try_make(__value) {
+                    Ok(__value) => Ok((__value, __popped)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[must_use]
@@ -430,10 +440,10 @@ mod __display_name {
             #[track_caller]
             fn add(
                 self,
-                text: &str,
+                __text: &str,
             ) -> Self {
-                return match self.map(|value| value.push_str(text)) {
-                    Ok(value) => value,
+                return match self.map(|__value| __value.push_str(__text)) {
+                    Ok(__value) => __value,
                     Err(_) => {
                         core::panic!(
                             "DisplayName: text addition result rejected by len, chars"
@@ -471,9 +481,9 @@ mod __display_name {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return formatter
+                return __formatter
                     .debug_tuple("DisplayName")
                     .field(&self.0.as_str())
                     .finish();
@@ -481,22 +491,22 @@ mod __display_name {
         }
         impl core::hash::Hash for DisplayName {
             #[inline(always)]
-            fn hash<H>(
+            fn hash<__H>(
                 &self,
-                state: &mut H,
+                __state: &mut __H,
             ) where
-                H: core::hash::Hasher,
+                __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(self.0.as_str(), state);
+                return core::hash::Hash::hash(self.0.as_str(), __state);
             }
         }
         impl PartialEq for DisplayName {
             #[inline(always)]
             fn eq(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> bool {
-                return self.0.as_str() == that.0.as_str();
+                return self.0.as_str() == __that.0.as_str();
             }
         }
         impl Eq for DisplayName {}
@@ -504,53 +514,55 @@ mod __display_name {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
+                return Some(self.cmp(__that));
             }
         }
         impl Ord for DisplayName {
             #[inline(always)]
             fn cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
+                return self.0.as_str().cmp(__that.0.as_str());
             }
         }
         impl From<DisplayName> for String {
             #[inline(always)]
-            fn from(value: DisplayName) -> Self {
-                return value.into_inner();
+            fn from(__value: DisplayName) -> Self {
+                return __value.into_inner();
             }
         }
         impl core::str::FromStr for DisplayName {
             type Err = DisplayNameError;
             #[inline(always)]
-            fn from_str(text: &str) -> Result<Self, DisplayNameError> {
-                return Self::try_make(<String as From<&str>>::from(text));
+            fn from_str(__text: &str) -> Result<Self, DisplayNameError> {
+                return Self::try_make(<String as From<&str>>::from(__text));
             }
         }
         impl core::fmt::Display for DisplayName {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(self.0.as_str(), formatter);
+                return core::fmt::Display::fmt(self.0.as_str(), __formatter);
             }
         }
         impl DisplayName {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain`."]
+            #[doc = r" other text types; `None` without a literal `domain` or"]
+            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len`."]
-            pub const TEXT_LENGTH: (usize, usize) = (3, 30);
+            #[doc = r" `len` or with a visible field."]
+            pub const TEXT_LENGTH: (u64, u64) = (3u64, 30u64);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints."]
+            #[doc = r" every character without character constraints or with a"]
+            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x20, 0x20),
                 (0x2D, 0x2D),
@@ -592,29 +604,29 @@ mod __tool_id {
     macro_rules! __typekin_tool_id_681d021f854a390f {
         (const $value: expr) => {
             {
-                let value = ToolId::__typekin_literal_proven(const {
+                let __value = ToolId::__typekin_literal_proven(const {
                     match ToolId::__typekin_literal($value){
-                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                        ::core::option::Option::Some(__proof) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
                     }
                 });
-                value.__typekin_lit_681d021f854a390f();
-                value
+                __value.__typekin_lit_681d021f854a390f();
+                __value
             }
         };
         ($value: expr) => {
             {
                 const _: () = {
                     match ToolId::__typekin_literal($value){
-                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                        ::core::option::Option::Some(__proof) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
                     };
                 };
-                let value = ToolId::__typekin_literal_proven(const {
+                let __value = ToolId::__typekin_literal_proven(const {
                     match ToolId::__typekin_literal($value){
-                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                        ::core::option::Option::Some(__proof) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
                     }
                 });
-                value.__typekin_lit_681d021f854a390f();
-                value
+                __value.__typekin_lit_681d021f854a390f();
+                __value
             }
         };
     }
@@ -638,20 +650,20 @@ mod __tool_id {
             #[doc = r" `1` forbid, `2` case)."]
             #[inline(always)]
             const fn __typekin_rejected_character(
-                value: &str
+                __value: &str
             ) -> Option<(usize, char, u8)> {
-                let bytes = value.as_bytes();
-                let mut offset = 0;
-                while offset < bytes.len() {
-                    let byte = bytes[offset];
-                    if byte < 0x80 {
-                        if 0x7FFFFFFFFFFFFFFFFFFF7FFA00000000_u128 >> byte & 1
+                let __bytes = __value.as_bytes();
+                let mut __offset = 0;
+                while __offset < __bytes.len() {
+                    let __byte = __bytes[__offset];
+                    if __byte < 0x80 {
+                        if 0x7FFFFFFFFFFFFFFFFFFF7FFA00000000_u128 >> __byte & 1
                             == 0
                         {
                             return Some((
-                                offset,
-                                byte as char,
-                                if matches!((byte as u32), 0x0..=0x20|0x7F..=0x10FFFF)
+                                __offset,
+                                __byte as char,
+                                if matches!((__byte as ::core::primitive::u32), 0x0..=0x20|0x7F..=0x10FFFF)
                                 {
                                     0
                                 }
@@ -660,35 +672,38 @@ mod __tool_id {
                                 },
                             ));
                         }
-                        offset += 1;
+                        __offset += 1;
                     }
                     else {
-                        let (code, _) = if byte < 0xE0 {
+                        let (code, _) = if __byte < 0xE0 {
                             (
-                                (byte as u32 & 0x1F) << 6
-                                    | bytes[offset + 1] as u32 & 0x3F,
+                                (__byte as u32 & 0x1F) << 6
+                                    | __bytes[__offset + 1] as u32 & 0x3F,
                                 2,
                             )
                         }
-                        else if byte < 0xF0 {
+                        else if __byte < 0xF0 {
                             (
-                                (byte as u32 & 0x0F) << 12
-                                    | (bytes[offset + 1] as u32 & 0x3F) << 6
-                                    | bytes[offset + 2] as u32 & 0x3F,
+                                (__byte as u32 & 0x0F) << 12
+                                    | (__bytes[__offset + 1] as u32 & 0x3F)
+                                        << 6
+                                    | __bytes[__offset + 2] as u32 & 0x3F,
                                 3,
                             )
                         }
                         else {
                             (
-                                (byte as u32 & 0x07) << 18
-                                    | (bytes[offset + 1] as u32 & 0x3F) << 12
-                                    | (bytes[offset + 2] as u32 & 0x3F) << 6
-                                    | bytes[offset + 3] as u32 & 0x3F,
+                                (__byte as u32 & 0x07) << 18
+                                    | (__bytes[__offset + 1] as u32 & 0x3F)
+                                        << 12
+                                    | (__bytes[__offset + 2] as u32 & 0x3F)
+                                        << 6
+                                    | __bytes[__offset + 3] as u32 & 0x3F,
                                 4,
                             )
                         };
-                        let character = match core::char::from_u32(code) {
-                            Some(character) => character,
+                        let __character = match core::char::from_u32(code) {
+                            Some(__character) => __character,
                             None => {
                                 core::panic!(
                                     "typekin text decoding invariant violated"
@@ -696,8 +711,8 @@ mod __tool_id {
                             }
                         };
                         return Some((
-                            offset,
-                            character,
+                            __offset,
+                            __character,
                             if matches!(code, 0x0..=0x20|0x7F..=0x10FFFF) {
                                 0
                             }
@@ -711,36 +726,36 @@ mod __tool_id {
             }
             #[must_use]
             #[inline(always)]
-            fn is_valid(value: &str) -> bool {
-                1 <= value.len()
+            fn is_valid(__value: &str) -> bool {
+                1u64 <= __value.len() as u64
                     && Option::is_none(&Self::__typekin_rejected_character(
-                        value,
+                        __value,
                     ))
             }
             #[inline(always)]
-            pub fn try_make(value: String) -> Result<Self, ()> {
-                return if Self::is_valid(value.as_str()) {
-                    Ok(Self(value))
+            pub fn try_make(__value: String) -> Result<Self, ()> {
+                return if Self::is_valid(__value.as_str()) {
+                    Ok(Self(__value))
                 }
                 else {
                     Err(())
                 };
             }
             #[inline(always)]
-            pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(value));
+            pub fn try_from_str(__value: &str) -> Result<Self, ()> {
+                return Self::try_make(<String as From<&str>>::from(__value));
             }
             #[inline(always)]
-            pub fn map<F>(
+            pub fn map<__F>(
                 self,
-                function: F,
+                __function: __F,
             ) -> Result<Self, ()>
             where
-                F: FnOnce(&mut String),
+                __F: FnOnce(&mut String),
             {
-                let mut value = self.0;
-                function(&mut value);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __function(&mut __value);
+                return Self::try_make(__value);
             }
             #[must_use]
             #[inline(always)]
@@ -755,19 +770,19 @@ mod __tool_id {
             }
         }
         impl ToolId {
-            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" The literal macro's check: `__value`'s proof when"]
             #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_literal(
-                value: &'static str
+                __value: &'static str
             ) -> Option<__ToolIdLiteral> {
-                return if 1 <= value.len()
+                return if 1u64 <= __value.len() as u64
                     && Option::is_none(&Self::__typekin_rejected_character(
-                        value,
+                        __value,
                     )) {
-                    Some(__ToolIdLiteral(value))
+                    Some(__ToolIdLiteral(__value))
                 }
                 else {
                     None
@@ -778,117 +793,117 @@ mod __tool_id {
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            pub fn __typekin_literal_proven(proof: __ToolIdLiteral) -> Self {
+            pub fn __typekin_literal_proven(__proof: __ToolIdLiteral) -> Self {
                 debug_assert!(
-                    Self::is_valid(proof.0),
+                    Self::is_valid(__proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(<String as From<&str>>::from(proof.0));
+                return Self(<String as From<&str>>::from(__proof.0));
             }
         }
         impl ToolId {
             #[inline(always)]
             pub fn try_push(
                 self,
-                character: char,
+                __character: char,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.push(character);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.push(__character);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             pub fn try_push_str(
                 self,
-                text: &str,
+                __text: &str,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.push_str(text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.push_str(__text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_insert(
                 self,
-                index: usize,
-                character: char,
+                __index: usize,
+                __character: char,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert(index, character);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.insert(__index, __character);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_insert_str(
                 self,
-                index: usize,
-                text: &str,
+                __index: usize,
+                __text: &str,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert_str(index, text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.insert_str(__index, __text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
-            pub fn try_replace_range<R>(
+            pub fn try_replace_range<__R>(
                 self,
-                range: R,
-                text: &str,
+                __range: __R,
+                __text: &str,
             ) -> Result<Self, ()>
             where
-                R: core::ops::RangeBounds<usize>,
+                __R: core::ops::RangeBounds<usize>,
             {
-                let mut value = self.0;
-                value.replace_range(range, text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.replace_range(__range, __text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_truncate(
                 self,
-                length: usize,
+                __length: usize,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.truncate(length);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.truncate(__length);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             pub fn try_clear(self) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.clear();
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.clear();
+                return Self::try_make(__value);
             }
             #[inline(always)]
-            pub fn try_retain<F>(
+            pub fn try_retain<__F>(
                 self,
-                predicate: F,
+                __predicate: __F,
             ) -> Result<Self, ()>
             where
-                F: FnMut(char) -> bool,
+                __F: FnMut(char) -> bool,
             {
-                let mut value = self.0;
-                value.retain(predicate);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.retain(__predicate);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_remove(
                 self,
-                index: usize,
+                __index: usize,
             ) -> Result<(Self, char), ()> {
-                let mut value = self.0;
-                let removed = value.remove(index);
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, removed)),
-                    Err(error) => Err(error),
+                let mut __value = self.0;
+                let __removed = __value.remove(__index);
+                return match Self::try_make(__value) {
+                    Ok(__value) => Ok((__value, __removed)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[inline(always)]
             pub fn try_pop(self) -> Result<(Self, Option<char>), ()> {
-                let mut value = self.0;
-                let popped = value.pop();
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, popped)),
-                    Err(error) => Err(error),
+                let mut __value = self.0;
+                let __popped = __value.pop();
+                return match Self::try_make(__value) {
+                    Ok(__value) => Ok((__value, __popped)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[must_use]
@@ -928,10 +943,10 @@ mod __tool_id {
             #[track_caller]
             fn add(
                 self,
-                text: &str,
+                __text: &str,
             ) -> Self {
-                return match self.map(|value| value.push_str(text)) {
-                    Ok(value) => value,
+                return match self.map(|__value| __value.push_str(__text)) {
+                    Ok(__value) => __value,
                     Err(_) => {
                         core::panic!(
                             "ToolId: text addition result rejected by len, chars, forbid"
@@ -969,9 +984,9 @@ mod __tool_id {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return formatter
+                return __formatter
                     .debug_tuple("ToolId")
                     .field(&self.0.as_str())
                     .finish();
@@ -979,22 +994,22 @@ mod __tool_id {
         }
         impl core::hash::Hash for ToolId {
             #[inline(always)]
-            fn hash<H>(
+            fn hash<__H>(
                 &self,
-                state: &mut H,
+                __state: &mut __H,
             ) where
-                H: core::hash::Hasher,
+                __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(self.0.as_str(), state);
+                return core::hash::Hash::hash(self.0.as_str(), __state);
             }
         }
         impl PartialEq for ToolId {
             #[inline(always)]
             fn eq(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> bool {
-                return self.0.as_str() == that.0.as_str();
+                return self.0.as_str() == __that.0.as_str();
             }
         }
         impl Eq for ToolId {}
@@ -1002,53 +1017,55 @@ mod __tool_id {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
+                return Some(self.cmp(__that));
             }
         }
         impl Ord for ToolId {
             #[inline(always)]
             fn cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
+                return self.0.as_str().cmp(__that.0.as_str());
             }
         }
         impl From<ToolId> for String {
             #[inline(always)]
-            fn from(value: ToolId) -> Self {
-                return value.into_inner();
+            fn from(__value: ToolId) -> Self {
+                return __value.into_inner();
             }
         }
         impl core::str::FromStr for ToolId {
             type Err = ();
             #[inline(always)]
-            fn from_str(text: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(text));
+            fn from_str(__text: &str) -> Result<Self, ()> {
+                return Self::try_make(<String as From<&str>>::from(__text));
             }
         }
         impl core::fmt::Display for ToolId {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(self.0.as_str(), formatter);
+                return core::fmt::Display::fmt(self.0.as_str(), __formatter);
             }
         }
         impl ToolId {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain`."]
+            #[doc = r" other text types; `None` without a literal `domain` or"]
+            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len`."]
-            pub const TEXT_LENGTH: (usize, usize) = (1, usize::MAX);
+            #[doc = r" `len` or with a visible field."]
+            pub const TEXT_LENGTH: (u64, u64) = (1u64, usize::MAX as u64);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints."]
+            #[doc = r" every character without character constraints or with a"]
+            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x21, 0x21),
                 (0x23, 0x2E),
@@ -1085,29 +1102,29 @@ mod __field_value {
     macro_rules! __typekin_field_value_224bdce887bda329 {
         (const $value: expr) => {
             {
-                let value = FieldValue::__typekin_literal_proven(const {
+                let __value = FieldValue::__typekin_literal_proven(const {
                     match FieldValue::__typekin_literal($value){
-                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                        ::core::option::Option::Some(__proof) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
                     }
                 });
-                value.__typekin_lit_224bdce887bda329();
-                value
+                __value.__typekin_lit_224bdce887bda329();
+                __value
             }
         };
         ($value: expr) => {
             {
                 const _: () = {
                     match FieldValue::__typekin_literal($value){
-                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                        ::core::option::Option::Some(__proof) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
                     };
                 };
-                let value = FieldValue::__typekin_literal_proven(const {
+                let __value = FieldValue::__typekin_literal_proven(const {
                     match FieldValue::__typekin_literal($value){
-                        ::core::option::Option::Some(proof) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                        ::core::option::Option::Some(__proof) => __proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
                     }
                 });
-                value.__typekin_lit_224bdce887bda329();
-                value
+                __value.__typekin_lit_224bdce887bda329();
+                __value
             }
         };
     }
@@ -1131,20 +1148,20 @@ mod __field_value {
             #[doc = r" `1` forbid, `2` case)."]
             #[inline(always)]
             const fn __typekin_rejected_character(
-                value: &str
+                __value: &str
             ) -> Option<(usize, char, u8)> {
-                let bytes = value.as_bytes();
-                let mut offset = 0;
-                while offset < bytes.len() {
-                    let byte = bytes[offset];
-                    if byte < 0x80 {
-                        if 0x7FFFFFFFF8000001FFFFFFFF00000200_u128 >> byte & 1
+                let __bytes = __value.as_bytes();
+                let mut __offset = 0;
+                while __offset < __bytes.len() {
+                    let __byte = __bytes[__offset];
+                    if __byte < 0x80 {
+                        if 0x7FFFFFFFF8000001FFFFFFFF00000200_u128 >> __byte & 1
                             == 0
                         {
                             return Some((
-                                offset,
-                                byte as char,
-                                if matches!((byte as u32), 0x0..=0x8|0xA..=0x1F|0x7F)
+                                __offset,
+                                __byte as char,
+                                if matches!((__byte as ::core::primitive::u32), 0x0..=0x8|0xA..=0x1F|0x7F)
                                 {
                                     1
                                 }
@@ -1153,43 +1170,43 @@ mod __field_value {
                                 },
                             ));
                         }
-                        offset += 1;
+                        __offset += 1;
                     }
                     else {
-                        offset += 1;
+                        __offset += 1;
                     }
                 }
                 return None;
             }
             #[must_use]
             #[inline(always)]
-            fn is_valid(value: &str) -> bool {
-                Option::is_none(&Self::__typekin_rejected_character(value))
+            fn is_valid(__value: &str) -> bool {
+                Option::is_none(&Self::__typekin_rejected_character(__value))
             }
             #[inline(always)]
-            pub fn try_make(value: String) -> Result<Self, ()> {
-                return if Self::is_valid(value.as_str()) {
-                    Ok(Self(value))
+            pub fn try_make(__value: String) -> Result<Self, ()> {
+                return if Self::is_valid(__value.as_str()) {
+                    Ok(Self(__value))
                 }
                 else {
                     Err(())
                 };
             }
             #[inline(always)]
-            pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(value));
+            pub fn try_from_str(__value: &str) -> Result<Self, ()> {
+                return Self::try_make(<String as From<&str>>::from(__value));
             }
             #[inline(always)]
-            pub fn map<F>(
+            pub fn map<__F>(
                 self,
-                function: F,
+                __function: __F,
             ) -> Result<Self, ()>
             where
-                F: FnOnce(&mut String),
+                __F: FnOnce(&mut String),
             {
-                let mut value = self.0;
-                function(&mut value);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __function(&mut __value);
+                return Self::try_make(__value);
             }
             #[must_use]
             #[inline(always)]
@@ -1204,18 +1221,18 @@ mod __field_value {
             }
         }
         impl FieldValue {
-            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" The literal macro's check: `__value`'s proof when"]
             #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_literal(
-                value: &'static str
+                __value: &'static str
             ) -> Option<__FieldValueLiteral> {
                 return if Option::is_none(&Self::__typekin_rejected_character(
-                    value,
+                    __value,
                 )) {
-                    Some(__FieldValueLiteral(value))
+                    Some(__FieldValueLiteral(__value))
                 }
                 else {
                     None
@@ -1227,118 +1244,118 @@ mod __field_value {
             #[must_use]
             #[inline(always)]
             pub fn __typekin_literal_proven(
-                proof: __FieldValueLiteral
+                __proof: __FieldValueLiteral
             ) -> Self {
                 debug_assert!(
-                    Self::is_valid(proof.0),
+                    Self::is_valid(__proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(<String as From<&str>>::from(proof.0));
+                return Self(<String as From<&str>>::from(__proof.0));
             }
         }
         impl FieldValue {
             #[inline(always)]
             pub fn try_push(
                 self,
-                character: char,
+                __character: char,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.push(character);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.push(__character);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             pub fn try_push_str(
                 self,
-                text: &str,
+                __text: &str,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.push_str(text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.push_str(__text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_insert(
                 self,
-                index: usize,
-                character: char,
+                __index: usize,
+                __character: char,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert(index, character);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.insert(__index, __character);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_insert_str(
                 self,
-                index: usize,
-                text: &str,
+                __index: usize,
+                __text: &str,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert_str(index, text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.insert_str(__index, __text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
-            pub fn try_replace_range<R>(
+            pub fn try_replace_range<__R>(
                 self,
-                range: R,
-                text: &str,
+                __range: __R,
+                __text: &str,
             ) -> Result<Self, ()>
             where
-                R: core::ops::RangeBounds<usize>,
+                __R: core::ops::RangeBounds<usize>,
             {
-                let mut value = self.0;
-                value.replace_range(range, text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.replace_range(__range, __text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_truncate(
                 self,
-                length: usize,
+                __length: usize,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.truncate(length);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.truncate(__length);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             pub fn try_clear(self) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.clear();
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.clear();
+                return Self::try_make(__value);
             }
             #[inline(always)]
-            pub fn try_retain<F>(
+            pub fn try_retain<__F>(
                 self,
-                predicate: F,
+                __predicate: __F,
             ) -> Result<Self, ()>
             where
-                F: FnMut(char) -> bool,
+                __F: FnMut(char) -> bool,
             {
-                let mut value = self.0;
-                value.retain(predicate);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.retain(__predicate);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_remove(
                 self,
-                index: usize,
+                __index: usize,
             ) -> Result<(Self, char), ()> {
-                let mut value = self.0;
-                let removed = value.remove(index);
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, removed)),
-                    Err(error) => Err(error),
+                let mut __value = self.0;
+                let __removed = __value.remove(__index);
+                return match Self::try_make(__value) {
+                    Ok(__value) => Ok((__value, __removed)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[inline(always)]
             pub fn try_pop(self) -> Result<(Self, Option<char>), ()> {
-                let mut value = self.0;
-                let popped = value.pop();
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, popped)),
-                    Err(error) => Err(error),
+                let mut __value = self.0;
+                let __popped = __value.pop();
+                return match Self::try_make(__value) {
+                    Ok(__value) => Ok((__value, __popped)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[must_use]
@@ -1378,10 +1395,10 @@ mod __field_value {
             #[track_caller]
             fn add(
                 self,
-                text: &str,
+                __text: &str,
             ) -> Self {
-                return match self.map(|value| value.push_str(text)) {
-                    Ok(value) => value,
+                return match self.map(|__value| __value.push_str(__text)) {
+                    Ok(__value) => __value,
                     Err(_) => {
                         core::panic!(
                             "FieldValue: text addition result rejected by forbid, case"
@@ -1419,9 +1436,9 @@ mod __field_value {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return formatter
+                return __formatter
                     .debug_tuple("FieldValue")
                     .field(&self.0.as_str())
                     .finish();
@@ -1429,22 +1446,22 @@ mod __field_value {
         }
         impl core::hash::Hash for FieldValue {
             #[inline(always)]
-            fn hash<H>(
+            fn hash<__H>(
                 &self,
-                state: &mut H,
+                __state: &mut __H,
             ) where
-                H: core::hash::Hasher,
+                __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(self.0.as_str(), state);
+                return core::hash::Hash::hash(self.0.as_str(), __state);
             }
         }
         impl PartialEq for FieldValue {
             #[inline(always)]
             fn eq(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> bool {
-                return self.0.as_str() == that.0.as_str();
+                return self.0.as_str() == __that.0.as_str();
             }
         }
         impl Eq for FieldValue {}
@@ -1452,53 +1469,55 @@ mod __field_value {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
+                return Some(self.cmp(__that));
             }
         }
         impl Ord for FieldValue {
             #[inline(always)]
             fn cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
+                return self.0.as_str().cmp(__that.0.as_str());
             }
         }
         impl From<FieldValue> for String {
             #[inline(always)]
-            fn from(value: FieldValue) -> Self {
-                return value.into_inner();
+            fn from(__value: FieldValue) -> Self {
+                return __value.into_inner();
             }
         }
         impl core::str::FromStr for FieldValue {
             type Err = ();
             #[inline(always)]
-            fn from_str(text: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(text));
+            fn from_str(__text: &str) -> Result<Self, ()> {
+                return Self::try_make(<String as From<&str>>::from(__text));
             }
         }
         impl core::fmt::Display for FieldValue {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(self.0.as_str(), formatter);
+                return core::fmt::Display::fmt(self.0.as_str(), __formatter);
             }
         }
         impl FieldValue {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain`."]
+            #[doc = r" other text types; `None` without a literal `domain` or"]
+            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len`."]
-            pub const TEXT_LENGTH: (usize, usize) = (0, usize::MAX);
+            #[doc = r" `len` or with a visible field."]
+            pub const TEXT_LENGTH: (u64, u64) = (0u64, usize::MAX as u64);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints."]
+            #[doc = r" every character without character constraints or with a"]
+            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x9, 0x9),
                 (0x20, 0x40),
@@ -1536,10 +1555,10 @@ mod __label {
     #[macro_export]
     macro_rules! __typekin_label_510ae418f352e24e {
         (const $value: expr) => {{
-            let value = Label::__typekin_literal_proven(
+            let __value = Label::__typekin_literal_proven(
                 const {
                     match Label::__typekin_literal($value) {
-                        ::core::option::Option::Some(proof) => proof,
+                        ::core::option::Option::Some(__proof) => __proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
                             ::core::concat!(
@@ -1550,13 +1569,13 @@ mod __label {
                     }
                 },
             );
-            value.__typekin_lit_510ae418f352e24e();
-            value
+            __value.__typekin_lit_510ae418f352e24e();
+            __value
         }};
         ($value: expr) => {{
             const _: () = {
                 match Label::__typekin_literal($value) {
-                    ::core::option::Option::Some(proof) => proof,
+                    ::core::option::Option::Some(__proof) => __proof,
                     ::core::option::Option::None => ::core::panic!(
                         "{}",
                         ::core::concat!(
@@ -1566,10 +1585,10 @@ mod __label {
                     ),
                 };
             };
-            let value = Label::__typekin_literal_proven(
+            let __value = Label::__typekin_literal_proven(
                 const {
                     match Label::__typekin_literal($value) {
-                        ::core::option::Option::Some(proof) => proof,
+                        ::core::option::Option::Some(__proof) => __proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
                             ::core::concat!(
@@ -1580,8 +1599,8 @@ mod __label {
                     }
                 },
             );
-            value.__typekin_lit_510ae418f352e24e();
-            value
+            __value.__typekin_lit_510ae418f352e24e();
+            __value
         }};
     }
     #[doc = " Builds a [`Label`] from a constant checked at compile time: an invalid value is a compile error."]
@@ -1604,90 +1623,93 @@ mod __label {
             #[doc = r" `1` forbid, `2` case)."]
             #[inline(always)]
             const fn __typekin_rejected_character(
-                value: &str
+                __value: &str
             ) -> Option<(usize, char, u8)> {
-                let bytes = value.as_bytes();
-                let mut offset = 0;
-                while offset < bytes.len() {
-                    let byte = bytes[offset];
-                    if byte < 0x80 {
-                        if 0x7FFFFFE87FFFFFE03FF600100000000_u128 >> byte & 1
+                let __bytes = __value.as_bytes();
+                let mut __offset = 0;
+                while __offset < __bytes.len() {
+                    let __byte = __bytes[__offset];
+                    if __byte < 0x80 {
+                        if 0x7FFFFFE87FFFFFE03FF600100000000_u128 >> __byte & 1
                             == 0
                         {
-                            return Some((offset, byte as char, 0));
+                            return Some((__offset, __byte as char, 0));
                         }
-                        offset += 1;
+                        __offset += 1;
                     }
                     else {
-                        let (code, _) = if byte < 0xE0 {
+                        let (code, _) = if __byte < 0xE0 {
                             (
-                                (byte as u32 & 0x1F) << 6
-                                    | bytes[offset + 1] as u32 & 0x3F,
+                                (__byte as u32 & 0x1F) << 6
+                                    | __bytes[__offset + 1] as u32 & 0x3F,
                                 2,
                             )
                         }
-                        else if byte < 0xF0 {
+                        else if __byte < 0xF0 {
                             (
-                                (byte as u32 & 0x0F) << 12
-                                    | (bytes[offset + 1] as u32 & 0x3F) << 6
-                                    | bytes[offset + 2] as u32 & 0x3F,
+                                (__byte as u32 & 0x0F) << 12
+                                    | (__bytes[__offset + 1] as u32 & 0x3F)
+                                        << 6
+                                    | __bytes[__offset + 2] as u32 & 0x3F,
                                 3,
                             )
                         }
                         else {
                             (
-                                (byte as u32 & 0x07) << 18
-                                    | (bytes[offset + 1] as u32 & 0x3F) << 12
-                                    | (bytes[offset + 2] as u32 & 0x3F) << 6
-                                    | bytes[offset + 3] as u32 & 0x3F,
+                                (__byte as u32 & 0x07) << 18
+                                    | (__bytes[__offset + 1] as u32 & 0x3F)
+                                        << 12
+                                    | (__bytes[__offset + 2] as u32 & 0x3F)
+                                        << 6
+                                    | __bytes[__offset + 3] as u32 & 0x3F,
                                 4,
                             )
                         };
-                        let character = match core::char::from_u32(code) {
-                            Some(character) => character,
+                        let __character = match core::char::from_u32(code) {
+                            Some(__character) => __character,
                             None => {
                                 core::panic!(
                                     "typekin text decoding invariant violated"
                                 )
                             }
                         };
-                        return Some((offset, character, 0));
+                        return Some((__offset, __character, 0));
                     }
                 }
                 return None;
             }
             #[must_use]
             #[inline(always)]
-            fn is_valid(value: &str) -> bool {
-                value.len() <= 64
+            fn is_valid(__value: &str) -> bool {
+                __value.len() as u64 <= 64u64
                     && Option::is_none(&Self::__typekin_rejected_character(
-                        value,
+                        __value,
                     ))
             }
             #[inline(always)]
-            pub fn try_make(value: String) -> Result<Self, ()> {
-                return if Self::is_valid(value.as_str()) {
-                    Ok(Self(value))
+            pub fn try_make(__value: String) -> Result<Self, ()> {
+                return if Self::is_valid(__value.as_str()) {
+                    Ok(Self(__value))
                 }
                 else {
                     Err(())
                 };
             }
             #[inline(always)]
-            pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(value));
+            pub fn try_from_str(__value: &str) -> Result<Self, ()> {
+                return Self::try_make(<String as From<&str>>::from(__value));
             }
             #[inline(always)]
-            pub fn map<F>(
+            pub fn map<__F>(
                 self,
-                function: F,
+                __function: __F,
             ) -> Result<Self, ()>
             where
-                F: FnOnce(&mut String),
+                __F: FnOnce(&mut String),
             {
-                let mut value = self.0;
-                function(&mut value);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __function(&mut __value);
+                return Self::try_make(__value);
             }
             #[must_use]
             #[inline(always)]
@@ -1702,19 +1724,19 @@ mod __label {
             }
         }
         impl Label {
-            #[doc = r" The literal macro's check: `value`'s proof when"]
+            #[doc = r" The literal macro's check: `__value`'s proof when"]
             #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_literal(
-                value: &'static str
+                __value: &'static str
             ) -> Option<__LabelLiteral> {
-                return if value.len() <= 64
+                return if __value.len() as u64 <= 64u64
                     && Option::is_none(&Self::__typekin_rejected_character(
-                        value,
+                        __value,
                     )) {
-                    Some(__LabelLiteral(value))
+                    Some(__LabelLiteral(__value))
                 }
                 else {
                     None
@@ -1725,117 +1747,117 @@ mod __label {
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            pub fn __typekin_literal_proven(proof: __LabelLiteral) -> Self {
+            pub fn __typekin_literal_proven(__proof: __LabelLiteral) -> Self {
                 debug_assert!(
-                    Self::is_valid(proof.0),
+                    Self::is_valid(__proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(<String as From<&str>>::from(proof.0));
+                return Self(<String as From<&str>>::from(__proof.0));
             }
         }
         impl Label {
             #[inline(always)]
             pub fn try_push(
                 self,
-                character: char,
+                __character: char,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.push(character);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.push(__character);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             pub fn try_push_str(
                 self,
-                text: &str,
+                __text: &str,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.push_str(text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.push_str(__text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_insert(
                 self,
-                index: usize,
-                character: char,
+                __index: usize,
+                __character: char,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert(index, character);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.insert(__index, __character);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_insert_str(
                 self,
-                index: usize,
-                text: &str,
+                __index: usize,
+                __text: &str,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert_str(index, text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.insert_str(__index, __text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
-            pub fn try_replace_range<R>(
+            pub fn try_replace_range<__R>(
                 self,
-                range: R,
-                text: &str,
+                __range: __R,
+                __text: &str,
             ) -> Result<Self, ()>
             where
-                R: core::ops::RangeBounds<usize>,
+                __R: core::ops::RangeBounds<usize>,
             {
-                let mut value = self.0;
-                value.replace_range(range, text);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.replace_range(__range, __text);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_truncate(
                 self,
-                length: usize,
+                __length: usize,
             ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.truncate(length);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.truncate(__length);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             pub fn try_clear(self) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.clear();
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.clear();
+                return Self::try_make(__value);
             }
             #[inline(always)]
-            pub fn try_retain<F>(
+            pub fn try_retain<__F>(
                 self,
-                predicate: F,
+                __predicate: __F,
             ) -> Result<Self, ()>
             where
-                F: FnMut(char) -> bool,
+                __F: FnMut(char) -> bool,
             {
-                let mut value = self.0;
-                value.retain(predicate);
-                return Self::try_make(value);
+                let mut __value = self.0;
+                __value.retain(__predicate);
+                return Self::try_make(__value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_remove(
                 self,
-                index: usize,
+                __index: usize,
             ) -> Result<(Self, char), ()> {
-                let mut value = self.0;
-                let removed = value.remove(index);
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, removed)),
-                    Err(error) => Err(error),
+                let mut __value = self.0;
+                let __removed = __value.remove(__index);
+                return match Self::try_make(__value) {
+                    Ok(__value) => Ok((__value, __removed)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[inline(always)]
             pub fn try_pop(self) -> Result<(Self, Option<char>), ()> {
-                let mut value = self.0;
-                let popped = value.pop();
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, popped)),
-                    Err(error) => Err(error),
+                let mut __value = self.0;
+                let __popped = __value.pop();
+                return match Self::try_make(__value) {
+                    Ok(__value) => Ok((__value, __popped)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[must_use]
@@ -1875,10 +1897,10 @@ mod __label {
             #[track_caller]
             fn add(
                 self,
-                text: &str,
+                __text: &str,
             ) -> Self {
-                return match self.map(|value| value.push_str(text)) {
-                    Ok(value) => value,
+                return match self.map(|__value| __value.push_str(__text)) {
+                    Ok(__value) => __value,
                     Err(_) => {
                         core::panic!(
                             "Label: text addition result rejected by len, chars"
@@ -1916,9 +1938,9 @@ mod __label {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return formatter
+                return __formatter
                     .debug_tuple("Label")
                     .field(&self.0.as_str())
                     .finish();
@@ -1926,22 +1948,22 @@ mod __label {
         }
         impl core::hash::Hash for Label {
             #[inline(always)]
-            fn hash<H>(
+            fn hash<__H>(
                 &self,
-                state: &mut H,
+                __state: &mut __H,
             ) where
-                H: core::hash::Hasher,
+                __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(self.0.as_str(), state);
+                return core::hash::Hash::hash(self.0.as_str(), __state);
             }
         }
         impl PartialEq for Label {
             #[inline(always)]
             fn eq(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> bool {
-                return self.0.as_str() == that.0.as_str();
+                return self.0.as_str() == __that.0.as_str();
             }
         }
         impl Eq for Label {}
@@ -1949,43 +1971,43 @@ mod __label {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
+                return Some(self.cmp(__that));
             }
         }
         impl Ord for Label {
             #[inline(always)]
             fn cmp(
                 &self,
-                that: &Self,
+                __that: &Self,
             ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
+                return self.0.as_str().cmp(__that.0.as_str());
             }
         }
         impl From<Label> for String {
             #[inline(always)]
-            fn from(value: Label) -> Self {
-                return value.into_inner();
+            fn from(__value: Label) -> Self {
+                return __value.into_inner();
             }
         }
         impl core::str::FromStr for Label {
             type Err = ();
             #[inline(always)]
-            fn from_str(text: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(text));
+            fn from_str(__text: &str) -> Result<Self, ()> {
+                return Self::try_make(<String as From<&str>>::from(__text));
             }
         }
         impl core::fmt::Display for Label {
             #[inline(always)]
             fn fmt(
                 &self,
-                formatter: &mut core::fmt::Formatter<'_>,
+                __formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(self.0.as_str(), formatter);
+                return core::fmt::Display::fmt(self.0.as_str(), __formatter);
             }
         }
-        trait TextMake {
+        trait __TextMake {
             fn make_text(self) -> Label;
 
             fn try_make_text(self) -> Result<Label, ()>;
@@ -1993,28 +2015,28 @@ mod __label {
         impl Label {
             #[doc(hidden)]
             const __TYPEKIN_TEXT_IMPLIED_0: bool =
-                <DisplayName>::TEXT_LENGTH.1 <= 64 && {
+                <DisplayName>::TEXT_LENGTH.1 <= 64u64 && {
                     const fn covered(
-                        source: &[(u32, u32)],
-                        target: &[(u32, u32)],
+                        __source: &[(u32, u32)],
+                        __target: &[(u32, u32)],
                     ) -> bool {
-                        let mut index = 0;
-                        while index < source.len() {
-                            let (lo, hi) = source[index];
-                            let mut inner = 0;
-                            let mut found = false;
-                            while inner < target.len() {
-                                if target[inner].0 <= lo
-                                    && hi <= target[inner].1
+                        let mut __index = 0;
+                        while __index < __source.len() {
+                            let (lo, hi) = __source[__index];
+                            let mut __inner = 0;
+                            let mut __found = false;
+                            while __inner < __target.len() {
+                                if __target[__inner].0 <= lo
+                                    && hi <= __target[__inner].1
                                 {
-                                    found = true;
+                                    __found = true;
                                 }
-                                inner += 1;
+                                __inner += 1;
                             }
-                            if !found {
+                            if !__found {
                                 return false;
                             }
-                            index += 1;
+                            __index += 1;
                         }
                         return true;
                     }
@@ -2031,64 +2053,65 @@ mod __label {
                     )
                 } || match <DisplayName>::TEXT_VALUES {
                     None => false,
-                    Some(values) => {
-                        let mut index = 0;
-                        let mut every = true;
-                        while index < values.len() {
-                            if !(values[index].len() <= 64
+                    Some(__values) => {
+                        let mut __index = 0;
+                        let mut __every = true;
+                        while __index < __values.len() {
+                            if !(__values[__index].len() as u64 <= 64u64
                                 && Option::is_none(
                                     &Self::__typekin_rejected_character(
-                                        values[index],
+                                        __values[__index],
                                     ),
                                 ))
                             {
-                                every = false;
+                                __every = false;
                             }
-                            index += 1;
+                            __index += 1;
                         }
-                        every
+                        __every
                     }
                 };
         }
         const _: bool = Label::__TYPEKIN_TEXT_IMPLIED_0;
-        trait TextOwnerInto {
+        trait __TextOwnerInto {
             fn into_owner(self) -> String;
         }
-        impl TextOwnerInto for String {
+        impl __TextOwnerInto for String {
             #[inline(always)]
             fn into_owner(self) -> String {
                 return self;
             }
         }
-        impl TextOwnerInto for Box<str> {
+        impl __TextOwnerInto for Box<str> {
             #[inline(always)]
             fn into_owner(self) -> String {
                 return <String as From<Box<str>>>::from(self);
             }
         }
-        impl TextOwnerInto for std::sync::Arc<str> {
+        impl __TextOwnerInto for std::sync::Arc<str> {
             #[inline(always)]
             fn into_owner(self) -> String {
                 return <String as From<&str>>::from(&*self);
             }
         }
-        impl TextOwnerInto for &'static str {
+        impl __TextOwnerInto for &'static str {
             #[inline(always)]
             fn into_owner(self) -> String {
                 return <String as From<&str>>::from(self);
             }
         }
-        impl TextMake for DisplayName {
+        impl __TextMake for DisplayName {
             #[inline(always)]
             #[track_caller]
             fn make_text(self) -> Label {
-                let value =
-                    TextOwnerInto::into_owner(<DisplayName>::into_inner(self));
+                let __value = __TextOwnerInto::into_owner(
+                    <DisplayName>::into_inner(self),
+                );
                 if Label::__TYPEKIN_TEXT_IMPLIED_0 {
-                    return Label(value);
+                    return Label(__value);
                 }
-                return match Label::try_make(value) {
-                    Ok(value) => value,
+                return match Label::try_make(__value) {
+                    Ok(__value) => __value,
                     Err(_) => {
                         core::panic!(
                             "Label: friend value rejected by len, chars"
@@ -2098,12 +2121,13 @@ mod __label {
             }
             #[inline(always)]
             fn try_make_text(self) -> Result<Label, ()> {
-                let value =
-                    TextOwnerInto::into_owner(<DisplayName>::into_inner(self));
+                let __value = __TextOwnerInto::into_owner(
+                    <DisplayName>::into_inner(self),
+                );
                 if Label::__TYPEKIN_TEXT_IMPLIED_0 {
-                    return Ok(Label(value));
+                    return Ok(Label(__value));
                 }
-                return Label::try_make(value);
+                return Label::try_make(__value);
             }
         }
         impl Label {
@@ -2111,32 +2135,34 @@ mod __label {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn of<T>(value: T) -> Self
+            pub fn of<__T>(__value: __T) -> Self
             where
-                T: TextMake,
+                __T: __TextMake,
             {
-                return TextMake::make_text(value);
+                return __TextMake::make_text(__value);
             }
             #[allow(private_bounds)]
             #[inline(always)]
-            pub fn try_of<T>(value: T) -> Result<Self, ()>
+            pub fn try_of<__T>(__value: __T) -> Result<Self, ()>
             where
-                T: TextMake,
+                __T: __TextMake,
             {
-                return TextMake::try_make_text(value);
+                return __TextMake::try_make_text(__value);
             }
         }
         impl Label {
             #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain`."]
+            #[doc = r" other text types; `None` without a literal `domain` or"]
+            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
             #[doc = r" The least and greatest byte length of this type's"]
             #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len`."]
-            pub const TEXT_LENGTH: (usize, usize) = (0, 64);
+            #[doc = r" `len` or with a visible field."]
+            pub const TEXT_LENGTH: (u64, u64) = (0u64, 64u64);
             #[doc = r" The characters this type's texts hold, as sorted"]
             #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints."]
+            #[doc = r" every character without character constraints or with a"]
+            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x20, 0x20),
                 (0x2D, 0x2E),

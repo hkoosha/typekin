@@ -67,9 +67,10 @@ constructors are `const` (ADR 0010) and `no_std`.
   +--------------+----------------------------------------------------------+------------------------------------------+
 
   `#[track_caller]` gives the line, so all operators of a type share one message. Families add rows of their own,
-  explained by their owners: `Unstorable` (ADR 0012), `Version` (ADR 0017), `TextLength`, `TextCharacter` (ADR 0032),
-  `TextParsed` (ADR 0033), `Duration` (ADR 0035), `Syntax`, `HexDigit` (ADR 0036). A family may word the checked value
-  itself (`Messages::valuing`: `Timeout: millis not in 1..=300000`).
+  explained by their owners: `Unstorable` (ADR 0012), `Version` (ADR 0017), `FlagName`, `FlagValue` (ADR 0028),
+  `TextLength`, `TextCharacter` (ADR 0032), `TextParsed` (ADR 0033), `Duration` (ADR 0035), `Syntax`, `HexDigit` (ADR
+  0036; a bitflag value's text, ADR 0028). A family may word the checked value itself (`Messages::valuing`:
+  `Timeout: millis not in 1..=300000`).
 
 - `FromStr`'s message names both ways to fail: `Delay: text not a u32 or value not in 200..=60000` (`text not a u32`
   alone without validation).
@@ -196,7 +197,8 @@ assert_eq!(RetryLimit::try_make(50).unwrap_err().to_string(), "retry limit not i
 
 - The error types are declared beside the item, outside the lint scope where callers could not name them, with the
   item's visibility, and re-exported with it from its hidden module (`Envelope::beside`, ADR 0013). A bitflag value
-  type's are `pub`, as the value type is. Bitflag's enum `FromStr` keeps `()`: `error` configures the value type.
+  type's take the enum's visibility, as the value type does. Bitflag's enum `FromStr` keeps `()`: `error` configures the
+  value type.
 
 - A rejected text candidate is dropped; a caller who needs it parses the primitive and calls `try_make`.
 

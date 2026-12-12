@@ -18,7 +18,6 @@ mod tests {
     };
     use crate::integral::profile::ProfileKind;
     use crate::integral::storage::StoragePlan;
-    use crate::zmachinery::zz_lib::Named as _;
     use crate::zmachinery::zz_values::{
         F,
         FnName,
@@ -83,7 +82,6 @@ mod tests {
         let config = config(input);
         let expansion = ekran_with(
             format_ident!("Value"),
-            format_ident!("{}", subject.name()),
             Box::new(config),
             StoragePlan::primitive(subject),
             &syn::Visibility::Inherited,
@@ -99,7 +97,6 @@ mod tests {
         let config = config(input);
         let expansion = ekran_with(
             format_ident!("Value"),
-            format_ident!("{}", subject.name()),
             Box::new(config),
             StoragePlan::primitive(subject),
             &syn::Visibility::Inherited,
@@ -268,6 +265,52 @@ mod tests {
         let error = resolve_error(input, F::F064);
 
         assert!(error.contains("domain admits no f64 value"), "{error}");
+    }
+
+    #[test]
+    fn range_below_negative_infinity_admits_no_value() {
+        let input = "domain = ..f64::NEG_INFINITY";
+        let error = resolve_error(input, F::F064);
+
+        assert_eq!(error, "domain admits no f64 value");
+    }
+
+    #[test]
+    fn value_and_its_complement_admit_every_value() {
+        let input = "domain = {0.5} | !{0.5}";
+        let error = resolve_error(input, F::F064);
+
+        assert_eq!(error, "domain admits every f64 value; remove the domain");
+    }
+
+    #[test]
+    fn underflowing_constant_is_rejected() {
+        let input = "domain = 1e-400..";
+        let error = resolve_error(input, F::F064);
+
+        assert_eq!(
+            error,
+            "1e-400 underflows f64 to zero; write 0.0 or a larger magnitude"
+        );
+    }
+
+    #[test]
+    fn constant_underflowing_f32_is_rejected() {
+        let input = "domain = ..-1e-50";
+        let error = resolve_error(input, F::F032);
+
+        assert_eq!(
+            error,
+            "-1e-50 underflows f32 to zero; write 0.0 or a larger magnitude"
+        );
+    }
+
+    #[test]
+    fn subnormal_constant_is_accepted() {
+        let input = "domain = 1e-310..";
+        let config = resolved(input, F::F064);
+
+        assert!(config.validation.float_domain().is_some(), "{input}");
     }
 
     #[test]
@@ -933,14 +976,26 @@ mod tests {
     }
 
     #[test]
+    fn friend_without_capabilities_is_rejected() {
+        let input = "friend = convert(Other) -> []";
+        let error = config_error(input);
+
+        assert_eq!(
+            error,
+            "a friend without capabilities generates nothing; declare `-> \
+            Make` or another capability, or remove the friend",
+        );
+    }
+
+    #[test]
     fn lossy_rel_friend_is_rejected() {
         let input = "friend = _(u64) -> Rel";
         let error = expansion_error(input, F::F064);
 
         assert_eq!(
             error,
-            "u64 -> f64 is lossy; float Rel and Math friends must \
-            convert exactly",
+            "u64 -> f64 is lossy; primitive `Rel` friends must convert \
+            exactly",
         );
     }
 
@@ -1052,6 +1107,25 @@ mod tests {
         assert!(this.is_err(), "{input}");
     }
 
+    #[test]
+    fn float_math_without_provider_is_rejected_at_flag() {
+        let input = "with = float_math";
+        let this = syn::parse_str::<FloatCfg>(input);
+        assert!(this.is_err(), "{input}");
+        let error = this.err().unwrap();
+
+        assert_eq!(
+            error.to_string(),
+            "float_math needs a math provider; add `math = std` or \
+            `with = nightly`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("float_math").unwrap(),
+            "{input}",
+        );
+    }
+
     // -------------------------------------------------------------------------
     // Integer-side rejections
 
@@ -1107,7 +1181,7 @@ mod tests {
 
     #[test]
     fn rejects_eq_without_partial_eq() {
-        let input = "domain = !is_nan, without = partial_eq";
+        let input = "domain = !is_nan, with = eq, without = partial_eq";
         let error = config_error(input);
 
         assert_eq!(error, "`eq` needs `partial_eq`; remove both");
@@ -1138,7 +1212,8 @@ mod tests {
         );
         assert!(
             expansion.contains(
-                "pub const fn is_nan (self) -> bool { return false ; }"
+                "pub const fn is_nan (self) -> :: core :: primitive :: bool { return \
+                false ; }"
             ),
             "{expansion}"
         );
@@ -1151,8 +1226,8 @@ mod tests {
 
         assert!(
             expansion.contains(
-                "pub const fn is_sign_negative (self) -> bool { return Self \
-                :: raw (self) . is_sign_negative () ; }"
+                "pub const fn is_sign_negative (self) -> :: core :: primitive :: \
+                bool { return Self :: raw (self) . is_sign_negative () ; }"
             ),
             "{expansion}"
         );
@@ -1204,8 +1279,11 @@ mod tests {
         let start = expansion.find("fn try_into_i32").unwrap();
         let body = &expansion[start..start + 400];
 
-        assert!(body.contains("t as f64 == r"), "{body}");
-        assert!(!body.contains("r <"), "{body}");
+        assert!(
+            body.contains("__t as :: core :: primitive :: f64 == __r"),
+            "{body}"
+        );
+        assert!(!body.contains("__r <"), "{body}");
     }
 
     #[test]

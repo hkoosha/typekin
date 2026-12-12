@@ -20,6 +20,24 @@ pub mod other {
     pub struct Port(u16);
 }
 
+/// A `pub` `Listener` and its literal macro, exported by `path`: each
+/// invocation declares a same-named type at one source location, so
+/// `lit_path` tells their macros apart.
+macro_rules! declare_listener {
+    ($path:path) => {
+        #[typekin::integral(domain = 1.., lit_path = $path)]
+        pub struct Listener(u16);
+    };
+}
+
+pub mod primary {
+    declare_listener!(crate::fx_lit::primary::Listener);
+}
+
+pub mod secondary {
+    declare_listener!(crate::fx_lit::secondary::Listener);
+}
+
 #[typekin::integral(domain = 1.., lit_name = line_no)]
 pub struct Line(u32);
 
@@ -112,7 +130,7 @@ pub(crate) fn inferred<D: Direction>() -> Tagged<D> {
 }
 
 pub(crate) fn explicit_inline<D: Direction>() -> Tagged<D> {
-    return tagged!(const [D] 4);
+    return tagged!(const [D]: 4);
 }
 
 pub(crate) fn other_port() -> other::Port {

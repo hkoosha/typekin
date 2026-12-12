@@ -29,7 +29,10 @@ spreads through proven results and conversions.
   `$vis use` re-exports the type at the call site (bitflag: the enum and the value type; packed: the record and its
   values struct; also the generated error types and the literal macro).
 - The module is named `__` plus the snake-cased type name (a raw identifier's `r#` stripped), resolved through the
-  shared names table (`ModuleName`, ADR 0001). It is not configurable: nothing outside the expansion names it.
+  shared names table (`ModuleName`, ADR 0001). It is not configurable: nothing outside the expansion names it. Two types
+  whose names snake-case alike (`HTTPServer`, `HttpServer`) cannot be hidden in one module: both expansions declare
+  `__http_server`, and an expansion cannot see its sibling to report it, so rustc reports the duplicate module (E0428);
+  rename one type or move it to another module.
 - The item's visibility moves one level deeper (private → `pub(super)`, `pub(super)` → `pub(in super::super)`,
   `pub(in path)` re-anchored, `pub`/`pub(crate)` unchanged), so privacy checks see the same nominal visibility as
   without hiding. A field's restricted visibility is re-anchored the same way; `pub(self)` stays private to the module,
@@ -100,6 +103,8 @@ use __port::Port;
   Doctests without an explicit `fn main` are wrapped by rustdoc into a function and hit the same limit.
 - A user item named like the hidden module collides with it; the user renames the item.
 - Typekin's own tests that read the unhidden tokens set `HideIn::Off` on the parsed configuration (unit tests); e2e
-  tests use the generated API, as a downstream crate does.
-- A `pub` field stays constructible. That is the caller's choice.
+  tests use the generated API, as a downstream crate does. An unhidden integral wrapper does not own its value field
+  (`Cfg::owns_value`, ADR 0011), so its generated code trusts no stored value.
+- A `pub` field stays constructible. That is the caller's choice; such a wrapper does not own its value field either,
+  and every operation validates its result (ADR 0011).
 - Embedded `tree` output stays beside the module, and the module sees it through `use super::*`.

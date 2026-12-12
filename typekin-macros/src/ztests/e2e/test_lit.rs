@@ -39,6 +39,14 @@ mod tests {
     }
 
     #[test]
+    fn literal_accepts_a_constant_named_value() {
+        const VALUE: u16 = 443;
+        let named = port!(VALUE);
+
+        assert_eq!(named.raw(), VALUE);
+    }
+
+    #[test]
     fn literal_accepts_a_negative_signed_value() {
         let offset = offset!(-5);
 
@@ -63,7 +71,7 @@ mod tests {
     #[test]
     fn generic_lit_path_takes_lifetime_and_const_arguments() {
         let spaced: placed::Spaced<'static, str, 3> =
-            placed::spaced!(['static, str, 3] 6);
+            placed::spaced!(['static, str, 3]: 6);
 
         assert_eq!(spaced.raw(), 6);
     }
@@ -92,7 +100,21 @@ mod tests {
 
     #[test]
     fn generic_literal_takes_explicit_arguments() {
-        let tagged: Tagged<Out> = tagged!([Out] 5);
+        let tagged: Tagged<Out> = tagged!([Out]: 5);
+
+        assert_eq!(tagged.raw(), 5);
+    }
+
+    #[test]
+    fn generic_literal_takes_an_indexed_array_after_its_arguments() {
+        let tagged: Tagged<Out> = tagged!([Out]: [5, 6, 7][1]);
+
+        assert_eq!(tagged.raw(), 6);
+    }
+
+    #[test]
+    fn generic_inline_literal_takes_an_indexed_array() {
+        let tagged: Tagged<Out> = tagged!(const [5, 6, 7][0]);
 
         assert_eq!(tagged.raw(), 5);
     }
@@ -113,7 +135,7 @@ mod tests {
 
     #[test]
     fn generic_literal_takes_lifetime_and_const_arguments() {
-        let labeled: Labeled<'static, str, 3> = labeled!(['static, str, 3] 6);
+        let labeled: Labeled<'static, str, 3> = labeled!(['static, str, 3]: 6);
 
         assert_eq!(labeled.raw(), 6);
     }
@@ -123,6 +145,13 @@ mod tests {
         let labeled: Labeled<'static> = labeled!(8);
 
         assert_eq!(labeled.raw(), 8);
+    }
+
+    #[test]
+    fn defaulted_generic_literal_takes_an_indexed_array() {
+        let labeled: Labeled<'static> = labeled!([7; 3][2]);
+
+        assert_eq!(labeled.raw(), 7);
     }
 
     #[test]
@@ -146,6 +175,15 @@ mod tests {
 
         assert_eq!(net.raw(), 80);
         assert_eq!(other.raw(), 8080);
+    }
+
+    #[test]
+    fn same_named_types_of_one_macro_get_separate_literals() {
+        let primary = primary::listener!(80);
+        let secondary = secondary::listener!(8080);
+
+        assert_eq!(primary.raw(), 80);
+        assert_eq!(secondary.raw(), 8080);
     }
 
     #[test]

@@ -20,194 +20,194 @@ mod __position {
         if !(align_of::<Position>() == align_of::<f32>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait Seal {
+        trait __Seal {
             fn conv_position(self) -> f32;
         }
-        trait Make: Seal {
+        trait __Make: __Seal {
             fn make(self) -> Position;
 
             fn try_make(self) -> Result<Position, f32>;
         }
-        trait Math: Seal {}
-        impl Seal for Position {
+        trait __Math: __Seal {}
+        impl __Seal for Position {
             #[inline(always)]
             fn conv_position(self) -> f32 {
                 return Self::raw(self);
             }
         }
-        impl Make for Position {
+        impl __Make for Position {
             #[inline(always)]
             fn make(self) -> Position {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_or_panic(raw);
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_or_panic(__raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Position, f32> {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_try_make(raw);
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_try_make(__raw);
             }
         }
-        impl Seal for f32 {
+        impl __Seal for f32 {
             #[inline(always)]
             fn conv_position(self) -> f32 {
                 return self as f32;
             }
         }
-        impl Make for f32 {
+        impl __Make for f32 {
             #[inline(always)]
             fn make(self) -> Position {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_or_panic(raw);
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_or_panic(__raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Position, f32> {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_try_make(raw);
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_try_make(__raw);
             }
         }
-        impl Seal for i16 {
+        impl __Seal for i16 {
             #[inline(always)]
             fn conv_position(self) -> f32 {
                 return self as f32;
             }
         }
-        impl Make for i16 {
+        impl __Make for i16 {
             #[inline(always)]
             fn make(self) -> Position {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_or_panic(raw);
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_or_panic(__raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Position, f32> {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_try_make(raw);
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_try_make(__raw);
             }
         }
-        impl Seal for i8 {
+        impl __Seal for i8 {
             #[inline(always)]
             fn conv_position(self) -> f32 {
                 return self as f32;
             }
         }
-        impl Make for i8 {
+        impl __Make for i8 {
             #[inline(always)]
             fn make(self) -> Position {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_or_panic(raw);
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_or_panic(__raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Position, f32> {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_try_make(raw);
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_try_make(__raw);
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl Seal for isize {
-            #[inline(always)]
-            fn conv_position(self) -> f32 {
-                return self as f32;
-            }
-        }
-        #[cfg(target_pointer_width = "16")]
-        impl Make for isize {
-            #[inline(always)]
-            fn make(self) -> Position {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Position, f32> {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_try_make(raw);
-            }
-        }
-        impl Seal for u16 {
-            #[inline(always)]
-            fn conv_position(self) -> f32 {
-                return self as f32;
-            }
-        }
-        impl Make for u16 {
-            #[inline(always)]
-            fn make(self) -> Position {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Position, f32> {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_try_make(raw);
-            }
-        }
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_position(self) -> f32 {
-                return self as f32;
-            }
-        }
-        impl Make for u8 {
-            #[inline(always)]
-            fn make(self) -> Position {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Position, f32> {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_try_make(raw);
-            }
-        }
-        #[cfg(target_pointer_width = "16")]
-        impl Seal for usize {
+        impl __Seal for isize {
             #[inline(always)]
             fn conv_position(self) -> f32 {
                 return self as f32;
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl Make for usize {
+        impl __Make for isize {
             #[inline(always)]
             fn make(self) -> Position {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_or_panic(raw);
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_or_panic(__raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Position, f32> {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_try_make(raw);
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_try_make(__raw);
+            }
+        }
+        impl __Seal for u16 {
+            #[inline(always)]
+            fn conv_position(self) -> f32 {
+                return self as f32;
+            }
+        }
+        impl __Make for u16 {
+            #[inline(always)]
+            fn make(self) -> Position {
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_or_panic(__raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Position, f32> {
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_try_make(__raw);
+            }
+        }
+        impl __Seal for u8 {
+            #[inline(always)]
+            fn conv_position(self) -> f32 {
+                return self as f32;
+            }
+        }
+        impl __Make for u8 {
+            #[inline(always)]
+            fn make(self) -> Position {
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_or_panic(__raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Position, f32> {
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_try_make(__raw);
+            }
+        }
+        #[cfg(target_pointer_width = "16")]
+        impl __Seal for usize {
+            #[inline(always)]
+            fn conv_position(self) -> f32 {
+                return self as f32;
+            }
+        }
+        #[cfg(target_pointer_width = "16")]
+        impl __Make for usize {
+            #[inline(always)]
+            fn make(self) -> Position {
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_or_panic(__raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Position, f32> {
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_try_make(__raw);
             }
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait SubRhs {
+        pub trait __SubRhs {
             type Output;
             fn sub(
-                lhs: Position,
-                rhs: Self,
+                __lhs: Position,
+                __rhs: Self,
             ) -> Self::Output;
         }
         impl Position {
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn of<T>(it: T) -> Position
+            pub fn of<__T>(__it: __T) -> Position
             where
-                T: Make,
+                __T: __Make,
             {
-                return <T as Make>::make(it);
+                return <__T as __Make>::make(__it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<T>(it: T) -> Result<Position, f32>
+            pub fn try_of<__T>(__it: __T) -> Result<Position, f32>
             where
-                T: Make,
+                __T: __Make,
             {
-                return <T as Make>::try_make(it);
+                return <__T as __Make>::try_make(__it);
             }
             #[must_use]
             #[inline(always)]
-            pub const fn make(it: f32) -> Position {
-                return Self::_or_panic(it);
+            pub const fn make(__it: f32) -> Position {
+                return Self::_or_panic(__it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -219,38 +219,38 @@ mod __position {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f32(self) -> f32 {
-                let it = Self::raw(self);
-                return it as f32;
+                let __it = Self::raw(self);
+                return __it as f32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let it = Self::raw(self);
-                return it as f64;
+                let __it = Self::raw(self);
+                return __it as f64;
             }
             #[inline(always)]
-            pub fn try_map<F>(
+            pub fn try_map<__F>(
                 self,
-                function: F,
+                __function: __F,
             ) -> Result<Self, f32>
             where
-                F: FnOnce(f32) -> f32,
+                __F: FnOnce(f32) -> f32,
             {
-                let value = function(Self::raw(self));
-                return Ok(Self(value));
+                let __value = __function(Self::raw(self));
+                return Ok(Self(__value));
             }
             #[must_use]
             #[inline(always)]
-            pub fn map<F>(
+            pub fn map<__F>(
                 self,
-                function: F,
+                __function: __F,
             ) -> Self
             where
-                F: FnOnce(f32) -> f32,
+                __F: FnOnce(f32) -> f32,
             {
-                let value = function(Self::raw(self));
-                return Self(value);
+                let __value = __function(Self::raw(self));
+                return Self(__value);
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -266,18 +266,18 @@ mod __position {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
-                let r = Self::raw(self);
-                let t = r as usize;
-                return if t as f32 == r { Ok(t) } else { Err(()) };
+                let __r = Self::raw(self);
+                let __t = __r as usize;
+                return if __t as f32 == __r { Ok(__t) } else { Err(()) };
             }
             #[cfg(target_pointer_width = "32")]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
-                let r = Self::raw(self);
-                let t = r as usize;
-                return if t as f32 == r && r < 4294967296.0 {
-                    Ok(t)
+                let __r = Self::raw(self);
+                let __t = __r as usize;
+                return if __t as f32 == __r && __r < 4294967296.0 {
+                    Ok(__t)
                 }
                 else {
                     Err(())
@@ -287,10 +287,10 @@ mod __position {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
-                let r = Self::raw(self);
-                let t = r as usize;
-                return if t as f32 == r && r < 18446744073709551616.0 {
-                    Ok(t)
+                let __r = Self::raw(self);
+                let __t = __r as usize;
+                return if __t as f32 == __r && __r < 18446744073709551616.0 {
+                    Ok(__t)
                 }
                 else {
                     Err(())
@@ -300,18 +300,18 @@ mod __position {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
-                let r = Self::raw(self);
-                let t = r as isize;
-                return if t as f32 == r { Ok(t) } else { Err(()) };
+                let __r = Self::raw(self);
+                let __t = __r as isize;
+                return if __t as f32 == __r { Ok(__t) } else { Err(()) };
             }
             #[cfg(target_pointer_width = "32")]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
-                let r = Self::raw(self);
-                let t = r as isize;
-                return if t as f32 == r && r < 2147483648.0 {
-                    Ok(t)
+                let __r = Self::raw(self);
+                let __t = __r as isize;
+                return if __t as f32 == __r && __r < 2147483648.0 {
+                    Ok(__t)
                 }
                 else {
                     Err(())
@@ -321,10 +321,10 @@ mod __position {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
-                let r = Self::raw(self);
-                let t = r as isize;
-                return if t as f32 == r && r < 9223372036854775808.0 {
-                    Ok(t)
+                let __r = Self::raw(self);
+                let __t = __r as isize;
+                return if __t as f32 == __r && __r < 9223372036854775808.0 {
+                    Ok(__t)
                 }
                 else {
                     Err(())
@@ -333,24 +333,24 @@ mod __position {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
-                let r = Self::raw(self);
-                let t = r as u8;
-                return if t as f32 == r { Ok(t) } else { Err(()) };
+                let __r = Self::raw(self);
+                let __t = __r as u8;
+                return if __t as f32 == __r { Ok(__t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
-                let r = Self::raw(self);
-                let t = r as u16;
-                return if t as f32 == r { Ok(t) } else { Err(()) };
+                let __r = Self::raw(self);
+                let __t = __r as u16;
+                return if __t as f32 == __r { Ok(__t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
-                let r = Self::raw(self);
-                let t = r as u32;
-                return if t as f32 == r && r < 4294967296.0 {
-                    Ok(t)
+                let __r = Self::raw(self);
+                let __t = __r as u32;
+                return if __t as f32 == __r && __r < 4294967296.0 {
+                    Ok(__t)
                 }
                 else {
                     Err(())
@@ -359,10 +359,10 @@ mod __position {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
-                let r = Self::raw(self);
-                let t = r as u64;
-                return if t as f32 == r && r < 18446744073709551616.0 {
-                    Ok(t)
+                let __r = Self::raw(self);
+                let __t = __r as u64;
+                return if __t as f32 == __r && __r < 18446744073709551616.0 {
+                    Ok(__t)
                 }
                 else {
                     Err(())
@@ -371,10 +371,10 @@ mod __position {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
-                let r = Self::raw(self);
-                let t = r as u128;
-                return if t as f32 == r && r < f32::INFINITY {
-                    Ok(t)
+                let __r = Self::raw(self);
+                let __t = __r as u128;
+                return if __t as f32 == __r && __r < f32::INFINITY {
+                    Ok(__t)
                 }
                 else {
                     Err(())
@@ -383,24 +383,24 @@ mod __position {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
-                let r = Self::raw(self);
-                let t = r as i8;
-                return if t as f32 == r { Ok(t) } else { Err(()) };
+                let __r = Self::raw(self);
+                let __t = __r as i8;
+                return if __t as f32 == __r { Ok(__t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
-                let r = Self::raw(self);
-                let t = r as i16;
-                return if t as f32 == r { Ok(t) } else { Err(()) };
+                let __r = Self::raw(self);
+                let __t = __r as i16;
+                return if __t as f32 == __r { Ok(__t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
-                let r = Self::raw(self);
-                let t = r as i32;
-                return if t as f32 == r && r < 2147483648.0 {
-                    Ok(t)
+                let __r = Self::raw(self);
+                let __t = __r as i32;
+                return if __t as f32 == __r && __r < 2147483648.0 {
+                    Ok(__t)
                 }
                 else {
                     Err(())
@@ -409,10 +409,10 @@ mod __position {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
-                let r = Self::raw(self);
-                let t = r as i64;
-                return if t as f32 == r && r < 9223372036854775808.0 {
-                    Ok(t)
+                let __r = Self::raw(self);
+                let __t = __r as i64;
+                return if __t as f32 == __r && __r < 9223372036854775808.0 {
+                    Ok(__t)
                 }
                 else {
                     Err(())
@@ -421,34 +421,34 @@ mod __position {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
-                let r = Self::raw(self);
-                let t = r as i128;
-                return if t as f32 == r
-                    && r < 170141183460469231731687303715884105728.0
+                let __r = Self::raw(self);
+                let __t = __r as i128;
+                return if __t as f32 == __r
+                    && __r < 170141183460469231731687303715884105728.0
                 {
-                    Ok(t)
+                    Ok(__t)
                 }
                 else {
                     Err(())
                 };
             }
             #[inline(always)]
-            pub const fn try_make(it: f32) -> Result<Self, f32> {
-                return Ok(Self::_or_panic(it));
+            pub const fn try_make(__it: f32) -> Result<Self, f32> {
+                return Ok(Self::_or_panic(__it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: f32) -> Self {
-                return Self(it);
+            pub(self) const fn _or_panic(__it: f32) -> Self {
+                return Self(__it);
             }
             #[inline(always)]
-            pub(self) const fn _try_make(it: f32) -> Result<Self, f32> {
-                return Ok(Self::_or_panic(it));
+            pub(self) const fn _try_make(__it: f32) -> Result<Self, f32> {
+                return Ok(Self::_or_panic(__it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _make(value: f32) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn _make(__value: f32) -> Option<Self> {
+                return Some(Self(__value));
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -462,15 +462,15 @@ mod __position {
         impl core::str::FromStr for Position {
             type Err = ();
             #[inline(always)]
-            fn from_str(source: &str) -> Result<Self, Self::Err> {
-                let value = match <f32 as core::str::FromStr>::from_str(source)
-                {
-                    Ok(value) => value,
-                    Err(_) => {
-                        return Err(());
-                    }
-                };
-                return Ok(Self(value));
+            fn from_str(__source: &str) -> Result<Self, Self::Err> {
+                let __value =
+                    match <f32 as core::str::FromStr>::from_str(__source) {
+                        Ok(__value) => __value,
+                        Err(_) => {
+                            return Err(());
+                        }
+                    };
+                return Ok(Self(__value));
             }
         }
         impl Into<f32> for Position {
@@ -572,22 +572,22 @@ mod __position {
         impl core::fmt::Debug for Position {
             fn fmt(
                 &self,
-                f: &mut core::fmt::Formatter<'_>,
+                __f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("Position").field(&self.0).finish();
+                return __f.debug_tuple("Position").field(&self.0).finish();
             }
         }
-        impl SubRhs for Position {
+        impl __SubRhs for Position {
             type Output = f32;
             #[inline(always)]
             fn sub(
-                lhs: Position,
-                rhs: Position,
+                __lhs: Position,
+                __rhs: Position,
             ) -> Self::Output {
-                let lhs = Position::raw(lhs);
-                let rhs = Position::raw(rhs);
-                let value = lhs - rhs;
-                return value;
+                let __lhs = Position::raw(__lhs);
+                let __rhs = Position::raw(__rhs);
+                let __value = __lhs - __rhs;
+                return __value;
             }
         }
         #[allow(private_bounds)]
@@ -596,84 +596,84 @@ mod __position {
             #[inline(always)]
             fn sub(
                 self,
-                rhs: Position,
+                __rhs: Position,
             ) -> Self::Output {
-                return <Position as SubRhs>::sub(self, rhs);
+                return <Position as __SubRhs>::sub(self, __rhs);
             }
         }
-        impl<T> SubRhs for T
+        impl<__T> __SubRhs for __T
         where
-            T: Math + Seal,
+            __T: __Math + __Seal,
         {
             type Output = f32;
             #[inline(always)]
             fn sub(
-                lhs: Position,
-                rhs: T,
+                __lhs: Position,
+                __rhs: __T,
             ) -> Self::Output {
-                let lhs = Position::raw(lhs);
-                let rhs = Seal::conv_position(rhs);
-                let value = lhs - rhs;
-                return value;
+                let __lhs = Position::raw(__lhs);
+                let __rhs = __Seal::conv_position(__rhs);
+                let __value = __lhs - __rhs;
+                return __value;
             }
         }
         impl PartialOrd for Position {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &Self,
+                __rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
+                let __lhs = Self::raw(*self);
+                let __rhs = Self::raw(*__rhs);
+                return PartialOrd::partial_cmp(&__lhs, &__rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &Self,
+                __rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
+                return Self::raw(*self) < Self::raw(*__rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &Self,
+                __rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
+                return Self::raw(*self) <= Self::raw(*__rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &Self,
+                __rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
+                return Self::raw(*self) > Self::raw(*__rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &Self,
+                __rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
+                return Self::raw(*self) >= Self::raw(*__rhs);
             }
         }
         impl core::fmt::LowerExp for Position {
             #[inline(always)]
             fn fmt(
                 &self,
-                f: &mut core::fmt::Formatter<'_>,
+                __f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::LowerExp::fmt(&raw, f);
+                let __raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&__raw, __f);
             }
         }
         impl core::fmt::UpperExp for Position {
             #[inline(always)]
             fn fmt(
                 &self,
-                f: &mut core::fmt::Formatter<'_>,
+                __f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let raw = Self::raw(*self);
-                return core::fmt::UpperExp::fmt(&raw, f);
+                let __raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&__raw, __f);
             }
         }
     };

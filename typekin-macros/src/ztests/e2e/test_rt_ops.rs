@@ -1,5 +1,11 @@
 use core::time::Duration;
 
+use typekin::rt::{
+    Arith,
+    Sequential,
+    op,
+};
+
 use crate::fx_rt_ops::*;
 
 #[cfg(test)]
@@ -117,6 +123,27 @@ mod arithmetic {
         let (lhs, rhs) =
             (Seq::try_make(150).unwrap(), Seq::try_make(100).unwrap());
         let _ = lhs + rhs;
+    }
+
+    #[test]
+    #[should_panic(expected = "Seq: division by zero")]
+    fn sequential_division_by_zero_panics_with_its_message() {
+        let (lhs, rhs) = (10u8, 0u8);
+        let _ = <Sequential as Arith<Seq, op::Div>>::compute(lhs, rhs);
+    }
+
+    #[test]
+    #[should_panic(expected = "Seq: division by zero")]
+    fn sequential_remainder_by_zero_panics_with_its_message() {
+        let (lhs, rhs) = (10u8, 0u8);
+        let _ = <Sequential as Arith<Seq, op::Rem>>::compute(lhs, rhs);
+    }
+
+    #[test]
+    #[should_panic(expected = "SignedSeq: arithmetic overflow")]
+    fn sequential_min_over_minus_one_panics_with_the_overflow_message() {
+        let (lhs, rhs) = (i8::MIN, -1i8);
+        let _ = <Sequential as Arith<SignedSeq, op::Div>>::compute(lhs, rhs);
     }
 
     #[test]

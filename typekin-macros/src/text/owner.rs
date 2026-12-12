@@ -110,7 +110,7 @@ impl TextOwner {
     /// The owner a field type names, unqualified as written: `String`,
     /// `Box<str>`, `Arc<str>`, or `&'static str`.
     pub(crate) fn of(ty: &Type) -> Option<Self> {
-        return match ty {
+        return match crate::zmachinery::zz_lib::peeled(ty) {
             Type::Reference(reference)
                 if reference.mutability.is_none()
                     && reference
@@ -235,9 +235,13 @@ impl TextOwner {
     ) -> TokenStream {
         return match self {
             Self::String => alloc_path(std, quote! { string::String }),
-            Self::BoxStr => alloc_path(std, quote! { boxed::Box<str> }),
-            Self::ArcStr => alloc_path(std, quote! { sync::Arc<str> }),
-            Self::StaticStr => quote! { &'static str },
+            Self::BoxStr => {
+                alloc_path(std, quote! { boxed::Box<::core::primitive::str> })
+            }
+            Self::ArcStr => {
+                alloc_path(std, quote! { sync::Arc<::core::primitive::str> })
+            }
+            Self::StaticStr => quote! { &'static ::core::primitive::str },
         };
     }
 
@@ -262,7 +266,7 @@ impl TextOwner {
     ) -> Option<TokenStream> {
         let raw = self.raw(std);
         return self.builds_from_str().then(|| {
-            return quote! { <#raw as ::core::convert::From<&str>>::from(#text) };
+            return quote! { <#raw as ::core::convert::From<&::core::primitive::str>>::from(#text) };
         });
     }
 
@@ -338,7 +342,7 @@ const _: () = {
 
 /// Whether `ty` is the unqualified `str`.
 fn is_str(ty: &Type) -> bool {
-    return matches!(ty, Type::Path(path) if path.qself.is_none() && path.path.is_ident("str"));
+    return matches!(crate::zmachinery::zz_lib::peeled(ty), Type::Path(path) if path.qself.is_none() && path.path.is_ident("str"));
 }
 
 /// `::std::#path`, or `::alloc::#path` without `std`.

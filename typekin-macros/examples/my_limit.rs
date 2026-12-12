@@ -1,7 +1,7 @@
 //! Limits are compared and converted, never computed: no operator can leave
 //! the domain at run time.
 
-#[typekin::limit(domain = 1..=65535)]
+#[typekin::limit(domain = 1..=65535, with = primitive_left)]
 struct ReplyPayloadLimit(usize);
 
 fn main() {

@@ -30,7 +30,13 @@ pub(crate) const ACCEPTED: Fixture = Fixture {
     name: "wasm32_accepted",
     toolchain: Toolchain::Nightly,
     target: Some(TARGET),
-    header: concat!("#![no_std]\n", include_str!("machinery/absent.rs")),
+    // `alloc` for `text(std = false)` (`TEXT_LEN_ABOVE_USIZE`), after the
+    // inner doc comments of `absent.rs`.
+    header: concat!(
+        "#![no_std]\n",
+        include_str!("machinery/absent.rs"),
+        "\nextern crate alloc;\n",
+    ),
     features: &[],
     dependencies: "",
 };
@@ -52,6 +58,7 @@ pub(crate) static ACCEPTED_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &BITFLAG_U32_CONVERSION,
             &WITHIN_USIZE_INTO_U32,
             &USIZE_NICHE_ENCODING,
+            &TEXT_LEN_ABOVE_USIZE,
         ]),
     );
 });
@@ -333,6 +340,37 @@ const _: () = {
 "#,
 };
 
+/// Text `len` bounds above a 32-bit `usize::MAX` compare as written: the
+/// lengths compare as `u64`, so `..=4294967297` admits every text and
+/// `4294967296..` none, and an unconstrained source implies the first.
+pub(crate) const TEXT_LEN_ABOVE_USIZE: Case = Case {
+    name: "wasm32_text_len_bounds_above_usize_compare_as_written",
+    source: r#"
+#[typekin::text(std = false)]
+pub struct Plain(&'static str);
+
+#[typekin::text(
+    std = false,
+    len = ..=4294967297,
+    friend = typekin _(Plain) -> Make,
+)]
+pub struct Short(&'static str);
+
+#[typekin::text(std = false, len = 4294967296..)]
+pub struct Long(&'static str);
+
+const _: () = assert!(Short::try_make("text").is_ok());
+const _: () = assert!(Long::try_make("text").is_err());
+const _: () = assert!(Short::TEXT_LENGTH.1 == 4_294_967_297);
+const _: () = assert!(Long::TEXT_LENGTH.0 == 4_294_967_296);
+const _: () = assert!(Plain::TEXT_LENGTH.1 == u32::MAX as u64);
+
+pub fn short(plain: Plain) -> Short {
+    return Short::of(plain);
+}
+"#,
+};
+
 // -------------------------------------------------------------------------
 // Rejected: `of` is bounded by the private `Make` protocol, which no
 // assertion in the accepted crate can name.
@@ -359,7 +397,7 @@ pub(crate) static REJECTED_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
 
 pub(crate) const U64_NOT_AUTOMATIC_FRIEND: Rejection = Rejection {
     name: "wasm32_u64_is_not_an_automatic_usize_make_friend",
-    expected: "the trait `__pointer::_::Make` is not implemented for `u64`",
+    expected: "the trait `__pointer::_::__Make` is not implemented for `u64`",
     source: r#"
 #[typekin::integral(konst = none)]
 struct Pointer(usize);
@@ -372,7 +410,7 @@ fn invalid() {
 
 pub(crate) const BITFLAG_U64_NOT_AUTOMATIC_FRIEND: Rejection = Rejection {
     name: "wasm32_bitflag_nested_usize_has_no_automatic_u64_friend",
-    expected: "the trait `__flag::_::Make` is not implemented for `u64`",
+    expected: "the trait `__flag::_::__Make` is not implemented for `u64`",
     source: r#"
 #[typekin::bitflag(repr = usize, konst = none)]
 enum Flag {

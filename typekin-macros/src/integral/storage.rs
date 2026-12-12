@@ -12,7 +12,6 @@ use quote::{
     format_ident,
     quote,
 };
-use syn::Visibility;
 
 use crate::domain::int::ResolvedDomain;
 use crate::integral::cfg::{
@@ -24,10 +23,7 @@ use crate::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::integral::maker::{
-    IntegralTarget,
-    is_private,
-};
+use crate::integral::maker::IntegralTarget;
 use crate::zmachinery::zz_flags::Flag as _;
 use crate::zmachinery::zz_lib::{
     Failure,
@@ -129,20 +125,18 @@ pub(crate) fn storage_plan(
     cfg: &mut Cfg,
     target: &IntegralTarget,
     raw: Num,
-    field_visibility: &Visibility,
 ) -> syn::Result<StoragePlan> {
-    let private = is_private(field_visibility);
-    let narrow = cfg.settle_narrow_storage(raw, private)?;
-    let pattern = cfg.settle_pattern_storage(raw, private)?;
-    let niche = cfg.settle_niche_storage(raw, private)?;
-    let hull = cfg.settle_enum_storage(raw, private)?;
+    let narrow = cfg.settle_narrow_storage(raw)?;
+    let pattern = cfg.settle_pattern_storage(raw)?;
+    let niche = cfg.settle_niche_storage(raw)?;
+    let hull = cfg.settle_enum_storage(raw)?;
     let plan = match (narrow, pattern, niche, hull) {
         (Some(narrow), ..) => StoragePlan::narrow(raw, narrow),
         (_, Some(hull), ..) => StoragePlan::pattern(raw, hull),
         (_, _, Some(codes), _) => StoragePlan::niche(raw, codes),
         (_, _, _, Some(hull)) => {
-            let names = Names::<IntegralName>::default()
-                .resolve(target.ident.clone(), target.occupied_names.clone());
+            let names =
+                Names::<IntegralName>::default().resolve(target.ident.clone());
             let name = names.get(IntegralName::StorageEnum);
             StoragePlan::enumerated(raw, hull, name)
         }
@@ -158,7 +152,7 @@ pub(crate) fn storage_plan(
     let assumed = match plan.base {
         Base::Enum { .. } | Base::Pattern { .. } => None,
         Base::Plain | Base::NonZero | Base::Narrow(_) | Base::Niche(_) => {
-            cfg.assumed_hull(raw, private)
+            cfg.assumed_hull(raw)
         }
     };
     return Ok(plan.unchecked(assumed, target.ident.span()));
@@ -247,19 +241,19 @@ impl Niche {
     /// `raw`), both of the raw type `ty`.
     fn code(
         self,
-        ty: &Ident,
+        ty: &Num,
         decode: bool,
     ) -> TokenStream {
         return match (self, decode) {
-            (Self::Not, _) => quote! { !raw },
-            (Self::Flip, _) => quote! { raw ^ #ty::MIN },
+            (Self::Not, _) => quote! { !__raw },
+            (Self::Flip, _) => quote! { __raw ^ #ty::MIN },
             (Self::Shift(excluded), false) => {
                 let excluded = int_literal(excluded);
-                quote! { raw.wrapping_sub(#excluded) }
+                quote! { __raw.wrapping_sub(#excluded) }
             }
             (Self::Shift(excluded), true) => {
                 let excluded = int_literal(excluded);
-                quote! { raw.wrapping_add(#excluded) }
+                quote! { __raw.wrapping_add(#excluded) }
             }
         };
     }
@@ -419,10 +413,10 @@ impl StoragePlan {
     }
 
     /// The primitive the field holds: the raw type, or narrow storage's.
-    fn held(&self) -> Ident {
+    fn held(&self) -> Num {
         return match self.base {
-            Base::Narrow(narrow) => format_ident!("{}", narrow.name()),
-            _ => format_ident!("{}", self.raw.name()),
+            Base::Narrow(narrow) => Num::Int(narrow),
+            _ => self.raw,
         };
     }
 
@@ -435,7 +429,7 @@ impl StoragePlan {
     }
 
     pub(crate) fn field_type(&self) -> TokenStream {
-        let raw = format_ident!("{}", self.raw.name());
+        let raw = self.raw;
         let storage = match &self.base {
             Base::NonZero | Base::Niche(_) => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
@@ -443,7 +437,6 @@ impl StoragePlan {
             }
             Base::Enum { name, .. } => quote! { #name },
             Base::Narrow(narrow) => {
-                let narrow = format_ident!("{}", narrow.name());
                 quote! { #narrow }
             }
             Base::Pattern { .. } => self.pattern_type(),
@@ -464,7 +457,7 @@ impl StoragePlan {
         else {
             unreachable!("only pattern storage has a pattern type");
         };
-        let raw = format_ident!("{}", self.raw.name());
+        let raw = self.raw;
         let lo = int_literal(lo);
         let hi = int_literal(hi);
         return quote! { ::core::pat::pattern_type!(#raw is #lo..=#hi) };
@@ -481,19 +474,19 @@ impl StoragePlan {
         else {
             return raw;
         };
-        let ty = format_ident!("{}", self.raw.name());
+        let ty = self.raw;
         let coded = by_width(codes.map(|it| it.code(&ty, decode)));
         let coded = match coded.as_slice() {
             [(_, single)] => single.clone(),
             _ => {
                 let lets = coded.iter().map(|(cfg, it)| {
-                    return quote! { #cfg let coded = #it; };
+                    return quote! { #cfg let __coded = #it; };
                 });
-                quote! {{ #(#lets)* coded }}
+                quote! {{ #(#lets)* __coded }}
             }
         };
         return quote! {{
-            let raw: #ty = #raw;
+            let __raw: #ty = #raw;
             #coded
         }};
     }
@@ -517,7 +510,7 @@ impl StoragePlan {
         let checked = |stored: TokenStream| {
             return quote! {
                 match #stored {
-                    ::core::option::Option::Some(value) => value,
+                    ::core::option::Option::Some(__value) => __value,
                     ::core::option::Option::None => {
                         #panic
                     }
@@ -529,12 +522,12 @@ impl StoragePlan {
                 let non_zero = format_ident!("{}", self.non_zero_name());
                 let coded = self.niche_coded(raw, false);
                 let build = self.unsafe_block(quote! {
-                    ::core::num::#non_zero::new_unchecked(value)
+                    ::core::num::#non_zero::new_unchecked(__value)
                 });
                 quote! {
                     {
-                        let value = #coded;
-                        if ::core::cfg!(debug_assertions) && value == 0 {
+                        let __value = #coded;
+                        if ::core::cfg!(debug_assertions) && __value == 0 {
                             #panic
                         }
                         // SAFETY: validation or a proof (ADR 0005) ruled
@@ -551,17 +544,17 @@ impl StoragePlan {
             }
             Base::Pattern { lo, hi } => {
                 let pattern = self.pattern_type();
-                let raw_ty = format_ident!("{}", self.raw.name());
-                let held = hull_test(*lo, *hi, &quote! { value });
+                let raw_ty = self.raw;
+                let held = hull_test(*lo, *hi, &quote! { __value });
                 let build = self.unsafe_block(quote! {
-                    ::core::mem::transmute::<#raw_ty, #pattern>(value)
+                    ::core::mem::transmute::<#raw_ty, #pattern>(__value)
                 });
                 quote! {
                     {
-                        let value: #raw_ty = #raw;
+                        let __value: #raw_ty = #raw;
                         #[allow(unused_comparisons)]
-                        let held = #held;
-                        if ::core::cfg!(debug_assertions) && !held {
+                        let __held = #held;
+                        if ::core::cfg!(debug_assertions) && !__held {
                             #panic
                         }
                         // SAFETY: validation or a proof (ADR 0005) ruled out
@@ -572,19 +565,18 @@ impl StoragePlan {
                 }
             }
             Base::Narrow(narrow) => {
-                let narrow = format_ident!("{}", narrow.name());
-                let raw_ty = format_ident!("{}", self.raw.name());
+                let raw_ty = self.raw;
                 let guard = match self.unchecked {
                     true => quote! { ::core::cfg!(debug_assertions) && },
                     false => TokenStream::new(),
                 };
                 quote! {
                     {
-                        let value = #raw;
-                        if #guard (value as #narrow) as #raw_ty != value {
+                        let __value = #raw;
+                        if #guard (__value as #narrow) as #raw_ty != __value {
                             #panic
                         }
-                        value as #narrow
+                        __value as #narrow
                     }
                 }
             }
@@ -646,20 +638,20 @@ impl StoragePlan {
         else {
             return raw;
         };
-        let held = hull_test(lo, hi, &quote! { raw });
+        let held = hull_test(lo, hi, &quote! { __raw });
         let assume = self.unsafe_block(quote! {
-            ::core::hint::assert_unchecked(held)
+            ::core::hint::assert_unchecked(__held)
         });
         return quote! {
             {
-                let raw = #raw;
+                let __raw = #raw;
                 #[allow(unused_comparisons)]
-                let held = #held;
-                ::core::debug_assert!(held, "typekin storage invariant violated");
+                let __held = #held;
+                ::core::debug_assert!(__held, "typekin storage invariant violated");
                 // SAFETY: every write held a valid value, which lies in the
                 // hull (U1); debug builds test it above.
                 #assume;
-                raw
+                __raw
             }
         };
     }
@@ -676,7 +668,7 @@ impl StoragePlan {
             storage
         };
 
-        let raw = format_ident!("{}", self.raw.name());
+        let raw = self.raw;
         return match self.base {
             Base::NonZero => quote! { (#storage).get() },
             Base::Niche(_) => {
@@ -716,7 +708,7 @@ impl StoragePlan {
             true => quote! { (#storage).0 },
             false => storage,
         };
-        let raw = format_ident!("{}", self.raw.name());
+        let raw = self.raw;
         return match self.base {
             Base::Plain => Some(quote! { &#field }),
             Base::NonZero if self.unchecked => {
@@ -727,20 +719,20 @@ impl StoragePlan {
                 // `unsafe_code = deny` too, and drop the `deny` rejection in
                 // `Cfg::settle_as_ref`.
                 let cast = self.unsafe_block(quote! {
-                    &*::core::ptr::from_ref(non_zero).cast::<#raw>()
+                    &*::core::ptr::from_ref(__non_zero).cast::<#raw>()
                 });
                 Some(quote! {
                     {
-                        let non_zero: &::core::num::#non_zero = &#field;
+                        let __non_zero: &::core::num::#non_zero = &#field;
                         // SAFETY: `NonZero<T>` has the layout of `T` and its
                         // values are valid `T`s, so a shared borrow of one
                         // reads as a `T` (U7); debug builds compare below.
-                        let raw = #cast;
+                        let __raw = #cast;
                         ::core::debug_assert!(
-                            *raw == non_zero.get(),
+                            *__raw == __non_zero.get(),
                             "typekin storage invariant violated",
                         );
-                        raw
+                        __raw
                     }
                 })
             }
@@ -883,7 +875,7 @@ impl StoragePlan {
         else {
             return TokenStream::new();
         };
-        let raw = format_ident!("{}", self.raw.name());
+        let raw = self.raw;
         let members = hull_members(*lo, *hi);
         let variants = members
             .iter()
@@ -894,9 +886,9 @@ impl StoragePlan {
             .collect::<Vec<_>>();
         let values = members.iter().map(|it| int_literal(*it));
         let values = values.collect::<Vec<_>>();
-        let held = hull_test(*lo, *hi, &quote! { raw });
+        let held = hull_test(*lo, *hi, &quote! { __raw });
         let transmute = self.unsafe_block(quote! {
-            ::core::mem::transmute::<#raw, Self>(raw)
+            ::core::mem::transmute::<#raw, Self>(__raw)
         });
         let store = match self.unchecked {
             true => quote! {
@@ -908,7 +900,7 @@ impl StoragePlan {
                 return ::core::option::Option::None;
             },
             false => quote! {
-                return match raw {
+                return match __raw {
                     #(#values => ::core::option::Option::Some(Self::#variants),)*
                     _ => ::core::option::Option::None,
                 };
@@ -918,6 +910,8 @@ impl StoragePlan {
         let dead_code = self.unchecked.then(|| quote! { #[allow(dead_code)] });
         let copy = derive_attr(quote! { ::core::marker::Copy });
         let eq = derive_attr(quote! { ::core::cmp::Eq });
+        // `repr` takes the primitive's name, never a path.
+        let repr = format_ident!("{}", self.raw.name());
         return quote! {
             #[doc(hidden)]
             #dead_code
@@ -925,7 +919,7 @@ impl StoragePlan {
             #clone
             #partial_eq
             #eq
-            #[repr(#raw)]
+            #[repr(#repr)]
             enum #name {
                 #(#variants = #values,)*
             }
@@ -934,7 +928,7 @@ impl StoragePlan {
                 #[inline(always)]
                 #[allow(unused_comparisons)]
                 const fn __typekin_store(
-                    raw: #raw,
+                    __raw: #raw,
                 ) -> ::core::option::Option<Self> {
                     #store
                 }
@@ -973,11 +967,11 @@ impl Cfg {
     pub(crate) fn settle_as_ref(
         &mut self,
         raw: Num,
-    ) -> syn::Result<()> {
+    ) {
         if !self.requires_non_zero_storage() || self.generates_unsafe(raw) {
-            return Ok(());
+            return;
         }
-        return self.deny_flags(&[IntegralFlag::AsRef], |flag| {
+        self.deny_flags(&[IntegralFlag::AsRef], |flag| {
             let name = flag.name();
             return format!(
                 "{name} cannot borrow the raw value of NonZero storage under \
@@ -1004,8 +998,8 @@ impl Cfg {
     fn deny_storage_as_ref(
         &mut self,
         storage: Storage,
-    ) -> syn::Result<()> {
-        return self.deny_flags(&[IntegralFlag::AsRef], |flag| {
+    ) {
+        self.deny_flags(&[IntegralFlag::AsRef], |flag| {
             let name = flag.name();
             let storage = storage.name();
             return format!(
@@ -1021,13 +1015,12 @@ impl Cfg {
     /// the same at every pointer width, narrower than the raw type, and
     /// holds at most `ENUM_STORAGE_DEFAULT` values, except under
     /// `unsafe_code = deny`, where the safe construction's `match` can
-    /// compile to a table. It needs the field to itself: a private field,
-    /// no `Wrapping` storage, no hand-written field access. `AsRef<raw>` is
-    /// then off, and asking for it is an error.
+    /// compile to a table. It needs the field to itself: a value field the
+    /// wrapper owns (`Cfg::owns_value`) outside `Wrapping` storage.
+    /// `AsRef<raw>` is then off, and asking for it is an error.
     pub(crate) fn settle_enum_storage(
         &mut self,
         raw: Num,
-        private: bool,
     ) -> syn::Result<Option<(Int, Int)>> {
         let explicit = match self.wide.storage {
             Some((Storage::Enum, span)) => Some(span),
@@ -1042,7 +1035,7 @@ impl Cfg {
             Some(_) => ENUM_STORAGE_MAX,
             None => ENUM_STORAGE_DEFAULT,
         };
-        let hull = match self.enum_hull(raw, private, limit) {
+        let hull = match self.enum_hull(raw, limit) {
             Ok(hull) => hull,
             Err(reason) => {
                 return match explicit {
@@ -1053,7 +1046,7 @@ impl Cfg {
                 };
             }
         };
-        self.deny_storage_as_ref(Storage::Enum)?;
+        self.deny_storage_as_ref(Storage::Enum);
         return Ok(Some(hull));
     }
 
@@ -1072,9 +1065,8 @@ impl Cfg {
     pub(crate) fn assumed_hull(
         &self,
         raw: Num,
-        private: bool,
     ) -> Option<(Int, Int)> {
-        return self.enum_hull(raw, private, u128::MAX).ok();
+        return self.enum_hull(raw, u128::MAX).ok();
     }
 
     /// The narrower primitive `storage = narrow` stores the value in: the
@@ -1084,16 +1076,14 @@ impl Cfg {
     pub(crate) fn settle_narrow_storage(
         &mut self,
         raw: Num,
-        private: bool,
     ) -> syn::Result<Option<N>> {
         let Some(span) = self.storage_span(Storage::Narrow)
         else {
             return Ok(None);
         };
-        let hull =
-            self.enum_hull(raw, private, u128::MAX).or_else(|reason| {
-                span.fail(format!("narrow storage needs {reason}"))
-            })?;
+        let hull = self.enum_hull(raw, u128::MAX).or_else(|reason| {
+            span.fail(format!("narrow storage needs {reason}"))
+        })?;
         let Num::Int(int) = raw
         else {
             unreachable!("a hull is an integer's");
@@ -1119,7 +1109,7 @@ impl Cfg {
                 "narrow storage needs a hull that fits a narrower primitive",
             );
         };
-        self.deny_storage_as_ref(Storage::Narrow)?;
+        self.deny_storage_as_ref(Storage::Narrow);
         return Ok(Some(narrow));
     }
 
@@ -1130,7 +1120,6 @@ impl Cfg {
     pub(crate) fn settle_pattern_storage(
         &mut self,
         raw: Num,
-        private: bool,
     ) -> syn::Result<Option<(Int, Int)>> {
         let Some(span) = self.storage_span(Storage::Pattern)
         else {
@@ -1144,11 +1133,10 @@ impl Cfg {
         if !self.generates_unsafe(raw) {
             return span.fail("pattern storage needs `unsafe_code = allow`");
         }
-        let hull =
-            self.enum_hull(raw, private, u128::MAX).or_else(|reason| {
-                span.fail(format!("pattern storage needs {reason}"))
-            })?;
-        self.deny_storage_as_ref(Storage::Pattern)?;
+        let hull = self.enum_hull(raw, u128::MAX).or_else(|reason| {
+            span.fail(format!("pattern storage needs {reason}"))
+        })?;
+        self.deny_storage_as_ref(Storage::Pattern);
         return Ok(Some(hull));
     }
 
@@ -1160,7 +1148,6 @@ impl Cfg {
     pub(crate) fn settle_niche_storage(
         &mut self,
         raw: Num,
-        private: bool,
     ) -> syn::Result<Option<[Niche; Width::COUNT]>> {
         let Some(span) = self.storage_span(Storage::Niche)
         else {
@@ -1173,10 +1160,10 @@ impl Cfg {
                 niche; remove `storage = niche`",
             );
         }
-        let codes = self.niche_codes(raw, private).or_else(|reason| {
+        let codes = self.niche_codes(raw).or_else(|reason| {
             span.fail(format!("niche storage needs {reason}"))
         })?;
-        self.deny_storage_as_ref(Storage::Niche)?;
+        self.deny_storage_as_ref(Storage::Niche);
         return Ok(Some(codes));
     }
 
@@ -1184,9 +1171,8 @@ impl Cfg {
     fn niche_codes(
         &self,
         raw: Num,
-        private: bool,
     ) -> Result<[Niche; Width::COUNT], String> {
-        let int = self.owns_field(raw, private)?;
+        let int = self.owns_field(raw)?;
         let excluding = "a domain that excludes a value at every pointer width";
         let domain = self.validation.resolved().ok_or(excluding)?;
         let zero = Int::NonNegative(0);
@@ -1201,18 +1187,18 @@ impl Cfg {
     }
 
     /// The integer type of a field that rewritten storage (enum, narrow,
-    /// niche, pattern) has to itself, or what it lacks: a private field,
-    /// no `Wrapping` storage, no hand-written field access.
+    /// niche, pattern) has to itself, or what it lacks: a value field the
+    /// wrapper owns (`owns_value`: private, hidden, declared by typekin),
+    /// outside `Wrapping` storage.
     fn owns_field(
         &self,
         raw: Num,
-        private: bool,
     ) -> Result<N, String> {
         let Num::Int(int) = raw
         else {
             return Err("an integer type".to_string());
         };
-        if !private {
+        if !self.owns_value() {
             return Err("a private value field".to_string());
         }
         if self.wrapping_storage {
@@ -1225,10 +1211,9 @@ impl Cfg {
     fn enum_hull(
         &self,
         raw: Num,
-        private: bool,
         limit: u128,
     ) -> Result<(Int, Int), String> {
-        let int = self.owns_field(raw, private)?;
+        let int = self.owns_field(raw)?;
         let same = "a domain with one hull at every pointer width";
         let domain = self.validation.resolved().ok_or(same)?;
         let hulls = Width::ALL.map(|width| domain.values(width).ok()?.hull());

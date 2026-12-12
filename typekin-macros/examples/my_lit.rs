@@ -25,7 +25,7 @@ fn first<D: Direction>() -> Packet<D> {
 fn main() {
     let ssh = port!(22);
     let inbound: Packet<In> = first();
-    let outbound = packet!([Out] 7);
+    let outbound = packet!([Out]: 7);
 
     println!("{} {}", HTTPS.raw(), ssh.raw());
     println!("{} {}", inbound.raw(), outbound.raw());

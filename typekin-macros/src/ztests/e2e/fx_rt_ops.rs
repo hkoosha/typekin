@@ -30,6 +30,10 @@ pub(crate) struct Ring(u8);
 #[typekin::sequential(domain = 1..=200, with = rt)]
 pub(crate) struct Seq(u8);
 
+/// Signed checked arithmetic: `MIN / -1` overflows.
+#[typekin::sequential(with = rt)]
+pub(crate) struct SignedSeq(i8);
+
 /// Saturating at the domain's bounds, not the raw type's.
 #[typekin::saturating(domain = 10..=90, with = rt)]
 pub(crate) struct Clamp(u8);

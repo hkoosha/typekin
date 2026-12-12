@@ -1,14 +1,14 @@
 # ADR 0028: Bitflag
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/bitflag.rs` (`Cfg`, `parse_integral`, `Maker::override_nested`, `BitFlag`,
   `BitflagName`), `typekin-macros/src/zmachinery/zz_methods_bitflag.rs` (`FlagSite`, `EnumSite`, the text grammar),
   `typekin-macros/src/zmachinery/zz_friend.rs` (`BITFLAG_ROOT`), `typekin-macros/src/zmachinery/zz_lib.rs`
   (`check_attributes`, `REJECTIONS`), `typekin-macros/examples/my_flag.rs`,
   `typekin-macros/src/ztests/e2e/test_bitflag.rs`, `typekin-macros/src/ztests/unit/t_bitflag.rs`, PHILOSOPHY.md
-  "Bitflags Follow an Established Text Model"; ADR 0008, ADR 0010, ADR 0012, ADR 0013, ADR 0014, ADR 0021, ADR 0022, ADR
-  0023, ADR 0024, ADR 0027, ADR 0034, ADR 0037, ADR 0038
+  "Bitflags Follow an Established Text Model"; ADR 0007, ADR 0008, ADR 0010, ADR 0012, ADR 0013, ADR 0014, ADR 0021, ADR
+  0022, ADR 0023, ADR 0024, ADR 0026, ADR 0027, ADR 0034, ADR 0037, ADR 0038
 
 ## Context
 
@@ -35,23 +35,28 @@ assert_eq!(PermValue::from_bits(0b1011), None);
 assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
 ```
 
-- The item is a non-generic enum with unit variants. The enum holds the flags; a separate value type, `{Enum}Value`
-  (`value_name = Name` chooses another name), holds a set: combined or unknown bits. The value type gets one named
-  `const` per variant, built through `_or_panic`.
+- The item is a non-generic enum with unit variants, at least one ("a bitflag needs at least one variant"). The enum
+  holds the flags; a separate value type, `{Enum}Value` (`value_name = Name` chooses another name), holds a set:
+  combined or unknown bits. The value type gets one named `const` per variant, built through `_or_panic`; with
+  validation, a `const _` per variant evaluates it, so `cargo check` rejects a flag the nested validation excludes. A
+  variant named like a constant the value type gets is an error at the variant: the published `Within` constants (ADR
+  0026), `BITS` with an inline `core_int`, and `MIN`, `MAX`, and `DOMAIN` with `domain_consts`.
 - **`repr = T` is required**, with no default. Typekin writes the enum's `#[repr(T)]`; a `#[repr(..)]` on the enum is an
   error at that attribute ("typekin writes the item's `#[repr]`"), as on every typekin item (ADR 0022).
-- The enum derives `Clone` and the comparisons (`derive_const` where `konst` makes them `const`), and by default `Copy`,
-  `Hash`, and `Debug` (flags `clone`, `copy`, `hash`, `debug`); it may derive one of those four itself only where the
-  flag is off (ADR 0022). Its functions: `name`, `items`, `from_name`, `raw`, and `into_value`.
-- The value type is declared by typekin (`make_value`, on) with its integral impls (`impl_value`, on), and is
-  `#[repr(transparent)]` like every wrapper (ADR 0022). `without = make_value` lets the user declare it (typekin then
-  adds no derive to it); `without = impl_value` leaves out the integral impls, and `error`, `rt`, or `with = lit_macro`
-  beside it is an error.
+- The enum always derives `Clone`, `Copy`, and the comparisons (`Clone` and the comparisons by `derive_const` where
+  `konst` makes them `const`), and by default `Hash` and `Debug` (flags `hash`, `debug`); it may derive one of those two
+  itself only where the flag is off (ADR 0022). Its functions: `name`, `items`, `from_name`, `raw`, and `into_value`.
+- The value type is declared by typekin (`make_value`, on) with its integral impls, and is `#[repr(transparent)]` like
+  every wrapper (ADR 0022). `without = make_value` lets the user declare it (typekin then adds no derive to it). The
+  value type, its errors, and its parse error take the enum's visibility (re-anchored for the hidden module, ADR 0013):
+  a private enum's set of flags is no more visible than the enum.
 - The value type's methods: `bits`, `from_bits`, `from_bits_truncate`, `from_bits_retain`, `empty`, the `all*` values,
   `contains*`, `intersects`, `insert`/`inserted`, `clear`, `difference`, `union`, `intersection`,
   `symmetric_difference`, `complement`/`complemented`, `into_flag`, the known/unknown bit splits, and the name and flag
-  iterators. `from_bits` and `from_bits_truncate` first validate the retained input and may panic before rejecting or
-  truncating bits.
+  iterators. The masks, queries, and iterators read raw bits, the variants' union (`KNOWN`; the runtime's
+  `FlagSet::ALL`), and never build `all()`, which the nested validation may reject. `from_bits` rejects unknown bits and
+  `from_bits_truncate` clears them, each before validating; only what builds a value validates, and only that carries
+  `#[track_caller]`.
 - `union`, `intersection`, and `symmetric_difference` stay stable `const fn`s beside the bitwise operators, an exception
   to the rule that an operator has no inherent duplicate besides its checked form (ADR 0021): the operator traits are
   `const` only on nightly.
@@ -80,7 +85,8 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
 
 - **Root friends accept only `Bit`**: they bound the enum's own bit operators
   (`impl<T: FlagBit + FlagSeal> BitAnd<T> for Perm`, one blanket impl, since the enum is never generic and rustc rules
-  out overlap with a caller's impl). The root friend list defaults to no capabilities.
+  out overlap with a caller's impl). The root friend list defaults to no capabilities, so a root friend names `-> Bit`:
+  one that grants nothing is an error (ADR 0022).
 - `Make`, `Math`, and `Cmp` at the root are rejected with a pointer to `integral = [friend = ..]`; so are `Within`,
   `Rescale`, `typekin`, and `via`, which construct. Any other name is an unknown capability. A capability accepted while
   its code is deliberately not generated would be a silent downgrade, so it is an error.
@@ -90,9 +96,15 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
 ### Text
 
 - The value type's text follows the `bitflags` retain grammar: names joined by `|`, unknown bits as `0x..` hex, unknown
-  bits retained, every bit round-trips, no allocation. `Display` comes from bitflag's `display` flag (or the nested
-  `display`), `FromStr` from the nested `from_str`. Under nested `error = Name`, the value's `FromStr::Err` is a
-  zero-sized `{Value}ParseError`; the enum's `FromStr` keeps `()`.
+  bits retained, every bit round-trips, no allocation. `Display` and the flag iterators follow the `bitflags` rule: a
+  flag is named while the value holds all of it and the bits not named yet some of it, so a zero flag is never named and
+  a flag overlapping named ones is (`A = 1, C = 5`: `5` is `A | C`). `Display` comes from bitflag's `display` flag (or
+  the nested `display`), `FromStr` from the nested `from_str`. Under nested `error = Name`, the value's `FromStr::Err`
+  is a zero-sized `{Value}ParseError`; the enum's `FromStr` keeps `()`.
+- Serde's rejections follow ADR 0007, with what was read appended: an unknown name or raw value of the enum is
+  `{Enum}: unknown flag name` or `{Enum}: unknown flag value` (`Failure::FlagName`, `Failure::FlagValue`), text that is
+  no names and bits `{Value}: text not {Enum} names and hex bits`, and bits the nested validation rejects the value
+  type's ingress message.
 
 ### Constness, literal macro, Serde, and runtime
 
@@ -124,6 +136,14 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   the layout of a wrapper is part of its contract.
 - **Decimal unknown bits.** An early sketch; switched to `bitflags`-compatible hex rather than inventing another text
   format.
+- **The flags `clone`, `copy`, and `impl_value`.** Turning one off reached rustc unless the item supplied the impls
+  itself: the generated functions copy flags, and the enum's functions call the value type's integral impls. Removed
+  2026-12-12; they are unknown flags.
+- **Masks through a validated `all()`, and `from_bits`/`from_bits_truncate` validating the retained input first.** Under
+  a nested domain that excludes the variants' union (`domain = {0, 1, 2, 4}` beside `A = 1, B = 2, C = 4`) every mask
+  panicked, and `from_bits_truncate(0xff)` panicked on the bits it was asked to drop.
+- **Naming a flag only while all of it is still unnamed.** A flag overlapping a named one (`A = 1, C = 5`) printed as
+  `A | 0x4`, and a zero flag was named in every value; `bitflags` names both as above.
 
 ## Consequences
 

@@ -73,7 +73,7 @@ fn failure_constants() -> TokenStream {
             let doc = doc(row.doc);
             return quote! {
                 #doc
-                const #name: &'static str;
+                const #name: &'static ::core::primitive::str;
             };
         })
         .collect();
@@ -97,7 +97,8 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
     let error_doc = doc("What `try_construct` rejects with, as the type's \
         `try_make` does.");
     let failures = failure_constants();
-    let try_construct_doc = doc("`raw` as the wrapper, or the rejection: the \
+    let try_construct_doc =
+        doc("`__raw` as the wrapper, or the rejection: the \
         type's `try_make`.");
     let raw_fn_doc = doc("The raw value: the type's `raw()`.");
     let construct_doc = [
@@ -108,7 +109,7 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
             not implement it.",
         ),
     ];
-    let construct_fn_doc = doc("`raw` as the wrapper.");
+    let construct_fn_doc = doc("`__raw` as the wrapper.");
     let bounded_doc = [
         doc("The published domain of a wrapper (ADR 0023)."),
         doc(""),
@@ -190,7 +191,7 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
             #failures
 
             #try_construct_doc
-            fn try_construct(raw: Self::Raw)
+            fn try_construct(__raw: Self::Raw)
                 -> ::core::result::Result<Self, Self::Error>;
 
             #raw_fn_doc
@@ -200,7 +201,7 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
         #(#construct_doc)*
         pub #konst trait Construct: #typekin_bound {
             #construct_fn_doc
-            fn construct(raw: Self::Raw) -> Self;
+            fn construct(__raw: Self::Raw) -> Self;
         }
 
         // Constants only: a `const trait` adds nothing, so both modules
@@ -212,7 +213,7 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
             #max_doc
             const MAX: Self;
             #domain_doc
-            const DOMAIN: &'static str;
+            const DOMAIN: &'static ::core::primitive::str;
         }
 
         #map
@@ -227,21 +228,21 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
 
         #ops
 
-        /// `source` parsed as the raw value, then validated: the body of a
+        /// `__source` parsed as the raw value, then validated: the body of a
         /// wrapper's `FromStr`, `None` where either step fails.
         #[inline(always)]
         #[track_caller]
-        pub fn parse<T: Typekin>(source: &str) -> ::core::option::Option<T>
+        pub fn parse<__T: Typekin>(__source: &::core::primitive::str) -> ::core::option::Option<__T>
         where
-            T::Raw: ::core::str::FromStr,
+            __T::Raw: ::core::str::FromStr,
         {
-            let raw = match source.parse::<T::Raw>() {
-                ::core::result::Result::Ok(raw) => raw,
+            let __raw = match __source.parse::<__T::Raw>() {
+                ::core::result::Result::Ok(__raw) => __raw,
                 ::core::result::Result::Err(_) => {
                     return ::core::option::Option::None;
                 }
             };
-            return T::try_construct(raw).ok();
+            return __T::try_construct(__raw).ok();
         }
 
         /// The runtime traits whose methods a wrapper's callers use, for
@@ -290,11 +291,11 @@ fn map_traits(variant: Variant) -> TokenStream {
             #try_map_fn_doc
             #[inline(always)]
             #[track_caller]
-            fn try_map<F: #function>(
+            fn try_map<__F: #function>(
                 self,
-                function: F,
+                __function: __F,
             ) -> ::core::result::Result<Self, Self::Error> {
-                return Self::try_construct(function(self.raw()));
+                return Self::try_construct(__function(self.raw()));
             }
         }
 
@@ -303,11 +304,11 @@ fn map_traits(variant: Variant) -> TokenStream {
             #map_fn_doc
             #[inline(always)]
             #[track_caller]
-            fn map<F: #function>(self, function: F) -> Self
+            fn map<__F: #function>(self, __function: __F) -> Self
             #map_where
             {
-                return match Self::try_construct(function(self.raw())) {
-                    ::core::result::Result::Ok(it) => it,
+                return match Self::try_construct(__function(self.raw())) {
+                    ::core::result::Result::Ok(__it) => __it,
                     ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_MAP),
                 };
             }
@@ -337,11 +338,11 @@ fn markers() -> TokenStream {
         #nominal_doc
         pub trait Nominal: #nominal {}
 
-        impl<T: #nominal> Nominal for T {}
+        impl<__T: #nominal> Nominal for __T {}
 
         #limit_doc
         pub trait Limit: #limit {}
 
-        impl<T: #limit> Limit for T {}
+        impl<__T: #limit> Limit for __T {}
     };
 }

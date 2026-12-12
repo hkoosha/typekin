@@ -12,6 +12,7 @@ use proc_macro2::{
 };
 use quote::{
     ToTokens,
+    format_ident,
     quote,
 };
 use syn::ext::IdentExt as _;
@@ -32,6 +33,7 @@ use syn::{
 use crate::integral::cfg::{
     Cfg,
     Kind,
+    NonZeroPolicy,
     PanicAt,
     Translation,
     translate,
@@ -50,6 +52,7 @@ use crate::integral::proof::{
     Proving,
 };
 use crate::integral::storage::{
+    Base,
     StoragePlan,
     storage_plan,
 };
@@ -82,6 +85,7 @@ use crate::zmachinery::zz_lib::{
     take_derive,
 };
 use crate::zmachinery::zz_names::{
+    ItemName,
     Names,
     ResolvedNames,
 };
@@ -126,11 +130,12 @@ pub(crate) fn ekran(
     let target = IntegralTarget::new(item.ident.clone(), item.generics.clone());
     let attributes = declaration_attributes(&attr, &target);
     let field = value_field(&item)?;
-    let (raw, el) = value_type(attr.kind, field)?;
+    let raw = value_type(attr.kind, field)?;
     let field_visibility = field.vis.clone();
+    attr.visible_value = !is_private(&field_visibility);
     attr.settle(raw, target.has_generics())?;
     attr.settle_version(raw, &field.ty)?;
-    let storage = storage_plan(&mut attr, &target, raw, &field_visibility)?;
+    let storage = storage_plan(&mut attr, &target, raw)?;
     value_privacy(&mut attr, &target, &storage, &field_visibility)?;
     check_attributes(&item, &LINT_ATTRIBUTES, &ITEM_ATTRS, attr.flags)?;
     let storage_enum = storage.declaration(
@@ -165,11 +170,11 @@ pub(crate) fn ekran(
         .map(|lit| lit.guard(&impl_generics, &target_ty, &where_clause));
     let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
 
-    let maker = Maker::new_target(target, el, attr, storage)?;
+    let maker = Maker::new_target(target, attr, storage)?;
     item.attrs.extend(maker.type_docs());
     let expansion = maker.expansion(&envelope.beside())?;
     for name in expansion.error_names {
-        envelope.export(envelope.declared().clone(), name);
+        envelope.export(envelope.declared().clone(), name)?;
     }
     let errors = expansion.errors;
     let scope = lint_scope(NUMERIC_LINTS, expansion.scoped);
@@ -234,12 +239,12 @@ fn value_field(item: &ItemStruct) -> syn::Result<&Field> {
     return Ok(fields.unnamed.first().unwrap());
 }
 
-/// The primitive type of the value field and its identifier.
+/// The primitive type of the value field.
 fn value_type(
     kind: Kind,
     field: &Field,
-) -> syn::Result<(Num, Ident)> {
-    let field_name = match &field.ty {
+) -> syn::Result<Num> {
+    let field_name = match crate::zmachinery::zz_lib::peeled(&field.ty) {
         Type::Path(path) if path.qself.is_none() => path.path.get_ident(),
         _ => None,
     };
@@ -269,8 +274,7 @@ fn value_type(
             return field.ty.fail("float value field must be f32 or f64");
         }
     };
-    let el = field_name.expect("a typed field has a name").clone();
-    return Ok((raw, el));
+    return Ok(raw);
 }
 
 /// A field visible only in its own module.
@@ -283,27 +287,48 @@ pub(crate) fn is_private(visibility: &Visibility) -> bool {
 }
 
 /// Rejects a visible value field where generics, storage rewriting or float
-/// totality need it private; records the visibility on `cfg`.
+/// totality need one the wrapper owns (`Cfg::owns_value`).
 fn value_privacy(
     cfg: &mut Cfg,
     target: &IntegralTarget,
     storage: &StoragePlan,
     field_visibility: &Visibility,
 ) -> syn::Result<()> {
-    let private = is_private(field_visibility);
-    if target.has_generics() && !private {
+    if target.has_generics() && cfg.visible_value {
         return field_visibility
             .fail("generic integral types require a private value field");
     }
-    if storage.rewrites_field() && !private {
-        return field_visibility
-            .fail("integral storage can only rewrite a private tuple field");
+    if storage.rewrites_field() && cfg.visible_value {
+        return field_visibility.fail(visible_storage(cfg, storage));
     }
-    cfg.visible_value = !private;
-    if cfg.kind == Kind::Float && !private {
-        cfg.require_private_totality()?;
+    if cfg.kind == Kind::Float && !cfg.owns_value() {
+        cfg.require_private_totality();
     }
     return Ok(());
+}
+
+/// Why a visible value field cannot hold `storage`, which rewrites it: the
+/// storage named, and the key that keeps the primitive where one does.
+fn visible_storage(
+    cfg: &Cfg,
+    storage: &StoragePlan,
+) -> &'static str {
+    if storage.wrapping {
+        return "the `wrapping` profile stores the value in `Wrapping`, which \
+            needs a private tuple field";
+    }
+    return match (&storage.base, cfg.non_zero) {
+        (Base::NonZero, NonZeroPolicy::Require) => {
+            "`with = non_zero` stores the value as `NonZero`, which needs a \
+            private tuple field"
+        }
+        (Base::NonZero, _) => {
+            "the domain excludes zero, so the value is stored as `NonZero`, \
+            which needs a private tuple field; make the field private, or \
+            keep the primitive with `without = non_zero`"
+        }
+        _ => "integral storage can only rewrite a private tuple field",
+    };
 }
 
 /// Rewrites the value field to its storage type and appends the phantom
@@ -377,7 +402,7 @@ fn manual_copy_clone(
 #[derive(Debug, Default)]
 pub(crate) struct Expansion {
     pub(crate) errors: TokenStream,
-    pub(crate) error_names: Vec<Ident>,
+    pub(crate) error_names: Vec<ItemName>,
     pub(crate) scoped: TokenStream,
 }
 
@@ -385,7 +410,6 @@ pub(crate) struct Expansion {
 /// type, a packed record); `visibility` is that of its error types.
 pub(crate) fn ekran_with(
     ty: Ident,
-    el: Ident,
     mut cfg: Box<Cfg>,
     storage: StoragePlan,
     visibility: &Visibility,
@@ -393,7 +417,6 @@ pub(crate) fn ekran_with(
     cfg.settle(storage.raw, false)?;
     return Maker::new_target(
         IntegralTarget::new(ty, Generics::default()),
-        el,
         cfg,
         storage,
     )?
@@ -405,7 +428,8 @@ pub(crate) struct IntegralTarget {
     generics: Generics,
     phantom_types: Vec<TokenStream>,
     const_markers: Vec<TokenStream>,
-    pub(crate) occupied_names: BTreeSet<String>,
+    /// The user's generic parameter identifiers.
+    generic_names: BTreeSet<String>,
 }
 
 impl IntegralTarget {
@@ -415,7 +439,7 @@ impl IntegralTarget {
     ) -> Self {
         let mut this = Self {
             ident,
-            occupied_names: Self::generic_names(&generics),
+            generic_names: Self::generic_names(&generics),
             generics,
             phantom_types: Vec::new(),
             const_markers: Vec::new(),
@@ -428,7 +452,7 @@ impl IntegralTarget {
         return this;
     }
 
-    /// The user's generic parameter identifiers, avoided by fresh names.
+    /// The user's generic parameter identifiers.
     fn generic_names(generics: &Generics) -> BTreeSet<String> {
         return generics
             .params
@@ -473,8 +497,7 @@ impl IntegralTarget {
     ) -> TokenStream {
         let name = &parameter.ident;
         let type_name = self.ident.unraw();
-        let marker =
-            self.fresh_ident(&format!("__Typekin{type_name}Const{index}"));
+        let marker = format_ident!("__Typekin{type_name}Const{index}");
         let ty = &parameter.ty;
         if self.uses_generic_names(ty.to_token_stream()) {
             // A nightly const type may itself depend on another
@@ -504,10 +527,9 @@ impl IntegralTarget {
             });
             return quote! { #marker #arguments };
         }
-        let value = self.fresh_ident("VALUE");
         self.const_markers.push(quote! {
             #[doc(hidden)]
-            struct #marker<const #value: #ty>;
+            struct #marker<const __VALUE: #ty>;
         });
         return quote! { #marker<#name> };
     }
@@ -519,7 +541,7 @@ impl IntegralTarget {
         return tokens.into_iter().any(|token| match token {
             proc_macro2::TokenTree::Ident(ident) => {
                 ident == "Self"
-                    || self.occupied_names.contains(&ident.to_string())
+                    || self.generic_names.contains(&ident.to_string())
             }
             proc_macro2::TokenTree::Group(group) => {
                 self.uses_generic_names(group.stream())
@@ -637,36 +659,8 @@ impl IntegralTarget {
             || path.to_token_stream().to_string() == self.ty().to_string();
     }
 
-    pub(crate) fn fresh_ident(
-        &self,
-        preferred: &str,
-    ) -> Ident {
-        let mut name = preferred.to_owned();
-        if self.occupied_names.contains(&name) {
-            name = format!("__Typekin{preferred}");
-            while self.occupied_names.contains(&name) {
-                name.push('_');
-            }
-        }
-        return Ident::new(&name, Span::mixed_site());
-    }
-
-    pub(crate) fn fresh_lifetime(
-        &self,
-        preferred: &str,
-    ) -> syn::Lifetime {
-        let mut name = preferred.to_owned();
-        if self.occupied_names.contains(&name) {
-            name = format!("__typekin_{preferred}");
-            while self.occupied_names.contains(&name) {
-                name.push('_');
-            }
-        }
-        return syn::Lifetime::new(&format!("'{name}"), Span::mixed_site());
-    }
-
     pub(crate) fn layout_assertion(&self) -> Ident {
-        return self.fresh_ident("__TYPEKIN_LAYOUT_ASSERT");
+        return format_ident!("__TYPEKIN_LAYOUT_ASSERT");
     }
 
     /// `Self` built from `raw`, which validation accepted or a proof showed
@@ -962,7 +956,7 @@ impl Ctx {
         target: &IntegralTarget,
         cfg: Box<Cfg>,
         storage: &StoragePlan,
-        el: &Ident,
+        el: Num,
     ) -> Self {
         let mut names = Names::<IntegralName>::default();
         if let Some(name) = cfg.wide.error.named() {
@@ -972,8 +966,7 @@ impl Ctx {
         {
             names.choose(IntegralName::Unsupported, name);
         }
-        let names =
-            names.resolve(target.ident.clone(), target.occupied_names.clone());
+        let names = names.resolve(target.ident.clone());
         let error = cfg
             .wide
             .error
@@ -986,7 +979,7 @@ impl Ctx {
         let fp_or_panic = parse_quote! { Self::#or_panic };
         let raw = names.get(IntegralName::RawFn);
         let raw_fn = parse_quote! { Self::#raw };
-        let rhs_ty = target.fresh_ident("T");
+        let rhs_ty = format_ident!("__T");
         let runtime = cfg.rt.clone().map(|rt| {
             let protocol = RuntimeProtocol {
                 rt,
@@ -1002,7 +995,7 @@ impl Ctx {
             runtime,
         );
         let validation =
-            cfg.validation.emit(&quote! { value }).to_token_stream();
+            cfg.validation.emit(&quote! { __value }).to_token_stream();
         let self_raw = storage.extract(quote! { self.0 });
         let failure = match translate(true, cfg.wide.panic_at, false) {
             Some(Translation::Pass) => Some(match &error {
@@ -1035,11 +1028,11 @@ impl Ctx {
 pub(crate) struct Maker {
     pub(crate) num: Num,
     pub(crate) storage: StoragePlan,
-    pub(crate) el: Ident,
+    /// The raw type, as generated code names it.
+    pub(crate) el: Num,
     pub(crate) target: IntegralTarget,
     pub(crate) ctx: Ctx,
     pub(crate) conditional_make: BTreeMap<Num, TokenStream>,
-    empty_friend_checks: TokenStream,
     /// The `Within` friends and how each is proven.
     pub(crate) within: Vec<(Friend, WithinProof)>,
     /// The `Rescale` friends, numbered by position.
@@ -1059,11 +1052,12 @@ pub(crate) struct Maker {
 impl Maker {
     fn new_target(
         target: IntegralTarget,
-        el: Ident,
         cfg: Box<Cfg>,
         storage: StoragePlan,
     ) -> syn::Result<Self> {
-        let ctx = Ctx::new(&target, cfg, &storage, &el);
+        cfg.check_denied()?;
+        let el = storage.raw;
+        let ctx = Ctx::new(&target, cfg, &storage, el);
         let mut this = Self {
             num: storage.raw,
             storage,
@@ -1071,7 +1065,6 @@ impl Maker {
             target,
             ctx,
             conditional_make: BTreeMap::new(),
-            empty_friend_checks: TokenStream::new(),
             within: Vec::new(),
             rescale: Vec::new(),
             saturation: None,
@@ -1080,8 +1073,6 @@ impl Maker {
             proving: Cell::default(),
         };
 
-        // Built-in friendships may add capabilities to an explicit empty list.
-        this.empty_friend_checks = this.make_empty_friend_checks();
         this.fix_friendship()?;
         this.within = this.plan_within()?;
         this.rescale = this.plan_rescale()?;
@@ -1386,7 +1377,7 @@ impl Maker {
     ) -> TokenStream {
         let el = &self.el;
         let body = self.construction(
-            quote! { raw },
+            quote! { __raw },
             Check::DebugOnly(violated),
             OnInvalid::Panic(violated.to_string()),
         );
@@ -1398,7 +1389,7 @@ impl Maker {
             #[must_use]
             #[inline(always)]
             #track_caller
-            pub(self) #konst fn #name(raw: #el) -> Self {
+            pub(self) #konst fn #name(__raw: #el) -> Self {
                 #body
             }
         };
@@ -1424,7 +1415,7 @@ impl Maker {
         {
             let constructed = self
                 .target
-                .construct_storage(self.storage.holding(quote! { value }));
+                .construct_storage(self.storage.holding(quote! { __value }));
             let body =
                 validation.construct_stored(on_invalid, stored, constructed);
             return quote! { #force #body };
@@ -1485,14 +1476,15 @@ impl Maker {
     }
 
     /// The least and the greatest value an integer wrapper can hold at each
-    /// width, from its API domain: `None` where the value field is visible
-    /// (any raw value can be stored), without a domain, or where the domain
-    /// has no form. `valid` callbacks only reject more, so the domain's
-    /// bounds hold beside them, and so does `refine` (ADR 0006): the
-    /// generated conversions are API and do not follow it.
+    /// width, from its API domain: `None` where the wrapper does not own its
+    /// value field (`Cfg::owns_value`: any raw value can be stored), without
+    /// a domain, or where the domain has no form. `valid` callbacks only
+    /// reject more, so the domain's bounds hold beside them, and so does
+    /// `refine` (ADR 0006): the generated conversions are API and do not
+    /// follow it.
     pub(crate) fn held(&self) -> [Option<(Int, Int)>; Width::COUNT] {
         return Width::ALL.map(|width| {
-            if self.ctx.cfg.visible_value || self.num.int().is_none() {
+            if !self.ctx.cfg.owns_value() || self.num.int().is_none() {
                 return None;
             }
             let domain = self.ctx.cfg.validation.api_resolved()?;
@@ -1501,11 +1493,10 @@ impl Maker {
     }
 
     /// The checks and constants that are neither a trait nor an impl of
-    /// one: the friend conversion checks, the layout assertions, and the
-    /// `Within` and `Rescale` proof machinery.
+    /// one: the layout and `Rel` friend assertions, and the `Within` and
+    /// `Rescale` proof machinery.
     fn ekran_declarations(&self) -> TokenStream {
         return [
-            self.empty_friend_checks.clone(),
             self.make_assertions(),
             self.ekran_within(),
             self.ekran_rescale(),

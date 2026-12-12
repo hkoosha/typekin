@@ -34,6 +34,23 @@ mod tests {
     }
 
     #[test]
+    fn raw_identifier_variant_is_named_without_its_prefix() {
+        let read = Raw::Read;
+
+        assert_eq!(read.name(), "Read");
+        assert_eq!(RawValue::Read.to_string(), "Read");
+    }
+
+    #[test]
+    fn raw_identifier_variant_parses_without_its_prefix() {
+        let text = "Read";
+
+        assert_eq!(Raw::from_name(text), Some(Raw::Read), "{text}");
+        assert_eq!(Raw::from_str(text), Ok(Raw::Read), "{text}");
+        assert_eq!(RawValue::from_str(text), Ok(RawValue::Read), "{text}");
+    }
+
+    #[test]
     fn value_empty() {
         let it = Thingy::empty();
         assert_eq!(it.raw(), 0b0);
@@ -85,14 +102,6 @@ mod tests {
             format!("{:?}", FullyGeneratedFlag::Read.into_value()),
             "FullyGeneratedFlagValue(1)",
         );
-    }
-
-    #[test]
-    fn bitflag_copy_and_clone_can_be_supplied_manually() {
-        fn accepts_traits<T: Copy + Clone>() {}
-
-        accepts_traits::<ManuallyDerivedFlag>();
-        assert_eq!(ManuallyDerivedFlag::Read.raw(), 0b0001);
     }
 
     #[test]
@@ -187,13 +196,12 @@ mod tests {
     }
 
     #[test]
-    fn all_values_iterates_declared_values() {
+    fn all_values_iterates_the_values_of_all() {
         assert_eq!(
             Thingy::iter_values()
                 .map(ThingyValue::raw)
                 .collect::<Vec<_>>(),
             [
-                0,
                 1,
                 2,
                 4
@@ -202,12 +210,11 @@ mod tests {
     }
 
     #[test]
-    fn value_iter_known_flags_includes_zero_and_present_flags() {
+    fn value_iter_known_flags_skips_zero_flags() {
         let mixed = ThingyValue::from_bits_retain(0b1011);
         assert_eq!(
             mixed.iter_known_flags().collect::<Vec<_>>(),
             [
-                Thingy::FirstThing,
                 Thingy::ReadThing,
                 Thingy::WritersBlock,
             ]
@@ -220,7 +227,6 @@ mod tests {
         assert_eq!(
             mixed.iter().map(ThingyValue::raw).collect::<Vec<_>>(),
             [
-                0,
                 1,
                 2,
                 8
@@ -237,7 +243,6 @@ mod tests {
                 .map(|(name, value)| (name, value.raw()))
                 .collect::<Vec<_>>(),
             [
-                ("FirstThing", 0),
                 ("ReadThing", 1),
                 ("WritersBlock", 2)
             ]
@@ -443,7 +448,24 @@ mod tests {
         assert_tokens(&AutoSerdeFlag::Read.compact(), &[Token::U8(1)]);
         assert_de_tokens_error::<Compact<AutoSerdeFlag>>(
             &[Token::U8(3)],
-            "raw value is not a declared flag: 3",
+            "AutoSerdeFlag: unknown flag value: 3",
+        );
+    }
+
+    #[test]
+    fn bitflag_serde_rejects_an_unknown_name_for_the_enum() {
+        assert_de_tokens_error::<Readable<AutoSerdeFlag>>(
+            &[Token::Str("Nope")],
+            "AutoSerdeFlag: unknown flag name: Nope",
+        );
+    }
+
+    #[test]
+    fn bitflag_serde_rejects_text_that_is_no_names_and_bits() {
+        assert_de_tokens_error::<Readable<AutoSerdeFlagValue>>(
+            &[Token::Str("Read | Nope")],
+            "AutoSerdeFlagValue: text not AutoSerdeFlag names and hex bits: \
+            Read | Nope",
         );
     }
 
@@ -664,7 +686,7 @@ mod tests {
         );
         assert_eq!(
             DisplaySigned::from_bits_retain(-1).to_string(),
-            "Positive | 0xfffe",
+            "Positive | Negative",
         );
     }
 
@@ -764,6 +786,17 @@ mod tests {
     fn generated_value_preserves_the_u8_layout() {
         assert_eq!(size_of::<FlagsValue>(), size_of::<u8>());
         assert_eq!(align_of::<FlagsValue>(), align_of::<u8>());
+    }
+
+    #[test]
+    fn lens_multiple_domain_admitting_zero_is_accepted() {
+        let zero = 0;
+        let multiple = 2;
+        let zero_result =
+            OffThreeFlagValue::try_make(zero).map(OffThreeFlagValue::raw);
+
+        assert_eq!(zero_result, Ok(zero), "{zero}");
+        assert_eq!(OffThreeFlagValue::try_make(multiple), Err(multiple));
     }
 
     #[test]
@@ -1084,5 +1117,175 @@ mod default {
         let value = EvenDefaultValue::default();
 
         assert_eq!(value.raw(), 0);
+    }
+}
+
+/// A nested domain that excludes the variants' union: the masks read raw
+/// bits, and nothing but construction validates.
+#[cfg(test)]
+mod nested_domain {
+    use super::*;
+
+    #[test]
+    fn masks_split_every_valid_value() {
+        for value in nested_single_values() {
+            assert_eq!(value.known_bits(), value.raw(), "{value:?}");
+            assert_eq!(value.unknown_bits(), 0, "{value:?}");
+            assert!(!value.contains_unknown_bits(), "{value:?}");
+        }
+    }
+
+    #[test]
+    fn from_bits_accepts_every_valid_value() {
+        for value in nested_single_values() {
+            let bits = value.raw();
+            assert_eq!(
+                NestedSingleValue::from_bits(bits),
+                Some(value),
+                "{bits}"
+            );
+        }
+    }
+
+    #[test]
+    fn no_valid_value_is_all() {
+        for value in nested_single_values() {
+            assert!(!value.is_all(), "{value:?}");
+            assert!(!value.is_exactly_all_known_bits(), "{value:?}");
+        }
+    }
+
+    #[test]
+    fn truncation_keeps_every_valid_value() {
+        for value in nested_single_values() {
+            assert_eq!(value.truncated(), value, "{value:?}");
+        }
+    }
+
+    #[test]
+    fn enum_iterators_yield_every_flag() {
+        let values = NestedSingle::iter_values()
+            .map(NestedSingleValue::raw)
+            .collect::<Vec<_>>();
+
+        assert_eq!(NestedSingle::iter().count(), 3);
+        assert_eq!(
+            values,
+            [
+                1,
+                2,
+                4
+            ]
+        );
+    }
+
+    #[test]
+    fn flag_iterator_names_the_flag_of_a_valid_value() {
+        let value = NestedSingleValue::B;
+        let flags = value.iter_known_flags().collect::<Vec<_>>();
+        let empty = NestedSingleValue::empty().iter_known_flags().count();
+
+        assert_eq!(flags, [NestedSingle::B], "{value:?}");
+        assert_eq!(empty, 0);
+    }
+
+    #[test]
+    fn value_iterator_yields_a_valid_value_itself() {
+        let value = NestedSingleValue::C;
+        let values = value.iter().collect::<Vec<_>>();
+        let empty = NestedSingleValue::empty().iter().count();
+
+        assert_eq!(values, [value], "{value:?}");
+        assert_eq!(empty, 0);
+    }
+
+    #[test]
+    fn from_bits_truncate_clears_unknown_bits_before_validating() {
+        let bits = 0xff;
+        let truncated = Thingy1Holder::from_bits_truncate(bits);
+
+        assert_eq!(truncated.raw(), 0b111, "{bits:#x}");
+    }
+}
+
+/// Flags that overlap or hold no bits follow the `bitflags` rule.
+#[cfg(test)]
+mod overlapping_flags {
+    use super::*;
+
+    #[test]
+    fn display_names_a_flag_overlapping_a_named_one() {
+        let value = OverlappingValue::from_bits_retain(0b101);
+
+        assert_eq!(value.to_string(), "A | C");
+    }
+
+    #[test]
+    fn flag_iterator_yields_a_flag_overlapping_a_named_one() {
+        let value = OverlappingValue::from_bits_retain(0b101);
+        let flags = value.iter_known_flags().collect::<Vec<_>>();
+
+        assert_eq!(
+            flags,
+            [
+                Overlapping::A,
+                Overlapping::C
+            ]
+        );
+    }
+
+    #[test]
+    fn value_iterator_yields_a_flag_overlapping_a_named_one() {
+        let value = OverlappingValue::from_bits_retain(0b101);
+        let values =
+            value.iter().map(OverlappingValue::raw).collect::<Vec<_>>();
+
+        assert_eq!(
+            values,
+            [
+                0b1,
+                0b101
+            ]
+        );
+    }
+
+    #[test]
+    fn empty_value_names_no_zero_flag() {
+        let empty = OverlappingValue::empty();
+
+        assert_eq!(empty.to_string(), "");
+        assert_eq!(empty.iter_known_flags().count(), 0);
+        assert_eq!(empty.iter().count(), 0);
+    }
+}
+
+/// Each iterator's `size_hint` bounds what it still yields.
+#[cfg(test)]
+mod size_hints {
+    use super::*;
+
+    #[test]
+    fn item_iterator_counts_from_its_position() {
+        let (hint, left) = hint_after_first(Thingy::iter());
+
+        assert_eq!(hint, (left, Some(left)));
+    }
+
+    #[test]
+    fn flag_iterator_bounds_the_flags_left() {
+        let value = ThingyValue::from_bits_retain(0b1011);
+        let ((least, most), left) = hint_after_first(value.iter_known_flags());
+
+        assert!(least <= left, "{least} <= {left}");
+        assert!(most.is_some_and(|it| left <= it), "{left} <= {most:?}");
+    }
+
+    #[test]
+    fn value_iterator_bounds_the_values_left() {
+        let value = ThingyValue::from_bits_retain(0b1011);
+        let ((least, most), left) = hint_after_first(value.iter());
+
+        assert!(least <= left, "{least} <= {left}");
+        assert!(most.is_some_and(|it| left <= it), "{left} <= {most:?}");
     }
 }

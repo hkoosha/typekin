@@ -4,14 +4,10 @@
 //! the same bodies.
 
 use proc_macro2::{
-    Ident,
     Span,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::quote;
 
 use crate::zmachinery::zz_values::{
     F,
@@ -32,9 +28,7 @@ pub(crate) fn lossy_bodies(
     cfg: TokenStream,
     lossless: impl Fn(Width) -> bool,
 ) -> Vec<(TokenStream, TokenStream)> {
-    let source_ident = format_ident!("{}", source.name());
-    let target_ident = format_ident!("{}", target.name());
-    let (source_ident, target_ident) = (&source_ident, &target_ident);
+    let (source_ident, target_ident) = (&source, &target);
     return match (source, target) {
         (Num::Int(repr), Num::Int(it)) => {
             vec![
@@ -73,7 +67,7 @@ fn cast_result(
         #prelude
 
         return if #condition {
-            ::core::result::Result::Ok(t)
+            ::core::result::Result::Ok(__t)
         }
         else {
             ::core::result::Result::Err(())
@@ -85,32 +79,32 @@ fn cast_result(
 fn lossy_int_to_int_body(
     repr: N,
     it: N,
-    source: &Ident,
-    target: &Ident,
+    source: &Num,
+    target: &Num,
 ) -> TokenStream {
     let sign_check = match (repr.is_signed(), it.is_signed()) {
-        (false, true) => quote! { t >= 0 },
-        (true, false) => quote! { r >= 0 },
+        (false, true) => quote! { __t >= 0 },
+        (true, false) => quote! { __r >= 0 },
         _ => quote! { true },
     };
     return cast_result(
         quote! {
-            let t = r as #target;
-            let s = t as #source;
+            let __t = __r as #target;
+            let __s = __t as #source;
         },
-        quote! { s == r && #sign_check },
+        quote! { __s == __r && #sign_check },
     );
 }
 
 /// Narrowing keeps NaN (ADR 0004) and infinities; a finite value must
 /// survive the round trip.
 fn lossy_float_to_float_body(
-    source: &Ident,
-    target: &Ident,
+    source: &Num,
+    target: &Num,
 ) -> TokenStream {
     return cast_result(
-        quote! { let t = r as #target; },
-        quote! { t as #source == r || r.is_nan() },
+        quote! { let __t = __r as #target; },
+        quote! { __t as #source == __r || __r.is_nan() },
     );
 }
 
@@ -124,16 +118,16 @@ fn lossy_float_to_float_body(
 fn float_to_int_bodies(
     float: F,
     it: N,
-    source: &Ident,
-    target: &Ident,
+    source: &Num,
+    target: &Num,
 ) -> Vec<(TokenStream, TokenStream)> {
     let exact = |width: Width| {
         return it.magnitude_bits_for_pointer_width(width)
             <= float.mantissa_digits();
     };
     let round_trip = cast_result(
-        quote! { let t = r as #target; },
-        quote! { t as #source == r },
+        quote! { let __t = __r as #target; },
+        quote! { __t as #source == __r },
     );
     let bounded = upper_bounds(it, float, |width| !exact(width))
         .into_iter()
@@ -141,8 +135,8 @@ fn float_to_int_bodies(
             return (
                 cfg,
                 cast_result(
-                    quote! { let t = r as #target; },
-                    quote! { t as #source == r && r < #hi },
+                    quote! { let __t = __r as #target; },
+                    quote! { __t as #source == __r && __r < #hi },
                 ),
             );
         });
@@ -159,8 +153,8 @@ fn float_to_int_bodies(
 fn int_to_float_bodies(
     repr: N,
     float: F,
-    source: &Ident,
-    target: &Ident,
+    source: &Num,
+    target: &Num,
     lossy: impl Fn(Width) -> bool,
 ) -> Vec<(TokenStream, TokenStream)> {
     return upper_bounds(repr, float, lossy)
@@ -169,8 +163,8 @@ fn int_to_float_bodies(
             return (
                 cfg,
                 cast_result(
-                    quote! { let t = r as #target; },
-                    quote! { t as #source == r && t < #hi },
+                    quote! { let __t = __r as #target; },
+                    quote! { __t as #source == __r && __t < #hi },
                 ),
             );
         })

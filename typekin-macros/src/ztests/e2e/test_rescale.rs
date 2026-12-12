@@ -310,7 +310,6 @@ mod friends {
 
         assert_eq!(HalfAway::rescale(255u8).raw(), 100);
         assert!(five == 5u8);
-        assert!(5u8 == five);
     }
 
     #[test]

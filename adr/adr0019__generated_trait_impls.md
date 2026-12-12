@@ -1,7 +1,7 @@
 # ADR 0019: Generated trait impls and function attributes
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/integral/impls.rs` (`make_partial_ord`, `partial_ord_body`, `make_eq`, `make_debug`,
   `make_as_ref`, `Maker::plan_step`, `make_range`, `step_direction`), `typekin-macros/src/integral/cfg.rs`
   (`Cfg::structural_eq`, `derives_copy_clone`, `Cfg::settle_step`), `typekin-macros/src/integral/compute.rs`
@@ -68,8 +68,9 @@ choices look like simplifiable boilerplate; this records why they are not. The i
 
 - Each impl is a trait flag (ADR 0022 owns how flags opt out): integral and float have `clone`, `copy`, `debug`, `hash`,
   `partial_eq`, `eq`, `partial_ord`, `ord`, and `as_ref` (`AsRef` of the raw value where the storage lends one, ADR
-  0012) on; text has `clone`, `debug` and `hash`, and no `copy` flag; bitflag has `clone`, `copy`, `debug`, `hash`. `Eq`
-  needs `PartialEq` and `Ord` needs `PartialOrd`.
+  0012) on; text has `clone`, `debug` and `hash`, and no `copy` flag; bitflag has `debug` and `hash`, and its enum
+  always derives `Clone` and `Copy` (ADR 0028). `Eq` needs `PartialEq`, and `Ord` needs `PartialOrd` and `Eq`: one
+  whose required trait is off drops, and is an error where a `with` asks for it (ADR 0022).
 - **Every wrapper is `#[repr(transparent)]`**, and no flag turns it off; a bitflag enum's `#[repr]` is the required
   `repr = Type` (ADR 0028). An item's own `#[repr]` is an error ("typekin writes the item's `#[repr]`"; ADR 0022).
 

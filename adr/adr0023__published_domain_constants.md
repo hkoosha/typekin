@@ -21,8 +21,9 @@ counter from the validation's `Within` form (ADR 0026), per pointer width (ADR 0
 
 ### Three constants, all or none
 
-- **Every integral wrapper** (every entry point: `integral`, the fixed-profile ones, `nominal` and the circular profiles
-  included), **every float wrapper**, and **every duration** with a domain publishes three associated constants:
+- **Every integral wrapper** (every entry point: `integral`, the fixed-profile ones, and the circular profiles),
+  **every float wrapper**, and **every duration** with a domain publishes three associated constants; `nominal` (and
+  `version`, a `nominal`) only with `with = domain_consts`, since its preset reads no value as a quantity:
   - `pub const DOMAIN: &'static str`: `ValidationCfg::domain_text()`, the domain as written; with `refine` the accepted
     domain's text, since that accessor follows it (ADR 0006), and with `with = non_zero` folded in (`!{0}` alone for a
     float with `non_zero` and no `domain`). The integral, float, and duration domain grammar has no quotes, so the text
