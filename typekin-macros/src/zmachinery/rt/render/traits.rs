@@ -63,36 +63,20 @@ pub(crate) fn doc(text: &str) -> TokenStream {
     return quote! { #[doc = #text] };
 }
 
-/// `zz_gen_messages.rs`: `Messages`, one field per `RUNTIME_FAILURES` row.
-pub(crate) fn messages() -> TokenStream {
-    let fields = RUNTIME_FAILURES.iter().map(|row| {
-        let field = format_ident!("{}", row.field);
-        let doc = doc(row.doc);
-        return quote! {
-            #doc
-            pub #field: &'static str,
-        };
-    });
-    let doc = [
-        doc(
-            "The failure messages of one type: the static literal each kind \
-            of failure panics with, as typekin writes them (ADR 0007).",
-        ),
-        doc(""),
-        doc(
-            "Runtime code panics with `option.expect(Self::MESSAGES.kind)`: \
-            the message alone, never the value.",
-        ),
-    ];
-    return quote! {
-        #![doc = #HEADER]
-
-        #(#doc)*
-        #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-        pub struct Messages {
-            #(#fields)*
-        }
-    };
+/// The base trait's failure constants: one `&'static str` per
+/// `RUNTIME_FAILURES` row, the literal runtime code panics with.
+fn failure_constants() -> TokenStream {
+    return RUNTIME_FAILURES
+        .iter()
+        .map(|row| {
+            let name = format_ident!("{}", row.name);
+            let doc = doc(row.doc);
+            return quote! {
+                #doc
+                const #name: &'static str;
+            };
+        })
+        .collect();
 }
 
 /// `zz_gen_stable.rs` or `zz_gen_nightly.rs`: the runtime's traits.
@@ -112,7 +96,7 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
         a `Duration`, or bytes.");
     let error_doc = doc("What `try_construct` rejects with, as the type's \
         `try_make` does.");
-    let messages_doc = doc("The literals runtime code panics with.");
+    let failures = failure_constants();
     let try_construct_doc = doc("`raw` as the wrapper, or the rejection: the \
         type's `try_make`.");
     let raw_fn_doc = doc("The raw value: the type's `raw()`.");
@@ -143,6 +127,7 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
     let (flags, flag_names) =
         crate::zmachinery::rt::render::flags::flag_traits(variant);
     let serde = crate::zmachinery::rt::render::serde::serde_module();
+    let ops = crate::zmachinery::rt::render::ops::ops(variant);
     let base = [
         "Bounded",
         "Construct",
@@ -189,7 +174,11 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
                 which `const` code needs"
         )]
 
-        use crate::Messages;
+        #![allow(
+            clippy::type_complexity,
+            reason = "an operator's output is its level's over its \
+                production's"
+        )]
 
         #(#typekin_doc)*
         pub #konst trait Typekin: Sized {
@@ -197,8 +186,8 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
             type Raw;
             #error_doc
             type Error;
-            #messages_doc
-            const MESSAGES: Messages;
+
+            #failures
 
             #try_construct_doc
             fn try_construct(raw: Self::Raw)
@@ -235,6 +224,8 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
         #flags
 
         #serde
+
+        #ops
 
         /// `source` parsed as the raw value, then validated: the body of a
         /// wrapper's `FromStr`, `None` where either step fails.
@@ -292,7 +283,7 @@ fn map_traits(variant: Variant) -> TokenStream {
         doc("Not implemented under the `checked` profile."),
     ];
     let map_fn_doc = doc("`function` of the raw value, validated: the type's \
-        `map`. Panics with `MESSAGES.map` on an invalid result.");
+        `map`. Panics with `FAILURE_MAP` on an invalid result.");
     return quote! {
         #try_map_doc
         pub #konst trait TryMap: #try_map_bound {
@@ -317,7 +308,7 @@ fn map_traits(variant: Variant) -> TokenStream {
             {
                 return match Self::try_construct(function(self.raw())) {
                     ::core::result::Result::Ok(it) => it,
-                    ::core::result::Result::Err(_) => crate::fail(Self::MESSAGES.map),
+                    ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_MAP),
                 };
             }
         }

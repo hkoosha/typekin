@@ -142,6 +142,65 @@ pub const TOO_MANY: bool = THREE.try_map(const |it| it + 8).is_err();
 "#,
 };
 
+/// `konst = nightly`: operators and friends dispatched through the
+/// runtime's `{Op}Rhs`, `Unary`, and protocol traits in constants.
+pub(crate) const RUNTIME_OPS_CONST: Case = Case {
+    name: "runtime_operators_are_const_under_nightly_konst",
+    source: r#"
+#[typekin::integral(
+    domain = ..=1000,
+    konst = nightly,
+    with = rt,
+    friend = _(u8) -> Math,
+)]
+pub struct Level(u16);
+
+#[typekin::integral(domain = -100..=100, konst = nightly, with = rt)]
+pub struct Offset(i16);
+
+#[typekin::saturating(domain = 10..=90, konst = nightly, with = rt)]
+pub struct Clamp(u8);
+
+#[typekin::integral(
+    domain = 1..=100,
+    profile = checked,
+    konst = nightly,
+    with = rt,
+)]
+pub struct Gauge(u8);
+
+const fn offset(value: i16) -> Offset {
+    return match Offset::try_make(value) {
+        Ok(it) => it,
+        Err(_) => panic!("valid offset rejected"),
+    };
+}
+
+const fn clamp(value: u8) -> Clamp {
+    return match Clamp::try_make(value) {
+        Ok(it) => it,
+        Err(_) => panic!("valid clamp rejected"),
+    };
+}
+
+const fn gauge(value: u8) -> Gauge {
+    return match Gauge::try_make(value) {
+        Ok(it) => it,
+        Err(_) => panic!("valid gauge rejected"),
+    };
+}
+
+pub const SUM: u16 = (Level::of(7_u8) + Level::of(250_u8) + 3_u8).raw();
+pub const CHECKED: bool =
+    (Level::of(250_u8) * 4_u16).checked_add(1_u8).is_none();
+pub const NEGATED: i16 = (-offset(-100)).raw();
+pub const SHIFTED: i16 = (offset(3) << 2).raw();
+pub const SATURATED: u8 = (clamp(80) + clamp(50)).raw();
+
+pub const REPORTED: bool = matches!(gauge(60) + gauge(70), Err(Some(130)));
+"#,
+};
+
 /// `konst = nightly` with `with = nightly`: the float wrapper traits in
 /// constants, `core_float` and the `const` float math, which the runtime
 /// reads from `::core::fNN::math`.
@@ -310,6 +369,7 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
             &RUNTIME_CONST,
             &RUNTIME_PRIMITIVES_CONST,
             &RUNTIME_MAP_CONST,
+            &RUNTIME_OPS_CONST,
             &RUNTIME_INT_CONST,
             &RUNTIME_FLOAT_CONST,
             &RUNTIME_TEXT_CONST,

@@ -159,7 +159,7 @@ fn flag_set(variant: Variant) -> TokenStream {
         from_bits: quote! {
             match Self::try_construct(bits) {
                 ::core::result::Result::Ok(it) => it,
-                ::core::result::Result::Err(_) => crate::fail(Self::MESSAGES.value),
+                ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_VALUE),
             }
         },
         all: quote! { Self::from_bits_retain(Self::ALL) },

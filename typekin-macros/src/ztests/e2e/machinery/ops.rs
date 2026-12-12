@@ -909,3 +909,63 @@ pub const RT_KINDS_OPERATIONS: &[Operation] = &[
         "wrapped_rt_duration_checked_add",
     ),
 ];
+
+/// `with = rt` operators (ADR 0038): the runtime's `{Op}Rhs` per
+/// arithmetic, level, and output equals the hand-written operation and
+/// check at every opt-level.
+pub const RT_OPS_OPERATIONS: &[Operation] = &[
+    Operation::new("rt ops add", "raw_rt_ops_add", "wrapped_rt_ops_add"),
+    Operation::new(
+        "rt ops friend add",
+        "raw_rt_ops_friend_add",
+        "wrapped_rt_ops_friend_add",
+    ),
+    Operation::new(
+        "rt ops checked_mul",
+        "raw_rt_ops_checked_mul",
+        "wrapped_rt_ops_checked_mul",
+    ),
+    Operation::new(
+        "rt ops wrapping sub",
+        "raw_rt_ops_wrapping_sub",
+        "wrapped_rt_ops_wrapping_sub",
+    ),
+    Operation::new(
+        "rt ops sequential add",
+        "raw_rt_ops_sequential_add",
+        "wrapped_rt_ops_sequential_add",
+    ),
+    Operation::new(
+        "rt ops saturating sub",
+        "raw_rt_ops_saturating_sub",
+        "wrapped_rt_ops_saturating_sub",
+    ),
+    Operation::new(
+        "rt ops float add",
+        "raw_rt_ops_float_add",
+        "wrapped_rt_ops_float_add",
+    ),
+    Operation::new(
+        "rt ops produced mul",
+        "raw_rt_ops_produced_mul",
+        "wrapped_rt_ops_produced_mul",
+    ),
+];
+
+/// `Reports` (the `checked` profile): equal at opt-levels 1, s, and z; at 2
+/// and 3 the MIR inliner leaves the runtime's layers in a shape for which
+/// LLVM selects a `cmov` where the hand-written code branches (ADR 0040).
+pub const RT_OPS_REPORTED_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "rt ops reported add",
+        "raw_rt_ops_reported_add",
+        "wrapped_rt_ops_reported_add",
+    ),
+];
+
+/// A shift validated over a signed two-sided domain: at every opt-level
+/// LLVM tests the complement of the range (`v - 101 <= 0xff36`, then
+/// branch to the panic) where the hand-written code tests the range
+/// (`v + 100 >= 201`), in as many instructions.
+pub const RT_OPS_SELECTED_OPERATIONS: &[Operation] =
+    &[Operation::new("rt ops shl", "raw_rt_ops_shl", "wrapped_rt_ops_shl")];

@@ -62,6 +62,7 @@ use crate::zmachinery::zz_friend::{
     ProtocolCapability,
     ProtocolFriend,
     Reporting,
+    RuntimeProtocol,
     TryMakeWith,
     VIA_TARGET,
     any_friend_has,
@@ -369,6 +370,8 @@ pub(crate) enum DurationName {
     MakeTrait,
     /// `Rel`: friends the type compares with.
     RelTrait,
+    /// `Token`: the protocol's seal under `with = rt` (ADR 0038).
+    Token,
     /// `conv_{type}`: the seal's conversion.
     Conversion,
     /// `of`: construction from a `Make` friend.
@@ -428,6 +431,7 @@ impl NameKey for DurationName {
             Self::MakeTrait => Capability::Make.name().to_string(),
             Self::RelTrait => Capability::Rel.name().to_string(),
             Self::Conversion => format!("conv_{snake}"),
+            Self::Token => "Token".to_string(),
             Self::OfFn => "of".to_string(),
             Self::TryOfFn => "try_of".to_string(),
             Self::CountFn => "count".to_string(),
@@ -1483,6 +1487,7 @@ impl DurationMaker {
                 error: Some(error),
             }),
             konst: self.cfg.konst_trait(),
+            runtime: self.runtime(),
         });
         let of = self.make_of();
         let comparisons = self.make_rel();
@@ -1545,11 +1550,20 @@ impl DurationMaker {
         let ty = &self.ty;
         let is_konst = self.cfg.konst_trait();
         let konst = Konst::konst(is_konst);
-        let make = self.names.get(DurationName::MakeTrait);
+        let (make, try_make) = match self.runtime() {
+            Some(runtime) => {
+                (runtime.path("Make", ty), runtime.path("TryMake", ty))
+            }
+            None => {
+                let make = self.names.get(DurationName::MakeTrait);
+                (quote! { #make }, quote! { #make })
+            }
+        };
         let of = self.names.get(DurationName::OfFn);
         let try_of = self.names.get(DurationName::TryOfFn);
         let (_, error) = self.errors();
-        let bound = Konst::bound(is_konst, quote! { #make });
+        let bound = Konst::bound(is_konst, make.clone());
+        let try_bound = Konst::bound(is_konst, try_make.clone());
         let FnAttrs {
             must_use,
             track_caller,
@@ -1579,12 +1593,23 @@ impl DurationMaker {
                     it: T,
                 ) -> ::core::result::Result<Self, #error>
                 where
-                    T: #bound,
+                    T: #try_bound,
                 {
-                    return <T as #make>::try_make(it);
+                    return <T as #try_make>::try_make(it);
                 }
             }
         };
+    }
+
+    /// The protocol under `with = rt`: the runtime's traits under the
+    /// item's token (ADR 0038).
+    fn runtime(&self) -> Option<RuntimeProtocol> {
+        return self.cfg.rt.clone().map(|rt| {
+            return RuntimeProtocol {
+                rt,
+                token: self.names.get(DurationName::Token),
+            };
+        });
     }
 
     /// `PartialEq<R>` and `PartialOrd<R>` for every `Rel` friend `R`, by
@@ -1592,8 +1617,15 @@ impl DurationMaker {
     /// each `Duration` friend.
     fn make_rel(&self) -> TokenStream {
         let ty = &self.ty;
-        let seal = self.names.get(DurationName::SealTrait);
-        let conversion = self.names.get(DurationName::Conversion);
+        let (seal, conversion) = match self.runtime() {
+            Some(runtime) => {
+                (runtime.path("Seal", ty), format_ident!("conversion"))
+            }
+            None => {
+                let seal = self.names.get(DurationName::SealTrait);
+                (quote! { #seal }, self.names.get(DurationName::Conversion))
+            }
+        };
         let friends = self
             .cfg
             .friends

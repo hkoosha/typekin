@@ -78,7 +78,7 @@ fn main() {
 
     assert_eq!(http.raw(), 80);
     assert!(rejected.is_none());
-    assert_eq!(Port::MESSAGES.value, "Port: value not in 1..=1023");
+    assert_eq!(Port::FAILURE_VALUE, "Port: value not in 1..=1023");
     assert_eq!(retry_once_more(retries).map(Retries::raw), Some(10));
     assert!(retry_once_more(retries.map(|raw| raw + 1)).is_none());
     assert_eq!(count.count_ones(), 2);

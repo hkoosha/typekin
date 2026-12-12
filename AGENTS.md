@@ -94,16 +94,18 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `src/zmachinery/zz_hex_bytes.rs` (the hex codec of `bytes`), and `src/zmachinery/zz_methods_bitflag.rs` (the value
   type's methods, the flag text grammar, and the iterators) serve their families and the runtime's `UnitDuration`,
   `HexBytes`, and `FlagSet` and `rt::flags` the way `src/text/methods.rs` serves text and the runtime's text traits.
-- `src/zmachinery/rt/`: the runtime of `with = rt` (ADR 0038). `base.rs` holds its path (`Rt`), the failure kinds its
-  `Messages` holds (`RUNTIME_FAILURES`), the base trait impl every family shares (`BaseParts`), and the published domain
-  constants (`DomainConsts`) that the inherent `MIN`, `MAX`, and `DOMAIN` and the runtime's `Bounded` are both written
-  from; `rows.rs` places each forward row in one primitive trait and its wrapper trait (`ROW_TRAITS`); `engines.rs`
-  names the proof engines' items in the runtime and emits an `rt` target's imports of them. `render/`, test-only,
-  renders `typekin-rt/src/zz_gen_*.rs` from typekin's tables and files: `traits.rs` (the messages and the trait
-  modules), `num.rs` (the primitive layer `typekin::rt::num`), `wrap.rs` (the wrapper traits: `CoreInt`, …,
-  `TryIntoPrim`, `Counter`, `Text`, `TextString`, `TextEdit`), `engines.rs` (`rt::within`, `rt::rescale`), `flags.rs`
-  (`FlagEnum`, `FlagSet`, `rt::flags`), and `serde.rs` (`rt::serde`); the unit test `src/ztests/unit/t_rt_gen.rs` fails
-  when they are stale, and `just rt-gen` rewrites them. Never edit the generated modules by hand.
+- `src/zmachinery/rt/`: the runtime of `with = rt` (ADR 0038). `base.rs` holds its path (`Rt`), the failure kinds whose
+  `FAILURE_*` constants `Typekin` holds (`RUNTIME_FAILURES`), the base trait impl every family shares (`BaseParts`), and
+  the published domain constants (`DomainConsts`) that the inherent `MIN`, `MAX`, and `DOMAIN` and the runtime's
+  `Bounded` are both written from; `rows.rs` places each forward row in one primitive trait and its wrapper trait
+  (`ROW_TRAITS`); `engines.rs` names the proof engines' items in the runtime and emits an `rt` target's imports of them.
+  `render/`, test-only, renders `typekin-rt/src/zz_gen_*.rs` from typekin's tables and files: `traits.rs` (the trait
+  modules and the `FAILURE_*` constants), `ops.rs` (the friend protocol traits, the operator aspects, `{Op}Rhs` and
+  `{Op}Slot`, `Unary`, and `Shift`), `num.rs` (the primitive layer `typekin::rt::num`), `wrap.rs` (the wrapper traits:
+  `CoreInt`, …, `TryIntoPrim`, `Counter`, `Text`, `TextString`, `TextEdit`), `engines.rs` (`rt::within`, `rt::rescale`),
+  `flags.rs` (`FlagEnum`, `FlagSet`, `rt::flags`), and `serde.rs` (`rt::serde`); the unit test
+  `src/ztests/unit/t_rt_gen.rs` fails when they are stale, and `just rt-gen` rewrites them. Never edit the generated
+  modules by hand.
 - `src/domain/`: the `domain` expression language. `syntax.rs` holds its grammar, syntax, and parser; `int.rs` probes
   zero, types, folds per pointer width, normalizes, evaluates, and emits integer domains; `float.rs` types, normalizes,
   probes, and emits float domains; `closure.rs` proves operations closed over integer interval domains (closure proofs);
@@ -175,14 +177,15 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   points, float, text, packed, duration, bytes, and the bitflag root, which forwards them) and rejected in
   `integral = [..]`. Every runtime panic is the static part alone, never formatted and never carrying the value; code
   typekin emits writes it with `zz_lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which
-  keeps a formatting argument in the code. Code in `typekin-rt` panics with `rt::fail(Self::MESSAGES.kind)`, an
-  `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the call site holds no `Display`
-  (ADR 0038). Context is only appended after `:` (`Messages::head`): the value, then a text callback's reason. The
-  error's `Display` and typekin's Serde rejection append it, and the literal macro appends the literal's tokens
-  (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never contain `'`, `"`, or a backtick (text set
-  members excepted); a `noun` or `message` holding one is rejected at the key. Proof failures at const evaluation
-  (`Within`, packed fit and `non_zero`) follow the same format (`Byte not within Positive: value not in 1..: 0`).
-  Typekin's internal invariant messages (`typekin … violated`) stay as they are.
+  keeps a formatting argument in the code. Code in `typekin-rt` panics with `rt::fail(Self::FAILURE_VALUE)` (and the
+  other `FAILURE_*` constants), an `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and
+  the call site holds no `Display` (ADR 0038). Context is only appended after `:` (`Messages::head`): the value, then a
+  text callback's reason. The error's `Display` and typekin's Serde rejection append it, and the literal macro appends
+  the literal's tokens (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never contain `'`, `"`, or
+  a backtick (text set members excepted); a `noun` or `message` holding one is rejected at the key. Proof failures at
+  const evaluation (`Within`, packed fit and `non_zero`) follow the same format
+  (`Byte not within Positive: value not in 1..: 0`). Typekin's internal invariant messages (`typekin … violated`) stay
+  as they are.
 - `error = ()` is the default. `error = Name` (integral, float, the fixed-profile entry points, `text`, `packed`,
   `duration`, `bytes`, bitflag's `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where there is
   validation and `Arithmetic` under `checked` (variants follow the configuration), replacing `Raw` in `try_make`,
@@ -419,9 +422,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   impl. Generic wrappers (a derive would bound the parameters), a bitflag value type the user declares, and `Wrapping`
   storage under a const `==` (`Wrapping`'s `PartialEq` is not const) keep comparing with themselves as a `Rel` friend.
 - Text recognizes `Make` and `typekin` `Make` friends; it always compares with itself, so a `Rel` friend is an error,
-  and so is a friend without capabilities. Its `TextMake` trait has `make_text` (for `of`, panicking) and
-  `try_make_text` (for `try_of`, `try_make`'s error). Bitflag's root friend protocol controls enum-left operations; its
-  nested integral friends control value operations and use integral capabilities, `Within` included.
+  and so is a friend without capabilities. Its `TextMake` trait (under `rt`, the runtime's `Make` and `TryMake`) has
+  `make_text` (for `of`, panicking) and `try_make_text` (for `try_of`, `try_make`'s error). Bitflag's root friend
+  protocol controls enum-left operations; its nested integral friends control value operations and use integral
+  capabilities, `Within` included.
 - Float friends: `Math` implies `Make` only; `Bit`, `Within`, and `Rescale` are rejected. Primitive friends convert with
   `as`, so `Make` may round, while `Rel` and `Math` need a lossless source.
 - Same-type integral arithmetic and bitwise operations are controlled by `self_math` and `self_bit`, not by declaring
@@ -645,9 +649,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   forwarded to the value type); `rt_path` without `with = rt` is an error. Without the flag the expansion stays
   self-sufficient. The runtime is never a required dependency: no design may make generated code, a proof, or a consumer
   need `typekin-rt` without `with = rt`.
-- The base trait `Typekin` (`Raw`, `Error`, `MESSAGES`, `try_construct`, `raw`) mirrors `try_make` and `raw`;
-  `Construct` exists only where `make` does. Impls write their bodies from the storage (the shared `try_make_body` and
-  `make_body`), never by calling the public functions. `make`, `of`, `try_make`, and `raw` stay inherent `const fn`s.
+- The base trait `Typekin` (`Raw`, `Error`, the `FAILURE_*` message constants, `try_construct`, `raw`) mirrors
+  `try_make` and `raw`; `Construct` exists only where `make` does. Impls write their bodies from the storage (the shared
+  `try_make_body` and `make_body`), never by calling the public functions. `make`, `of`, `try_make`, and `raw` stay
+  inherent `const fn`s.
 - Everything the runtime needs from a type is a public, documented trait item: never `#[doc(hidden)]` or a name that
   pretends to be internal.
 - `konst_rt` (nightly-only, on under `konst = nightly`) emits `const impl`; the runtime declares `const trait`s under
@@ -657,9 +662,23 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Under `rt`, a moved function's inherent form is not emitted; its runtime trait (`TryMap`, `Map`, `CoreInt` and the
   other wrapper row traits of `rt::rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead, with an empty
   impl unless a body depends on the domain (a closed row, a lossless target, a `successor_closed` counter overrides with
-  its inline body). The runtime builds only through `try_construct` and panics only through
-  `rt::fail(Self::MESSAGES.kind)`, so what it cannot express stays inline: the forwards and counter under `checked`
-  (`Cfg::rt_forwards`, `rt_counter`).
+  its inline body). The runtime builds only through `try_construct` and panics only through `rt::fail(Self::FAILURE_*)`,
+  so what it cannot express stays inline: the forwards and counter under `checked` (`Cfg::rt_forwards`, `rt_counter`).
+- Under `rt`, the friend protocol is the runtime's (`Seal`, `TryMake`, `Make`, `Math`, `Bit`, `Rel`, `Within`,
+  `Rescale`), each `<W, Token>` with the item's `Token`, a `pub` zero-sized type in its `const _` scope that nothing
+  outside can name (a bitflag root has its own, `FlagToken`): the expansion declares no protocol trait, implements the
+  runtime's for each friend (empty `TryMake`/`Make` unless construction differs: a `typekin` friend's implied checks, a
+  text friend's `make` message), and `of`/`try_of` bound on `rt::Make`/`rt::TryMake` (integral, float, bitflag values,
+  text, duration).
+- Under `rt`, operators dispatch through the runtime: the wrapper implements `Aspects` (`Arith`: `Primitive`,
+  `Wrapping`, `Sequential`, `Saturating`, `Float`; `Level`: `Panics` or `Reports` with `Reported`; `Produce`:
+  `Validated`, `RawResult`, or a generated `Producer`) and `Saturation`, and each slot is an empty `{Op}Slot<R, Token>`
+  marker, whose one runtime impl of `{Op}Rhs<R, Token>` holds the body; `Unary<Token>` and `Shift<Token>` take the unary
+  operators and shifts. A slot whose body the domain decides (`_proven`, `check_free`, U3) overrides `{Op}Rhs` with the
+  inline body, once per declared friend type, never over a parameter (it would overlap the runtime's impl, E0119); a
+  domain-decided unary or shift keeps its inline impl. Saturating slots are always markers, and a `saturating` type
+  under `checked` keeps its operators inline. The `core::ops` impls, their assignments, and the inherent `checked_{op}`
+  stay generated and forward in one call; the `asm_case_rt_ops.rs` assembly case pins their cost.
 - The `Within` check and the `Rescale` map exist once in the runtime (`rt::within`, `rt::rescale`, rendered from the
   same files typekin compiles and emits inline); an `rt` target imports them under the emitted names, so keep those
   files the single source of both.
@@ -678,7 +697,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   and never a `const impl`.
 - A bitflag enum implements `FlagEnum` (its `name`, `items`, `from_name`, and `raw`, moved from its inherent functions)
   and its value type `FlagSet`, with the text grammar and iterators in `rt::flags`; the value type is then declared with
-  the enum's visibility. The variant constants, operators, friend protocol, and literal macro stay generated.
+  the enum's visibility. The variant constants, the root's `core::ops` impls, and the literal macro stay generated; the
+  root's friend protocol is the runtime's, under its own token.
 - A packed record's integral core implements `Typekin` (`Cfg::embed_rt` forwards `rt` into an embedded integral, as for
   bitflag); everything packed-specific stays generated.
 - With `serde`, the Serde impls of an `rt` type forward to `rt::serde` (the runtime's `serde` feature, `rt_serde`, which

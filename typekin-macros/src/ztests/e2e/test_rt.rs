@@ -80,23 +80,27 @@ mod messages {
 
     #[test]
     fn messages_hold_the_type_literals() {
-        let this = messages::<Port>();
-        assert_eq!(this.value, "Port: value not in 1..=1023");
-        assert_eq!(this.result, "Port: operation result not in 1..=1023");
-        assert_eq!(this.map, "Port: map result not in 1..=1023");
-        assert_eq!(this.overflow, "Port: arithmetic overflow");
+        assert_eq!(failure_value::<Port>(), "Port: value not in 1..=1023");
+        assert_eq!(
+            failure_result::<Port>(),
+            "Port: operation result not in 1..=1023"
+        );
+        assert_eq!(failure_map::<Port>(), "Port: map result not in 1..=1023");
+        assert_eq!(failure_overflow::<Port>(), "Port: arithmetic overflow");
     }
 
     #[test]
     fn messages_follow_the_noun() {
-        let this = messages::<RetryLimit>();
-        assert_eq!(this.value, "retry limit not in 1..=10");
-        assert_eq!(this.result, "retry limit: operation result not in 1..=10");
+        assert_eq!(failure_value::<RetryLimit>(), "retry limit not in 1..=10");
+        assert_eq!(
+            failure_result::<RetryLimit>(),
+            "retry limit: operation result not in 1..=10"
+        );
     }
 
     #[test]
     fn messages_are_constants() {
-        const VALUE: &str = Port::MESSAGES.value;
+        const VALUE: &str = Port::FAILURE_VALUE;
         assert_eq!(VALUE, "Port: value not in 1..=1023");
     }
 }

@@ -32,7 +32,3 @@ pub(crate) fn appended<T: TextEdit>(
 ) -> Result<T, T::Error> {
     return it.try_push_str(text);
 }
-
-pub(crate) fn messages<T: Typekin>() -> typekin::rt::Messages {
-    return T::MESSAGES;
-}

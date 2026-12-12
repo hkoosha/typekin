@@ -653,6 +653,8 @@ impl Parse for Cfg {
 pub(crate) enum TextName {
     /// `TextMake`: the friend protocol's trait.
     MakeTrait,
+    /// `Token`: the friend protocol's seal under `with = rt` (ADR 0038).
+    Token,
     /// `EMPTY`: the empty text a consumed `#[derive(Default)]` builds.
     EmptyConst,
     /// A forward: its form and the method it forwards to.
@@ -704,6 +706,7 @@ impl NameKey for TextName {
     ) -> String {
         return match self {
             Self::MakeTrait => "TextMake".to_string(),
+            Self::Token => "Token".to_string(),
             Self::EmptyConst => "EMPTY".to_string(),
             Self::Fn(form, function) => {
                 format!("{}{}", form.prefix(), function.name())

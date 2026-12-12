@@ -34,6 +34,7 @@ use crate::zmachinery::rt::base::BaseParts;
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
+    RuntimeProtocol,
 };
 use crate::zmachinery::zz_hide::Envelope;
 use crate::zmachinery::zz_lib as zz;
@@ -1444,8 +1445,6 @@ impl TextMaker {
         let ty = &self.ty;
         let is_konst = self.is_friendship_konst();
         let konst = Konst::konst(is_konst);
-        let seal = self.names.get(TextName::MakeTrait);
-        let bound = Konst::bound(is_konst, quote! { #seal });
         let FnAttrs {
             must_use,
             track_caller,
@@ -1460,14 +1459,38 @@ impl TextMaker {
         let owners = self.typekin_owner_checks();
         let owner_into = self.make_owner_into();
         let error = &self.error;
+        let (declaration, make, try_make, made, tried) = match self.runtime() {
+            Some(runtime) => {
+                let make = runtime.path("Make", ty);
+                let try_make = runtime.path("TryMake", ty);
+                let made = quote! { <T as #make>::make(value) };
+                let tried = quote! { <T as #try_make>::try_make(value) };
+                (runtime.declaration(), make, try_make, made, tried)
+            }
+            None => {
+                let seal = self.names.get(TextName::MakeTrait);
+                let declaration = quote! {
+                    #konst trait #seal {
+                        fn make_text(self) -> #ty;
+                        fn try_make_text(
+                            self,
+                        ) -> ::core::result::Result<#ty, #error>;
+                    }
+                };
+                (
+                    declaration,
+                    quote! { #seal },
+                    quote! { #seal },
+                    quote! { #seal::make_text(value) },
+                    quote! { #seal::try_make_text(value) },
+                )
+            }
+        };
+        let bound = Konst::bound(is_konst, make);
+        let try_bound = Konst::bound(is_konst, try_make);
 
         return quote! {
-            #konst trait #seal {
-                fn make_text(self) -> #ty;
-                fn try_make_text(
-                    self,
-                ) -> ::core::result::Result<#ty, #error>;
-            }
+            #declaration
 
             #implied
 
@@ -1486,7 +1509,7 @@ impl TextMaker {
                 where
                     T: #bound,
                 {
-                    return #seal::make_text(value);
+                    return #made;
                 }
 
                 #[allow(private_bounds)]
@@ -1495,12 +1518,23 @@ impl TextMaker {
                     value: T,
                 ) -> ::core::result::Result<Self, #error>
                 where
-                    T: #bound,
+                    T: #try_bound,
                 {
-                    return #seal::try_make_text(value);
+                    return #tried;
                 }
             }
         };
+    }
+
+    /// The friend protocol under `with = rt`: the runtime's traits under
+    /// the item's token (ADR 0038).
+    fn runtime(&self) -> Option<RuntimeProtocol> {
+        return self.cfg.rt.clone().map(|rt| {
+            return RuntimeProtocol {
+                rt,
+                token: self.names.get(TextName::Token),
+            };
+        });
     }
 
     /// For a text that borrows for `'static`, one `const _` item per
@@ -1772,27 +1806,68 @@ impl TextMaker {
         let ty = &self.ty;
         let error = &self.error;
         let konst = Konst::konst(self.is_friendship_konst());
-        let seal = self.names.get(TextName::MakeTrait);
         let friend_ty = self.friend_type(friend);
         let (value, implied) = self.friend_value(friend);
         let make = self.make_friend_body(&value, implied.as_ref());
         let try_make = self.try_make_friend_body(&value, implied.as_ref());
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.validation_panics(), Output::Unmarked);
+        let Some(runtime) = self.runtime()
+        else {
+            let seal = self.names.get(TextName::MakeTrait);
+            return quote! {
+                #konst impl #seal for #friend_ty {
+                    #[inline(always)]
+                    #track_caller
+                    fn make_text(self) -> #ty {
+                        #make
+                    }
 
-        return quote! {
-            #konst impl #seal for #friend_ty {
-                #[inline(always)]
-                #track_caller
-                fn make_text(self) -> #ty {
-                    #make
+                    #[inline(always)]
+                    fn try_make_text(
+                        self,
+                    ) -> ::core::result::Result<#ty, #error> {
+                        #try_make
+                    }
                 }
-
+            };
+        };
+        // The runtime's `try_make` is `try_make` over the friend's owner;
+        // a `typekin` friend's skips what its source implies. Its `make`
+        // keeps the friend's own message.
+        let raw = &self.raw;
+        let (seal, try_make_trait, make_trait) = (
+            runtime.path("Seal", ty),
+            runtime.path("TryMake", ty),
+            runtime.path("Make", ty),
+        );
+        let try_make = implied.is_some().then(|| {
+            return quote! {
                 #[inline(always)]
-                fn try_make_text(
+                fn try_make(
                     self,
                 ) -> ::core::result::Result<#ty, #error> {
                     #try_make
+                }
+            };
+        });
+        return quote! {
+            #konst impl #seal for #friend_ty {
+                #[inline(always)]
+                fn conversion(self) -> #raw {
+                    return #value;
+                }
+            }
+
+            #konst impl #try_make_trait for #friend_ty {
+                #try_make
+            }
+
+            #konst impl #make_trait for #friend_ty {
+                #[inline(always)]
+                #track_caller
+                fn make(self) -> #ty {
+                    #make
                 }
             }
         };

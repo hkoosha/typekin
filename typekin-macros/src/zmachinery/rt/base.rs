@@ -24,53 +24,53 @@ use crate::zmachinery::zz_values::{
     pointer_width_cfg,
 };
 
-/// One field of the runtime's `Messages`: the failure kind whose literal it
-/// holds, its name, and its documentation.
+/// One of the base trait's failure constants: the failure kind whose literal
+/// it holds, its name, and its documentation.
 pub(crate) struct RuntimeFailure {
     pub(crate) failure: Failure,
-    pub(crate) field: &'static str,
+    pub(crate) name: &'static str,
     /// Read by the generator alone (`rt::render`).
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) doc: &'static str,
 }
 
-/// The failure kinds runtime code panics with, in the order of the
-/// runtime's `Messages` fields: the generator writes the struct from this
-/// table and every `MESSAGES` constant fills it from the same rows.
+/// The failure kinds runtime code panics with, each a `&'static str`
+/// constant of the base trait (ADR 0038): the generator declares them from
+/// this table and every impl defines them from the same rows.
 pub(crate) const RUNTIME_FAILURES: &[RuntimeFailure] = &[
     RuntimeFailure {
         failure: Failure::Value,
-        field: "value",
+        name: "FAILURE_VALUE",
         doc: "Validation rejected a raw value on ingress: \
             `Port: value not in 1..=1023`.",
     },
     RuntimeFailure {
         failure: Failure::Result,
-        field: "result",
+        name: "FAILURE_RESULT",
         doc: "Validation rejected the result of a named operation: \
             `Port: operation result not in 1..=1023`.",
     },
     RuntimeFailure {
         failure: Failure::Map,
-        field: "map",
+        name: "FAILURE_MAP",
         doc: "Validation rejected `map`'s value: \
             `Port: map result not in 1..=1023`.",
     },
     RuntimeFailure {
         failure: Failure::Overflow,
-        field: "overflow",
+        name: "FAILURE_OVERFLOW",
         doc: "Checked arithmetic overflowed (`next`): \
             `Ticket: arithmetic overflow`.",
     },
     RuntimeFailure {
         failure: Failure::Syntax,
-        field: "syntax",
+        name: "FAILURE_SYNTAX",
         doc: "A text did not have the type's form (Serde of `bytes`): \
             `DeviceUid: text not 24 hex digits`.",
     },
     RuntimeFailure {
         failure: Failure::HexDigit,
-        field: "hex_digit",
+        name: "FAILURE_HEX_DIGIT",
         doc: "A character was no hex digit (Serde of `bytes`): \
             `DeviceUid: character not a hex digit`.",
     },
@@ -249,22 +249,16 @@ impl Rt {
         return quote! { #path::#name };
     }
 
-    /// The `MESSAGES` constant: one literal per `RUNTIME_FAILURES` row.
-    fn messages(
-        &self,
-        messages: &Messages,
-    ) -> TokenStream {
-        let ty = self.item("Messages");
-        let fields = RUNTIME_FAILURES.iter().map(|row| {
-            let field = format_ident!("{}", row.field);
-            let literal = messages.panic(row.failure);
-            return quote! { #field: #literal };
-        });
-        return quote! {
-            const MESSAGES: #ty = #ty {
-                #(#fields,)*
-            };
-        };
+    /// The failure constants: one literal per `RUNTIME_FAILURES` row.
+    fn failures(messages: &Messages) -> TokenStream {
+        return RUNTIME_FAILURES
+            .iter()
+            .map(|row| {
+                let name = format_ident!("{}", row.name);
+                let literal = messages.panic(row.failure);
+                return quote! { const #name: &'static str = #literal; };
+            })
+            .collect();
     }
 
     /// The items of the base trait's impl (`Typekin`), inside the family's
@@ -280,7 +274,7 @@ impl Rt {
             try_construct: (track_caller, try_construct),
             raw_body,
         } = parts;
-        let messages = self.messages(messages);
+        let messages = Self::failures(messages);
         return quote! {
             type Raw = #raw;
             type Error = #error;

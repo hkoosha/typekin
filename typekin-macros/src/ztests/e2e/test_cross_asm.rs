@@ -329,6 +329,17 @@ mod aarch64 {
             RT_KINDS_OPERATIONS,
         );
     }
+
+    #[test]
+    fn optimized_rt_ops_aarch64_level3() {
+        assert_cross(
+            &RT_OPS,
+            AARCH64,
+            OptLevel::O3,
+            Expect::Match,
+            RT_OPS_OPERATIONS,
+        );
+    }
 }
 
 #[cfg(test)]

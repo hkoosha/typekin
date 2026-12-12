@@ -15,7 +15,6 @@ mod tests {
     use crate::zmachinery::rt::render::num::num;
     use crate::zmachinery::rt::render::traits::{
         Variant,
-        messages,
         traits,
     };
     use crate::zmachinery::rt::rows::ROW_TRAITS;
@@ -189,11 +188,6 @@ mod tests {
             checked_in.chars().skip(same).take(60).collect::<String>(),
             generated.chars().skip(same).take(60).collect::<String>(),
         );
-    }
-
-    #[test]
-    fn runtime_messages_are_current() {
-        assert_current("zz_gen_messages.rs", messages());
     }
 
     #[test]

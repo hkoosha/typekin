@@ -262,6 +262,11 @@ pub(crate) enum IntegralName {
     /// `{Op}Rhs`: the trait a binary operator dispatches its right-hand
     /// sides through.
     RhsTrait(Op),
+    /// `Token`: the zero-sized seal of the runtime's protocol and operators
+    /// (`with = rt`, ADR 0038).
+    Token,
+    /// `Producer`: the runtime's `Produce` of a `produce` callback.
+    Producer,
     /// `conv_{snake}`: the seal's conversion.
     Conversion,
     /// `make`: the value-type constructor `fn_make` generates.
@@ -387,6 +392,8 @@ impl NameKey for IntegralName {
             Self::RhsTrait(operator) => {
                 format!("{}Rhs", operator.spec().trait_name)
             }
+            Self::Token => "Token".to_string(),
+            Self::Producer => "Producer".to_string(),
             Self::Conversion => {
                 format!("conv_{}", snake_case_of(&owner.to_string()))
             }
@@ -460,7 +467,9 @@ impl NameKey for IntegralName {
     fn avoids_generics(self) -> bool {
         return matches!(
             self,
-            Self::SealTrait
+            Self::Token
+                | Self::Producer
+                | Self::SealTrait
                 | Self::MakeTrait
                 | Self::MathTrait
                 | Self::BitTrait

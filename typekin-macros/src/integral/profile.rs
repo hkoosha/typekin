@@ -59,6 +59,52 @@ impl Arithmetic {
     }
 }
 
+/// One of the runtime's arithmetic types (ADR 0038): the operators of an
+/// `rt` wrapper compute as the one its `Aspects::Arith` names.
+pub(crate) struct RuntimeArith {
+    pub(crate) name: &'static str,
+    /// The arithmetic it computes as; `None` for floats, whose one
+    /// arithmetic is the operator itself.
+    pub(crate) arithmetic: Option<Arithmetic>,
+}
+
+/// The runtime's arithmetic types. Both wrapping arithmetics are
+/// `Wrapping`: the runtime reads `raw()` and never sees `Wrapping` storage.
+pub(crate) const RUNTIME_ARITHS: &[RuntimeArith] = &[
+    RuntimeArith {
+        name: "Primitive",
+        arithmetic: Some(Arithmetic::Primitive),
+    },
+    RuntimeArith {
+        name: "Wrapping",
+        arithmetic: Some(Arithmetic::PrimitiveWrapping),
+    },
+    RuntimeArith {
+        name: "Sequential",
+        arithmetic: Some(Arithmetic::Checked),
+    },
+    RuntimeArith {
+        name: "Saturating",
+        arithmetic: Some(Arithmetic::Saturating),
+    },
+    RuntimeArith {
+        name: "Float",
+        arithmetic: None,
+    },
+];
+
+impl RuntimeArith {
+    /// The runtime type of an integer's `arithmetic`, or of a float's
+    /// (`None`).
+    pub(crate) fn of(arithmetic: Option<Arithmetic>) -> &'static Self {
+        let arithmetic = arithmetic.map(Arithmetic::konst);
+        return RUNTIME_ARITHS
+            .iter()
+            .find(|it| it.arithmetic == arithmetic)
+            .expect("every arithmetic has a runtime type");
+    }
+}
+
 /// What a profile is: one row of [`PROFILES`] per [`ProfileKind`].
 pub(crate) struct ProfileSpec {
     kind: ProfileKind,

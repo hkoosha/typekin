@@ -33,7 +33,7 @@ mod base {
     #[test]
     fn value_message_is_the_record_s() {
         assert_eq!(
-            Frame::MESSAGES.value,
+            Frame::FAILURE_VALUE,
             "Frame: value has unclaimed bits set or an invalid field"
         );
     }

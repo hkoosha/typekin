@@ -29,6 +29,7 @@ pub(crate) fn sum<T: UnitDuration>(
     return lhs.checked_add(rhs);
 }
 
-pub(crate) fn messages<T: Typekin>() -> typekin::rt::Messages {
-    return T::MESSAGES;
+/// The value message, read through the base trait.
+pub(crate) fn failure_value<T: Typekin>() -> &'static str {
+    return T::FAILURE_VALUE;
 }

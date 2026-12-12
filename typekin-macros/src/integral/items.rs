@@ -283,15 +283,10 @@ impl Maker {
         panics: bool,
     ) -> TokenStream {
         let ty = &self.ctx.ty;
-        let arguments = &self.ctx.arguments;
         let is_konst = self.konst_of();
         let konst = Konst::konst(is_konst);
-        let what = self
-            .ctx
-            .friends
-            .of(capability)
-            .expect("integral capabilities have protocol traits");
-        let bound = Konst::bound(is_konst, quote! { #what #arguments });
+        let what = self.ctx.friends.bound(capability);
+        let bound = Konst::bound(is_konst, what.clone());
         let parameter = self.target.fresh_ident("T");
         let FnAttrs {
             must_use,
@@ -310,7 +305,7 @@ impl Maker {
             where
                 #parameter: #bound,
             {
-                return <#parameter as #what #arguments>::make(it);
+                return <#parameter as #what>::make(it);
             }
         };
     }
@@ -321,15 +316,10 @@ impl Maker {
     fn fn_conv_try_of(&self) -> TokenStream {
         let ty = &self.ctx.ty;
         let rejection = self.rejection();
-        let arguments = &self.ctx.arguments;
         let is_konst = self.konst_of();
         let konst = Konst::konst(is_konst);
-        let what = self
-            .ctx
-            .friends
-            .of(Capability::Make)
-            .expect("integral capabilities have protocol traits");
-        let bound = Konst::bound(is_konst, quote! { #what #arguments });
+        let what = self.ctx.friends.try_bound();
+        let bound = Konst::bound(is_konst, what.clone());
         let parameter = self.target.fresh_ident("T");
         let fn_try_of = self.ctx.names.get(IntegralName::TryOfFn);
         let FnAttrs { track_caller, .. } =
@@ -344,7 +334,7 @@ impl Maker {
             where
                 #parameter: #bound,
             {
-                return <#parameter as #what #arguments>::try_make(it);
+                return <#parameter as #what>::try_make(it);
             }
         };
     }
@@ -1085,6 +1075,34 @@ impl Maker {
             return value;
         };
         return self.clamped_into(hulls, value);
+    }
+
+    /// The runtime's `Saturation` constants (ADR 0038): the hull the
+    /// saturating arithmetic clamps into, `FLOOR` and `CEILING` at each
+    /// pointer width, as `clamped_to_domain` clamps; the raw type's ends
+    /// without a domain.
+    pub(crate) fn saturation_consts(&self) -> TokenStream {
+        let el = &self.el;
+        let Some(hulls) = &self.saturation
+        else {
+            return quote! {
+                const FLOOR: #el = #el::MIN;
+                const CEILING: #el = #el::MAX;
+            };
+        };
+        return by_width_grouped(self.hull_ends(hulls))
+            .into_iter()
+            .map(|(cfg, (lo, hi))| {
+                let lo = self.extreme_tokens(lo);
+                let hi = self.extreme_tokens(hi);
+                return quote! {
+                    #cfg
+                    const FLOOR: #el = #lo;
+                    #cfg
+                    const CEILING: #el = #hi;
+                };
+            })
+            .collect();
     }
 
     /// `value` clamped into `hulls`, the domain's hull at each pointer

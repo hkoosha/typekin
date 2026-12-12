@@ -1,6 +1,5 @@
 use typekin::rt::{
     Construct,
-    Messages,
     Typekin,
 };
 
@@ -59,6 +58,22 @@ pub(crate) fn construct<T: Construct>(raw: T::Raw) -> T {
     return T::construct(raw);
 }
 
-pub(crate) fn messages<T: Typekin>() -> Messages {
-    return T::MESSAGES;
+/// The value message, read through the base trait.
+pub(crate) fn failure_value<T: Typekin>() -> &'static str {
+    return T::FAILURE_VALUE;
+}
+
+/// The operation result message, read through the base trait.
+pub(crate) fn failure_result<T: Typekin>() -> &'static str {
+    return T::FAILURE_RESULT;
+}
+
+/// The `map` message, read through the base trait.
+pub(crate) fn failure_map<T: Typekin>() -> &'static str {
+    return T::FAILURE_MAP;
+}
+
+/// The overflow message, read through the base trait.
+pub(crate) fn failure_overflow<T: Typekin>() -> &'static str {
+    return T::FAILURE_OVERFLOW;
 }

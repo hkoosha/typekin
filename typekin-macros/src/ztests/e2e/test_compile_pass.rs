@@ -45,6 +45,11 @@ mod tests {
     }
 
     #[test]
+    fn runtime_operators_are_const_under_nightly_konst() {
+        assert_compiles(&LITERAL, &RUNTIME_OPS_CONST);
+    }
+
+    #[test]
     fn runtime_integer_traits_are_const_under_nightly_konst() {
         assert_compiles(&LITERAL, &RUNTIME_INT_CONST);
     }

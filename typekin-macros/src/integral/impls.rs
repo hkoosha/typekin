@@ -39,6 +39,7 @@ use crate::zmachinery::zz_lib::{
     FnAttrs,
     Konst,
     Konsts,
+    Named as _,
     OnInvalid,
     Output,
 };
@@ -1024,7 +1025,21 @@ impl Maker {
         let value_ty =
             self.output_of(slot, false, false, Translation::Pass).ty();
         let raw_fn = &self.ctx.raw_fn;
-        let result = self.checked_result(slot, &body, false);
+        let result = match self.rt_per_wrapper(operator, slot) {
+            Some(dispatch) => {
+                let checked = format_ident!("{}", operator.checked.name());
+                let amount =
+                    (operator.kind == OpKind::Shift).then(|| quote! { rhs });
+                quote! { return #dispatch::#checked(self, #amount); }
+            }
+            None => {
+                let result = self.checked_result(slot, &body, false);
+                quote! {
+                    let lhs = #raw_fn(self);
+                    #result
+                }
+            }
+        };
         let parameter =
             (operator.kind == OpKind::Shift).then(|| quote! { rhs: usize, });
         let konst = Konst::konst(is_konst);
@@ -1045,10 +1060,28 @@ impl Maker {
                 self,
                 #parameter
             ) -> ::core::option::Option<#value_ty> {
-                let lhs = #raw_fn(self);
                 #result
             }
         };
+    }
+
+    /// Under the runtime's operators, the per-wrapper trait a unary
+    /// operator or a shift computes through where its slot computes as
+    /// the runtime does: `<Self as rt::Unary<Token>>`.
+    fn rt_per_wrapper(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+    ) -> Option<TokenStream> {
+        if !self.rt_plain(operator, slot) {
+            return None;
+        }
+        let runtime = self.ctx.friends.runtime()?;
+        let path = match operator.kind {
+            OpKind::Unary => runtime.tokened("Unary"),
+            _ => runtime.tokened("Shift"),
+        };
+        return Some(quote! { <Self as #path> });
     }
 
     /// The end of a checked form's body: its computation's `Option` of the
@@ -1208,22 +1241,31 @@ impl Maker {
         let method = format_ident!("{}", operator.method);
         let raw_fn = &self.ctx.raw_fn;
         let tokens = &body.tokens;
-        let result = match slot.produce.is_self() {
-            true => {
+        let amount = (operator.kind == OpKind::Shift).then(|| quote! { rhs });
+        let dispatch = self.rt_per_wrapper(operator, slot);
+        let result = match (dispatch, slot.produce.is_self()) {
+            (Some(dispatch), _) => quote! {
+                return #dispatch::#method(self, #amount);
+            },
+            (None, true) => {
                 let constructed = self.constructed(
                     body.fails,
                     form.translation,
                     quote! { value },
                 );
                 quote! {
+                    let lhs = #raw_fn(self);
                     let value = #tokens;
                     return #constructed;
                 }
             }
-            false => {
+            (None, false) => {
                 let produced =
                     output.produce(tokens.clone(), &self.no_result());
-                quote! { return #produced; }
+                quote! {
+                    let lhs = #raw_fn(self);
+                    return #produced;
+                }
             }
         };
         let (path, parameter) = match operator.kind == OpKind::Shift {
@@ -1249,7 +1291,6 @@ impl Maker {
                     self,
                     #parameter
                 ) -> Self::Output {
-                    let lhs = #raw_fn(self);
                     #result
                 }
             },
@@ -1268,10 +1309,21 @@ impl Maker {
     ) -> TokenStream {
         let trait_name = format_ident!("{}Assign", operator.trait_name);
         let method = format_ident!("{}_assign", operator.method);
+        let operation = format_ident!("{}", operator.method);
         let raw_fn = &self.ctx.raw_fn;
         let tokens = &body.tokens;
         let constructed =
             self.constructed(body.fails, form.translation, quote! { value });
+        let assignment = match self.rt_per_wrapper(operator, slot) {
+            Some(dispatch) => quote! {
+                *self = #dispatch::#operation(*self, rhs);
+            },
+            None => quote! {
+                let lhs = #raw_fn(*self);
+                let value = #tokens;
+                *self = #constructed;
+            },
+        };
         let doc = self.slot_proof_doc(operator, slot);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(form.panics, Output::Unmarked);
@@ -1286,9 +1338,7 @@ impl Maker {
                     &mut self,
                     rhs: usize,
                 ) {
-                    let lhs = #raw_fn(*self);
-                    let value = #tokens;
-                    *self = #constructed;
+                    #assignment
                 }
             },
         );

@@ -1,7 +1,7 @@
 //! The runtime's Serde helpers (ADR 0038), feature `serde`: the bodies of
 //! the `Serialize` and `Deserialize` impls typekin generates under `rt`.
-//! A rejection states the type's static message (`MESSAGES`), then `: `
-//! and what was read, as the inline impls do (ADR 0007).
+//! A rejection states the type's static message (a `FAILURE_*` constant),
+//! then `: ` and what was read, as the inline impls do (ADR 0007).
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -68,7 +68,7 @@ fn raw_fns() -> TokenStream {
         }
 
         /// A raw value, validated through `try_construct`; a rejection is
-        /// `MESSAGES.value` and the value.
+        /// `FAILURE_VALUE` and the value.
         #[inline(always)]
         pub fn deserialize_raw<'de, T, D>(
             deserializer: D,
@@ -84,7 +84,7 @@ fn raw_fns() -> TokenStream {
             return match T::try_construct(value) {
                 ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
                 ::core::result::Result::Err(_) => {
-                    ::core::result::Result::Err(rejected(T::MESSAGES.value, value))
+                    ::core::result::Result::Err(rejected(T::FAILURE_VALUE, value))
                 }
             };
         }
@@ -103,7 +103,7 @@ fn raw_fns() -> TokenStream {
         }
 
         /// A count, validated through `try_from_count`; a rejection is
-        /// `MESSAGES.value` and the count.
+        /// `FAILURE_VALUE` and the count.
         #[inline(always)]
         pub fn deserialize_count<'de, T, D>(
             deserializer: D,
@@ -116,7 +116,7 @@ fn raw_fns() -> TokenStream {
             return match T::try_from_count(count) {
                 ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
                 ::core::result::Result::Err(_) => {
-                    ::core::result::Result::Err(rejected(T::MESSAGES.value, count))
+                    ::core::result::Result::Err(rejected(T::FAILURE_VALUE, count))
                 }
             };
         }
@@ -230,11 +230,11 @@ fn hex_fns() -> TokenStream {
                 let bytes = match T::decode(text) {
                     ::core::result::Result::Ok(bytes) => bytes,
                     ::core::result::Result::Err(hex::Rejection::Length(count)) => {
-                        return ::core::result::Result::Err(rejected(T::MESSAGES.syntax, count));
+                        return ::core::result::Result::Err(rejected(T::FAILURE_SYNTAX, count));
                     }
                     ::core::result::Result::Err(hex::Rejection::Digit(character)) => {
                         return ::core::result::Result::Err(rejected(
-                            T::MESSAGES.hex_digit,
+                            T::FAILURE_HEX_DIGIT,
                             character,
                         ));
                     }
@@ -242,7 +242,7 @@ fn hex_fns() -> TokenStream {
                 return match T::try_construct(bytes) {
                     ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
                     ::core::result::Result::Err(_) => {
-                        ::core::result::Result::Err(rejected(T::MESSAGES.value, text))
+                        ::core::result::Result::Err(rejected(T::FAILURE_VALUE, text))
                     }
                 };
             }
@@ -297,7 +297,7 @@ fn hex_fns() -> TokenStream {
             return match T::try_construct(bytes) {
                 ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
                 ::core::result::Result::Err(_) => ::core::result::Result::Err(rejected(
-                    T::MESSAGES.value,
+                    T::FAILURE_VALUE,
                     hex::HexText(T::encode(&bytes)),
                 )),
             };
@@ -509,7 +509,7 @@ fn flag_fns() -> TokenStream {
                 return match V::try_construct(bits) {
                     ::core::result::Result::Ok(it) => ::core::result::Result::Ok(it),
                     ::core::result::Result::Err(_) => {
-                        ::core::result::Result::Err(rejected(V::MESSAGES.value, source))
+                        ::core::result::Result::Err(rejected(V::FAILURE_VALUE, source))
                     }
                 };
             }

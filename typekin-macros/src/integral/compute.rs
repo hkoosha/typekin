@@ -408,6 +408,18 @@ impl Maker {
         return fail_on_none(checked(spec), &self.message(Failure::Overflow));
     }
 
+    /// Whether `slot`'s operator drops `sequential`'s check by a proof
+    /// (`check_free`): its body is then the domain's.
+    pub(crate) fn has_check_free(
+        &self,
+        spec: &OpSpec,
+        slot: &Slot,
+    ) -> bool {
+        return slot.arithmetic == Arithmetic::Checked
+            && !self.ctx.cfg.wide.panic_at.fallible()
+            && self.check_free(spec, Self::slot_rhs(spec, slot)).is_some();
+    }
+
     /// `spec` without `sequential`'s check, where an obligation (ADR 0005
     /// E13) shows it cannot fail on valid operands, `rhs` ranging as a
     /// proof says: the wrapping operation then computes the exact result.
@@ -596,7 +608,7 @@ fn some(value: TokenStream) -> TokenStream {
 
 /// Whether `spec` divides: `/` and `%`, which fail on a zero divisor and
 /// on `MIN / -1`.
-fn is_division(spec: &OpSpec) -> bool {
+pub(crate) fn is_division(spec: &OpSpec) -> bool {
     return matches!(spec.op, Op::Div | Op::Rem);
 }
 
@@ -612,7 +624,7 @@ fn method_rhs(spec: &OpSpec) -> TokenStream {
 }
 
 /// The raw operator on the raw operands, as Rust defines it.
-fn raw_operator(spec: &OpSpec) -> TokenStream {
+pub(crate) fn raw_operator(spec: &OpSpec) -> TokenStream {
     let symbol = spec.token();
     return match spec.kind == OpKind::Unary {
         true => quote! { #symbol lhs },
@@ -623,7 +635,7 @@ fn raw_operator(spec: &OpSpec) -> TokenStream {
 /// `spec` on the raw operands as `arithmetic` computes it with rustc's
 /// checks alone: the raw operator (also `sequential`'s, whose own check is
 /// `checked`'s), or a wrapping one.
-fn computed(
+pub(crate) fn computed(
     arithmetic: Arithmetic,
     spec: &OpSpec,
 ) -> TokenStream {
@@ -673,7 +685,7 @@ pub(crate) fn arithmetic_panics(
 
 /// `checked_{method}` of the raw operands; a shift amount past `u32` is
 /// `None` rather than truncated.
-fn checked(spec: &OpSpec) -> TokenStream {
+pub(crate) fn checked(spec: &OpSpec) -> TokenStream {
     let method = format_ident!("checked_{}", spec.method);
     let rhs = method_rhs(spec);
     let call = quote! { lhs.#method(#rhs) };

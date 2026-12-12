@@ -123,8 +123,10 @@ mod messages {
 
     #[test]
     fn value_message_names_the_unit() {
-        let this = messages::<Timeout>();
-        assert_eq!(this.value, "Timeout: millis not in 1..=300_000");
+        assert_eq!(
+            failure_value::<Timeout>(),
+            "Timeout: millis not in 1..=300_000"
+        );
     }
 }
 

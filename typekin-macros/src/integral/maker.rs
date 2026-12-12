@@ -58,6 +58,7 @@ use crate::zmachinery::rt::base::DomainConsts;
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
+    RuntimeProtocol,
 };
 use crate::zmachinery::zz_hide::Envelope;
 use crate::zmachinery::zz_lib::{
@@ -789,7 +790,7 @@ impl syn::visit_mut::VisitMut for TargetSelf {
 }
 
 /// The integral friend protocol's trait names and conversion, from the names
-/// table.
+/// table; under `with = rt` the runtime's traits, under the token.
 pub(crate) struct FriendTraits {
     seal: Ident,
     make: Ident,
@@ -802,6 +803,8 @@ pub(crate) struct FriendTraits {
     arguments: TokenStream,
     /// `<T as Seal…>::conv_…` or `Seal…::conv_…`.
     conversion_path: TokenStream,
+    /// The runtime's traits (`with = rt`), and the target they name.
+    runtime: Option<(RuntimeProtocol, TokenStream)>,
 }
 
 impl FriendTraits {
@@ -810,12 +813,28 @@ impl FriendTraits {
         arguments: TokenStream,
         rhs_ty: &Ident,
         has_generics: bool,
+        runtime: Option<(RuntimeProtocol, TokenStream)>,
     ) -> Self {
-        let seal = names.get(IntegralName::SealTrait);
-        let conversion = names.get(IntegralName::Conversion);
-        let conversion_path = match has_generics {
-            true => quote! { <#rhs_ty as #seal #arguments>::#conversion },
-            false => quote! { #seal #arguments::#conversion },
+        let (seal, conversion, conversion_path) = match &runtime {
+            Some((protocol, ty)) => {
+                let seal = protocol.path("Seal", ty);
+                (
+                    names.get(IntegralName::SealTrait),
+                    Ident::new("conversion", Span::call_site()),
+                    quote! { <#rhs_ty as #seal>::conversion },
+                )
+            }
+            None => {
+                let seal = names.get(IntegralName::SealTrait);
+                let conversion = names.get(IntegralName::Conversion);
+                let path = match has_generics {
+                    true => {
+                        quote! { <#rhs_ty as #seal #arguments>::#conversion }
+                    }
+                    false => quote! { #seal #arguments::#conversion },
+                };
+                (seal, conversion, path)
+            }
         };
         return Self {
             make: names.get(IntegralName::MakeTrait),
@@ -828,6 +847,7 @@ impl FriendTraits {
             conversion,
             arguments,
             conversion_path,
+            runtime,
         };
     }
 
@@ -835,8 +855,26 @@ impl FriendTraits {
         return &self.seal;
     }
 
-    /// `#seal #arguments`.
+    /// The runtime protocol under `with = rt`.
+    pub(crate) fn runtime(&self) -> Option<&RuntimeProtocol> {
+        return self.runtime.as_ref().map(|(it, _)| it);
+    }
+
+    /// The runtime's trait `name` for the target under the token.
+    pub(crate) fn runtime_path(
+        &self,
+        name: &str,
+    ) -> Option<TokenStream> {
+        return self.runtime.as_ref().map(|(protocol, ty)| {
+            return protocol.path(name, ty);
+        });
+    }
+
+    /// The seal with its arguments: `#seal #arguments`, or the runtime's.
     pub(crate) fn seal_with_arguments(&self) -> TokenStream {
+        if let Some(path) = self.runtime_path("Seal") {
+            return path;
+        }
         let seal = &self.seal;
         let arguments = &self.arguments;
         return quote! { #seal #arguments };
@@ -870,16 +908,29 @@ impl FriendTraits {
         };
     }
 
-    /// `#trait #arguments` for `capability`'s protocol trait.
+    /// `#trait #arguments` for `capability`'s protocol trait, or the
+    /// runtime's.
     pub(crate) fn bound(
         &self,
         capability: Capability,
     ) -> TokenStream {
+        if let Some(path) =
+            self.runtime_path(RuntimeProtocol::capability_trait(capability))
+        {
+            return path;
+        }
         let name = self
             .of(capability)
             .expect("integral capabilities have protocol traits");
         let arguments = &self.arguments;
         return quote! { #name #arguments };
+    }
+
+    /// What `try_of` bounds on: `Make`, or the runtime's `TryMake`.
+    pub(crate) fn try_bound(&self) -> TokenStream {
+        return self
+            .runtime_path("TryMake")
+            .unwrap_or_else(|| self.bound(Capability::Make));
     }
 }
 
@@ -890,7 +941,6 @@ pub(crate) struct Ctx {
     pub(crate) ty: TokenStream,
     pub(crate) impl_generics: TokenStream,
     pub(crate) where_clause: TokenStream,
-    pub(crate) arguments: TokenStream,
     pub(crate) rhs_ty: Ident,
     pub(crate) validation: TokenStream,
     pub(crate) self_raw: TokenStream,
@@ -937,11 +987,19 @@ impl Ctx {
         let raw = names.get(IntegralName::RawFn);
         let raw_fn = parse_quote! { Self::#raw };
         let rhs_ty = target.fresh_ident("T");
+        let runtime = cfg.rt.clone().map(|rt| {
+            let protocol = RuntimeProtocol {
+                rt,
+                token: names.get(IntegralName::Token),
+            };
+            return (protocol, ty.clone());
+        });
         let friends = FriendTraits::new(
             &names,
-            arguments.clone(),
+            arguments,
             &rhs_ty,
             target.has_generics(),
+            runtime,
         );
         let validation =
             cfg.validation.emit(&quote! { value }).to_token_stream();
@@ -962,7 +1020,6 @@ impl Ctx {
             ty,
             impl_generics,
             where_clause,
-            arguments,
             rhs_ty,
             validation,
             self_raw,
@@ -1553,6 +1610,7 @@ impl Maker {
             self.make_rt_forwards(),
             self.make_rt_conversions(),
             self.make_rt_counter(),
+            self.make_rt_operators(),
         ]
         .into_iter()
         .collect();

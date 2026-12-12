@@ -660,7 +660,7 @@ pub struct Small(u32);
 /// values cannot be invalid; the others go through `try_of`.
 pub(crate) const WITHIN_OF_UNDER_CHECKED: Rejection = Rejection {
     name: "checked_of_takes_only_within_friends",
-    expected: "the trait bound `checked_of_takes_only_within_friends::Raw: Within` is not satisfied",
+    expected: "the trait bound `checked_of_takes_only_within_friends::Raw: __whole::_::Within` is not satisfied",
     source: r#"
 #[derive(Clone, Copy)]
 pub struct Raw(pub u8);

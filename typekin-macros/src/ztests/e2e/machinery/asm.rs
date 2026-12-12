@@ -120,13 +120,18 @@ pub const RT_KINDS: AsmCase = AsmCase {
     source: include_str!("../asm_case_rt_kinds.rs"),
 };
 
+pub const RT_OPS: AsmCase = AsmCase {
+    name: "rt_ops",
+    source: include_str!("../asm_case_rt_ops.rs"),
+};
+
 pub const SATURATING: AsmCase = AsmCase {
     name: "saturating",
     source: include_str!("../asm_case_saturating.rs"),
 };
 
 /// Every case; each build holds all of them.
-const CASES: [&AsmCase; 17] = [
+const CASES: [&AsmCase; 18] = [
     &MY_U32,
     &MY_U64_CONST,
     &MY_SEQUENCE,
@@ -143,6 +148,7 @@ const CASES: [&AsmCase; 17] = [
     &STORAGE,
     &RT_INT,
     &RT_KINDS,
+    &RT_OPS,
     &SATURATING,
 ];
 /// Crate attributes; `my_u64_const` needs the const-trait features, `step`

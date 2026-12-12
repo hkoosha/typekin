@@ -22,6 +22,7 @@ use crate::integral::compute::{
     Body,
     OpRef,
 };
+use crate::integral::conv::Produce;
 use crate::integral::flags::{
     IntegralFlag,
     IntegralName,
@@ -29,9 +30,12 @@ use crate::integral::flags::{
 use crate::integral::impls::SlotForm;
 use crate::integral::maker::Maker;
 use crate::integral::profile::{
+    Arithmetic,
     RhsKind,
+    RuntimeArith,
     Slot,
 };
+use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::zz_friend::{
     Capability,
     Construction,
@@ -60,6 +64,7 @@ use crate::zmachinery::zz_values::{
     Num,
     OPS,
     Op,
+    OpKind,
     OpSpec,
     Width,
     pointer_width_cfg,
@@ -615,6 +620,21 @@ impl Maker {
         let target = self.target.ty();
         let generics = self.target.external_generics();
         let (_, arguments, _) = generics.split_for_impl();
+        let konst = Konst::konst(is_konst);
+        let runtime = self.rt_dispatch(operator, &side.ty);
+        if let Some((_, slot_path)) = &runtime
+            && self.rt_plain(operator, slot)
+        {
+            let RhsSide {
+                parameters,
+                where_clause,
+                ..
+            } = side;
+            return quote! {
+                #konst impl #parameters #slot_path for #target
+                #where_clause {}
+            };
+        }
         let trait_name = self.rhs_trait(operator.op);
         let method = format_ident!("{}", operator.method);
         let raw_fn = self.target.qualify_path(&self.ctx.raw_fn);
@@ -622,7 +642,6 @@ impl Maker {
         let output = self.output_of(slot, true, body.fails, translation);
         let output_ty = output.ty();
         let operation = &body.tokens;
-        let konst = Konst::konst(is_konst);
         let result = match slot.produce.is_self() {
             true => {
                 let constructor = self
@@ -642,37 +661,131 @@ impl Maker {
         };
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.rhs_panics(slot, body, form), Output::Unmarked);
-        let checked = self.has_checked_form(operator).then(|| {
-            return self.rhs_checked_method(operator, slot, &side);
-        });
-        let RhsSide {
-            parameters,
-            where_clause,
-            ty: rhs_ty,
-            raw: rhs,
-        } = side;
-
-        return quote! {
-            #konst impl #parameters #trait_name #arguments for #rhs_ty
-            #where_clause {
-                type Output = #output_ty;
-
-                #doc
-                #[inline(always)]
-                #track_caller
-                fn #method(
-                    lhs: #target,
-                    rhs: #rhs_ty,
-                ) -> Self::Output {
-                    let lhs = #raw_fn(lhs);
-                    let rhs = #rhs;
-                    let value = #operation;
-                    #result
-                }
-
-                #checked
+        // The runtime's dispatch takes the right-hand type as a parameter:
+        // an override over every friend `T` would overlap the runtime's
+        // impl for a type a downstream crate could add, so it names each.
+        let sides = match (&runtime, &slot.rhs) {
+            (Some(_), RhsKind::Friend(_)) => {
+                let seal = self.ctx.friends.seal_with_arguments();
+                self.rhs_types(slot)
+                    .into_iter()
+                    .map(|ty| {
+                        let (parameters, where_clause) =
+                            self.rhs_operator_header(slot, &ty, is_konst);
+                        return RhsSide {
+                            parameters,
+                            where_clause,
+                            raw: quote! { <#ty as #seal>::conversion(rhs) },
+                            ty,
+                        };
+                    })
+                    .vec()
             }
+            _ => vec![side],
         };
+        return sides
+            .into_iter()
+            .map(|side| {
+                let runtime = self.rt_dispatch(operator, &side.ty);
+                let rt_checked = runtime.is_some();
+                let checked =
+                    (rt_checked || self.has_checked_form(operator)).then(|| {
+                        return self.rhs_checked_method(
+                            operator, slot, &side, rt_checked,
+                        );
+                    });
+                let RhsSide {
+                    parameters,
+                    where_clause,
+                    ty: rhs_ty,
+                    raw: rhs,
+                } = side;
+                let (header, signature, lhs) = match &runtime {
+                    Some((rhs_path, _)) => (
+                        quote! { #konst impl #parameters #rhs_path for #target },
+                        quote! { (self, rhs: #rhs_ty) },
+                        quote! { self },
+                    ),
+                    None => (
+                        quote! {
+                            #konst impl #parameters #trait_name #arguments
+                                for #rhs_ty
+                        },
+                        quote! { (lhs: #target, rhs: #rhs_ty) },
+                        quote! { lhs },
+                    ),
+                };
+                return quote! {
+                    #header
+                    #where_clause {
+                        type Output = #output_ty;
+
+                        #doc
+                        #[inline(always)]
+                        #track_caller
+                        fn #method #signature -> Self::Output {
+                            let lhs = #raw_fn(#lhs);
+                            let rhs = #rhs;
+                            let value = #operation;
+                            #result
+                        }
+
+                        #checked
+                    }
+                };
+            })
+            .merged();
+    }
+
+    /// Under the runtime's operators, the paths of `operator`'s runtime
+    /// traits for the right-hand type `rhs_ty`: `({Op}Rhs, {Op}Slot)`.
+    fn rt_dispatch(
+        &self,
+        operator: &OpSpec,
+        rhs_ty: &TokenStream,
+    ) -> Option<(TokenStream, TokenStream)> {
+        if !self.rt_operators() {
+            return None;
+        }
+        let runtime = self.ctx.friends.runtime()?;
+        let name = operator.trait_name;
+        return Some((
+            runtime.path(&format!("{name}Rhs"), rhs_ty),
+            runtime.path(&format!("{name}Slot"), rhs_ty),
+        ));
+    }
+
+    /// Whether the operators go through the runtime (`with = rt`, ADR
+    /// 0038): everywhere but a `saturating` type under `checked`, whose
+    /// operators other than a division cannot fail and so return no
+    /// `Result`, which the runtime's level would.
+    pub(crate) fn rt_operators(&self) -> bool {
+        let cfg = &self.ctx.cfg;
+        let saturating_reports = cfg.profile.arithmetic()
+            == Arithmetic::Saturating
+            && cfg.wide.panic_at.fallible();
+        return self.ctx.friends.runtime().is_some() && !saturating_reports;
+    }
+
+    /// Whether `slot` of `operator` computes as the runtime does: its body
+    /// depends on nothing but the wrapper's aspects. A proof (`_proven`,
+    /// `check_free`, ADR 0005) makes it the domain's; saturation clamps
+    /// into the hull either way, and the runtime's validation of a clamped
+    /// value folds away.
+    pub(crate) fn rt_plain(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+    ) -> bool {
+        if !self.rt_operators() {
+            return false;
+        }
+        if slot.arithmetic == Arithmetic::Saturating {
+            return true;
+        }
+        return !self.slot_proven(operator, slot)
+            && !self.checked_slot_proven(operator, slot)
+            && !self.has_check_free(operator, slot);
     }
 
     /// `slot`'s `{Op}Rhs` method of the operator's checked form: the raw
@@ -684,6 +797,7 @@ impl Maker {
         operator: &OpSpec,
         slot: &Slot,
         side: &RhsSide,
+        runtime: bool,
     ) -> TokenStream {
         let body = self.compute(OpRef::Checked {
             spec: operator,
@@ -707,17 +821,18 @@ impl Maker {
             raw: rhs,
             ..
         } = side;
+        let (signature, lhs) = match runtime {
+            true => (quote! { (self, rhs: #rhs_ty) }, quote! { self }),
+            false => (quote! { (lhs: #target, rhs: #rhs_ty) }, quote! { lhs }),
+        };
         return quote! {
             type Value = #value_ty;
 
             #doc
             #[inline(always)]
             #track_caller
-            fn #checked(
-                lhs: #target,
-                rhs: #rhs_ty,
-            ) -> ::core::option::Option<Self::Value> {
-                let lhs = #raw_fn(lhs);
+            fn #checked #signature -> ::core::option::Option<Self::Value> {
+                let lhs = #raw_fn(#lhs);
                 let rhs = #rhs;
                 #result
             }
@@ -734,12 +849,19 @@ impl Maker {
     ) -> TokenStream {
         let generics = self.target.external_generics();
         let (_, arguments, _) = generics.split_for_impl();
-        let trait_name = self.rhs_trait(operator.op);
         let checked = format_ident!("{}", operator.checked.name());
         let rhs = self.target.fresh_ident("T");
         let is_konst = self.rhs_konst(operator);
         let konst = Konst::konst(is_konst);
-        let bound = Konst::bound(is_konst, quote! { #trait_name #arguments });
+        let (bounded, path) = match self.rt_dispatch(operator, &quote! { #rhs })
+        {
+            Some((path, _)) => (quote! { Self }, path),
+            None => {
+                let trait_name = self.rhs_trait(operator.op);
+                (quote! { #rhs }, quote! { #trait_name #arguments })
+            }
+        };
+        let bound = Konst::bound(is_konst, path.clone());
         let FnAttrs {
             must_use,
             track_caller,
@@ -752,13 +874,11 @@ impl Maker {
             pub #konst fn #name<#rhs>(
                 self,
                 rhs: #rhs,
-            ) -> ::core::option::Option<
-                <#rhs as #trait_name #arguments>::Value
-            >
+            ) -> ::core::option::Option<<#bounded as #path>::Value>
             where
-                #rhs: #bound,
+                #bounded: #bound,
             {
-                return <#rhs as #trait_name #arguments>::#checked(self, rhs);
+                return <#bounded as #path>::#checked(self, rhs);
             }
         };
     }
@@ -844,6 +964,10 @@ impl Maker {
             .map(|rhs_ty| {
                 let (parameters, where_clause) =
                     self.rhs_operator_header(slot, rhs_ty, is_konst);
+                let dispatch = match self.rt_dispatch(operator, rhs_ty) {
+                    Some((path, _)) => quote! { <#target as #path> },
+                    None => quote! { <#rhs_ty as #trait_name #arguments> },
+                };
                 return quote! {
                     #[allow(private_bounds)]
                     #konst impl #parameters ::core::ops::#operation<#rhs_ty>
@@ -857,7 +981,7 @@ impl Maker {
                             self,
                             rhs: #rhs_ty,
                         ) -> Self::Output {
-                            return <#rhs_ty as #trait_name #arguments>::#method(
+                            return #dispatch::#method(
                                 self,
                                 rhs,
                             );
@@ -896,6 +1020,10 @@ impl Maker {
             .map(|rhs_ty| {
                 let (parameters, where_clause) =
                     self.rhs_operator_header(slot, rhs_ty, is_konst);
+                let dispatch = match self.rt_dispatch(operator, rhs_ty) {
+                    Some((path, _)) => quote! { <#target as #path> },
+                    None => quote! { <#rhs_ty as #trait_name #arguments> },
+                };
                 return quote! {
                     #[allow(private_bounds)]
                     #konst impl #parameters ::core::ops::#assign_trait<#rhs_ty>
@@ -908,7 +1036,7 @@ impl Maker {
                             &mut self,
                             rhs: #rhs_ty,
                         ) {
-                            *self = <#rhs_ty as #trait_name #arguments>::#method(
+                            *self = #dispatch::#method(
                                 *self,
                                 rhs,
                             );
@@ -926,11 +1054,22 @@ impl Maker {
         let el = &self.el;
         let raw_fn = &self.ctx.raw_fn;
         let capabilities = self.protocol_capabilities();
-        let target_conversion = self.own_friendship().then(|| {
-            quote! {
-                return #raw_fn(self);
-            }
-        });
+        let runtime = self.ctx.friends.runtime().cloned();
+        // Under the runtime's operators the wrapper's own seal is the
+        // same-type right-hand side's conversion.
+        let same_slot = runtime.is_some()
+            && self.rt_operators()
+            && OPS.iter().any(|operator| {
+                return self.ctx.cfg.slots.of(operator.op).iter().any(|slot| {
+                    return matches!(slot.rhs, RhsKind::Same);
+                });
+            });
+        let target_conversion =
+            (self.own_friendship() || same_slot).then(|| {
+                quote! {
+                    return #raw_fn(self);
+                }
+            });
         let emit_seal = !capabilities.is_empty() || target_conversion.is_some();
         let friends = self
             .ctx
@@ -952,9 +1091,11 @@ impl Maker {
             target_conversion,
             construction: Some(self.protocol_construction()),
             konst: self.ctx.cfg.konst_friendship(),
+            runtime,
         });
 
-        let rhs_traits = self.make_rhs_traits(visibility);
+        let rhs_traits =
+            (!self.rt_operators()).then(|| self.make_rhs_traits(visibility));
 
         return quote! {
             #protocol
@@ -1245,5 +1386,193 @@ impl Maker {
             reporting,
             error,
         };
+    }
+
+    /// Whether some slot of an operator of `kind` computes as the runtime
+    /// does (`rt_plain`); `None` any kind.
+    fn rt_routes(
+        &self,
+        kind: Option<OpKind>,
+    ) -> bool {
+        return OPS
+            .iter()
+            .filter(|it| kind.is_none_or(|kind| it.kind == kind))
+            .any(|operator| {
+                return self.ctx.cfg.slots.of(operator.op).iter().any(|slot| {
+                    return self.rt_plain(operator, slot);
+                });
+            });
+    }
+
+    /// Whether the impls of the runtime's operator traits are `const`:
+    /// some operator the runtime computes is.
+    fn rt_operators_konst(&self) -> bool {
+        return OPS.iter().any(|operator| {
+            return self.rhs_konst(operator)
+                && self.ctx.cfg.slots.of(operator.op).iter().any(|slot| {
+                    return self.rt_plain(operator, slot);
+                });
+        });
+    }
+
+    /// The wrapper's runtime aspects and what they need (ADR 0038):
+    /// `Aspects`, `Reported` under `checked`, `Saturation` for saturating
+    /// arithmetic, the `produce` callback's `Producer`, and `Unary` and
+    /// `Shift` where their operators compute as the runtime does.
+    pub(crate) fn make_rt_operators(&self) -> TokenStream {
+        let (Some(rt), Some(runtime)) =
+            (self.ctx.cfg.rt.as_ref(), self.ctx.friends.runtime())
+        else {
+            return TokenStream::new();
+        };
+        if !self.rt_routes(None) {
+            return TokenStream::new();
+        }
+        let is_konst = self.rt_operators_konst();
+        let arithmetic = match self.num {
+            Num::Float(_) => None,
+            Num::Int(_) => Some(self.ctx.cfg.profile.arithmetic()),
+        };
+        let arith = rt.item(RuntimeArith::of(arithmetic).name);
+        let reports = self.ctx.cfg.wide.panic_at.fallible();
+        let level = match reports {
+            true => rt.item("Reports"),
+            false => rt.item("Panics"),
+        };
+        let (produce, producer) = self.rt_produce(rt, is_konst);
+        let aspects = self.impl_trait(
+            is_konst,
+            rt.item("Aspects"),
+            quote! {
+                type Arith = #arith;
+                type Level = #level;
+                type Produce = #produce;
+            },
+        );
+        let reported = reports.then(|| self.rt_reported(rt, is_konst));
+        let saturation =
+            (arithmetic == Some(Arithmetic::Saturating)).then(|| {
+                return self.impl_trait(
+                    false,
+                    rt.item("Saturation"),
+                    self.saturation_consts(),
+                );
+            });
+        let per_wrapper = [
+            (OpKind::Unary, "Unary"),
+            (OpKind::Shift, "Shift"),
+        ]
+        .into_iter()
+        .filter(|(kind, _)| self.rt_routes(Some(*kind)))
+        .map(|(_, name)| {
+            return self.impl_trait(
+                is_konst,
+                runtime.tokened(name),
+                TokenStream::new(),
+            );
+        });
+        return quote! {
+            #producer
+            #aspects
+            #reported
+            #saturation
+            #(#per_wrapper)*
+        };
+    }
+
+    /// The runtime's `Produce` of the root's `produce`: `Validated`,
+    /// `RawResult`, or the declared `Producer`, whose impl calls the
+    /// callback on the raw result.
+    fn rt_produce(
+        &self,
+        rt: &Rt,
+        is_konst: bool,
+    ) -> (TokenStream, TokenStream) {
+        let slot = OPS
+            .iter()
+            .flat_map(|operator| self.ctx.cfg.slots.of(operator.op))
+            .next()
+            .expect("the runtime's operators have a slot");
+        return match &slot.produce {
+            Produce::Wrapper(_) => (rt.item("Validated"), TokenStream::new()),
+            Produce::Raw { .. } => (rt.item("RawResult"), TokenStream::new()),
+            Produce::Callback { .. } => {
+                let name = self.ctx.names.get(IntegralName::Producer);
+                let output =
+                    self.output_of(slot, true, false, Translation::Unwrap);
+                let ty = output.ty();
+                let produced =
+                    output.produce(quote! { raw }, &self.no_result());
+                let el = &self.el;
+                let target = &self.ctx.ty;
+                let produce = rt.item("Produce");
+                let (parameters, where_clause) =
+                    self.target.external_header(&[], &[]);
+                let konst = Konst::konst(is_konst);
+                let producer = quote! {
+                    /// The `produce` callback as the runtime's `Produce`,
+                    /// public as `Aspects::Produce` requires; the `const _`
+                    /// scope keeps it unnameable.
+                    pub struct #name;
+
+                    #konst impl #parameters #produce<#target> for #name
+                    #where_clause {
+                        type Out = #ty;
+
+                        #[inline(always)]
+                        fn produce(
+                            raw: #el,
+                        ) -> ::core::result::Result<#ty, #el> {
+                            return ::core::result::Result::Ok(#produced);
+                        }
+                    }
+                };
+                (quote! { #name }, producer)
+            }
+        };
+    }
+
+    /// The runtime's `Reported`: the error a failing operator returns
+    /// under `checked`, as `_or_err` builds it.
+    fn rt_reported(
+        &self,
+        rt: &Rt,
+        is_konst: bool,
+    ) -> TokenStream {
+        let el = &self.el;
+        let failure = self
+            .ctx
+            .failure
+            .as_ref()
+            .expect("a reporting type passes failures on");
+        let none = self.no_result();
+        let body =
+            match (self.ctx.cfg.validation.has_validation(), &self.ctx.error) {
+                (true, Some(error)) => quote! {
+                    return match raw {
+                        ::core::option::Option::Some(it) => #error::Invalid(it),
+                        ::core::option::Option::None => #none,
+                    };
+                },
+                (true, None) => quote! { return raw; },
+                // Without validation every raw result is the wrapper: only a
+                // missing one fails.
+                (false, _) => quote! {
+                    let _ = raw;
+                    return #none;
+                },
+            };
+        return self.impl_trait(
+            is_konst,
+            rt.item("Reported"),
+            quote! {
+                type OpError = #failure;
+
+                #[inline(always)]
+                fn op_error(raw: ::core::option::Option<#el>) -> #failure {
+                    #body
+                }
+            },
+        );
     }
 }

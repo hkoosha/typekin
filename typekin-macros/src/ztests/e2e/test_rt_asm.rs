@@ -58,6 +58,81 @@ mod tests {
     fn optimized_rt_kinds_asm_level_s() {
         assert_ok(&RT_KINDS, OptLevel::Os, Expect::Match, RT_KINDS_OPERATIONS);
     }
+
+    #[test]
+    fn unoptimized_rt_ops_asm_level0() {
+        assert_ok(&RT_OPS, OptLevel::O0, Expect::DiffAny, RT_OPS_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rt_ops_asm_level1() {
+        assert_ok(&RT_OPS, OptLevel::O1, Expect::Match, RT_OPS_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rt_ops_asm_level2() {
+        assert_ok(&RT_OPS, OptLevel::O2, Expect::Match, RT_OPS_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rt_ops_asm_level3() {
+        assert_ok(&RT_OPS, OptLevel::O3, Expect::Match, RT_OPS_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rt_ops_asm_level_s() {
+        assert_ok(&RT_OPS, OptLevel::Os, Expect::Match, RT_OPS_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rt_ops_reported_asm_level1() {
+        assert_ok(
+            &RT_OPS,
+            OptLevel::O1,
+            Expect::Match,
+            RT_OPS_REPORTED_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn optimized_rt_ops_reported_asm_level2() {
+        assert_not_longer(&RT_OPS, OptLevel::O2, RT_OPS_REPORTED_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rt_ops_reported_asm_level3() {
+        assert_not_longer(&RT_OPS, OptLevel::O3, RT_OPS_REPORTED_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rt_ops_reported_asm_level_s() {
+        assert_ok(
+            &RT_OPS,
+            OptLevel::Os,
+            Expect::Match,
+            RT_OPS_REPORTED_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn optimized_rt_ops_selected_asm_level1() {
+        assert_not_longer(&RT_OPS, OptLevel::O1, RT_OPS_SELECTED_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rt_ops_selected_asm_level2() {
+        assert_not_longer(&RT_OPS, OptLevel::O2, RT_OPS_SELECTED_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rt_ops_selected_asm_level3() {
+        assert_not_longer(&RT_OPS, OptLevel::O3, RT_OPS_SELECTED_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rt_ops_selected_asm_level_s() {
+        assert_not_longer(&RT_OPS, OptLevel::Os, RT_OPS_SELECTED_OPERATIONS);
+    }
 }
 
 #[cfg(test)]
@@ -72,5 +147,25 @@ mod opt_level_z {
     #[test]
     fn optimized_rt_kinds_asm_level_z() {
         assert_ok(&RT_KINDS, OptLevel::Oz, Expect::Match, RT_KINDS_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rt_ops_asm_level_z() {
+        assert_ok(&RT_OPS, OptLevel::Oz, Expect::Match, RT_OPS_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rt_ops_reported_asm_level_z() {
+        assert_ok(
+            &RT_OPS,
+            OptLevel::Oz,
+            Expect::Match,
+            RT_OPS_REPORTED_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn optimized_rt_ops_selected_asm_level_z() {
+        assert_not_longer(&RT_OPS, OptLevel::Oz, RT_OPS_SELECTED_OPERATIONS);
     }
 }

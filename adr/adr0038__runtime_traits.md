@@ -1,6 +1,6 @@
 # ADR 0038: `typekin-rt`, shared runtime traits (`with = rt`)
 
-- Status: Accepted (partly implemented: the friend protocols, the operators, and the message constants are not)
+- Status: Accepted
 - Date: 2026-11-30 (revised 2026-12-11)
 - Related: `typekin/Cargo.toml` and `typekin/src/lib.rs` (the facade and its `rt*` features), `typekin-rt/src/lib.rs`
   (`fail`), `typekin-rt/src/zz_gen_*.rs` (generated), `typekin-macros/src/zmachinery/rt/` (`base.rs`: `Rt`,
@@ -11,11 +11,11 @@
   `typekin-macros/src/integral/cast.rs`, `typekin-macros/src/text/methods.rs`,
   `typekin-macros/src/zmachinery/zz_methods_duration.rs`, `typekin-macros/src/zmachinery/zz_hex_bytes.rs`,
   `typekin-macros/src/zmachinery/zz_methods_bitflag.rs`, `typekin-macros/src/ztests/unit/t_rt_gen.rs`,
-  `typekin-macros/src/ztests/e2e/fx_rt*.rs`, `typekin-macros/examples/my_rt.rs`,
-  `typekin-macros/examples/my_u32_with_rt.rs`, `justfile` (`rt-gen`), `xscript/rt_bench/bench.py`; ADR 0003, ADR 0004,
-  ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0013, ADR 0014, ADR 0015, ADR 0016, ADR 0017, ADR
-  0018, ADR 0020, ADR 0021, ADR 0022, ADR 0023, ADR 0024, ADR 0025, ADR 0026, ADR 0027, ADR 0028, ADR 0029, ADR 0030,
-  ADR 0031, ADR 0035, ADR 0036, ADR 0037, ADR 0039, ADR 0040
+  `typekin-macros/src/ztests/e2e/fx_rt*.rs`, `typekin-macros/src/ztests/e2e/asm_case_rt_ops.rs`,
+  `typekin-macros/examples/my_rt.rs`, `typekin-macros/examples/my_u32_with_rt.rs`, `justfile` (`rt-gen`),
+  `xscript/rt_bench/bench.py`; ADR 0003, ADR 0004, ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0013,
+  ADR 0014, ADR 0015, ADR 0016, ADR 0017, ADR 0018, ADR 0020, ADR 0021, ADR 0022, ADR 0023, ADR 0024, ADR 0025, ADR
+  0026, ADR 0027, ADR 0028, ADR 0029, ADR 0030, ADR 0031, ADR 0035, ADR 0036, ADR 0037, ADR 0039, ADR 0040
 
 ## Context
 
@@ -179,12 +179,24 @@ pub trait Construct: Typekin {
   names it in every impl (`impl rt::Make<Percent, Token> for u16 {}`). The orphan rule accepts an impl of a runtime
   trait for a foreign type in any crate once a local type is among its parameters: without the token, a downstream crate
   could add `impl rt::Math<Percent> for Theirs` and take part in `Percent`'s operators. Nothing outside the scope can
-  name the token, so nothing else implements these traits for the target or bounds on them. A bitflag's root protocol
-  has its own token, since the same primitive can be a friend of the enum and of its value type (ADR 0028).
+  name the token, so no other crate implements these traits for the target with it or bounds on them. The token is
+  `pub`, as is a `produce` callback's zero-sized type: rustc checks the privacy of every type a called function's
+  signature names (`checked_add<T>` returns `<Self as rt::AddRhs<T, Token>>::Value`) and of an associated type
+  (`Aspects::Produce`), and the `const _` scope alone keeps them unnameable. A bitflag's root protocol has its own
+  token, since the same primitive can be a friend of the enum and of its value type (ADR 0028).
+
+- **What the token does not close.** A downstream impl generic over the token
+  (`impl<X> rt::Make<Percent, X> for Theirs`) passes the orphan rule, since `Theirs` is local, and makes `Theirs` an
+  argument of `Percent::of`, `try_of`, and the inherent `checked_{op}`. It reaches nothing that skips validation: the
+  defaults build through `try_construct`, a `Within` or `Rescale` impl's `make` is the downstream crate's own and can
+  only use `Percent`'s public constructors, the `core::ops` impls name each friend, and a slot whose body skips
+  validation overrides its `{Op}Rhs` for each declared friend type, never through the marker `Theirs` would satisfy. The
+  capability is the public API's, not a way around the invariant.
 
 - **Default bodies.** A friend's `TryMake` and `Make` impls are empty: the defaults validate through `try_construct`.
-  Where construction differs, the impl overrides with the inline body: a `typekin` friend's implied checks (ADR 0025).
-  `Within` (`_within`, ADR 0026) and `Rescale` (`_rescaled`, ADR 0027) build without validation and have no default.
+  Where construction differs, the impl overrides with the inline body: a `typekin` friend's implied checks (ADR 0025)
+  and a text friend's `make`, which panics with its own message (`Failure::TextFriend`). `Within` (`_within`, ADR 0026)
+  and `Rescale` (`_rescaled`, ADR 0027) build without validation and have no default.
 
 - **`make` only where `of` is.** Friends implement `Make` only where `of` takes them. Under the `checked` profile they
   implement `TryMake` alone, so the type has no runtime `make` that could panic (ADR 0008), and `of` takes `Within`
@@ -241,9 +253,10 @@ pub trait Construct: Typekin {
     without `checked` (`add`), the operator under `checked` (`try_add`, `None` where there is no result), and the
     checked form (`checked_add`, ADR 0021), which is `try_add` except that `Saturating` keeps core's checked arithmetic
     there (ADR 0016). The bitwise operators combine without an arithmetic.
-  - `Level`: `Panics` (`Out<T> = T`; a failure panics with `FAILURE_RESULT`, or `FAILURE_OVERFLOW` for `Sequential`'s)
-    or `Reports` (the `checked` profile, ADR 0008: `Out<T> = Result<T, W::OpError>`, the wrapper's `Reported` impl
-    mapping the `Option<Raw>` as `_or_err` does, to itself or to the `error = Name` enum, ADR 0007).
+  - `Level`: `Panics` (`Out<T> = T`; a failure panics with `FAILURE_VALUE`, as the inline `_or_panic` does, or
+    `FAILURE_OVERFLOW` where there is no result, `Sequential`'s overflow) or `Reports` (the `checked` profile, ADR 0008:
+    `Out<T> = Result<T, W::OpError>`, the wrapper's `Reported` impl mapping the `Option<Raw>` as `_or_err` does, to
+    itself or to the `error = Name` enum, ADR 0007).
   - `Produce` (ADR 0020): `Validated` (`Self`, through `try_construct`), `RawResult` (`produce = P`), or a zero-sized
     type the expansion declares, whose impl calls the `produce` callback.
 
@@ -252,10 +265,17 @@ pub trait Construct: Typekin {
   same aspects.
 
 - **Domain-dependent bodies override.** A slot whose computation the domain decides beyond the aspects (a closure
-  proof's `_proven` and `check_free`, ADR 0005; U3's `unchecked_*`, ADR 0011; a structural `Neg` proof; a saturating
-  division whose divisor's domain excludes 0, ADR 0016) implements its runtime trait with the inline body instead of the
-  marker. Only the expansion can implement `{Op}Slot<_, Token>` for its wrapper, so rustc proves the override and the
-  runtime's impl apart.
+  proof's `_proven` and `check_free`, ADR 0005; U3's `unchecked_*`, ADR 0011) implements `{Op}Rhs` with the inline body
+  instead of the marker: for the same type, and for each declared friend type by name, since an impl over every
+  `T: rt::Math<W, Token>` would overlap the runtime's impl for a type a downstream crate could add (E0119). Only the
+  expansion can implement `{Op}Slot<_, Token>` for its wrapper with the token, so rustc proves the override and the
+  runtime's impl apart. A unary operator or shift whose body the domain decides (a structural `Neg` proof) keeps its
+  inline `core::ops` impl.
+
+- **Saturation.** A `saturating` slot takes the marker even where a proof holds: the runtime validates the clamped
+  result, and LLVM folds that test against the clamp (`asm_case_rt_ops.rs`). Under `checked`, a `saturating` type's
+  operators stay inline: only a division whose divisor may be 0 has a `Result` (ADR 0016), and a `Level` is the type's,
+  not the operator's.
 
 - **One computation.** The runtime's arithmetic bodies are rendered (`rt/render/ops.rs`) from `compute.rs`'s
   per-arithmetic functions, which `Maker::compute` calls as well (ADR 0020), so inline and runtime operators compute
@@ -537,6 +557,20 @@ consumer crate each; nothing in the repository reproduces them):
   overflow panicked; consumer off, runtime on: it wrapped). A `+` on `u32` written in the runtime followed the runtime's
   setting: with the consumer's checks on and the runtime's off, the overflow panic was gone.
   `#[rustc_inherit_overflow_checks]` on that method restored the consumer's setting and stayed inlined at z.
+
+`typekin-macros/src/ztests/e2e/asm_case_rt_ops.rs` checks the implementation on every test run (same toolchain), each
+probe against the runtime's shape written by hand (`Option::expect` with the `FAILURE_*` text):
+
+- Same-type and friend `+`, `checked_mul` through the inherent form, `Wrapping` `-`, `Sequential` `+`, `Saturating` `-`
+  (against the clamp alone, without a validation), float `+`, and `produce = u8` match at opt-levels 1, 2, 3, s, and z
+  on x86-64, and at 3 on AArch64; at 0 at least one differs (the negative control).
+- `Reports` `+` matches at 1, s, and z and is not longer at 2 and 3 (the MIR inliner, above: a `cmov` where the
+  hand-written code branches).
+- `<<` over `-100..=100` is not longer at every level: LLVM tests the complement of the range (`v - 101 <= 0xff36`)
+  where the hand-written check tests the range (`v + 100 >= 201`), whichever of `if valid { return … }` or a `match` on
+  a `Result` it is written as.
+- A friend slot whose checked form a proof decides overrides its `{Op}Rhs` with the inline body, so its operator panics
+  through the inline `core::panic!` rather than the runtime's `fail`; the case measures plain slots only.
 
 ## Rejected alternatives
 

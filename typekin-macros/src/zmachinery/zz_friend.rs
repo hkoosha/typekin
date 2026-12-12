@@ -28,6 +28,7 @@ use syn::{
     bracketed,
 };
 
+use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::zz_lib as zz;
 use crate::zmachinery::zz_lib::{
     FnAttrs,
@@ -803,6 +804,64 @@ pub(crate) struct ProtocolCapability {
     pub(crate) name: Ident,
 }
 
+/// Where a protocol's traits live under `with = rt` (ADR 0038): the
+/// runtime's, under the item's private token.
+#[derive(Clone)]
+pub(crate) struct RuntimeProtocol {
+    pub(crate) rt: Rt,
+    /// The zero-sized type the protocol declares and names in every impl.
+    pub(crate) token: Ident,
+}
+
+impl RuntimeProtocol {
+    /// The runtime's trait `name` for `target` under the token.
+    pub(crate) fn path(
+        &self,
+        name: &str,
+        target: &dyn ToTokens,
+    ) -> TokenStream {
+        let path = self.rt.item(name);
+        let token = &self.token;
+        return quote! { #path<#target, #token> };
+    }
+
+    /// The token's declaration.
+    pub(crate) fn declaration(&self) -> TokenStream {
+        let token = &self.token;
+        return quote! {
+            /// The seal of this item's runtime protocol and operators: only
+            /// code that names it implements them (ADR 0038). Public, so
+            /// bounds and projections naming it pass privacy checks; the
+            /// `const _` scope keeps it unnameable.
+            pub struct #token;
+        };
+    }
+
+    /// The runtime's per-wrapper trait `name` under the token (`Unary`,
+    /// `Shift`).
+    pub(crate) fn tokened(
+        &self,
+        name: &str,
+    ) -> TokenStream {
+        let path = self.rt.item(name);
+        let token = &self.token;
+        return quote! { #path<#token> };
+    }
+
+    /// The runtime's trait of `capability`; `Make` is `TryMake` and `Make`.
+    pub(crate) fn capability_trait(capability: Capability) -> &'static str {
+        return match capability {
+            Capability::Make => "Make",
+            Capability::Math => "Math",
+            Capability::Bit => "Bit",
+            Capability::Rel => "Rel",
+            Capability::Within => "Within",
+            Capability::Rescale => "Rescale",
+            Capability::Cmp => unreachable!("`Cmp` has no protocol trait"),
+        };
+    }
+}
+
 pub(crate) struct Protocol {
     pub(crate) target: TokenStream,
     pub(crate) generics: syn::Generics,
@@ -815,6 +874,8 @@ pub(crate) struct Protocol {
     pub(crate) target_conversion: Option<TokenStream>,
     pub(crate) construction: Option<Construction>,
     pub(crate) konst: bool,
+    /// The runtime's traits under `with = rt`; `None` declares them.
+    pub(crate) runtime: Option<RuntimeProtocol>,
 }
 
 /// What every protocol item repeats: the `const` markers and the split
@@ -843,6 +904,29 @@ impl<'a> ProtocolHeader<'a> {
 }
 
 impl Protocol {
+    /// The seal with its arguments: the declared one, or the runtime's.
+    fn seal_path(
+        &self,
+        header: &ProtocolHeader,
+    ) -> TokenStream {
+        return match &self.runtime {
+            Some(runtime) => runtime.path("Seal", &self.target),
+            None => {
+                let seal = &self.seal;
+                let arguments = &header.arguments;
+                quote! { #seal #arguments }
+            }
+        };
+    }
+
+    /// The seal's conversion method: the runtime's is `conversion`.
+    fn conversion_name(&self) -> Ident {
+        return match &self.runtime {
+            Some(_) => format_ident!("conversion"),
+            None => self.conversion.clone(),
+        };
+    }
+
     /// `make` belongs to `Make` when the protocol constructs, unless
     /// failure is reported instead; to `Within` where that trait is
     /// declared, and to `Rescale`.
@@ -884,10 +968,19 @@ impl Protocol {
 
 pub(crate) fn emit_protocol(protocol: Protocol) -> TokenStream {
     let header = ProtocolHeader::new(&protocol);
-    let seal_declaration = emit_seal_declaration(&protocol, &header);
-    let capability_declarations = protocol.capabilities.iter().map(|it| {
-        return emit_capability_declaration(&protocol, &header, it);
-    });
+    let declarations = match &protocol.runtime {
+        Some(runtime) => runtime.declaration(),
+        None => {
+            let seal = emit_seal_declaration(&protocol, &header);
+            let capabilities = protocol.capabilities.iter().map(|it| {
+                return emit_capability_declaration(&protocol, &header, it);
+            });
+            quote! {
+                #seal
+                #(#capabilities)*
+            }
+        }
+    };
     let target_seal = protocol.target_conversion.as_ref().map(|body| {
         return emit_seal_impl(
             &protocol,
@@ -902,8 +995,7 @@ pub(crate) fn emit_protocol(protocol: Protocol) -> TokenStream {
     });
 
     return quote! {
-        #seal_declaration
-        #(#capability_declarations)*
+        #declarations
 
         #target_seal
         #(#friend_impls)*
@@ -980,17 +1072,16 @@ fn emit_seal_impl(
     let ProtocolHeader {
         konst,
         parameters,
-        arguments,
         where_clause,
         ..
     } = header;
-    let seal = &protocol.seal;
-    let conversion = &protocol.conversion;
+    let seal = protocol.seal_path(header);
+    let conversion = protocol.conversion_name();
     let relation = &protocol.relation;
 
     return quote! {
         #cfg
-        #konst impl #parameters #seal #arguments for #ty
+        #konst impl #parameters #seal for #ty
         #where_clause {
             #[inline(always)]
             fn #conversion(self) -> #relation {
@@ -1013,6 +1104,15 @@ fn emit_friend_capability(
     name: &Ident,
     capability: Capability,
 ) -> TokenStream {
+    if let Some(runtime) = &protocol.runtime {
+        return emit_runtime_capability(
+            protocol,
+            header,
+            friend,
+            runtime,
+            capability,
+        );
+    }
     let ProtocolHeader {
         konst,
         parameters,
@@ -1055,16 +1155,102 @@ fn emit_friend_capability(
     };
 }
 
+/// `friend`'s impls of the runtime's trait of `capability`: `Make` is
+/// `TryMake`, and `Make` beside it where `make` exists. A method is
+/// written only where the friend constructs otherwise than the runtime's
+/// default, which validates through `try_construct`.
+fn emit_runtime_capability(
+    protocol: &Protocol,
+    header: &ProtocolHeader,
+    friend: &ProtocolFriend,
+    runtime: &RuntimeProtocol,
+    capability: Capability,
+) -> TokenStream {
+    let ProtocolHeader {
+        konst,
+        parameters,
+        where_clause,
+        ..
+    } = header;
+    let ty = &friend.ty;
+    let target = &protocol.target;
+    let cfg = friend.capability_cfgs.get(&capability);
+    let implementation = |name: &str, methods: Option<TokenStream>| {
+        let path = runtime.path(name, target);
+        return quote! {
+            #cfg
+            #konst impl #parameters #path for #ty
+            #where_clause {
+                #methods
+            }
+        };
+    };
+    let Some(construction) = &protocol.construction
+    else {
+        let name = RuntimeProtocol::capability_trait(capability);
+        return implementation(name, None);
+    };
+    return match capability {
+        Capability::Make => {
+            let try_make = protocol.tries(capability).then(|| {
+                let custom =
+                    !matches!(friend.try_make_with, TryMakeWith::Target);
+                let method = custom.then(|| {
+                    return emit_friend_try_make(
+                        protocol,
+                        header,
+                        friend,
+                        construction,
+                    );
+                });
+                return implementation("TryMake", method);
+            });
+            let make = protocol.makes(capability).then(|| {
+                let method = friend.make_with.as_ref().map(|_| {
+                    return emit_friend_make(
+                        protocol,
+                        header,
+                        friend,
+                        construction,
+                        capability,
+                    );
+                });
+                return implementation("Make", method);
+            });
+            quote! {
+                #try_make
+                #make
+            }
+        }
+        Capability::Within | Capability::Rescale => {
+            let make = protocol.makes(capability).then(|| {
+                return emit_friend_make(
+                    protocol,
+                    header,
+                    friend,
+                    construction,
+                    capability,
+                );
+            });
+            let name = RuntimeProtocol::capability_trait(capability);
+            implementation(name, make)
+        }
+        _ => {
+            let name = RuntimeProtocol::capability_trait(capability);
+            implementation(name, None)
+        }
+    };
+}
+
 /// `let raw = ..;`: `self` converted through the seal.
 fn seal_raw(
     protocol: &Protocol,
     header: &ProtocolHeader,
 ) -> TokenStream {
-    let arguments = &header.arguments;
-    let seal = &protocol.seal;
-    let conversion = &protocol.conversion;
+    let seal = protocol.seal_path(header);
+    let conversion = protocol.conversion_name();
     return quote! {
-        let raw = <Self as #seal #arguments>::#conversion(self);
+        let raw = <Self as #seal>::#conversion(self);
     };
 }
 

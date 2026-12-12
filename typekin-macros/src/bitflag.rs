@@ -49,6 +49,7 @@ use crate::zmachinery::zz_friend::{
     Protocol,
     ProtocolCapability,
     ProtocolFriend,
+    RuntimeProtocol,
     TryMakeWith,
     upsert_friend,
 };
@@ -1464,12 +1465,29 @@ impl Maker {
     ) -> TokenStream {
         let ty = &self.ty;
         let value = &self.vl;
-        let seal = &self.seal;
-        let fn_conv = &self.fn_conv;
-        let bit_capability = self.names.get(BitflagName::BitTrait);
+        let (seal, bit_capability, conversion) = match self.root_runtime() {
+            Some(runtime) => {
+                let seal = runtime.path("Seal", value);
+                (
+                    seal.clone(),
+                    runtime.path("Bit", value),
+                    quote! { <T as #seal>::conversion },
+                )
+            }
+            None => {
+                let seal = &self.seal;
+                let fn_conv = &self.fn_conv;
+                let bit = self.names.get(BitflagName::BitTrait);
+                (
+                    quote! { #seal },
+                    quote! { #bit },
+                    quote! { #seal::#fn_conv },
+                )
+            }
+        };
         let is_konst = self.cfg.int.konst_for(&op.konsts());
         let konst = Konst::konst(is_konst);
-        let bounds = Konst::bound(is_konst, quote! { #seal });
+        let bounds = Konst::bound(is_konst, seal);
         let operator = format_ident!("{}", op.trait_name);
         let method = format_ident!("{}", op.method);
         let set_method = set_method(op.op);
@@ -1484,7 +1502,7 @@ impl Maker {
                 #[inline(always)]
                 #track_caller
                 fn #method(self, rhs: T) -> Self::Output {
-                    let rhs = #seal::#fn_conv(rhs);
+                    let rhs = #conversion(rhs);
                     return self.into_value().#set_method(
                         #value::from_bits_retain(rhs)
                     );
@@ -1701,7 +1719,13 @@ impl Maker {
             .iter()
             .map(|friend| self.protocol_friend(friend))
             .vec();
-        let target = &self.ty;
+        let runtime = self.root_runtime();
+        // The runtime's traits name a `Typekin` target: the value type the
+        // friends convert into.
+        let target = match &runtime {
+            Some(_) => &self.vl,
+            None => &self.ty,
+        };
 
         return crate::zmachinery::zz_friend::emit_protocol(Protocol {
             target: quote! { #target },
@@ -1720,6 +1744,19 @@ impl Maker {
             target_conversion: None,
             construction: None,
             konst: self.cfg.int.konst_friendship(),
+            runtime,
+        });
+    }
+
+    /// The root protocol under `with = rt`: the runtime's traits for the
+    /// value type, under the root's own token, apart from the value type's
+    /// (ADR 0038).
+    fn root_runtime(&self) -> Option<RuntimeProtocol> {
+        return self.cfg.int.rt.clone().map(|rt| {
+            return RuntimeProtocol {
+                rt,
+                token: self.names.get(BitflagName::Token),
+            };
         });
     }
 
@@ -2029,6 +2066,8 @@ pub(crate) enum BitflagName {
     BitTrait,
     /// `conv_{snake}`: the seal's conversion.
     Conversion,
+    /// `FlagToken`: the root protocol's seal under `with = rt` (ADR 0038).
+    Token,
     /// `{Enum}Value`: the value type; `value_name` chooses it.
     Value,
 }
@@ -2042,6 +2081,7 @@ impl NameKey for BitflagName {
     ) -> String {
         return match self {
             Self::SealTrait => "FlagSeal".to_string(),
+            Self::Token => "FlagToken".to_string(),
             Self::BitTrait => Capability::Bit.flag_ident().to_string(),
             Self::Conversion => {
                 format!("conv_{}", zz_runner::snake_case_of(&owner.to_string()))
@@ -2056,9 +2096,10 @@ impl NameKey for BitflagName {
     ) -> Span {
         return match self {
             Self::Value => owner.span(),
-            Self::SealTrait | Self::BitTrait | Self::Conversion => {
-                Span::call_site()
-            }
+            Self::SealTrait
+            | Self::BitTrait
+            | Self::Conversion
+            | Self::Token => Span::call_site(),
         };
     }
 }

@@ -48,7 +48,7 @@ fn built(value: TokenStream) -> TokenStream {
         match Self::try_construct(#value) {
             ::core::result::Result::Ok(it) => it,
             ::core::result::Result::Err(_) => {
-                crate::fail(Self::MESSAGES.result)
+                crate::fail(Self::FAILURE_RESULT)
             }
         }
     };
@@ -425,8 +425,8 @@ fn counter(variant: Variant) -> TokenStream {
         #doc
         pub #konst trait Counter: #typekin {
             /// `self + 1`, validated: the type's `next`. Panics with
-            /// `MESSAGES.overflow` past the raw type's maximum and with
-            /// `MESSAGES.result` on an invalid value.
+            /// `FAILURE_OVERFLOW` past the raw type's maximum and with
+            /// `FAILURE_RESULT` on an invalid value.
             #[inline(always)]
             #[track_caller]
             fn next(self) -> Self
@@ -435,7 +435,7 @@ fn counter(variant: Variant) -> TokenStream {
                 let value = match #successor {
                     ::core::option::Option::Some(value) => value,
                     ::core::option::Option::None => {
-                        crate::fail(Self::MESSAGES.overflow)
+                        crate::fail(Self::FAILURE_OVERFLOW)
                     }
                 };
                 return #built;
