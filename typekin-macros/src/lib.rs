@@ -34,9 +34,9 @@ mod ztests;
 ///
 /// - **Required item:** a tuple struct with exactly one primitive integer field.
 ///   Generic integral structs require that value field to be private.
-/// - **Item attributes:** doc comments, lint attributes, and the `#[repr]`
-///   and `#[derive]` typekin leaves to the item (below); any other attribute
-///   is an error.
+/// - **Item attributes:** doc comments, lint attributes, and the
+///   `#[derive]`s typekin leaves to the item (below); any other attribute,
+///   a `#[repr]` included, is an error.
 /// - All configuration arguments below are optional.
 ///
 /// # Configuration
@@ -44,7 +44,7 @@ mod ztests;
 /// - `konst = none | read | stable | nightly`: `stable` (the default) makes
 ///   what stable Rust allows `const` (validation, `try_make`, value reads,
 ///   the `core` forwards); `read` the same except whatever calls a `valid`
-///   callback (`try_make`, `is_valid`, `next`, forwards that validate their
+///   callback (`try_make`, `next`, forwards that validate their
 ///   result), so a callback need not be a `const fn`; `nightly` also the
 ///   trait impls, operators, and friendship (`const_trait_impl` and related
 ///   gates); `none` nothing
@@ -62,7 +62,8 @@ mod ztests;
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`;
 ///   `with = nightly` permits every nightly-only item that is no constness
 ///   (`konst = nightly` stays separate): the `step` profile,
-///   `storage = pattern`, and for floats `core::fNN::math`
+///   `storage = pattern`, `funnel_shl`/`funnel_shr`, and for floats
+///   `core::fNN::math`
 /// - `produce = CALLBACK(_) -> Type`: operators output `CALLBACK(raw)`, the
 ///   raw result, computed with the slot's arithmetic but never validated as
 ///   `Self` (a point's difference need not be a position); the target
@@ -121,8 +122,10 @@ mod ztests;
 /// signatures, so those that would have to panic are left out: assignment
 /// operators, `of` for friends that can fail (`try_of`, which every type
 /// has, returns `Result<Self, Raw>` for every friend), `map` (`try_map`
-/// remains), and the `core_*` and `float_math` functions
-/// returning a validated `Self` (`checked_*` and reads remain). `of` stays
+/// remains), and the `core_*` and `float_math` functions returning a
+/// validated `Self` that the domain does not close (`Neg`, `abs`, `signum`,
+/// and a float's `min` and `max` remain where it does; `checked_*` and reads
+/// remain). `of` stays
 /// for `Within` friends (`via` friends included), whose values are proven
 /// valid at compile time, and still constructs without a runtime check.
 /// `Sum` and `Product` collect into the operators' `Result`.
@@ -224,7 +227,9 @@ mod ztests;
 /// domain as written, and `MIN` and `MAX`, the smallest and the largest
 /// valid value (per pointer width for `usize` and `isize`), built without a
 /// runtime check. A wrapper without a domain publishes `MIN` and `MAX`
-/// alone, the raw type's extremes. Typekin finds `MIN` and `MAX` at
+/// alone, the raw type's extremes; `nominal` and bitflag value types publish
+/// none of the three unless `with = domain_consts` asks. Typekin finds `MIN`
+/// and `MAX` at
 /// expansion; beside `valid` callbacks, or for a domain it cannot bound
 /// (`count_ones in {3}`, a float domain admitting only NaN), the wrapper
 /// publishes none of the three, and an explicit `with = domain_consts` is
@@ -247,8 +252,8 @@ mod ztests;
 /// `make_clamped(raw) -> Self`, the valid value nearest to `raw`, and
 /// `from_f64_clamped(f64) -> Option<Self>`, which rounds half away from
 /// zero first and returns `None` only for NaN (the infinities clamp to the
-/// ends). Both build without a runtime check and are const like `next`
-/// (`konst_value`). A domain with holes, `valid` callbacks, no domain, the
+/// ends). Both build without a runtime check and are const like `next`.
+/// A domain with holes, `valid` callbacks, no domain, the
 /// `nominal` and circular profiles, and bitflag value types get neither.
 ///
 /// ```
@@ -270,9 +275,10 @@ mod ztests;
 /// `Bit` (integers), and `Rel` under `int` and `wrapping`, `Rel` under
 /// `limit`, nothing under the other profiles, and `Make` for an
 /// unvalidated wrapper. Declaring it (`friend = _(u8) -> Math`) adds
-/// capabilities. Where the wrapper compares with its primitive, the
-/// primitive also compares with the wrapper: `len > limit` as well as
-/// `limit < len`.
+/// capabilities. Where the wrapper compares with its primitive,
+/// `with = primitive_left` also lets the primitive compare with the wrapper
+/// (`len > limit` beside `limit < len`); without the primitive's `Rel` the
+/// flag is an error.
 ///
 /// A non-generic wrapper derives its same-type `PartialEq`, so its constants
 /// match as patterns (`match status { TIMEOUT => .., _ => .. }`); its other
@@ -287,8 +293,9 @@ mod ztests;
 /// through the source's raw value, and takes no explicit conversion. Sources
 /// publish what the proof reads (`WITHIN_RAW`, `WITHIN_FORM`, `WITHIN_NO_FORM`,
 /// `WITHIN_TABLE`, and `within_read`, documented on each type);
-/// generic targets prove where they are instantiated, so `cargo build` reports
-/// their failures.
+/// a generic target proves where it is instantiated (`cargo build` reports a
+/// failure) unless its proof names none of its parameters, which
+/// `cargo check` then reports.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=100)]
@@ -710,7 +717,7 @@ pub fn integral(
 ///
 /// Floats share the integral configuration. Differences:
 ///
-/// - `profile` takes only `int` and `point`.
+/// - `profile` takes only `int`, `point`, and `checked`.
 /// - `prove` is rejected, and so are the integer-only flags (`proven`,
 ///   `non_zero`, the integer `core_*` groups, `core_ascii`, `bit_access`,
 ///   the bitwise operators, binary/octal/hex formatting), and `storage`
@@ -882,7 +889,8 @@ pub fn point(
 ///
 /// A nominal value keeps construction, `raw()`, `Eq`, `Hash`, `Debug`, `Copy`,
 /// and `Clone`, and drops every operator, linear ordering, conversion, radix
-/// formatting, `AsRef`, `FromStr`, and `map`.
+/// formatting, `AsRef`, `FromStr`, `map`, the clamping constructors, and
+/// `MIN`, `MAX`, and `DOMAIN`.
 /// Like `point` it selects no arithmetic.
 ///
 /// ```
@@ -1097,14 +1105,17 @@ pub fn tree(
 ///
 /// # Configuration
 ///
-/// - `konst = none | read | stable | nightly`
+/// - `konst = none | read | stable | nightly` (`read` beside nested `valid`
+///   callbacks is an error: the flag constants are validated by them)
 /// - `value_name = Ident` (default `{Enum}Value`)
 /// - `serde = auto | name | value`: `Serialize` and `Deserialize` for the
 ///   enum and the value type, as names, hexadecimal unknown bits included,
 ///   for human-readable formats and the raw value otherwise (`auto`), always
 ///   names (`name`), or always the raw value (`value`)
 /// - `friend = SPEC | [SPEC, ...]`
-/// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
+/// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `hash`,
+///   `debug`, and `make_value` (on by default), `display` and `rt` (off by
+///   default)
 /// - `integral = [INTEGRAL_CONFIGURATION]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `unsafe_code = allow | deny`, `noun = "words"`, and `message = "words"`
@@ -1170,8 +1181,8 @@ pub fn bitflag(
 /// - `noun = "words"` and `message = "words"`: the failure messages' words,
 ///   as in [`integral`]
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
-///   `eq`, `hash`, and `values_struct` (on by default), `non_zero`, `ord`, and
-///   `serde` (off by default)
+///   `eq`, `hash`, and `values_struct` (on by default), `non_zero`, `ord`,
+///   `rt`, and `serde` (off by default)
 ///
 /// A field is `bool` (one bit), a fixed-width primitive integer (exactly its
 /// width), or a typekin integer type (an integral wrapper, a bitflag value
@@ -1238,8 +1249,9 @@ pub fn packed(
 /// - `String`: everything else below, including `capacity`, `into_bytes`,
 ///   `map`, `+`, and the checked edits (`try_push` … `try_pop`).
 /// - `Box<str>` and `Arc<str>`: `try_from_str`, `FromStr`, `TryFrom<&str>`
-///   and `TryFrom<String>` (with `FromStr`'s error), `Deserialize`
-///   (through a `String`, without Serde's `rc` feature), and a non-`const`
+///   and `TryFrom<String>` (with `FromStr`'s error where the text validates;
+///   an unvalidated text has `From` instead), `Deserialize` (validated before
+///   the owner is built, without Serde's `rc` feature), and a non-`const`
 ///   `Default`; no edits, no `capacity`, no `EMPTY`. An `Arc<str>` clone
 ///   shares the allocation, and its reads are not `const`.
 /// - `&'static str`: `Copy`, `EMPTY`, and `try_make` `const` on stable
@@ -1285,7 +1297,7 @@ pub fn packed(
 /// # Configuration
 ///
 /// - `std = bool` and `konst = none | read | stable | nightly` (`read`:
-///   `try_make`, `is_valid`, and the literal macro are not `const` beside
+///   `try_make` and the literal macro are not `const` beside
 ///   `valid` callbacks or `parsed`)
 /// - `valid = CALLBACK | [CALLBACK, ...]` or `domain = {"literal", ...}`,
 ///   where `CALLBACK` is `PATH` or `PATH -> Reason`
@@ -1332,8 +1344,9 @@ pub fn packed(
 /// Every key must reject something the others admit, and no member may
 /// repeat another. They combine with each other and with `valid` (all must
 /// hold): the length first, then the characters in one pass over the bytes
-/// (a 128-bit table for ASCII; characters above ASCII are decoded only where
-/// a member lies above ASCII), then `parsed`, then the callbacks. A
+/// (a 256-entry byte table; characters above ASCII are decoded only where
+/// the accepted set admits some of them and not others), then `parsed`, then
+/// the callbacks. A
 /// rejected character is attributed to `chars`, else `forbid`, else
 /// `case`. Validation allocates nothing.
 ///

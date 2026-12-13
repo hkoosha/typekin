@@ -28,8 +28,6 @@ mod __port {
     #[doc = " Stored as `NonZeroU16`: the bit pattern 0 is invalid, and every read assumes `1..=1023` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
     pub(super) struct Port(core::num::NonZeroU16);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc = " Builds a [`Port`] from a constant checked at compile time: an invalid value is a compile error."]
     #[doc = ""]
     #[doc = " `port!(value)` uses a `const` item, checked by `cargo check`; `port!(const value)` uses an inline `const` block."]
@@ -38,7 +36,7 @@ mod __port {
         (const $value: expr) => {
             const {
                 match Port::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_3b9cf883dc2108c3();
                         __value
                     }
@@ -55,7 +53,7 @@ mod __port {
         ($value: expr) => {{
             const __TYPEKIN_LIT_3B9CF883DC2108C3: Port =
                 match Port::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_3b9cf883dc2108c3();
                         __value
                     }
@@ -107,21 +105,21 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> Port
+            pub fn of<__T>(it: __T) -> Port
             where
                 __T: typekin::rt::Make<Port, __Token>,
             {
-                return <__T as typekin::rt::Make<Port, __Token>>::make(__it);
+                return <__T as typekin::rt::Make<Port, __Token>>::make(it);
             }
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<Port, u16>
+            pub fn try_of<__T>(it: __T) -> Result<Port, u16>
             where
                 __T: typekin::rt::TryMake<Port, __Token>,
             {
                 return <__T as typekin::rt::TryMake<Port, __Token>>::try_make(
-                    __it,
+                    it,
                 );
             }
             #[doc = r" The value as its primitive."]
@@ -129,46 +127,46 @@ mod __port {
             #[inline(always)]
             pub const fn raw(self) -> u16 {
                 return {
-                    let __raw = self.0.get();
+                    let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let __held = (1 <= __raw) & (__raw <= 1023);
-                    debug_assert!(__held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(__held) };
-                    __raw
+                    let held = (1 <= raw) & (raw <= 1023);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
                 };
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(__value: u16) -> bool {
-                return (__value >= 1) & (__value <= 1023);
+            const fn __is_valid(value: u16) -> bool {
+                return (value >= 1) & (value <= 1023);
             }
             #[inline(always)]
             #[track_caller]
-            pub const fn try_make(__it: u16) -> Result<Self, u16> {
-                return if (__it >= 1) & (__it <= 1023) {
+            pub const fn try_make(it: u16) -> Result<Self, u16> {
+                return if (it >= 1) & (it <= 1023) {
                     Ok(Self({
-                        let __value = __it;
-                        if cfg!(debug_assertions) && __value == 0 {
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Port: zero cannot be stored")
                         }
-                        unsafe { core::num::NonZeroU16::new_unchecked(__value) }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
                     }))
                 }
                 else {
-                    Err(__it)
+                    Err(it)
                 };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(__it: u16) -> Self {
-                return if (__it >= 1) & (__it <= 1023) {
+            pub(self) fn _or_panic(it: u16) -> Self {
+                return if (it >= 1) & (it <= 1023) {
                     Self({
-                        let __value = __it;
-                        if cfg!(debug_assertions) && __value == 0 {
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Port: zero cannot be stored")
                         }
-                        unsafe { core::num::NonZeroU16::new_unchecked(__value) }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
                     })
                 }
                 else {
@@ -177,18 +175,18 @@ mod __port {
             }
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _try_make(__it: u16) -> Result<Self, u16> {
-                return if (__it >= 1) & (__it <= 1023) {
+            pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
+                return if (it >= 1) & (it <= 1023) {
                     Ok(Self({
-                        let __value = __it;
-                        if cfg!(debug_assertions) && __value == 0 {
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Port: zero cannot be stored")
                         }
-                        unsafe { core::num::NonZeroU16::new_unchecked(__value) }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
                     }))
                 }
                 else {
-                    Err(__it)
+                    Err(it)
                 };
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
@@ -197,17 +195,17 @@ mod __port {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(__raw: u16) -> Self {
+            pub(self) const fn _proven(raw: u16) -> Self {
                 debug_assert!(
-                    Self::__is_valid(__raw),
+                    Self::__is_valid(raw),
                     "typekin closure proof violated",
                 );
                 return Self({
-                    let __value = __raw;
-                    if cfg!(debug_assertions) && __value == 0 {
+                    let value = raw;
+                    if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Port: zero cannot be stored")
                     }
-                    unsafe { core::num::NonZeroU16::new_unchecked(__value) }
+                    unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
@@ -231,19 +229,19 @@ mod __port {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(__value: u16) -> Option<Self> {
-                return if (__value >= 1) & (__value <= 1023) {
+            pub const fn within_read(value: u16) -> Option<Self> {
+                return if (value >= 1) & (value <= 1023) {
                     Some(Self({
-                        let __value = __value;
-                        if cfg!(debug_assertions) && __value == 0 {
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Port: zero cannot be stored")
                         }
-                        unsafe { core::num::NonZeroU16::new_unchecked(__value) }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
                     }))
                 }
                 else {
@@ -253,14 +251,14 @@ mod __port {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(__value: u16) -> Option<Self> {
-                return if (__value >= 1) & (__value <= 1023) {
+            pub(self) const fn _make(value: u16) -> Option<Self> {
+                return if (value >= 1) & (value <= 1023) {
                     Some(Self({
-                        let __value = __value;
-                        if cfg!(debug_assertions) && __value == 0 {
+                        let value = value;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Port: zero cannot be stored")
                         }
-                        unsafe { core::num::NonZeroU16::new_unchecked(__value) }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
                     }))
                 }
                 else {
@@ -270,28 +268,28 @@ mod __port {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(__value: u16) -> Option<Self> {
-                return Some(Self::_proven(__value));
+            pub(self) const fn _make_proven(value: u16) -> Option<Self> {
+                return Some(Self::_proven(value));
             }
         }
         impl core::fmt::Debug for Port {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f
+                return f
                     .debug_tuple("Port")
                     .field(&{
-                        let __raw = self.0.get();
+                        let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let __held = (1 <= __raw) & (__raw <= 1023);
+                        let held = (1 <= raw) & (raw <= 1023);
                         debug_assert!(
-                            __held,
+                            held,
                             "typekin storage invariant violated"
                         );
-                        unsafe { core::hint::assert_unchecked(__held) };
-                        __raw
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
                     })
                     .finish();
             }
@@ -300,28 +298,28 @@ mod __port {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(
                     &{
-                        let __raw = self.0.get();
+                        let raw = self.0.get();
                         #[allow(unused_comparisons)]
-                        let __held = (1 <= __raw) & (__raw <= 1023);
+                        let held = (1 <= raw) & (raw <= 1023);
                         debug_assert!(
-                            __held,
+                            held,
                             "typekin storage invariant violated"
                         );
-                        unsafe { core::hint::assert_unchecked(__held) };
-                        __raw
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
                     },
-                    __state,
+                    state,
                 );
             }
         }
         impl Eq for Port {}
-        impl Typekin for Port {
+        impl typekin::rt::Typekin for Port {
             type Raw = u16;
             type Error = u16;
             const FAILURE_VALUE: &'static str = "Port: value not in 1..=1023";
@@ -335,29 +333,29 @@ mod __port {
             const FAILURE_SYNTAX: &'static str = "Port: text not a u16";
             #[inline(always)]
             #[track_caller]
-            fn try_construct(__it: u16) -> Result<Self, u16> {
-                return if (__it >= 1) & (__it <= 1023) {
+            fn try_construct(it: u16) -> Result<Self, u16> {
+                return if (it >= 1) & (it <= 1023) {
                     Ok(Self({
-                        let __value = __it;
-                        if cfg!(debug_assertions) && __value == 0 {
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Port: zero cannot be stored")
                         }
-                        unsafe { core::num::NonZeroU16::new_unchecked(__value) }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
                     }))
                 }
                 else {
-                    Err(__it)
+                    Err(it)
                 };
             }
             #[inline(always)]
             fn raw(self) -> u16 {
                 return {
-                    let __raw = self.0.get();
+                    let raw = self.0.get();
                     #[allow(unused_comparisons)]
-                    let __held = (1 <= __raw) & (__raw <= 1023);
-                    debug_assert!(__held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(__held) };
-                    __raw
+                    let held = (1 <= raw) & (raw <= 1023);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
                 };
             }
         }
@@ -376,8 +374,6 @@ mod __count {
     )]
     pub(super) struct Count(u32);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::unnecessary_cast)]
@@ -441,12 +437,12 @@ mod __count {
         impl typekin::rt::TryMake<Count, __Token> for usize {
             #[inline(always)]
             fn try_make(self) -> Result<Count, u32> {
-                let __wide = self;
-                let __raw = __wide as u32;
-                if !(__wide as u128 <= u32::MAX as u128) {
-                    return Err(__raw);
+                let wide = self;
+                let raw = wide as u32;
+                if !(wide as u128 <= u32::MAX as u128) {
+                    return Err(raw);
                 }
-                return Count::_try_make(__raw);
+                return Count::_try_make(raw);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -454,12 +450,12 @@ mod __count {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Count {
-                let __wide = self;
-                let __raw = __wide as u32;
-                if !(__wide as u128 <= u32::MAX as u128) {
+                let wide = self;
+                let raw = wide as u32;
+                if !(wide as u128 <= u32::MAX as u128) {
                     core::panic!("Count: value rejected")
                 }
-                return Count::_or_panic(__raw);
+                return Count::_or_panic(raw);
             }
         }
         impl Count {
@@ -468,81 +464,81 @@ mod __count {
             #[allow(private_bounds)]
             pub fn checked_add<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<Self as typekin::rt::AddRhs<__T, __Token>>::Value>
             where
                 Self: typekin::rt::AddRhs<__T, __Token>,
             {
-                return<Self as typekin::rt::AddRhs<__T, __Token> > ::checked_add(self, __rhs);
+                return<Self as typekin::rt::AddRhs<__T, __Token> > ::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_sub<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<Self as typekin::rt::SubRhs<__T, __Token>>::Value>
             where
                 Self: typekin::rt::SubRhs<__T, __Token>,
             {
-                return<Self as typekin::rt::SubRhs<__T, __Token> > ::checked_sub(self, __rhs);
+                return<Self as typekin::rt::SubRhs<__T, __Token> > ::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_mul<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<Self as typekin::rt::MulRhs<__T, __Token>>::Value>
             where
                 Self: typekin::rt::MulRhs<__T, __Token>,
             {
-                return<Self as typekin::rt::MulRhs<__T, __Token> > ::checked_mul(self, __rhs);
+                return<Self as typekin::rt::MulRhs<__T, __Token> > ::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_div<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<Self as typekin::rt::DivRhs<__T, __Token>>::Value>
             where
                 Self: typekin::rt::DivRhs<__T, __Token>,
             {
-                return<Self as typekin::rt::DivRhs<__T, __Token> > ::checked_div(self, __rhs);
+                return<Self as typekin::rt::DivRhs<__T, __Token> > ::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_rem<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<Self as typekin::rt::RemRhs<__T, __Token>>::Value>
             where
                 Self: typekin::rt::RemRhs<__T, __Token>,
             {
-                return<Self as typekin::rt::RemRhs<__T, __Token> > ::checked_rem(self, __rhs);
+                return<Self as typekin::rt::RemRhs<__T, __Token> > ::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             pub fn checked_shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
                 return <Self as typekin::rt::Shift<__Token>>::checked_shl(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
             #[must_use]
             #[inline(always)]
             pub fn checked_shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
                 return <Self as typekin::rt::Shift<__Token>>::checked_shr(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -551,26 +547,26 @@ mod __count {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> Count
+            pub fn of<__T>(it: __T) -> Count
             where
                 __T: typekin::rt::Make<Count, __Token>,
             {
-                return <__T as typekin::rt::Make<Count, __Token>>::make(__it);
+                return <__T as typekin::rt::Make<Count, __Token>>::make(it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<Count, u32>
+            pub fn try_of<__T>(it: __T) -> Result<Count, u32>
             where
                 __T: typekin::rt::TryMake<Count, __Token>,
             {
                 return <__T as typekin::rt::TryMake<Count, __Token>>::try_make(
-                    __it,
+                    it,
                 );
             }
             #[must_use]
             #[inline(always)]
-            pub const fn make(__it: u32) -> Count {
-                return Self::_or_panic(__it);
+            pub const fn make(it: u32) -> Count {
+                return Self::_or_panic(it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -586,75 +582,75 @@ mod __count {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let __it = Self::raw(self);
-                return __it as usize;
+                let it = Self::raw(self);
+                return it as usize;
             }
             #[cfg(target_pointer_width = "64")]
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
+                let it = Self::raw(self);
+                return it as isize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let __it = Self::raw(self);
-                return __it as u32;
+                let it = Self::raw(self);
+                return it as u32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let __it = Self::raw(self);
-                return __it as u64;
+                let it = Self::raw(self);
+                return it as u64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let __it = Self::raw(self);
-                return __it as u128;
+                let it = Self::raw(self);
+                return it as u128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
+                let it = Self::raw(self);
+                return it as i64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
+                let it = Self::raw(self);
+                return it as i128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                let it = Self::raw(self);
+                return it as f64;
             }
             #[doc = " The smallest valid value."]
             pub const MIN: Self = Self(u32::MIN);
             #[doc = " The largest valid value."]
             pub const MAX: Self = Self(u32::MAX);
             #[inline(always)]
-            pub const fn try_make(__it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(__it));
+            pub const fn try_make(it: u32) -> Result<Self, u32> {
+                return Ok(Self::_or_panic(it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(__it: u32) -> Self {
-                return Self(__it);
+            pub(self) const fn _or_panic(it: u32) -> Self {
+                return Self(it);
             }
             #[inline(always)]
-            pub(self) const fn _try_make(__it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(__it));
+            pub(self) const fn _try_make(it: u32) -> Result<Self, u32> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
             #[doc = r" proofs."]
@@ -677,17 +673,17 @@ mod __count {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
-            pub const fn within_read(__value: u32) -> Option<Self> {
-                return Some(Self(__value));
+            pub const fn within_read(value: u32) -> Option<Self> {
+                return Some(Self(value));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _make(__value: u32) -> Option<Self> {
-                return Some(Self(__value));
+            pub(self) const fn _make(value: u32) -> Option<Self> {
+                return Some(Self(value));
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -740,7 +736,7 @@ mod __count {
             #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 return match typekin::rt::parse::<Self>(__source) {
-                    Some(__it) => Ok(__it),
+                    Some(it) => Ok(it),
                     None => Err(()),
                 };
             }
@@ -748,129 +744,141 @@ mod __count {
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         impl From<Count> for usize {
             #[inline(always)]
-            fn from(__value: Count) -> Self {
-                return <Count>::into_usize(__value);
+            fn from(value: Count) -> Self {
+                return <Count>::into_usize(value);
             }
         }
         #[cfg(target_pointer_width = "64")]
         impl From<Count> for isize {
             #[inline(always)]
-            fn from(__value: Count) -> Self {
-                return <Count>::into_isize(__value);
+            fn from(value: Count) -> Self {
+                return <Count>::into_isize(value);
             }
         }
         impl From<Count> for u32 {
             #[inline(always)]
-            fn from(__value: Count) -> Self {
-                return <Count>::into_u32(__value);
+            fn from(value: Count) -> Self {
+                return <Count>::into_u32(value);
             }
         }
         impl From<Count> for u64 {
             #[inline(always)]
-            fn from(__value: Count) -> Self {
-                return <Count>::into_u64(__value);
+            fn from(value: Count) -> Self {
+                return <Count>::into_u64(value);
             }
         }
         impl From<Count> for u128 {
             #[inline(always)]
-            fn from(__value: Count) -> Self {
-                return <Count>::into_u128(__value);
+            fn from(value: Count) -> Self {
+                return <Count>::into_u128(value);
             }
         }
         impl From<Count> for i64 {
             #[inline(always)]
-            fn from(__value: Count) -> Self {
-                return <Count>::into_i64(__value);
+            fn from(value: Count) -> Self {
+                return <Count>::into_i64(value);
             }
         }
         impl From<Count> for i128 {
             #[inline(always)]
-            fn from(__value: Count) -> Self {
-                return <Count>::into_i128(__value);
+            fn from(value: Count) -> Self {
+                return <Count>::into_i128(value);
             }
         }
         impl From<Count> for f64 {
             #[inline(always)]
-            fn from(__value: Count) -> Self {
-                return <Count>::into_f64(__value);
+            fn from(value: Count) -> Self {
+                return <Count>::into_f64(value);
             }
         }
         #[cfg(target_pointer_width = "16")]
         impl TryFrom<Count> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Count) -> Result<Self, Self::Error> {
-                return <Count as TryIntoPrim>::try_into_usize(__value);
+            fn try_from(value: Count) -> Result<Self, Self::Error> {
+                return <Count as typekin::rt::TryIntoPrim>::try_into_usize(
+                    value,
+                );
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         impl TryFrom<Count> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Count) -> Result<Self, Self::Error> {
-                return <Count as TryIntoPrim>::try_into_isize(__value);
+            fn try_from(value: Count) -> Result<Self, Self::Error> {
+                return <Count as typekin::rt::TryIntoPrim>::try_into_isize(
+                    value,
+                );
             }
         }
         impl TryFrom<Count> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Count) -> Result<Self, Self::Error> {
-                return <Count as TryIntoPrim>::try_into_u8(__value);
+            fn try_from(value: Count) -> Result<Self, Self::Error> {
+                return <Count as typekin::rt::TryIntoPrim>::try_into_u8(value);
             }
         }
         impl TryFrom<Count> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Count) -> Result<Self, Self::Error> {
-                return <Count as TryIntoPrim>::try_into_u16(__value);
+            fn try_from(value: Count) -> Result<Self, Self::Error> {
+                return <Count as typekin::rt::TryIntoPrim>::try_into_u16(
+                    value,
+                );
             }
         }
         impl TryFrom<Count> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Count) -> Result<Self, Self::Error> {
-                return <Count as TryIntoPrim>::try_into_i8(__value);
+            fn try_from(value: Count) -> Result<Self, Self::Error> {
+                return <Count as typekin::rt::TryIntoPrim>::try_into_i8(value);
             }
         }
         impl TryFrom<Count> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Count) -> Result<Self, Self::Error> {
-                return <Count as TryIntoPrim>::try_into_i16(__value);
+            fn try_from(value: Count) -> Result<Self, Self::Error> {
+                return <Count as typekin::rt::TryIntoPrim>::try_into_i16(
+                    value,
+                );
             }
         }
         impl TryFrom<Count> for i32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Count) -> Result<Self, Self::Error> {
-                return <Count as TryIntoPrim>::try_into_i32(__value);
+            fn try_from(value: Count) -> Result<Self, Self::Error> {
+                return <Count as typekin::rt::TryIntoPrim>::try_into_i32(
+                    value,
+                );
             }
         }
         impl TryFrom<Count> for f32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Count) -> Result<Self, Self::Error> {
-                return <Count as TryIntoPrim>::try_into_f32(__value);
+            fn try_from(value: Count) -> Result<Self, Self::Error> {
+                return <Count as typekin::rt::TryIntoPrim>::try_into_f32(
+                    value,
+                );
             }
         }
         impl core::fmt::Debug for Count {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f.debug_tuple("Count").field(&self.0).finish();
+                return f.debug_tuple("Count").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for Count {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0, __state);
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl Eq for Count {}
@@ -878,9 +886,9 @@ mod __count {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return self.partial_cmp(__that).unwrap();
+                return self.partial_cmp(that).unwrap();
             }
         }
         impl typekin::rt::AddSlot<Count, __Token> for Count {}
@@ -891,11 +899,11 @@ mod __count {
             #[track_caller]
             fn add(
                 self,
-                __rhs: Count,
+                rhs: Count,
             ) -> Self::Output {
                 return <Count as typekin::rt::AddRhs<Count, __Token>>::add(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -905,11 +913,11 @@ mod __count {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: Count,
+                rhs: Count,
             ) {
                 *self = <Count as typekin::rt::AddRhs<Count, __Token>>::add(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -925,11 +933,11 @@ mod __count {
             #[track_caller]
             fn add(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
                 return <Count as typekin::rt::AddRhs<u32, __Token>>::add(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -939,11 +947,11 @@ mod __count {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
                 *self = <Count as typekin::rt::AddRhs<u32, __Token>>::add(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -955,11 +963,11 @@ mod __count {
             #[track_caller]
             fn sub(
                 self,
-                __rhs: Count,
+                rhs: Count,
             ) -> Self::Output {
                 return <Count as typekin::rt::SubRhs<Count, __Token>>::sub(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -969,11 +977,11 @@ mod __count {
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: Count,
+                rhs: Count,
             ) {
                 *self = <Count as typekin::rt::SubRhs<Count, __Token>>::sub(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -989,11 +997,11 @@ mod __count {
             #[track_caller]
             fn sub(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
                 return <Count as typekin::rt::SubRhs<u32, __Token>>::sub(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1003,11 +1011,11 @@ mod __count {
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
                 *self = <Count as typekin::rt::SubRhs<u32, __Token>>::sub(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1019,11 +1027,11 @@ mod __count {
             #[track_caller]
             fn mul(
                 self,
-                __rhs: Count,
+                rhs: Count,
             ) -> Self::Output {
                 return <Count as typekin::rt::MulRhs<Count, __Token>>::mul(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1033,11 +1041,11 @@ mod __count {
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: Count,
+                rhs: Count,
             ) {
                 *self = <Count as typekin::rt::MulRhs<Count, __Token>>::mul(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1053,11 +1061,11 @@ mod __count {
             #[track_caller]
             fn mul(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
                 return <Count as typekin::rt::MulRhs<u32, __Token>>::mul(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1067,11 +1075,11 @@ mod __count {
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
                 *self = <Count as typekin::rt::MulRhs<u32, __Token>>::mul(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1083,11 +1091,11 @@ mod __count {
             #[track_caller]
             fn div(
                 self,
-                __rhs: Count,
+                rhs: Count,
             ) -> Self::Output {
                 return <Count as typekin::rt::DivRhs<Count, __Token>>::div(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1097,11 +1105,11 @@ mod __count {
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: Count,
+                rhs: Count,
             ) {
                 *self = <Count as typekin::rt::DivRhs<Count, __Token>>::div(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1117,11 +1125,11 @@ mod __count {
             #[track_caller]
             fn div(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
                 return <Count as typekin::rt::DivRhs<u32, __Token>>::div(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1131,11 +1139,11 @@ mod __count {
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
                 *self = <Count as typekin::rt::DivRhs<u32, __Token>>::div(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1147,11 +1155,11 @@ mod __count {
             #[track_caller]
             fn rem(
                 self,
-                __rhs: Count,
+                rhs: Count,
             ) -> Self::Output {
                 return <Count as typekin::rt::RemRhs<Count, __Token>>::rem(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1161,11 +1169,11 @@ mod __count {
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: Count,
+                rhs: Count,
             ) {
                 *self = <Count as typekin::rt::RemRhs<Count, __Token>>::rem(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1181,11 +1189,11 @@ mod __count {
             #[track_caller]
             fn rem(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
                 return <Count as typekin::rt::RemRhs<u32, __Token>>::rem(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1195,11 +1203,11 @@ mod __count {
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
                 *self = <Count as typekin::rt::RemRhs<u32, __Token>>::rem(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1210,9 +1218,9 @@ mod __count {
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: Count,
+                rhs: Count,
             ) -> Self::Output {
-                return<Count as typekin::rt::BitAndRhs<Count, __Token> > ::bitand(self, __rhs,);
+                return<Count as typekin::rt::BitAndRhs<Count, __Token> > ::bitand(self, rhs,);
             }
         }
         #[allow(private_bounds)]
@@ -1220,12 +1228,12 @@ mod __count {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                __rhs: Count,
+                rhs: Count,
             ) {
                 *self =
                     <Count as typekin::rt::BitAndRhs<Count, __Token>>::bitand(
                         *self,
-                        __rhs,
+                        rhs,
                     );
             }
         }
@@ -1240,11 +1248,11 @@ mod __count {
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
                 return <Count as typekin::rt::BitAndRhs<u32, __Token>>::bitand(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1253,11 +1261,11 @@ mod __count {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
                 *self = <Count as typekin::rt::BitAndRhs<u32, __Token>>::bitand(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1268,11 +1276,11 @@ mod __count {
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: Count,
+                rhs: Count,
             ) -> Self::Output {
                 return <Count as typekin::rt::BitOrRhs<Count, __Token>>::bitor(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1281,11 +1289,11 @@ mod __count {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                __rhs: Count,
+                rhs: Count,
             ) {
                 *self = <Count as typekin::rt::BitOrRhs<Count, __Token>>::bitor(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1300,11 +1308,11 @@ mod __count {
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
                 return <Count as typekin::rt::BitOrRhs<u32, __Token>>::bitor(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1313,11 +1321,11 @@ mod __count {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
                 *self = <Count as typekin::rt::BitOrRhs<u32, __Token>>::bitor(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1328,9 +1336,9 @@ mod __count {
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: Count,
+                rhs: Count,
             ) -> Self::Output {
-                return<Count as typekin::rt::BitXorRhs<Count, __Token> > ::bitxor(self, __rhs,);
+                return<Count as typekin::rt::BitXorRhs<Count, __Token> > ::bitxor(self, rhs,);
             }
         }
         #[allow(private_bounds)]
@@ -1338,12 +1346,12 @@ mod __count {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                __rhs: Count,
+                rhs: Count,
             ) {
                 *self =
                     <Count as typekin::rt::BitXorRhs<Count, __Token>>::bitxor(
                         *self,
-                        __rhs,
+                        rhs,
                     );
             }
         }
@@ -1358,11 +1366,11 @@ mod __count {
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
                 return <Count as typekin::rt::BitXorRhs<u32, __Token>>::bitxor(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1371,11 +1379,11 @@ mod __count {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
                 *self = <Count as typekin::rt::BitXorRhs<u32, __Token>>::bitxor(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -1385,9 +1393,9 @@ mod __count {
             #[track_caller]
             fn shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return <Self as typekin::rt::Shift<__Token>>::shl(self, __rhs);
+                return <Self as typekin::rt::Shift<__Token>>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for Count {
@@ -1395,10 +1403,9 @@ mod __count {
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                *self =
-                    <Self as typekin::rt::Shift<__Token>>::shl(*self, __rhs);
+                *self = <Self as typekin::rt::Shift<__Token>>::shl(*self, rhs);
             }
         }
         impl core::ops::Shr<u32> for Count {
@@ -1407,9 +1414,9 @@ mod __count {
             #[track_caller]
             fn shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return <Self as typekin::rt::Shift<__Token>>::shr(self, __rhs);
+                return <Self as typekin::rt::Shift<__Token>>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for Count {
@@ -1417,10 +1424,9 @@ mod __count {
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                *self =
-                    <Self as typekin::rt::Shift<__Token>>::shr(*self, __rhs);
+                *self = <Self as typekin::rt::Shift<__Token>>::shr(*self, rhs);
             }
         }
         impl core::ops::Not for Count {
@@ -1434,40 +1440,40 @@ mod __count {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
             }
         }
         impl core::fmt::Octal for Count {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
             }
         }
         impl core::fmt::LowerHex for Count {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
         impl core::fmt::UpperHex for Count {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
         impl PartialEq<u32> for Count
@@ -1477,14 +1483,14 @@ mod __count {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &u32,
+                rhs: &u32,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs =
+                let lhs = Self::raw(*self);
+                let rhs =
                     <u32 as typekin::rt::Seal<Count, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
-                return __lhs == __rhs;
+                return lhs == rhs;
             }
         }
         impl PartialOrd<u32> for Count
@@ -1494,53 +1500,53 @@ mod __count {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &u32,
+                rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs =
+                let lhs = Self::raw(*self);
+                let rhs =
                     <u32 as typekin::rt::Seal<Count, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &u32,
+                rhs: &u32,
             ) -> bool {
                 return Self::raw(*self)
                     < <u32 as typekin::rt::Seal<Count, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &u32,
+                rhs: &u32,
             ) -> bool {
                 return Self::raw(*self)
                     <= <u32 as typekin::rt::Seal<Count, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &u32,
+                rhs: &u32,
             ) -> bool {
                 return Self::raw(*self)
                     > <u32 as typekin::rt::Seal<Count, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &u32,
+                rhs: &u32,
             ) -> bool {
                 return Self::raw(*self)
                     >= <u32 as typekin::rt::Seal<Count, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
             }
         }
@@ -1548,42 +1554,42 @@ mod __count {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*__rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*__rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*__rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*__rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
-        impl Typekin for Count {
+        impl typekin::rt::Typekin for Count {
             type Raw = u32;
             type Error = u32;
             const FAILURE_VALUE: &'static str = "Count: value rejected";
@@ -1595,29 +1601,29 @@ mod __count {
                 "Count: division by zero";
             const FAILURE_SYNTAX: &'static str = "Count: text not a u32";
             #[inline(always)]
-            fn try_construct(__it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(__it));
+            fn try_construct(it: u32) -> Result<Self, u32> {
+                return Ok(Self::_or_panic(it));
             }
             #[inline(always)]
             fn raw(self) -> u32 {
                 return self.0;
             }
         }
-        impl Construct for Count {
+        impl typekin::rt::Construct for Count {
             #[inline(always)]
-            fn construct(__it: u32) -> Self {
-                return Self::_or_panic(__it);
+            fn construct(it: u32) -> Self {
+                return Self::_or_panic(it);
             }
         }
-        impl TryMap for Count {}
-        impl Map for Count {}
-        impl CoreBits for Count {}
-        impl UnsignedCoreBits for Count {}
-        impl CoreBytes for Count {}
-        impl CoreMath for Count {}
-        impl UnsignedCoreMath for Count {}
-        impl UnsignedCoreMathNonConst for Count {}
-        impl TryIntoPrim for Count {}
+        impl typekin::rt::TryMap for Count {}
+        impl typekin::rt::Map for Count {}
+        impl typekin::rt::CoreBits for Count {}
+        impl typekin::rt::UnsignedCoreBits for Count {}
+        impl typekin::rt::CoreBytes for Count {}
+        impl typekin::rt::CoreMath for Count {}
+        impl typekin::rt::UnsignedCoreMath for Count {}
+        impl typekin::rt::UnsignedCoreMathNonConst for Count {}
+        impl typekin::rt::TryIntoPrim for Count {}
         impl typekin::rt::Aspects for Count {
             type Arith = typekin::rt::Primitive;
             type Level = typekin::rt::Panics;
@@ -1646,8 +1652,6 @@ mod __retries {
     #[doc = " Stored as a `#[repr(u8)]` enum over `1..=10`: only the bit patterns of `1..=10` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub(super) struct Retries(__RetriesStorage);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
@@ -1672,11 +1676,9 @@ mod __retries {
     impl __RetriesStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn __typekin_store(__raw: u8) -> Option<Self> {
-            if (1 <= __raw) & (__raw <= 10) {
-                return Some(unsafe {
-                    core::mem::transmute::<u8, Self>(__raw)
-                });
+        const fn __typekin_store(raw: u8) -> Option<Self> {
+            if (1 <= raw) & (raw <= 10) {
+                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
         }
@@ -1689,7 +1691,7 @@ mod __retries {
         (const $value: expr) => {
             const {
                 match Retries::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_e6f08a1c17d686c6();
                         __value
                     }
@@ -1706,7 +1708,7 @@ mod __retries {
         ($value: expr) => {{
             const __TYPEKIN_LIT_E6F08A1C17D686C6: Retries =
                 match Retries::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_e6f08a1c17d686c6();
                         __value
                     }
@@ -1765,21 +1767,19 @@ mod __retries {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> Retries
+            pub fn of<__T>(it: __T) -> Retries
             where
                 __T: typekin::rt::Make<Retries, __Token>,
             {
-                return <__T as typekin::rt::Make<Retries, __Token>>::make(
-                    __it,
-                );
+                return <__T as typekin::rt::Make<Retries, __Token>>::make(it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<Retries, u8>
+            pub fn try_of<__T>(it: __T) -> Result<Retries, u8>
             where
                 __T: typekin::rt::TryMake<Retries, __Token>,
             {
-                return<__T as typekin::rt::TryMake<Retries, __Token> > ::try_make(__it);
+                return<__T as typekin::rt::TryMake<Retries, __Token> > ::try_make(it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -1791,106 +1791,106 @@ mod __retries {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let __it = Self::raw(self);
-                return __it as usize;
+                let it = Self::raw(self);
+                return it as usize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
+                let it = Self::raw(self);
+                return it as isize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u8(self) -> u8 {
-                let __it = Self::raw(self);
-                return __it as u8;
+                let it = Self::raw(self);
+                return it as u8;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u16(self) -> u16 {
-                let __it = Self::raw(self);
-                return __it as u16;
+                let it = Self::raw(self);
+                return it as u16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let __it = Self::raw(self);
-                return __it as u32;
+                let it = Self::raw(self);
+                return it as u32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let __it = Self::raw(self);
-                return __it as u64;
+                let it = Self::raw(self);
+                return it as u64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let __it = Self::raw(self);
-                return __it as u128;
+                let it = Self::raw(self);
+                return it as u128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i8(self) -> i8 {
-                let __it = Self::raw(self);
-                return __it as i8;
+                let it = Self::raw(self);
+                return it as i8;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
-                let __it = Self::raw(self);
-                return __it as i16;
+                let it = Self::raw(self);
+                return it as i16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let __it = Self::raw(self);
-                return __it as i32;
+                let it = Self::raw(self);
+                return it as i32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
+                let it = Self::raw(self);
+                return it as i64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
+                let it = Self::raw(self);
+                return it as i128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f32(self) -> f32 {
-                let __it = Self::raw(self);
-                return __it as f32;
+                let it = Self::raw(self);
+                return it as f32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                let it = Self::raw(self);
+                return it as f64;
             }
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "1..=10";
             #[doc = " The smallest valid value."]
             pub const MIN: Self =
                 Self(match __RetriesStorage::__typekin_store(1) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Retries: value outside the stored range")
                     }
@@ -1898,83 +1898,77 @@ mod __retries {
             #[doc = " The largest valid value."]
             pub const MAX: Self =
                 Self(match __RetriesStorage::__typekin_store(10) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Retries: value outside the stored range")
                     }
                 });
-            #[doc = " `__raw` clamped into the domain `1..=10`: `__raw` itself where it is valid, else the nearer end."]
+            #[doc = " The value clamped into the domain `1..=10`: the value itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn make_clamped(__raw: u8) -> Self {
-                let __raw = if __raw < 1 {
+            pub const fn make_clamped(raw: u8) -> Self {
+                let raw = if raw < 1 {
                     1
                 }
-                else if __raw > 10 {
+                else if raw > 10 {
                     10
                 }
                 else {
-                    __raw
+                    raw
                 };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
-                return Self(match __RetriesStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                return Self(match __RetriesStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Retries: value outside the stored range")
                     }
                 });
             }
-            #[doc = " `__value` rounded half away from zero, then clamped into the domain `1..=10`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " The value rounded half away from zero, then clamped into the domain `1..=10`; `None` only for NaN, and the infinities clamp to the ends."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_f64_clamped(__value: f64) -> Option<Self> {
-                if __value.is_nan() {
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
                     return None;
                 }
-                let __rounded = if __value > -4503599627370496.0
-                    && __value < 4503599627370496.0
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
                 {
-                    let __whole = __value as i64 as f64;
-                    let __fraction = __value - __whole;
-                    if __fraction >= 0.5 {
-                        __whole + 1.0
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
                     }
-                    else if __fraction <= -0.5 {
-                        __whole - 1.0
+                    else if fraction <= -0.5 {
+                        whole - 1.0
                     }
                     else {
-                        __whole
+                        whole
                     }
                 }
                 else {
-                    __value
+                    value
                 };
-                let __raw = __rounded as u8;
-                let __raw = if __raw < 1 {
+                let raw = rounded as u8;
+                let raw = if raw < 1 {
                     1
                 }
-                else if __raw > 10 {
+                else if raw > 10 {
                     10
                 }
                 else {
-                    __raw
+                    raw
                 };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
+                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
                 return Some(Self(
-                    match __RetriesStorage::__typekin_store(__raw) {
-                        Some(__value) => __value,
+                    match __RetriesStorage::__typekin_store(raw) {
+                        Some(value) => value,
                         None => {
                             core::panic!(
                                 "Retries: value outside the stored range"
@@ -1985,43 +1979,37 @@ mod __retries {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(__value: u8) -> bool {
-                return (__value >= 1) & (__value <= 10);
+            const fn __is_valid(value: u8) -> bool {
+                return (value >= 1) & (value <= 10);
             }
             #[inline(always)]
-            pub const fn try_make(__it: u8) -> Result<Self, u8> {
-                if (__it >= 1) & (__it <= 10) {
-                    if let Some(__value) =
-                        __RetriesStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                if (it >= 1) & (it <= 10) {
+                    if let Some(value) = __RetriesStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(__it: u8) -> Self {
-                if (__it >= 1) & (__it <= 10) {
-                    if let Some(__value) =
-                        __RetriesStorage::__typekin_store(__it)
-                    {
-                        return Self(__value);
+            pub(self) fn _or_panic(it: u8) -> Self {
+                if (it >= 1) & (it <= 10) {
+                    if let Some(value) = __RetriesStorage::__typekin_store(it) {
+                        return Self(value);
                     }
                 }
                 core::panic!("Retries: value not in 1..=10")
             }
             #[inline(always)]
-            pub(self) fn _try_make(__it: u8) -> Result<Self, u8> {
-                if (__it >= 1) & (__it <= 10) {
-                    if let Some(__value) =
-                        __RetriesStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if (it >= 1) & (it <= 10) {
+                    if let Some(value) = __RetriesStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -2029,13 +2017,13 @@ mod __retries {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(__raw: u8) -> Self {
+            pub(self) const fn _proven(raw: u8) -> Self {
                 debug_assert!(
-                    Self::__is_valid(__raw),
+                    Self::__is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match __RetriesStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                return Self(match __RetriesStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Retries: value outside the stored range")
                     }
@@ -2062,26 +2050,26 @@ mod __retries {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut __table = [false; 256];
+                let mut table = [false; 256];
                 let mut __index = 0;
                 while __index < 256 {
-                    let __value: u8 = __index as u8;
-                    __table[__index] = Self::__is_valid(__value);
+                    let value: u8 = __index as u8;
+                    table[__index] = Self::__is_valid(value);
                     __index += 1;
                 }
-                Some(__table)
+                Some(table)
             };
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(__value: u8) -> Option<Self> {
-                if (__value >= 1) & (__value <= 10) {
-                    if let Some(__value) =
-                        __RetriesStorage::__typekin_store(__value)
+            pub const fn within_read(value: u8) -> Option<Self> {
+                if (value >= 1) & (value <= 10) {
+                    if let Some(value) =
+                        __RetriesStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -2089,12 +2077,12 @@ mod __retries {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(__value: u8) -> Option<Self> {
-                if (__value >= 1) & (__value <= 10) {
-                    if let Some(__value) =
-                        __RetriesStorage::__typekin_store(__value)
+            pub(self) const fn _make(value: u8) -> Option<Self> {
+                if (value >= 1) & (value <= 10) {
+                    if let Some(value) =
+                        __RetriesStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -2102,8 +2090,8 @@ mod __retries {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(__value: u8) -> Option<Self> {
-                return Some(Self::_proven(__value));
+            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
+                return Some(Self::_proven(value));
             }
         }
         impl core::str::FromStr for Retries {
@@ -2112,102 +2100,102 @@ mod __retries {
             #[track_caller]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 return match typekin::rt::parse::<Self>(__source) {
-                    Some(__it) => Ok(__it),
+                    Some(it) => Ok(it),
                     None => Err(()),
                 };
             }
         }
         impl From<Retries> for usize {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_usize(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_usize(value);
             }
         }
         impl From<Retries> for isize {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_isize(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_isize(value);
             }
         }
         impl From<Retries> for u8 {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_u8(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_u8(value);
             }
         }
         impl From<Retries> for u16 {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_u16(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_u16(value);
             }
         }
         impl From<Retries> for u32 {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_u32(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_u32(value);
             }
         }
         impl From<Retries> for u64 {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_u64(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_u64(value);
             }
         }
         impl From<Retries> for u128 {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_u128(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_u128(value);
             }
         }
         impl From<Retries> for i8 {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_i8(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_i8(value);
             }
         }
         impl From<Retries> for i16 {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_i16(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_i16(value);
             }
         }
         impl From<Retries> for i32 {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_i32(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_i32(value);
             }
         }
         impl From<Retries> for i64 {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_i64(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_i64(value);
             }
         }
         impl From<Retries> for i128 {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_i128(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_i128(value);
             }
         }
         impl From<Retries> for f32 {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_f32(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_f32(value);
             }
         }
         impl From<Retries> for f64 {
             #[inline(always)]
-            fn from(__value: Retries) -> Self {
-                return <Retries>::into_f64(__value);
+            fn from(value: Retries) -> Self {
+                return <Retries>::into_f64(value);
             }
         }
         impl core::fmt::Debug for Retries {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f
+                return f
                     .debug_tuple("Retries")
                     .field(&(self.0 as u8))
                     .finish();
@@ -2217,11 +2205,11 @@ mod __retries {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), __state);
+                return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
         impl Eq for Retries {}
@@ -2229,49 +2217,49 @@ mod __retries {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return self.partial_cmp(__that).unwrap();
+                return self.partial_cmp(that).unwrap();
             }
         }
         impl core::fmt::Binary for Retries {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
             }
         }
         impl core::fmt::Octal for Retries {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
             }
         }
         impl core::fmt::LowerHex for Retries {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
         impl core::fmt::UpperHex for Retries {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
         impl PartialEq<u8> for Retries
@@ -2281,14 +2269,14 @@ mod __retries {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs =
+                let lhs = Self::raw(*self);
+                let rhs =
                     <u8 as typekin::rt::Seal<Retries, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
-                return __lhs == __rhs;
+                return lhs == rhs;
             }
         }
         impl PartialOrd<u8> for Retries
@@ -2298,53 +2286,53 @@ mod __retries {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs =
+                let lhs = Self::raw(*self);
+                let rhs =
                     <u8 as typekin::rt::Seal<Retries, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
                 return Self::raw(*self)
                     < <u8 as typekin::rt::Seal<Retries, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
                 return Self::raw(*self)
                     <= <u8 as typekin::rt::Seal<Retries, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
                 return Self::raw(*self)
                     > <u8 as typekin::rt::Seal<Retries, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
                 return Self::raw(*self)
                     >= <u8 as typekin::rt::Seal<Retries, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
             }
         }
@@ -2352,42 +2340,42 @@ mod __retries {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*__rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*__rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*__rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*__rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
-        impl Typekin for Retries {
+        impl typekin::rt::Typekin for Retries {
             type Raw = u8;
             type Error = u8;
             const FAILURE_VALUE: &'static str = "Retries: value not in 1..=10";
@@ -2401,40 +2389,38 @@ mod __retries {
                 "Retries: division by zero";
             const FAILURE_SYNTAX: &'static str = "Retries: text not a u8";
             #[inline(always)]
-            fn try_construct(__it: u8) -> Result<Self, u8> {
-                if (__it >= 1) & (__it <= 10) {
-                    if let Some(__value) =
-                        __RetriesStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            fn try_construct(it: u8) -> Result<Self, u8> {
+                if (it >= 1) & (it <= 10) {
+                    if let Some(value) = __RetriesStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[inline(always)]
             fn raw(self) -> u8 {
                 return self.0 as u8;
             }
         }
-        impl Bounded for Retries {
+        impl typekin::rt::Bounded for Retries {
             const DOMAIN: &'static str = "1..=10";
             const MIN: Self =
                 Self(match __RetriesStorage::__typekin_store(1) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Retries: value outside the stored range")
                     }
                 });
             const MAX: Self =
                 Self(match __RetriesStorage::__typekin_store(10) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Retries: value outside the stored range")
                     }
                 });
         }
-        impl TryMap for Retries {}
-        impl Map for Retries {}
+        impl typekin::rt::TryMap for Retries {}
+        impl typekin::rt::Map for Retries {}
     };
 }
 #[allow(unused_imports)]
@@ -2458,8 +2444,6 @@ mod __ticket {
     #[doc = " Stored as a `#[repr(u8)]` enum over `1..=3`: only the bit patterns of `1..=3` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub(super) struct Ticket(__TicketStorage);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
@@ -2477,11 +2461,9 @@ mod __ticket {
     impl __TicketStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn __typekin_store(__raw: u8) -> Option<Self> {
-            if (1 <= __raw) & (__raw <= 3) {
-                return Some(unsafe {
-                    core::mem::transmute::<u8, Self>(__raw)
-                });
+        const fn __typekin_store(raw: u8) -> Option<Self> {
+            if (1 <= raw) & (raw <= 3) {
+                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
         }
@@ -2494,7 +2476,7 @@ mod __ticket {
         (const $value: expr) => {
             const {
                 match Ticket::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_3e296b39d6aaf4d6();
                         __value
                     }
@@ -2511,7 +2493,7 @@ mod __ticket {
         ($value: expr) => {{
             const __TYPEKIN_LIT_3E296B39D6AAF4D6: Ticket =
                 match Ticket::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_3e296b39d6aaf4d6();
                         __value
                     }
@@ -2563,19 +2545,19 @@ mod __ticket {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> Ticket
+            pub fn of<__T>(it: __T) -> Ticket
             where
                 __T: typekin::rt::Make<Ticket, __Token>,
             {
-                return <__T as typekin::rt::Make<Ticket, __Token>>::make(__it);
+                return <__T as typekin::rt::Make<Ticket, __Token>>::make(it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<Ticket, u8>
+            pub fn try_of<__T>(it: __T) -> Result<Ticket, u8>
             where
                 __T: typekin::rt::TryMake<Ticket, __Token>,
             {
-                return<__T as typekin::rt::TryMake<Ticket, __Token> > ::try_make(__it);
+                return<__T as typekin::rt::TryMake<Ticket, __Token> > ::try_make(it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -2587,106 +2569,106 @@ mod __ticket {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let __it = Self::raw(self);
-                return __it as usize;
+                let it = Self::raw(self);
+                return it as usize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
+                let it = Self::raw(self);
+                return it as isize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u8(self) -> u8 {
-                let __it = Self::raw(self);
-                return __it as u8;
+                let it = Self::raw(self);
+                return it as u8;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u16(self) -> u16 {
-                let __it = Self::raw(self);
-                return __it as u16;
+                let it = Self::raw(self);
+                return it as u16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let __it = Self::raw(self);
-                return __it as u32;
+                let it = Self::raw(self);
+                return it as u32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let __it = Self::raw(self);
-                return __it as u64;
+                let it = Self::raw(self);
+                return it as u64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let __it = Self::raw(self);
-                return __it as u128;
+                let it = Self::raw(self);
+                return it as u128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i8(self) -> i8 {
-                let __it = Self::raw(self);
-                return __it as i8;
+                let it = Self::raw(self);
+                return it as i8;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
-                let __it = Self::raw(self);
-                return __it as i16;
+                let it = Self::raw(self);
+                return it as i16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let __it = Self::raw(self);
-                return __it as i32;
+                let it = Self::raw(self);
+                return it as i32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
+                let it = Self::raw(self);
+                return it as i64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
+                let it = Self::raw(self);
+                return it as i128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f32(self) -> f32 {
-                let __it = Self::raw(self);
-                return __it as f32;
+                let it = Self::raw(self);
+                return it as f32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                let it = Self::raw(self);
+                return it as f64;
             }
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "1..=3";
             #[doc = " The smallest valid value."]
             pub const MIN: Self =
                 Self(match __TicketStorage::__typekin_store(1) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Ticket: value outside the stored range")
                     }
@@ -2694,7 +2676,7 @@ mod __ticket {
             #[doc = " The largest valid value."]
             pub const MAX: Self =
                 Self(match __TicketStorage::__typekin_store(3) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Ticket: value outside the stored range")
                     }
@@ -2702,83 +2684,77 @@ mod __ticket {
             #[doc = " The lowest valid value."]
             pub const FIRST: Self =
                 Self(match __TicketStorage::__typekin_store(1) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Ticket: value outside the stored range")
                     }
                 });
-            #[doc = " `__raw` clamped into the domain `1..=3`: `__raw` itself where it is valid, else the nearer end."]
+            #[doc = " The value clamped into the domain `1..=3`: the value itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn make_clamped(__raw: u8) -> Self {
-                let __raw = if __raw < 1 {
+            pub const fn make_clamped(raw: u8) -> Self {
+                let raw = if raw < 1 {
                     1
                 }
-                else if __raw > 3 {
+                else if raw > 3 {
                     3
                 }
                 else {
-                    __raw
+                    raw
                 };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
-                return Self(match __TicketStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                return Self(match __TicketStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Ticket: value outside the stored range")
                     }
                 });
             }
-            #[doc = " `__value` rounded half away from zero, then clamped into the domain `1..=3`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " The value rounded half away from zero, then clamped into the domain `1..=3`; `None` only for NaN, and the infinities clamp to the ends."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_f64_clamped(__value: f64) -> Option<Self> {
-                if __value.is_nan() {
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
                     return None;
                 }
-                let __rounded = if __value > -4503599627370496.0
-                    && __value < 4503599627370496.0
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
                 {
-                    let __whole = __value as i64 as f64;
-                    let __fraction = __value - __whole;
-                    if __fraction >= 0.5 {
-                        __whole + 1.0
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
                     }
-                    else if __fraction <= -0.5 {
-                        __whole - 1.0
+                    else if fraction <= -0.5 {
+                        whole - 1.0
                     }
                     else {
-                        __whole
+                        whole
                     }
                 }
                 else {
-                    __value
+                    value
                 };
-                let __raw = __rounded as u8;
-                let __raw = if __raw < 1 {
+                let raw = rounded as u8;
+                let raw = if raw < 1 {
                     1
                 }
-                else if __raw > 3 {
+                else if raw > 3 {
                     3
                 }
                 else {
-                    __raw
+                    raw
                 };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
+                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
                 return Some(Self(
-                    match __TicketStorage::__typekin_store(__raw) {
-                        Some(__value) => __value,
+                    match __TicketStorage::__typekin_store(raw) {
+                        Some(value) => value,
                         None => {
                             core::panic!(
                                 "Ticket: value outside the stored range"
@@ -2789,43 +2765,37 @@ mod __ticket {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(__value: u8) -> bool {
-                return (__value >= 1) & (__value <= 3);
+            const fn __is_valid(value: u8) -> bool {
+                return (value >= 1) & (value <= 3);
             }
             #[inline(always)]
-            pub const fn try_make(__it: u8) -> Result<Self, u8> {
-                if (__it >= 1) & (__it <= 3) {
-                    if let Some(__value) =
-                        __TicketStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                if (it >= 1) & (it <= 3) {
+                    if let Some(value) = __TicketStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _or_panic(__it: u8) -> Self {
-                if (__it >= 1) & (__it <= 3) {
-                    if let Some(__value) =
-                        __TicketStorage::__typekin_store(__it)
-                    {
-                        return Self(__value);
+            pub(self) const fn _or_panic(it: u8) -> Self {
+                if (it >= 1) & (it <= 3) {
+                    if let Some(value) = __TicketStorage::__typekin_store(it) {
+                        return Self(value);
                     }
                 }
                 core::panic!("Ticket: value not in 1..=3")
             }
             #[inline(always)]
-            pub(self) const fn _try_make(__it: u8) -> Result<Self, u8> {
-                if (__it >= 1) & (__it <= 3) {
-                    if let Some(__value) =
-                        __TicketStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            pub(self) const fn _try_make(it: u8) -> Result<Self, u8> {
+                if (it >= 1) & (it <= 3) {
+                    if let Some(value) = __TicketStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -2833,13 +2803,13 @@ mod __ticket {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(__raw: u8) -> Self {
+            pub(self) const fn _proven(raw: u8) -> Self {
                 debug_assert!(
-                    Self::__is_valid(__raw),
+                    Self::__is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match __TicketStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                return Self(match __TicketStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Ticket: value outside the stored range")
                     }
@@ -2866,26 +2836,25 @@ mod __ticket {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut __table = [false; 256];
+                let mut table = [false; 256];
                 let mut __index = 0;
                 while __index < 256 {
-                    let __value: u8 = __index as u8;
-                    __table[__index] = Self::__is_valid(__value);
+                    let value: u8 = __index as u8;
+                    table[__index] = Self::__is_valid(value);
                     __index += 1;
                 }
-                Some(__table)
+                Some(table)
             };
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(__value: u8) -> Option<Self> {
-                if (__value >= 1) & (__value <= 3) {
-                    if let Some(__value) =
-                        __TicketStorage::__typekin_store(__value)
+            pub const fn within_read(value: u8) -> Option<Self> {
+                if (value >= 1) & (value <= 3) {
+                    if let Some(value) = __TicketStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -2893,12 +2862,11 @@ mod __ticket {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(__value: u8) -> Option<Self> {
-                if (__value >= 1) & (__value <= 3) {
-                    if let Some(__value) =
-                        __TicketStorage::__typekin_store(__value)
+            pub(self) const fn _make(value: u8) -> Option<Self> {
+                if (value >= 1) & (value <= 3) {
+                    if let Some(value) = __TicketStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -2906,8 +2874,8 @@ mod __ticket {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(__value: u8) -> Option<Self> {
-                return Some(Self::_proven(__value));
+            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
+                return Some(Self::_proven(value));
             }
         }
         impl core::str::FromStr for Ticket {
@@ -2916,116 +2884,113 @@ mod __ticket {
             #[track_caller]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 return match typekin::rt::parse::<Self>(__source) {
-                    Some(__it) => Ok(__it),
+                    Some(it) => Ok(it),
                     None => Err(()),
                 };
             }
         }
         impl From<Ticket> for usize {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_usize(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_usize(value);
             }
         }
         impl From<Ticket> for isize {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_isize(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_isize(value);
             }
         }
         impl From<Ticket> for u8 {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_u8(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_u8(value);
             }
         }
         impl From<Ticket> for u16 {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_u16(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_u16(value);
             }
         }
         impl From<Ticket> for u32 {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_u32(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_u32(value);
             }
         }
         impl From<Ticket> for u64 {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_u64(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_u64(value);
             }
         }
         impl From<Ticket> for u128 {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_u128(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_u128(value);
             }
         }
         impl From<Ticket> for i8 {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_i8(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_i8(value);
             }
         }
         impl From<Ticket> for i16 {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_i16(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_i16(value);
             }
         }
         impl From<Ticket> for i32 {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_i32(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_i32(value);
             }
         }
         impl From<Ticket> for i64 {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_i64(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_i64(value);
             }
         }
         impl From<Ticket> for i128 {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_i128(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_i128(value);
             }
         }
         impl From<Ticket> for f32 {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_f32(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_f32(value);
             }
         }
         impl From<Ticket> for f64 {
             #[inline(always)]
-            fn from(__value: Ticket) -> Self {
-                return <Ticket>::into_f64(__value);
+            fn from(value: Ticket) -> Self {
+                return <Ticket>::into_f64(value);
             }
         }
         impl core::fmt::Debug for Ticket {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f
-                    .debug_tuple("Ticket")
-                    .field(&(self.0 as u8))
-                    .finish();
+                return f.debug_tuple("Ticket").field(&(self.0 as u8)).finish();
             }
         }
         impl core::hash::Hash for Ticket {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), __state);
+                return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
         impl Eq for Ticket {}
@@ -3033,91 +2998,91 @@ mod __ticket {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return self.partial_cmp(__that).unwrap();
+                return self.partial_cmp(that).unwrap();
             }
         }
         impl core::fmt::Binary for Ticket {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
             }
         }
         impl core::fmt::Octal for Ticket {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
             }
         }
         impl core::fmt::LowerHex for Ticket {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
         impl core::fmt::UpperHex for Ticket {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
         impl PartialOrd for Ticket {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*__rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*__rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*__rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*__rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
-        impl Typekin for Ticket {
+        impl typekin::rt::Typekin for Ticket {
             type Raw = u8;
             type Error = u8;
             const FAILURE_VALUE: &'static str = "Ticket: value not in 1..=3";
@@ -3130,46 +3095,44 @@ mod __ticket {
                 "Ticket: division by zero";
             const FAILURE_SYNTAX: &'static str = "Ticket: text not a u8";
             #[inline(always)]
-            fn try_construct(__it: u8) -> Result<Self, u8> {
-                if (__it >= 1) & (__it <= 3) {
-                    if let Some(__value) =
-                        __TicketStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            fn try_construct(it: u8) -> Result<Self, u8> {
+                if (it >= 1) & (it <= 3) {
+                    if let Some(value) = __TicketStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[inline(always)]
             fn raw(self) -> u8 {
                 return self.0 as u8;
             }
         }
-        impl Bounded for Ticket {
+        impl typekin::rt::Bounded for Ticket {
             const DOMAIN: &'static str = "1..=3";
             const MIN: Self = Self(match __TicketStorage::__typekin_store(1) {
-                Some(__value) => __value,
+                Some(value) => value,
                 None => {
                     core::panic!("Ticket: value outside the stored range")
                 }
             });
             const MAX: Self = Self(match __TicketStorage::__typekin_store(3) {
-                Some(__value) => __value,
+                Some(value) => value,
                 None => {
                     core::panic!("Ticket: value outside the stored range")
                 }
             });
         }
-        impl TryMap for Ticket {}
-        impl Map for Ticket {}
-        impl TryIntoPrim for Ticket {
+        impl typekin::rt::TryMap for Ticket {}
+        impl typekin::rt::Map for Ticket {}
+        impl typekin::rt::TryIntoPrim for Ticket {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             fn try_into_i8(self) -> Result<i8, ()> {
                 return Ok(Self::raw(self) as i8);
             }
         }
-        impl Counter for Ticket {}
+        impl typekin::rt::Counter for Ticket {}
     };
 }
 #[allow(unused_imports)]
@@ -3189,8 +3152,6 @@ mod __share {
     #[doc = " Valid values: `0.0..=1.0`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
     pub(super) struct Share(f64);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc = " Builds a [`Share`] from a constant checked at compile time: an invalid value is a compile error."]
     #[doc = ""]
     #[doc = " `share!(value)` uses a `const` item, checked by `cargo check`; `share!(const value)` uses an inline `const` block."]
@@ -3199,7 +3160,7 @@ mod __share {
         (const $value: expr) => {
             const {
                 match Share::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_1be46a9ad2ec4e1d();
                         __value
                     }
@@ -3216,7 +3177,7 @@ mod __share {
         ($value: expr) => {{
             const __TYPEKIN_LIT_1BE46A9AD2EC4E1D: Share =
                 match Share::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_1be46a9ad2ec4e1d();
                         __value
                     }
@@ -3277,60 +3238,60 @@ mod __share {
             #[allow(private_bounds)]
             pub fn checked_add<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<Self as typekin::rt::AddRhs<__T, __Token>>::Value>
             where
                 Self: typekin::rt::AddRhs<__T, __Token>,
             {
-                return<Self as typekin::rt::AddRhs<__T, __Token> > ::checked_add(self, __rhs);
+                return<Self as typekin::rt::AddRhs<__T, __Token> > ::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_sub<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<Self as typekin::rt::SubRhs<__T, __Token>>::Value>
             where
                 Self: typekin::rt::SubRhs<__T, __Token>,
             {
-                return<Self as typekin::rt::SubRhs<__T, __Token> > ::checked_sub(self, __rhs);
+                return<Self as typekin::rt::SubRhs<__T, __Token> > ::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_mul<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<Self as typekin::rt::MulRhs<__T, __Token>>::Value>
             where
                 Self: typekin::rt::MulRhs<__T, __Token>,
             {
-                return<Self as typekin::rt::MulRhs<__T, __Token> > ::checked_mul(self, __rhs);
+                return<Self as typekin::rt::MulRhs<__T, __Token> > ::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_div<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<Self as typekin::rt::DivRhs<__T, __Token>>::Value>
             where
                 Self: typekin::rt::DivRhs<__T, __Token>,
             {
-                return<Self as typekin::rt::DivRhs<__T, __Token> > ::checked_div(self, __rhs);
+                return<Self as typekin::rt::DivRhs<__T, __Token> > ::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_rem<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<Self as typekin::rt::RemRhs<__T, __Token>>::Value>
             where
                 Self: typekin::rt::RemRhs<__T, __Token>,
             {
-                return<Self as typekin::rt::RemRhs<__T, __Token> > ::checked_rem(self, __rhs);
+                return<Self as typekin::rt::RemRhs<__T, __Token> > ::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -3345,20 +3306,20 @@ mod __share {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> Share
+            pub fn of<__T>(it: __T) -> Share
             where
                 __T: typekin::rt::Make<Share, __Token>,
             {
-                return <__T as typekin::rt::Make<Share, __Token>>::make(__it);
+                return <__T as typekin::rt::Make<Share, __Token>>::make(it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<Share, f64>
+            pub fn try_of<__T>(it: __T) -> Result<Share, f64>
             where
                 __T: typekin::rt::TryMake<Share, __Token>,
             {
                 return <__T as typekin::rt::TryMake<Share, __Token>>::try_make(
-                    __it,
+                    it,
                 );
             }
             #[doc = r" The value as its primitive."]
@@ -3371,8 +3332,8 @@ mod __share {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                let it = Self::raw(self);
+                return it as f64;
             }
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "0.0..=1.0";
@@ -3380,7 +3341,7 @@ mod __share {
             pub const MIN: Self = Self(0.0);
             #[doc = " The largest valid value."]
             pub const MAX: Self = Self(1.0);
-            #[doc = " `__raw` clamped into the domain `0.0..=1.0`: `__raw` itself where it is valid, else the nearer end."]
+            #[doc = " The value clamped into the domain `0.0..=1.0`: the value itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation for a number: the domain is one interval (decided by typekin at expansion)."]
             #[doc = ""]
@@ -3390,64 +3351,64 @@ mod __share {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn make_clamped(__raw: f64) -> Self {
-                let __raw = if __raw < 0.0 {
+            pub const fn make_clamped(raw: f64) -> Self {
+                let raw = if raw < 0.0 {
                     0.0
                 }
-                else if __raw > 1.0 {
+                else if raw > 1.0 {
                     1.0
                 }
                 else {
-                    __raw
+                    raw
                 };
-                if __raw.is_nan() {
+                if raw.is_nan() {
                     core::panic!("Share: value not in 0.0..=1.0")
                 }
-                if cfg!(debug_assertions) && !Self::__is_valid(__raw) {
+                if cfg!(debug_assertions) && !Self::__is_valid(raw) {
                     core::panic!("Share: value not in 0.0..=1.0")
                 }
-                return Self(__raw);
+                return Self(raw);
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(__value: f64) -> bool {
-                return __value >= 0.0 && __value <= 1.0;
+            const fn __is_valid(value: f64) -> bool {
+                return value >= 0.0 && value <= 1.0;
             }
             #[inline(always)]
-            pub const fn try_make(__it: f64) -> Result<Self, f64> {
-                return if __it >= 0.0 && __it <= 1.0 {
-                    Ok(Self(__it))
+            pub const fn try_make(it: f64) -> Result<Self, f64> {
+                return if it >= 0.0 && it <= 1.0 {
+                    Ok(Self(it))
                 }
                 else {
-                    Err(__it)
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _or_panic(__it: f64) -> Self {
-                return if __it >= 0.0 && __it <= 1.0 {
-                    Self(__it)
-                }
-                else {
-                    core::panic!("Share: value not in 0.0..=1.0")
-                };
-            }
-            #[inline(always)]
-            pub(self) fn _try_make(__it: f64) -> Result<Self, f64> {
-                return if __it >= 0.0 && __it <= 1.0 {
-                    Ok(Self(__it))
-                }
-                else {
-                    Err(__it)
+                    Err(it)
                 };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _result_or_panic(__value: f64) -> Self {
-                return if __value >= 0.0 && __value <= 1.0 {
-                    Self(__value)
+            pub(self) fn _or_panic(it: f64) -> Self {
+                return if it >= 0.0 && it <= 1.0 {
+                    Self(it)
+                }
+                else {
+                    core::panic!("Share: value not in 0.0..=1.0")
+                };
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: f64) -> Result<Self, f64> {
+                return if it >= 0.0 && it <= 1.0 {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn _result_or_panic(value: f64) -> Self {
+                return if value >= 0.0 && value <= 1.0 {
+                    Self(value)
                 }
                 else {
                     core::panic!("Share: operation result not in 0.0..=1.0")
@@ -3455,9 +3416,9 @@ mod __share {
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _make(__value: f64) -> Option<Self> {
-                return if __value >= 0.0 && __value <= 1.0 {
-                    Some(Self(__value))
+            pub(self) const fn _make(value: f64) -> Option<Self> {
+                return if value >= 0.0 && value <= 1.0 {
+                    Some(Self(value))
                 }
                 else {
                     None
@@ -3475,128 +3436,150 @@ mod __share {
             #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 return match typekin::rt::parse::<Self>(__source) {
-                    Some(__it) => Ok(__it),
+                    Some(it) => Ok(it),
                     None => Err(()),
                 };
             }
         }
         impl From<Share> for f64 {
             #[inline(always)]
-            fn from(__value: Share) -> Self {
-                return <Share>::into_f64(__value);
+            fn from(value: Share) -> Self {
+                return <Share>::into_f64(value);
             }
         }
         impl TryFrom<Share> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_usize(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_usize(
+                    value,
+                );
             }
         }
         impl TryFrom<Share> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_isize(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_isize(
+                    value,
+                );
             }
         }
         impl TryFrom<Share> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_u8(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_u8(value);
             }
         }
         impl TryFrom<Share> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_u16(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_u16(
+                    value,
+                );
             }
         }
         impl TryFrom<Share> for u32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_u32(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_u32(
+                    value,
+                );
             }
         }
         impl TryFrom<Share> for u64 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_u64(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_u64(
+                    value,
+                );
             }
         }
         impl TryFrom<Share> for u128 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_u128(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_u128(
+                    value,
+                );
             }
         }
         impl TryFrom<Share> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_i8(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_i8(value);
             }
         }
         impl TryFrom<Share> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_i16(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_i16(
+                    value,
+                );
             }
         }
         impl TryFrom<Share> for i32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_i32(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_i32(
+                    value,
+                );
             }
         }
         impl TryFrom<Share> for i64 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_i64(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_i64(
+                    value,
+                );
             }
         }
         impl TryFrom<Share> for i128 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_i128(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_i128(
+                    value,
+                );
             }
         }
         impl TryFrom<Share> for f32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Share) -> Result<Self, Self::Error> {
-                return <Share as TryIntoPrim>::try_into_f32(__value);
+            fn try_from(value: Share) -> Result<Self, Self::Error> {
+                return <Share as typekin::rt::TryIntoPrim>::try_into_f32(
+                    value,
+                );
             }
         }
         impl core::fmt::Debug for Share {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f.debug_tuple("Share").field(&self.0).finish();
+                return f.debug_tuple("Share").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for Share {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(
                     &(self.0 + 0.0).to_bits(),
-                    __state,
+                    state,
                 );
             }
         }
@@ -3605,14 +3588,14 @@ mod __share {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__that);
-                return if __lhs < __rhs {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*that);
+                return if lhs < rhs {
                     core::cmp::Ordering::Less
                 }
-                else if __lhs > __rhs {
+                else if lhs > rhs {
                     core::cmp::Ordering::Greater
                 }
                 else {
@@ -3628,11 +3611,11 @@ mod __share {
             #[track_caller]
             fn add(
                 self,
-                __rhs: Share,
+                rhs: Share,
             ) -> Self::Output {
                 return <Share as typekin::rt::AddRhs<Share, __Token>>::add(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3642,11 +3625,11 @@ mod __share {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: Share,
+                rhs: Share,
             ) {
                 *self = <Share as typekin::rt::AddRhs<Share, __Token>>::add(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3662,11 +3645,11 @@ mod __share {
             #[track_caller]
             fn add(
                 self,
-                __rhs: f64,
+                rhs: f64,
             ) -> Self::Output {
                 return <Share as typekin::rt::AddRhs<f64, __Token>>::add(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3676,11 +3659,11 @@ mod __share {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: f64,
+                rhs: f64,
             ) {
                 *self = <Share as typekin::rt::AddRhs<f64, __Token>>::add(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3692,11 +3675,11 @@ mod __share {
             #[track_caller]
             fn sub(
                 self,
-                __rhs: Share,
+                rhs: Share,
             ) -> Self::Output {
                 return <Share as typekin::rt::SubRhs<Share, __Token>>::sub(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3706,11 +3689,11 @@ mod __share {
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: Share,
+                rhs: Share,
             ) {
                 *self = <Share as typekin::rt::SubRhs<Share, __Token>>::sub(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3726,11 +3709,11 @@ mod __share {
             #[track_caller]
             fn sub(
                 self,
-                __rhs: f64,
+                rhs: f64,
             ) -> Self::Output {
                 return <Share as typekin::rt::SubRhs<f64, __Token>>::sub(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3740,11 +3723,11 @@ mod __share {
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: f64,
+                rhs: f64,
             ) {
                 *self = <Share as typekin::rt::SubRhs<f64, __Token>>::sub(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3756,11 +3739,11 @@ mod __share {
             #[track_caller]
             fn mul(
                 self,
-                __rhs: Share,
+                rhs: Share,
             ) -> Self::Output {
                 return <Share as typekin::rt::MulRhs<Share, __Token>>::mul(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3770,11 +3753,11 @@ mod __share {
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: Share,
+                rhs: Share,
             ) {
                 *self = <Share as typekin::rt::MulRhs<Share, __Token>>::mul(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3790,11 +3773,11 @@ mod __share {
             #[track_caller]
             fn mul(
                 self,
-                __rhs: f64,
+                rhs: f64,
             ) -> Self::Output {
                 return <Share as typekin::rt::MulRhs<f64, __Token>>::mul(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3804,11 +3787,11 @@ mod __share {
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: f64,
+                rhs: f64,
             ) {
                 *self = <Share as typekin::rt::MulRhs<f64, __Token>>::mul(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3820,11 +3803,11 @@ mod __share {
             #[track_caller]
             fn div(
                 self,
-                __rhs: Share,
+                rhs: Share,
             ) -> Self::Output {
                 return <Share as typekin::rt::DivRhs<Share, __Token>>::div(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3834,11 +3817,11 @@ mod __share {
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: Share,
+                rhs: Share,
             ) {
                 *self = <Share as typekin::rt::DivRhs<Share, __Token>>::div(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3854,11 +3837,11 @@ mod __share {
             #[track_caller]
             fn div(
                 self,
-                __rhs: f64,
+                rhs: f64,
             ) -> Self::Output {
                 return <Share as typekin::rt::DivRhs<f64, __Token>>::div(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3868,11 +3851,11 @@ mod __share {
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: f64,
+                rhs: f64,
             ) {
                 *self = <Share as typekin::rt::DivRhs<f64, __Token>>::div(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3884,11 +3867,11 @@ mod __share {
             #[track_caller]
             fn rem(
                 self,
-                __rhs: Share,
+                rhs: Share,
             ) -> Self::Output {
                 return <Share as typekin::rt::RemRhs<Share, __Token>>::rem(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3898,11 +3881,11 @@ mod __share {
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: Share,
+                rhs: Share,
             ) {
                 *self = <Share as typekin::rt::RemRhs<Share, __Token>>::rem(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3918,11 +3901,11 @@ mod __share {
             #[track_caller]
             fn rem(
                 self,
-                __rhs: f64,
+                rhs: f64,
             ) -> Self::Output {
                 return <Share as typekin::rt::RemRhs<f64, __Token>>::rem(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3932,11 +3915,11 @@ mod __share {
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: f64,
+                rhs: f64,
             ) {
                 *self = <Share as typekin::rt::RemRhs<f64, __Token>>::rem(
                     *self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -3955,14 +3938,14 @@ mod __share {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &f64,
+                rhs: &f64,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs =
+                let lhs = Self::raw(*self);
+                let rhs =
                     <f64 as typekin::rt::Seal<Share, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
-                return __lhs == __rhs;
+                return lhs == rhs;
             }
         }
         impl PartialOrd<f64> for Share
@@ -3972,53 +3955,53 @@ mod __share {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &f64,
+                rhs: &f64,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs =
+                let lhs = Self::raw(*self);
+                let rhs =
                     <f64 as typekin::rt::Seal<Share, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &f64,
+                rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
                     < <f64 as typekin::rt::Seal<Share, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &f64,
+                rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
                     <= <f64 as typekin::rt::Seal<Share, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &f64,
+                rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
                     > <f64 as typekin::rt::Seal<Share, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &f64,
+                rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
                     >= <f64 as typekin::rt::Seal<Share, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
             }
         }
@@ -4026,130 +4009,134 @@ mod __share {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*__rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*__rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*__rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*__rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl core::fmt::LowerExp for Share {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerExp::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
             }
         }
         impl core::fmt::UpperExp for Share {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperExp::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl core::iter::Sum for Share {
             #[inline(always)]
-            fn sum<__I>(__iter: __I) -> Self
+            fn sum<__I>(iter: __I) -> Self
             where
                 __I: Iterator<Item = Self>,
             {
-                let __raw = {
-                    let mut __items = __iter.map(|__it| Self::raw(__it));
-                    match __items.next() {
-                        Some(__first) => __items
-                            .fold(__first, |__folded, __it| __folded + __it),
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded + it)
+                        }
                         None => 0.0,
                     }
                 };
-                return Self::_result_or_panic(__raw);
+                return Self::_result_or_panic(raw);
             }
         }
         impl<'__typekin_item> core::iter::Sum<&'__typekin_item Share> for Share {
             #[inline(always)]
-            fn sum<__I>(__iter: __I) -> Self
+            fn sum<__I>(iter: __I) -> Self
             where
                 __I: Iterator<Item = &'__typekin_item Self>,
             {
-                let __raw = {
-                    let mut __items = __iter.map(|__it| Self::raw(*__it));
-                    match __items.next() {
-                        Some(__first) => __items
-                            .fold(__first, |__folded, __it| __folded + __it),
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(*it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded + it)
+                        }
                         None => 0.0,
                     }
                 };
-                return Self::_result_or_panic(__raw);
+                return Self::_result_or_panic(raw);
             }
         }
         impl core::iter::Product for Share {
             #[inline(always)]
-            fn product<__I>(__iter: __I) -> Self
+            fn product<__I>(iter: __I) -> Self
             where
                 __I: Iterator<Item = Self>,
             {
-                let __raw = {
-                    let mut __items = __iter.map(|__it| Self::raw(__it));
-                    match __items.next() {
-                        Some(__first) => __items
-                            .fold(__first, |__folded, __it| __folded * __it),
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded * it)
+                        }
                         None => 1.0,
                     }
                 };
-                return Self::_result_or_panic(__raw);
+                return Self::_result_or_panic(raw);
             }
         }
         impl<'__typekin_item> core::iter::Product<&'__typekin_item Share> for Share {
             #[inline(always)]
-            fn product<__I>(__iter: __I) -> Self
+            fn product<__I>(iter: __I) -> Self
             where
                 __I: Iterator<Item = &'__typekin_item Self>,
             {
-                let __raw = {
-                    let mut __items = __iter.map(|__it| Self::raw(*__it));
-                    match __items.next() {
-                        Some(__first) => __items
-                            .fold(__first, |__folded, __it| __folded * __it),
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(*it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded * it)
+                        }
                         None => 1.0,
                     }
                 };
-                return Self::_result_or_panic(__raw);
+                return Self::_result_or_panic(raw);
             }
         }
-        impl Typekin for Share {
+        impl typekin::rt::Typekin for Share {
             type Raw = f64;
             type Error = f64;
             const FAILURE_VALUE: &'static str = "Share: value not in 0.0..=1.0";
@@ -4162,12 +4149,12 @@ mod __share {
                 "Share: division by zero";
             const FAILURE_SYNTAX: &'static str = "Share: text not an f64";
             #[inline(always)]
-            fn try_construct(__it: f64) -> Result<Self, f64> {
-                return if __it >= 0.0 && __it <= 1.0 {
-                    Ok(Self(__it))
+            fn try_construct(it: f64) -> Result<Self, f64> {
+                return if it >= 0.0 && it <= 1.0 {
+                    Ok(Self(it))
                 }
                 else {
-                    Err(__it)
+                    Err(it)
                 };
             }
             #[inline(always)]
@@ -4175,14 +4162,14 @@ mod __share {
                 return self.0;
             }
         }
-        impl Bounded for Share {
+        impl typekin::rt::Bounded for Share {
             const DOMAIN: &'static str = "0.0..=1.0";
             const MIN: Self = Self(0.0);
             const MAX: Self = Self(1.0);
         }
-        impl TryMap for Share {}
-        impl Map for Share {}
-        impl CoreFloat for Share {
+        impl typekin::rt::TryMap for Share {}
+        impl typekin::rt::Map for Share {}
+        impl typekin::rt::CoreFloat for Share {
             #[doc = " Always `false`: every value in the domain `0.0..=1.0` answers alike (decided by typekin at expansion)."]
             #[inline(always)]
             fn is_nan(self) -> bool {
@@ -4200,22 +4187,22 @@ mod __share {
             }
             #[inline(always)]
             fn abs(self) -> Self {
-                let __it = Self::raw(self).abs();
-                return Self(__it);
+                let it = Self::raw(self).abs();
+                return Self(it);
             }
             #[inline(always)]
             fn checked_abs(self) -> Option<Self> {
                 return match Some(Self::raw(self).abs()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
         }
-        impl CoreFloatNonConst for Share {}
-        impl FloatMath for Share {}
-        impl FloatMathNonConst for Share {}
-        impl FloatMathStd for Share {}
-        impl TryIntoPrim for Share {}
+        impl typekin::rt::CoreFloatNonConst for Share {}
+        impl typekin::rt::FloatMath for Share {}
+        impl typekin::rt::FloatMathNonConst for Share {}
+        impl typekin::rt::FloatMathStd for Share {}
+        impl typekin::rt::TryIntoPrim for Share {}
         impl typekin::rt::Aspects for Share {
             type Arith = typekin::rt::Float;
             type Level = typekin::rt::Panics;
@@ -4235,8 +4222,6 @@ mod __tag {
     #[derive(::core::clone::Clone)]
     pub(super) struct Tag(String);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc = " A literal that [`Tag`]'s validation admits; only its literal check builds one."]
     #[doc(hidden)]
     #[allow(dead_code)]
@@ -4252,7 +4237,7 @@ mod __tag {
             let __value = Tag::__typekin_literal_proven(
                 const {
                     match Tag::__typekin_literal($value) {
-                        ::core::option::Option::Some(__proof) => __proof,
+                        ::core::option::Option::Some(__proof @ _) => __proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
                             ::core::concat!(
@@ -4269,7 +4254,7 @@ mod __tag {
         ($value: expr) => {{
             const _: () = {
                 match Tag::__typekin_literal($value) {
-                    ::core::option::Option::Some(__proof) => __proof,
+                    ::core::option::Option::Some(__proof @ _) => __proof,
                     ::core::option::Option::None => ::core::panic!(
                         "{}",
                         ::core::concat!(
@@ -4282,7 +4267,7 @@ mod __tag {
             let __value = Tag::__typekin_literal_proven(
                 const {
                     match Tag::__typekin_literal($value) {
-                        ::core::option::Option::Some(__proof) => __proof,
+                        ::core::option::Option::Some(__proof @ _) => __proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
                             ::core::concat!(
@@ -4308,16 +4293,16 @@ mod __tag {
     #[allow(unused_qualifications)]
     const _: () = {
         impl Tag {
-            #[doc = r" `__value`, whose first `__base` bytes pass the character"]
+            #[doc = r" The text, whose bytes before the base pass the character"]
             #[doc = r" constraints, checked as `try_make` checks: the length, then"]
-            #[doc = r" the characters from `__base` on."]
+            #[doc = r" the characters from the base on."]
             #[inline]
             fn __typekin_check_from(
-                __value: &str,
-                __base: usize,
+                value: &str,
+                base: usize,
             ) -> Result<(), ()> {
-                return if 1u64 <= __value.len() as u64
-                    && __value.len() as u64 <= 8u64
+                return if 1u64 <= value.len() as u64
+                    && value.len() as u64 <= 8u64
                 {
                     Ok(())
                 }
@@ -4325,41 +4310,41 @@ mod __tag {
                     Err(())
                 };
             }
-            #[doc = r" `__value` checked as `try_make` checks its text."]
+            #[doc = r" The text checked as `try_make` checks it."]
             #[inline]
-            fn __typekin_check(__value: &str) -> Result<(), ()> {
-                return Self::__typekin_check_from(__value, 0);
+            fn __typekin_check(value: &str) -> Result<(), ()> {
+                return Self::__typekin_check_from(value, 0);
             }
             #[must_use]
             #[inline(always)]
-            fn is_valid(__value: &str) -> bool {
-                1u64 <= __value.len() as u64 && __value.len() as u64 <= 8u64
+            fn is_valid(value: &str) -> bool {
+                1u64 <= value.len() as u64 && value.len() as u64 <= 8u64
             }
             #[inline(always)]
-            pub fn try_make(__value: String) -> Result<Self, ()> {
-                return match Self::__typekin_check(__value.as_str()) {
-                    Ok(()) => Ok(Self(__value)),
-                    Err(__error) => Err(__error),
+            pub fn try_make(value: String) -> Result<Self, ()> {
+                return match Self::__typekin_check(value.as_str()) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
                 };
             }
             #[inline(always)]
-            pub fn try_from_str(__value: &str) -> Result<Self, ()> {
-                return match Self::__typekin_check(__value) {
-                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
-                    Err(__error) => Err(__error),
+            pub fn try_from_str(value: &str) -> Result<Self, ()> {
+                return match Self::__typekin_check(value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
+                    Err(error) => Err(error),
                 };
             }
             #[inline(always)]
             pub fn map<__F>(
                 self,
-                __function: __F,
+                function: __F,
             ) -> Result<Self, ()>
             where
                 __F: FnOnce(&mut String),
             {
-                let mut __value = self.0;
-                __function(&mut __value);
-                return Self::try_make(__value);
+                let mut value = self.0;
+                function(&mut value);
+                return Self::try_make(value);
             }
             #[must_use]
             #[inline(always)]
@@ -4374,18 +4359,18 @@ mod __tag {
             }
         }
         impl Tag {
-            #[doc = r" The literal macro's check: `__value`'s proof when"]
+            #[doc = r" The literal macro's check: the text's proof when"]
             #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             pub const fn __typekin_literal(
-                __value: &'static str
+                value: &'static str
             ) -> Option<__TagLiteral> {
-                return if 1u64 <= __value.len() as u64
-                    && __value.len() as u64 <= 8u64
+                return if 1u64 <= value.len() as u64
+                    && value.len() as u64 <= 8u64
                 {
-                    Some(__TagLiteral(__value))
+                    Some(__TagLiteral(value))
                 }
                 else {
                     None
@@ -4396,15 +4381,15 @@ mod __tag {
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            pub fn __typekin_literal_proven(__proof: __TagLiteral) -> Self {
+            pub fn __typekin_literal_proven(proof: __TagLiteral) -> Self {
                 debug_assert!(
-                    Self::is_valid(__proof.0),
+                    Self::is_valid(proof.0),
                     "typekin literal proof violated",
                 );
-                return Self(<String as From<&str>>::from(__proof.0));
+                return Self(<String as From<&str>>::from(proof.0));
             }
         }
-        impl Typekin for Tag {
+        impl typekin::rt::Typekin for Tag {
             type Raw = String;
             type Error = ();
             const FAILURE_VALUE: &'static str = "Tag: value rejected by len";
@@ -4416,11 +4401,11 @@ mod __tag {
                 "Tag: division by zero";
             const FAILURE_SYNTAX: &'static str = "Tag: text not ";
             #[inline(always)]
-            fn try_construct(__it: String) -> Result<Self, ()> {
-                let __value = __it;
-                return match Self::__typekin_check(__value.as_str()) {
-                    Ok(()) => Ok(Self(__value)),
-                    Err(__error) => Err(__error),
+            fn try_construct(it: String) -> Result<Self, ()> {
+                let value = it;
+                return match Self::__typekin_check(value.as_str()) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
                 };
             }
             #[inline(always)]
@@ -4428,30 +4413,30 @@ mod __tag {
                 return self.0;
             }
         }
-        impl Text for Tag {
+        impl typekin::rt::Text for Tag {
             #[inline(always)]
             fn as_str(&self) -> &str {
                 return self.0.as_str();
             }
         }
-        impl TextString for Tag {
+        impl typekin::rt::TextString for Tag {
             #[inline(always)]
             fn as_string(&self) -> &String {
                 return &self.0;
             }
         }
-        impl TextEdit for Tag {
+        impl typekin::rt::TextEdit for Tag {
             #[inline(always)]
             fn try_construct_appended(
-                __value: String,
-                __appended_from: usize,
+                value: String,
+                appended_from: usize,
             ) -> Result<Self, Self::Error> {
                 return match Self::__typekin_check_from(
-                    __value.as_str(),
-                    __appended_from,
+                    value.as_str(),
+                    appended_from,
                 ) {
-                    Ok(()) => Ok(Self(__value)),
-                    Err(__error) => Err(__error),
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
                 };
             }
         }
@@ -4461,18 +4446,18 @@ mod __tag {
             #[track_caller]
             fn add(
                 self,
-                __text: &str,
+                text: &str,
             ) -> Self {
                 return match {
-                    let mut __value = self.0;
-                    let __base = __value.len();
-                    __value.push_str(__text);
-                    match Self::__typekin_check_from(__value.as_str(), __base) {
-                        Ok(()) => Ok(Self(__value)),
-                        Err(__error) => Err(__error),
+                    let mut value = self.0;
+                    let base = value.len();
+                    value.push_str(text);
+                    match Self::__typekin_check_from(value.as_str(), base) {
+                        Ok(()) => Ok(Self(value)),
+                        Err(error) => Err(error),
                     }
                 } {
-                    Ok(__value) => __value,
+                    Ok(value) => value,
                     Err(_) => {
                         core::panic!(
                             "Tag: text addition result rejected by len"
@@ -4510,9 +4495,9 @@ mod __tag {
             #[inline(always)]
             fn fmt(
                 &self,
-                __formatter: &mut core::fmt::Formatter<'_>,
+                formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __formatter
+                return formatter
                     .debug_tuple("Tag")
                     .field(&self.0.as_str())
                     .finish();
@@ -4522,38 +4507,38 @@ mod __tag {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(self.0.as_str(), __state);
+                return core::hash::Hash::hash(self.0.as_str(), state);
             }
         }
         impl PartialEq for Tag {
             #[inline(always)]
             fn eq(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> bool {
-                return self.0.as_str() == __that.0.as_str();
+                return self.0.as_str() == that.0.as_str();
             }
         }
         impl PartialEq<str> for Tag {
             #[inline(always)]
             fn eq(
                 &self,
-                __that: &str,
+                that: &str,
             ) -> bool {
-                return self.0.as_str() == __that;
+                return self.0.as_str() == that;
             }
         }
         impl PartialEq<&str> for Tag {
             #[inline(always)]
             fn eq(
                 &self,
-                __that: &&str,
+                that: &&str,
             ) -> bool {
-                return self.0.as_str() == *__that;
+                return self.0.as_str() == *that;
             }
         }
         impl Eq for Tag {}
@@ -4561,53 +4546,53 @@ mod __tag {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(__that));
+                return Some(self.cmp(that));
             }
         }
         impl Ord for Tag {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(__that.0.as_str());
+                return self.0.as_str().cmp(that.0.as_str());
             }
         }
         impl From<Tag> for String {
             #[inline(always)]
-            fn from(__value: Tag) -> Self {
-                return __value.into_inner();
+            fn from(value: Tag) -> Self {
+                return value.into_inner();
             }
         }
         impl core::str::FromStr for Tag {
             type Err = ();
             #[inline(always)]
-            fn from_str(__text: &str) -> Result<Self, ()> {
-                return match Self::__typekin_check(__text) {
-                    Ok(()) => Ok(Self(<String as From<&str>>::from(__text))),
-                    Err(__error) => Err(__error),
+            fn from_str(text: &str) -> Result<Self, ()> {
+                return match Self::__typekin_check(text) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(text))),
+                    Err(error) => Err(error),
                 };
             }
         }
         impl TryFrom<&str> for Tag {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: &str) -> Result<Self, ()> {
-                return match Self::__typekin_check(__value) {
-                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
-                    Err(__error) => Err(__error),
+            fn try_from(value: &str) -> Result<Self, ()> {
+                return match Self::__typekin_check(value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
+                    Err(error) => Err(error),
                 };
             }
         }
         impl TryFrom<String> for Tag {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: String) -> Result<Self, ()> {
-                return match Self::__typekin_check(__value.as_str()) {
-                    Ok(()) => Ok(Self(__value)),
-                    Err(__error) => Err(__error),
+            fn try_from(value: String) -> Result<Self, ()> {
+                return match Self::__typekin_check(value.as_str()) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
                 };
             }
         }
@@ -4615,9 +4600,9 @@ mod __tag {
             #[inline(always)]
             fn fmt(
                 &self,
-                __formatter: &mut core::fmt::Formatter<'_>,
+                formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(self.0.as_str(), __formatter);
+                return core::fmt::Display::fmt(self.0.as_str(), formatter);
             }
         }
         impl Tag {
@@ -4645,6 +4630,7 @@ use __tag::__TagLiteral;
 use __tag::Tag;
 #[allow(unused_imports)]
 use __tag::tag;
+const _: fn(Tag) -> String = Tag::into_inner;
 
 #[doc(hidden)]
 mod __perm {
@@ -4664,8 +4650,6 @@ mod __perm {
         Write = 0b010,
         Exec = 0b100,
     }
-    #[allow(unused_imports)]
-    use super::*;
     #[derive(
         ::core::clone::Clone, ::core::cmp::PartialEq, ::core::marker::Copy,
     )]
@@ -4731,22 +4715,22 @@ mod __perm {
             #[inline(always)]
             pub fn checked_shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
                 return <Self as typekin::rt::Shift<__Token>>::checked_shl(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
             #[must_use]
             #[inline(always)]
             pub fn checked_shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
                 return <Self as typekin::rt::Shift<__Token>>::checked_shr(
                     self,
-                    __rhs,
+                    rhs,
                 );
             }
         }
@@ -4754,26 +4738,26 @@ mod __perm {
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> PermValue
+            pub fn of<__T>(it: __T) -> PermValue
             where
                 __T: typekin::rt::Make<PermValue, __Token>,
             {
                 return <__T as typekin::rt::Make<PermValue, __Token>>::make(
-                    __it,
+                    it,
                 );
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<PermValue, u8>
+            pub fn try_of<__T>(it: __T) -> Result<PermValue, u8>
             where
                 __T: typekin::rt::TryMake<PermValue, __Token>,
             {
-                return<__T as typekin::rt::TryMake<PermValue, __Token> > ::try_make(__it);
+                return<__T as typekin::rt::TryMake<PermValue, __Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
-            pub const fn make(__it: u8) -> PermValue {
-                return Self::_or_panic(__it);
+            pub const fn make(it: u8) -> PermValue {
+                return Self::_or_panic(it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -4785,78 +4769,78 @@ mod __perm {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let __it = Self::raw(self);
-                return __it as usize;
+                let it = Self::raw(self);
+                return it as usize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
+                let it = Self::raw(self);
+                return it as isize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u8(self) -> u8 {
-                let __it = Self::raw(self);
-                return __it as u8;
+                let it = Self::raw(self);
+                return it as u8;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u16(self) -> u16 {
-                let __it = Self::raw(self);
-                return __it as u16;
+                let it = Self::raw(self);
+                return it as u16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let __it = Self::raw(self);
-                return __it as u32;
+                let it = Self::raw(self);
+                return it as u32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let __it = Self::raw(self);
-                return __it as u64;
+                let it = Self::raw(self);
+                return it as u64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let __it = Self::raw(self);
-                return __it as u128;
+                let it = Self::raw(self);
+                return it as u128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
-                let __it = Self::raw(self);
-                return __it as i16;
+                let it = Self::raw(self);
+                return it as i16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let __it = Self::raw(self);
-                return __it as i32;
+                let it = Self::raw(self);
+                return it as i32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
+                let it = Self::raw(self);
+                return it as i64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
+                let it = Self::raw(self);
+                return it as i128;
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -4916,28 +4900,23 @@ mod __perm {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i8;
-                let __s = __t as u8;
-                return if __s == __r && __t >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as i8;
+                let s = t as u8;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            pub const fn try_make(__it: u8) -> Result<Self, u8> {
-                return Ok(Self::_or_panic(__it));
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                return Ok(Self::_or_panic(it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(__it: u8) -> Self {
-                return Self(__it);
+            pub(self) const fn _or_panic(it: u8) -> Self {
+                return Self(it);
             }
             #[inline(always)]
-            pub(self) const fn _try_make(__it: u8) -> Result<Self, u8> {
-                return Ok(Self::_or_panic(__it));
+            pub(self) const fn _try_make(it: u8) -> Result<Self, u8> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
             #[doc = r" proofs."]
@@ -4960,17 +4939,17 @@ mod __perm {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = Some([true; 256]);
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
-            pub const fn within_read(__value: u8) -> Option<Self> {
-                return Some(Self(__value));
+            pub const fn within_read(value: u8) -> Option<Self> {
+                return Some(Self(value));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _make(__value: u8) -> Option<Self> {
-                return Some(Self(__value));
+            pub(self) const fn _make(value: u8) -> Option<Self> {
+                return Some(Self(value));
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -4989,95 +4968,95 @@ mod __perm {
         }
         impl From<PermValue> for usize {
             #[inline(always)]
-            fn from(__value: PermValue) -> Self {
-                return <PermValue>::into_usize(__value);
+            fn from(value: PermValue) -> Self {
+                return <PermValue>::into_usize(value);
             }
         }
         impl From<PermValue> for isize {
             #[inline(always)]
-            fn from(__value: PermValue) -> Self {
-                return <PermValue>::into_isize(__value);
+            fn from(value: PermValue) -> Self {
+                return <PermValue>::into_isize(value);
             }
         }
         impl From<PermValue> for u8 {
             #[inline(always)]
-            fn from(__value: PermValue) -> Self {
-                return <PermValue>::into_u8(__value);
+            fn from(value: PermValue) -> Self {
+                return <PermValue>::into_u8(value);
             }
         }
         impl From<PermValue> for u16 {
             #[inline(always)]
-            fn from(__value: PermValue) -> Self {
-                return <PermValue>::into_u16(__value);
+            fn from(value: PermValue) -> Self {
+                return <PermValue>::into_u16(value);
             }
         }
         impl From<PermValue> for u32 {
             #[inline(always)]
-            fn from(__value: PermValue) -> Self {
-                return <PermValue>::into_u32(__value);
+            fn from(value: PermValue) -> Self {
+                return <PermValue>::into_u32(value);
             }
         }
         impl From<PermValue> for u64 {
             #[inline(always)]
-            fn from(__value: PermValue) -> Self {
-                return <PermValue>::into_u64(__value);
+            fn from(value: PermValue) -> Self {
+                return <PermValue>::into_u64(value);
             }
         }
         impl From<PermValue> for u128 {
             #[inline(always)]
-            fn from(__value: PermValue) -> Self {
-                return <PermValue>::into_u128(__value);
+            fn from(value: PermValue) -> Self {
+                return <PermValue>::into_u128(value);
             }
         }
         impl From<PermValue> for i16 {
             #[inline(always)]
-            fn from(__value: PermValue) -> Self {
-                return <PermValue>::into_i16(__value);
+            fn from(value: PermValue) -> Self {
+                return <PermValue>::into_i16(value);
             }
         }
         impl From<PermValue> for i32 {
             #[inline(always)]
-            fn from(__value: PermValue) -> Self {
-                return <PermValue>::into_i32(__value);
+            fn from(value: PermValue) -> Self {
+                return <PermValue>::into_i32(value);
             }
         }
         impl From<PermValue> for i64 {
             #[inline(always)]
-            fn from(__value: PermValue) -> Self {
-                return <PermValue>::into_i64(__value);
+            fn from(value: PermValue) -> Self {
+                return <PermValue>::into_i64(value);
             }
         }
         impl From<PermValue> for i128 {
             #[inline(always)]
-            fn from(__value: PermValue) -> Self {
-                return <PermValue>::into_i128(__value);
+            fn from(value: PermValue) -> Self {
+                return <PermValue>::into_i128(value);
             }
         }
         impl TryFrom<PermValue> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: PermValue) -> Result<Self, Self::Error> {
-                return <PermValue>::try_into_i8(__value);
+            fn try_from(value: PermValue) -> Result<Self, Self::Error> {
+                return <PermValue>::try_into_i8(value);
             }
         }
         impl core::fmt::Debug for PermValue {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f.debug_tuple("PermValue").field(&self.0).finish();
+                return f.debug_tuple("PermValue").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for PermValue {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0, __state);
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl Eq for PermValue {}
@@ -5085,9 +5064,9 @@ mod __perm {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return self.partial_cmp(__that).unwrap();
+                return self.partial_cmp(that).unwrap();
             }
         }
         impl typekin::rt::BitAndSlot<PermValue, __Token> for PermValue {}
@@ -5097,12 +5076,12 @@ mod __perm {
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: PermValue,
+                rhs: PermValue,
             ) -> Self::Output {
                 return <PermValue as typekin::rt::BitAndRhs<
                     PermValue,
                     __Token,
-                >>::bitand(self, __rhs);
+                >>::bitand(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -5110,12 +5089,12 @@ mod __perm {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                __rhs: PermValue,
+                rhs: PermValue,
             ) {
                 *self = <PermValue as typekin::rt::BitAndRhs<
                     PermValue,
                     __Token,
-                >>::bitand(*self, __rhs);
+                >>::bitand(*self, rhs);
             }
         }
         impl<__T> typekin::rt::BitAndSlot<__T, __Token> for PermValue where
@@ -5129,9 +5108,9 @@ mod __perm {
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: Perm,
+                rhs: Perm,
             ) -> Self::Output {
-                return<PermValue as typekin::rt::BitAndRhs<Perm, __Token> > ::bitand(self, __rhs,);
+                return<PermValue as typekin::rt::BitAndRhs<Perm, __Token> > ::bitand(self, rhs,);
             }
         }
         #[allow(private_bounds)]
@@ -5140,9 +5119,9 @@ mod __perm {
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: u8,
+                rhs: u8,
             ) -> Self::Output {
-                return<PermValue as typekin::rt::BitAndRhs< u8, __Token> > ::bitand(self, __rhs,);
+                return<PermValue as typekin::rt::BitAndRhs< u8, __Token> > ::bitand(self, rhs,);
             }
         }
         #[allow(private_bounds)]
@@ -5150,9 +5129,9 @@ mod __perm {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                __rhs: Perm,
+                rhs: Perm,
             ) {
-                *self =  <PermValue as typekin::rt::BitAndRhs<Perm, __Token> > ::bitand(*self, __rhs,);
+                *self =  <PermValue as typekin::rt::BitAndRhs<Perm, __Token> > ::bitand(*self, rhs,);
             }
         }
         #[allow(private_bounds)]
@@ -5160,12 +5139,12 @@ mod __perm {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                __rhs: u8,
+                rhs: u8,
             ) {
                 *self =
                     <PermValue as typekin::rt::BitAndRhs<u8, __Token>>::bitand(
                         *self,
-                        __rhs,
+                        rhs,
                     );
             }
         }
@@ -5176,12 +5155,12 @@ mod __perm {
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: PermValue,
+                rhs: PermValue,
             ) -> Self::Output {
                 return <PermValue as typekin::rt::BitOrRhs<
                     PermValue,
                     __Token,
-                >>::bitor(self, __rhs);
+                >>::bitor(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -5189,12 +5168,12 @@ mod __perm {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                __rhs: PermValue,
+                rhs: PermValue,
             ) {
                 *self = <PermValue as typekin::rt::BitOrRhs<
                     PermValue,
                     __Token,
-                >>::bitor(*self, __rhs);
+                >>::bitor(*self, rhs);
             }
         }
         impl<__T> typekin::rt::BitOrSlot<__T, __Token> for PermValue where
@@ -5208,9 +5187,9 @@ mod __perm {
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: Perm,
+                rhs: Perm,
             ) -> Self::Output {
-                return<PermValue as typekin::rt::BitOrRhs<Perm, __Token> > ::bitor(self, __rhs,);
+                return<PermValue as typekin::rt::BitOrRhs<Perm, __Token> > ::bitor(self, rhs,);
             }
         }
         #[allow(private_bounds)]
@@ -5219,9 +5198,9 @@ mod __perm {
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: u8,
+                rhs: u8,
             ) -> Self::Output {
-                return<PermValue as typekin::rt::BitOrRhs< u8, __Token> > ::bitor(self, __rhs,);
+                return<PermValue as typekin::rt::BitOrRhs< u8, __Token> > ::bitor(self, rhs,);
             }
         }
         #[allow(private_bounds)]
@@ -5229,12 +5208,12 @@ mod __perm {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                __rhs: Perm,
+                rhs: Perm,
             ) {
                 *self =
                     <PermValue as typekin::rt::BitOrRhs<Perm, __Token>>::bitor(
                         *self,
-                        __rhs,
+                        rhs,
                     );
             }
         }
@@ -5243,12 +5222,12 @@ mod __perm {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                __rhs: u8,
+                rhs: u8,
             ) {
                 *self =
                     <PermValue as typekin::rt::BitOrRhs<u8, __Token>>::bitor(
                         *self,
-                        __rhs,
+                        rhs,
                     );
             }
         }
@@ -5259,12 +5238,12 @@ mod __perm {
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: PermValue,
+                rhs: PermValue,
             ) -> Self::Output {
                 return <PermValue as typekin::rt::BitXorRhs<
                     PermValue,
                     __Token,
-                >>::bitxor(self, __rhs);
+                >>::bitxor(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -5272,12 +5251,12 @@ mod __perm {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                __rhs: PermValue,
+                rhs: PermValue,
             ) {
                 *self = <PermValue as typekin::rt::BitXorRhs<
                     PermValue,
                     __Token,
-                >>::bitxor(*self, __rhs);
+                >>::bitxor(*self, rhs);
             }
         }
         impl<__T> typekin::rt::BitXorSlot<__T, __Token> for PermValue where
@@ -5291,9 +5270,9 @@ mod __perm {
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: Perm,
+                rhs: Perm,
             ) -> Self::Output {
-                return<PermValue as typekin::rt::BitXorRhs<Perm, __Token> > ::bitxor(self, __rhs,);
+                return<PermValue as typekin::rt::BitXorRhs<Perm, __Token> > ::bitxor(self, rhs,);
             }
         }
         #[allow(private_bounds)]
@@ -5302,9 +5281,9 @@ mod __perm {
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: u8,
+                rhs: u8,
             ) -> Self::Output {
-                return<PermValue as typekin::rt::BitXorRhs< u8, __Token> > ::bitxor(self, __rhs,);
+                return<PermValue as typekin::rt::BitXorRhs< u8, __Token> > ::bitxor(self, rhs,);
             }
         }
         #[allow(private_bounds)]
@@ -5312,9 +5291,9 @@ mod __perm {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                __rhs: Perm,
+                rhs: Perm,
             ) {
-                *self =  <PermValue as typekin::rt::BitXorRhs<Perm, __Token> > ::bitxor(*self, __rhs,);
+                *self =  <PermValue as typekin::rt::BitXorRhs<Perm, __Token> > ::bitxor(*self, rhs,);
             }
         }
         #[allow(private_bounds)]
@@ -5322,12 +5301,12 @@ mod __perm {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                __rhs: u8,
+                rhs: u8,
             ) {
                 *self =
                     <PermValue as typekin::rt::BitXorRhs<u8, __Token>>::bitxor(
                         *self,
-                        __rhs,
+                        rhs,
                     );
             }
         }
@@ -5337,9 +5316,9 @@ mod __perm {
             #[track_caller]
             fn shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return <Self as typekin::rt::Shift<__Token>>::shl(self, __rhs);
+                return <Self as typekin::rt::Shift<__Token>>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for PermValue {
@@ -5347,10 +5326,9 @@ mod __perm {
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                *self =
-                    <Self as typekin::rt::Shift<__Token>>::shl(*self, __rhs);
+                *self = <Self as typekin::rt::Shift<__Token>>::shl(*self, rhs);
             }
         }
         impl core::ops::Shr<u32> for PermValue {
@@ -5359,9 +5337,9 @@ mod __perm {
             #[track_caller]
             fn shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return <Self as typekin::rt::Shift<__Token>>::shr(self, __rhs);
+                return <Self as typekin::rt::Shift<__Token>>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for PermValue {
@@ -5369,50 +5347,49 @@ mod __perm {
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                *self =
-                    <Self as typekin::rt::Shift<__Token>>::shr(*self, __rhs);
+                *self = <Self as typekin::rt::Shift<__Token>>::shr(*self, rhs);
             }
         }
         impl core::fmt::Binary for PermValue {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
             }
         }
         impl core::fmt::Octal for PermValue {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
             }
         }
         impl core::fmt::LowerHex for PermValue {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
         impl core::fmt::UpperHex for PermValue {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
         impl PartialEq<u8> for PermValue
@@ -5422,14 +5399,14 @@ mod __perm {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs =
+                let lhs = Self::raw(*self);
+                let rhs =
                     <u8 as typekin::rt::Seal<PermValue, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
-                return __lhs == __rhs;
+                return lhs == rhs;
             }
         }
         impl PartialOrd<u8> for PermValue
@@ -5439,84 +5416,84 @@ mod __perm {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs =
+                let lhs = Self::raw(*self);
+                let rhs =
                     <u8 as typekin::rt::Seal<PermValue, __Token>>::conversion(
-                        *__rhs,
+                        *rhs,
                     );
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self)< < u8 as typekin::rt::Seal<PermValue, __Token> > ::conversion(*__rhs);
+                return Self::raw(*self)< < u8 as typekin::rt::Seal<PermValue, __Token> > ::conversion(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self)<= < u8 as typekin::rt::Seal<PermValue, __Token> > ::conversion(*__rhs);
+                return Self::raw(*self)<= < u8 as typekin::rt::Seal<PermValue, __Token> > ::conversion(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self)> < u8 as typekin::rt::Seal<PermValue, __Token> > ::conversion(*__rhs);
+                return Self::raw(*self)> < u8 as typekin::rt::Seal<PermValue, __Token> > ::conversion(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self)>= < u8 as typekin::rt::Seal<PermValue, __Token> > ::conversion(*__rhs);
+                return Self::raw(*self)>= < u8 as typekin::rt::Seal<PermValue, __Token> > ::conversion(*rhs);
             }
         }
         impl PartialOrd for PermValue {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*__rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*__rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*__rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*__rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
-        impl Typekin for PermValue {
+        impl typekin::rt::Typekin for PermValue {
             type Raw = u8;
             type Error = u8;
             const FAILURE_VALUE: &'static str = "PermValue: value rejected";
@@ -5530,24 +5507,24 @@ mod __perm {
             const FAILURE_SYNTAX: &'static str =
                 "PermValue: text not Perm names and hex bits";
             #[inline(always)]
-            fn try_construct(__it: u8) -> Result<Self, u8> {
-                return Ok(Self::_or_panic(__it));
+            fn try_construct(it: u8) -> Result<Self, u8> {
+                return Ok(Self::_or_panic(it));
             }
             #[inline(always)]
             fn raw(self) -> u8 {
                 return self.0;
             }
         }
-        impl Construct for PermValue {
+        impl typekin::rt::Construct for PermValue {
             #[inline(always)]
-            fn construct(__it: u8) -> Self {
-                return Self::_or_panic(__it);
+            fn construct(it: u8) -> Self {
+                return Self::_or_panic(it);
             }
         }
-        impl TryMap for PermValue {}
-        impl Map for PermValue {}
-        impl CoreBits for PermValue {}
-        impl UnsignedCoreBits for PermValue {}
+        impl typekin::rt::TryMap for PermValue {}
+        impl typekin::rt::Map for PermValue {}
+        impl typekin::rt::CoreBits for PermValue {}
+        impl typekin::rt::UnsignedCoreBits for PermValue {}
         impl typekin::rt::Aspects for PermValue {
             type Arith = typekin::rt::Primitive;
             type Level = typekin::rt::Panics;
@@ -5564,8 +5541,8 @@ mod __perm {
         }
         impl From<Perm> for PermValue {
             #[inline(always)]
-            fn from(__flag: Perm) -> Self {
-                return __flag.into_value();
+            fn from(flag: Perm) -> Self {
+                return flag.into_value();
             }
         }
         impl core::ops::Not for PermValue {
@@ -5579,9 +5556,9 @@ mod __perm {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(self.name(), __f);
+                return core::fmt::Display::fmt(self.name(), f);
             }
         }
         impl<__T> core::ops::BitAnd<__T> for Perm
@@ -5593,15 +5570,10 @@ mod __perm {
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Self::Output {
-                let __rhs = <__T as typekin::rt::Seal<
-                    PermValue,
-                    __FlagToken,
-                >>::conversion(__rhs);
-                return self
-                    .into_value()
-                    .intersection(PermValue::from_bits_retain(__rhs));
+                let rhs =  <__T as typekin::rt::Seal<PermValue, __FlagToken> > ::conversion(rhs);
+                return PermValue::from_bits_retain(self.raw() & rhs);
             }
         }
         impl<__T> core::ops::BitOr<__T> for Perm
@@ -5613,15 +5585,10 @@ mod __perm {
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Self::Output {
-                let __rhs = <__T as typekin::rt::Seal<
-                    PermValue,
-                    __FlagToken,
-                >>::conversion(__rhs);
-                return self
-                    .into_value()
-                    .union(PermValue::from_bits_retain(__rhs));
+                let rhs =  <__T as typekin::rt::Seal<PermValue, __FlagToken> > ::conversion(rhs);
+                return PermValue::from_bits_retain(self.raw() | rhs);
             }
         }
         impl<__T> core::ops::BitXor<__T> for Perm
@@ -5633,15 +5600,10 @@ mod __perm {
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Self::Output {
-                let __rhs = <__T as typekin::rt::Seal<
-                    PermValue,
-                    __FlagToken,
-                >>::conversion(__rhs);
-                return self
-                    .into_value()
-                    .symmetric_difference(PermValue::from_bits_retain(__rhs));
+                let rhs =  <__T as typekin::rt::Seal<PermValue, __FlagToken> > ::conversion(rhs);
+                return PermValue::from_bits_retain(self.raw() ^ rhs);
             }
         }
         impl core::ops::Shl<u32> for Perm {
@@ -5650,9 +5612,9 @@ mod __perm {
             #[track_caller]
             fn shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return self.into_value() << __rhs;
+                return self.into_value() << rhs;
             }
         }
         impl core::ops::Shr<u32> for Perm {
@@ -5661,36 +5623,36 @@ mod __perm {
             #[track_caller]
             fn shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return self.into_value() >> __rhs;
+                return self.into_value() >> rhs;
             }
         }
         impl PartialEq<PermValue> for Perm {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &PermValue,
+                rhs: &PermValue,
             ) -> bool {
-                return self.raw() == __rhs.raw();
+                return self.raw() == rhs.raw();
             }
         }
         impl PartialEq<Perm> for PermValue {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &Perm,
+                rhs: &Perm,
             ) -> bool {
-                return self.raw() == __rhs.raw();
+                return self.raw() == rhs.raw();
             }
         }
         impl PartialOrd<PermValue> for Perm {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &PermValue,
+                rhs: &PermValue,
             ) -> Option<core::cmp::Ordering> {
-                return self.raw().partial_cmp(&__rhs.raw());
+                return self.raw().partial_cmp(&rhs.raw());
             }
         }
         impl core::ops::Not for Perm {
@@ -5700,7 +5662,7 @@ mod __perm {
                 return self.into_value().complemented();
             }
         }
-        impl FlagEnum for Perm {
+        impl typekin::rt::FlagEnum for Perm {
             type Value = PermValue;
             #[inline(always)]
             fn name(self) -> &'static str {
@@ -5720,8 +5682,8 @@ mod __perm {
                 return ITEMS;
             }
             #[inline(always)]
-            fn from_name(__name: &str) -> Option<Self> {
-                return match __name {
+            fn from_name(name: &str) -> Option<Self> {
+                return match name {
                     "Read" => Some(Perm::Read),
                     "Write" => Some(Perm::Write),
                     "Exec" => Some(Perm::Exec),
@@ -5735,12 +5697,12 @@ mod __perm {
             const FAILURE_FLAG_NAME: &'static str = "Perm: unknown flag name";
             const FAILURE_FLAG_VALUE: &'static str = "Perm: unknown flag value";
         }
-        impl FlagEnumNonConst for Perm {}
-        impl FlagSet for PermValue {
+        impl typekin::rt::FlagEnumNonConst for Perm {}
+        impl typekin::rt::FlagSet for PermValue {
             type Flag = Perm;
             const ALL: u8 = KNOWN;
         }
-        impl FlagSetNonConst for PermValue {}
+        impl typekin::rt::FlagSetNonConst for PermValue {}
         #[doc = r" The seal of this item's runtime protocol and operators: only"]
         #[doc = r" code that names it implements them (ADR 0038). Public, so"]
         #[doc = r" bounds and projections naming it pass privacy checks; the"]
@@ -5765,11 +5727,11 @@ mod __perm {
             #[inline(always)]
             fn fmt(
                 &self,
-                __formatter: &mut core::fmt::Formatter<'_>,
+                formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
                 return typekin::rt::flags::format::<Perm>(
                     self.bits(),
-                    __formatter,
+                    formatter,
                 );
             }
         }
@@ -5785,13 +5747,13 @@ mod __perm {
             #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 let __source = __source.trim();
-                let __bits = match typekin::rt::flags::parse::<Perm>(__source) {
-                    Ok(__bits) => __bits,
+                let bits = match typekin::rt::flags::parse::<Perm>(__source) {
+                    Ok(bits) => bits,
                     Err(_) => {
                         return Err(());
                     }
                 };
-                return Ok(Self(__bits));
+                return Ok(Self(bits));
             }
         }
     };
@@ -5809,8 +5771,6 @@ mod __frame {
     )]
     pub(super) struct Frame(u8);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc = " The field values of [`Frame`], for `make` and `fields`."]
     #[derive(
         ::core::clone::Clone,
@@ -5849,24 +5809,24 @@ mod __frame {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(__value: u8) -> bool {
-                return __typekin_packed_valid(__value);
+            const fn __is_valid(value: u8) -> bool {
+                return __typekin_packed_valid(value);
             }
             #[inline(always)]
-            pub const fn try_make(__it: u8) -> Result<Self, u8> {
-                return if __typekin_packed_valid(__it) {
-                    Ok(Self(__it))
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                return if __typekin_packed_valid(it) {
+                    Ok(Self(it))
                 }
                 else {
-                    Err(__it)
+                    Err(it)
                 };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(__it: u8) -> Self {
-                return if __typekin_packed_valid(__it) {
-                    Self(__it)
+            pub(self) fn _or_panic(it: u8) -> Self {
+                return if __typekin_packed_valid(it) {
+                    Self(it)
                 }
                 else {
                     core::panic!(
@@ -5895,22 +5855,22 @@ mod __frame {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut __table = [false; 256];
+                let mut table = [false; 256];
                 let mut __index = 0;
                 while __index < 256 {
-                    let __value: u8 = __index as u8;
-                    __table[__index] = Self::__is_valid(__value);
+                    let value: u8 = __index as u8;
+                    table[__index] = Self::__is_valid(value);
                     __index += 1;
                 }
-                Some(__table)
+                Some(table)
             };
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
-            pub const fn within_read(__value: u8) -> Option<Self> {
-                return if __typekin_packed_valid(__value) {
-                    Some(Self(__value))
+            pub const fn within_read(value: u8) -> Option<Self> {
+                return if __typekin_packed_valid(value) {
+                    Some(Self(value))
                 }
                 else {
                     None
@@ -5918,9 +5878,9 @@ mod __frame {
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _make(__value: u8) -> Option<Self> {
-                return if __typekin_packed_valid(__value) {
-                    Some(Self(__value))
+            pub(self) const fn _make(value: u8) -> Option<Self> {
+                return if __typekin_packed_valid(value) {
+                    Some(Self(value))
                 }
                 else {
                     None
@@ -5931,15 +5891,15 @@ mod __frame {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0, __state);
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl Eq for Frame {}
-        impl Typekin for Frame {
+        impl typekin::rt::Typekin for Frame {
             type Raw = u8;
             type Error = u8;
             const FAILURE_VALUE: &'static str =
@@ -5952,12 +5912,12 @@ mod __frame {
                 "Frame: division by zero";
             const FAILURE_SYNTAX: &'static str = "Frame: text not a u8";
             #[inline(always)]
-            fn try_construct(__it: u8) -> Result<Self, u8> {
-                return if __typekin_packed_valid(__it) {
-                    Ok(Self(__it))
+            fn try_construct(it: u8) -> Result<Self, u8> {
+                return if __typekin_packed_valid(it) {
+                    Ok(Self(it))
                 }
                 else {
-                    Err(__it)
+                    Err(it)
                 };
             }
             #[inline(always)]
@@ -5967,8 +5927,8 @@ mod __frame {
         }
         #[must_use]
         #[inline(always)]
-        const fn __typekin_packed_valid(__raw: u8) -> bool {
-            if __raw & 0xfe != 0 {
+        const fn __typekin_packed_valid(raw: u8) -> bool {
+            if raw & 0xfe != 0 {
                 return false;
             }
             return true;
@@ -5979,13 +5939,13 @@ mod __frame {
             #[doc = r" bits (proven at compile time)."]
             #[must_use]
             #[inline(always)]
-            pub const fn make(__values: FrameValues) -> Self {
-                let __raw: u8 = (__values.on as u8) << 0;
+            pub const fn make(values: FrameValues) -> Self {
+                let raw: u8 = (values.on as u8) << 0;
                 debug_assert!(
-                    __typekin_packed_valid(__raw),
+                    __typekin_packed_valid(raw),
                     "typekin packed record invariant violated",
                 );
-                return Self(__raw);
+                return Self(raw);
             }
             #[doc = r" The record's field values."]
             #[must_use]
@@ -5996,8 +5956,8 @@ mod __frame {
             #[must_use]
             #[inline(always)]
             pub(crate) const fn on(self) -> bool {
-                let __raw: u8 = self.0;
-                return __raw >> 0 & 1 != 0;
+                let raw: u8 = self.0;
+                return raw >> 0 & 1 != 0;
             }
             #[must_use]
             #[inline(always)]
@@ -6005,21 +5965,21 @@ mod __frame {
                 self,
                 on: bool,
             ) -> Self {
-                let __raw: u8 = self.0 & 0xfe | (on as u8) << 0;
+                let raw: u8 = self.0 & 0xfe | (on as u8) << 0;
                 debug_assert!(
-                    __typekin_packed_valid(__raw),
+                    __typekin_packed_valid(raw),
                     "typekin packed record invariant violated",
                 );
-                return Self(__raw);
+                return Self(raw);
             }
         }
         impl core::fmt::Debug for Frame {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f
+                return f
                     .debug_struct("Frame")
                     .field("on", &Self::on(*self))
                     .finish();

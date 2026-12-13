@@ -17,8 +17,6 @@ mod __volume {
     #[doc = " Stored as a `#[repr(u8)]` enum over `1..=100`: only the bit patterns of `1..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub(super) struct Volume(__VolumeStorage);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
@@ -133,11 +131,9 @@ mod __volume {
     impl __VolumeStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn __typekin_store(__raw: u8) -> Option<Self> {
-            if (1 <= __raw) & (__raw <= 100) {
-                return Some(unsafe {
-                    core::mem::transmute::<u8, Self>(__raw)
-                });
+        const fn __typekin_store(raw: u8) -> Option<Self> {
+            if (1 <= raw) & (raw <= 100) {
+                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
         }
@@ -150,7 +146,7 @@ mod __volume {
         (const $value: expr) => {
             const {
                 match Volume::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_1869cced74f175d0();
                         __value
                     }
@@ -167,7 +163,7 @@ mod __volume {
         ($value: expr) => {{
             const __TYPEKIN_LIT_1869CCED74F175D0: Volume =
                 match Volume::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_1869cced74f175d0();
                         __value
                     }
@@ -210,16 +206,16 @@ mod __volume {
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_volume(self);
-                return Volume::_or_panic(__raw);
+                let raw = <Self as __Seal>::conv_volume(self);
+                return Volume::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Volume, u8>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_volume(self);
-                return Volume::_try_make(__raw);
+                let raw = <Self as __Seal>::conv_volume(self);
+                return Volume::_try_make(raw);
             }
         }
         impl __Seal for Volume {
@@ -234,14 +230,14 @@ mod __volume {
         pub(super) trait __AddRhs {
             type Output;
             fn add(
-                __lhs: Volume,
-                __rhs: Self,
+                lhs: Volume,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_add(
-                __lhs: Volume,
-                __rhs: Self,
+                lhs: Volume,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -249,14 +245,14 @@ mod __volume {
         pub(super) trait __SubRhs {
             type Output;
             fn sub(
-                __lhs: Volume,
-                __rhs: Self,
+                lhs: Volume,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_sub(
-                __lhs: Volume,
-                __rhs: Self,
+                lhs: Volume,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -264,14 +260,14 @@ mod __volume {
         pub(super) trait __MulRhs {
             type Output;
             fn mul(
-                __lhs: Volume,
-                __rhs: Self,
+                lhs: Volume,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_mul(
-                __lhs: Volume,
-                __rhs: Self,
+                lhs: Volume,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -279,14 +275,14 @@ mod __volume {
         pub(super) trait __DivRhs {
             type Output;
             fn div(
-                __lhs: Volume,
-                __rhs: Self,
+                lhs: Volume,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_div(
-                __lhs: Volume,
-                __rhs: Self,
+                lhs: Volume,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         impl Volume {
@@ -296,12 +292,12 @@ mod __volume {
             #[allow(private_bounds)]
             pub fn checked_add<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __AddRhs>::Value>
             where
                 __T: __AddRhs,
             {
-                return <__T as __AddRhs>::checked_add(self, __rhs);
+                return <__T as __AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -309,12 +305,12 @@ mod __volume {
             #[allow(private_bounds)]
             pub fn checked_sub<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __SubRhs>::Value>
             where
                 __T: __SubRhs,
             {
-                return <__T as __SubRhs>::checked_sub(self, __rhs);
+                return <__T as __SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -322,12 +318,12 @@ mod __volume {
             #[allow(private_bounds)]
             pub fn checked_mul<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __MulRhs>::Value>
             where
                 __T: __MulRhs,
             {
-                return <__T as __MulRhs>::checked_mul(self, __rhs);
+                return <__T as __MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -335,12 +331,12 @@ mod __volume {
             #[allow(private_bounds)]
             pub fn checked_div<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __DivRhs>::Value>
             where
                 __T: __DivRhs,
             {
-                return <__T as __DivRhs>::checked_div(self, __rhs);
+                return <__T as __DivRhs>::checked_div(self, rhs);
             }
         }
         impl Volume {
@@ -348,19 +344,19 @@ mod __volume {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> Volume
+            pub fn of<__T>(it: __T) -> Volume
             where
                 __T: __Make,
             {
-                return <__T as __Make>::make(__it);
+                return <__T as __Make>::make(it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<Volume, u8>
+            pub fn try_of<__T>(it: __T) -> Result<Volume, u8>
             where
                 __T: __Make,
             {
-                return <__T as __Make>::try_make(__it);
+                return <__T as __Make>::try_make(it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -372,134 +368,132 @@ mod __volume {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let __it = Self::raw(self);
-                return __it as usize;
+                let it = Self::raw(self);
+                return it as usize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
+                let it = Self::raw(self);
+                return it as isize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u8(self) -> u8 {
-                let __it = Self::raw(self);
-                return __it as u8;
+                let it = Self::raw(self);
+                return it as u8;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u16(self) -> u16 {
-                let __it = Self::raw(self);
-                return __it as u16;
+                let it = Self::raw(self);
+                return it as u16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let __it = Self::raw(self);
-                return __it as u32;
+                let it = Self::raw(self);
+                return it as u32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let __it = Self::raw(self);
-                return __it as u64;
+                let it = Self::raw(self);
+                return it as u64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let __it = Self::raw(self);
-                return __it as u128;
+                let it = Self::raw(self);
+                return it as u128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i8(self) -> i8 {
-                let __it = Self::raw(self);
-                return __it as i8;
+                let it = Self::raw(self);
+                return it as i8;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
-                let __it = Self::raw(self);
-                return __it as i16;
+                let it = Self::raw(self);
+                return it as i16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let __it = Self::raw(self);
-                return __it as i32;
+                let it = Self::raw(self);
+                return it as i32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
+                let it = Self::raw(self);
+                return it as i64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
+                let it = Self::raw(self);
+                return it as i128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f32(self) -> f32 {
-                let __it = Self::raw(self);
-                return __it as f32;
+                let it = Self::raw(self);
+                return it as f32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                let it = Self::raw(self);
+                return it as f64;
             }
             #[inline(always)]
             pub fn try_map<__F>(
                 self,
-                __function: __F,
+                function: __F,
             ) -> Result<Self, u8>
             where
                 __F: FnOnce(u8) -> u8,
             {
-                let __value = __function(Self::raw(self));
-                if (__value >= 1) & (__value <= 100) {
-                    if let Some(__value) =
-                        __VolumeStorage::__typekin_store(__value)
+                let value = function(Self::raw(self));
+                if (value >= 1) & (value <= 100) {
+                    if let Some(value) = __VolumeStorage::__typekin_store(value)
                     {
-                        return Ok(Self(__value));
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__value);
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn map<__F>(
                 self,
-                __function: __F,
+                function: __F,
             ) -> Self
             where
                 __F: FnOnce(u8) -> u8,
             {
-                let __value = __function(Self::raw(self));
-                if (__value >= 1) & (__value <= 100) {
-                    if let Some(__value) =
-                        __VolumeStorage::__typekin_store(__value)
+                let value = function(Self::raw(self));
+                if (value >= 1) & (value <= 100) {
+                    if let Some(value) = __VolumeStorage::__typekin_store(value)
                     {
-                        return Self(__value);
+                        return Self(value);
                     }
                 }
                 core::panic!("Volume: map result not in 1..=100")
@@ -579,7 +573,7 @@ mod __volume {
             #[doc = " The smallest valid value."]
             pub const MIN: Self =
                 Self(match __VolumeStorage::__typekin_store(1) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Volume: value outside the stored range")
                     }
@@ -587,83 +581,77 @@ mod __volume {
             #[doc = " The largest valid value."]
             pub const MAX: Self =
                 Self(match __VolumeStorage::__typekin_store(100) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Volume: value outside the stored range")
                     }
                 });
-            #[doc = " `__raw` clamped into the domain `1..=100`: `__raw` itself where it is valid, else the nearer end."]
+            #[doc = " The value clamped into the domain `1..=100`: the value itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn make_clamped(__raw: u8) -> Self {
-                let __raw = if __raw < 1 {
+            pub const fn make_clamped(raw: u8) -> Self {
+                let raw = if raw < 1 {
                     1
                 }
-                else if __raw > 100 {
+                else if raw > 100 {
                     100
                 }
                 else {
-                    __raw
+                    raw
                 };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
-                return Self(match __VolumeStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                return Self(match __VolumeStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Volume: value outside the stored range")
                     }
                 });
             }
-            #[doc = " `__value` rounded half away from zero, then clamped into the domain `1..=100`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " The value rounded half away from zero, then clamped into the domain `1..=100`; `None` only for NaN, and the infinities clamp to the ends."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_f64_clamped(__value: f64) -> Option<Self> {
-                if __value.is_nan() {
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
                     return None;
                 }
-                let __rounded = if __value > -4503599627370496.0
-                    && __value < 4503599627370496.0
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
                 {
-                    let __whole = __value as i64 as f64;
-                    let __fraction = __value - __whole;
-                    if __fraction >= 0.5 {
-                        __whole + 1.0
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
                     }
-                    else if __fraction <= -0.5 {
-                        __whole - 1.0
+                    else if fraction <= -0.5 {
+                        whole - 1.0
                     }
                     else {
-                        __whole
+                        whole
                     }
                 }
                 else {
-                    __value
+                    value
                 };
-                let __raw = __rounded as u8;
-                let __raw = if __raw < 1 {
+                let raw = rounded as u8;
+                let raw = if raw < 1 {
                     1
                 }
-                else if __raw > 100 {
+                else if raw > 100 {
                     100
                 }
                 else {
-                    __raw
+                    raw
                 };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
+                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
                 return Some(Self(
-                    match __VolumeStorage::__typekin_store(__raw) {
-                        Some(__value) => __value,
+                    match __VolumeStorage::__typekin_store(raw) {
+                        Some(value) => value,
                         None => {
                             core::panic!(
                                 "Volume: value outside the stored range"
@@ -674,43 +662,37 @@ mod __volume {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(__value: u8) -> bool {
-                return (__value >= 1) & (__value <= 100);
+            const fn __is_valid(value: u8) -> bool {
+                return (value >= 1) & (value <= 100);
             }
             #[inline(always)]
-            pub const fn try_make(__it: u8) -> Result<Self, u8> {
-                if (__it >= 1) & (__it <= 100) {
-                    if let Some(__value) =
-                        __VolumeStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                if (it >= 1) & (it <= 100) {
+                    if let Some(value) = __VolumeStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(__it: u8) -> Self {
-                if (__it >= 1) & (__it <= 100) {
-                    if let Some(__value) =
-                        __VolumeStorage::__typekin_store(__it)
-                    {
-                        return Self(__value);
+            pub(self) fn _or_panic(it: u8) -> Self {
+                if (it >= 1) & (it <= 100) {
+                    if let Some(value) = __VolumeStorage::__typekin_store(it) {
+                        return Self(value);
                     }
                 }
                 core::panic!("Volume: value not in 1..=100")
             }
             #[inline(always)]
-            pub(self) fn _try_make(__it: u8) -> Result<Self, u8> {
-                if (__it >= 1) & (__it <= 100) {
-                    if let Some(__value) =
-                        __VolumeStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if (it >= 1) & (it <= 100) {
+                    if let Some(value) = __VolumeStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -718,13 +700,13 @@ mod __volume {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(__raw: u8) -> Self {
+            pub(self) const fn _proven(raw: u8) -> Self {
                 debug_assert!(
-                    Self::__is_valid(__raw),
+                    Self::__is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match __VolumeStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                return Self(match __VolumeStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Volume: value outside the stored range")
                     }
@@ -751,26 +733,25 @@ mod __volume {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut __table = [false; 256];
+                let mut table = [false; 256];
                 let mut __index = 0;
                 while __index < 256 {
-                    let __value: u8 = __index as u8;
-                    __table[__index] = Self::__is_valid(__value);
+                    let value: u8 = __index as u8;
+                    table[__index] = Self::__is_valid(value);
                     __index += 1;
                 }
-                Some(__table)
+                Some(table)
             };
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(__value: u8) -> Option<Self> {
-                if (__value >= 1) & (__value <= 100) {
-                    if let Some(__value) =
-                        __VolumeStorage::__typekin_store(__value)
+            pub const fn within_read(value: u8) -> Option<Self> {
+                if (value >= 1) & (value <= 100) {
+                    if let Some(value) = __VolumeStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -778,12 +759,11 @@ mod __volume {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(__value: u8) -> Option<Self> {
-                if (__value >= 1) & (__value <= 100) {
-                    if let Some(__value) =
-                        __VolumeStorage::__typekin_store(__value)
+            pub(self) const fn _make(value: u8) -> Option<Self> {
+                if (value >= 1) & (value <= 100) {
+                    if let Some(value) = __VolumeStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -791,8 +771,8 @@ mod __volume {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(__value: u8) -> Option<Self> {
-                return Some(Self::_proven(__value));
+            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
+                return Some(Self::_proven(value));
             }
         }
         impl core::str::FromStr for Volume {
@@ -800,18 +780,17 @@ mod __volume {
             #[inline(always)]
             #[track_caller]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let __value =
-                    match <u8 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value) => __value,
-                        Err(_) => {
-                            return Err(());
-                        }
-                    };
-                if (__value >= 1) & (__value <= 100) {
-                    if let Some(__value) =
-                        __VolumeStorage::__typekin_store(__value)
+                let value = match <u8 as core::str::FromStr>::from_str(__source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                if (value >= 1) & (value <= 100) {
+                    if let Some(value) = __VolumeStorage::__typekin_store(value)
                     {
-                        return Ok(Self(__value));
+                        return Ok(Self(value));
                     }
                 }
                 return Err(());
@@ -819,109 +798,106 @@ mod __volume {
         }
         impl From<Volume> for usize {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_usize(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_usize(value);
             }
         }
         impl From<Volume> for isize {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_isize(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_isize(value);
             }
         }
         impl From<Volume> for u8 {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_u8(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_u8(value);
             }
         }
         impl From<Volume> for u16 {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_u16(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_u16(value);
             }
         }
         impl From<Volume> for u32 {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_u32(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_u32(value);
             }
         }
         impl From<Volume> for u64 {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_u64(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_u64(value);
             }
         }
         impl From<Volume> for u128 {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_u128(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_u128(value);
             }
         }
         impl From<Volume> for i8 {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_i8(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_i8(value);
             }
         }
         impl From<Volume> for i16 {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_i16(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_i16(value);
             }
         }
         impl From<Volume> for i32 {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_i32(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_i32(value);
             }
         }
         impl From<Volume> for i64 {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_i64(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_i64(value);
             }
         }
         impl From<Volume> for i128 {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_i128(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_i128(value);
             }
         }
         impl From<Volume> for f32 {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_f32(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_f32(value);
             }
         }
         impl From<Volume> for f64 {
             #[inline(always)]
-            fn from(__value: Volume) -> Self {
-                return <Volume>::into_f64(__value);
+            fn from(value: Volume) -> Self {
+                return <Volume>::into_f64(value);
             }
         }
         impl core::fmt::Debug for Volume {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f
-                    .debug_tuple("Volume")
-                    .field(&(self.0 as u8))
-                    .finish();
+                return f.debug_tuple("Volume").field(&(self.0 as u8)).finish();
             }
         }
         impl core::hash::Hash for Volume {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), __state);
+                return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
         impl Eq for Volume {}
@@ -929,9 +905,9 @@ mod __volume {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return self.partial_cmp(__that).unwrap();
+                return self.partial_cmp(that).unwrap();
             }
         }
         impl __AddRhs for Volume {
@@ -940,38 +916,38 @@ mod __volume {
             #[inline(always)]
             #[track_caller]
             fn add(
-                __lhs: Volume,
-                __rhs: Volume,
+                lhs: Volume,
+                rhs: Volume,
             ) -> Self::Output {
-                let __lhs = Volume::raw(__lhs);
-                let __rhs = Volume::raw(__rhs);
-                let __value = {
-                    let __raw = __lhs.saturating_add(__rhs);
-                    let __raw = if __raw < 1 {
+                let lhs = Volume::raw(lhs);
+                let rhs = Volume::raw(rhs);
+                let value = {
+                    let raw = lhs.saturating_add(rhs);
+                    let raw = if raw < 1 {
                         1
                     }
-                    else if __raw > 100 {
+                    else if raw > 100 {
                         100
                     }
                     else {
-                        __raw
+                        raw
                     };
-                    __raw
+                    raw
                 };
-                let __value = Volume::_proven(__value);
-                return __value;
+                let value = Volume::_proven(value);
+                return value;
             }
             type Value = Volume;
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                __lhs: Volume,
-                __rhs: Volume,
+                lhs: Volume,
+                rhs: Volume,
             ) -> Option<Self::Value> {
-                let __lhs = Volume::raw(__lhs);
-                let __rhs = Volume::raw(__rhs);
-                return match __lhs.checked_add(__rhs) {
-                    Some(__value) => Volume::_make(__value),
+                let lhs = Volume::raw(lhs);
+                let rhs = Volume::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => Volume::_make(value),
                     None => None,
                 };
             }
@@ -983,9 +959,9 @@ mod __volume {
             #[track_caller]
             fn add(
                 self,
-                __rhs: Volume,
+                rhs: Volume,
             ) -> Self::Output {
-                return <Volume as __AddRhs>::add(self, __rhs);
+                return <Volume as __AddRhs>::add(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -995,9 +971,9 @@ mod __volume {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: Volume,
+                rhs: Volume,
             ) {
-                *self = <Volume as __AddRhs>::add(*self, __rhs);
+                *self = <Volume as __AddRhs>::add(*self, rhs);
             }
         }
         impl __SubRhs for Volume {
@@ -1006,38 +982,38 @@ mod __volume {
             #[inline(always)]
             #[track_caller]
             fn sub(
-                __lhs: Volume,
-                __rhs: Volume,
+                lhs: Volume,
+                rhs: Volume,
             ) -> Self::Output {
-                let __lhs = Volume::raw(__lhs);
-                let __rhs = Volume::raw(__rhs);
-                let __value = {
-                    let __raw = __lhs.saturating_sub(__rhs);
-                    let __raw = if __raw < 1 {
+                let lhs = Volume::raw(lhs);
+                let rhs = Volume::raw(rhs);
+                let value = {
+                    let raw = lhs.saturating_sub(rhs);
+                    let raw = if raw < 1 {
                         1
                     }
-                    else if __raw > 100 {
+                    else if raw > 100 {
                         100
                     }
                     else {
-                        __raw
+                        raw
                     };
-                    __raw
+                    raw
                 };
-                let __value = Volume::_proven(__value);
-                return __value;
+                let value = Volume::_proven(value);
+                return value;
             }
             type Value = Volume;
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                __lhs: Volume,
-                __rhs: Volume,
+                lhs: Volume,
+                rhs: Volume,
             ) -> Option<Self::Value> {
-                let __lhs = Volume::raw(__lhs);
-                let __rhs = Volume::raw(__rhs);
-                return match __lhs.checked_sub(__rhs) {
-                    Some(__value) => Volume::_make(__value),
+                let lhs = Volume::raw(lhs);
+                let rhs = Volume::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => Volume::_make(value),
                     None => None,
                 };
             }
@@ -1049,9 +1025,9 @@ mod __volume {
             #[track_caller]
             fn sub(
                 self,
-                __rhs: Volume,
+                rhs: Volume,
             ) -> Self::Output {
-                return <Volume as __SubRhs>::sub(self, __rhs);
+                return <Volume as __SubRhs>::sub(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -1061,9 +1037,9 @@ mod __volume {
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: Volume,
+                rhs: Volume,
             ) {
-                *self = <Volume as __SubRhs>::sub(*self, __rhs);
+                *self = <Volume as __SubRhs>::sub(*self, rhs);
             }
         }
         impl __MulRhs for Volume {
@@ -1072,38 +1048,38 @@ mod __volume {
             #[inline(always)]
             #[track_caller]
             fn mul(
-                __lhs: Volume,
-                __rhs: Volume,
+                lhs: Volume,
+                rhs: Volume,
             ) -> Self::Output {
-                let __lhs = Volume::raw(__lhs);
-                let __rhs = Volume::raw(__rhs);
-                let __value = {
-                    let __raw = __lhs.saturating_mul(__rhs);
-                    let __raw = if __raw < 1 {
+                let lhs = Volume::raw(lhs);
+                let rhs = Volume::raw(rhs);
+                let value = {
+                    let raw = lhs.saturating_mul(rhs);
+                    let raw = if raw < 1 {
                         1
                     }
-                    else if __raw > 100 {
+                    else if raw > 100 {
                         100
                     }
                     else {
-                        __raw
+                        raw
                     };
-                    __raw
+                    raw
                 };
-                let __value = Volume::_proven(__value);
-                return __value;
+                let value = Volume::_proven(value);
+                return value;
             }
             type Value = Volume;
             #[inline(always)]
             #[track_caller]
             fn checked_mul(
-                __lhs: Volume,
-                __rhs: Volume,
+                lhs: Volume,
+                rhs: Volume,
             ) -> Option<Self::Value> {
-                let __lhs = Volume::raw(__lhs);
-                let __rhs = Volume::raw(__rhs);
-                return match __lhs.checked_mul(__rhs) {
-                    Some(__value) => Volume::_make(__value),
+                let lhs = Volume::raw(lhs);
+                let rhs = Volume::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => Volume::_make(value),
                     None => None,
                 };
             }
@@ -1115,9 +1091,9 @@ mod __volume {
             #[track_caller]
             fn mul(
                 self,
-                __rhs: Volume,
+                rhs: Volume,
             ) -> Self::Output {
-                return <Volume as __MulRhs>::mul(self, __rhs);
+                return <Volume as __MulRhs>::mul(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -1127,9 +1103,9 @@ mod __volume {
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: Volume,
+                rhs: Volume,
             ) {
-                *self = <Volume as __MulRhs>::mul(*self, __rhs);
+                *self = <Volume as __MulRhs>::mul(*self, rhs);
             }
         }
         impl __DivRhs for Volume {
@@ -1138,38 +1114,38 @@ mod __volume {
             #[inline(always)]
             #[track_caller]
             fn div(
-                __lhs: Volume,
-                __rhs: Volume,
+                lhs: Volume,
+                rhs: Volume,
             ) -> Self::Output {
-                let __lhs = Volume::raw(__lhs);
-                let __rhs = Volume::raw(__rhs);
-                let __value = {
-                    let __raw = __lhs.saturating_div(__rhs);
-                    let __raw = if __raw < 1 {
+                let lhs = Volume::raw(lhs);
+                let rhs = Volume::raw(rhs);
+                let value = {
+                    let raw = lhs.saturating_div(rhs);
+                    let raw = if raw < 1 {
                         1
                     }
-                    else if __raw > 100 {
+                    else if raw > 100 {
                         100
                     }
                     else {
-                        __raw
+                        raw
                     };
-                    __raw
+                    raw
                 };
-                let __value = Volume::_proven(__value);
-                return __value;
+                let value = Volume::_proven(value);
+                return value;
             }
             type Value = Volume;
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                __lhs: Volume,
-                __rhs: Volume,
+                lhs: Volume,
+                rhs: Volume,
             ) -> Option<Self::Value> {
-                let __lhs = Volume::raw(__lhs);
-                let __rhs = Volume::raw(__rhs);
-                return match __lhs.checked_div(__rhs) {
-                    Some(__value) => Volume::_make(__value),
+                let lhs = Volume::raw(lhs);
+                let rhs = Volume::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => Volume::_make(value),
                     None => None,
                 };
             }
@@ -1181,9 +1157,9 @@ mod __volume {
             #[track_caller]
             fn div(
                 self,
-                __rhs: Volume,
+                rhs: Volume,
             ) -> Self::Output {
-                return <Volume as __DivRhs>::div(self, __rhs);
+                return <Volume as __DivRhs>::div(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -1193,88 +1169,88 @@ mod __volume {
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: Volume,
+                rhs: Volume,
             ) {
-                *self = <Volume as __DivRhs>::div(*self, __rhs);
+                *self = <Volume as __DivRhs>::div(*self, rhs);
             }
         }
         impl core::fmt::Binary for Volume {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
             }
         }
         impl core::fmt::Octal for Volume {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
             }
         }
         impl core::fmt::LowerHex for Volume {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
         impl core::fmt::UpperHex for Volume {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
         impl PartialOrd for Volume {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*__rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*__rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*__rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*__rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
     };
@@ -1300,8 +1276,6 @@ mod __balance {
     #[doc = " Stored as a `#[repr(i16)]` enum over `-50..=50`: only the bit patterns of `-50..=50` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `i16` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub(super) struct Balance(__BalanceStorage);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
@@ -1417,11 +1391,9 @@ mod __balance {
     impl __BalanceStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn __typekin_store(__raw: i16) -> Option<Self> {
-            if (-50 <= __raw) & (__raw <= 50) {
-                return Some(unsafe {
-                    core::mem::transmute::<i16, Self>(__raw)
-                });
+        const fn __typekin_store(raw: i16) -> Option<Self> {
+            if (-50 <= raw) & (raw <= 50) {
+                return Some(unsafe { core::mem::transmute::<i16, Self>(raw) });
             }
             return None;
         }
@@ -1434,7 +1406,7 @@ mod __balance {
         (const $value: expr) => {
             const {
                 match Balance::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_bae56eff79dcc134();
                         __value
                     }
@@ -1451,7 +1423,7 @@ mod __balance {
         ($value: expr) => {{
             const __TYPEKIN_LIT_BAE56EFF79DCC134: Balance =
                 match Balance::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_bae56eff79dcc134();
                         __value
                     }
@@ -1494,16 +1466,16 @@ mod __balance {
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_balance(self);
-                return Balance::_or_panic(__raw);
+                let raw = <Self as __Seal>::conv_balance(self);
+                return Balance::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Balance, i16>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_balance(self);
-                return Balance::_try_make(__raw);
+                let raw = <Self as __Seal>::conv_balance(self);
+                return Balance::_try_make(raw);
             }
         }
         impl __Seal for Balance {
@@ -1518,14 +1490,14 @@ mod __balance {
         pub(super) trait __AddRhs {
             type Output;
             fn add(
-                __lhs: Balance,
-                __rhs: Self,
+                lhs: Balance,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_add(
-                __lhs: Balance,
-                __rhs: Self,
+                lhs: Balance,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -1533,14 +1505,14 @@ mod __balance {
         pub(super) trait __SubRhs {
             type Output;
             fn sub(
-                __lhs: Balance,
-                __rhs: Self,
+                lhs: Balance,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_sub(
-                __lhs: Balance,
-                __rhs: Self,
+                lhs: Balance,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -1548,14 +1520,14 @@ mod __balance {
         pub(super) trait __MulRhs {
             type Output;
             fn mul(
-                __lhs: Balance,
-                __rhs: Self,
+                lhs: Balance,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_mul(
-                __lhs: Balance,
-                __rhs: Self,
+                lhs: Balance,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -1563,14 +1535,14 @@ mod __balance {
         pub(super) trait __DivRhs {
             type Output;
             fn div(
-                __lhs: Balance,
-                __rhs: Self,
+                lhs: Balance,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_div(
-                __lhs: Balance,
-                __rhs: Self,
+                lhs: Balance,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         impl Balance {
@@ -1580,12 +1552,12 @@ mod __balance {
             #[allow(private_bounds)]
             pub fn checked_add<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __AddRhs>::Value>
             where
                 __T: __AddRhs,
             {
-                return <__T as __AddRhs>::checked_add(self, __rhs);
+                return <__T as __AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -1593,12 +1565,12 @@ mod __balance {
             #[allow(private_bounds)]
             pub fn checked_sub<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __SubRhs>::Value>
             where
                 __T: __SubRhs,
             {
-                return <__T as __SubRhs>::checked_sub(self, __rhs);
+                return <__T as __SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -1606,12 +1578,12 @@ mod __balance {
             #[allow(private_bounds)]
             pub fn checked_mul<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __MulRhs>::Value>
             where
                 __T: __MulRhs,
             {
-                return <__T as __MulRhs>::checked_mul(self, __rhs);
+                return <__T as __MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -1619,21 +1591,21 @@ mod __balance {
             #[allow(private_bounds)]
             pub fn checked_div<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __DivRhs>::Value>
             where
                 __T: __DivRhs,
             {
-                return <__T as __DivRhs>::checked_div(self, __rhs);
+                return <__T as __DivRhs>::checked_div(self, rhs);
             }
             #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn checked_neg(self) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match __lhs.checked_neg() {
-                    Some(__value) => Self::_make_proven(__value),
+                let lhs = Self::raw(self);
+                return match lhs.checked_neg() {
+                    Some(value) => Self::_make_proven(value),
                     None => None,
                 };
             }
@@ -1643,19 +1615,19 @@ mod __balance {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> Balance
+            pub fn of<__T>(it: __T) -> Balance
             where
                 __T: __Make,
             {
-                return <__T as __Make>::make(__it);
+                return <__T as __Make>::make(it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<Balance, i16>
+            pub fn try_of<__T>(it: __T) -> Result<Balance, i16>
             where
                 __T: __Make,
             {
-                return <__T as __Make>::try_make(__it);
+                return <__T as __Make>::try_make(it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -1667,92 +1639,92 @@ mod __balance {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
+                let it = Self::raw(self);
+                return it as isize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i8(self) -> i8 {
-                let __it = Self::raw(self);
-                return __it as i8;
+                let it = Self::raw(self);
+                return it as i8;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
-                let __it = Self::raw(self);
-                return __it as i16;
+                let it = Self::raw(self);
+                return it as i16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let __it = Self::raw(self);
-                return __it as i32;
+                let it = Self::raw(self);
+                return it as i32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
+                let it = Self::raw(self);
+                return it as i64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
+                let it = Self::raw(self);
+                return it as i128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f32(self) -> f32 {
-                let __it = Self::raw(self);
-                return __it as f32;
+                let it = Self::raw(self);
+                return it as f32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                let it = Self::raw(self);
+                return it as f64;
             }
             #[inline(always)]
             pub fn try_map<__F>(
                 self,
-                __function: __F,
+                function: __F,
             ) -> Result<Self, i16>
             where
                 __F: FnOnce(i16) -> i16,
             {
-                let __value = __function(Self::raw(self));
-                if (__value >= -50) & (__value <= 50) {
-                    if let Some(__value) =
-                        __BalanceStorage::__typekin_store(__value)
+                let value = function(Self::raw(self));
+                if (value >= -50) & (value <= 50) {
+                    if let Some(value) =
+                        __BalanceStorage::__typekin_store(value)
                     {
-                        return Ok(Self(__value));
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__value);
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn map<__F>(
                 self,
-                __function: __F,
+                function: __F,
             ) -> Self
             where
                 __F: FnOnce(i16) -> i16,
             {
-                let __value = __function(Self::raw(self));
-                if (__value >= -50) & (__value <= 50) {
-                    if let Some(__value) =
-                        __BalanceStorage::__typekin_store(__value)
+                let value = function(Self::raw(self));
+                if (value >= -50) & (value <= 50) {
+                    if let Some(value) =
+                        __BalanceStorage::__typekin_store(value)
                     {
-                        return Self(__value);
+                        return Self(value);
                     }
                 }
                 core::panic!("Balance: map result not in -50..=50")
@@ -1800,87 +1772,57 @@ mod __balance {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as usize;
-                let __s = __t as i16;
-                return if __s == __r && __r >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as usize;
+                let s = t as i16;
+                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u8;
-                let __s = __t as i16;
-                return if __s == __r && __r >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as u8;
+                let s = t as i16;
+                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u16;
-                let __s = __t as i16;
-                return if __s == __r && __r >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as u16;
+                let s = t as i16;
+                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u32;
-                let __s = __t as i16;
-                return if __s == __r && __r >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as u32;
+                let s = t as i16;
+                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u64;
-                let __s = __t as i16;
-                return if __s == __r && __r >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as u64;
+                let s = t as i16;
+                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u128;
-                let __s = __t as i16;
-                return if __s == __r && __r >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as u128;
+                let s = t as i16;
+                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "-50..=50";
             #[doc = " The smallest valid value."]
             pub const MIN: Self =
                 Self(match __BalanceStorage::__typekin_store(-50) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Balance: value outside the stored range")
                     }
@@ -1888,83 +1830,77 @@ mod __balance {
             #[doc = " The largest valid value."]
             pub const MAX: Self =
                 Self(match __BalanceStorage::__typekin_store(50) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Balance: value outside the stored range")
                     }
                 });
-            #[doc = " `__raw` clamped into the domain `-50..=50`: `__raw` itself where it is valid, else the nearer end."]
+            #[doc = " The value clamped into the domain `-50..=50`: the value itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn make_clamped(__raw: i16) -> Self {
-                let __raw = if __raw < -50 {
+            pub const fn make_clamped(raw: i16) -> Self {
+                let raw = if raw < -50 {
                     -50
                 }
-                else if __raw > 50 {
+                else if raw > 50 {
                     50
                 }
                 else {
-                    __raw
+                    raw
                 };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
-                return Self(match __BalanceStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                return Self(match __BalanceStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Balance: value outside the stored range")
                     }
                 });
             }
-            #[doc = " `__value` rounded half away from zero, then clamped into the domain `-50..=50`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " The value rounded half away from zero, then clamped into the domain `-50..=50`; `None` only for NaN, and the infinities clamp to the ends."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_f64_clamped(__value: f64) -> Option<Self> {
-                if __value.is_nan() {
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
                     return None;
                 }
-                let __rounded = if __value > -4503599627370496.0
-                    && __value < 4503599627370496.0
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
                 {
-                    let __whole = __value as i64 as f64;
-                    let __fraction = __value - __whole;
-                    if __fraction >= 0.5 {
-                        __whole + 1.0
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
                     }
-                    else if __fraction <= -0.5 {
-                        __whole - 1.0
+                    else if fraction <= -0.5 {
+                        whole - 1.0
                     }
                     else {
-                        __whole
+                        whole
                     }
                 }
                 else {
-                    __value
+                    value
                 };
-                let __raw = __rounded as i16;
-                let __raw = if __raw < -50 {
+                let raw = rounded as i16;
+                let raw = if raw < -50 {
                     -50
                 }
-                else if __raw > 50 {
+                else if raw > 50 {
                     50
                 }
                 else {
-                    __raw
+                    raw
                 };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
+                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
                 return Some(Self(
-                    match __BalanceStorage::__typekin_store(__raw) {
-                        Some(__value) => __value,
+                    match __BalanceStorage::__typekin_store(raw) {
+                        Some(value) => value,
                         None => {
                             core::panic!(
                                 "Balance: value outside the stored range"
@@ -1975,43 +1911,37 @@ mod __balance {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(__value: i16) -> bool {
-                return (__value >= -50) & (__value <= 50);
+            const fn __is_valid(value: i16) -> bool {
+                return (value >= -50) & (value <= 50);
             }
             #[inline(always)]
-            pub const fn try_make(__it: i16) -> Result<Self, i16> {
-                if (__it >= -50) & (__it <= 50) {
-                    if let Some(__value) =
-                        __BalanceStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            pub const fn try_make(it: i16) -> Result<Self, i16> {
+                if (it >= -50) & (it <= 50) {
+                    if let Some(value) = __BalanceStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(__it: i16) -> Self {
-                if (__it >= -50) & (__it <= 50) {
-                    if let Some(__value) =
-                        __BalanceStorage::__typekin_store(__it)
-                    {
-                        return Self(__value);
+            pub(self) fn _or_panic(it: i16) -> Self {
+                if (it >= -50) & (it <= 50) {
+                    if let Some(value) = __BalanceStorage::__typekin_store(it) {
+                        return Self(value);
                     }
                 }
                 core::panic!("Balance: value not in -50..=50")
             }
             #[inline(always)]
-            pub(self) fn _try_make(__it: i16) -> Result<Self, i16> {
-                if (__it >= -50) & (__it <= 50) {
-                    if let Some(__value) =
-                        __BalanceStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            pub(self) fn _try_make(it: i16) -> Result<Self, i16> {
+                if (it >= -50) & (it <= 50) {
+                    if let Some(value) = __BalanceStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -2019,13 +1949,13 @@ mod __balance {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(__raw: i16) -> Self {
+            pub(self) const fn _proven(raw: i16) -> Self {
                 debug_assert!(
-                    Self::__is_valid(__raw),
+                    Self::__is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match __BalanceStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                return Self(match __BalanceStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Balance: value outside the stored range")
                     }
@@ -2052,17 +1982,17 @@ mod __balance {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(__value: i16) -> Option<Self> {
-                if (__value >= -50) & (__value <= 50) {
-                    if let Some(__value) =
-                        __BalanceStorage::__typekin_store(__value)
+            pub const fn within_read(value: i16) -> Option<Self> {
+                if (value >= -50) & (value <= 50) {
+                    if let Some(value) =
+                        __BalanceStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -2070,12 +2000,12 @@ mod __balance {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(__value: i16) -> Option<Self> {
-                if (__value >= -50) & (__value <= 50) {
-                    if let Some(__value) =
-                        __BalanceStorage::__typekin_store(__value)
+            pub(self) const fn _make(value: i16) -> Option<Self> {
+                if (value >= -50) & (value <= 50) {
+                    if let Some(value) =
+                        __BalanceStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -2083,8 +2013,8 @@ mod __balance {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(__value: i16) -> Option<Self> {
-                return Some(Self::_proven(__value));
+            pub(self) const fn _make_proven(value: i16) -> Option<Self> {
+                return Some(Self::_proven(value));
             }
         }
         impl core::str::FromStr for Balance {
@@ -2092,18 +2022,18 @@ mod __balance {
             #[inline(always)]
             #[track_caller]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let __value =
+                let value =
                     match <i16 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value) => __value,
+                        Ok(value) => value,
                         Err(_) => {
                             return Err(());
                         }
                     };
-                if (__value >= -50) & (__value <= 50) {
-                    if let Some(__value) =
-                        __BalanceStorage::__typekin_store(__value)
+                if (value >= -50) & (value <= 50) {
+                    if let Some(value) =
+                        __BalanceStorage::__typekin_store(value)
                     {
-                        return Ok(Self(__value));
+                        return Ok(Self(value));
                     }
                 }
                 return Err(());
@@ -2111,101 +2041,101 @@ mod __balance {
         }
         impl From<Balance> for isize {
             #[inline(always)]
-            fn from(__value: Balance) -> Self {
-                return <Balance>::into_isize(__value);
+            fn from(value: Balance) -> Self {
+                return <Balance>::into_isize(value);
             }
         }
         impl From<Balance> for i8 {
             #[inline(always)]
-            fn from(__value: Balance) -> Self {
-                return <Balance>::into_i8(__value);
+            fn from(value: Balance) -> Self {
+                return <Balance>::into_i8(value);
             }
         }
         impl From<Balance> for i16 {
             #[inline(always)]
-            fn from(__value: Balance) -> Self {
-                return <Balance>::into_i16(__value);
+            fn from(value: Balance) -> Self {
+                return <Balance>::into_i16(value);
             }
         }
         impl From<Balance> for i32 {
             #[inline(always)]
-            fn from(__value: Balance) -> Self {
-                return <Balance>::into_i32(__value);
+            fn from(value: Balance) -> Self {
+                return <Balance>::into_i32(value);
             }
         }
         impl From<Balance> for i64 {
             #[inline(always)]
-            fn from(__value: Balance) -> Self {
-                return <Balance>::into_i64(__value);
+            fn from(value: Balance) -> Self {
+                return <Balance>::into_i64(value);
             }
         }
         impl From<Balance> for i128 {
             #[inline(always)]
-            fn from(__value: Balance) -> Self {
-                return <Balance>::into_i128(__value);
+            fn from(value: Balance) -> Self {
+                return <Balance>::into_i128(value);
             }
         }
         impl From<Balance> for f32 {
             #[inline(always)]
-            fn from(__value: Balance) -> Self {
-                return <Balance>::into_f32(__value);
+            fn from(value: Balance) -> Self {
+                return <Balance>::into_f32(value);
             }
         }
         impl From<Balance> for f64 {
             #[inline(always)]
-            fn from(__value: Balance) -> Self {
-                return <Balance>::into_f64(__value);
+            fn from(value: Balance) -> Self {
+                return <Balance>::into_f64(value);
             }
         }
         impl TryFrom<Balance> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Balance) -> Result<Self, Self::Error> {
-                return <Balance>::try_into_usize(__value);
+            fn try_from(value: Balance) -> Result<Self, Self::Error> {
+                return <Balance>::try_into_usize(value);
             }
         }
         impl TryFrom<Balance> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Balance) -> Result<Self, Self::Error> {
-                return <Balance>::try_into_u8(__value);
+            fn try_from(value: Balance) -> Result<Self, Self::Error> {
+                return <Balance>::try_into_u8(value);
             }
         }
         impl TryFrom<Balance> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Balance) -> Result<Self, Self::Error> {
-                return <Balance>::try_into_u16(__value);
+            fn try_from(value: Balance) -> Result<Self, Self::Error> {
+                return <Balance>::try_into_u16(value);
             }
         }
         impl TryFrom<Balance> for u32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Balance) -> Result<Self, Self::Error> {
-                return <Balance>::try_into_u32(__value);
+            fn try_from(value: Balance) -> Result<Self, Self::Error> {
+                return <Balance>::try_into_u32(value);
             }
         }
         impl TryFrom<Balance> for u64 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Balance) -> Result<Self, Self::Error> {
-                return <Balance>::try_into_u64(__value);
+            fn try_from(value: Balance) -> Result<Self, Self::Error> {
+                return <Balance>::try_into_u64(value);
             }
         }
         impl TryFrom<Balance> for u128 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Balance) -> Result<Self, Self::Error> {
-                return <Balance>::try_into_u128(__value);
+            fn try_from(value: Balance) -> Result<Self, Self::Error> {
+                return <Balance>::try_into_u128(value);
             }
         }
         impl core::fmt::Debug for Balance {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f
+                return f
                     .debug_tuple("Balance")
                     .field(&(self.0 as i16))
                     .finish();
@@ -2215,11 +2145,11 @@ mod __balance {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as i16), __state);
+                return core::hash::Hash::hash(&(self.0 as i16), state);
             }
         }
         impl Eq for Balance {}
@@ -2227,9 +2157,9 @@ mod __balance {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return self.partial_cmp(__that).unwrap();
+                return self.partial_cmp(that).unwrap();
             }
         }
         impl __AddRhs for Balance {
@@ -2238,38 +2168,38 @@ mod __balance {
             #[inline(always)]
             #[track_caller]
             fn add(
-                __lhs: Balance,
-                __rhs: Balance,
+                lhs: Balance,
+                rhs: Balance,
             ) -> Self::Output {
-                let __lhs = Balance::raw(__lhs);
-                let __rhs = Balance::raw(__rhs);
-                let __value = {
-                    let __raw = __lhs.saturating_add(__rhs);
-                    let __raw = if __raw < -50 {
+                let lhs = Balance::raw(lhs);
+                let rhs = Balance::raw(rhs);
+                let value = {
+                    let raw = lhs.saturating_add(rhs);
+                    let raw = if raw < -50 {
                         -50
                     }
-                    else if __raw > 50 {
+                    else if raw > 50 {
                         50
                     }
                     else {
-                        __raw
+                        raw
                     };
-                    __raw
+                    raw
                 };
-                let __value = Balance::_proven(__value);
-                return __value;
+                let value = Balance::_proven(value);
+                return value;
             }
             type Value = Balance;
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                __lhs: Balance,
-                __rhs: Balance,
+                lhs: Balance,
+                rhs: Balance,
             ) -> Option<Self::Value> {
-                let __lhs = Balance::raw(__lhs);
-                let __rhs = Balance::raw(__rhs);
-                return match __lhs.checked_add(__rhs) {
-                    Some(__value) => Balance::_make(__value),
+                let lhs = Balance::raw(lhs);
+                let rhs = Balance::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => Balance::_make(value),
                     None => None,
                 };
             }
@@ -2281,9 +2211,9 @@ mod __balance {
             #[track_caller]
             fn add(
                 self,
-                __rhs: Balance,
+                rhs: Balance,
             ) -> Self::Output {
-                return <Balance as __AddRhs>::add(self, __rhs);
+                return <Balance as __AddRhs>::add(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2293,9 +2223,9 @@ mod __balance {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: Balance,
+                rhs: Balance,
             ) {
-                *self = <Balance as __AddRhs>::add(*self, __rhs);
+                *self = <Balance as __AddRhs>::add(*self, rhs);
             }
         }
         impl __SubRhs for Balance {
@@ -2304,38 +2234,38 @@ mod __balance {
             #[inline(always)]
             #[track_caller]
             fn sub(
-                __lhs: Balance,
-                __rhs: Balance,
+                lhs: Balance,
+                rhs: Balance,
             ) -> Self::Output {
-                let __lhs = Balance::raw(__lhs);
-                let __rhs = Balance::raw(__rhs);
-                let __value = {
-                    let __raw = __lhs.saturating_sub(__rhs);
-                    let __raw = if __raw < -50 {
+                let lhs = Balance::raw(lhs);
+                let rhs = Balance::raw(rhs);
+                let value = {
+                    let raw = lhs.saturating_sub(rhs);
+                    let raw = if raw < -50 {
                         -50
                     }
-                    else if __raw > 50 {
+                    else if raw > 50 {
                         50
                     }
                     else {
-                        __raw
+                        raw
                     };
-                    __raw
+                    raw
                 };
-                let __value = Balance::_proven(__value);
-                return __value;
+                let value = Balance::_proven(value);
+                return value;
             }
             type Value = Balance;
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                __lhs: Balance,
-                __rhs: Balance,
+                lhs: Balance,
+                rhs: Balance,
             ) -> Option<Self::Value> {
-                let __lhs = Balance::raw(__lhs);
-                let __rhs = Balance::raw(__rhs);
-                return match __lhs.checked_sub(__rhs) {
-                    Some(__value) => Balance::_make(__value),
+                let lhs = Balance::raw(lhs);
+                let rhs = Balance::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => Balance::_make(value),
                     None => None,
                 };
             }
@@ -2347,9 +2277,9 @@ mod __balance {
             #[track_caller]
             fn sub(
                 self,
-                __rhs: Balance,
+                rhs: Balance,
             ) -> Self::Output {
-                return <Balance as __SubRhs>::sub(self, __rhs);
+                return <Balance as __SubRhs>::sub(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2359,9 +2289,9 @@ mod __balance {
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: Balance,
+                rhs: Balance,
             ) {
-                *self = <Balance as __SubRhs>::sub(*self, __rhs);
+                *self = <Balance as __SubRhs>::sub(*self, rhs);
             }
         }
         impl __MulRhs for Balance {
@@ -2370,38 +2300,38 @@ mod __balance {
             #[inline(always)]
             #[track_caller]
             fn mul(
-                __lhs: Balance,
-                __rhs: Balance,
+                lhs: Balance,
+                rhs: Balance,
             ) -> Self::Output {
-                let __lhs = Balance::raw(__lhs);
-                let __rhs = Balance::raw(__rhs);
-                let __value = {
-                    let __raw = __lhs.saturating_mul(__rhs);
-                    let __raw = if __raw < -50 {
+                let lhs = Balance::raw(lhs);
+                let rhs = Balance::raw(rhs);
+                let value = {
+                    let raw = lhs.saturating_mul(rhs);
+                    let raw = if raw < -50 {
                         -50
                     }
-                    else if __raw > 50 {
+                    else if raw > 50 {
                         50
                     }
                     else {
-                        __raw
+                        raw
                     };
-                    __raw
+                    raw
                 };
-                let __value = Balance::_proven(__value);
-                return __value;
+                let value = Balance::_proven(value);
+                return value;
             }
             type Value = Balance;
             #[inline(always)]
             #[track_caller]
             fn checked_mul(
-                __lhs: Balance,
-                __rhs: Balance,
+                lhs: Balance,
+                rhs: Balance,
             ) -> Option<Self::Value> {
-                let __lhs = Balance::raw(__lhs);
-                let __rhs = Balance::raw(__rhs);
-                return match __lhs.checked_mul(__rhs) {
-                    Some(__value) => Balance::_make(__value),
+                let lhs = Balance::raw(lhs);
+                let rhs = Balance::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => Balance::_make(value),
                     None => None,
                 };
             }
@@ -2413,9 +2343,9 @@ mod __balance {
             #[track_caller]
             fn mul(
                 self,
-                __rhs: Balance,
+                rhs: Balance,
             ) -> Self::Output {
-                return <Balance as __MulRhs>::mul(self, __rhs);
+                return <Balance as __MulRhs>::mul(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2425,9 +2355,9 @@ mod __balance {
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: Balance,
+                rhs: Balance,
             ) {
-                *self = <Balance as __MulRhs>::mul(*self, __rhs);
+                *self = <Balance as __MulRhs>::mul(*self, rhs);
             }
         }
         impl __DivRhs for Balance {
@@ -2436,39 +2366,39 @@ mod __balance {
             #[inline(always)]
             #[track_caller]
             fn div(
-                __lhs: Balance,
-                __rhs: Balance,
+                lhs: Balance,
+                rhs: Balance,
             ) -> Self::Output {
-                let __lhs = Balance::raw(__lhs);
-                let __rhs = Balance::raw(__rhs);
-                let __value = {
-                    let __raw = __lhs.saturating_div(__rhs);
-                    let __raw = if __raw < -50 {
+                let lhs = Balance::raw(lhs);
+                let rhs = Balance::raw(rhs);
+                let value = {
+                    let raw = lhs.saturating_div(rhs);
+                    let raw = if raw < -50 {
                         -50
                     }
-                    else if __raw > 50 {
+                    else if raw > 50 {
                         50
                     }
                     else {
-                        __raw
+                        raw
                     };
-                    __raw
+                    raw
                 };
-                let __value = Balance::_proven(__value);
-                return __value;
+                let value = Balance::_proven(value);
+                return value;
             }
             type Value = Balance;
             #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                __lhs: Balance,
-                __rhs: Balance,
+                lhs: Balance,
+                rhs: Balance,
             ) -> Option<Self::Value> {
-                let __lhs = Balance::raw(__lhs);
-                let __rhs = Balance::raw(__rhs);
-                return match __lhs.checked_div(__rhs) {
-                    Some(__value) => Balance::_make_proven(__value),
+                let lhs = Balance::raw(lhs);
+                let rhs = Balance::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => Balance::_make_proven(value),
                     None => None,
                 };
             }
@@ -2480,9 +2410,9 @@ mod __balance {
             #[track_caller]
             fn div(
                 self,
-                __rhs: Balance,
+                rhs: Balance,
             ) -> Self::Output {
-                return <Balance as __DivRhs>::div(self, __rhs);
+                return <Balance as __DivRhs>::div(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2492,9 +2422,9 @@ mod __balance {
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: Balance,
+                rhs: Balance,
             ) {
-                *self = <Balance as __DivRhs>::div(*self, __rhs);
+                *self = <Balance as __DivRhs>::div(*self, rhs);
             }
         }
         impl core::ops::Neg for Balance {
@@ -2503,100 +2433,100 @@ mod __balance {
             #[inline(always)]
             #[track_caller]
             fn neg(self) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = {
-                    let __raw = __lhs.saturating_neg();
-                    let __raw = if __raw < -50 {
+                let lhs = Self::raw(self);
+                let value = {
+                    let raw = lhs.saturating_neg();
+                    let raw = if raw < -50 {
                         -50
                     }
-                    else if __raw > 50 {
+                    else if raw > 50 {
                         50
                     }
                     else {
-                        __raw
+                        raw
                     };
-                    __raw
+                    raw
                 };
-                return Self::_proven(__value);
+                return Self::_proven(value);
             }
         }
         impl core::fmt::Binary for Balance {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
             }
         }
         impl core::fmt::Octal for Balance {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
             }
         }
         impl core::fmt::LowerHex for Balance {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
         impl core::fmt::UpperHex for Balance {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
         impl PartialOrd for Balance {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*__rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*__rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*__rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*__rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
     };

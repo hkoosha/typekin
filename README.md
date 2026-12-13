@@ -247,10 +247,10 @@ prove against `domain`. Floats, text, and packed records reject `refine`.
 
 A wrapper with a `domain` publishes `DOMAIN`, the domain as written, and `MIN` and `MAX`, its least and greatest valid
 value, built without a runtime check; a wrapper without one publishes `MIN` and `MAX` alone, the raw type's extremes (a
-float's infinities). `nominal` publishes them only with `with = domain_consts`. Beside `valid` callbacks, or for a
-domain typekin cannot bound (`count_ones in {3}`), all three are left out, and an explicit `with = domain_consts` is an
-error. Where the accepted domain is one interval, `make_clamped(raw)` returns the nearest valid value and
-`from_f64_clamped(f64)` rounds half away from zero first, returning `None` only for NaN:
+float's infinities). `nominal` and bitflag value types publish them only with `with = domain_consts`. Beside `valid`
+callbacks, or for a domain typekin cannot bound (`count_ones in {3}`), all three are left out, and an explicit
+`with = domain_consts` is an error. Where the accepted domain is one interval, `make_clamped(raw)` returns the nearest
+valid value and `from_f64_clamped(f64)` rounds half away from zero first, returning `None` only for NaN:
 
 ```rust
 #[typekin::integral(domain = -50..=50)]
@@ -333,13 +333,13 @@ closure panics retain their normal Rust behavior. Use `without = [map]` to omit 
 
 Operations that cannot leave the domain skip the check. For every integer, typekin decides at expansion, per operation
 and right-hand-side type and at every pointer width, whether every result is valid. A proof needs written evidence for
-the operation and runs when each domain has at most 8 intervals at every width; `with = [proven]` raises that to 16 and
-`without = [proven]` turns proofs off. `valid` callbacks are opaque to it. Proven operations compile without validation
-and document "Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain rules out.
-The rest keep their check. Under `checked` nothing is proven. `prove` lists operations that must be proven and fails
-expansion with a counterexample. It checks `domain`, then that the generated operation really skips validation over the
-accepted domain (`refine` and its callbacks included); naming a right-hand side the type has no operator for (`div(u64)`
-on a `u8` wrapper without a `u64` `Math` friend) is an error too:
+the operation and runs when each domain has at most 8 intervals at every width; `with = max_proof_budget` (or any
+`prove` list) raises that to 16 and `without = [proven]` turns proofs off. `valid` callbacks are opaque to it. Proven
+operations compile without validation and document "Cannot fail validation"; a proof also drops the overflow or
+division-by-zero test the domain rules out. The rest keep their check. Under `checked` nothing is proven. `prove` lists
+operations that must be proven and fails expansion with a counterexample. It checks `domain`, then that the generated
+operation really skips validation over the accepted domain (`refine` and its callbacks included); naming a right-hand
+side the type has no operator for (`div(u64)` on a `u8` wrapper without a `u64` `Math` friend) is an error too:
 
 ```rust
 #[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]
@@ -384,7 +384,7 @@ fn main() {
     // The fallible form of every operation, typed as in `core`:
     assert_eq!(ninety.checked_add(ninety), None);
     assert_eq!(ninety.checked_add(5u8).map(Percent::raw), Some(95));
-    // The regular form panics, in every build, on overflow or validation:
+    // The regular form panics on validation in every build, and on overflow as `overflow-checks` says:
     assert_eq!((ninety + 5u8).raw(), 95);
 }
 ```
@@ -512,7 +512,7 @@ from the defining module, so the only ways in are the generated, validating cons
 #[typekin::integral(domain = 1..=1023)]
 pub struct Port(u16);
 // expands roughly to:
-//   mod __port { use super::*; pub struct Port(u16); /* impls */ }
+//   mod __port { pub struct Port(u16); /* impls */ }
 //   pub use __port::Port;
 
 fn main() {
@@ -525,13 +525,16 @@ fn main() {
 - The module is `__` plus the snake-cased type name (`PageHeader` → `__page_header`). Hiding cannot be turned off: code
   that reached the field could store a value outside the domain, which the generated code trusts. Two types whose
   snake-cased names match (`HTTPServer` and `HttpServer`) cannot share a module.
-- Every name typekin generates beside or inside the type (generic parameters, protocol traits, helpers, locals) starts
-  with `__`, and primitives are written `::core::primitive::u8`, so the defining module's own names (a type `T` or
-  `Make`, a `const value`, a `type u8 = u16`) never collide with them. Names you choose (`error = Name`, `value_name`)
-  must not start with `__` or repeat another name generated beside the type.
-- The module starts with `use super::*`, so callbacks, friend types, and private helpers of the defining module resolve
-  as usual. `self::` and `super::` paths in the configuration and item are adjusted for the extra level; paths inside
-  string literals are not, so a non-doc attribute string starting with `super::` is rejected.
+- Generic parameters, protocol traits, and helpers typekin generates beside or inside the type start with `__`, and so
+  does every local wherever one of the defining module's names could reach it; primitives are written
+  `::core::primitive::u8`. So the defining module's own names (a type `T` or `Make`, a `const value`, a `type u8 = u16`)
+  never collide with them. Names you choose (`error = Name`, `value_name`) must not start with `__` or repeat another
+  name generated beside the type.
+- The defining module's names reach the hidden module wherever the expansion names them (a `use super::*` beside a
+  callback, in the scope of the impls that name a friend type, or in the module itself), so callbacks, friend types, and
+  private helpers of the defining module resolve as usual. `self::` and `super::` paths in the configuration and item
+  are adjusted for the extra level; paths inside string literals are not, so a non-doc attribute string starting with
+  `super::` is rejected.
 - A declaration inside a function body cannot see items declared in that function from the module; move them to module
   level.
 - Place additional `derive` attributes below the Typekin attribute. A derive written above it cannot reach the private
@@ -736,7 +739,8 @@ fn main() {
 ```
 
 - `nominal` values are only told apart: they keep construction, `raw()`, `Eq`, `Hash`, `Debug`, `Copy`, and `Clone`, and
-  drop every operator, ordering, conversion, `FromStr`, `map`, and the `MIN`/`MAX`/`DOMAIN` constants.
+  drop every operator, ordering, conversion, radix formatting, `AsRef`, the `core_*` groups, `FromStr`, `map`, and the
+  `MIN`/`MAX`/`DOMAIN` constants.
 - `counter` adds `FIRST` (the lowest valid value), `next()`, which panics past the domain, `saturating_next()`, and
   `checked_next()`, and drops every operator. `FIRST` is found at expansion, so `valid` callbacks are an error.
 - `limit` keeps comparison with its primitive (`limit < len`; `len > limit` with `with = primitive_left`) and the
@@ -848,14 +852,14 @@ and `wrapping` reject it. Circular and delta profiles also reject explicit `ord`
 to generated bitflag value types; nested bitflag integral configuration supports only the default profile and no
 `produce`. Bitflag domains must include zero, and nested bitflag configuration cannot enable `non_zero`.
 
-`with = nightly` permits every nightly-only item that is not constness: the `step` profile, `storage = pattern`, and for
-floats `core::fNN::math`. `konst = nightly` stays separate and also makes the `Step` implementation const. The `step`
-profile implements `core::iter::Step`, so ordinary wrapper ranges iterate values (the crate needs
-`#![feature(step_trait)]`); like `checked` it stands beside any other profile (`profile = [sequential, step]`). A domain
-must be one interval: a step past it is `None` from `forward_checked`, a panic from `forward` (a saturating type stops
-at the end), and the end with the overflow flag from `forward_overflowing`. `Step` cannot represent holes or report
-overflow, so `step` with a domain with holes, a `valid` callback, a circular profile, or a `checked` step that can fail
-is an error.
+`with = nightly` permits every nightly-only item that is not constness: the `step` profile, `storage = pattern`,
+`funnel_shl`/`funnel_shr`, and for floats `core::fNN::math`. `konst = nightly` stays separate and also makes the `Step`
+implementation const. The `step` profile implements `core::iter::Step`, so ordinary wrapper ranges iterate values (the
+crate needs `#![feature(step_trait)]`); like `checked` it stands beside any other profile
+(`profile = [sequential, step]`). A domain must be one interval: a step past it is `None` from `forward_checked`, a
+panic from `forward` (a saturating type stops at the end), and the end with the overflow flag from
+`forward_overflowing`. `Step` cannot represent holes or report overflow, so `step` with a domain with holes, a `valid`
+callback, a circular profile, or a `checked` step that can fail is an error.
 
 ```rust
 #![feature(step_trait)]
@@ -908,9 +912,9 @@ A written conversion is always called. An integer primitive friend without one c
 or `Bit` it must be exact at every pointer width (`_(u16) -> Rel` on a `u8` wrapper is an error), and a wider `Make`
 friend is range-tested before the cast, so `0x1_0000_0007u64` is rejected rather than stored as 7.
 
-The wrapper's own primitive is a `Rel` friend under `int` and `limit`, so `percent == 5u8` compiles. The mirrored
-`5u8 == percent` needs `with = primitive_left`: an impl on a primitive is seen by every crate that links the wrapper's,
-and beside `u8`'s own `PartialEq<u8>` it makes `byte == "5".parse().unwrap()` ambiguous there.
+The wrapper's own primitive is a `Rel` friend under `int`, `wrapping`, and `limit` (and for floats), so `percent == 5u8`
+compiles. The mirrored `5u8 == percent` needs `with = primitive_left`: an impl on a primitive is seen by every crate
+that links the wrapper's, and beside `u8`'s own `PartialEq<u8>` it makes `byte == "5".parse().unwrap()` ambiguous there.
 
 ### Embedded marker trees
 
@@ -935,7 +939,7 @@ pub struct PacketNumber<D: Direction>(u32);
 ## Floats - `#[typekin::float]`
 
 `float` takes the integral configuration (`konst`, `valid`, `domain`, `error`, `friend`, `with`, `without`, `produce`,
-`tree`, and the `int` or `point` profile), adds `math`, and applies float semantics:
+`tree`, and the `int`, `point`, or `checked` profile), adds `math`, and applies float semantics:
 
 ```rust
 #[typekin::float(konst = none)]
@@ -984,8 +988,10 @@ The catches:
   `Math` friends grant arithmetic and `Make` only. Primitive `Make` friends convert with `as` and may round; `Rel` and
   `Math` friends must convert exactly. `typekin` friends and `unsafe_code` are rejected; generated float code is always
   safe.
-- `Neg` and `abs` skip validation when the domain makes the result valid by construction (`-1.0..=1.0` for `Neg`; also
-  `0.0..` for `abs`). Signed integers get `Neg` the same way; unsigned integers have none.
+- `Neg`, `abs`, `signum`, and `min`, `max`, and `clamp` skip validation when the domain makes the result valid by
+  construction (`-1.0..=1.0` for `Neg` and `signum`; also `0.0..` for `abs`; for `min`, `max`, and `clamp`, a domain
+  that admits NaN of both signs or of neither), and under `checked` they exist only then (`clamp` never, as `core`'s
+  panics on unordered bounds). Signed integers get `Neg` and `signum` the same way; unsigned integers have no `Neg`.
 - Integers convert to floats: `into_f64` where every value is exact, `try_into_f32` (and the like) otherwise, which
   rejects rounding.
 - `floor`, `sqrt`, and friends are not in stable `core`. `math = std` enables them in domains and as methods through
@@ -1294,20 +1300,22 @@ per such type and sets `unsafe_code = deny` on it.
 
 When the domain excludes zero, the generated private field uses the matching `core::num::NonZero*` type.
 `without = [non_zero]` opts out of `NonZero*` storage only: it leaves the declared domain and its validation unchanged.
+`with = non_zero` is an error; exclude zero in the domain instead.
 
-Without a `storage` key, a private validated field whose domain hull holds at most 256 values at every pointer width,
-narrower than the raw type, is stored as a generated `__{Type}Storage` enum, so rustc knows the range; `size_of` is
-unchanged. Under `unsafe_code = deny` that default is off. `storage` chooses instead:
+Without a `storage` key, a private validated field whose domain has one hull at every pointer width, of at most 256
+values and narrower than the raw type, is stored as a generated `__{Type}Storage` enum, so rustc knows the range;
+`size_of` is unchanged. Under `unsafe_code = deny` that default is off. `storage` chooses instead:
 
 - `storage = default`: the primitive, or `NonZero` for a domain without zero; never an enum.
 - `storage = enum`: the enum, also under `unsafe_code = deny`, up to 256 values.
-- `storage = narrow`: the narrowest primitive of the same signedness that holds the hull, which changes `size_of`.
+- `storage = narrow`: the narrowest primitive of the same signedness that holds the hull, which changes `size_of`; under
+  `unsafe_code = allow`, a hull of at most 256 values is an enum over that primitive, so `Option<W>` keeps a niche.
 - `storage = niche`: a domain that admits 0 but excludes some other value is stored in `NonZero` with an excluded value
   moved onto 0 (`!raw` when `MAX` is excluded), so `Option<W>` is as large as `W`. Reads decode and writes encode, one
   instruction each.
 - `storage = pattern`: the field is a `core::pat::pattern_type!` over the domain's hull, so every value past the hull is
-  a niche without decoding. It needs nightly (`#![feature(pattern_types)]` and `with = nightly`) and an explicit
-  `unsafe_code = allow`.
+  a niche without decoding. It needs nightly (`#![feature(pattern_types)]` and `with = nightly`) and
+  `unsafe_code = allow` (the default).
 
 ```rust
 #[typekin::integral(domain = ..=4_000_000_000, storage = niche)]

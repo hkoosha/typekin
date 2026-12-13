@@ -441,7 +441,7 @@ mod __seq_point {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
@@ -472,7 +472,7 @@ mod __seq_point {
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 let __value =
                     match <u32 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value) => __value,
+                        Ok(__value @ _) => __value,
                         Err(_) => {
                             return Err(());
                         }
@@ -701,8 +701,6 @@ use __seq_point::SeqPoint;
 #[allow(dead_code)]
 #[allow(non_snake_case)]
 mod __typekin_marker_tree_for_SeqPoint {
-    #[allow(unused_imports)]
-    use super::*;
     trait MarkerTreeRoot {}
     #[allow(private_bounds)]
     pub(super) trait Direction:
@@ -1239,7 +1237,7 @@ mod __seq_offset {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
@@ -1270,7 +1268,7 @@ mod __seq_offset {
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 let __value =
                     match <i32 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value) => __value,
+                        Ok(__value @ _) => __value,
                         Err(_) => {
                             return Err(());
                         }

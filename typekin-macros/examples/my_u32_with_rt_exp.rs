@@ -6,13 +6,13 @@ mod __my_u32_with_rt {
     )]
     pub struct MyU32WithRt(u32);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
+        #[allow(unused_imports)]
+        use super::*;
         if !(size_of::<MyU32WithRt>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
         };
@@ -315,7 +315,7 @@ mod __my_u32_with_rt {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
@@ -378,7 +378,7 @@ mod __my_u32_with_rt {
             #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 return match typekin::rt::parse::<Self>(__source) {
-                    Some(__it) => Ok(__it),
+                    Some(__it @ _) => Ok(__it),
                     None => Err(()),
                 };
             }

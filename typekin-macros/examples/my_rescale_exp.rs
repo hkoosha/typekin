@@ -22,8 +22,6 @@ mod __channel {
     #[doc = " Stored as a `#[repr(u16)]` enum over `0..=255`: only the bit patterns of `0..=255` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub struct Channel(__ChannelStorage);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
@@ -294,11 +292,9 @@ mod __channel {
     impl __ChannelStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn __typekin_store(__raw: u16) -> Option<Self> {
-            if (0 <= __raw) & (__raw <= 255) {
-                return Some(unsafe {
-                    core::mem::transmute::<u16, Self>(__raw)
-                });
+        const fn __typekin_store(raw: u16) -> Option<Self> {
+            if (0 <= raw) & (raw <= 255) {
+                return Some(unsafe { core::mem::transmute::<u16, Self>(raw) });
             }
             return None;
         }
@@ -309,7 +305,7 @@ mod __channel {
         (const $value: expr) => {
             const {
                 match Channel::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_5ccb9258c640b831();
                         __value
                     }
@@ -326,7 +322,7 @@ mod __channel {
         ($value: expr) => {{
             const __TYPEKIN_LIT_5CCB9258C640B831: Channel =
                 match Channel::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_5ccb9258c640b831();
                         __value
                     }
@@ -373,16 +369,16 @@ mod __channel {
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_channel(self);
-                return Channel::_or_panic(__raw);
+                let raw = <Self as __Seal>::conv_channel(self);
+                return Channel::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Channel, u16>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_channel(self);
-                return Channel::_try_make(__raw);
+                let raw = <Self as __Seal>::conv_channel(self);
+                return Channel::_try_make(raw);
             }
         }
         trait __Math: __Seal {}
@@ -409,14 +405,14 @@ mod __channel {
         pub trait __AddRhs {
             type Output;
             fn add(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_add(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -424,14 +420,14 @@ mod __channel {
         pub trait __SubRhs {
             type Output;
             fn sub(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_sub(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -439,14 +435,14 @@ mod __channel {
         pub trait __MulRhs {
             type Output;
             fn mul(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_mul(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -454,14 +450,14 @@ mod __channel {
         pub trait __DivRhs {
             type Output;
             fn div(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_div(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -469,14 +465,14 @@ mod __channel {
         pub trait __RemRhs {
             type Output;
             fn rem(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_rem(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -484,14 +480,14 @@ mod __channel {
         pub trait __BitAndRhs {
             type Output;
             fn bitand(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_bitand(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -499,14 +495,14 @@ mod __channel {
         pub trait __BitOrRhs {
             type Output;
             fn bitor(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_bitor(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -514,14 +510,14 @@ mod __channel {
         pub trait __BitXorRhs {
             type Output;
             fn bitxor(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_bitxor(
-                __lhs: Channel,
-                __rhs: Self,
+                lhs: Channel,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         impl Channel {
@@ -586,9 +582,9 @@ mod __channel {
             #[track_caller]
             pub const fn ilog(
                 self,
-                __base: Self,
+                base: Self,
             ) -> u32 {
-                return Self::raw(self).ilog(Self::raw(__base));
+                return Self::raw(self).ilog(Self::raw(base));
             }
             #[must_use]
             #[inline(always)]
@@ -606,9 +602,9 @@ mod __channel {
             #[inline(always)]
             pub const fn checked_ilog(
                 self,
-                __base: Self,
+                base: Self,
             ) -> Option<u32> {
-                return Self::raw(self).checked_ilog(Self::raw(__base));
+                return Self::raw(self).checked_ilog(Self::raw(base));
             }
             #[must_use]
             #[inline(always)]
@@ -625,21 +621,19 @@ mod __channel {
             #[track_caller]
             pub const fn rotate_left(
                 self,
-                __n: u32,
+                n: u32,
             ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).rotate_left(__n),
-                );
+                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_rotate_left(
                 self,
-                __n: u32,
+                n: u32,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_left(__n)) {
-                    Some(__value) => Self::_make(__value),
+                return match Some(Self::raw(self).rotate_left(n)) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -648,21 +642,19 @@ mod __channel {
             #[track_caller]
             pub const fn rotate_right(
                 self,
-                __n: u32,
+                n: u32,
             ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).rotate_right(__n),
-                );
+                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_rotate_right(
                 self,
-                __n: u32,
+                n: u32,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_right(__n)) {
-                    Some(__value) => Self::_make(__value),
+                return match Some(Self::raw(self).rotate_right(n)) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -677,7 +669,7 @@ mod __channel {
             #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -692,7 +684,7 @@ mod __channel {
             #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -709,7 +701,7 @@ mod __channel {
             #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -726,7 +718,7 @@ mod __channel {
             #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -735,10 +727,10 @@ mod __channel {
             #[track_caller]
             pub const fn unbounded_shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).unbounded_shl(__rhs),
+                    Self::raw(self).unbounded_shl(rhs),
                 );
             }
             #[must_use]
@@ -746,10 +738,10 @@ mod __channel {
             #[track_caller]
             pub const fn checked_unbounded_shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shl(__rhs)) {
-                    Some(__value) => Self::_make(__value),
+                return match Some(Self::raw(self).unbounded_shl(rhs)) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -759,9 +751,9 @@ mod __channel {
             #[track_caller]
             pub const fn unbounded_shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self {
-                return Self::_proven(Self::raw(self).unbounded_shr(__rhs));
+                return Self::_proven(Self::raw(self).unbounded_shr(rhs));
             }
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
@@ -769,10 +761,10 @@ mod __channel {
             #[track_caller]
             pub const fn checked_unbounded_shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shr(__rhs)) {
-                    Some(__value) => Self::_make_proven(__value),
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => Self::_make_proven(value),
                     None => None,
                 };
             }
@@ -807,7 +799,7 @@ mod __channel {
             #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -822,25 +814,21 @@ mod __channel {
             #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_be(__value: Self) -> Self {
-                return Self::_result_or_panic(u16::from_be(Self::raw(
-                    __value,
-                )));
+            pub const fn from_be(value: Self) -> Self {
+                return Self::_result_or_panic(u16::from_be(Self::raw(value)));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_le(__value: Self) -> Self {
-                return Self::_result_or_panic(u16::from_le(Self::raw(
-                    __value,
-                )));
+            pub const fn from_le(value: Self) -> Self {
+                return Self::_result_or_panic(u16::from_le(Self::raw(value)));
             }
             #[must_use]
             #[inline(always)]
@@ -870,9 +858,9 @@ mod __channel {
             #[inline(always)]
             pub const fn abs_diff(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> u16 {
-                return Self::raw(self).abs_diff(Self::raw(__rhs));
+                return Self::raw(self).abs_diff(Self::raw(rhs));
             }
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
@@ -880,10 +868,10 @@ mod __channel {
             #[track_caller]
             pub const fn rem_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_proven(
-                    Self::raw(self).rem_euclid(Self::raw(__rhs)),
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
@@ -892,10 +880,10 @@ mod __channel {
             #[track_caller]
             pub const fn div_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_proven(
-                    Self::raw(self).div_euclid(Self::raw(__rhs)),
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
@@ -904,12 +892,11 @@ mod __channel {
             #[track_caller]
             pub const fn checked_div_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_div_euclid(Self::raw(__rhs))
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(__value) => Self::_make_proven(__value),
+                    Some(value) => Self::_make_proven(value),
                     None => None,
                 };
             }
@@ -919,12 +906,11 @@ mod __channel {
             #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_rem_euclid(Self::raw(__rhs))
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(__value) => Self::_make_proven(__value),
+                    Some(value) => Self::_make_proven(value),
                     None => None,
                 };
             }
@@ -932,10 +918,10 @@ mod __channel {
             #[inline(always)]
             pub const fn checked_pow(
                 self,
-                __exp: u32,
+                exp: u32,
             ) -> Option<Self> {
-                return match Self::raw(self).checked_pow(__exp) {
-                    Some(__value) => Self::_make(__value),
+                return match Self::raw(self).checked_pow(exp) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -945,11 +931,9 @@ mod __channel {
             #[track_caller]
             pub const fn midpoint(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
-                return Self::_proven(
-                    Self::raw(self).midpoint(Self::raw(__rhs)),
-                );
+                return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
@@ -957,10 +941,10 @@ mod __channel {
             #[track_caller]
             pub const fn checked_midpoint(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).midpoint(Self::raw(__rhs))) {
-                    Some(__value) => Self::_make_proven(__value),
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => Self::_make_proven(value),
                     None => None,
                 };
             }
@@ -969,9 +953,9 @@ mod __channel {
             #[track_caller]
             pub const fn pow(
                 self,
-                __exp: u32,
+                exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(__exp));
+                return Self::_result_or_panic(Self::raw(self).pow(exp));
             }
             #[must_use]
             #[inline(always)]
@@ -982,9 +966,9 @@ mod __channel {
             #[inline(always)]
             pub const fn is_multiple_of(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> bool {
-                return Self::raw(self).is_multiple_of(Self::raw(__rhs));
+                return Self::raw(self).is_multiple_of(Self::raw(rhs));
             }
             #[must_use]
             #[inline(always)]
@@ -998,7 +982,7 @@ mod __channel {
             #[inline(always)]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -1007,10 +991,10 @@ mod __channel {
             #[track_caller]
             pub const fn div_ceil(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).div_ceil(Self::raw(__rhs)),
+                    Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
             #[must_use]
@@ -1018,15 +1002,15 @@ mod __channel {
             #[track_caller]
             pub const fn checked_div_ceil(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
+                return match if Self::raw(rhs) == 0 {
                     None
                 }
                 else {
-                    Some(Self::raw(self).div_ceil(Self::raw(__rhs)))
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -1035,22 +1019,22 @@ mod __channel {
             #[track_caller]
             pub const fn next_multiple_of(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).next_multiple_of(Self::raw(__rhs)),
+                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_next_multiple_of(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
                 return match Self::raw(self)
-                    .checked_next_multiple_of(Self::raw(__rhs))
+                    .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -1059,38 +1043,38 @@ mod __channel {
             #[track_caller]
             pub fn carrying_add(
                 self,
-                __rhs: Self,
-                __carry: bool,
+                rhs: Self,
+                carry: bool,
             ) -> (Self, bool) {
-                let (__value, __carry) =
-                    Self::raw(self).carrying_add(Self::raw(__rhs), __carry);
-                return (Self::_result_or_panic(__value), __carry);
+                let (value, carry) =
+                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
+                return (Self::_result_or_panic(value), carry);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn borrowing_sub(
                 self,
-                __rhs: Self,
-                __borrow: bool,
+                rhs: Self,
+                borrow: bool,
             ) -> (Self, bool) {
-                let (__value, __borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(__rhs), __borrow);
-                return (Self::_result_or_panic(__value), __borrow);
+                let (value, borrow) =
+                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
+                return (Self::_result_or_panic(value), borrow);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn carrying_mul(
                 self,
-                __rhs: Self,
-                __carry: Self,
+                rhs: Self,
+                carry: Self,
             ) -> (Self, Self) {
-                let (__low, __high) = Self::raw(self)
-                    .carrying_mul(Self::raw(__rhs), Self::raw(__carry));
+                let (low, high) = Self::raw(self)
+                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
                 return (
-                    Self::_result_or_panic(__low),
-                    Self::_result_or_panic(__high),
+                    Self::_result_or_panic(low),
+                    Self::_result_or_panic(high),
                 );
             }
             #[must_use]
@@ -1098,18 +1082,18 @@ mod __channel {
             #[track_caller]
             pub fn carrying_mul_add(
                 self,
-                __rhs: Self,
-                __carry: Self,
-                __add: Self,
+                rhs: Self,
+                carry: Self,
+                add: Self,
             ) -> (Self, Self) {
-                let (__low, __high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(__rhs),
-                    Self::raw(__carry),
-                    Self::raw(__add),
+                let (low, high) = Self::raw(self).carrying_mul_add(
+                    Self::raw(rhs),
+                    Self::raw(carry),
+                    Self::raw(add),
                 );
                 return (
-                    Self::_result_or_panic(__low),
-                    Self::_result_or_panic(__high),
+                    Self::_result_or_panic(low),
+                    Self::_result_or_panic(high),
                 );
             }
             #[must_use]
@@ -1118,12 +1102,12 @@ mod __channel {
             #[allow(private_bounds)]
             pub fn checked_add<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __AddRhs>::Value>
             where
                 __T: __AddRhs,
             {
-                return <__T as __AddRhs>::checked_add(self, __rhs);
+                return <__T as __AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -1131,12 +1115,12 @@ mod __channel {
             #[allow(private_bounds)]
             pub fn checked_sub<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __SubRhs>::Value>
             where
                 __T: __SubRhs,
             {
-                return <__T as __SubRhs>::checked_sub(self, __rhs);
+                return <__T as __SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -1144,12 +1128,12 @@ mod __channel {
             #[allow(private_bounds)]
             pub fn checked_mul<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __MulRhs>::Value>
             where
                 __T: __MulRhs,
             {
-                return <__T as __MulRhs>::checked_mul(self, __rhs);
+                return <__T as __MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -1157,12 +1141,12 @@ mod __channel {
             #[allow(private_bounds)]
             pub fn checked_div<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __DivRhs>::Value>
             where
                 __T: __DivRhs,
             {
-                return <__T as __DivRhs>::checked_div(self, __rhs);
+                return <__T as __DivRhs>::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -1170,12 +1154,12 @@ mod __channel {
             #[allow(private_bounds)]
             pub fn checked_rem<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __RemRhs>::Value>
             where
                 __T: __RemRhs,
             {
-                return <__T as __RemRhs>::checked_rem(self, __rhs);
+                return <__T as __RemRhs>::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -1183,12 +1167,12 @@ mod __channel {
             #[allow(private_bounds)]
             pub fn checked_bitand<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __BitAndRhs>::Value>
             where
                 __T: __BitAndRhs,
             {
-                return <__T as __BitAndRhs>::checked_bitand(self, __rhs);
+                return <__T as __BitAndRhs>::checked_bitand(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -1196,12 +1180,12 @@ mod __channel {
             #[allow(private_bounds)]
             pub fn checked_bitor<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __BitOrRhs>::Value>
             where
                 __T: __BitOrRhs,
             {
-                return <__T as __BitOrRhs>::checked_bitor(self, __rhs);
+                return <__T as __BitOrRhs>::checked_bitor(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -1209,23 +1193,23 @@ mod __channel {
             #[allow(private_bounds)]
             pub fn checked_bitxor<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __BitXorRhs>::Value>
             where
                 __T: __BitXorRhs,
             {
-                return <__T as __BitXorRhs>::checked_bitxor(self, __rhs);
+                return <__T as __BitXorRhs>::checked_bitxor(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn checked_shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match __lhs.checked_shl(__rhs) {
-                    Some(__value) => Self::_make(__value),
+                let lhs = Self::raw(self);
+                return match lhs.checked_shl(rhs) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -1235,11 +1219,11 @@ mod __channel {
             #[track_caller]
             pub fn checked_shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match __lhs.checked_shr(__rhs) {
-                    Some(__value) => Self::_make_proven(__value),
+                let lhs = Self::raw(self);
+                return match lhs.checked_shr(rhs) {
+                    Some(value) => Self::_make_proven(value),
                     None => None,
                 };
             }
@@ -1247,9 +1231,9 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             pub fn checked_not(self) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match Some(!__lhs) {
-                    Some(__value) => Self::_make(__value),
+                let lhs = Self::raw(self);
+                return match Some(!lhs) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -1259,19 +1243,19 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> Channel
+            pub fn of<__T>(it: __T) -> Channel
             where
                 __T: __Make,
             {
-                return <__T as __Make>::make(__it);
+                return <__T as __Make>::make(it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<Channel, u16>
+            pub fn try_of<__T>(it: __T) -> Result<Channel, u16>
             where
                 __T: __Make,
             {
-                return <__T as __Make>::try_make(__it);
+                return <__T as __Make>::try_make(it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -1283,127 +1267,127 @@ mod __channel {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let __it = Self::raw(self);
-                return __it as usize;
+                let it = Self::raw(self);
+                return it as usize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
+                let it = Self::raw(self);
+                return it as isize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u8(self) -> u8 {
-                let __it = Self::raw(self);
-                return __it as u8;
+                let it = Self::raw(self);
+                return it as u8;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u16(self) -> u16 {
-                let __it = Self::raw(self);
-                return __it as u16;
+                let it = Self::raw(self);
+                return it as u16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let __it = Self::raw(self);
-                return __it as u32;
+                let it = Self::raw(self);
+                return it as u32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let __it = Self::raw(self);
-                return __it as u64;
+                let it = Self::raw(self);
+                return it as u64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let __it = Self::raw(self);
-                return __it as u128;
+                let it = Self::raw(self);
+                return it as u128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
-                let __it = Self::raw(self);
-                return __it as i16;
+                let it = Self::raw(self);
+                return it as i16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let __it = Self::raw(self);
-                return __it as i32;
+                let it = Self::raw(self);
+                return it as i32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
+                let it = Self::raw(self);
+                return it as i64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
+                let it = Self::raw(self);
+                return it as i128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f32(self) -> f32 {
-                let __it = Self::raw(self);
-                return __it as f32;
+                let it = Self::raw(self);
+                return it as f32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                let it = Self::raw(self);
+                return it as f64;
             }
             #[inline(always)]
             pub fn try_map<__F>(
                 self,
-                __function: __F,
+                function: __F,
             ) -> Result<Self, u16>
             where
                 __F: FnOnce(u16) -> u16,
             {
-                let __value = __function(Self::raw(self));
-                if __value <= 255 {
-                    if let Some(__value) =
-                        __ChannelStorage::__typekin_store(__value)
+                let value = function(Self::raw(self));
+                if value <= 255 {
+                    if let Some(value) =
+                        __ChannelStorage::__typekin_store(value)
                     {
-                        return Ok(Self(__value));
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__value);
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn map<__F>(
                 self,
-                __function: __F,
+                function: __F,
             ) -> Self
             where
                 __F: FnOnce(u16) -> u16,
             {
-                let __value = __function(Self::raw(self));
-                if __value <= 255 {
-                    if let Some(__value) =
-                        __ChannelStorage::__typekin_store(__value)
+                let value = function(Self::raw(self));
+                if value <= 255 {
+                    if let Some(value) =
+                        __ChannelStorage::__typekin_store(value)
                     {
-                        return Self(__value);
+                        return Self(value);
                     }
                 }
                 core::panic!("Channel: map result not in ..=255")
@@ -1476,22 +1460,17 @@ mod __channel {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i8;
-                let __s = __t as u16;
-                return if __s == __r && __t >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as i8;
+                let s = t as u16;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "..=255";
             #[doc = " The smallest valid value."]
             pub const MIN: Self =
                 Self(match __ChannelStorage::__typekin_store(u16::MIN) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Channel: value outside the stored range")
                     }
@@ -1499,67 +1478,61 @@ mod __channel {
             #[doc = " The largest valid value."]
             pub const MAX: Self =
                 Self(match __ChannelStorage::__typekin_store(255) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Channel: value outside the stored range")
                     }
                 });
-            #[doc = " `__raw` clamped into the domain `..=255`: `__raw` itself where it is valid, else the nearer end."]
+            #[doc = " The value clamped into the domain `..=255`: the value itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn make_clamped(__raw: u16) -> Self {
-                let __raw = if __raw > 255 { 255 } else { __raw };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
-                return Self(match __ChannelStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+            pub const fn make_clamped(raw: u16) -> Self {
+                let raw = if raw > 255 { 255 } else { raw };
+                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                return Self(match __ChannelStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Channel: value outside the stored range")
                     }
                 });
             }
-            #[doc = " `__value` rounded half away from zero, then clamped into the domain `..=255`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " The value rounded half away from zero, then clamped into the domain `..=255`; `None` only for NaN, and the infinities clamp to the ends."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_f64_clamped(__value: f64) -> Option<Self> {
-                if __value.is_nan() {
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
                     return None;
                 }
-                let __rounded = if __value > -4503599627370496.0
-                    && __value < 4503599627370496.0
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
                 {
-                    let __whole = __value as i64 as f64;
-                    let __fraction = __value - __whole;
-                    if __fraction >= 0.5 {
-                        __whole + 1.0
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
                     }
-                    else if __fraction <= -0.5 {
-                        __whole - 1.0
+                    else if fraction <= -0.5 {
+                        whole - 1.0
                     }
                     else {
-                        __whole
+                        whole
                     }
                 }
                 else {
-                    __value
+                    value
                 };
-                let __raw = __rounded as u16;
-                let __raw = if __raw > 255 { 255 } else { __raw };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
+                let raw = rounded as u16;
+                let raw = if raw > 255 { 255 } else { raw };
+                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
                 return Some(Self(
-                    match __ChannelStorage::__typekin_store(__raw) {
-                        Some(__value) => __value,
+                    match __ChannelStorage::__typekin_store(raw) {
+                        Some(value) => value,
                         None => {
                             core::panic!(
                                 "Channel: value outside the stored range"
@@ -1570,43 +1543,37 @@ mod __channel {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(__value: u16) -> bool {
-                return __value <= 255;
+            const fn __is_valid(value: u16) -> bool {
+                return value <= 255;
             }
             #[inline(always)]
-            pub const fn try_make(__it: u16) -> Result<Self, u16> {
-                if __it <= 255 {
-                    if let Some(__value) =
-                        __ChannelStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            pub const fn try_make(it: u16) -> Result<Self, u16> {
+                if it <= 255 {
+                    if let Some(value) = __ChannelStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(__it: u16) -> Self {
-                if __it <= 255 {
-                    if let Some(__value) =
-                        __ChannelStorage::__typekin_store(__it)
-                    {
-                        return Self(__value);
+            pub(self) fn _or_panic(it: u16) -> Self {
+                if it <= 255 {
+                    if let Some(value) = __ChannelStorage::__typekin_store(it) {
+                        return Self(value);
                     }
                 }
                 core::panic!("Channel: value not in ..=255")
             }
             #[inline(always)]
-            pub(self) fn _try_make(__it: u16) -> Result<Self, u16> {
-                if __it <= 255 {
-                    if let Some(__value) =
-                        __ChannelStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
+                if it <= 255 {
+                    if let Some(value) = __ChannelStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -1614,13 +1581,13 @@ mod __channel {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(__raw: u16) -> Self {
+            pub(self) const fn _proven(raw: u16) -> Self {
                 debug_assert!(
-                    Self::__is_valid(__raw),
+                    Self::__is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match __ChannelStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                return Self(match __ChannelStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Channel: value outside the stored range")
                     }
@@ -1647,17 +1614,17 @@ mod __channel {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(__value: u16) -> Option<Self> {
-                if __value <= 255 {
-                    if let Some(__value) =
-                        __ChannelStorage::__typekin_store(__value)
+            pub const fn within_read(value: u16) -> Option<Self> {
+                if value <= 255 {
+                    if let Some(value) =
+                        __ChannelStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -1665,12 +1632,12 @@ mod __channel {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _result_or_panic(__value: u16) -> Self {
-                if __value <= 255 {
-                    if let Some(__value) =
-                        __ChannelStorage::__typekin_store(__value)
+            pub(self) const fn _result_or_panic(value: u16) -> Self {
+                if value <= 255 {
+                    if let Some(value) =
+                        __ChannelStorage::__typekin_store(value)
                     {
-                        return Self(__value);
+                        return Self(value);
                     }
                 }
                 core::panic!("Channel: operation result not in ..=255")
@@ -1678,12 +1645,12 @@ mod __channel {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(__value: u16) -> Option<Self> {
-                if __value <= 255 {
-                    if let Some(__value) =
-                        __ChannelStorage::__typekin_store(__value)
+            pub(self) const fn _make(value: u16) -> Option<Self> {
+                if value <= 255 {
+                    if let Some(value) =
+                        __ChannelStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -1691,8 +1658,8 @@ mod __channel {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(__value: u16) -> Option<Self> {
-                return Some(Self::_proven(__value));
+            pub(self) const fn _make_proven(value: u16) -> Option<Self> {
+                return Some(Self::_proven(value));
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -1718,18 +1685,18 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let __value =
+                let value =
                     match <u16 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value) => __value,
+                        Ok(value) => value,
                         Err(_) => {
                             return Err(());
                         }
                     };
-                if __value <= 255 {
-                    if let Some(__value) =
-                        __ChannelStorage::__typekin_store(__value)
+                if value <= 255 {
+                    if let Some(value) =
+                        __ChannelStorage::__typekin_store(value)
                     {
-                        return Ok(Self(__value));
+                        return Ok(Self(value));
                     }
                 }
                 return Err(());
@@ -1737,96 +1704,96 @@ mod __channel {
         }
         impl From<Channel> for usize {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_usize(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_usize(value);
             }
         }
         impl From<Channel> for isize {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_isize(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_isize(value);
             }
         }
         impl From<Channel> for u8 {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_u8(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_u8(value);
             }
         }
         impl From<Channel> for u16 {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_u16(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_u16(value);
             }
         }
         impl From<Channel> for u32 {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_u32(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_u32(value);
             }
         }
         impl From<Channel> for u64 {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_u64(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_u64(value);
             }
         }
         impl From<Channel> for u128 {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_u128(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_u128(value);
             }
         }
         impl From<Channel> for i16 {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_i16(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_i16(value);
             }
         }
         impl From<Channel> for i32 {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_i32(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_i32(value);
             }
         }
         impl From<Channel> for i64 {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_i64(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_i64(value);
             }
         }
         impl From<Channel> for i128 {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_i128(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_i128(value);
             }
         }
         impl From<Channel> for f32 {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_f32(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_f32(value);
             }
         }
         impl From<Channel> for f64 {
             #[inline(always)]
-            fn from(__value: Channel) -> Self {
-                return <Channel>::into_f64(__value);
+            fn from(value: Channel) -> Self {
+                return <Channel>::into_f64(value);
             }
         }
         impl TryFrom<Channel> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Channel) -> Result<Self, Self::Error> {
-                return <Channel>::try_into_i8(__value);
+            fn try_from(value: Channel) -> Result<Self, Self::Error> {
+                return <Channel>::try_into_i8(value);
             }
         }
         impl core::fmt::Debug for Channel {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f
+                return f
                     .debug_tuple("Channel")
                     .field(&(self.0 as u16))
                     .finish();
@@ -1836,11 +1803,11 @@ mod __channel {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u16), __state);
+                return core::hash::Hash::hash(&(self.0 as u16), state);
             }
         }
         impl Eq for Channel {}
@@ -1848,9 +1815,9 @@ mod __channel {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return self.partial_cmp(__that).unwrap();
+                return self.partial_cmp(that).unwrap();
             }
         }
         impl __AddRhs for Channel {
@@ -1858,32 +1825,32 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn add(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                let __value = {
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                let value = {
                     debug_assert!(
-                        __lhs.checked_add(__rhs).is_some(),
+                        lhs.checked_add(rhs).is_some(),
                         "typekin proof violated"
                     );
-                    unsafe { __lhs.unchecked_add(__rhs) }
+                    unsafe { lhs.unchecked_add(rhs) }
                 };
-                let __value = Channel::_or_panic(__value);
-                return __value;
+                let value = Channel::_or_panic(value);
+                return value;
             }
             type Value = Channel;
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                return match __lhs.checked_add(__rhs) {
-                    Some(__value) => Channel::_make(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => Channel::_make(value),
                     None => None,
                 };
             }
@@ -1895,9 +1862,9 @@ mod __channel {
             #[track_caller]
             fn add(
                 self,
-                __rhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                return <Channel as __AddRhs>::add(self, __rhs);
+                return <Channel as __AddRhs>::add(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -1906,9 +1873,9 @@ mod __channel {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: Channel,
+                rhs: Channel,
             ) {
-                *self = <Channel as __AddRhs>::add(*self, __rhs);
+                *self = <Channel as __AddRhs>::add(*self, rhs);
             }
         }
         impl<__T> __AddRhs for __T
@@ -1919,26 +1886,26 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn add(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                let __value = __lhs + __rhs;
-                let __value = Channel::_or_panic(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                let value = lhs + rhs;
+                let value = Channel::_or_panic(value);
+                return value;
             }
             type Value = Channel;
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                return match __lhs.checked_add(__rhs) {
-                    Some(__value) => Channel::_make(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => Channel::_make(value),
                     None => None,
                 };
             }
@@ -1950,9 +1917,9 @@ mod __channel {
             #[track_caller]
             fn add(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __AddRhs>::add(self, __rhs);
+                return <u16 as __AddRhs>::add(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -1961,9 +1928,9 @@ mod __channel {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: u16,
+                rhs: u16,
             ) {
-                *self = <u16 as __AddRhs>::add(*self, __rhs);
+                *self = <u16 as __AddRhs>::add(*self, rhs);
             }
         }
         impl __SubRhs for Channel {
@@ -1971,27 +1938,27 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn sub(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                let __value = __lhs - __rhs;
-                let __value = Channel::_or_panic(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                let value = lhs - rhs;
+                let value = Channel::_or_panic(value);
+                return value;
             }
             type Value = Channel;
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                return match __lhs.checked_sub(__rhs) {
-                    Some(__value) => Channel::_make_proven(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => Channel::_make_proven(value),
                     None => None,
                 };
             }
@@ -2003,9 +1970,9 @@ mod __channel {
             #[track_caller]
             fn sub(
                 self,
-                __rhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                return <Channel as __SubRhs>::sub(self, __rhs);
+                return <Channel as __SubRhs>::sub(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2014,9 +1981,9 @@ mod __channel {
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: Channel,
+                rhs: Channel,
             ) {
-                *self = <Channel as __SubRhs>::sub(*self, __rhs);
+                *self = <Channel as __SubRhs>::sub(*self, rhs);
             }
         }
         impl<__T> __SubRhs for __T
@@ -2027,27 +1994,27 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn sub(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                let __value = __lhs - __rhs;
-                let __value = Channel::_or_panic(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                let value = lhs - rhs;
+                let value = Channel::_or_panic(value);
+                return value;
             }
             type Value = Channel;
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                return match __lhs.checked_sub(__rhs) {
-                    Some(__value) => Channel::_make_proven(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => Channel::_make_proven(value),
                     None => None,
                 };
             }
@@ -2059,9 +2026,9 @@ mod __channel {
             #[track_caller]
             fn sub(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __SubRhs>::sub(self, __rhs);
+                return <u16 as __SubRhs>::sub(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2070,9 +2037,9 @@ mod __channel {
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: u16,
+                rhs: u16,
             ) {
-                *self = <u16 as __SubRhs>::sub(*self, __rhs);
+                *self = <u16 as __SubRhs>::sub(*self, rhs);
             }
         }
         impl __MulRhs for Channel {
@@ -2080,32 +2047,32 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn mul(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                let __value = {
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                let value = {
                     debug_assert!(
-                        __lhs.checked_mul(__rhs).is_some(),
+                        lhs.checked_mul(rhs).is_some(),
                         "typekin proof violated"
                     );
-                    unsafe { __lhs.unchecked_mul(__rhs) }
+                    unsafe { lhs.unchecked_mul(rhs) }
                 };
-                let __value = Channel::_or_panic(__value);
-                return __value;
+                let value = Channel::_or_panic(value);
+                return value;
             }
             type Value = Channel;
             #[inline(always)]
             #[track_caller]
             fn checked_mul(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                return match __lhs.checked_mul(__rhs) {
-                    Some(__value) => Channel::_make(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => Channel::_make(value),
                     None => None,
                 };
             }
@@ -2117,9 +2084,9 @@ mod __channel {
             #[track_caller]
             fn mul(
                 self,
-                __rhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                return <Channel as __MulRhs>::mul(self, __rhs);
+                return <Channel as __MulRhs>::mul(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2128,9 +2095,9 @@ mod __channel {
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: Channel,
+                rhs: Channel,
             ) {
-                *self = <Channel as __MulRhs>::mul(*self, __rhs);
+                *self = <Channel as __MulRhs>::mul(*self, rhs);
             }
         }
         impl<__T> __MulRhs for __T
@@ -2141,26 +2108,26 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn mul(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                let __value = __lhs * __rhs;
-                let __value = Channel::_or_panic(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                let value = lhs * rhs;
+                let value = Channel::_or_panic(value);
+                return value;
             }
             type Value = Channel;
             #[inline(always)]
             #[track_caller]
             fn checked_mul(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                return match __lhs.checked_mul(__rhs) {
-                    Some(__value) => Channel::_make(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => Channel::_make(value),
                     None => None,
                 };
             }
@@ -2172,9 +2139,9 @@ mod __channel {
             #[track_caller]
             fn mul(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __MulRhs>::mul(self, __rhs);
+                return <u16 as __MulRhs>::mul(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2183,9 +2150,9 @@ mod __channel {
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: u16,
+                rhs: u16,
             ) {
-                *self = <u16 as __MulRhs>::mul(*self, __rhs);
+                *self = <u16 as __MulRhs>::mul(*self, rhs);
             }
         }
         impl __DivRhs for Channel {
@@ -2194,27 +2161,27 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn div(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                let __value = __lhs / __rhs;
-                let __value = Channel::_proven(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                let value = lhs / rhs;
+                let value = Channel::_proven(value);
+                return value;
             }
             type Value = Channel;
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                return match __lhs.checked_div(__rhs) {
-                    Some(__value) => Channel::_make_proven(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => Channel::_make_proven(value),
                     None => None,
                 };
             }
@@ -2226,9 +2193,9 @@ mod __channel {
             #[track_caller]
             fn div(
                 self,
-                __rhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                return <Channel as __DivRhs>::div(self, __rhs);
+                return <Channel as __DivRhs>::div(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2238,9 +2205,9 @@ mod __channel {
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: Channel,
+                rhs: Channel,
             ) {
-                *self = <Channel as __DivRhs>::div(*self, __rhs);
+                *self = <Channel as __DivRhs>::div(*self, rhs);
             }
         }
         impl<__T> __DivRhs for __T
@@ -2252,27 +2219,27 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn div(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                let __value = __lhs / __rhs;
-                let __value = Channel::_proven(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                let value = lhs / rhs;
+                let value = Channel::_proven(value);
+                return value;
             }
             type Value = Channel;
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                return match __lhs.checked_div(__rhs) {
-                    Some(__value) => Channel::_make_proven(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => Channel::_make_proven(value),
                     None => None,
                 };
             }
@@ -2284,9 +2251,9 @@ mod __channel {
             #[track_caller]
             fn div(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __DivRhs>::div(self, __rhs);
+                return <u16 as __DivRhs>::div(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2296,9 +2263,9 @@ mod __channel {
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: u16,
+                rhs: u16,
             ) {
-                *self = <u16 as __DivRhs>::div(*self, __rhs);
+                *self = <u16 as __DivRhs>::div(*self, rhs);
             }
         }
         impl __RemRhs for Channel {
@@ -2307,27 +2274,27 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn rem(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                let __value = __lhs % __rhs;
-                let __value = Channel::_proven(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                let value = lhs % rhs;
+                let value = Channel::_proven(value);
+                return value;
             }
             type Value = Channel;
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                return match __lhs.checked_rem(__rhs) {
-                    Some(__value) => Channel::_make_proven(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => Channel::_make_proven(value),
                     None => None,
                 };
             }
@@ -2339,9 +2306,9 @@ mod __channel {
             #[track_caller]
             fn rem(
                 self,
-                __rhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                return <Channel as __RemRhs>::rem(self, __rhs);
+                return <Channel as __RemRhs>::rem(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2351,9 +2318,9 @@ mod __channel {
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: Channel,
+                rhs: Channel,
             ) {
-                *self = <Channel as __RemRhs>::rem(*self, __rhs);
+                *self = <Channel as __RemRhs>::rem(*self, rhs);
             }
         }
         impl<__T> __RemRhs for __T
@@ -2365,27 +2332,27 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn rem(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                let __value = __lhs % __rhs;
-                let __value = Channel::_proven(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                let value = lhs % rhs;
+                let value = Channel::_proven(value);
+                return value;
             }
             type Value = Channel;
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                return match __lhs.checked_rem(__rhs) {
-                    Some(__value) => Channel::_make_proven(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => Channel::_make_proven(value),
                     None => None,
                 };
             }
@@ -2397,9 +2364,9 @@ mod __channel {
             #[track_caller]
             fn rem(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __RemRhs>::rem(self, __rhs);
+                return <u16 as __RemRhs>::rem(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2409,9 +2376,9 @@ mod __channel {
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: u16,
+                rhs: u16,
             ) {
-                *self = <u16 as __RemRhs>::rem(*self, __rhs);
+                *self = <u16 as __RemRhs>::rem(*self, rhs);
             }
         }
         impl __BitAndRhs for Channel {
@@ -2420,27 +2387,27 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn bitand(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                let __value = __lhs & __rhs;
-                let __value = Channel::_proven(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                let value = lhs & rhs;
+                let value = Channel::_proven(value);
+                return value;
             }
             type Value = Channel;
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                return match Some(__lhs & __rhs) {
-                    Some(__value) => Channel::_make_proven(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => Channel::_make_proven(value),
                     None => None,
                 };
             }
@@ -2452,9 +2419,9 @@ mod __channel {
             #[track_caller]
             fn bitand(
                 self,
-                __rhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                return <Channel as __BitAndRhs>::bitand(self, __rhs);
+                return <Channel as __BitAndRhs>::bitand(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2464,9 +2431,9 @@ mod __channel {
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                __rhs: Channel,
+                rhs: Channel,
             ) {
-                *self = <Channel as __BitAndRhs>::bitand(*self, __rhs);
+                *self = <Channel as __BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl<__T> __BitAndRhs for __T
@@ -2478,27 +2445,27 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn bitand(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                let __value = __lhs & __rhs;
-                let __value = Channel::_proven(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                let value = lhs & rhs;
+                let value = Channel::_proven(value);
+                return value;
             }
             type Value = Channel;
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                return match Some(__lhs & __rhs) {
-                    Some(__value) => Channel::_make_proven(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => Channel::_make_proven(value),
                     None => None,
                 };
             }
@@ -2510,9 +2477,9 @@ mod __channel {
             #[track_caller]
             fn bitand(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __BitAndRhs>::bitand(self, __rhs);
+                return <u16 as __BitAndRhs>::bitand(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2522,9 +2489,9 @@ mod __channel {
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                __rhs: u16,
+                rhs: u16,
             ) {
-                *self = <u16 as __BitAndRhs>::bitand(*self, __rhs);
+                *self = <u16 as __BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl __BitOrRhs for Channel {
@@ -2533,27 +2500,27 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn bitor(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                let __value = __lhs | __rhs;
-                let __value = Channel::_proven(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                let value = lhs | rhs;
+                let value = Channel::_proven(value);
+                return value;
             }
             type Value = Channel;
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                return match Some(__lhs | __rhs) {
-                    Some(__value) => Channel::_make_proven(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => Channel::_make_proven(value),
                     None => None,
                 };
             }
@@ -2565,9 +2532,9 @@ mod __channel {
             #[track_caller]
             fn bitor(
                 self,
-                __rhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                return <Channel as __BitOrRhs>::bitor(self, __rhs);
+                return <Channel as __BitOrRhs>::bitor(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2577,9 +2544,9 @@ mod __channel {
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                __rhs: Channel,
+                rhs: Channel,
             ) {
-                *self = <Channel as __BitOrRhs>::bitor(*self, __rhs);
+                *self = <Channel as __BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl<__T> __BitOrRhs for __T
@@ -2590,26 +2557,26 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn bitor(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                let __value = __lhs | __rhs;
-                let __value = Channel::_or_panic(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                let value = lhs | rhs;
+                let value = Channel::_or_panic(value);
+                return value;
             }
             type Value = Channel;
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                return match Some(__lhs | __rhs) {
-                    Some(__value) => Channel::_make(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => Channel::_make(value),
                     None => None,
                 };
             }
@@ -2621,9 +2588,9 @@ mod __channel {
             #[track_caller]
             fn bitor(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __BitOrRhs>::bitor(self, __rhs);
+                return <u16 as __BitOrRhs>::bitor(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2632,9 +2599,9 @@ mod __channel {
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                __rhs: u16,
+                rhs: u16,
             ) {
-                *self = <u16 as __BitOrRhs>::bitor(*self, __rhs);
+                *self = <u16 as __BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl __BitXorRhs for Channel {
@@ -2643,27 +2610,27 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn bitxor(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                let __value = __lhs ^ __rhs;
-                let __value = Channel::_proven(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                let value = lhs ^ rhs;
+                let value = Channel::_proven(value);
+                return value;
             }
             type Value = Channel;
             #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitxor(
-                __lhs: Channel,
-                __rhs: Channel,
+                lhs: Channel,
+                rhs: Channel,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = Channel::raw(__rhs);
-                return match Some(__lhs ^ __rhs) {
-                    Some(__value) => Channel::_make_proven(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = Channel::raw(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => Channel::_make_proven(value),
                     None => None,
                 };
             }
@@ -2675,9 +2642,9 @@ mod __channel {
             #[track_caller]
             fn bitxor(
                 self,
-                __rhs: Channel,
+                rhs: Channel,
             ) -> Self::Output {
-                return <Channel as __BitXorRhs>::bitxor(self, __rhs);
+                return <Channel as __BitXorRhs>::bitxor(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2687,9 +2654,9 @@ mod __channel {
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                __rhs: Channel,
+                rhs: Channel,
             ) {
-                *self = <Channel as __BitXorRhs>::bitxor(*self, __rhs);
+                *self = <Channel as __BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl<__T> __BitXorRhs for __T
@@ -2700,26 +2667,26 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn bitxor(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                let __value = __lhs ^ __rhs;
-                let __value = Channel::_or_panic(__value);
-                return __value;
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                let value = lhs ^ rhs;
+                let value = Channel::_or_panic(value);
+                return value;
             }
             type Value = Channel;
             #[inline(always)]
             #[track_caller]
             fn checked_bitxor(
-                __lhs: Channel,
-                __rhs: __T,
+                lhs: Channel,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Channel::raw(__lhs);
-                let __rhs = __Seal::conv_channel(__rhs);
-                return match Some(__lhs ^ __rhs) {
-                    Some(__value) => Channel::_make(__value),
+                let lhs = Channel::raw(lhs);
+                let rhs = __Seal::conv_channel(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => Channel::_make(value),
                     None => None,
                 };
             }
@@ -2731,9 +2698,9 @@ mod __channel {
             #[track_caller]
             fn bitxor(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __BitXorRhs>::bitxor(self, __rhs);
+                return <u16 as __BitXorRhs>::bitxor(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -2742,9 +2709,9 @@ mod __channel {
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                __rhs: u16,
+                rhs: u16,
             ) {
-                *self = <u16 as __BitXorRhs>::bitxor(*self, __rhs);
+                *self = <u16 as __BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<u32> for Channel {
@@ -2753,11 +2720,11 @@ mod __channel {
             #[track_caller]
             fn shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = __lhs << __rhs;
-                return Self::_or_panic(__value);
+                let lhs = Self::raw(self);
+                let value = lhs << rhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShlAssign<u32> for Channel {
@@ -2765,11 +2732,11 @@ mod __channel {
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                let __lhs = Self::raw(*self);
-                let __value = __lhs << __rhs;
-                *self = Self::_or_panic(__value);
+                let lhs = Self::raw(*self);
+                let value = lhs << rhs;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::ops::Shr<u32> for Channel {
@@ -2779,11 +2746,11 @@ mod __channel {
             #[track_caller]
             fn shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = __lhs >> __rhs;
-                return Self::_proven(__value);
+                let lhs = Self::raw(self);
+                let value = lhs >> rhs;
+                return Self::_proven(value);
             }
         }
         impl core::ops::ShrAssign<u32> for Channel {
@@ -2792,11 +2759,11 @@ mod __channel {
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                let __lhs = Self::raw(*self);
-                let __value = __lhs >> __rhs;
-                *self = Self::_proven(__value);
+                let lhs = Self::raw(*self);
+                let value = lhs >> rhs;
+                *self = Self::_proven(value);
             }
         }
         impl core::ops::Not for Channel {
@@ -2804,49 +2771,49 @@ mod __channel {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = !__lhs;
-                return Self::_or_panic(__value);
+                let lhs = Self::raw(self);
+                let value = !lhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::fmt::Binary for Channel {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
             }
         }
         impl core::fmt::Octal for Channel {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
             }
         }
         impl core::fmt::LowerHex for Channel {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
         impl core::fmt::UpperHex for Channel {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
         impl PartialEq<u16> for Channel
@@ -2856,11 +2823,11 @@ mod __channel {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &u16,
+                rhs: &u16,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs = <u16 as __Seal>::conv_channel(*__rhs);
-                return __lhs == __rhs;
+                let lhs = Self::raw(*self);
+                let rhs = <u16 as __Seal>::conv_channel(*rhs);
+                return lhs == rhs;
             }
         }
         impl PartialOrd<u16> for Channel
@@ -2870,82 +2837,78 @@ mod __channel {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &u16,
+                rhs: &u16,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = <u16 as __Seal>::conv_channel(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = <u16 as __Seal>::conv_channel(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &u16,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self)
-                    < <u16 as __Seal>::conv_channel(*__rhs);
+                return Self::raw(*self) < <u16 as __Seal>::conv_channel(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &u16,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self)
-                    <= <u16 as __Seal>::conv_channel(*__rhs);
+                return Self::raw(*self) <= <u16 as __Seal>::conv_channel(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &u16,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self)
-                    > <u16 as __Seal>::conv_channel(*__rhs);
+                return Self::raw(*self) > <u16 as __Seal>::conv_channel(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &u16,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self)
-                    >= <u16 as __Seal>::conv_channel(*__rhs);
+                return Self::raw(*self) >= <u16 as __Seal>::conv_channel(*rhs);
             }
         }
         impl PartialOrd for Channel {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*__rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*__rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*__rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*__rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
     };
@@ -2971,8 +2934,6 @@ mod __percent {
     #[doc = " Stored as a `#[repr(u8)]` enum over `0..=100`: only the bit patterns of `0..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub struct Percent(__PercentStorage);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
@@ -3088,11 +3049,9 @@ mod __percent {
     impl __PercentStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn __typekin_store(__raw: u8) -> Option<Self> {
-            if (0 <= __raw) & (__raw <= 100) {
-                return Some(unsafe {
-                    core::mem::transmute::<u8, Self>(__raw)
-                });
+        const fn __typekin_store(raw: u8) -> Option<Self> {
+            if (0 <= raw) & (raw <= 100) {
+                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
         }
@@ -3103,7 +3062,7 @@ mod __percent {
         (const $value: expr) => {
             const {
                 match Percent::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_6fb2e49ce6302edf();
                         __value
                     }
@@ -3120,7 +3079,7 @@ mod __percent {
         ($value: expr) => {{
             const __TYPEKIN_LIT_6FB2E49CE6302EDF: Percent =
                 match Percent::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_6fb2e49ce6302edf();
                         __value
                     }
@@ -3151,6 +3110,8 @@ mod __percent {
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
+        #[allow(unused_imports)]
+        use super::*;
         if !(size_of::<Percent>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
         };
@@ -3230,7 +3191,7 @@ mod __percent {
             const fn as_str(&self) -> &str {
                 let (__text, _) = self.bytes.split_at(self.len);
                 return match core::str::from_utf8(__text) {
-                    Ok(__it) => __it,
+                    Ok(__it @ _) => __it,
                     Err(_) => "",
                 };
             }
@@ -3281,7 +3242,7 @@ mod __percent {
             __form: Option<(u128, &[__TypekinRescalePiece])>
         ) -> __TypekinRescaleHull {
             let (__modulus, __pieces) = match __form {
-                Some(__it) => __it,
+                Some(__it @ _) => __it,
                 None => {
                     return __TypekinRescaleHull::Opaque;
                 }
@@ -3309,7 +3270,7 @@ mod __percent {
                     _ => __gap / __modulus + 1,
                 };
                 __steps = match __steps.checked_add(__piece) {
-                    Some(__it) => __it,
+                    Some(__it @ _) => __it,
                     None => return __TypekinRescaleHull::Holes,
                 };
                 __index += 1;
@@ -3836,7 +3797,7 @@ mod __percent {
                 __n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_left(__n)) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -3859,7 +3820,7 @@ mod __percent {
                 __n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_right(__n)) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -3874,7 +3835,7 @@ mod __percent {
             #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -3889,7 +3850,7 @@ mod __percent {
             #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -3906,7 +3867,7 @@ mod __percent {
             #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -3923,7 +3884,7 @@ mod __percent {
             #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -3946,7 +3907,7 @@ mod __percent {
                 __rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shl(__rhs)) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -3969,7 +3930,7 @@ mod __percent {
                 __rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shr(__rhs)) {
-                    Some(__value) => Self::_make_proven(__value),
+                    Some(__value @ _) => Self::_make_proven(__value),
                     None => None,
                 };
             }
@@ -4004,7 +3965,7 @@ mod __percent {
             #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -4019,7 +3980,7 @@ mod __percent {
             #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -4096,7 +4057,7 @@ mod __percent {
                 return match Self::raw(self)
                     .checked_div_euclid(Self::raw(__rhs))
                 {
-                    Some(__value) => Self::_make_proven(__value),
+                    Some(__value @ _) => Self::_make_proven(__value),
                     None => None,
                 };
             }
@@ -4111,7 +4072,7 @@ mod __percent {
                 return match Self::raw(self)
                     .checked_rem_euclid(Self::raw(__rhs))
                 {
-                    Some(__value) => Self::_make_proven(__value),
+                    Some(__value @ _) => Self::_make_proven(__value),
                     None => None,
                 };
             }
@@ -4122,7 +4083,7 @@ mod __percent {
                 __exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(__exp) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -4147,7 +4108,7 @@ mod __percent {
                 __rhs: Self,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).midpoint(Self::raw(__rhs))) {
-                    Some(__value) => Self::_make_proven(__value),
+                    Some(__value @ _) => Self::_make_proven(__value),
                     None => None,
                 };
             }
@@ -4185,7 +4146,7 @@ mod __percent {
             #[inline(always)]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -4213,7 +4174,7 @@ mod __percent {
                 else {
                     Some(Self::raw(self).div_ceil(Self::raw(__rhs)))
                 } {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -4237,7 +4198,7 @@ mod __percent {
                 return match Self::raw(self)
                     .checked_next_multiple_of(Self::raw(__rhs))
                 {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -4412,7 +4373,7 @@ mod __percent {
             ) -> Option<Self> {
                 let __lhs = Self::raw(self);
                 return match __lhs.checked_shl(__rhs) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -4426,7 +4387,7 @@ mod __percent {
             ) -> Option<Self> {
                 let __lhs = Self::raw(self);
                 return match __lhs.checked_shr(__rhs) {
-                    Some(__value) => Self::_make_proven(__value),
+                    Some(__value @ _) => Self::_make_proven(__value),
                     None => None,
                 };
             }
@@ -4436,7 +4397,7 @@ mod __percent {
             pub fn checked_not(self) -> Option<Self> {
                 let __lhs = Self::raw(self);
                 return match Some(!__lhs) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -4587,7 +4548,7 @@ mod __percent {
             {
                 let __value = __function(Self::raw(self));
                 if __value <= 100 {
-                    if let Some(__value) =
+                    if let Some(__value @ _) =
                         __PercentStorage::__typekin_store(__value)
                     {
                         return Ok(Self(__value));
@@ -4607,7 +4568,7 @@ mod __percent {
             {
                 let __value = __function(Self::raw(self));
                 if __value <= 100 {
-                    if let Some(__value) =
+                    if let Some(__value @ _) =
                         __PercentStorage::__typekin_store(__value)
                     {
                         return Self(__value);
@@ -4690,7 +4651,7 @@ mod __percent {
             #[doc = " The smallest valid value."]
             pub const MIN: Self =
                 Self(match __PercentStorage::__typekin_store(u8::MIN) {
-                    Some(__value) => __value,
+                    Some(__value @ _) => __value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
                     }
@@ -4698,12 +4659,12 @@ mod __percent {
             #[doc = " The largest valid value."]
             pub const MAX: Self =
                 Self(match __PercentStorage::__typekin_store(100) {
-                    Some(__value) => __value,
+                    Some(__value @ _) => __value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
                     }
                 });
-            #[doc = " `__raw` clamped into the domain `..=100`: `__raw` itself where it is valid, else the nearer end."]
+            #[doc = " The value clamped into the domain `..=100`: the value itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
@@ -4716,13 +4677,13 @@ mod __percent {
                     "typekin clamp violated",
                 );
                 return Self(match __PercentStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                    Some(__value @ _) => __value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
                     }
                 });
             }
-            #[doc = " `__value` rounded half away from zero, then clamped into the domain `..=100`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " The value rounded half away from zero, then clamped into the domain `..=100`; `None` only for NaN, and the infinities clamp to the ends."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
@@ -4758,7 +4719,7 @@ mod __percent {
                 );
                 return Some(Self(
                     match __PercentStorage::__typekin_store(__raw) {
-                        Some(__value) => __value,
+                        Some(__value @ _) => __value,
                         None => {
                             core::panic!(
                                 "Percent: value outside the stored range"
@@ -4775,7 +4736,7 @@ mod __percent {
             #[inline(always)]
             pub const fn try_make(__it: u8) -> Result<Self, u8> {
                 if __it <= 100 {
-                    if let Some(__value) =
+                    if let Some(__value @ _) =
                         __PercentStorage::__typekin_store(__it)
                     {
                         return Ok(Self(__value));
@@ -4788,7 +4749,7 @@ mod __percent {
             #[track_caller]
             pub(self) fn _or_panic(__it: u8) -> Self {
                 if __it <= 100 {
-                    if let Some(__value) =
+                    if let Some(__value @ _) =
                         __PercentStorage::__typekin_store(__it)
                     {
                         return Self(__value);
@@ -4799,7 +4760,7 @@ mod __percent {
             #[inline(always)]
             pub(self) fn _try_make(__it: u8) -> Result<Self, u8> {
                 if __it <= 100 {
-                    if let Some(__value) =
+                    if let Some(__value @ _) =
                         __PercentStorage::__typekin_store(__it)
                     {
                         return Ok(Self(__value));
@@ -4819,7 +4780,7 @@ mod __percent {
                     "typekin closure proof violated",
                 );
                 return Self(match __PercentStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                    Some(__value @ _) => __value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
                     }
@@ -4838,7 +4799,7 @@ mod __percent {
                     "typekin rescale proof violated",
                 );
                 return Self(match __PercentStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                    Some(__value @ _) => __value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
                     }
@@ -4847,9 +4808,10 @@ mod __percent {
             const __TYPEKIN_RESCALE_0: (u128, u128, u128, u128) = {
                 let (__lo, __span) =
                     match __typekin_rescale_hull(<Channel>::WITHIN_FORM) {
-                        __TypekinRescaleHull::Interval(__lo, __span) => {
-                            (__lo, __span)
-                        }
+                        __TypekinRescaleHull::Interval(
+                            __lo @ _,
+                            __span @ _,
+                        ) => (__lo, __span),
                         __TypekinRescaleHull::Opaque => {
                             __typekin_within_explain(
                                 "cannot rescale Channel onto Percent: ",
@@ -4905,14 +4867,14 @@ mod __percent {
                 }
                 Some(__table)
             };
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn within_read(__value: u8) -> Option<Self> {
                 if __value <= 100 {
-                    if let Some(__value) =
+                    if let Some(__value @ _) =
                         __PercentStorage::__typekin_store(__value)
                     {
                         return Some(Self(__value));
@@ -4925,7 +4887,7 @@ mod __percent {
             #[track_caller]
             pub(self) const fn _result_or_panic(__value: u8) -> Self {
                 if __value <= 100 {
-                    if let Some(__value) =
+                    if let Some(__value @ _) =
                         __PercentStorage::__typekin_store(__value)
                     {
                         return Self(__value);
@@ -4938,7 +4900,7 @@ mod __percent {
             #[track_caller]
             pub(self) const fn _make(__value: u8) -> Option<Self> {
                 if __value <= 100 {
-                    if let Some(__value) =
+                    if let Some(__value @ _) =
                         __PercentStorage::__typekin_store(__value)
                     {
                         return Some(Self(__value));
@@ -4968,13 +4930,13 @@ mod __percent {
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 let __value =
                     match <u8 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value) => __value,
+                        Ok(__value @ _) => __value,
                         Err(_) => {
                             return Err(());
                         }
                     };
                 if __value <= 100 {
-                    if let Some(__value) =
+                    if let Some(__value @ _) =
                         __PercentStorage::__typekin_store(__value)
                     {
                         return Ok(Self(__value));
@@ -5130,7 +5092,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = Percent::raw(__rhs);
                 return match __lhs.checked_add(__rhs) {
-                    Some(__value) => Percent::_make(__value),
+                    Some(__value @ _) => Percent::_make(__value),
                     None => None,
                 };
             }
@@ -5185,7 +5147,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = __Seal::conv_percent(__rhs);
                 return match __lhs.checked_add(__rhs) {
-                    Some(__value) => Percent::_make(__value),
+                    Some(__value @ _) => Percent::_make(__value),
                     None => None,
                 };
             }
@@ -5238,7 +5200,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = Percent::raw(__rhs);
                 return match __lhs.checked_sub(__rhs) {
-                    Some(__value) => Percent::_make_proven(__value),
+                    Some(__value @ _) => Percent::_make_proven(__value),
                     None => None,
                 };
             }
@@ -5294,7 +5256,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = __Seal::conv_percent(__rhs);
                 return match __lhs.checked_sub(__rhs) {
-                    Some(__value) => Percent::_make_proven(__value),
+                    Some(__value @ _) => Percent::_make_proven(__value),
                     None => None,
                 };
             }
@@ -5346,7 +5308,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = Percent::raw(__rhs);
                 return match __lhs.checked_mul(__rhs) {
-                    Some(__value) => Percent::_make(__value),
+                    Some(__value @ _) => Percent::_make(__value),
                     None => None,
                 };
             }
@@ -5401,7 +5363,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = __Seal::conv_percent(__rhs);
                 return match __lhs.checked_mul(__rhs) {
-                    Some(__value) => Percent::_make(__value),
+                    Some(__value @ _) => Percent::_make(__value),
                     None => None,
                 };
             }
@@ -5455,7 +5417,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = Percent::raw(__rhs);
                 return match __lhs.checked_div(__rhs) {
-                    Some(__value) => Percent::_make_proven(__value),
+                    Some(__value @ _) => Percent::_make_proven(__value),
                     None => None,
                 };
             }
@@ -5513,7 +5475,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = __Seal::conv_percent(__rhs);
                 return match __lhs.checked_div(__rhs) {
-                    Some(__value) => Percent::_make_proven(__value),
+                    Some(__value @ _) => Percent::_make_proven(__value),
                     None => None,
                 };
             }
@@ -5568,7 +5530,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = Percent::raw(__rhs);
                 return match __lhs.checked_rem(__rhs) {
-                    Some(__value) => Percent::_make_proven(__value),
+                    Some(__value @ _) => Percent::_make_proven(__value),
                     None => None,
                 };
             }
@@ -5626,7 +5588,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = __Seal::conv_percent(__rhs);
                 return match __lhs.checked_rem(__rhs) {
-                    Some(__value) => Percent::_make_proven(__value),
+                    Some(__value @ _) => Percent::_make_proven(__value),
                     None => None,
                 };
             }
@@ -5681,7 +5643,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = Percent::raw(__rhs);
                 return match Some(__lhs & __rhs) {
-                    Some(__value) => Percent::_make_proven(__value),
+                    Some(__value @ _) => Percent::_make_proven(__value),
                     None => None,
                 };
             }
@@ -5739,7 +5701,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = __Seal::conv_percent(__rhs);
                 return match Some(__lhs & __rhs) {
-                    Some(__value) => Percent::_make_proven(__value),
+                    Some(__value @ _) => Percent::_make_proven(__value),
                     None => None,
                 };
             }
@@ -5792,7 +5754,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = Percent::raw(__rhs);
                 return match Some(__lhs | __rhs) {
-                    Some(__value) => Percent::_make(__value),
+                    Some(__value @ _) => Percent::_make(__value),
                     None => None,
                 };
             }
@@ -5847,7 +5809,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = __Seal::conv_percent(__rhs);
                 return match Some(__lhs | __rhs) {
-                    Some(__value) => Percent::_make(__value),
+                    Some(__value @ _) => Percent::_make(__value),
                     None => None,
                 };
             }
@@ -5899,7 +5861,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = Percent::raw(__rhs);
                 return match Some(__lhs ^ __rhs) {
-                    Some(__value) => Percent::_make(__value),
+                    Some(__value @ _) => Percent::_make(__value),
                     None => None,
                 };
             }
@@ -5954,7 +5916,7 @@ mod __percent {
                 let __lhs = Percent::raw(__lhs);
                 let __rhs = __Seal::conv_percent(__rhs);
                 return match Some(__lhs ^ __rhs) {
-                    Some(__value) => Percent::_make(__value),
+                    Some(__value @ _) => Percent::_make(__value),
                     None => None,
                 };
             }
@@ -6205,8 +6167,6 @@ mod __digit {
     #[doc = " Stored as a `#[repr(u8)]` enum over `0..=9`: only the bit patterns of `0..=9` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub struct Digit(__DigitStorage);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
@@ -6231,11 +6191,9 @@ mod __digit {
     impl __DigitStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn __typekin_store(__raw: u8) -> Option<Self> {
-            if (0 <= __raw) & (__raw <= 9) {
-                return Some(unsafe {
-                    core::mem::transmute::<u8, Self>(__raw)
-                });
+        const fn __typekin_store(raw: u8) -> Option<Self> {
+            if (0 <= raw) & (raw <= 9) {
+                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
         }
@@ -6246,7 +6204,7 @@ mod __digit {
         (const $value: expr) => {
             const {
                 match Digit::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_6787b8cb4528b813();
                         __value
                     }
@@ -6263,7 +6221,7 @@ mod __digit {
         ($value: expr) => {{
             const __TYPEKIN_LIT_6787B8CB4528B813: Digit =
                 match Digit::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_6787b8cb4528b813();
                         __value
                     }
@@ -6307,119 +6265,114 @@ mod __digit {
         }
         #[inline(always)]
         const fn __typekin_rescale_wide(
-            __left: u128,
-            __right: u128,
+            left: u128,
+            right: u128,
         ) -> (u128, u128) {
-            let __half = u64::MAX as u128;
-            let (__left_high, __left_low) = (__left >> 64, __left & __half);
-            let (__right_high, __right_low) = (__right >> 64, __right & __half);
-            let __low = __left_low.wrapping_mul(__right_low);
-            let __cross = __left_low.wrapping_mul(__right_high);
-            let __other = __left_high.wrapping_mul(__right_low);
-            let __high = __left_high.wrapping_mul(__right_high);
-            let __middle = (__low >> 64)
-                .wrapping_add(__cross & __half)
-                .wrapping_add(__other & __half);
-            let __high = __high
-                .wrapping_add(__cross >> 64)
-                .wrapping_add(__other >> 64)
-                .wrapping_add(__middle >> 64);
-            return (__high, __middle << 64 | __low & __half);
+            let half = u64::MAX as u128;
+            let (left_high, left_low) = (left >> 64, left & half);
+            let (right_high, right_low) = (right >> 64, right & half);
+            let low = left_low.wrapping_mul(right_low);
+            let cross = left_low.wrapping_mul(right_high);
+            let other = left_high.wrapping_mul(right_low);
+            let high = left_high.wrapping_mul(right_high);
+            let middle = (low >> 64)
+                .wrapping_add(cross & half)
+                .wrapping_add(other & half);
+            let high = high
+                .wrapping_add(cross >> 64)
+                .wrapping_add(other >> 64)
+                .wrapping_add(middle >> 64);
+            return (high, middle << 64 | low & half);
         }
         #[inline(always)]
         const fn __typekin_rescale_digit(
-            __top: u128,
-            __next: u128,
-            __divisor: u128,
+            top: u128,
+            next: u128,
+            divisor: u128,
         ) -> (u128, u128) {
-            let __base = 1u128 << 64;
-            let __divisor_high = __divisor >> 64;
-            let __divisor_low = __divisor & __base - 1;
-            let mut __digit = __top / __divisor_high;
-            let mut __rest =
-                __top.wrapping_sub(__digit.wrapping_mul(__divisor_high));
-            if __digit >= __base
-                || __digit.wrapping_mul(__divisor_low) > __rest << 64 | __next
+            let base = 1u128 << 64;
+            let divisor_high = divisor >> 64;
+            let divisor_low = divisor & base - 1;
+            let mut __digit = top / divisor_high;
+            let mut rest = top.wrapping_sub(__digit.wrapping_mul(divisor_high));
+            if __digit >= base
+                || __digit.wrapping_mul(divisor_low) > rest << 64 | next
             {
                 __digit = __digit.wrapping_sub(1);
-                __rest = __rest.wrapping_add(__divisor_high);
-                if __rest < __base
-                    && (__digit >= __base
-                        || __digit.wrapping_mul(__divisor_low)
-                            > __rest << 64 | __next)
+                rest = rest.wrapping_add(divisor_high);
+                if rest < base
+                    && (__digit >= base
+                        || __digit.wrapping_mul(divisor_low)
+                            > rest << 64 | next)
                 {
                     __digit = __digit.wrapping_sub(1);
                 }
             }
-            let __remainder = (__top << 64 | __next)
-                .wrapping_sub(__digit.wrapping_mul(__divisor));
-            return (__digit, __remainder);
+            let remainder =
+                (top << 64 | next).wrapping_sub(__digit.wrapping_mul(divisor));
+            return (__digit, remainder);
         }
         #[inline(always)]
         const fn __typekin_rescale_divide(
-            __high: u128,
-            __low: u128,
-            __divisor: u128,
+            high: u128,
+            low: u128,
+            divisor: u128,
         ) -> (u128, u128) {
-            let __shift = __divisor.leading_zeros();
-            let __divisor = __divisor << __shift;
-            let __top = match __shift {
-                0 => __high,
-                _ => __high << __shift | __low >> 128 - __shift,
+            let shift = divisor.leading_zeros();
+            let divisor = divisor << shift;
+            let top = match shift {
+                0 => high,
+                _ => high << shift | low >> 128 - shift,
             };
-            let __low = __low << __shift;
-            let (__first, __top) =
-                __typekin_rescale_digit(__top, __low >> 64, __divisor);
-            let (__second, __rest) = __typekin_rescale_digit(
-                __top,
-                __low & u64::MAX as u128,
-                __divisor,
-            );
-            return (__first << 64 | __second, __rest >> __shift);
+            let low = low << shift;
+            let (first, top) = __typekin_rescale_digit(top, low >> 64, divisor);
+            let (second, rest) =
+                __typekin_rescale_digit(top, low & u64::MAX as u128, divisor);
+            return (first << 64 | second, rest >> shift);
         }
         #[inline(always)]
         const fn __typekin_rescale_muldiv(
-            __left: u128,
-            __right: u128,
-            __divisor: u128,
+            left: u128,
+            right: u128,
+            divisor: u128,
         ) -> (u128, u128) {
-            if __divisor <= u64::MAX as u128 && __right <= u64::MAX as u128 {
-                let __product = __left.wrapping_mul(__right);
-                return (__product / __divisor, __product % __divisor);
+            if divisor <= u64::MAX as u128 && right <= u64::MAX as u128 {
+                let product = left.wrapping_mul(right);
+                return (product / divisor, product % divisor);
             }
-            let (__high, __low) = __typekin_rescale_wide(__left, __right);
-            return __typekin_rescale_divide(__high, __low, __divisor);
+            let (high, low) = __typekin_rescale_wide(left, right);
+            return __typekin_rescale_divide(high, low, divisor);
         }
         #[inline(always)]
         const fn __typekin_rescale(
-            __value: u128,
+            value: u128,
             __source: (u128, u128),
-            __target: (u128, u128),
-            __signed: bool,
-            __round: __TypekinRescaleRound,
+            target: (u128, u128),
+            signed: bool,
+            round: __TypekinRescaleRound,
         ) -> u128 {
-            let __offset = __value.wrapping_sub(__source.0);
-            let (__quotient, __remainder) =
-                __typekin_rescale_muldiv(__offset, __target.1, __source.1);
-            let __rest = __source.1.wrapping_sub(__remainder);
-            let __up = match __round {
+            let __offset = value.wrapping_sub(__source.0);
+            let (quotient, remainder) =
+                __typekin_rescale_muldiv(__offset, target.1, __source.1);
+            let rest = __source.1.wrapping_sub(remainder);
+            let up = match round {
                 __TypekinRescaleRound::Floor => false,
-                __TypekinRescaleRound::Ceil => __remainder != 0,
+                __TypekinRescaleRound::Ceil => remainder != 0,
                 __TypekinRescaleRound::HalfAway => {
-                    if __remainder != __rest {
-                        __remainder > __rest
+                    if remainder != rest {
+                        remainder > rest
                     }
                     else {
-                        let __below = __target.0.wrapping_add(__quotient);
-                        !__signed || __below as i128 >= 0
+                        let below = target.0.wrapping_add(quotient);
+                        !signed || below as i128 >= 0
                     }
                 }
             };
-            let __steps = match __up {
-                true => __quotient.wrapping_add(1),
-                false => __quotient,
+            let steps = match up {
+                true => quotient.wrapping_add(1),
+                false => quotient,
             };
-            return __target.0.wrapping_add(__steps);
+            return target.0.wrapping_add(steps);
         }
         trait __Seal {
             fn conv_digit(self) -> u8;
@@ -6431,16 +6384,16 @@ mod __digit {
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_digit(self);
-                return Digit::_or_panic(__raw);
+                let raw = <Self as __Seal>::conv_digit(self);
+                return Digit::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Digit, u8>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_digit(self);
-                return Digit::_try_make(__raw);
+                let raw = <Self as __Seal>::conv_digit(self);
+                return Digit::_try_make(raw);
             }
         }
         trait __Math: __Seal {}
@@ -6470,28 +6423,24 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Digit {
-                let __raw = {
-                    let __hulls = <Digit>::__TYPEKIN_RESCALE_0;
-                    let __bits: u128 = {
-                        let __steps = __typekin_rescale(
+                let raw = {
+                    let hulls = <Digit>::__TYPEKIN_RESCALE_0;
+                    let bits: u128 = {
+                        let steps = __typekin_rescale(
                             self as u128,
-                            (__hulls.0, __hulls.1),
-                            (__hulls.2, __hulls.3),
+                            (hulls.0, hulls.1),
+                            (hulls.2, hulls.3),
                             false,
                             __TypekinRescaleRound::Floor,
                         )
-                        .wrapping_sub(__hulls.2);
-                        let __steps = if __steps > __hulls.3 {
-                            __hulls.3
-                        }
-                        else {
-                            __steps
-                        };
-                        __hulls.2.wrapping_add(__steps)
+                        .wrapping_sub(hulls.2);
+                        let steps =
+                            if steps > hulls.3 { hulls.3 } else { steps };
+                        hulls.2.wrapping_add(steps)
                     };
-                    __bits as u8
+                    bits as u8
                 };
-                return Digit::_rescaled(__raw);
+                return Digit::_rescaled(raw);
             }
         }
         #[doc(hidden)]
@@ -6499,14 +6448,14 @@ mod __digit {
         pub trait __AddRhs {
             type Output;
             fn add(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_add(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -6514,14 +6463,14 @@ mod __digit {
         pub trait __SubRhs {
             type Output;
             fn sub(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_sub(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -6529,14 +6478,14 @@ mod __digit {
         pub trait __MulRhs {
             type Output;
             fn mul(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_mul(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -6544,14 +6493,14 @@ mod __digit {
         pub trait __DivRhs {
             type Output;
             fn div(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_div(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -6559,14 +6508,14 @@ mod __digit {
         pub trait __RemRhs {
             type Output;
             fn rem(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_rem(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -6574,14 +6523,14 @@ mod __digit {
         pub trait __BitAndRhs {
             type Output;
             fn bitand(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_bitand(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -6589,14 +6538,14 @@ mod __digit {
         pub trait __BitOrRhs {
             type Output;
             fn bitor(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_bitor(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -6604,14 +6553,14 @@ mod __digit {
         pub trait __BitXorRhs {
             type Output;
             fn bitxor(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_bitxor(
-                __lhs: Digit,
-                __rhs: Self,
+                lhs: Digit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         impl Digit {
@@ -6676,9 +6625,9 @@ mod __digit {
             #[track_caller]
             pub const fn ilog(
                 self,
-                __base: Self,
+                base: Self,
             ) -> u32 {
-                return Self::raw(self).ilog(Self::raw(__base));
+                return Self::raw(self).ilog(Self::raw(base));
             }
             #[must_use]
             #[inline(always)]
@@ -6696,9 +6645,9 @@ mod __digit {
             #[inline(always)]
             pub const fn checked_ilog(
                 self,
-                __base: Self,
+                base: Self,
             ) -> Option<u32> {
-                return Self::raw(self).checked_ilog(Self::raw(__base));
+                return Self::raw(self).checked_ilog(Self::raw(base));
             }
             #[must_use]
             #[inline(always)]
@@ -6715,21 +6664,19 @@ mod __digit {
             #[track_caller]
             pub const fn rotate_left(
                 self,
-                __n: u32,
+                n: u32,
             ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).rotate_left(__n),
-                );
+                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_rotate_left(
                 self,
-                __n: u32,
+                n: u32,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_left(__n)) {
-                    Some(__value) => Self::_make(__value),
+                return match Some(Self::raw(self).rotate_left(n)) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -6738,21 +6685,19 @@ mod __digit {
             #[track_caller]
             pub const fn rotate_right(
                 self,
-                __n: u32,
+                n: u32,
             ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).rotate_right(__n),
-                );
+                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_rotate_right(
                 self,
-                __n: u32,
+                n: u32,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_right(__n)) {
-                    Some(__value) => Self::_make(__value),
+                return match Some(Self::raw(self).rotate_right(n)) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -6767,7 +6712,7 @@ mod __digit {
             #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -6782,7 +6727,7 @@ mod __digit {
             #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -6799,7 +6744,7 @@ mod __digit {
             #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -6816,7 +6761,7 @@ mod __digit {
             #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -6825,10 +6770,10 @@ mod __digit {
             #[track_caller]
             pub const fn unbounded_shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).unbounded_shl(__rhs),
+                    Self::raw(self).unbounded_shl(rhs),
                 );
             }
             #[must_use]
@@ -6836,10 +6781,10 @@ mod __digit {
             #[track_caller]
             pub const fn checked_unbounded_shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shl(__rhs)) {
-                    Some(__value) => Self::_make(__value),
+                return match Some(Self::raw(self).unbounded_shl(rhs)) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -6849,9 +6794,9 @@ mod __digit {
             #[track_caller]
             pub const fn unbounded_shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self {
-                return Self::_proven(Self::raw(self).unbounded_shr(__rhs));
+                return Self::_proven(Self::raw(self).unbounded_shr(rhs));
             }
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
@@ -6859,10 +6804,10 @@ mod __digit {
             #[track_caller]
             pub const fn checked_unbounded_shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shr(__rhs)) {
-                    Some(__value) => Self::_make_proven(__value),
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => Self::_make_proven(value),
                     None => None,
                 };
             }
@@ -6897,7 +6842,7 @@ mod __digit {
             #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -6912,21 +6857,21 @@ mod __digit {
             #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_be(__value: Self) -> Self {
-                return Self::_result_or_panic(u8::from_be(Self::raw(__value)));
+            pub const fn from_be(value: Self) -> Self {
+                return Self::_result_or_panic(u8::from_be(Self::raw(value)));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_le(__value: Self) -> Self {
-                return Self::_result_or_panic(u8::from_le(Self::raw(__value)));
+            pub const fn from_le(value: Self) -> Self {
+                return Self::_result_or_panic(u8::from_le(Self::raw(value)));
             }
             #[must_use]
             #[inline(always)]
@@ -6950,9 +6895,9 @@ mod __digit {
             #[inline(always)]
             pub const fn abs_diff(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> u8 {
-                return Self::raw(self).abs_diff(Self::raw(__rhs));
+                return Self::raw(self).abs_diff(Self::raw(rhs));
             }
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
@@ -6960,10 +6905,10 @@ mod __digit {
             #[track_caller]
             pub const fn rem_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_proven(
-                    Self::raw(self).rem_euclid(Self::raw(__rhs)),
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
@@ -6972,10 +6917,10 @@ mod __digit {
             #[track_caller]
             pub const fn div_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_proven(
-                    Self::raw(self).div_euclid(Self::raw(__rhs)),
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
@@ -6984,12 +6929,11 @@ mod __digit {
             #[track_caller]
             pub const fn checked_div_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_div_euclid(Self::raw(__rhs))
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(__value) => Self::_make_proven(__value),
+                    Some(value) => Self::_make_proven(value),
                     None => None,
                 };
             }
@@ -6999,12 +6943,11 @@ mod __digit {
             #[track_caller]
             pub const fn checked_rem_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_rem_euclid(Self::raw(__rhs))
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(__value) => Self::_make_proven(__value),
+                    Some(value) => Self::_make_proven(value),
                     None => None,
                 };
             }
@@ -7012,10 +6955,10 @@ mod __digit {
             #[inline(always)]
             pub const fn checked_pow(
                 self,
-                __exp: u32,
+                exp: u32,
             ) -> Option<Self> {
-                return match Self::raw(self).checked_pow(__exp) {
-                    Some(__value) => Self::_make(__value),
+                return match Self::raw(self).checked_pow(exp) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -7025,11 +6968,9 @@ mod __digit {
             #[track_caller]
             pub const fn midpoint(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
-                return Self::_proven(
-                    Self::raw(self).midpoint(Self::raw(__rhs)),
-                );
+                return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
@@ -7037,10 +6978,10 @@ mod __digit {
             #[track_caller]
             pub const fn checked_midpoint(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).midpoint(Self::raw(__rhs))) {
-                    Some(__value) => Self::_make_proven(__value),
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => Self::_make_proven(value),
                     None => None,
                 };
             }
@@ -7049,9 +6990,9 @@ mod __digit {
             #[track_caller]
             pub const fn pow(
                 self,
-                __exp: u32,
+                exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(__exp));
+                return Self::_result_or_panic(Self::raw(self).pow(exp));
             }
             #[must_use]
             #[inline(always)]
@@ -7062,9 +7003,9 @@ mod __digit {
             #[inline(always)]
             pub const fn is_multiple_of(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> bool {
-                return Self::raw(self).is_multiple_of(Self::raw(__rhs));
+                return Self::raw(self).is_multiple_of(Self::raw(rhs));
             }
             #[must_use]
             #[inline(always)]
@@ -7078,7 +7019,7 @@ mod __digit {
             #[inline(always)]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -7087,10 +7028,10 @@ mod __digit {
             #[track_caller]
             pub const fn div_ceil(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).div_ceil(Self::raw(__rhs)),
+                    Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
             #[must_use]
@@ -7098,15 +7039,15 @@ mod __digit {
             #[track_caller]
             pub const fn checked_div_ceil(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
+                return match if Self::raw(rhs) == 0 {
                     None
                 }
                 else {
-                    Some(Self::raw(self).div_ceil(Self::raw(__rhs)))
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -7115,22 +7056,22 @@ mod __digit {
             #[track_caller]
             pub const fn next_multiple_of(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).next_multiple_of(Self::raw(__rhs)),
+                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_next_multiple_of(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
                 return match Self::raw(self)
-                    .checked_next_multiple_of(Self::raw(__rhs))
+                    .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -7139,38 +7080,38 @@ mod __digit {
             #[track_caller]
             pub fn carrying_add(
                 self,
-                __rhs: Self,
-                __carry: bool,
+                rhs: Self,
+                carry: bool,
             ) -> (Self, bool) {
-                let (__value, __carry) =
-                    Self::raw(self).carrying_add(Self::raw(__rhs), __carry);
-                return (Self::_result_or_panic(__value), __carry);
+                let (value, carry) =
+                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
+                return (Self::_result_or_panic(value), carry);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn borrowing_sub(
                 self,
-                __rhs: Self,
-                __borrow: bool,
+                rhs: Self,
+                borrow: bool,
             ) -> (Self, bool) {
-                let (__value, __borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(__rhs), __borrow);
-                return (Self::_result_or_panic(__value), __borrow);
+                let (value, borrow) =
+                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
+                return (Self::_result_or_panic(value), borrow);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn carrying_mul(
                 self,
-                __rhs: Self,
-                __carry: Self,
+                rhs: Self,
+                carry: Self,
             ) -> (Self, Self) {
-                let (__low, __high) = Self::raw(self)
-                    .carrying_mul(Self::raw(__rhs), Self::raw(__carry));
+                let (low, high) = Self::raw(self)
+                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
                 return (
-                    Self::_result_or_panic(__low),
-                    Self::_result_or_panic(__high),
+                    Self::_result_or_panic(low),
+                    Self::_result_or_panic(high),
                 );
             }
             #[must_use]
@@ -7178,18 +7119,18 @@ mod __digit {
             #[track_caller]
             pub fn carrying_mul_add(
                 self,
-                __rhs: Self,
-                __carry: Self,
-                __add: Self,
+                rhs: Self,
+                carry: Self,
+                add: Self,
             ) -> (Self, Self) {
-                let (__low, __high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(__rhs),
-                    Self::raw(__carry),
-                    Self::raw(__add),
+                let (low, high) = Self::raw(self).carrying_mul_add(
+                    Self::raw(rhs),
+                    Self::raw(carry),
+                    Self::raw(add),
                 );
                 return (
-                    Self::_result_or_panic(__low),
-                    Self::_result_or_panic(__high),
+                    Self::_result_or_panic(low),
+                    Self::_result_or_panic(high),
                 );
             }
             #[must_use]
@@ -7198,12 +7139,12 @@ mod __digit {
             #[allow(private_bounds)]
             pub fn checked_add<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __AddRhs>::Value>
             where
                 __T: __AddRhs,
             {
-                return <__T as __AddRhs>::checked_add(self, __rhs);
+                return <__T as __AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -7211,12 +7152,12 @@ mod __digit {
             #[allow(private_bounds)]
             pub fn checked_sub<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __SubRhs>::Value>
             where
                 __T: __SubRhs,
             {
-                return <__T as __SubRhs>::checked_sub(self, __rhs);
+                return <__T as __SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -7224,12 +7165,12 @@ mod __digit {
             #[allow(private_bounds)]
             pub fn checked_mul<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __MulRhs>::Value>
             where
                 __T: __MulRhs,
             {
-                return <__T as __MulRhs>::checked_mul(self, __rhs);
+                return <__T as __MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -7237,12 +7178,12 @@ mod __digit {
             #[allow(private_bounds)]
             pub fn checked_div<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __DivRhs>::Value>
             where
                 __T: __DivRhs,
             {
-                return <__T as __DivRhs>::checked_div(self, __rhs);
+                return <__T as __DivRhs>::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -7250,12 +7191,12 @@ mod __digit {
             #[allow(private_bounds)]
             pub fn checked_rem<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __RemRhs>::Value>
             where
                 __T: __RemRhs,
             {
-                return <__T as __RemRhs>::checked_rem(self, __rhs);
+                return <__T as __RemRhs>::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -7263,12 +7204,12 @@ mod __digit {
             #[allow(private_bounds)]
             pub fn checked_bitand<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __BitAndRhs>::Value>
             where
                 __T: __BitAndRhs,
             {
-                return <__T as __BitAndRhs>::checked_bitand(self, __rhs);
+                return <__T as __BitAndRhs>::checked_bitand(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -7276,12 +7217,12 @@ mod __digit {
             #[allow(private_bounds)]
             pub fn checked_bitor<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __BitOrRhs>::Value>
             where
                 __T: __BitOrRhs,
             {
-                return <__T as __BitOrRhs>::checked_bitor(self, __rhs);
+                return <__T as __BitOrRhs>::checked_bitor(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -7289,23 +7230,23 @@ mod __digit {
             #[allow(private_bounds)]
             pub fn checked_bitxor<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __BitXorRhs>::Value>
             where
                 __T: __BitXorRhs,
             {
-                return <__T as __BitXorRhs>::checked_bitxor(self, __rhs);
+                return <__T as __BitXorRhs>::checked_bitxor(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn checked_shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match __lhs.checked_shl(__rhs) {
-                    Some(__value) => Self::_make(__value),
+                let lhs = Self::raw(self);
+                return match lhs.checked_shl(rhs) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -7315,11 +7256,11 @@ mod __digit {
             #[track_caller]
             pub fn checked_shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match __lhs.checked_shr(__rhs) {
-                    Some(__value) => Self::_make_proven(__value),
+                let lhs = Self::raw(self);
+                return match lhs.checked_shr(rhs) {
+                    Some(value) => Self::_make_proven(value),
                     None => None,
                 };
             }
@@ -7327,9 +7268,9 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             pub fn checked_not(self) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match Some(!__lhs) {
-                    Some(__value) => Self::_make(__value),
+                let lhs = Self::raw(self);
+                return match Some(!lhs) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -7339,19 +7280,19 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> Digit
+            pub fn of<__T>(it: __T) -> Digit
             where
                 __T: __Make,
             {
-                return <__T as __Make>::make(__it);
+                return <__T as __Make>::make(it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<Digit, u8>
+            pub fn try_of<__T>(it: __T) -> Result<Digit, u8>
             where
                 __T: __Make,
             {
-                return <__T as __Make>::try_make(__it);
+                return <__T as __Make>::try_make(it);
             }
             #[doc = " The value of a `Rescale` friend mapped linearly from the hull of its domain onto the domain of `Digit` (`..=9`), rounding down (`round = floor`)."]
             #[doc = ""]
@@ -7360,11 +7301,11 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn rescale<__T>(__it: __T) -> Digit
+            pub fn rescale<__T>(it: __T) -> Digit
             where
                 __T: __Rescale,
             {
-                return <__T as __Rescale>::make(__it);
+                return <__T as __Rescale>::make(it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -7376,134 +7317,132 @@ mod __digit {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let __it = Self::raw(self);
-                return __it as usize;
+                let it = Self::raw(self);
+                return it as usize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
+                let it = Self::raw(self);
+                return it as isize;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u8(self) -> u8 {
-                let __it = Self::raw(self);
-                return __it as u8;
+                let it = Self::raw(self);
+                return it as u8;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u16(self) -> u16 {
-                let __it = Self::raw(self);
-                return __it as u16;
+                let it = Self::raw(self);
+                return it as u16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let __it = Self::raw(self);
-                return __it as u32;
+                let it = Self::raw(self);
+                return it as u32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let __it = Self::raw(self);
-                return __it as u64;
+                let it = Self::raw(self);
+                return it as u64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let __it = Self::raw(self);
-                return __it as u128;
+                let it = Self::raw(self);
+                return it as u128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i8(self) -> i8 {
-                let __it = Self::raw(self);
-                return __it as i8;
+                let it = Self::raw(self);
+                return it as i8;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
-                let __it = Self::raw(self);
-                return __it as i16;
+                let it = Self::raw(self);
+                return it as i16;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let __it = Self::raw(self);
-                return __it as i32;
+                let it = Self::raw(self);
+                return it as i32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
+                let it = Self::raw(self);
+                return it as i64;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
+                let it = Self::raw(self);
+                return it as i128;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f32(self) -> f32 {
-                let __it = Self::raw(self);
-                return __it as f32;
+                let it = Self::raw(self);
+                return it as f32;
             }
             #[must_use]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                let it = Self::raw(self);
+                return it as f64;
             }
             #[inline(always)]
             pub fn try_map<__F>(
                 self,
-                __function: __F,
+                function: __F,
             ) -> Result<Self, u8>
             where
                 __F: FnOnce(u8) -> u8,
             {
-                let __value = __function(Self::raw(self));
-                if __value <= 9 {
-                    if let Some(__value) =
-                        __DigitStorage::__typekin_store(__value)
+                let value = function(Self::raw(self));
+                if value <= 9 {
+                    if let Some(value) = __DigitStorage::__typekin_store(value)
                     {
-                        return Ok(Self(__value));
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__value);
+                return Err(value);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn map<__F>(
                 self,
-                __function: __F,
+                function: __F,
             ) -> Self
             where
                 __F: FnOnce(u8) -> u8,
             {
-                let __value = __function(Self::raw(self));
-                if __value <= 9 {
-                    if let Some(__value) =
-                        __DigitStorage::__typekin_store(__value)
+                let value = function(Self::raw(self));
+                if value <= 9 {
+                    if let Some(value) = __DigitStorage::__typekin_store(value)
                     {
-                        return Self(__value);
+                        return Self(value);
                     }
                 }
                 core::panic!("Digit: map result not in ..=9")
@@ -7583,7 +7522,7 @@ mod __digit {
             #[doc = " The smallest valid value."]
             pub const MIN: Self =
                 Self(match __DigitStorage::__typekin_store(u8::MIN) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Digit: value outside the stored range")
                     }
@@ -7591,67 +7530,61 @@ mod __digit {
             #[doc = " The largest valid value."]
             pub const MAX: Self =
                 Self(match __DigitStorage::__typekin_store(9) {
-                    Some(__value) => __value,
+                    Some(value) => value,
                     None => {
                         core::panic!("Digit: value outside the stored range")
                     }
                 });
-            #[doc = " `__raw` clamped into the domain `..=9`: `__raw` itself where it is valid, else the nearer end."]
+            #[doc = " The value clamped into the domain `..=9`: the value itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn make_clamped(__raw: u8) -> Self {
-                let __raw = if __raw > 9 { 9 } else { __raw };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
-                return Self(match __DigitStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+            pub const fn make_clamped(raw: u8) -> Self {
+                let raw = if raw > 9 { 9 } else { raw };
+                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                return Self(match __DigitStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Digit: value outside the stored range")
                     }
                 });
             }
-            #[doc = " `__value` rounded half away from zero, then clamped into the domain `..=9`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " The value rounded half away from zero, then clamped into the domain `..=9`; `None` only for NaN, and the infinities clamp to the ends."]
             #[doc = ""]
             #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_f64_clamped(__value: f64) -> Option<Self> {
-                if __value.is_nan() {
+            pub const fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
                     return None;
                 }
-                let __rounded = if __value > -4503599627370496.0
-                    && __value < 4503599627370496.0
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
                 {
-                    let __whole = __value as i64 as f64;
-                    let __fraction = __value - __whole;
-                    if __fraction >= 0.5 {
-                        __whole + 1.0
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
                     }
-                    else if __fraction <= -0.5 {
-                        __whole - 1.0
+                    else if fraction <= -0.5 {
+                        whole - 1.0
                     }
                     else {
-                        __whole
+                        whole
                     }
                 }
                 else {
-                    __value
+                    value
                 };
-                let __raw = __rounded as u8;
-                let __raw = if __raw > 9 { 9 } else { __raw };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
+                let raw = rounded as u8;
+                let raw = if raw > 9 { 9 } else { raw };
+                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
                 return Some(Self(
-                    match __DigitStorage::__typekin_store(__raw) {
-                        Some(__value) => __value,
+                    match __DigitStorage::__typekin_store(raw) {
+                        Some(value) => value,
                         None => {
                             core::panic!(
                                 "Digit: value outside the stored range"
@@ -7662,40 +7595,37 @@ mod __digit {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(__value: u8) -> bool {
-                return __value <= 9;
+            const fn __is_valid(value: u8) -> bool {
+                return value <= 9;
             }
             #[inline(always)]
-            pub const fn try_make(__it: u8) -> Result<Self, u8> {
-                if __it <= 9 {
-                    if let Some(__value) = __DigitStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                if it <= 9 {
+                    if let Some(value) = __DigitStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(__it: u8) -> Self {
-                if __it <= 9 {
-                    if let Some(__value) = __DigitStorage::__typekin_store(__it)
-                    {
-                        return Self(__value);
+            pub(self) fn _or_panic(it: u8) -> Self {
+                if it <= 9 {
+                    if let Some(value) = __DigitStorage::__typekin_store(it) {
+                        return Self(value);
                     }
                 }
                 core::panic!("Digit: value not in ..=9")
             }
             #[inline(always)]
-            pub(self) fn _try_make(__it: u8) -> Result<Self, u8> {
-                if __it <= 9 {
-                    if let Some(__value) = __DigitStorage::__typekin_store(__it)
-                    {
-                        return Ok(Self(__value));
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if it <= 9 {
+                    if let Some(value) = __DigitStorage::__typekin_store(it) {
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -7703,13 +7633,13 @@ mod __digit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(__raw: u8) -> Self {
+            pub(self) const fn _proven(raw: u8) -> Self {
                 debug_assert!(
-                    Self::__is_valid(__raw),
+                    Self::__is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match __DigitStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                return Self(match __DigitStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Digit: value outside the stored range")
                     }
@@ -7722,21 +7652,21 @@ mod __digit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _rescaled(__raw: u8) -> Self {
+            pub(self) const fn _rescaled(raw: u8) -> Self {
                 debug_assert!(
-                    Self::__is_valid(__raw),
+                    Self::__is_valid(raw),
                     "typekin rescale proof violated",
                 );
-                return Self(match __DigitStorage::__typekin_store(__raw) {
-                    Some(__value) => __value,
+                return Self(match __DigitStorage::__typekin_store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Digit: value outside the stored range")
                     }
                 });
             }
             const __TYPEKIN_RESCALE_0: (u128, u128, u128, u128) = {
-                let (__lo, __span) = (0u128, 255u128);
-                (__lo, __span, 0u128, 9u128)
+                let (lo, span) = (0u128, 255u128);
+                (lo, span, 0u128, 9u128)
             };
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
             #[doc = r" proofs."]
@@ -7759,26 +7689,25 @@ mod __digit {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut __table = [false; 256];
+                let mut table = [false; 256];
                 let mut __index = 0;
                 while __index < 256 {
-                    let __value: u8 = __index as u8;
-                    __table[__index] = Self::__is_valid(__value);
+                    let value: u8 = __index as u8;
+                    table[__index] = Self::__is_valid(value);
                     __index += 1;
                 }
-                Some(__table)
+                Some(table)
             };
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(__value: u8) -> Option<Self> {
-                if __value <= 9 {
-                    if let Some(__value) =
-                        __DigitStorage::__typekin_store(__value)
+            pub const fn within_read(value: u8) -> Option<Self> {
+                if value <= 9 {
+                    if let Some(value) = __DigitStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -7786,12 +7715,11 @@ mod __digit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _result_or_panic(__value: u8) -> Self {
-                if __value <= 9 {
-                    if let Some(__value) =
-                        __DigitStorage::__typekin_store(__value)
+            pub(self) const fn _result_or_panic(value: u8) -> Self {
+                if value <= 9 {
+                    if let Some(value) = __DigitStorage::__typekin_store(value)
                     {
-                        return Self(__value);
+                        return Self(value);
                     }
                 }
                 core::panic!("Digit: operation result not in ..=9")
@@ -7799,12 +7727,11 @@ mod __digit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(__value: u8) -> Option<Self> {
-                if __value <= 9 {
-                    if let Some(__value) =
-                        __DigitStorage::__typekin_store(__value)
+            pub(self) const fn _make(value: u8) -> Option<Self> {
+                if value <= 9 {
+                    if let Some(value) = __DigitStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -7812,8 +7739,8 @@ mod __digit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(__value: u8) -> Option<Self> {
-                return Some(Self::_proven(__value));
+            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
+                return Some(Self::_proven(value));
             }
         }
         #[allow(clippy::unnecessary_cast)]
@@ -7829,18 +7756,17 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let __value =
-                    match <u8 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value) => __value,
-                        Err(_) => {
-                            return Err(());
-                        }
-                    };
-                if __value <= 9 {
-                    if let Some(__value) =
-                        __DigitStorage::__typekin_store(__value)
+                let value = match <u8 as core::str::FromStr>::from_str(__source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                if value <= 9 {
+                    if let Some(value) = __DigitStorage::__typekin_store(value)
                     {
-                        return Ok(Self(__value));
+                        return Ok(Self(value));
                     }
                 }
                 return Err(());
@@ -7848,109 +7774,106 @@ mod __digit {
         }
         impl From<Digit> for usize {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_usize(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_usize(value);
             }
         }
         impl From<Digit> for isize {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_isize(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_isize(value);
             }
         }
         impl From<Digit> for u8 {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_u8(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_u8(value);
             }
         }
         impl From<Digit> for u16 {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_u16(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_u16(value);
             }
         }
         impl From<Digit> for u32 {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_u32(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_u32(value);
             }
         }
         impl From<Digit> for u64 {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_u64(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_u64(value);
             }
         }
         impl From<Digit> for u128 {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_u128(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_u128(value);
             }
         }
         impl From<Digit> for i8 {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_i8(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_i8(value);
             }
         }
         impl From<Digit> for i16 {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_i16(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_i16(value);
             }
         }
         impl From<Digit> for i32 {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_i32(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_i32(value);
             }
         }
         impl From<Digit> for i64 {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_i64(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_i64(value);
             }
         }
         impl From<Digit> for i128 {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_i128(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_i128(value);
             }
         }
         impl From<Digit> for f32 {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_f32(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_f32(value);
             }
         }
         impl From<Digit> for f64 {
             #[inline(always)]
-            fn from(__value: Digit) -> Self {
-                return <Digit>::into_f64(__value);
+            fn from(value: Digit) -> Self {
+                return <Digit>::into_f64(value);
             }
         }
         impl core::fmt::Debug for Digit {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f
-                    .debug_tuple("Digit")
-                    .field(&(self.0 as u8))
-                    .finish();
+                return f.debug_tuple("Digit").field(&(self.0 as u8)).finish();
             }
         }
         impl core::hash::Hash for Digit {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), __state);
+                return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
         impl Eq for Digit {}
@@ -7958,9 +7881,9 @@ mod __digit {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return self.partial_cmp(__that).unwrap();
+                return self.partial_cmp(that).unwrap();
             }
         }
         impl __AddRhs for Digit {
@@ -7968,32 +7891,32 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn add(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                let __value = {
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                let value = {
                     debug_assert!(
-                        __lhs.checked_add(__rhs).is_some(),
+                        lhs.checked_add(rhs).is_some(),
                         "typekin proof violated"
                     );
-                    unsafe { __lhs.unchecked_add(__rhs) }
+                    unsafe { lhs.unchecked_add(rhs) }
                 };
-                let __value = Digit::_or_panic(__value);
-                return __value;
+                let value = Digit::_or_panic(value);
+                return value;
             }
             type Value = Digit;
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                return match __lhs.checked_add(__rhs) {
-                    Some(__value) => Digit::_make(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => Digit::_make(value),
                     None => None,
                 };
             }
@@ -8005,9 +7928,9 @@ mod __digit {
             #[track_caller]
             fn add(
                 self,
-                __rhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                return <Digit as __AddRhs>::add(self, __rhs);
+                return <Digit as __AddRhs>::add(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8016,9 +7939,9 @@ mod __digit {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: Digit,
+                rhs: Digit,
             ) {
-                *self = <Digit as __AddRhs>::add(*self, __rhs);
+                *self = <Digit as __AddRhs>::add(*self, rhs);
             }
         }
         impl<__T> __AddRhs for __T
@@ -8029,26 +7952,26 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn add(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                let __value = __lhs + __rhs;
-                let __value = Digit::_or_panic(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                let value = lhs + rhs;
+                let value = Digit::_or_panic(value);
+                return value;
             }
             type Value = Digit;
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                return match __lhs.checked_add(__rhs) {
-                    Some(__value) => Digit::_make(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => Digit::_make(value),
                     None => None,
                 };
             }
@@ -8060,9 +7983,9 @@ mod __digit {
             #[track_caller]
             fn add(
                 self,
-                __rhs: u8,
+                rhs: u8,
             ) -> Self::Output {
-                return <u8 as __AddRhs>::add(self, __rhs);
+                return <u8 as __AddRhs>::add(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8071,9 +7994,9 @@ mod __digit {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: u8,
+                rhs: u8,
             ) {
-                *self = <u8 as __AddRhs>::add(*self, __rhs);
+                *self = <u8 as __AddRhs>::add(*self, rhs);
             }
         }
         impl __SubRhs for Digit {
@@ -8081,27 +8004,27 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn sub(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                let __value = __lhs - __rhs;
-                let __value = Digit::_or_panic(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                let value = lhs - rhs;
+                let value = Digit::_or_panic(value);
+                return value;
             }
             type Value = Digit;
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                return match __lhs.checked_sub(__rhs) {
-                    Some(__value) => Digit::_make_proven(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => Digit::_make_proven(value),
                     None => None,
                 };
             }
@@ -8113,9 +8036,9 @@ mod __digit {
             #[track_caller]
             fn sub(
                 self,
-                __rhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                return <Digit as __SubRhs>::sub(self, __rhs);
+                return <Digit as __SubRhs>::sub(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8124,9 +8047,9 @@ mod __digit {
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: Digit,
+                rhs: Digit,
             ) {
-                *self = <Digit as __SubRhs>::sub(*self, __rhs);
+                *self = <Digit as __SubRhs>::sub(*self, rhs);
             }
         }
         impl<__T> __SubRhs for __T
@@ -8137,27 +8060,27 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn sub(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                let __value = __lhs - __rhs;
-                let __value = Digit::_or_panic(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                let value = lhs - rhs;
+                let value = Digit::_or_panic(value);
+                return value;
             }
             type Value = Digit;
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                return match __lhs.checked_sub(__rhs) {
-                    Some(__value) => Digit::_make_proven(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => Digit::_make_proven(value),
                     None => None,
                 };
             }
@@ -8169,9 +8092,9 @@ mod __digit {
             #[track_caller]
             fn sub(
                 self,
-                __rhs: u8,
+                rhs: u8,
             ) -> Self::Output {
-                return <u8 as __SubRhs>::sub(self, __rhs);
+                return <u8 as __SubRhs>::sub(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8180,9 +8103,9 @@ mod __digit {
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: u8,
+                rhs: u8,
             ) {
-                *self = <u8 as __SubRhs>::sub(*self, __rhs);
+                *self = <u8 as __SubRhs>::sub(*self, rhs);
             }
         }
         impl __MulRhs for Digit {
@@ -8190,32 +8113,32 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn mul(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                let __value = {
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                let value = {
                     debug_assert!(
-                        __lhs.checked_mul(__rhs).is_some(),
+                        lhs.checked_mul(rhs).is_some(),
                         "typekin proof violated"
                     );
-                    unsafe { __lhs.unchecked_mul(__rhs) }
+                    unsafe { lhs.unchecked_mul(rhs) }
                 };
-                let __value = Digit::_or_panic(__value);
-                return __value;
+                let value = Digit::_or_panic(value);
+                return value;
             }
             type Value = Digit;
             #[inline(always)]
             #[track_caller]
             fn checked_mul(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                return match __lhs.checked_mul(__rhs) {
-                    Some(__value) => Digit::_make(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => Digit::_make(value),
                     None => None,
                 };
             }
@@ -8227,9 +8150,9 @@ mod __digit {
             #[track_caller]
             fn mul(
                 self,
-                __rhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                return <Digit as __MulRhs>::mul(self, __rhs);
+                return <Digit as __MulRhs>::mul(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8238,9 +8161,9 @@ mod __digit {
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: Digit,
+                rhs: Digit,
             ) {
-                *self = <Digit as __MulRhs>::mul(*self, __rhs);
+                *self = <Digit as __MulRhs>::mul(*self, rhs);
             }
         }
         impl<__T> __MulRhs for __T
@@ -8251,26 +8174,26 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn mul(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                let __value = __lhs * __rhs;
-                let __value = Digit::_or_panic(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                let value = lhs * rhs;
+                let value = Digit::_or_panic(value);
+                return value;
             }
             type Value = Digit;
             #[inline(always)]
             #[track_caller]
             fn checked_mul(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                return match __lhs.checked_mul(__rhs) {
-                    Some(__value) => Digit::_make(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => Digit::_make(value),
                     None => None,
                 };
             }
@@ -8282,9 +8205,9 @@ mod __digit {
             #[track_caller]
             fn mul(
                 self,
-                __rhs: u8,
+                rhs: u8,
             ) -> Self::Output {
-                return <u8 as __MulRhs>::mul(self, __rhs);
+                return <u8 as __MulRhs>::mul(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8293,9 +8216,9 @@ mod __digit {
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: u8,
+                rhs: u8,
             ) {
-                *self = <u8 as __MulRhs>::mul(*self, __rhs);
+                *self = <u8 as __MulRhs>::mul(*self, rhs);
             }
         }
         impl __DivRhs for Digit {
@@ -8304,27 +8227,27 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn div(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                let __value = __lhs / __rhs;
-                let __value = Digit::_proven(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                let value = lhs / rhs;
+                let value = Digit::_proven(value);
+                return value;
             }
             type Value = Digit;
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                return match __lhs.checked_div(__rhs) {
-                    Some(__value) => Digit::_make_proven(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => Digit::_make_proven(value),
                     None => None,
                 };
             }
@@ -8336,9 +8259,9 @@ mod __digit {
             #[track_caller]
             fn div(
                 self,
-                __rhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                return <Digit as __DivRhs>::div(self, __rhs);
+                return <Digit as __DivRhs>::div(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8348,9 +8271,9 @@ mod __digit {
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: Digit,
+                rhs: Digit,
             ) {
-                *self = <Digit as __DivRhs>::div(*self, __rhs);
+                *self = <Digit as __DivRhs>::div(*self, rhs);
             }
         }
         impl<__T> __DivRhs for __T
@@ -8362,27 +8285,27 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn div(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                let __value = __lhs / __rhs;
-                let __value = Digit::_proven(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                let value = lhs / rhs;
+                let value = Digit::_proven(value);
+                return value;
             }
             type Value = Digit;
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                return match __lhs.checked_div(__rhs) {
-                    Some(__value) => Digit::_make_proven(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => Digit::_make_proven(value),
                     None => None,
                 };
             }
@@ -8394,9 +8317,9 @@ mod __digit {
             #[track_caller]
             fn div(
                 self,
-                __rhs: u8,
+                rhs: u8,
             ) -> Self::Output {
-                return <u8 as __DivRhs>::div(self, __rhs);
+                return <u8 as __DivRhs>::div(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8406,9 +8329,9 @@ mod __digit {
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: u8,
+                rhs: u8,
             ) {
-                *self = <u8 as __DivRhs>::div(*self, __rhs);
+                *self = <u8 as __DivRhs>::div(*self, rhs);
             }
         }
         impl __RemRhs for Digit {
@@ -8417,27 +8340,27 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn rem(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                let __value = __lhs % __rhs;
-                let __value = Digit::_proven(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                let value = lhs % rhs;
+                let value = Digit::_proven(value);
+                return value;
             }
             type Value = Digit;
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                return match __lhs.checked_rem(__rhs) {
-                    Some(__value) => Digit::_make_proven(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => Digit::_make_proven(value),
                     None => None,
                 };
             }
@@ -8449,9 +8372,9 @@ mod __digit {
             #[track_caller]
             fn rem(
                 self,
-                __rhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                return <Digit as __RemRhs>::rem(self, __rhs);
+                return <Digit as __RemRhs>::rem(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8461,9 +8384,9 @@ mod __digit {
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: Digit,
+                rhs: Digit,
             ) {
-                *self = <Digit as __RemRhs>::rem(*self, __rhs);
+                *self = <Digit as __RemRhs>::rem(*self, rhs);
             }
         }
         impl<__T> __RemRhs for __T
@@ -8475,27 +8398,27 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn rem(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                let __value = __lhs % __rhs;
-                let __value = Digit::_proven(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                let value = lhs % rhs;
+                let value = Digit::_proven(value);
+                return value;
             }
             type Value = Digit;
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                return match __lhs.checked_rem(__rhs) {
-                    Some(__value) => Digit::_make_proven(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => Digit::_make_proven(value),
                     None => None,
                 };
             }
@@ -8507,9 +8430,9 @@ mod __digit {
             #[track_caller]
             fn rem(
                 self,
-                __rhs: u8,
+                rhs: u8,
             ) -> Self::Output {
-                return <u8 as __RemRhs>::rem(self, __rhs);
+                return <u8 as __RemRhs>::rem(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8519,9 +8442,9 @@ mod __digit {
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: u8,
+                rhs: u8,
             ) {
-                *self = <u8 as __RemRhs>::rem(*self, __rhs);
+                *self = <u8 as __RemRhs>::rem(*self, rhs);
             }
         }
         impl __BitAndRhs for Digit {
@@ -8530,27 +8453,27 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn bitand(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                let __value = __lhs & __rhs;
-                let __value = Digit::_proven(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                let value = lhs & rhs;
+                let value = Digit::_proven(value);
+                return value;
             }
             type Value = Digit;
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                return match Some(__lhs & __rhs) {
-                    Some(__value) => Digit::_make_proven(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => Digit::_make_proven(value),
                     None => None,
                 };
             }
@@ -8562,9 +8485,9 @@ mod __digit {
             #[track_caller]
             fn bitand(
                 self,
-                __rhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                return <Digit as __BitAndRhs>::bitand(self, __rhs);
+                return <Digit as __BitAndRhs>::bitand(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8574,9 +8497,9 @@ mod __digit {
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                __rhs: Digit,
+                rhs: Digit,
             ) {
-                *self = <Digit as __BitAndRhs>::bitand(*self, __rhs);
+                *self = <Digit as __BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl<__T> __BitAndRhs for __T
@@ -8588,27 +8511,27 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn bitand(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                let __value = __lhs & __rhs;
-                let __value = Digit::_proven(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                let value = lhs & rhs;
+                let value = Digit::_proven(value);
+                return value;
             }
             type Value = Digit;
             #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                return match Some(__lhs & __rhs) {
-                    Some(__value) => Digit::_make_proven(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => Digit::_make_proven(value),
                     None => None,
                 };
             }
@@ -8620,9 +8543,9 @@ mod __digit {
             #[track_caller]
             fn bitand(
                 self,
-                __rhs: u8,
+                rhs: u8,
             ) -> Self::Output {
-                return <u8 as __BitAndRhs>::bitand(self, __rhs);
+                return <u8 as __BitAndRhs>::bitand(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8632,9 +8555,9 @@ mod __digit {
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                __rhs: u8,
+                rhs: u8,
             ) {
-                *self = <u8 as __BitAndRhs>::bitand(*self, __rhs);
+                *self = <u8 as __BitAndRhs>::bitand(*self, rhs);
             }
         }
         impl __BitOrRhs for Digit {
@@ -8642,26 +8565,26 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn bitor(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                let __value = __lhs | __rhs;
-                let __value = Digit::_or_panic(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                let value = lhs | rhs;
+                let value = Digit::_or_panic(value);
+                return value;
             }
             type Value = Digit;
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                return match Some(__lhs | __rhs) {
-                    Some(__value) => Digit::_make(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => Digit::_make(value),
                     None => None,
                 };
             }
@@ -8673,9 +8596,9 @@ mod __digit {
             #[track_caller]
             fn bitor(
                 self,
-                __rhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                return <Digit as __BitOrRhs>::bitor(self, __rhs);
+                return <Digit as __BitOrRhs>::bitor(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8684,9 +8607,9 @@ mod __digit {
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                __rhs: Digit,
+                rhs: Digit,
             ) {
-                *self = <Digit as __BitOrRhs>::bitor(*self, __rhs);
+                *self = <Digit as __BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl<__T> __BitOrRhs for __T
@@ -8697,26 +8620,26 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn bitor(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                let __value = __lhs | __rhs;
-                let __value = Digit::_or_panic(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                let value = lhs | rhs;
+                let value = Digit::_or_panic(value);
+                return value;
             }
             type Value = Digit;
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                return match Some(__lhs | __rhs) {
-                    Some(__value) => Digit::_make(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => Digit::_make(value),
                     None => None,
                 };
             }
@@ -8728,9 +8651,9 @@ mod __digit {
             #[track_caller]
             fn bitor(
                 self,
-                __rhs: u8,
+                rhs: u8,
             ) -> Self::Output {
-                return <u8 as __BitOrRhs>::bitor(self, __rhs);
+                return <u8 as __BitOrRhs>::bitor(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8739,9 +8662,9 @@ mod __digit {
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                __rhs: u8,
+                rhs: u8,
             ) {
-                *self = <u8 as __BitOrRhs>::bitor(*self, __rhs);
+                *self = <u8 as __BitOrRhs>::bitor(*self, rhs);
             }
         }
         impl __BitXorRhs for Digit {
@@ -8749,26 +8672,26 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn bitxor(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                let __value = __lhs ^ __rhs;
-                let __value = Digit::_or_panic(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                let value = lhs ^ rhs;
+                let value = Digit::_or_panic(value);
+                return value;
             }
             type Value = Digit;
             #[inline(always)]
             #[track_caller]
             fn checked_bitxor(
-                __lhs: Digit,
-                __rhs: Digit,
+                lhs: Digit,
+                rhs: Digit,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = Digit::raw(__rhs);
-                return match Some(__lhs ^ __rhs) {
-                    Some(__value) => Digit::_make(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = Digit::raw(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => Digit::_make(value),
                     None => None,
                 };
             }
@@ -8780,9 +8703,9 @@ mod __digit {
             #[track_caller]
             fn bitxor(
                 self,
-                __rhs: Digit,
+                rhs: Digit,
             ) -> Self::Output {
-                return <Digit as __BitXorRhs>::bitxor(self, __rhs);
+                return <Digit as __BitXorRhs>::bitxor(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8791,9 +8714,9 @@ mod __digit {
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                __rhs: Digit,
+                rhs: Digit,
             ) {
-                *self = <Digit as __BitXorRhs>::bitxor(*self, __rhs);
+                *self = <Digit as __BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl<__T> __BitXorRhs for __T
@@ -8804,26 +8727,26 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn bitxor(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                let __value = __lhs ^ __rhs;
-                let __value = Digit::_or_panic(__value);
-                return __value;
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                let value = lhs ^ rhs;
+                let value = Digit::_or_panic(value);
+                return value;
             }
             type Value = Digit;
             #[inline(always)]
             #[track_caller]
             fn checked_bitxor(
-                __lhs: Digit,
-                __rhs: __T,
+                lhs: Digit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Digit::raw(__lhs);
-                let __rhs = __Seal::conv_digit(__rhs);
-                return match Some(__lhs ^ __rhs) {
-                    Some(__value) => Digit::_make(__value),
+                let lhs = Digit::raw(lhs);
+                let rhs = __Seal::conv_digit(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => Digit::_make(value),
                     None => None,
                 };
             }
@@ -8835,9 +8758,9 @@ mod __digit {
             #[track_caller]
             fn bitxor(
                 self,
-                __rhs: u8,
+                rhs: u8,
             ) -> Self::Output {
-                return <u8 as __BitXorRhs>::bitxor(self, __rhs);
+                return <u8 as __BitXorRhs>::bitxor(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -8846,9 +8769,9 @@ mod __digit {
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                __rhs: u8,
+                rhs: u8,
             ) {
-                *self = <u8 as __BitXorRhs>::bitxor(*self, __rhs);
+                *self = <u8 as __BitXorRhs>::bitxor(*self, rhs);
             }
         }
         impl core::ops::Shl<u32> for Digit {
@@ -8857,11 +8780,11 @@ mod __digit {
             #[track_caller]
             fn shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = __lhs << __rhs;
-                return Self::_or_panic(__value);
+                let lhs = Self::raw(self);
+                let value = lhs << rhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::ops::ShlAssign<u32> for Digit {
@@ -8869,11 +8792,11 @@ mod __digit {
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                let __lhs = Self::raw(*self);
-                let __value = __lhs << __rhs;
-                *self = Self::_or_panic(__value);
+                let lhs = Self::raw(*self);
+                let value = lhs << rhs;
+                *self = Self::_or_panic(value);
             }
         }
         impl core::ops::Shr<u32> for Digit {
@@ -8883,11 +8806,11 @@ mod __digit {
             #[track_caller]
             fn shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = __lhs >> __rhs;
-                return Self::_proven(__value);
+                let lhs = Self::raw(self);
+                let value = lhs >> rhs;
+                return Self::_proven(value);
             }
         }
         impl core::ops::ShrAssign<u32> for Digit {
@@ -8896,11 +8819,11 @@ mod __digit {
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                let __lhs = Self::raw(*self);
-                let __value = __lhs >> __rhs;
-                *self = Self::_proven(__value);
+                let lhs = Self::raw(*self);
+                let value = lhs >> rhs;
+                *self = Self::_proven(value);
             }
         }
         impl core::ops::Not for Digit {
@@ -8908,49 +8831,49 @@ mod __digit {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = !__lhs;
-                return Self::_or_panic(__value);
+                let lhs = Self::raw(self);
+                let value = !lhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::fmt::Binary for Digit {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
             }
         }
         impl core::fmt::Octal for Digit {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
             }
         }
         impl core::fmt::LowerHex for Digit {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
         impl core::fmt::UpperHex for Digit {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
         impl PartialEq<u8> for Digit
@@ -8960,11 +8883,11 @@ mod __digit {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs = <u8 as __Seal>::conv_digit(*__rhs);
-                return __lhs == __rhs;
+                let lhs = Self::raw(*self);
+                let rhs = <u8 as __Seal>::conv_digit(*rhs);
+                return lhs == rhs;
             }
         }
         impl PartialOrd<u8> for Digit
@@ -8974,78 +8897,78 @@ mod __digit {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = <u8 as __Seal>::conv_digit(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = <u8 as __Seal>::conv_digit(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) < <u8 as __Seal>::conv_digit(*__rhs);
+                return Self::raw(*self) < <u8 as __Seal>::conv_digit(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) <= <u8 as __Seal>::conv_digit(*__rhs);
+                return Self::raw(*self) <= <u8 as __Seal>::conv_digit(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) > <u8 as __Seal>::conv_digit(*__rhs);
+                return Self::raw(*self) > <u8 as __Seal>::conv_digit(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &u8,
+                rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) >= <u8 as __Seal>::conv_digit(*__rhs);
+                return Self::raw(*self) >= <u8 as __Seal>::conv_digit(*rhs);
             }
         }
         impl PartialOrd for Digit {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*__rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*__rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*__rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*__rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
     };
@@ -9067,15 +8990,13 @@ mod __unit {
     #[doc = " Valid values: `0.0..=1.0`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
     pub struct Unit(f64);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc(hidden)]
     #[macro_export]
     macro_rules! __typekin_unit_ac7349ebbed4d348 {
         (const $value: expr) => {
             const {
                 match Unit::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_ac7349ebbed4d348();
                         __value
                     }
@@ -9092,7 +9013,7 @@ mod __unit {
         ($value: expr) => {{
             const __TYPEKIN_LIT_AC7349EBBED4D348: Unit =
                 match Unit::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_ac7349ebbed4d348();
                         __value
                     }
@@ -9139,16 +9060,16 @@ mod __unit {
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_unit(self);
-                return Unit::_or_panic(__raw);
+                let raw = <Self as __Seal>::conv_unit(self);
+                return Unit::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Unit, f64>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_unit(self);
-                return Unit::_try_make(__raw);
+                let raw = <Self as __Seal>::conv_unit(self);
+                return Unit::_try_make(raw);
             }
         }
         trait __Math: __Seal {}
@@ -9173,14 +9094,14 @@ mod __unit {
         pub trait __AddRhs {
             type Output;
             fn add(
-                __lhs: Unit,
-                __rhs: Self,
+                lhs: Unit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_add(
-                __lhs: Unit,
-                __rhs: Self,
+                lhs: Unit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -9188,14 +9109,14 @@ mod __unit {
         pub trait __SubRhs {
             type Output;
             fn sub(
-                __lhs: Unit,
-                __rhs: Self,
+                lhs: Unit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_sub(
-                __lhs: Unit,
-                __rhs: Self,
+                lhs: Unit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -9203,14 +9124,14 @@ mod __unit {
         pub trait __MulRhs {
             type Output;
             fn mul(
-                __lhs: Unit,
-                __rhs: Self,
+                lhs: Unit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_mul(
-                __lhs: Unit,
-                __rhs: Self,
+                lhs: Unit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -9218,14 +9139,14 @@ mod __unit {
         pub trait __DivRhs {
             type Output;
             fn div(
-                __lhs: Unit,
-                __rhs: Self,
+                lhs: Unit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_div(
-                __lhs: Unit,
-                __rhs: Self,
+                lhs: Unit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
@@ -9233,14 +9154,14 @@ mod __unit {
         pub trait __RemRhs {
             type Output;
             fn rem(
-                __lhs: Unit,
-                __rhs: Self,
+                lhs: Unit,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_rem(
-                __lhs: Unit,
-                __rhs: Self,
+                lhs: Unit,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         impl Unit {
@@ -9285,14 +9206,14 @@ mod __unit {
             #[must_use]
             #[inline(always)]
             pub const fn abs(self) -> Self {
-                let __it = Self::raw(self).abs();
-                return Self(__it);
+                let it = Self::raw(self).abs();
+                return Self(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_abs(self) -> Option<Self> {
                 return match Some(Self::raw(self).abs()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -9300,14 +9221,14 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             pub const fn signum(self) -> Self {
-                let __it = Self::raw(self).signum();
-                return Self::_result_or_panic(__it);
+                let it = Self::raw(self).signum();
+                return Self::_result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_signum(self) -> Option<Self> {
                 return match Some(Self::raw(self).signum()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -9316,19 +9237,19 @@ mod __unit {
             #[track_caller]
             pub const fn copysign(
                 self,
-                __sign: Self,
+                sign: Self,
             ) -> Self {
-                let __it = Self::raw(self).copysign(Self::raw(__sign));
-                return Self::_result_or_panic(__it);
+                let it = Self::raw(self).copysign(Self::raw(sign));
+                return Self::_result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_copysign(
                 self,
-                __sign: Self,
+                sign: Self,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).copysign(Self::raw(__sign))) {
-                    Some(__value) => Self::_make(__value),
+                return match Some(Self::raw(self).copysign(Self::raw(sign))) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -9336,14 +9257,14 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             pub const fn recip(self) -> Self {
-                let __it = Self::raw(self).recip();
-                return Self::_result_or_panic(__it);
+                let it = Self::raw(self).recip();
+                return Self::_result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_recip(self) -> Option<Self> {
                 return match Some(Self::raw(self).recip()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -9351,14 +9272,14 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             pub const fn to_degrees(self) -> Self {
-                let __it = Self::raw(self).to_degrees();
-                return Self::_result_or_panic(__it);
+                let it = Self::raw(self).to_degrees();
+                return Self::_result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_to_degrees(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_degrees()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -9366,14 +9287,14 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             pub const fn to_radians(self) -> Self {
-                let __it = Self::raw(self).to_radians();
-                return Self::_result_or_panic(__it);
+                let it = Self::raw(self).to_radians();
+                return Self::_result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_to_radians(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_radians()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -9381,14 +9302,14 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             pub const fn next_up(self) -> Self {
-                let __it = Self::raw(self).next_up();
-                return Self::_result_or_panic(__it);
+                let it = Self::raw(self).next_up();
+                return Self::_result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_next_up(self) -> Option<Self> {
                 return match Some(Self::raw(self).next_up()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -9396,14 +9317,14 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             pub const fn next_down(self) -> Self {
-                let __it = Self::raw(self).next_down();
-                return Self::_result_or_panic(__it);
+                let it = Self::raw(self).next_down();
+                return Self::_result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_next_down(self) -> Option<Self> {
                 return match Some(Self::raw(self).next_down()) {
-                    Some(__value) => Self::_make(__value),
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -9412,19 +9333,19 @@ mod __unit {
             #[track_caller]
             pub const fn midpoint(
                 self,
-                __that: Self,
+                that: Self,
             ) -> Self {
-                let __it = Self::raw(self).midpoint(Self::raw(__that));
-                return Self::_result_or_panic(__it);
+                let it = Self::raw(self).midpoint(Self::raw(that));
+                return Self::_result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_midpoint(
                 self,
-                __that: Self,
+                that: Self,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).midpoint(Self::raw(__that))) {
-                    Some(__value) => Self::_make(__value),
+                return match Some(Self::raw(self).midpoint(Self::raw(that))) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -9441,8 +9362,8 @@ mod __unit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_bits(__bits: u64) -> Self {
-                return Self::_result_or_panic(f64::from_bits(__bits));
+            pub const fn from_bits(bits: u64) -> Self {
+                return Self::_result_or_panic(f64::from_bits(bits));
             }
             #[must_use]
             #[inline(always)]
@@ -9487,76 +9408,76 @@ mod __unit {
             #[inline(always)]
             pub fn total_cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return Self::raw(*self).total_cmp(&Self::raw(*__that));
+                return Self::raw(*self).total_cmp(&Self::raw(*that));
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_add<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __AddRhs>::Value>
             where
                 __T: __AddRhs,
             {
-                return <__T as __AddRhs>::checked_add(self, __rhs);
+                return <__T as __AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_sub<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __SubRhs>::Value>
             where
                 __T: __SubRhs,
             {
-                return <__T as __SubRhs>::checked_sub(self, __rhs);
+                return <__T as __SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_mul<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __MulRhs>::Value>
             where
                 __T: __MulRhs,
             {
-                return <__T as __MulRhs>::checked_mul(self, __rhs);
+                return <__T as __MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_div<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __DivRhs>::Value>
             where
                 __T: __DivRhs,
             {
-                return <__T as __DivRhs>::checked_div(self, __rhs);
+                return <__T as __DivRhs>::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[allow(private_bounds)]
             pub fn checked_rem<__T>(
                 self,
-                __rhs: __T,
+                rhs: __T,
             ) -> Option<<__T as __RemRhs>::Value>
             where
                 __T: __RemRhs,
             {
-                return <__T as __RemRhs>::checked_rem(self, __rhs);
+                return <__T as __RemRhs>::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             pub fn checked_neg(self) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match Some(-__lhs) {
-                    Some(__value) => Self::_make(__value),
+                let lhs = Self::raw(self);
+                return match Some(-lhs) {
+                    Some(value) => Self::_make(value),
                     None => None,
                 };
             }
@@ -9566,19 +9487,19 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> Unit
+            pub fn of<__T>(it: __T) -> Unit
             where
                 __T: __Make,
             {
-                return <__T as __Make>::make(__it);
+                return <__T as __Make>::make(it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<Unit, f64>
+            pub fn try_of<__T>(it: __T) -> Result<Unit, f64>
             where
                 __T: __Make,
             {
-                return <__T as __Make>::try_make(__it);
+                return <__T as __Make>::try_make(it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -9590,23 +9511,23 @@ mod __unit {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                let it = Self::raw(self);
+                return it as f64;
             }
             #[inline(always)]
             pub fn try_map<__F>(
                 self,
-                __function: __F,
+                function: __F,
             ) -> Result<Self, f64>
             where
                 __F: FnOnce(f64) -> f64,
             {
-                let __value = __function(Self::raw(self));
-                return if __value >= 0.0 && __value <= 1.0 {
-                    Ok(Self(__value))
+                let value = function(Self::raw(self));
+                return if value >= 0.0 && value <= 1.0 {
+                    Ok(Self(value))
                 }
                 else {
-                    Err(__value)
+                    Err(value)
                 };
             }
             #[must_use]
@@ -9614,14 +9535,14 @@ mod __unit {
             #[track_caller]
             pub fn map<__F>(
                 self,
-                __function: __F,
+                function: __F,
             ) -> Self
             where
                 __F: FnOnce(f64) -> f64,
             {
-                let __value = __function(Self::raw(self));
-                return if __value >= 0.0 && __value <= 1.0 {
-                    Self(__value)
+                let value = function(Self::raw(self));
+                return if value >= 0.0 && value <= 1.0 {
+                    Self(value)
                 }
                 else {
                     core::panic!("Unit: map result not in 0.0..=1.0")
@@ -9639,18 +9560,18 @@ mod __unit {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as usize;
-                return if __t as f64 == __r { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as usize;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as usize;
-                return if __t as f64 == __r && __r < 18446744073709551616.0 {
-                    Ok(__t)
+                let r = Self::raw(self);
+                let t = r as usize;
+                return if t as f64 == r && r < 18446744073709551616.0 {
+                    Ok(t)
                 }
                 else {
                     Err(())
@@ -9663,18 +9584,18 @@ mod __unit {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as isize;
-                return if __t as f64 == __r { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as isize;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as isize;
-                return if __t as f64 == __r && __r < 9223372036854775808.0 {
-                    Ok(__t)
+                let r = Self::raw(self);
+                let t = r as isize;
+                return if t as f64 == r && r < 9223372036854775808.0 {
+                    Ok(t)
                 }
                 else {
                     Err(())
@@ -9683,31 +9604,31 @@ mod __unit {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u8;
-                return if __t as f64 == __r { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as u8;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u16;
-                return if __t as f64 == __r { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as u16;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u32;
-                return if __t as f64 == __r { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as u32;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u64;
-                return if __t as f64 == __r && __r < 18446744073709551616.0 {
-                    Ok(__t)
+                let r = Self::raw(self);
+                let t = r as u64;
+                return if t as f64 == r && r < 18446744073709551616.0 {
+                    Ok(t)
                 }
                 else {
                     Err(())
@@ -9716,12 +9637,12 @@ mod __unit {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u128;
-                return if __t as f64 == __r
-                    && __r < 340282366920938463463374607431768211456.0
+                let r = Self::raw(self);
+                let t = r as u128;
+                return if t as f64 == r
+                    && r < 340282366920938463463374607431768211456.0
                 {
-                    Ok(__t)
+                    Ok(t)
                 }
                 else {
                     Err(())
@@ -9730,31 +9651,31 @@ mod __unit {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i8;
-                return if __t as f64 == __r { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as i8;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i16;
-                return if __t as f64 == __r { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as i16;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i32;
-                return if __t as f64 == __r { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as i32;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i64;
-                return if __t as f64 == __r && __r < 9223372036854775808.0 {
-                    Ok(__t)
+                let r = Self::raw(self);
+                let t = r as i64;
+                return if t as f64 == r && r < 9223372036854775808.0 {
+                    Ok(t)
                 }
                 else {
                     Err(())
@@ -9763,12 +9684,12 @@ mod __unit {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i128;
-                return if __t as f64 == __r
-                    && __r < 170141183460469231731687303715884105728.0
+                let r = Self::raw(self);
+                let t = r as i128;
+                return if t as f64 == r
+                    && r < 170141183460469231731687303715884105728.0
                 {
-                    Ok(__t)
+                    Ok(t)
                 }
                 else {
                     Err(())
@@ -9777,10 +9698,10 @@ mod __unit {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as f32;
-                return if __t as f64 == __r || __r.is_nan() {
-                    Ok(__t)
+                let r = Self::raw(self);
+                let t = r as f32;
+                return if t as f64 == r || r.is_nan() {
+                    Ok(t)
                 }
                 else {
                     Err(())
@@ -9792,7 +9713,7 @@ mod __unit {
             pub const MIN: Self = Self(0.0);
             #[doc = " The largest valid value."]
             pub const MAX: Self = Self(1.0);
-            #[doc = " `__raw` clamped into the domain `0.0..=1.0`: `__raw` itself where it is valid, else the nearer end."]
+            #[doc = " The value clamped into the domain `0.0..=1.0`: the value itself where it is valid, else the nearer end."]
             #[doc = ""]
             #[doc = " Cannot fail validation for a number: the domain is one interval (decided by typekin at expansion)."]
             #[doc = ""]
@@ -9802,64 +9723,64 @@ mod __unit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn make_clamped(__raw: f64) -> Self {
-                let __raw = if __raw < 0.0 {
+            pub const fn make_clamped(raw: f64) -> Self {
+                let raw = if raw < 0.0 {
                     0.0
                 }
-                else if __raw > 1.0 {
+                else if raw > 1.0 {
                     1.0
                 }
                 else {
-                    __raw
+                    raw
                 };
-                if __raw.is_nan() {
+                if raw.is_nan() {
                     core::panic!("Unit: value not in 0.0..=1.0")
                 }
-                if cfg!(debug_assertions) && !Self::__is_valid(__raw) {
+                if cfg!(debug_assertions) && !Self::__is_valid(raw) {
                     core::panic!("Unit: value not in 0.0..=1.0")
                 }
-                return Self(__raw);
+                return Self(raw);
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(__value: f64) -> bool {
-                return __value >= 0.0 && __value <= 1.0;
+            const fn __is_valid(value: f64) -> bool {
+                return value >= 0.0 && value <= 1.0;
             }
             #[inline(always)]
-            pub const fn try_make(__it: f64) -> Result<Self, f64> {
-                return if __it >= 0.0 && __it <= 1.0 {
-                    Ok(Self(__it))
+            pub const fn try_make(it: f64) -> Result<Self, f64> {
+                return if it >= 0.0 && it <= 1.0 {
+                    Ok(Self(it))
                 }
                 else {
-                    Err(__it)
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _or_panic(__it: f64) -> Self {
-                return if __it >= 0.0 && __it <= 1.0 {
-                    Self(__it)
-                }
-                else {
-                    core::panic!("Unit: value not in 0.0..=1.0")
-                };
-            }
-            #[inline(always)]
-            pub(self) fn _try_make(__it: f64) -> Result<Self, f64> {
-                return if __it >= 0.0 && __it <= 1.0 {
-                    Ok(Self(__it))
-                }
-                else {
-                    Err(__it)
+                    Err(it)
                 };
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _result_or_panic(__value: f64) -> Self {
-                return if __value >= 0.0 && __value <= 1.0 {
-                    Self(__value)
+            pub(self) fn _or_panic(it: f64) -> Self {
+                return if it >= 0.0 && it <= 1.0 {
+                    Self(it)
+                }
+                else {
+                    core::panic!("Unit: value not in 0.0..=1.0")
+                };
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: f64) -> Result<Self, f64> {
+                return if it >= 0.0 && it <= 1.0 {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn _result_or_panic(value: f64) -> Self {
+                return if value >= 0.0 && value <= 1.0 {
+                    Self(value)
                 }
                 else {
                     core::panic!("Unit: operation result not in 0.0..=1.0")
@@ -9867,9 +9788,9 @@ mod __unit {
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _make(__value: f64) -> Option<Self> {
-                return if __value >= 0.0 && __value <= 1.0 {
-                    Some(Self(__value))
+            pub(self) const fn _make(value: f64) -> Option<Self> {
+                return if value >= 0.0 && value <= 1.0 {
+                    Some(Self(value))
                 }
                 else {
                     None
@@ -9886,15 +9807,15 @@ mod __unit {
             type Err = ();
             #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let __value =
+                let value =
                     match <f64 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value) => __value,
+                        Ok(value) => value,
                         Err(_) => {
                             return Err(());
                         }
                     };
-                return if __value >= 0.0 && __value <= 1.0 {
-                    Ok(Self(__value))
+                return if value >= 0.0 && value <= 1.0 {
+                    Ok(Self(value))
                 }
                 else {
                     Err(())
@@ -9903,121 +9824,121 @@ mod __unit {
         }
         impl From<Unit> for f64 {
             #[inline(always)]
-            fn from(__value: Unit) -> Self {
-                return <Unit>::into_f64(__value);
+            fn from(value: Unit) -> Self {
+                return <Unit>::into_f64(value);
             }
         }
         impl TryFrom<Unit> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_usize(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_usize(value);
             }
         }
         impl TryFrom<Unit> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_isize(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_isize(value);
             }
         }
         impl TryFrom<Unit> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_u8(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_u8(value);
             }
         }
         impl TryFrom<Unit> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_u16(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_u16(value);
             }
         }
         impl TryFrom<Unit> for u32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_u32(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_u32(value);
             }
         }
         impl TryFrom<Unit> for u64 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_u64(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_u64(value);
             }
         }
         impl TryFrom<Unit> for u128 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_u128(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_u128(value);
             }
         }
         impl TryFrom<Unit> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_i8(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_i8(value);
             }
         }
         impl TryFrom<Unit> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_i16(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_i16(value);
             }
         }
         impl TryFrom<Unit> for i32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_i32(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_i32(value);
             }
         }
         impl TryFrom<Unit> for i64 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_i64(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_i64(value);
             }
         }
         impl TryFrom<Unit> for i128 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_i128(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_i128(value);
             }
         }
         impl TryFrom<Unit> for f32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_f32(__value);
+            fn try_from(value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_f32(value);
             }
         }
         impl core::fmt::Debug for Unit {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f.debug_tuple("Unit").field(&self.0).finish();
+                return f.debug_tuple("Unit").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for Unit {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(
                     &(self.0 + 0.0).to_bits(),
-                    __state,
+                    state,
                 );
             }
         }
@@ -10026,14 +9947,14 @@ mod __unit {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__that);
-                return if __lhs < __rhs {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*that);
+                return if lhs < rhs {
                     core::cmp::Ordering::Less
                 }
-                else if __lhs > __rhs {
+                else if lhs > rhs {
                     core::cmp::Ordering::Greater
                 }
                 else {
@@ -10046,25 +9967,25 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             fn add(
-                __lhs: Unit,
-                __rhs: Unit,
+                lhs: Unit,
+                rhs: Unit,
             ) -> Self::Output {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = Unit::raw(__rhs);
-                let __value = __lhs + __rhs;
-                let __value = Unit::_or_panic(__value);
-                return __value;
+                let lhs = Unit::raw(lhs);
+                let rhs = Unit::raw(rhs);
+                let value = lhs + rhs;
+                let value = Unit::_or_panic(value);
+                return value;
             }
             type Value = Unit;
             #[inline(always)]
             fn checked_add(
-                __lhs: Unit,
-                __rhs: Unit,
+                lhs: Unit,
+                rhs: Unit,
             ) -> Option<Self::Value> {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = Unit::raw(__rhs);
-                return match Some(__lhs + __rhs) {
-                    Some(__value) => Unit::_make(__value),
+                let lhs = Unit::raw(lhs);
+                let rhs = Unit::raw(rhs);
+                return match Some(lhs + rhs) {
+                    Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
@@ -10076,9 +9997,9 @@ mod __unit {
             #[track_caller]
             fn add(
                 self,
-                __rhs: Unit,
+                rhs: Unit,
             ) -> Self::Output {
-                return <Unit as __AddRhs>::add(self, __rhs);
+                return <Unit as __AddRhs>::add(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -10087,9 +10008,9 @@ mod __unit {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: Unit,
+                rhs: Unit,
             ) {
-                *self = <Unit as __AddRhs>::add(*self, __rhs);
+                *self = <Unit as __AddRhs>::add(*self, rhs);
             }
         }
         impl<__T> __AddRhs for __T
@@ -10100,25 +10021,25 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             fn add(
-                __lhs: Unit,
-                __rhs: __T,
+                lhs: Unit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = __Seal::conv_unit(__rhs);
-                let __value = __lhs + __rhs;
-                let __value = Unit::_or_panic(__value);
-                return __value;
+                let lhs = Unit::raw(lhs);
+                let rhs = __Seal::conv_unit(rhs);
+                let value = lhs + rhs;
+                let value = Unit::_or_panic(value);
+                return value;
             }
             type Value = Unit;
             #[inline(always)]
             fn checked_add(
-                __lhs: Unit,
-                __rhs: __T,
+                lhs: Unit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = __Seal::conv_unit(__rhs);
-                return match Some(__lhs + __rhs) {
-                    Some(__value) => Unit::_make(__value),
+                let lhs = Unit::raw(lhs);
+                let rhs = __Seal::conv_unit(rhs);
+                return match Some(lhs + rhs) {
+                    Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
@@ -10130,9 +10051,9 @@ mod __unit {
             #[track_caller]
             fn add(
                 self,
-                __rhs: f64,
+                rhs: f64,
             ) -> Self::Output {
-                return <f64 as __AddRhs>::add(self, __rhs);
+                return <f64 as __AddRhs>::add(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -10141,9 +10062,9 @@ mod __unit {
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: f64,
+                rhs: f64,
             ) {
-                *self = <f64 as __AddRhs>::add(*self, __rhs);
+                *self = <f64 as __AddRhs>::add(*self, rhs);
             }
         }
         impl __SubRhs for Unit {
@@ -10151,25 +10072,25 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             fn sub(
-                __lhs: Unit,
-                __rhs: Unit,
+                lhs: Unit,
+                rhs: Unit,
             ) -> Self::Output {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = Unit::raw(__rhs);
-                let __value = __lhs - __rhs;
-                let __value = Unit::_or_panic(__value);
-                return __value;
+                let lhs = Unit::raw(lhs);
+                let rhs = Unit::raw(rhs);
+                let value = lhs - rhs;
+                let value = Unit::_or_panic(value);
+                return value;
             }
             type Value = Unit;
             #[inline(always)]
             fn checked_sub(
-                __lhs: Unit,
-                __rhs: Unit,
+                lhs: Unit,
+                rhs: Unit,
             ) -> Option<Self::Value> {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = Unit::raw(__rhs);
-                return match Some(__lhs - __rhs) {
-                    Some(__value) => Unit::_make(__value),
+                let lhs = Unit::raw(lhs);
+                let rhs = Unit::raw(rhs);
+                return match Some(lhs - rhs) {
+                    Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
@@ -10181,9 +10102,9 @@ mod __unit {
             #[track_caller]
             fn sub(
                 self,
-                __rhs: Unit,
+                rhs: Unit,
             ) -> Self::Output {
-                return <Unit as __SubRhs>::sub(self, __rhs);
+                return <Unit as __SubRhs>::sub(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -10192,9 +10113,9 @@ mod __unit {
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: Unit,
+                rhs: Unit,
             ) {
-                *self = <Unit as __SubRhs>::sub(*self, __rhs);
+                *self = <Unit as __SubRhs>::sub(*self, rhs);
             }
         }
         impl<__T> __SubRhs for __T
@@ -10205,25 +10126,25 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             fn sub(
-                __lhs: Unit,
-                __rhs: __T,
+                lhs: Unit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = __Seal::conv_unit(__rhs);
-                let __value = __lhs - __rhs;
-                let __value = Unit::_or_panic(__value);
-                return __value;
+                let lhs = Unit::raw(lhs);
+                let rhs = __Seal::conv_unit(rhs);
+                let value = lhs - rhs;
+                let value = Unit::_or_panic(value);
+                return value;
             }
             type Value = Unit;
             #[inline(always)]
             fn checked_sub(
-                __lhs: Unit,
-                __rhs: __T,
+                lhs: Unit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = __Seal::conv_unit(__rhs);
-                return match Some(__lhs - __rhs) {
-                    Some(__value) => Unit::_make(__value),
+                let lhs = Unit::raw(lhs);
+                let rhs = __Seal::conv_unit(rhs);
+                return match Some(lhs - rhs) {
+                    Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
@@ -10235,9 +10156,9 @@ mod __unit {
             #[track_caller]
             fn sub(
                 self,
-                __rhs: f64,
+                rhs: f64,
             ) -> Self::Output {
-                return <f64 as __SubRhs>::sub(self, __rhs);
+                return <f64 as __SubRhs>::sub(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -10246,9 +10167,9 @@ mod __unit {
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: f64,
+                rhs: f64,
             ) {
-                *self = <f64 as __SubRhs>::sub(*self, __rhs);
+                *self = <f64 as __SubRhs>::sub(*self, rhs);
             }
         }
         impl __MulRhs for Unit {
@@ -10256,25 +10177,25 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             fn mul(
-                __lhs: Unit,
-                __rhs: Unit,
+                lhs: Unit,
+                rhs: Unit,
             ) -> Self::Output {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = Unit::raw(__rhs);
-                let __value = __lhs * __rhs;
-                let __value = Unit::_or_panic(__value);
-                return __value;
+                let lhs = Unit::raw(lhs);
+                let rhs = Unit::raw(rhs);
+                let value = lhs * rhs;
+                let value = Unit::_or_panic(value);
+                return value;
             }
             type Value = Unit;
             #[inline(always)]
             fn checked_mul(
-                __lhs: Unit,
-                __rhs: Unit,
+                lhs: Unit,
+                rhs: Unit,
             ) -> Option<Self::Value> {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = Unit::raw(__rhs);
-                return match Some(__lhs * __rhs) {
-                    Some(__value) => Unit::_make(__value),
+                let lhs = Unit::raw(lhs);
+                let rhs = Unit::raw(rhs);
+                return match Some(lhs * rhs) {
+                    Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
@@ -10286,9 +10207,9 @@ mod __unit {
             #[track_caller]
             fn mul(
                 self,
-                __rhs: Unit,
+                rhs: Unit,
             ) -> Self::Output {
-                return <Unit as __MulRhs>::mul(self, __rhs);
+                return <Unit as __MulRhs>::mul(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -10297,9 +10218,9 @@ mod __unit {
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: Unit,
+                rhs: Unit,
             ) {
-                *self = <Unit as __MulRhs>::mul(*self, __rhs);
+                *self = <Unit as __MulRhs>::mul(*self, rhs);
             }
         }
         impl<__T> __MulRhs for __T
@@ -10310,25 +10231,25 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             fn mul(
-                __lhs: Unit,
-                __rhs: __T,
+                lhs: Unit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = __Seal::conv_unit(__rhs);
-                let __value = __lhs * __rhs;
-                let __value = Unit::_or_panic(__value);
-                return __value;
+                let lhs = Unit::raw(lhs);
+                let rhs = __Seal::conv_unit(rhs);
+                let value = lhs * rhs;
+                let value = Unit::_or_panic(value);
+                return value;
             }
             type Value = Unit;
             #[inline(always)]
             fn checked_mul(
-                __lhs: Unit,
-                __rhs: __T,
+                lhs: Unit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = __Seal::conv_unit(__rhs);
-                return match Some(__lhs * __rhs) {
-                    Some(__value) => Unit::_make(__value),
+                let lhs = Unit::raw(lhs);
+                let rhs = __Seal::conv_unit(rhs);
+                return match Some(lhs * rhs) {
+                    Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
@@ -10340,9 +10261,9 @@ mod __unit {
             #[track_caller]
             fn mul(
                 self,
-                __rhs: f64,
+                rhs: f64,
             ) -> Self::Output {
-                return <f64 as __MulRhs>::mul(self, __rhs);
+                return <f64 as __MulRhs>::mul(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -10351,9 +10272,9 @@ mod __unit {
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: f64,
+                rhs: f64,
             ) {
-                *self = <f64 as __MulRhs>::mul(*self, __rhs);
+                *self = <f64 as __MulRhs>::mul(*self, rhs);
             }
         }
         impl __DivRhs for Unit {
@@ -10361,25 +10282,25 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             fn div(
-                __lhs: Unit,
-                __rhs: Unit,
+                lhs: Unit,
+                rhs: Unit,
             ) -> Self::Output {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = Unit::raw(__rhs);
-                let __value = __lhs / __rhs;
-                let __value = Unit::_or_panic(__value);
-                return __value;
+                let lhs = Unit::raw(lhs);
+                let rhs = Unit::raw(rhs);
+                let value = lhs / rhs;
+                let value = Unit::_or_panic(value);
+                return value;
             }
             type Value = Unit;
             #[inline(always)]
             fn checked_div(
-                __lhs: Unit,
-                __rhs: Unit,
+                lhs: Unit,
+                rhs: Unit,
             ) -> Option<Self::Value> {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = Unit::raw(__rhs);
-                return match Some(__lhs / __rhs) {
-                    Some(__value) => Unit::_make(__value),
+                let lhs = Unit::raw(lhs);
+                let rhs = Unit::raw(rhs);
+                return match Some(lhs / rhs) {
+                    Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
@@ -10391,9 +10312,9 @@ mod __unit {
             #[track_caller]
             fn div(
                 self,
-                __rhs: Unit,
+                rhs: Unit,
             ) -> Self::Output {
-                return <Unit as __DivRhs>::div(self, __rhs);
+                return <Unit as __DivRhs>::div(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -10402,9 +10323,9 @@ mod __unit {
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: Unit,
+                rhs: Unit,
             ) {
-                *self = <Unit as __DivRhs>::div(*self, __rhs);
+                *self = <Unit as __DivRhs>::div(*self, rhs);
             }
         }
         impl<__T> __DivRhs for __T
@@ -10415,25 +10336,25 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             fn div(
-                __lhs: Unit,
-                __rhs: __T,
+                lhs: Unit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = __Seal::conv_unit(__rhs);
-                let __value = __lhs / __rhs;
-                let __value = Unit::_or_panic(__value);
-                return __value;
+                let lhs = Unit::raw(lhs);
+                let rhs = __Seal::conv_unit(rhs);
+                let value = lhs / rhs;
+                let value = Unit::_or_panic(value);
+                return value;
             }
             type Value = Unit;
             #[inline(always)]
             fn checked_div(
-                __lhs: Unit,
-                __rhs: __T,
+                lhs: Unit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = __Seal::conv_unit(__rhs);
-                return match Some(__lhs / __rhs) {
-                    Some(__value) => Unit::_make(__value),
+                let lhs = Unit::raw(lhs);
+                let rhs = __Seal::conv_unit(rhs);
+                return match Some(lhs / rhs) {
+                    Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
@@ -10445,9 +10366,9 @@ mod __unit {
             #[track_caller]
             fn div(
                 self,
-                __rhs: f64,
+                rhs: f64,
             ) -> Self::Output {
-                return <f64 as __DivRhs>::div(self, __rhs);
+                return <f64 as __DivRhs>::div(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -10456,9 +10377,9 @@ mod __unit {
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: f64,
+                rhs: f64,
             ) {
-                *self = <f64 as __DivRhs>::div(*self, __rhs);
+                *self = <f64 as __DivRhs>::div(*self, rhs);
             }
         }
         impl __RemRhs for Unit {
@@ -10466,25 +10387,25 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             fn rem(
-                __lhs: Unit,
-                __rhs: Unit,
+                lhs: Unit,
+                rhs: Unit,
             ) -> Self::Output {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = Unit::raw(__rhs);
-                let __value = __lhs % __rhs;
-                let __value = Unit::_or_panic(__value);
-                return __value;
+                let lhs = Unit::raw(lhs);
+                let rhs = Unit::raw(rhs);
+                let value = lhs % rhs;
+                let value = Unit::_or_panic(value);
+                return value;
             }
             type Value = Unit;
             #[inline(always)]
             fn checked_rem(
-                __lhs: Unit,
-                __rhs: Unit,
+                lhs: Unit,
+                rhs: Unit,
             ) -> Option<Self::Value> {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = Unit::raw(__rhs);
-                return match Some(__lhs % __rhs) {
-                    Some(__value) => Unit::_make(__value),
+                let lhs = Unit::raw(lhs);
+                let rhs = Unit::raw(rhs);
+                return match Some(lhs % rhs) {
+                    Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
@@ -10496,9 +10417,9 @@ mod __unit {
             #[track_caller]
             fn rem(
                 self,
-                __rhs: Unit,
+                rhs: Unit,
             ) -> Self::Output {
-                return <Unit as __RemRhs>::rem(self, __rhs);
+                return <Unit as __RemRhs>::rem(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -10507,9 +10428,9 @@ mod __unit {
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: Unit,
+                rhs: Unit,
             ) {
-                *self = <Unit as __RemRhs>::rem(*self, __rhs);
+                *self = <Unit as __RemRhs>::rem(*self, rhs);
             }
         }
         impl<__T> __RemRhs for __T
@@ -10520,25 +10441,25 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             fn rem(
-                __lhs: Unit,
-                __rhs: __T,
+                lhs: Unit,
+                rhs: __T,
             ) -> Self::Output {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = __Seal::conv_unit(__rhs);
-                let __value = __lhs % __rhs;
-                let __value = Unit::_or_panic(__value);
-                return __value;
+                let lhs = Unit::raw(lhs);
+                let rhs = __Seal::conv_unit(rhs);
+                let value = lhs % rhs;
+                let value = Unit::_or_panic(value);
+                return value;
             }
             type Value = Unit;
             #[inline(always)]
             fn checked_rem(
-                __lhs: Unit,
-                __rhs: __T,
+                lhs: Unit,
+                rhs: __T,
             ) -> Option<Self::Value> {
-                let __lhs = Unit::raw(__lhs);
-                let __rhs = __Seal::conv_unit(__rhs);
-                return match Some(__lhs % __rhs) {
-                    Some(__value) => Unit::_make(__value),
+                let lhs = Unit::raw(lhs);
+                let rhs = __Seal::conv_unit(rhs);
+                return match Some(lhs % rhs) {
+                    Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
@@ -10550,9 +10471,9 @@ mod __unit {
             #[track_caller]
             fn rem(
                 self,
-                __rhs: f64,
+                rhs: f64,
             ) -> Self::Output {
-                return <f64 as __RemRhs>::rem(self, __rhs);
+                return <f64 as __RemRhs>::rem(self, rhs);
             }
         }
         #[allow(private_bounds)]
@@ -10561,9 +10482,9 @@ mod __unit {
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: f64,
+                rhs: f64,
             ) {
-                *self = <f64 as __RemRhs>::rem(*self, __rhs);
+                *self = <f64 as __RemRhs>::rem(*self, rhs);
             }
         }
         impl core::ops::Neg for Unit {
@@ -10571,9 +10492,9 @@ mod __unit {
             #[inline(always)]
             #[track_caller]
             fn neg(self) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = -__lhs;
-                return Self::_or_panic(__value);
+                let lhs = Self::raw(self);
+                let value = -lhs;
+                return Self::_or_panic(value);
             }
         }
         impl PartialEq<f64> for Unit
@@ -10583,11 +10504,11 @@ mod __unit {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &f64,
+                rhs: &f64,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs = <f64 as __Seal>::conv_unit(*__rhs);
-                return __lhs == __rhs;
+                let lhs = Self::raw(*self);
+                let rhs = <f64 as __Seal>::conv_unit(*rhs);
+                return lhs == rhs;
             }
         }
         impl PartialOrd<f64> for Unit
@@ -10597,166 +10518,170 @@ mod __unit {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &f64,
+                rhs: &f64,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = <f64 as __Seal>::conv_unit(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = <f64 as __Seal>::conv_unit(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &f64,
+                rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) < <f64 as __Seal>::conv_unit(*__rhs);
+                return Self::raw(*self) < <f64 as __Seal>::conv_unit(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &f64,
+                rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) <= <f64 as __Seal>::conv_unit(*__rhs);
+                return Self::raw(*self) <= <f64 as __Seal>::conv_unit(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &f64,
+                rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) > <f64 as __Seal>::conv_unit(*__rhs);
+                return Self::raw(*self) > <f64 as __Seal>::conv_unit(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &f64,
+                rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) >= <f64 as __Seal>::conv_unit(*__rhs);
+                return Self::raw(*self) >= <f64 as __Seal>::conv_unit(*rhs);
             }
         }
         impl PartialOrd for Unit {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*__rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*__rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*__rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*__rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl core::fmt::LowerExp for Unit {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerExp::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerExp::fmt(&raw, f);
             }
         }
         impl core::fmt::UpperExp for Unit {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperExp::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperExp::fmt(&raw, f);
             }
         }
         impl core::iter::Sum for Unit {
             #[inline(always)]
-            fn sum<__I>(__iter: __I) -> Self
+            fn sum<__I>(iter: __I) -> Self
             where
                 __I: Iterator<Item = Self>,
             {
-                let __raw = {
-                    let mut __items = __iter.map(|__it| Self::raw(__it));
-                    match __items.next() {
-                        Some(__first) => __items
-                            .fold(__first, |__folded, __it| __folded + __it),
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded + it)
+                        }
                         None => 0.0,
                     }
                 };
-                return Self::_result_or_panic(__raw);
+                return Self::_result_or_panic(raw);
             }
         }
         impl<'__typekin_item> core::iter::Sum<&'__typekin_item Unit> for Unit {
             #[inline(always)]
-            fn sum<__I>(__iter: __I) -> Self
+            fn sum<__I>(iter: __I) -> Self
             where
                 __I: Iterator<Item = &'__typekin_item Self>,
             {
-                let __raw = {
-                    let mut __items = __iter.map(|__it| Self::raw(*__it));
-                    match __items.next() {
-                        Some(__first) => __items
-                            .fold(__first, |__folded, __it| __folded + __it),
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(*it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded + it)
+                        }
                         None => 0.0,
                     }
                 };
-                return Self::_result_or_panic(__raw);
+                return Self::_result_or_panic(raw);
             }
         }
         impl core::iter::Product for Unit {
             #[inline(always)]
-            fn product<__I>(__iter: __I) -> Self
+            fn product<__I>(iter: __I) -> Self
             where
                 __I: Iterator<Item = Self>,
             {
-                let __raw = {
-                    let mut __items = __iter.map(|__it| Self::raw(__it));
-                    match __items.next() {
-                        Some(__first) => __items
-                            .fold(__first, |__folded, __it| __folded * __it),
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded * it)
+                        }
                         None => 1.0,
                     }
                 };
-                return Self::_result_or_panic(__raw);
+                return Self::_result_or_panic(raw);
             }
         }
         impl<'__typekin_item> core::iter::Product<&'__typekin_item Unit> for Unit {
             #[inline(always)]
-            fn product<__I>(__iter: __I) -> Self
+            fn product<__I>(iter: __I) -> Self
             where
                 __I: Iterator<Item = &'__typekin_item Self>,
             {
-                let __raw = {
-                    let mut __items = __iter.map(|__it| Self::raw(*__it));
-                    match __items.next() {
-                        Some(__first) => __items
-                            .fold(__first, |__folded, __it| __folded * __it),
+                let raw = {
+                    let mut items = iter.map(|it| Self::raw(*it));
+                    match items.next() {
+                        Some(first) => {
+                            items.fold(first, |folded, it| folded * it)
+                        }
                         None => 1.0,
                     }
                 };
-                return Self::_result_or_panic(__raw);
+                return Self::_result_or_panic(raw);
             }
         }
     };

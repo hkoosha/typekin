@@ -6,13 +6,13 @@ mod __my_u32 {
     )]
     pub struct MyU32(u32);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
+        #[allow(unused_imports)]
+        use super::*;
         if !(size_of::<MyU32>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
         };
@@ -469,7 +469,7 @@ mod __my_u32 {
                 return match Self::raw(self)
                     .checked_div_euclid(Self::raw(__rhs))
                 {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -482,7 +482,7 @@ mod __my_u32 {
                 return match Self::raw(self)
                     .checked_rem_euclid(Self::raw(__rhs))
                 {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -493,7 +493,7 @@ mod __my_u32 {
                 __exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(__exp) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -541,7 +541,7 @@ mod __my_u32 {
             #[inline(always)]
             pub fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -568,7 +568,7 @@ mod __my_u32 {
                 else {
                     Some(Self::raw(self).div_ceil(Self::raw(__rhs)))
                 } {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -592,7 +592,7 @@ mod __my_u32 {
                 return match Self::raw(self)
                     .checked_next_multiple_of(Self::raw(__rhs))
                 {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -718,7 +718,7 @@ mod __my_u32 {
             ) -> Option<Self> {
                 let __lhs = Self::raw(self);
                 return match __lhs.checked_shl(__rhs) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -730,7 +730,7 @@ mod __my_u32 {
             ) -> Option<Self> {
                 let __lhs = Self::raw(self);
                 return match __lhs.checked_shr(__rhs) {
-                    Some(__value) => Self::_make(__value),
+                    Some(__value @ _) => Self::_make(__value),
                     None => None,
                 };
             }
@@ -1025,7 +1025,7 @@ mod __my_u32 {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
@@ -1094,7 +1094,7 @@ mod __my_u32 {
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
                 let __value =
                     match <u32 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value) => __value,
+                        Ok(__value @ _) => __value,
                         Err(_) => {
                             return Err(());
                         }
@@ -1263,7 +1263,7 @@ mod __my_u32 {
                 let __lhs = MyU32::raw(__lhs);
                 let __rhs = MyU32::raw(__rhs);
                 return match __lhs.checked_add(__rhs) {
-                    Some(__value) => MyU32::_make(__value),
+                    Some(__value @ _) => MyU32::_make(__value),
                     None => None,
                 };
             }
@@ -1317,7 +1317,7 @@ mod __my_u32 {
                 let __lhs = MyU32::raw(__lhs);
                 let __rhs = __Seal::conv_my_u32(__rhs);
                 return match __lhs.checked_add(__rhs) {
-                    Some(__value) => MyU32::_make(__value),
+                    Some(__value @ _) => MyU32::_make(__value),
                     None => None,
                 };
             }
@@ -1368,7 +1368,7 @@ mod __my_u32 {
                 let __lhs = MyU32::raw(__lhs);
                 let __rhs = MyU32::raw(__rhs);
                 return match __lhs.checked_sub(__rhs) {
-                    Some(__value) => MyU32::_make(__value),
+                    Some(__value @ _) => MyU32::_make(__value),
                     None => None,
                 };
             }
@@ -1422,7 +1422,7 @@ mod __my_u32 {
                 let __lhs = MyU32::raw(__lhs);
                 let __rhs = __Seal::conv_my_u32(__rhs);
                 return match __lhs.checked_sub(__rhs) {
-                    Some(__value) => MyU32::_make(__value),
+                    Some(__value @ _) => MyU32::_make(__value),
                     None => None,
                 };
             }
@@ -1473,7 +1473,7 @@ mod __my_u32 {
                 let __lhs = MyU32::raw(__lhs);
                 let __rhs = MyU32::raw(__rhs);
                 return match __lhs.checked_mul(__rhs) {
-                    Some(__value) => MyU32::_make(__value),
+                    Some(__value @ _) => MyU32::_make(__value),
                     None => None,
                 };
             }
@@ -1527,7 +1527,7 @@ mod __my_u32 {
                 let __lhs = MyU32::raw(__lhs);
                 let __rhs = __Seal::conv_my_u32(__rhs);
                 return match __lhs.checked_mul(__rhs) {
-                    Some(__value) => MyU32::_make(__value),
+                    Some(__value @ _) => MyU32::_make(__value),
                     None => None,
                 };
             }
@@ -1578,7 +1578,7 @@ mod __my_u32 {
                 let __lhs = MyU32::raw(__lhs);
                 let __rhs = MyU32::raw(__rhs);
                 return match __lhs.checked_div(__rhs) {
-                    Some(__value) => MyU32::_make(__value),
+                    Some(__value @ _) => MyU32::_make(__value),
                     None => None,
                 };
             }
@@ -1632,7 +1632,7 @@ mod __my_u32 {
                 let __lhs = MyU32::raw(__lhs);
                 let __rhs = __Seal::conv_my_u32(__rhs);
                 return match __lhs.checked_div(__rhs) {
-                    Some(__value) => MyU32::_make(__value),
+                    Some(__value @ _) => MyU32::_make(__value),
                     None => None,
                 };
             }
@@ -1683,7 +1683,7 @@ mod __my_u32 {
                 let __lhs = MyU32::raw(__lhs);
                 let __rhs = MyU32::raw(__rhs);
                 return match __lhs.checked_rem(__rhs) {
-                    Some(__value) => MyU32::_make(__value),
+                    Some(__value @ _) => MyU32::_make(__value),
                     None => None,
                 };
             }
@@ -1737,7 +1737,7 @@ mod __my_u32 {
                 let __lhs = MyU32::raw(__lhs);
                 let __rhs = __Seal::conv_my_u32(__rhs);
                 return match __lhs.checked_rem(__rhs) {
-                    Some(__value) => MyU32::_make(__value),
+                    Some(__value @ _) => MyU32::_make(__value),
                     None => None,
                 };
             }

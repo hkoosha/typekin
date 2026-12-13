@@ -81,9 +81,10 @@ The target owns relation-to-target construction; each friend only supplies the t
     be a `Make` friend: `make` and `try_make` test its value against the raw type's range before the `as` and fail on it
     as on an invalid value, so `0x1_0000_0007u64` is never stored as 7 (a type without validation whose `error = Name`
     has no `Invalid` variant rejects such a friend at expansion).
-  - Integral and float default an omitted capability list to `Math`; text and the bitflag root to none. A friend that
-    grants nothing (`-> []`, or an omitted list where the default is none) is an error at the friend, and so is a friend
-    declared twice, at the second declaration (ADR 0022).
+  - Integral and float default an omitted capability list to `Math`; text and the bitflag root to none. At a family site
+    (integral, float, text, bitflag), a friend that grants nothing (`-> []`, or an omitted list where the default is
+    none) is an error at the friend, and so is a friend declared twice, at the second declaration (ADR 0022); standalone
+    `friends` accepts `-> []` (every friend gets `Make`) and merges a repeated source (below).
   - The `typekin` marker before a declaration and `via Type` after its source are properties of the friend, not
     capabilities (ADR 0025).
 

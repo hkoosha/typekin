@@ -519,13 +519,13 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `String`'s message. No key changes who checks (ADR 0009); the `checked` profile reports every failure as `Err`.
 - `storage = default | enum | narrow | niche | pattern` (wrapper-wide; integral, its entry points, bitflag's nested
   `integral = [..]`; floats take only `default`) chooses how a private field is stored. Omitted, it is automatic: an
-  integral domain excluding zero selects `NonZero` storage (there is no `with = non_zero`), and a private validated
-  integral whose domain hull has at most 256 values at every pointer width and is narrower than the raw type is stored
-  as a generated `__{Type}Storage` enum (same `size_of`; rustc knows the range) under `unsafe_code = allow`, never under
-  `deny`, never on bitflag value types. `default` keeps the primitive (or `NonZero` for a domain without zero), never
-  enum. `enum` asks for enum storage (also under `deny`, up to 256 values). `narrow` (changes `size_of`) stores the
-  narrowest primitive of the same signedness holding the hull, under `unsafe_code = allow` for a hull of at most 256
-  values an enum over it (so `Option` keeps the size); it is rejected on bitflag values. `niche` (ADR
+  integral domain excluding zero selects `NonZero` storage (there is no `with = non_zero`), and an integral whose value
+  field it owns (`Cfg::owns_value`) and whose validated domain has one hull at every pointer width, of at most 256
+  values and narrower than the raw type, is stored `deny`, never on bitflag value types. `default` keeps the primitive
+  (or `NonZero` for a domain without zero), never enum. `enum` asks for enum storage (also under `deny`, up to 256
+  values). `narrow` (changes `size_of`) stores the narrowest primitive of the same signedness holding the hull, under
+  `unsafe_code = allow` for a hull of at most 256 values an enum over it (so `Option` keeps the size); it is rejected on
+  bitflag values. `niche` (ADR
   0034) stores a domain that admits 0 and excludes a value at every pointer width in `NonZero` with an excluded value
   moved onto 0 (`!raw` for unsigned `MAX` or signed `-1`, `raw ^ MIN` for signed `MIN`, else
   `raw.wrapping_sub(e)`, per pointer width where that differs); reads decode and writes encode only in
@@ -547,7 +547,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   … `core_strict`, `core_ascii`, bitwise operators, binary/octal/hex formatting, `non_zero`, `proven`,
   `max_proof_budget`; `storage` other than `default`). `point` dispatches on its field's type. Float-only flags
   (`core_float`, `float_math`, `sum`, `product`, and the key `math`) are rejected on integers;
-  `fmt_exp_lower`/`fmt_exp_upper` are opt-in for integers.
+  `fmt_exp_lower`/`fmt_exp_upper` are opt-in for integers. Float `Sum`/`Product` fold from the first item, as `core`
+  computes them, and yield `+0.0`/`1.0` for no items (`core`'s empty sum is `-0.0`, which a domain admitting `+0.0` but
+  not `-0.0` would reject).
 - Float-to-integer `try_into_*` use the `as` round trip alone when the target's `MAX` is exact in the float and add
   `r < 2^bits` otherwise (per pointer width for `usize`/`isize`); `as` alone would saturate or round. Integer-to-float
   conversions are `into_*` where every value is exact and otherwise `try_into_*` with the round trip plus `t < 2^bits`,
@@ -611,7 +613,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   value type): a visible field can hold any raw value, so there every operation validates its result. `allow` is the
   default (`Cfg::generates_unsafe`; `StoragePlan::unchecked`); floats reject the key, as do text, packed, and bitflag's
   nested `integral = [..]`; the bitflag root forwards it. `deny` restores fully safe output (`NonZeroX::new`/`get()`, no
-  unchecked arithmetic, enum storage by a `match`, no `AsRef<raw>` on `NonZero` storage); validated construction rejects
+  unchecked arithmetic, no read assumption, enum storage by a `match`, narrow storage as the plain narrow primitive
+  without its enum, no pattern storage (an error), no `AsRef<raw>` on `NonZero` storage); validated construction rejects
   `NonZeroX::new`'s `None` with the invalid values. Every generated `unsafe` block goes through `zz_lib::unsafe_block`,
   which writes its keyword and braces at the annotated type's name, so rustc's `unsafe_code` lint reports it there and a
   `#![forbid(unsafe_code)]` consumer sets `unsafe_code = deny` on that type; never emit `unsafe` another way, and never

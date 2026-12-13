@@ -9,8 +9,6 @@ mod __port {
     )]
     pub(super) struct Port(u16);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::unnecessary_cast)]
@@ -31,16 +29,16 @@ mod __port {
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_port(self);
-                return Port::_or_panic(__raw);
+                let raw = <Self as __Seal>::conv_port(self);
+                return Port::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Port, u16>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_port(self);
-                return Port::_try_make(__raw);
+                let raw = <Self as __Seal>::conv_port(self);
+                return Port::_try_make(raw);
             }
         }
         impl __Seal for Port {
@@ -76,21 +74,21 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Port {
-                let __wide = self;
-                let __raw = __wide as u16;
-                if !(__wide as u128 <= u16::MAX as u128) {
+                let wide = self;
+                let raw = wide as u16;
+                if !(wide as u128 <= u16::MAX as u128) {
                     core::panic!("Port: value rejected")
                 }
-                return Port::_or_panic(__raw);
+                return Port::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<Port, u16> {
-                let __wide = self;
-                let __raw = __wide as u16;
-                if !(__wide as u128 <= u16::MAX as u128) {
-                    return Err(__raw);
+                let wide = self;
+                let raw = wide as u16;
+                if !(wide as u128 <= u16::MAX as u128) {
+                    return Err(raw);
                 }
-                return Port::_try_make(__raw);
+                return Port::_try_make(raw);
             }
         }
         impl Port {
@@ -98,24 +96,24 @@ mod __port {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> Port
+            pub fn of<__T>(it: __T) -> Port
             where
                 __T: __Make,
             {
-                return <__T as __Make>::make(__it);
+                return <__T as __Make>::make(it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<Port, u16>
+            pub fn try_of<__T>(it: __T) -> Result<Port, u16>
             where
                 __T: __Make,
             {
-                return <__T as __Make>::try_make(__it);
+                return <__T as __Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
-            pub const fn make(__it: u16) -> Port {
-                return Self::_or_panic(__it);
+            pub const fn make(it: u16) -> Port {
+                return Self::_or_panic(it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -124,17 +122,17 @@ mod __port {
                 return self.0;
             }
             #[inline(always)]
-            pub const fn try_make(__it: u16) -> Result<Self, u16> {
-                return Ok(Self::_or_panic(__it));
+            pub const fn try_make(it: u16) -> Result<Self, u16> {
+                return Ok(Self::_or_panic(it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(__it: u16) -> Self {
-                return Self(__it);
+            pub(self) const fn _or_panic(it: u16) -> Self {
+                return Self(it);
             }
             #[inline(always)]
-            pub(self) const fn _try_make(__it: u16) -> Result<Self, u16> {
-                return Ok(Self::_or_panic(__it));
+            pub(self) const fn _try_make(it: u16) -> Result<Self, u16> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
             #[doc = r" proofs."]
@@ -157,37 +155,37 @@ mod __port {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
-            pub const fn within_read(__value: u16) -> Option<Self> {
-                return Some(Self(__value));
+            pub const fn within_read(value: u16) -> Option<Self> {
+                return Some(Self(value));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _make(__value: u16) -> Option<Self> {
-                return Some(Self(__value));
+            pub(self) const fn _make(value: u16) -> Option<Self> {
+                return Some(Self(value));
             }
         }
         impl core::fmt::Debug for Port {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f.debug_tuple("Port").field(&self.0).finish();
+                return f.debug_tuple("Port").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for Port {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0, __state);
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl Eq for Port {}
@@ -195,10 +193,10 @@ mod __port {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Display::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Display::fmt(&raw, f);
             }
         }
     };
@@ -214,8 +212,6 @@ mod __echo_id {
     )]
     pub(super) struct EchoId(u16);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::unnecessary_cast)]
@@ -236,16 +232,16 @@ mod __echo_id {
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_echo_id(self);
-                return EchoId::_or_panic(__raw);
+                let raw = <Self as __Seal>::conv_echo_id(self);
+                return EchoId::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<EchoId, u16>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_echo_id(self);
-                return EchoId::_try_make(__raw);
+                let raw = <Self as __Seal>::conv_echo_id(self);
+                return EchoId::_try_make(raw);
             }
         }
         impl __Seal for EchoId {
@@ -281,21 +277,21 @@ mod __echo_id {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> EchoId {
-                let __wide = self;
-                let __raw = __wide as u16;
-                if !(__wide as u128 <= u16::MAX as u128) {
+                let wide = self;
+                let raw = wide as u16;
+                if !(wide as u128 <= u16::MAX as u128) {
                     core::panic!("EchoId: value rejected")
                 }
-                return EchoId::_or_panic(__raw);
+                return EchoId::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<EchoId, u16> {
-                let __wide = self;
-                let __raw = __wide as u16;
-                if !(__wide as u128 <= u16::MAX as u128) {
-                    return Err(__raw);
+                let wide = self;
+                let raw = wide as u16;
+                if !(wide as u128 <= u16::MAX as u128) {
+                    return Err(raw);
                 }
-                return EchoId::_try_make(__raw);
+                return EchoId::_try_make(raw);
             }
         }
         impl EchoId {
@@ -303,24 +299,24 @@ mod __echo_id {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> EchoId
+            pub fn of<__T>(it: __T) -> EchoId
             where
                 __T: __Make,
             {
-                return <__T as __Make>::make(__it);
+                return <__T as __Make>::make(it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<EchoId, u16>
+            pub fn try_of<__T>(it: __T) -> Result<EchoId, u16>
             where
                 __T: __Make,
             {
-                return <__T as __Make>::try_make(__it);
+                return <__T as __Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
-            pub const fn make(__it: u16) -> EchoId {
-                return Self::_or_panic(__it);
+            pub const fn make(it: u16) -> EchoId {
+                return Self::_or_panic(it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -329,17 +325,17 @@ mod __echo_id {
                 return self.0;
             }
             #[inline(always)]
-            pub const fn try_make(__it: u16) -> Result<Self, u16> {
-                return Ok(Self::_or_panic(__it));
+            pub const fn try_make(it: u16) -> Result<Self, u16> {
+                return Ok(Self::_or_panic(it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(__it: u16) -> Self {
-                return Self(__it);
+            pub(self) const fn _or_panic(it: u16) -> Self {
+                return Self(it);
             }
             #[inline(always)]
-            pub(self) const fn _try_make(__it: u16) -> Result<Self, u16> {
-                return Ok(Self::_or_panic(__it));
+            pub(self) const fn _try_make(it: u16) -> Result<Self, u16> {
+                return Ok(Self::_or_panic(it));
             }
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
             #[doc = r" proofs."]
@@ -362,37 +358,37 @@ mod __echo_id {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
-            pub const fn within_read(__value: u16) -> Option<Self> {
-                return Some(Self(__value));
+            pub const fn within_read(value: u16) -> Option<Self> {
+                return Some(Self(value));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _make(__value: u16) -> Option<Self> {
-                return Some(Self(__value));
+            pub(self) const fn _make(value: u16) -> Option<Self> {
+                return Some(Self(value));
             }
         }
         impl core::fmt::Debug for EchoId {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f.debug_tuple("EchoId").field(&self.0).finish();
+                return f.debug_tuple("EchoId").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for EchoId {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0, __state);
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl Eq for EchoId {}
@@ -418,8 +414,6 @@ mod __header_words {
     #[doc = " Stored as a `#[repr(u8)]` enum over `5..=15`: only the bit patterns of `5..=15` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub(super) struct HeaderWords(__HeaderWordsStorage);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
@@ -445,11 +439,9 @@ mod __header_words {
     impl __HeaderWordsStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn __typekin_store(__raw: u8) -> Option<Self> {
-            if (5 <= __raw) & (__raw <= 15) {
-                return Some(unsafe {
-                    core::mem::transmute::<u8, Self>(__raw)
-                });
+        const fn __typekin_store(raw: u8) -> Option<Self> {
+            if (5 <= raw) & (raw <= 15) {
+                return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
             return None;
         }
@@ -462,7 +454,7 @@ mod __header_words {
         (const $value: expr) => {
             const {
                 match HeaderWords::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_1155c682096456e2();
                         __value
                     }
@@ -479,7 +471,7 @@ mod __header_words {
         ($value: expr) => {{
             const __TYPEKIN_LIT_1155C682096456E2: HeaderWords =
                 match HeaderWords::try_make($value) {
-                    ::core::result::Result::Ok(__value) => {
+                    ::core::result::Result::Ok(__value @ _) => {
                         __value.__typekin_lit_1155c682096456e2();
                         __value
                     }
@@ -522,16 +514,16 @@ mod __header_words {
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_header_words(self);
-                return HeaderWords::_or_panic(__raw);
+                let raw = <Self as __Seal>::conv_header_words(self);
+                return HeaderWords::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<HeaderWords, u8>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_header_words(self);
-                return HeaderWords::_try_make(__raw);
+                let raw = <Self as __Seal>::conv_header_words(self);
+                return HeaderWords::_try_make(raw);
             }
         }
         impl __Seal for HeaderWords {
@@ -546,19 +538,19 @@ mod __header_words {
             #[inline(always)]
             #[track_caller]
             #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> HeaderWords
+            pub fn of<__T>(it: __T) -> HeaderWords
             where
                 __T: __Make,
             {
-                return <__T as __Make>::make(__it);
+                return <__T as __Make>::make(it);
             }
             #[inline(always)]
             #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<HeaderWords, u8>
+            pub fn try_of<__T>(it: __T) -> Result<HeaderWords, u8>
             where
                 __T: __Make,
             {
-                return <__T as __Make>::try_make(__it);
+                return <__T as __Make>::try_make(it);
             }
             #[doc = r" The value as its primitive."]
             #[must_use]
@@ -568,43 +560,43 @@ mod __header_words {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(__value: u8) -> bool {
-                return (__value >= 5) & (__value <= 15);
+            const fn __is_valid(value: u8) -> bool {
+                return (value >= 5) & (value <= 15);
             }
             #[inline(always)]
-            pub const fn try_make(__it: u8) -> Result<Self, u8> {
-                if (__it >= 5) & (__it <= 15) {
-                    if let Some(__value) =
-                        __HeaderWordsStorage::__typekin_store(__it)
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                if (it >= 5) & (it <= 15) {
+                    if let Some(value) =
+                        __HeaderWordsStorage::__typekin_store(it)
                     {
-                        return Ok(Self(__value));
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(__it: u8) -> Self {
-                if (__it >= 5) & (__it <= 15) {
-                    if let Some(__value) =
-                        __HeaderWordsStorage::__typekin_store(__it)
+            pub(self) fn _or_panic(it: u8) -> Self {
+                if (it >= 5) & (it <= 15) {
+                    if let Some(value) =
+                        __HeaderWordsStorage::__typekin_store(it)
                     {
-                        return Self(__value);
+                        return Self(value);
                     }
                 }
                 core::panic!("HeaderWords: value not in 5..=15")
             }
             #[inline(always)]
-            pub(self) fn _try_make(__it: u8) -> Result<Self, u8> {
-                if (__it >= 5) & (__it <= 15) {
-                    if let Some(__value) =
-                        __HeaderWordsStorage::__typekin_store(__it)
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                if (it >= 5) & (it <= 15) {
+                    if let Some(value) =
+                        __HeaderWordsStorage::__typekin_store(it)
                     {
-                        return Ok(Self(__value));
+                        return Ok(Self(value));
                     }
                 }
-                return Err(__it);
+                return Err(it);
             }
             #[doc = r" Builds a result that an expansion-time closure proof"]
             #[doc = r" shows valid; debug builds still check it."]
@@ -612,14 +604,14 @@ mod __header_words {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(__raw: u8) -> Self {
+            pub(self) const fn _proven(raw: u8) -> Self {
                 debug_assert!(
-                    Self::__is_valid(__raw),
+                    Self::__is_valid(raw),
                     "typekin closure proof violated",
                 );
                 return Self(
-                    match __HeaderWordsStorage::__typekin_store(__raw) {
-                        Some(__value) => __value,
+                    match __HeaderWordsStorage::__typekin_store(raw) {
+                        Some(value) => value,
                         None => {
                             core::panic!(
                                 "HeaderWords: value outside the stored range"
@@ -649,26 +641,26 @@ mod __header_words {
             #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
             #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut __table = [false; 256];
+                let mut table = [false; 256];
                 let mut __index = 0;
                 while __index < 256 {
-                    let __value: u8 = __index as u8;
-                    __table[__index] = Self::__is_valid(__value);
+                    let value: u8 = __index as u8;
+                    table[__index] = Self::__is_valid(value);
                     __index += 1;
                 }
-                Some(__table)
+                Some(table)
             };
-            #[doc = r" `__value` as this type, `None` where validation rejects it,"]
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
             #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(__value: u8) -> Option<Self> {
-                if (__value >= 5) & (__value <= 15) {
-                    if let Some(__value) =
-                        __HeaderWordsStorage::__typekin_store(__value)
+            pub const fn within_read(value: u8) -> Option<Self> {
+                if (value >= 5) & (value <= 15) {
+                    if let Some(value) =
+                        __HeaderWordsStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -676,12 +668,12 @@ mod __header_words {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(__value: u8) -> Option<Self> {
-                if (__value >= 5) & (__value <= 15) {
-                    if let Some(__value) =
-                        __HeaderWordsStorage::__typekin_store(__value)
+            pub(self) const fn _make(value: u8) -> Option<Self> {
+                if (value >= 5) & (value <= 15) {
+                    if let Some(value) =
+                        __HeaderWordsStorage::__typekin_store(value)
                     {
-                        return Some(Self(__value));
+                        return Some(Self(value));
                     }
                 }
                 return None;
@@ -689,17 +681,17 @@ mod __header_words {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(__value: u8) -> Option<Self> {
-                return Some(Self::_proven(__value));
+            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
+                return Some(Self::_proven(value));
             }
         }
         impl core::fmt::Debug for HeaderWords {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f
+                return f
                     .debug_tuple("HeaderWords")
                     .field(&(self.0 as u8))
                     .finish();
@@ -709,11 +701,11 @@ mod __header_words {
             #[inline(always)]
             fn hash<__H>(
                 &self,
-                __state: &mut __H,
+                state: &mut __H,
             ) where
                 __H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&(self.0 as u8), __state);
+                return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
         impl Eq for HeaderWords {}

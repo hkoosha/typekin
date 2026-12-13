@@ -40,7 +40,7 @@ mod __bind_address {
             __formatter: &mut core::fmt::Formatter<'_>,
         ) -> core::fmt::Result {
             return match self {
-                Self::Parse(__inner) => __formatter
+                Self::Parse(__inner @ _) => __formatter
                     .debug_tuple("Parse")
                     .field(&format_args!("{}", __inner))
                     .finish(),
@@ -70,15 +70,20 @@ mod __bind_address {
     #[allow(unused_qualifications)]
     const _: () = {
         impl BindAddress {
-            #[doc = r" `__value` checked as `try_make` checks its text."]
+            #[doc = r" The text checked as `try_make` checks it."]
             #[inline]
             fn __typekin_check(__value: &str) -> Result<(), BindAddressError> {
-                if let Err(__error) =
+                if let Err(__error @ _) =
                     <SocketAddr as core::str::FromStr>::from_str(__value)
                 {
                     return Err(BindAddressError::Parse(__error));
                 }
-                if !nonzero_port(__value) {
+                if !{
+                    #[allow(unused_imports)]
+                    use super::*;
+                    nonzero_port
+                }(__value)
+                {
                     return Err(BindAddressError::Invalid);
                 }
                 return Ok(());
@@ -87,7 +92,7 @@ mod __bind_address {
             pub fn try_make(__value: String) -> Result<Self, BindAddressError> {
                 return match Self::__typekin_check(__value.as_str()) {
                     Ok(()) => Ok(Self(__value)),
-                    Err(__error) => Err(__error),
+                    Err(__error @ _) => Err(__error),
                 };
             }
             #[inline(always)]
@@ -96,7 +101,7 @@ mod __bind_address {
             ) -> Result<Self, BindAddressError> {
                 return match Self::__typekin_check(__value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
-                    Err(__error) => Err(__error),
+                    Err(__error @ _) => Err(__error),
                 };
             }
             #[inline(always)]
@@ -215,8 +220,8 @@ mod __bind_address {
                 let mut __value = self.0;
                 let __removed = __value.remove(__index);
                 return match Self::try_make(__value) {
-                    Ok(__value) => Ok((__value, __removed)),
-                    Err(__error) => Err(__error),
+                    Ok(__value @ _) => Ok((__value, __removed)),
+                    Err(__error @ _) => Err(__error),
                 };
             }
             #[inline(always)]
@@ -226,8 +231,8 @@ mod __bind_address {
                 let mut __value = self.0;
                 let __popped = __value.pop();
                 return match Self::try_make(__value) {
-                    Ok(__value) => Ok((__value, __popped)),
-                    Err(__error) => Err(__error),
+                    Ok(__value @ _) => Ok((__value, __popped)),
+                    Err(__error @ _) => Err(__error),
                 };
             }
             #[must_use]
@@ -270,7 +275,7 @@ mod __bind_address {
                 __text: &str,
             ) -> Self {
                 return match self.map(|__value| __value.push_str(__text)) {
-                    Ok(__value) => __value,
+                    Ok(__value @ _) => __value,
                     Err(_) => {
                         core::panic!(
                             "BindAddress: text addition result not a SocketAddr or rejected by nonzero_port"
@@ -385,7 +390,7 @@ mod __bind_address {
             fn from_str(__text: &str) -> Result<Self, BindAddressError> {
                 return match Self::__typekin_check(__text) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(__text))),
-                    Err(__error) => Err(__error),
+                    Err(__error @ _) => Err(__error),
                 };
             }
         }
@@ -395,7 +400,7 @@ mod __bind_address {
             fn try_from(__value: &str) -> Result<Self, BindAddressError> {
                 return match Self::__typekin_check(__value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
-                    Err(__error) => Err(__error),
+                    Err(__error @ _) => Err(__error),
                 };
             }
         }
@@ -405,7 +410,7 @@ mod __bind_address {
             fn try_from(__value: String) -> Result<Self, BindAddressError> {
                 return match Self::__typekin_check(__value.as_str()) {
                     Ok(()) => Ok(Self(__value)),
-                    Err(__error) => Err(__error),
+                    Err(__error @ _) => Err(__error),
                 };
             }
         }
@@ -427,7 +432,7 @@ mod __bind_address {
                 return match <SocketAddr as core::str::FromStr>::from_str(
                     self.0.as_str(),
                 ) {
-                    Ok(__value) => __value,
+                    Ok(__value @ _) => __value,
                     Err(_) => {
                         core::panic!("typekin parsed text invariant violated")
                     }

@@ -77,12 +77,13 @@ The places where an invalid value becomes undefined behavior must be known and d
 +----------------------------------------------------+-----------------------------------+---------------------------+
 | Form                                               | Where                             | Replaces                  |
 +====================================================+===================================+===========================+
-| U1 `assert_unchecked(hull)` on every read of the   | primitive, `NonZero`, narrow and  | nothing: tells LLVM the   |
-| private field (`StoragePlan::extract`)             | niche storage, where the accepted | range at each read, as    |
-|                                                    | domain has one hull at every      | enum and pattern storage  |
-|                                                    | pointer width, narrower than the  | do through their type     |
-|                                                    | raw type, at any size             | (those assume nothing)    |
-|                                                    | (`Cfg::assumed_hull`)             |                           |
+| U1 `assert_unchecked(hull)` on every read of the   | primitive, `NonZero`, niche, and  | nothing: tells LLVM the   |
+| private field (`StoragePlan::extract`)             | narrow storage without its enum,  | range at each read, as    |
+|                                                    | where the accepted domain has one | enum storage, narrow      |
+|                                                    | hull at every pointer width,      | storage's enum, and       |
+|                                                    | narrower than the raw type, at    | pattern storage do        |
+|                                                    | any size (`Cfg::assumed_hull`)    | through their type (those |
+|                                                    |                                   | assume nothing)           |
 +----------------------------------------------------+-----------------------------------+---------------------------+
 | U2 `NonZero::new_unchecked`                        | `NonZero` and niche storage       | the safe constructor's    |
 |                                                    | writes after validation, a proof, | zero test                 |
@@ -118,8 +119,9 @@ The places where an invalid value becomes undefined behavior must be known and d
   storage's message. Under `deny` the write is `NonZeroX::new`; ADR 0012 decides what its `None` does.
 - **U3** (`Maker::unproven`) emits `debug_assert!(lhs.checked_op(rhs).is_some(), "typekin proof violated")` first. It
   covers `+`, `-` and `*`.
-- **U5** keeps the range test in every build: `__typekin_store` returns `None` outside the hull, and only the variant is
-  built by `transmute`. Under `deny` the store is a `match`.
+- **U5** on enum storage keeps the range test in every build: `__typekin_store` returns `None` outside the hull, and
+  only the variant is built by `transmute`. Under `deny` the store is a `match`. Narrow storage's enum tests the hull in
+  debug builds only (the row above); under `deny` narrow storage stores the plain narrow primitive.
 - **U6** writes test the hull only in debug builds and panic with the storage's message; reads `transmute` back, which
   is always sound since every value of a pattern type is a value of its raw type. Both are valid in `const fn`. LLVM
   learns the range from the type at every load and parameter, so reads assume nothing.
@@ -143,7 +145,8 @@ The places where an invalid value becomes undefined behavior must be known and d
 ### What `deny` restores
 
 `NonZeroX::new` and `get()`, `wrapping_*` and rustc's own division checks, enum storage built by `match` (opt-in there,
-ADR 0012), no pattern storage (it is an error), no `AsRef<raw>` on `NonZero` storage, and no assumption on reads.
+ADR 0012), narrow storage as the plain narrow primitive with its cast tested in every build (no enum, so no niche), no
+pattern storage (it is an error), no `AsRef<raw>` on `NonZero` storage, and no assumption on reads.
 
 ### Where UB can arise
 
@@ -151,8 +154,8 @@ ADR 0012), no pattern storage (it is an error), no `AsRef<raw>` on `NonZero` sto
 | Source of an invalid value | `unsafe_code = allow` (default)   | `unsafe_code = deny`                               |
 +============================+===================================+====================================================+
 | A wrong proof: closure,    | UB in release; debug builds panic | release stores the invalid value silently; a write |
-| `Within`, `Rescale`,       | first at the form's or            | that `NonZero`, niche or enum storage cannot hold  |
-| saturation, or one that    | `_proven`'s/`_within`'s           | panics (`zero cannot be stored`,                   |
+| `Within`, `Rescale`,       | first at the form's or            | that `NonZero`, niche, enum, or narrow storage     |
+| saturation, or one that    | `_proven`'s/`_within`'s           | cannot hold panics (`zero cannot be stored`,       |
 | removed a check (an        | `debug_assert!`                   | `value outside the stored range`)                  |
 | analyzer bug)              |                                   |                                                    |
 +----------------------------+-----------------------------------+----------------------------------------------------+

@@ -125,8 +125,8 @@ Every integer wrapper publishes documented public items for proofs over its valu
   (segments times modulus; bounds expansion time), `MAX_PIECES = 256` (bounds the published constant; sampling stops
   once the merged pieces pass it). Beyond them the domain is `Opaque` with a reason, and so are `valid` callbacks
   (paths, not bodies), the `count_ones`/`count_zeros` lenses (their results follow no interval or period), and `isqrt`
-  with `mul`. The reasons follow ADR 0007's wording: `the domain of Wide has more than 256 pieces, the subdomain proof
-  limit`.
+  with `mul`. The reasons follow ADR 0007's wording:
+  `the domain of Wide has more than 256 pieces, the subdomain proof limit`.
 
 ### The proof
 
